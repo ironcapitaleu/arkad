@@ -1,0 +1,67 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 10,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "NetCashProvidedByUsedInInvestingActivities",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": -40,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "NetCashProvidedByUsedInFinancingActivities",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": -20,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": -5,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 65,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

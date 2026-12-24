@@ -7,7 +7,8 @@
     "value": 359241000000,
     "derived": false,
     "filing_id": "sec:0000320193-25-000079",
-    "filed": "2025-10-31"
+    "filed": "2025-10-31",
+    "sources": []
   },
   {
     "cik": "0000320193",
@@ -17,7 +18,8 @@
     "value": 416161000000,
     "derived": false,
     "filing_id": "sec:0000320193-25-000079",
-    "filed": "2025-10-31"
+    "filed": "2025-10-31",
+    "sources": []
   },
   {
     "cik": "0000320193",
@@ -28,7 +30,8 @@
     "derived": false,
     "filing_id": "sec:0000320193-25-000073",
     "filed": "2025-08-01",
-    "trailing_value": 94036000000
+    "trailing_value": 94036000000,
+    "sources": []
   },
   {
     "cik": "0000320193",
@@ -39,7 +42,8 @@
     "derived": false,
     "filing_id": "sec:0000320193-25-000079",
     "filed": "2025-10-31",
-    "trailing_value": 359241000000
+    "trailing_value": 359241000000,
+    "sources": []
   },
   {
     "cik": "0000320193",
@@ -50,6 +54,7 @@
     "derived": true,
     "filing_id": "sec:0000320193-25-000079",
     "filed": "2025-10-31",
-    "trailing_value": 102466000000
+    "trailing_value": 102466000000,
+    "sources": []
   }
 ]

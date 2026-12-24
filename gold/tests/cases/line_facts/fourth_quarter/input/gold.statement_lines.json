@@ -1,0 +1,49 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-01-31",
+    "concept": "CapitalExpenditures",
+    "value": 60,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "PaymentsToDevelopSoftware",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-25-000040",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-25-000040",
+            "element": "PaymentsToDevelopSoftware",
+            "period_end": "2025-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ]
+      }
+    ]
+  }
+]

@@ -51,6 +51,7 @@ main:
               - screener
               - segments
               - share_counts
+              - line_facts
               - files
           - results: []
     - default_input:

@@ -1,0 +1,86 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per filed fact behind a value of the operating cash flow or of the capital expenditures: per CIK, block, period end, concept, and fact",
+  "schema": [
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "block",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The block of the statement: `annual` or `quarterly`"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period of the value"
+    },
+    {
+      "name": "concept",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The standard concept of the value: `OperatingCashFlow` or `CapitalExpenditures`"
+    },
+    {
+      "name": "rule",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The rule of the standardized fact that the filed fact belongs to"
+    },
+    {
+      "name": "year_to_date_difference",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if gold takes the quarter from two year-to-date values, the later less the earlier"
+    },
+    {
+      "name": "sign",
+      "type": "INTEGER",
+      "mode": "NULLABLE",
+      "description": "1 if the value adds the fact, -1 if it subtracts it. For a fact that the value leaves out, the sign that it would have"
+    },
+    {
+      "name": "reason",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "Why the value leaves the fact out: `zero`, `part_of_counted_fact`, `not_capital_expenditure`, `part_of_operating_cash_flow`, or `covers_other_flows`. Null for a fact that counts"
+    },
+    {
+      "name": "element",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The US GAAP element as filed"
+    },
+    {
+      "name": "value",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The amount as filed"
+    },
+    {
+      "name": "fact_period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the period of the fact. Null if the source does not give it"
+    },
+    {
+      "name": "fact_period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the period of the fact"
+    },
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the fact"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 //! # Filed Amount List
 //!
-//! Compares the list of elements in `gold/sql/refresh_mirror.sql` with the mappings of the crate
-//! `xbrl`. The test needs no service.
+//! Compares the lists of elements in `gold/sql/refresh_mirror.sql` and `gold/sql/line_facts.sql` with
+//! the mappings of the crate `xbrl`. The tests need no service.
 
 use std::collections::BTreeSet;
 
@@ -12,6 +12,7 @@ use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::ConceptAliases;
 use xbrl::us_gaap::UsGaap;
 
+const LINE_FACTS: &str = include_str!("../../sql/line_facts.sql");
 const REFRESH_MIRROR: &str = include_str!("../../sql/refresh_mirror.sql");
 
 /// The text before the first entry of the list in the script.
@@ -31,13 +32,25 @@ const FLOWS: [CashFlowConcept; 6] = [
 /// The filed total whose children the list holds, so gold can show each child that does not count.
 const CAPITAL_EXPENDITURES_TOTAL: &str = "PaymentsToAcquireProductiveAssets";
 
-/// Returns the entries of the list in the script, in their order.
-fn listed_elements() -> Vec<&'static str> {
-    let (_, after_start) = REFRESH_MIRROR
-        .split_once(LIST_START)
-        .expect("Given the script declares the list, its start should always be in the text");
+/// The filed total of the operating cash flow.
+const OPERATING_CASH_FLOW_TOTAL: &str = "NetCashProvidedByUsedInOperatingActivities";
+
+/// The text before the first entry of each list of left-out elements in `line_facts.sql`.
+const LEFT_OUT_OPERATING_CASH_FLOW: &str =
+    "SELECT 'OperatingCashFlow' AS concept, element\n    FROM UNNEST([";
+const LEFT_OUT_CAPITAL_EXPENDITURES: &str =
+    "SELECT 'CapitalExpenditures' AS concept, element\n    FROM UNNEST([";
+
+/// The text before the first child of the filed total that is no capital expenditure.
+const NOT_CAPITAL_EXPENDITURES: &str = "WHEN amounts.element IN UNNEST([";
+
+/// Returns the entries of the list that starts after `start` in the script, in their order.
+fn listed_elements(script: &'static str, start: &str) -> Vec<&'static str> {
+    let (_, after_start) = script
+        .split_once(start)
+        .expect("Given the script holds the list, its start should always be in the text");
     let (list, _) = after_start
-        .split_once("];")
+        .split_once(']')
         .expect("Given the script is valid SQL, a bracket should always close the list");
     list.lines()
         .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
@@ -64,28 +77,94 @@ fn elements_of(aliases: &ConceptAliases) -> impl Iterator<Item = &ConceptName> {
     aliases.concepts.iter().chain(parts).chain(lines)
 }
 
-#[test]
-fn should_list_every_element_of_the_free_cash_flow_for_refresh_mirror() {
-    let taxonomy = UsGaap::new();
+/// Returns each element of the flows and each child of `total`, except the element `without`, in
+/// alphabetical order.
+fn mapped_elements(
+    taxonomy: &UsGaap,
+    flows: &[CashFlowConcept],
+    total: Option<&str>,
+    without: Option<&str>,
+) -> Vec<String> {
     let of_flows = taxonomy
         .aliases()
         .iter()
-        .filter(|aliases| FLOWS.iter().any(|flow| flow.element() == aliases.element))
+        .filter(|aliases| flows.iter().any(|flow| flow.element() == aliases.element))
         .flat_map(elements_of);
     let children = taxonomy
         .calculation_tree()
         .arcs
         .iter()
-        .filter(|arc| arc.parent.local_name() == CAPITAL_EXPENDITURES_TOTAL)
+        .filter(|arc| Some(arc.parent.local_name()) == total)
         .map(|arc| &arc.child);
-
-    let expected_result: BTreeSet<&str> = of_flows
+    let elements: BTreeSet<&str> = of_flows
         .chain(children)
         .map(ConceptName::local_name)
+        .filter(|element| Some(*element) != without)
         .collect();
-    let expected_result: Vec<&str> = expected_result.into_iter().collect();
+    elements.into_iter().map(str::to_owned).collect()
+}
 
-    let result = listed_elements();
+#[test]
+fn should_list_every_element_of_the_free_cash_flow_for_refresh_mirror() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result =
+        mapped_elements(&taxonomy, &FLOWS, Some(CAPITAL_EXPENDITURES_TOTAL), None);
+
+    let result = listed_elements(REFRESH_MIRROR, LIST_START);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_every_element_but_the_filed_total_for_left_out_capital_expenditures() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result = mapped_elements(
+        &taxonomy,
+        &[CashFlowConcept::CapitalExpenditures],
+        Some(CAPITAL_EXPENDITURES_TOTAL),
+        Some(CAPITAL_EXPENDITURES_TOTAL),
+    );
+
+    let result = listed_elements(LINE_FACTS, LEFT_OUT_CAPITAL_EXPENDITURES);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_every_element_but_the_filed_total_for_left_out_operating_cash_flow() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result = mapped_elements(
+        &taxonomy,
+        &[CashFlowConcept::OperatingCashFlow],
+        None,
+        Some(OPERATING_CASH_FLOW_TOTAL),
+    );
+
+    let result = listed_elements(LINE_FACTS, LEFT_OUT_OPERATING_CASH_FLOW);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_every_child_without_a_mapping_for_not_capital_expenditure() {
+    let taxonomy = UsGaap::new();
+    let mapped = mapped_elements(
+        &taxonomy,
+        &[CashFlowConcept::CapitalExpenditures],
+        None,
+        None,
+    );
+    let children = mapped_elements(&taxonomy, &[], Some(CAPITAL_EXPENDITURES_TOTAL), None);
+
+    let expected_result: Vec<String> = children
+        .into_iter()
+        .filter(|child| !mapped.contains(child))
+        .collect();
+
+    let result = listed_elements(LINE_FACTS, NOT_CAPITAL_EXPENDITURES);
 
     assert_eq!(result, expected_result);
 }

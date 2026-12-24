@@ -7,7 +7,8 @@
     "value": 100,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 100
+    "trailing_value": 100,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -17,7 +18,8 @@
     "value": 40,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 40
+    "trailing_value": 40,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -27,7 +29,8 @@
     "value": 60,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 60
+    "trailing_value": 60,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -37,7 +40,8 @@
     "value": 100,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 100
+    "trailing_value": 100,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -47,7 +51,8 @@
     "value": 40,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 40
+    "trailing_value": 40,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -57,7 +62,8 @@
     "value": 60,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 60
+    "trailing_value": 60,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -67,7 +73,8 @@
     "value": 100,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 100
+    "trailing_value": 100,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -77,7 +84,8 @@
     "value": 40,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 40
+    "trailing_value": 40,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -87,7 +95,8 @@
     "value": 60,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 60
+    "trailing_value": 60,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -97,7 +106,8 @@
     "value": 100,
     "derived": true,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 60
+    "trailing_value": 60,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -107,7 +117,8 @@
     "value": 40,
     "derived": true,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 24
+    "trailing_value": 24,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -117,6 +128,7 @@
     "value": 60,
     "derived": true,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 18
+    "trailing_value": 18,
+    "sources": []
   }
 ]

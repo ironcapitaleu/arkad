@@ -7,7 +7,8 @@
     "value": 27,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 27
+    "trailing_value": 27,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -17,7 +18,8 @@
     "value": 27,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 27
+    "trailing_value": 27,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -27,7 +29,8 @@
     "value": 28,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 28
+    "trailing_value": 28,
+    "sources": []
   },
   {
     "cik": "0000000001",
@@ -37,6 +40,7 @@
     "value": 28,
     "derived": false,
     "filing_id": "sec:0000000001-25-000001",
-    "trailing_value": 8
+    "trailing_value": 8,
+    "sources": []
   }
 ]

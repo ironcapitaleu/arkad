@@ -1,0 +1,6 @@
+{
+  "description": "The facts of the operating cash flow add up to another value, and one fact of the capital expenditures has no amount. So neither value gets a row.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

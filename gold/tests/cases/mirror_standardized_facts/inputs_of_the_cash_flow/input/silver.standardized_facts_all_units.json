@@ -1,0 +1,81 @@
+[
+  {
+    "entity_id": "0001640147",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 150,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0001640147-26-000010",
+          "concept_family": "us-gaap",
+          "concept_name": "PaymentsToAcquirePropertyPlantAndEquipment",
+          "taxonomy_version": "2025",
+          "period_end": "2026-01-31",
+          "quarters": 4,
+          "unit": "USD",
+          "dimensions": [],
+          "copy_rank": 0
+        }
+      },
+      {
+        "item": {
+          "filing_id": "sec:0001640147-26-000010",
+          "concept_family": "us-gaap",
+          "concept_name": "PaymentsToDevelopSoftware",
+          "taxonomy_version": "2025",
+          "period_end": "2026-01-31",
+          "quarters": 4,
+          "unit": "USD",
+          "dimensions": [],
+          "copy_rank": 0
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  },
+  {
+    "entity_id": "0001640147",
+    "concept": "Revenue",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "dimensions": [],
+    "unit": "USD",
+    "value": 900,
+    "rule": "us-gaap/alias/revenue@1",
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0001640147-26-000010",
+          "concept_family": "us-gaap",
+          "concept_name": "Revenues",
+          "taxonomy_version": "2025",
+          "period_end": "2026-01-31",
+          "quarters": 4,
+          "unit": "USD",
+          "dimensions": [],
+          "copy_rank": 0
+        }
+      }
+    ],
+    "restated": false,
+    "scope": null,
+    "change": "new",
+    "computed_at": "2026-12-01T10:00:00Z",
+    "loaded_at": "2026-12-01T11:00:00Z",
+    "unit_key": "base-2026-12-04T165348.361Z-t0",
+    "file_name": "gs://bucket/standardized_facts/unit_key=base-2026-12-04T165348.361Z-t0/part-0.parquet"
+  }
+]

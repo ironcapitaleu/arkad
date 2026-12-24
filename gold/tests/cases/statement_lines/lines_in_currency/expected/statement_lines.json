@@ -7,7 +7,8 @@
     "value": 5000,
     "derived": false,
     "filing_id": "sec:0001234567-24-000001",
-    "filed": null
+    "filed": null,
+    "sources": []
   },
   {
     "cik": "0001234567",
@@ -17,7 +18,8 @@
     "value": 1.5,
     "derived": false,
     "filing_id": "sec:0001234567-25-000001",
-    "filed": "2025-03-01"
+    "filed": "2025-03-01",
+    "sources": []
   },
   {
     "cik": "0001234567",
@@ -27,6 +29,7 @@
     "value": 1000,
     "derived": false,
     "filing_id": "sec:0001234567-25-000001",
-    "filed": "2025-03-01"
+    "filed": "2025-03-01",
+    "sources": []
   }
 ]

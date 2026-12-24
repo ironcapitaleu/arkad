@@ -1,0 +1,6 @@
+{
+  "description": "A filed value names its one standardized fact with the inputs of silver. A quarter from two year-to-date values names both facts, the earlier one with the sign -1.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

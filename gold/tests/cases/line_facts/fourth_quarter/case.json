@@ -1,0 +1,6 @@
+{
+  "description": "Silver derives the fourth quarter from the year less nine months. The inputs of the nine months count with the sign -1, and so does an amount that the nine months leave out.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

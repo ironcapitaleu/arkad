@@ -43,6 +43,39 @@ metric whose files show filed facts.
 4. **The caps of `refresh_mirror` stay: 20 GB in the mode `daily`, 120 GB in the mode `full`.** The mode
    `full` needs about 78 GB: 29.7 GB for the candidates and 48.6 GB for the as-is facts.
 
+## Amendment 1: The First Full Run Billed More, and Option A Stays
+
+Date: 2026-12-24. Decided by the agent of STA-1015
+([STA-1015](https://linear.app/state-machine/issue/STA-1015), accessed 2026-12-24).
+
+### Reason
+
+The run `31018254` in the mode `full` billed 124.0 GB, and 95.0 GB of it in `refresh_mirror`. These numbers
+replace the 78 GB of decision 4. The run started after a full silver replay. The cause of the 16.7 GB above
+the estimate is unknown. 124.0 GB pass the 120 GB of "Open Questions", which does not say if it means the
+run or the step.
+
+### Decision
+
+Option A stays. Option B is open again if the step `refresh_mirror` needs more than its cap of 120 GB, or if
+runs in the mode `full` make three months in a row pass the free tier. This replaces the condition in "Open
+Questions".
+
+### Consequences
+
+- The step has 25 GB of room under its cap.
+- If the next full run after a replay bills about 112 GB in this step, compare the bill with the size of the
+  current files. A higher bill points to the replaced files.
+- `mirror_filed_amounts` takes 0.83 GB, as estimated. With the table and the columns of STA-1015, gold takes
+  about 10.1 GB of storage, so about 0.6 GB of the free 10 GiB stay.
+
+### Sources
+
+- The 124.0 GB and the 95.0 GB: the workflow result of the run `31018254` in `arkad-dev-516509`, on 2026-12-24.
+- The 0.83 GB: `bq show` of `gold.mirror_filed_amounts` in `arkad-dev-516509`, on 2026-12-24.
+- The 10.1 GB: an estimate of 2026-12-24. It adds 8.6 GB for the other tables, 0.83 GB for
+  `mirror_filed_amounts`, 0.3 GB for `line_facts`, and 0.4 GB for the columns `inputs` and `sources`.
+
 ## Options Considered
 
 Measured on 2026-12-24 in development. BigQuery refused the read of option A under a low cap and named the

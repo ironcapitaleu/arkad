@@ -1,0 +1,6 @@
+{
+  "description": "Gold derives the third quarter from nine months less six months. The six months count with the sign -1.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

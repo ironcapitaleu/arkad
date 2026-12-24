@@ -11,6 +11,7 @@
     "rule": "core/direct",
     "restated": false,
     "filing_id": "sec:0001628280-26-008131",
-    "computed_at": "2026-12-01T10:00:00Z"
+    "computed_at": "2026-12-01T10:00:00Z",
+    "inputs": []
   }
 ]

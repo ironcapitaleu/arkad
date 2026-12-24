@@ -98,6 +98,44 @@
       "type": "TIMESTAMP",
       "mode": "NULLABLE",
       "description": "The time silver computed the fact"
+    },
+    {
+      "name": "inputs",
+      "type": "RECORD",
+      "mode": "REPEATED",
+      "description": "The filed facts behind a value of the operating cash flow or of the capital expenditures. Empty for every other concept",
+      "fields": [
+        {
+          "name": "filing_id",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The ID of the filing of the fact"
+        },
+        {
+          "name": "element",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The US GAAP element as filed"
+        },
+        {
+          "name": "period_end",
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "The last day of the period of the fact"
+        },
+        {
+          "name": "quarters",
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "The length of the period in quarters"
+        },
+        {
+          "name": "copy_rank",
+          "type": "INTEGER",
+          "mode": "NULLABLE",
+          "description": "The rank of the copy of the fact in its filing"
+        }
+      ]
     }
   ]
 }
