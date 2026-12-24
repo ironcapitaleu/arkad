@@ -50,7 +50,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`,
-  `as_is_facts`, and `filings` in the view `silver.unit_manifests`. `layouts.json` holds no data, so it has no `as_of`.
+  `as_is_facts`, and `filings` in the view `silver.unit_manifests`. `layouts.json` holds no data, so it
+  has no `as_of`.
 - **Columns, not rows.** A table is an object of arrays. Entry `i` of each array belongs to the
   same row. All arrays of one table have the same length. JSON Schema cannot check the lengths, so
   a reader checks them before it uses a table.
@@ -893,7 +894,13 @@ section holds two lists and one table:
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 
-[`design/daily_build.md`](design/daily_build.md), "Facts of a Line", gives the meaning of each `reason`.
+| `reason` | Why the fact does not count |
+| -------- | --------------------------- |
+| `zero` | Its amount is zero |
+| `part_of_counted_fact` | A fact that counts already holds its amount |
+| `not_capital_expenditure` | It is a purchase of intangible or crypto assets |
+| `part_of_operating_cash_flow` | It covers only a part of the operating cash flow |
+| `covers_other_flows` | It also covers investing and financing cash flows |
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
