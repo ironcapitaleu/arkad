@@ -64,8 +64,8 @@ Questions".
 ### Consequences
 
 - The step has 25 GB of room under its cap.
-- If the next full run after a replay bills about 112 GB in this step, the replaced files are the cause of the
-  increase.
+- If the next full run after a replay bills about 112 GB in this step, compare the bill with the size of the
+  current files. A higher bill points to the replaced files.
 - `mirror_filed_amounts` takes 0.83 GB, as estimated. With the table and the columns of STA-1015, gold takes
   about 10.1 GB of storage, so about 0.6 GB of the free 10 GiB stay.
 
@@ -73,7 +73,8 @@ Questions".
 
 - The 124.0 GB and the 95.0 GB: the workflow result of the run `31018254` in `arkad-dev-516509`, on 2026-12-24.
 - The 0.83 GB: `bq show` of `gold.mirror_filed_amounts` in `arkad-dev-516509`, on 2026-12-24.
-- The 10.1 GB: the estimate in [`daily_build.md`](../../gold/design/daily_build.md), "Cost".
+- The 10.1 GB: an estimate of 2026-12-24. It adds 8.6 GB for the other tables, 0.83 GB for
+  `mirror_filed_amounts`, 0.3 GB for `line_facts`, and 0.4 GB for the columns `inputs` and `sources`.
 
 ## Options Considered
 

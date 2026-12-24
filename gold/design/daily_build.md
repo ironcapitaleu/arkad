@@ -860,11 +860,12 @@ The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 
 bill about 1,000 GB, 91% of the free tier of 1,100 GB. That leaves about 100 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 36 GB, or a month more than the free tier. Both numbers are under these
-bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
+daily build bills more than about 36 GB, or a month more than the free tier. The numbers of a month
+without a full run are under these bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
 A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other
-work. With 30 daily runs, it bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+work. With 30 daily runs, it bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21.
+Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the

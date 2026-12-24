@@ -233,7 +233,7 @@ A daily build then bills about 33.3 GB, above the bound of 30 GB.
   month of 30 days with one such run bills about 1,095 GB, so about 5 GB stay for other work. A month of 31
   days bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21. Such a month alone does not
   open the decision again. Each 100 GB above the free tier costs about US$0.80.
-- A second run in the mode `full` in one month passes the free tier by about 120 GB, about US$1.00. The run
+- A second run in the mode `full` in one month of 30 days passes the free tier by about 120 GB, about US$1.00. The run
   `31018254` billed 124.0 GB, so these numbers replace the 110 GB, the 957 GB, the 143 GB, and the 33 GB of
   Amendment 4.
 - A further line in `line_facts` adds little to the bill, because the build already reads the columns.
