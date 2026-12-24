@@ -252,6 +252,64 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the Apple fixture with an operating cash flow of 90, and a section `provenance` with the
+    /// filed amount.
+    fn body_with_provenance(filed: i64) -> Value {
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        let period_end = body["financials"]["annual"]["period_ends"][0].clone();
+        body["financials"]["annual"]["lines"]["OperatingCashFlow"][0] = json!(90);
+        body["provenance"] = json!({
+            "rules": [{"rule": "us-gaap/alias/operating-cash-flow@1", "formula": "As filed", "reason": "The filing reports it."}],
+            "facts": {
+                "element": ["NetCashProvidedByUsedInOperatingActivities", "PaymentsForPurchaseOfOtherAssets1"],
+                "value": [filed, 80],
+                "period_start": [null, null],
+                "period_end": [period_end, period_end],
+                "accession_number": ["0000320193-25-000079", "0000320193-25-000079"]
+            },
+            "values": [{
+                "concept": "OperatingCashFlow",
+                "block": "annual",
+                "period_end": period_end,
+                "rules": ["us-gaap/alias/operating-cash-flow@1"],
+                "add": [0],
+                "subtract": [],
+                "left_out": [{"fact": 1, "reason": "part_of_counted_fact"}]
+            }]
+        });
+        body
+    }
+
+    #[test]
+    fn should_pass_when_the_provenance_gives_the_value() {
+        let contract = Contract::new();
+        let body = body_with_provenance(90);
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_provenance_check_when_a_value_differs_from_its_facts() {
+        let contract = Contract::new();
+        let body = body_with_provenance(100);
+
+        let expected_result = Some(FileCheck::Provenance);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_fail_the_schema_check_when_a_segment_entry_has_no_parent_member() {
         let contract = Contract::new();

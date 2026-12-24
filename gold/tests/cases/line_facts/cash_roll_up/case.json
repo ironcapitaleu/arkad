@@ -1,5 +1,5 @@
 {
-  "description": "The filing reports no total of the operating cash flow. Silver derives it from the change in cash less the other flows. The part of the continuing operations does not cover the whole flow.",
+  "description": "The filing reports no total of the operating cash flow. Silver derives it from the change in cash less the other flows and the exchange rate effect. The part of the continuing operations does not cover the whole flow.",
   "sql": "line_facts.sql",
   "mode": "select",
   "args": {}

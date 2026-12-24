@@ -895,11 +895,12 @@ section holds two lists and one table:
 
 [`design/daily_build.md`](design/daily_build.md), "Facts of a Line", gives the meaning of each `reason`.
 
-- The sum of `add` less the sum of `subtract` is the value in `financials`. The export recalculates each
+- The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
-- A value without an entry in `values` has no provenance. Then its facts do not add up, or gold has no text
-  for its rule. A reader shows that the origin is not known.
-- `free_cash_flow` is `OperatingCashFlow` less `CapitalExpenditures`, so its facts are the facts of both
+- A value without an entry in `values` has no provenance. Then its facts do not add up, one fact
+  appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
+- An entry names a fact at most once, and a value has at most one entry.
+- `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets

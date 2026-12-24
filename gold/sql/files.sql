@@ -558,6 +558,8 @@ provenance_values AS (
     AND provenance_facts.element = facts.element
     AND provenance_facts.value = facts.value
   GROUP BY facts.cik, facts.block, facts.period_end, facts.concept
+  -- The export refuses an entry that names one fact twice, so such a value stays without provenance.
+  HAVING COUNT(*) = COUNT(DISTINCT position)
 ),
 
 value_lists AS (

@@ -176,6 +176,23 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_facts_when_a_fact_has_no_accession_number() {
+        let body = json!({"provenance": {"facts": {
+            "element": ["PaymentsForSoftware", "PaymentsToDevelopSoftware"],
+            "accession_number": ["0001640147-26-000010"]
+        }}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'provenance.facts' has 2 entries in 'element' and 1 in 'accession_number'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_the_segment_when_a_segment_has_fewer_values_than_fiscal_years() {
         let body = json!({
             "financials": {

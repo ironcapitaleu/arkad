@@ -107,7 +107,7 @@
       }
     },
     "provenance": {
-      "description": "The filed facts behind each value of the operating cash flow and of the capital expenditures. Gold writes the key in each file. A value without an entry in `values` has no provenance. A file of an earlier build does not have the key. gold/DESIGN.md, `provenance`, gives the rules.",
+      "description": "The filed facts behind each value of the operating cash flow and of the capital expenditures. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
       "type": "object",
       "required": ["rules", "facts", "values"],
       "additionalProperties": false,
@@ -135,7 +135,7 @@
             "element": {
               "description": "The US GAAP element as filed.",
               "type": "array",
-              "items": { "$ref": "#/$defs/concept" }
+              "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
             },
             "value": {
               "description": "The amount as filed.",
@@ -155,7 +155,7 @@
           }
         },
         "values": {
-          "description": "One entry per value with provenance. The facts of `add` less the facts of `subtract` give the value of the line in `financials`.",
+          "description": "One entry per value with provenance. The facts of `add` minus the facts of `subtract` give the value of the line in `financials`.",
           "type": "array",
           "items": {
             "type": "object",
