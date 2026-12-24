@@ -29,8 +29,9 @@ innermost_concepts! {
         DepreciationAmortization => "Depreciation & Amortization",
         /// Share-based compensation expense.
         ShareBasedCompensation => "Share-Based Compensation",
-        /// Capital expenditures: the payments for every productive asset, intangible assets and
-        /// software included (`PaymentsToAcquireProductiveAssets`).
+        /// Capital expenditures: the payments for productive assets, such as property, equipment, and
+        /// software (`PaymentsToAcquireProductiveAssets`). Purchases of intangible assets count only
+        /// if the filing reports them inside the total.
         CapitalExpenditures => "Capital Expenditures",
         /// Acquisitions: the payments for businesses, less the cash of the acquired businesses
         /// (`PaymentsToAcquireBusinessesNetOfCashAcquired`).

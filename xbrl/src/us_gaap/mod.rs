@@ -663,7 +663,7 @@ mod tests {
     use crate::core::alias::resolve_aliases;
     use crate::core::candidate::CandidateValue;
     use crate::core::confidence::Confidence;
-    use crate::core::dedup::{STANDING_LINE_TOTALS, more_precise};
+    use crate::core::dedup::{STANDING_LINE_TOTALS, more_precise, newest_filing};
     use crate::core::elements::{
         AverageSharesConcept, BalanceSheetConcept, CanonicalElementKind, CashFlowConcept,
         DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
@@ -671,6 +671,7 @@ mod tests {
     use crate::core::fact::{AsIsFact, Decimals, Dimensions, FactValue, TaxonomyVersion};
     use crate::core::finding::Finding;
     use crate::core::period::{Duration, Period};
+    use crate::core::period_identity::derive_q4;
     use crate::core::scope::Scope;
     use crate::core::taxonomy::reference::{Balance, LineTotalOrder, NeededLines, PeriodType};
     use crate::core::taxonomy::registry::{Plugin, Registry};
@@ -2122,7 +2123,7 @@ mod tests {
     }
 
     #[test]
-    fn should_need_at_least_one_line_for_every_line_total_with_replaced_parts() {
+    fn should_not_need_each_line_for_every_line_total_with_replaced_parts() {
         let definitions = mappings::LINE_TOTAL_CONCEPTS;
 
         let expected_result: Vec<&str> = Vec::new();
@@ -2203,7 +2204,6 @@ mod tests {
             IncomeStatementConcept::InterestExpense.element(),
             IncomeStatementConcept::PretaxIncome.element(),
             CashFlowConcept::DepreciationAmortization.element(),
-            CashFlowConcept::CapitalExpenditures.element(),
             CashFlowConcept::DividendsPaid.element(),
             CashFlowConcept::ShareRepurchases.element(),
             CashFlowConcept::NetChangeInCash.element(),
@@ -3251,31 +3251,6 @@ mod tests {
         let us_gaap = UsGaap::new();
 
         let expected_result = vec![
-            (
-                CashFlowConcept::CapitalExpenditures.element(),
-                PartAliases {
-                    rule: rule("us-gaap/part/capital-expenditures@1"),
-                    parts: vec![concept(
-                        "us-gaap",
-                        "PaymentsToAcquirePropertyPlantAndEquipment",
-                    )],
-                    own_other_parts: vec![],
-                    other_part_totals: vec![],
-                    parts_checked_for_segments: vec![],
-                    narrow_parts: vec![],
-                    parts_proven_on_axis: vec![],
-                    parts_only_without: vec![],
-                    other_parts: vec![
-                        concept("us-gaap", "PaymentForAcquisitionCryptoAsset"),
-                        concept("us-gaap", "PaymentsForDelayedTaxExemptExchange"),
-                        concept("us-gaap", "PaymentsForSoftware"),
-                        concept("us-gaap", "PaymentsToAcquireEquipmentOnLease"),
-                        concept("us-gaap", "PaymentsToAcquireIntangibleAssets"),
-                        concept("us-gaap", "PaymentsToAcquireMineralRights"),
-                        concept("us-gaap", "PaymentsToAcquireOtherProductiveAssets"),
-                    ],
-                },
-            ),
             (
                 CashFlowConcept::DividendsPaid.element(),
                 PartAliases {
@@ -7854,6 +7829,199 @@ mod tests {
         )];
 
         let result = reported_values(&facts, CashFlowConcept::InvestmentProceeds.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_software_and_leave_out_the_intangible_assets_for_snowflake_2024() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "35086000"),
+            ("PaymentsToAcquireIntangibleAssets", "28744000"),
+            ("PaymentsToDevelopSoftware", "34133000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(69_219_000),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_every_line_as_capital_expenditures_when_the_filing_reports_no_total()
+    {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        // Another test covers `PaymentsForSoftware`, because it replaces two of these lines.
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
+            ("PaymentsToAcquireEquipmentOnLease", "2"),
+            ("PaymentsToDevelopSoftware", "4"),
+            ("PaymentsToAcquireSoftware", "8"),
+            ("PaymentsToAcquireMineralRights", "16"),
+            ("PaymentsToAcquireOtherProductiveAssets", "32"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(63),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_segment_capital_expenditures_when_only_the_company_reports_software() {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "100"),
+            ("PaymentsToDevelopSoftware", "5"),
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "60"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(105), BigDecimal::from(60)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_software_once_in_the_capital_expenditures_when_the_filing_also_reports_its_parts()
+     {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
+            ("PaymentsForSoftware", "2"),
+            ("PaymentsToDevelopSoftware", "4"),
+            ("PaymentsToAcquireSoftware", "8"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(3),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Synopsys reports the purchase of a business as intangible assets.
+    #[test]
+    fn should_leave_out_the_intangible_assets_from_the_capital_expenditures_for_synopsys_2025() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "169454000"),
+            ("PaymentsToAcquireIntangibleAssets", "16681257000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(169_454_000),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_crypto_assets_from_the_capital_expenditures_when_the_filing_reports_them()
+     {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
+            ("PaymentForAcquisitionCryptoAsset", "2"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(1),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_filed_total_as_capital_expenditures_when_the_filing_also_reports_the_lines()
+    {
+        let facts = facts_of(&[
+            ("PaymentsToAcquireProductiveAssets", "10"),
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "7"),
+            ("PaymentsToAcquireIntangibleAssets", "3"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/capital-expenditures@1"),
+            BigDecimal::from(10),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_capital_expenditures_when_the_filing_reports_no_property_and_equipment() {
+        let facts = facts_of(&[("PaymentsToDevelopSoftware", "4")]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_capital_expenditures_when_the_filing_reports_a_delayed_tax_exempt_exchange() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "1"),
+            ("PaymentsForDelayedTaxExemptExchange", "2"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_fourth_quarter_when_only_the_year_reports_software() {
+        let year = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "100"),
+            ("PaymentsToDevelopSoftware", "5"),
+        ]);
+        let nine_months = facts_of(&[("PaymentsToAcquirePropertyPlantAndEquipment", "70")]);
+        let mut facts = over(date(2023, 1, 1), date(2023, 12, 31), year);
+        facts.extend(over(date(2023, 1, 1), date(2023, 9, 30), nine_months));
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let candidates = resolve_aliases(&more_precise(&facts), &registry).candidates;
+
+        let expected_result = vec![BigDecimal::from(35)];
+
+        let result: Vec<BigDecimal> = derive_q4(&newest_filing(&candidates), &candidates)
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
