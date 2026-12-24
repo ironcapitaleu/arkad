@@ -1,0 +1,6 @@
+{
+  "description": "The quarter of 2025-06-30 has a NetIncome value and no Revenue value, so it has no net margin and no revenue growth. The quarter one year later has no revenue growth.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

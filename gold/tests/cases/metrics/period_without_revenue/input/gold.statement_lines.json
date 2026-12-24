@@ -1,0 +1,42 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Revenue",
+    "value": 150,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-06-30",
+    "concept": "NetIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 30,
+    "derived": false
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "NetIncome",
+    "value": 30,
+    "derived": false
+  }
+]
