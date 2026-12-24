@@ -581,6 +581,7 @@ xbrl/src/core/statement/
   balance_sheet.rs               BalanceSheet view
   income_statement.rs            IncomeStatement view
   cash_flow.rs                   CashFlowStatement view
+  layout.rs                      statement_layout, LayoutRow, LayoutLine, Term
 ```
 
 **Each statement module owns its part of the tree.** `balance_sheet.rs` holds the placement of
@@ -2155,8 +2156,8 @@ pub struct TemplateCheck {
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
   concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
   broker-dealer and real estate. Their three lists are empty. Metrics are part of gold.
-- **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule. A fourth
-  list of a template, planned, names each further concept that is no row and no term of an other
+- **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule.
+  `Template::concepts_without_row` names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
 - **Groups.** No template removes a group. Whether a balance sheet is classified is a fact of the
   filing, not of its template. If a filing is not classified, the closed groups `assets` and
@@ -2538,8 +2539,14 @@ The members in million USD, for the 10-K of 2025:
 #### Layout of a Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
-> [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The code does not hold the
-> join yet.
+> [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). `statement_layout` in
+> `core/statement/layout.rs` holds the join. The negative other check does not read it yet.
+
+`statement_layout(kind, template)` returns the rows of one statement in their order. A `LayoutRow`
+holds a concept or an other line, its depth, and its weight. An other line holds its parent and its
+terms: the members that it subtracts from the parent. A term holds the children that stand for it if
+it has no value. The start of a step is a term too, but it has no children: if a start has no value,
+the other line has none either. `Term::is_start` marks it.
 
 The layout of a statement comes from the groups of its template. Seven rules join the groups of
 `statement::groups()` and those of the template:
