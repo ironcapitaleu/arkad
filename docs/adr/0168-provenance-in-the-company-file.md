@@ -11,8 +11,8 @@
 A user must be able to check each value of a chart against the filings, and then agree or disagree with the
 calculation. The first values are the operating cash flow, the capital expenditures, and the free cash flow.
 
-The gold table `line_facts` names the filed facts behind each value and the facts that the value leaves out
-([STA-1015](https://linear.app/state-machine/issue/STA-1015), accessed 2026-12-24). The company file must carry them to the frontend. The choice binds the SQL that
+A new gold table, `line_facts`, will name the filed facts behind each value and the facts that the value leaves
+out ([STA-1015](https://linear.app/state-machine/issue/STA-1015), accessed 2026-12-24). The company file must carry them to the frontend. The choice binds the SQL that
 writes the file ([STA-1008](https://linear.app/state-machine/issue/STA-1008), accessed 2026-12-24), the export,
 the frontend ([STA-1009](https://linear.app/state-machine/issue/STA-1009), accessed 2026-12-24), and each later
 line with a provenance.
@@ -30,9 +30,10 @@ line with a provenance.
 2. **The section names every fact with its accession number**, so a user finds it in the filing.
 3. **The section also names the facts that do not count, each with a reason.** A user who disagrees with a
    rule sees what the rule left out.
-4. **The formula and the reason of a rule are texts in `files.sql`.** A test fails if a rule of `xbrl` for
-   these lines has no text.
-5. **The export recalculates each value from its facts.** If one differs, the release stops.
+4. **The formula and the reason of a rule are texts in `files.sql`.** STA-1008 adds the texts, and a
+   test that fails if a rule of `xbrl` for these lines has no text.
+5. **The export recalculates each value from its facts.** If one differs, the release stops. The release also
+   stops if an entry names one fact twice or no fact, or if a value has two entries.
 6. **A value whose facts gold cannot name has no entry.** Gold never shows an uncertain origin.
 
 ## Options Considered
@@ -46,11 +47,13 @@ line with a provenance.
 ## Consequences
 
 - A row of `facts` takes about 110 bytes of JSON, and an entry of `values` about 190 bytes. `statement_lines`
-  holds about 587,000 values of the two lines. So the files grow by an estimate of 0.22 GB in total, from
+  holds about 587,000 values of the two lines, from 668,000 standardized facts. With the facts that are left
+  out, the estimate is 1 million rows of `facts`. So the files grow by an estimate of 0.22 GB in total, from
   0.45 GB, before compression. A company with 13 years and 52 quarters gets about 40 KB more.
 - A new line needs its concept in `mirror_standardized_facts.sql`, its elements in `refresh_mirror.sql`, its
   left-out facts in `line_facts.sql`, and the texts of its rules in `files.sql`.
-- `as_of` follows `as_is_facts` too, because the files show amounts of that dataset.
+- When STA-1008 writes the key, `as_of` must follow `as_is_facts` too, because the files then show amounts of
+  that dataset.
 
 ## Open Questions
 

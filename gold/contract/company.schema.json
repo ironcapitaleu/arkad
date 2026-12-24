@@ -155,7 +155,7 @@
           }
         },
         "values": {
-          "description": "One entry per value with provenance. The facts of `add` less the facts of `subtract` give the value of the line in `financials`.",
+          "description": "One entry per value with provenance. The facts of `add` minus the facts of `subtract` give the value of the line in `financials`.",
           "type": "array",
           "items": {
             "type": "object",

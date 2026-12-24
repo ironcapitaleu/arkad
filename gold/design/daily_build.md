@@ -621,7 +621,7 @@ service account `gold-export`.
 
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
-computes no value. Each row holds the path and the JSON text of one file. The job adds one file that
+writes no value that it computes. Each row holds the path and the JSON text of one file. The job adds one file that
 no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
@@ -645,7 +645,8 @@ error names the file and the check:
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
 8. `provenance`: the facts of each entry of `provenance.values` give the value of its line, and the file
-   holds each fact and each rule that an entry names.
+   holds each fact and each rule that an entry names. An entry names at least one fact, and each fact once. A
+   value has at most one entry.
 9. `schema_version`: the schema version of the row is the `schema_version` of the body.
 10. `body_cik`: the body of a company file names the CIK of its path.
 
