@@ -84,8 +84,8 @@ struct PlanEntities {
 ///    clock read of step 1. The reads of steps 2 to 4 come before the lease, because the expiry
 ///    depends on the task count.
 /// 7. It checks that the control store holds no plan at or after the new plan ID, and that the
-///    series runs that count are those of step 2. For this check and for step 8, it reads the list
-///    files a second time, once.
+///    series runs that count are those of step 2. One second read of the list files serves this
+///    check and step 8.
 /// 8. It takes the current series units, including those of runs that do not count, and decides
 ///    the unit keys. Under the lease no other series run writes units. Then it writes the
 ///    plan.
@@ -547,6 +547,25 @@ mod tests {
         .await
         .expect("Given a free lease and readable stores, the step should always succeed");
         let result = data.counts();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_series_units_of_both_datasets_when_a_run_counts() {
+        let stores = stores();
+        let facts = counted_base();
+        let findings = UnitManifestRow {
+            dataset: FindingRow::DATASET.to_owned(),
+            ..counted_base()
+        };
+        let units = vec![facts.clone(), findings.clone()];
+        write_units(&stores.data, 0, 0, units, "2026-11-02T01:00:00Z").await;
+        write_counted_plan(&stores.control, &[]).await;
+
+        let expected_result = vec![InputUnit::from(&facts), InputUnit::from(&findings)];
+
+        let result = planned(&stores).await.inputs;
 
         assert_eq!(result, expected_result);
     }

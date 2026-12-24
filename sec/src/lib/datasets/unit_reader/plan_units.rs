@@ -85,11 +85,13 @@ where
     let mut runs: BTreeMap<String, SeriesRuns> = BTreeMap::new();
     for_each_manifest_row(store, |mut row| {
         row.inputs = Vec::new();
-        if keep(&row) {
-            current.keep(row.clone());
-        }
         if row.unit_kind.is_series() {
+            if keep(&row) {
+                current.keep(row.clone());
+            }
             runs.entry(row.dataset.clone()).or_default().keep(row);
+        } else if keep(&row) {
+            current.keep(row);
         }
     })
     .await?;
@@ -156,7 +158,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_keep_the_unit_of_a_run_that_does_not_count_out_of_the_series_units_only() {
+    async fn should_return_only_the_current_unit_when_its_run_does_not_count() {
         let (_directory, store) = store();
         let failed_base = series_unit(
             UnitKind::SeriesBase,

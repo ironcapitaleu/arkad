@@ -40,7 +40,8 @@ impl UnitSnapshot {
             .get(&(unit_kind, unit_key.to_owned()))
     }
 
-    /// Keeps the row if it has the latest `written_at` of its dataset, source, and unit key.
+    /// Keeps the row if it has the latest `written_at` of its dataset, source, unit kind,
+    /// and `unit_key`.
     pub(super) fn keep(&mut self, row: UnitManifestRow) {
         let units = self.0.entry((row.dataset.clone(), row.source)).or_default();
         keep_latest(units, (row.unit_kind, row.unit_key.clone()), row);
