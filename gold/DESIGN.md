@@ -462,7 +462,8 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    100.5. The check fails in five cases:
    - The filings for the dates within 365 days span splits that multiply to 500 or more. The check can
      drop correct values, such as the values after the splits.
-   - Most nearby values are in the wrong scale. The check drops correct values.
+   - Most nearby values are in the wrong scale. The check drops the correct values and keeps the wrong
+     ones.
    - No other value lies within 365 days. The check misses a wrong value.
    - Half of the values within 365 days are in the wrong scale. The check can drop the correct values
      and keep the wrong ones.

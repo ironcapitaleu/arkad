@@ -88,16 +88,20 @@ ones include dates of large companies:
 | Roper Technologies | 2014-12-31 | 100,126 | 100,126,000 | 8, 4 |
 | Roper Technologies | 2015-12-31 | 100,870 | 100,900,000 | 5, 3 |
 
-The four dates have one cause. Most filings near the date have a wrong scale, and only later filings
-correct it. The old rule read the latest filing for each date, so it found the right scale.
+The four dates have one cause. Most counts near the date have a wrong scale, and only later filings
+correct it. The old rule read the latest filing for each date, so it kept the right count. For Public
+Service Enterprise Group, the old rule had one right and one wrong count. The right one stayed because it
+is the larger one.
 
 ## Consequences
 
 - Zillow Group shows the right count for 2017-12-31 and 2018-03-31. It shows none for 2018-06-30 and
   2018-09-30, because each filing for these dates has the wrong scale.
 - The rule loses correct counts too, and it replaces some of them with wrong ones. "Cover Page Counts" and
-  "Counts That Gold Shows" hold the numbers. A date is lost in three cases: most counts near it have a
-  wrong scale, half of them do, or they come from before large reverse splits.
+  "Counts That Gold Shows" hold the numbers. The check can drop the right count of a date in three cases:
+  - Most counts near the date have a wrong scale.
+  - Half of the counts near the date are too large.
+  - Most counts near the date come from before large reverse splits.
 - In a test of `split_events` on the same data, 7 splits are new and 5 are gone. 5 more move to
   another date. The tables below compare them with the filed counts.
 - 693 companies still show a jump. Some are real, such as a new company. Others have a wrong scale in
