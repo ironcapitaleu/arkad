@@ -97,7 +97,7 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, `silver.findings_all_units_of_series` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 200 GB in the mode `full` |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
@@ -333,9 +333,8 @@ Members" says for `mirror_member_labels`. Then no company has a template.
 
 A daily read of the full view `candidates` costs more than the read of the units that changed.
 `refresh_mirror` reads only the candidate units that changed since the last run. The same holds for
-`as_is_facts`, as "Filed Amounts" says. The ledger
-`built_units` holds the candidate units that `mirror_share_totals`, `mirror_share_counts`, and
-`mirror_average_shares` hold.
+`as_is_facts`, as "Filed Amounts" says. The ledger `built_units` lists the units of both datasets whose
+rows gold holds.
 
 `mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
 `input_members`, `filed`, `accepted`, `source`, `unit_key`, and `classes`. A candidate of silver enters the
@@ -809,18 +808,19 @@ If its input tables grow by about 48%, step 12 passes its cap, and the run fails
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The candidate units
 alone billed 29.70 GB on 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. The as-is units
-add about the 136 GB that "The Read of the Insert Set" gives. A full silver replay changes
+add 48.6 GB, the bytes that BigQuery named on 2026-12-24. A full silver replay changes
 every unit, so the next run in the mode `daily` passes the cap of 20 GB of step 4 and fails. After a
-full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 200 GB.
+full silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The steps of the table add up to 28.4 GB. So 30 daily runs bill about 850 GB, 77% of the free tier of
-1,100 GB. That leaves about 250 GB of each month for the other work in development. Each 100 GB above
+The steps of the table add up to 28.4 GB, and `mirror_filed_amounts` adds an estimate of 0.8 GB. So 30
+daily runs bill about 876 GB, 80% of the free tier of 1,100 GB. That leaves about 224 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB. Both numbers are under these
 bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-Runs in the mode `full` and replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+A month with 29 daily runs and one run in the mode `full` bills about 957 GB. Amendment 4 of ADR 0108
+allows it. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the

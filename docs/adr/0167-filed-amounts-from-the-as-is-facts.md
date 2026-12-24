@@ -16,6 +16,9 @@ filing, the element, and the period. It holds no amount. No row names a fact tha
 Snowflake filed 3.1 million USD of purchased intangible assets for the fiscal year to January 2026. The
 capital expenditures do not count them, and `standardized_facts` does not mention them.
 
+[ADR 0128](0128-share-total-as-a-standardized-fact.md), Amendment 2, rejected a read of `as_is_facts` for
+the share classes, because a candidate can hold them. No candidate holds a fact that a rule left out.
+
 The dataset `as_is_facts` holds every filed fact with its amount. The decision binds each later line and
 metric whose files show filed facts.
 
@@ -35,16 +38,17 @@ metric whose files show filed facts.
    derives the list from the crate `xbrl`: each element that can give or stop a value of one of the six
    flows, and each child of the filed total of the capital expenditures. A child that does not count is a
    fact that the rule left out.
-4. **The cap of `refresh_mirror` in the mode `full` is 200 GB.** The mode `daily` keeps its cap of 20 GB.
-   Amendment 4 of [ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md) records the new cap.
+4. **The caps of `refresh_mirror` stay: 20 GB in the mode `daily`, 120 GB in the mode `full`.** The mode
+   `full` needs about 78 GB: 29.7 GB for the candidates and 48.6 GB for the as-is facts.
 
 ## Options Considered
 
-Measured on 2026-12-24 in development. The sizes come from the Parquet files, not from a query.
+Measured on 2026-12-24 in development. BigQuery refused the read of option A under a low cap and named the
+bytes that it needs: 48.6 GB.
 
 | Option | Full replay of silver | Read per day | Read after a full replay |
 | ------ | --------------------- | ------------ | ------------------------ |
-| **A (chosen): gold reads `as_is_facts`** | None | The changed units | About 136 GB, about US$1.10 |
+| **A (chosen): gold reads `as_is_facts`** | None | The changed units | 48.6 GB, about US$0.40 |
 | B: silver writes the amounts next to `inputs` | One, about 2 hours | The new columns of every current row | The new columns of every current row |
 | C: gold reads `candidates` | None | The changed units | 0 GB more |
 
@@ -61,9 +65,12 @@ rows. A row takes about 170 bytes, so the table takes about 0.8 GB.
 
 - The first run after the merge must have the mode `full`. The ledger holds no unit of `as_is_facts`, so
   the guard stops a run in the mode `daily`.
-- A run in the mode `full` bills about 136 GB more than the 61.4 GB of 2026-12-24.
+- A run in the mode `full` bills about 48.6 GB more than the 61.4 GB of 2026-12-24. A
+  month with one such run passes 900 GB, and Amendment 4 of
+  [ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md) allows it.
 - A daily build bills up to 0.8 GB more, for the `DELETE`, and about 0.01 GB for the read of one filing
-  day. That is about 29.2 GB, under the 30 GB that reopen ADR 0108.
+  day. That is about 29.2 GB, under the 30 GB that reopen ADR 0108. The day of a new monthly Notes unit can
+  pass 30 GB, because ADR 0128 measured 1.1 GB for the read of one such unit.
 - The staging and output tables take about 9.4 GB of the 10 GiB of free storage.
 - The table holds no fact with dimensions. `xbrl` lets an other part or a blocking line of one member stop
   the value of the whole company. The table does not show such a fact.
@@ -77,13 +84,12 @@ rows. A row takes about 170 bytes, so the table takes about 0.8 GB.
 ## Open Questions
 
 - The daily bill and the storage are estimates. The first builds after the merge give the numbers.
-- The bill of the first run in the mode `full` is an estimate from the 136 GB of a read on 2026-12-04. If
-  a run passes 200 GB, or the full runs of a month pass the free tier, option B is open again.
+- If a run in the mode `full` passes 120 GB, or the full runs of a month pass the free tier, option B is
+  open again.
 
 ## Sources
 
-- [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the 136 GB of a read of all units of
-  `as_is_facts`, and the price of a query.
+- [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the price of a query.
 - [ADR 0166](0166-sum-of-the-capital-expenditure-lines.md): the lines of the capital expenditures.
 - `gcloud storage ls -l` of the folder `as_is_facts/` in development, and the metadata of 8 files of it,
   read on 2026-12-24.
