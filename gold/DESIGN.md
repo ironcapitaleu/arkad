@@ -42,10 +42,11 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key or a wider limit that an ADR names. Three keys are optional: `classes` of
+  version, except an optional key or a wider limit that an ADR names. Four keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
-  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), and `provenance`
-  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). A reader that finds
+  ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
+  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), and `full_name` of a segment
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -768,7 +769,7 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 
 - **`fiscal_year_ends`**: the ends of the fiscal years.
 - **`segments`**: one entry per axis, parent member, and member, with the `axis`, the `member` as
-  filed, a `name` to show, the `parent_member`, and one `revenue` and one `operating_income`
+  filed, a `name` to show, the `full_name`, the `parent_member`, and one `revenue` and one `operating_income`
   array. The entries come in the order of the axes `business`, `geographic`, `product`, and
   `subsegment`. One member can sit on two axes, so the axis, the parent member, and the member
   together name an entry.
@@ -829,8 +830,9 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 
 #### Segment Labels
 
-The `name` of a segment has at most 24 characters. It is the label that the company filed for the
-member, else a name that a rule builds from the member. No file of this repository holds a label
+The `full_name` of a segment is the label that the company filed for the member, else a name that a
+rule builds from the member. The `name` is the `full_name`, cut to at most 24 characters for the
+label of a chart. No file of this repository holds a label
 ([ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), Amendment 2).
 
 A segment takes the filed label of one of its members:
@@ -843,7 +845,7 @@ A segment takes the filed label of one of its members:
 2. In that filing, the `terseLabel` wins over the `label`.
 3. Drop a final ` [Member]`, ` [Domain]`, or ` [Axis]`, so `Amazon Web Services [Member]` becomes
    `Amazon Web Services`. A label that is empty after this step does not count.
-4. Cut the label by step 4 of the rule below.
+4. This is the `full_name`. Cut it by step 5 of the rule below for the `name`.
 
 A member without a filed label gets its name by this rule:
 
@@ -852,12 +854,13 @@ A member without a filed label gets its name by this rule:
    letter, after a run of two or more capitals that a capital and a lowercase letter follow, and
    before each digit that follows a letter.
 3. Write `and`, `of`, `the`, `for`, and `in` in lowercase, except as the first word.
-4. If the name is longer than 24 characters, keep the leading whole words that fit in 23
+4. Join `Mc` with the word after it. This is the `full_name`.
+5. For the `name`: if the name is longer than 24 characters, keep the leading whole words that fit in 23
    characters, and add `…`. If the first word alone is longer than 23 characters, keep its first
    23 characters, and add `…`.
 
 So `AmazonWebServicesSegment` becomes `Amazon Web Services`, `USAndCanada` becomes
-`US and Canada`, and `IPhone` stays `IPhone`. The query
+`US and Canada`, `McLaneCompany` becomes `McLane Company`, and `IPhone` stays `IPhone`. The query
 `SELECT DISTINCT cik, member, name FROM gold.segments WHERE name_source = 'rule'` lists the members
 without a filed label.
 
@@ -936,7 +939,8 @@ The fixtures follow the rules of this document. Seven facts describe their data:
 - Each company has the template `industrial` by the rule `us-gaap/template/classified@1`, because
   each has the line `CurrentAssets`. The value is derived from the fixtures, not read from silver.
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
-- The segment names are names that a person chose, not the filed labels of "Segment Labels". A
+- A person chose the `name` and the `full_name` of each segment. They are not the filed labels of
+  "Segment Labels". A
   member that a company renamed counts as one segment.
 - The geographic segments hold the values of the latest 10-K of each company only, so they cover
   the last three fiscal years. The read of an older Notes file of `as_is_facts`, such as `2025q1`,

@@ -299,12 +299,13 @@ WITH
         members.filed_member
     ) = 1
   ),
-  -- The rule for a member without a filed label, steps 1 to 3: drop a final period and a final
-  -- `Segment`, `Segments`, or `Member`, split the words, and write the small words in lowercase.
+  -- The rule for a member without a filed label, steps 1 to 4: drop a final period and a final
+  -- `Segment`, `Segments`, or `Member`, split the words, write the small words in lowercase, and join
+  -- `Mc` with the word after it, so `McLaneCompany` becomes `McLane Company`.
   rule_names AS (
     SELECT
       member,
-      ARRAY_TO_STRING(
+      REGEXP_REPLACE(ARRAY_TO_STRING(
         ARRAY(
           SELECT
             IF(
@@ -336,7 +337,7 @@ WITH
           ORDER BY position
         ),
         ' '
-      ) AS full_name
+      ), r'\bMc ([A-Z])', r'Mc\1') AS full_name
     FROM (SELECT DISTINCT member FROM segments)
   ),
   -- The full name of each member of a company: its filed label, else the name of the rule.
@@ -350,12 +351,13 @@ WITH
     LEFT JOIN filed_labels USING (cik, member)
     JOIN rule_names USING (member)
   ),
-  -- Step 4: a name over 24 characters keeps its leading whole words that fit in 23 characters,
+  -- Step 5: a name over 24 characters keeps its leading whole words that fit in 23 characters,
   -- or the first 23 characters of its first word, and ends with `…`.
   short_names AS (
     SELECT
       cik,
       member,
+      full_name,
       name_source,
       IF(
         CHAR_LENGTH(full_name) <= 24,
@@ -373,6 +375,7 @@ SELECT
   segments.parent_member,
   segments.member,
   short_names.name,
+  short_names.full_name,
   short_names.name_source,
   segments.fiscal_year_end,
   segments.revenue,

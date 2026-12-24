@@ -4,6 +4,7 @@
     "axis": "business",
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "filed",
     "fiscal_year_end": "2025-12-31",
     "revenue": "500"
@@ -13,6 +14,7 @@
     "axis": "business",
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "filed",
     "fiscal_year_end": "2025-12-31",
     "revenue": "600"

@@ -362,7 +362,7 @@ segment_years AS (
 ),
 
 segment_entries AS (
-  SELECT cik, axis, parent_member, member, MAX(name) AS name, MAX(template) AS template
+  SELECT cik, axis, parent_member, member, MAX(name) AS name, MAX(full_name) AS full_name, MAX(template) AS template
   FROM `${gold}.segments`
   GROUP BY cik, axis, parent_member, member
   HAVING IF(
@@ -382,6 +382,7 @@ segment_arrays AS (
       '{"axis":', TO_JSON_STRING(segment_entries.axis),
       ',"member":', TO_JSON_STRING(segment_entries.member),
       ',"name":', TO_JSON_STRING(segment_entries.name),
+      ',"full_name":', TO_JSON_STRING(segment_entries.full_name),
       ',"parent_member":', TO_JSON_STRING(segment_entries.parent_member),
       ',"template":', TO_JSON_STRING(segment_entries.template),
       ',"revenue":[', STRING_AGG(IFNULL(CAST(segments.revenue AS STRING), 'null'), ',' ORDER BY segment_years.fiscal_year_end),
@@ -397,7 +398,7 @@ segment_arrays AS (
     AND segments.parent_member IS NOT DISTINCT FROM segment_entries.parent_member
     AND segments.member = segment_entries.member
     AND segments.fiscal_year_end = segment_years.fiscal_year_end
-  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.parent_member, segment_entries.member, segment_entries.name, segment_entries.template
+  GROUP BY segment_entries.cik, segment_entries.axis, segment_entries.parent_member, segment_entries.member, segment_entries.name, segment_entries.full_name, segment_entries.template
 ),
 
 segment_year_lists AS (

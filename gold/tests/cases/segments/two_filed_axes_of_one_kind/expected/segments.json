@@ -5,6 +5,7 @@
     "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 500
@@ -15,6 +16,7 @@
     "parent_member": null,
     "member": "Devices",
     "name": "Devices",
+    "full_name": "Devices",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 300

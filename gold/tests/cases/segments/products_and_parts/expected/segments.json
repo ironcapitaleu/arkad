@@ -5,6 +5,7 @@
     "parent_member": null,
     "member": "Services",
     "name": "Services",
+    "full_name": "Services",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 300
@@ -15,6 +16,7 @@
     "parent_member": null,
     "member": "Cloud",
     "name": "Cloud",
+    "full_name": "Cloud",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 100
@@ -25,6 +27,7 @@
     "parent_member": null,
     "member": "IPhone",
     "name": "IPhone",
+    "full_name": "IPhone",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 200
@@ -35,6 +38,7 @@
     "parent_member": null,
     "member": "Mac",
     "name": "Mac",
+    "full_name": "Mac",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 50
@@ -45,6 +49,7 @@
     "parent_member": "Services",
     "member": "Search",
     "name": "Search",
+    "full_name": "Search",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 180
@@ -55,6 +60,7 @@
     "parent_member": "Services",
     "member": "Video",
     "name": "Video",
+    "full_name": "Video",
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 40
