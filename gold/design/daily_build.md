@@ -836,7 +836,7 @@ rounded.
 | 10. `build_filings` | 0.05 GB | | 5 GB |
 | 11. `build_statement_periods` | 1.79 GB | | 5 GB |
 | 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 5 GB |
-| 13. `build_split_events` | 0.56 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
+| 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
 | 14. `build_shares` | 0.17 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
 | 16. `build_metrics` | 1.29 GB | | 5 GB |

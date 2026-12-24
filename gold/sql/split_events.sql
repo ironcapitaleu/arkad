@@ -444,9 +444,10 @@ WITH RECURSIVE
     )
     WHERE EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),
-  -- The newest total of each filing, per company, numbered in the order of filing. A total that is
-  -- wrong in one filing does not count: the totals before and after it differ by less than 10%, and it
-  -- differs from the one before it by a factor of 1.4 or more. The smallest split ratio is 1.5.
+  -- The newest total of each filing, per company, numbered in the order of filing. A newest total can
+  -- be wrong in one filing. It does not count if two facts hold. The totals before and after it differ
+  -- by less than 10%. It differs from the total before it by a factor of 1.4 or more, because the
+  -- smallest split ratio is 1.5.
   company_totals AS (
     SELECT
       cik,
@@ -482,7 +483,8 @@ WITH RECURSIVE
   -- company shows a ratio and its reverse within three years, one of them can come from such a wrong
   -- total. So each of them counts only if the newest total moves with it: on a log scale, its change
   -- since the earlier filing lies closer to the ratio than to no change. If there are no two totals to
-  -- compare, the ratio counts.
+  -- compare, the ratio counts. Two events of one ratio that compare the same two totals show one split,
+  -- so the first one counts.
   moved_splits AS (
     SELECT * EXCEPT (has_reverse, new_total, old_total)
     FROM (
@@ -491,7 +493,7 @@ WITH RECURSIVE
         LOGICAL_OR(numerator > denominator) OVER by_ratio
           AND LOGICAL_OR(numerator < denominator) OVER by_ratio AS has_reverse,
         (
-          SELECT company.total
+          SELECT AS STRUCT company.position, company.total
           FROM UNNEST(split.totals) AS company
           WHERE company.position >= split.position
             AND NOT company.is_wrong
@@ -499,7 +501,7 @@ WITH RECURSIVE
           LIMIT 1
         ) AS new_total,
         (
-          SELECT company.total
+          SELECT AS STRUCT company.position, company.total
           FROM UNNEST(split.totals) AS company
           WHERE company.position < split.position
             AND company.filed <= split.previous_filed
@@ -526,7 +528,17 @@ WITH RECURSIVE
       )
     )
     WHERE NOT has_reverse
-      OR IFNULL(LN(new_total / old_total) / LN(numerator / denominator) > 0.5, TRUE)
+      OR IFNULL(
+        LN(new_total.total / old_total.total) / LN(numerator / denominator) > 0.5,
+        TRUE
+      )
+    QUALIFY NOT has_reverse
+      OR new_total IS NULL
+      OR old_total IS NULL
+      OR ROW_NUMBER() OVER (
+        PARTITION BY cik, numerator, denominator, old_total.position, new_total.position
+        ORDER BY filed, accepted, filing_id
+      ) = 1
   ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (
