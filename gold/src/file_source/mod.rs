@@ -24,9 +24,9 @@ pub use traits::FileSource;
 pub struct FileRow {
     /// The path at which the frontend serves the file, such as `companies/0000320193.json`.
     pub path: String,
-    /// The CIK of the company of a company file, or `None` for a list file.
+    /// The CIK of the company of a company file, or `None` for every other file.
     pub cik: Option<String>,
-    /// The kind of the file: `companies`, `screener`, or `company`.
+    /// The kind of the file: `companies`, `screener`, `company`, or `layouts`.
     pub kind: String,
     /// The version of the schema that the body follows.
     pub schema_version: Option<i64>,

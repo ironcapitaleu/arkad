@@ -20,7 +20,7 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 /// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
 /// the `shares_outstanding` of each class), each entry of `share_counts.counts` (`period_ends`,
 /// `values`, `filed`, and `period_starts` unless it is null), `segments` (`fiscal_year_ends` and the `revenue` and
-/// `operating_income` of each segment), and `filings`.
+/// `operating_income` of each segment), and `filings`. `layouts.json` holds no table.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
 ///
@@ -89,6 +89,7 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
             ));
             tables
         }
+        FileKind::Layouts => Vec::new(),
     }
 }
 

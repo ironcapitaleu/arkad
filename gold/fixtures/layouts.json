@@ -1,0 +1,4715 @@
+{
+  "layouts": {
+    "bank": {
+      "balance_sheet": [
+        {
+          "concept": "Assets",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total assets",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Cash and equivalents",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndDueFromBanks",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Cash and due from banks",
+          "weight": 1
+        },
+        {
+          "concept": "InterestBearingDepositsInBanks",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Interest-bearing deposits in banks",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other cash",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CashAndDueFromBanks",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "InterestBearingDepositsInBanks",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "AvailableForSaleSecurities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Securities available for sale",
+          "weight": 1
+        },
+        {
+          "concept": "HeldToMaturitySecurities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Securities held to maturity",
+          "weight": 1
+        },
+        {
+          "concept": "LoansNet",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Loans, net of the allowance",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermInvestments",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Short-term investments",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsReceivable",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Accounts receivable",
+          "weight": 1
+        },
+        {
+          "concept": "Inventory",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Inventory",
+          "weight": 1
+        },
+        {
+          "concept": "PropertyPlantEquipment",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Property, plant and equipment",
+          "weight": 1
+        },
+        {
+          "concept": "Goodwill",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Goodwill",
+          "weight": 1
+        },
+        {
+          "concept": "IntangibleAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Intangible assets",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating lease assets",
+          "weight": 1
+        },
+        {
+          "concept": "Assets",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other assets",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "CashAndDueFromBanks",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "InterestBearingDepositsInBanks",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AvailableForSaleSecurities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "HeldToMaturitySecurities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "LoansNet",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermInvestments",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Inventory",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PropertyPlantEquipment",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Goodwill",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IntangibleAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "LiabilitiesAndEquity",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total liabilities and equity",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "Deposits",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Deposits",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsPayable",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accounts payable",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermDebt",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Short-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "AccruedLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accrued liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredRevenue",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Deferred revenue",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesCurrent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease liabilities, current",
+          "weight": 1
+        },
+        {
+          "concept": "LongTermDebt",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Long-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesNonCurrent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease liabilities, non-current",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredTaxLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Deferred tax liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "Deposits",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsPayable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccruedLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "LongTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesNonCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredTaxLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "TemporaryEquity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Temporary equity",
+          "weight": 1
+        },
+        {
+          "concept": "Equity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total equity",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "AdditionalPaidInCapital",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Additional paid-in capital",
+          "weight": 1
+        },
+        {
+          "concept": "RetainedEarnings",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Retained earnings",
+          "weight": 1
+        },
+        {
+          "concept": "TreasuryStock",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Treasury stock",
+          "weight": -1
+        },
+        {
+          "concept": "AccumulatedOtherComprehensiveIncome",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accumulated other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 3,
+          "kind": "other",
+          "label": "Common stock and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AdditionalPaidInCapital",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "RetainedEarnings",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "TreasuryStock",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "AccumulatedOtherComprehensiveIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NoncontrollingInterest",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        }
+      ],
+      "cash_flow": [
+        {
+          "concept": "NetChangeInCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net change in cash",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "DepreciationAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Depreciation and amortization",
+          "weight": 1
+        },
+        {
+          "concept": "ShareBasedCompensation",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share-based compensation",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Working capital and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "NetIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepreciationAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShareBasedCompensation",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Investing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "LoansOriginatedNet",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in loans",
+          "weight": -1
+        },
+        {
+          "concept": "CapitalExpenditures",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Capital expenditures",
+          "weight": -1
+        },
+        {
+          "concept": "Acquisitions",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Acquisitions",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentPurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Purchases of investments",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentProceeds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Proceeds from investments",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other investing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "LoansOriginatedNet",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "CapitalExpenditures",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "Acquisitions",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentPurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentProceeds",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Financing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "DepositsChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in deposits",
+          "weight": 1
+        },
+        {
+          "concept": "DividendsPaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Dividends paid",
+          "weight": -1
+        },
+        {
+          "concept": "ShareRepurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share repurchases",
+          "weight": -1
+        },
+        {
+          "concept": "DebtIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt issued",
+          "weight": 1
+        },
+        {
+          "concept": "DebtRepaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt repaid",
+          "weight": -1
+        },
+        {
+          "concept": "DebtChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in debt",
+          "weight": 1
+        },
+        {
+          "concept": "StockIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Stock issued",
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other financing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "DepositsChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DividendsPaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "ShareRepurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtIssued",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DebtRepaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "StockIssued",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "ExchangeRateEffect",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Exchange rate effect",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndRestrictedCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Cash and restricted cash at the end",
+          "weight": 1
+        }
+      ],
+      "income_statement": [
+        {
+          "concept": "OperatingInterestIncome",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Interest income",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingInterestExpense",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Interest expense",
+          "weight": -1
+        },
+        {
+          "concept": "NetInterestIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net interest income",
+          "weight": 1
+        },
+        {
+          "concept": "NoninterestIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Noninterest income",
+          "weight": 1
+        },
+        {
+          "concept": "Revenue",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net revenue",
+          "weight": 1
+        },
+        {
+          "concept": "ProvisionForCreditLosses",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Provision for credit losses",
+          "weight": -1
+        },
+        {
+          "concept": "NoninterestExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Noninterest expense",
+          "weight": -1
+        },
+        {
+          "concept": "CompensationExpense",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Salaries and benefits",
+          "weight": 1
+        },
+        {
+          "concept": "OccupancyExpense",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Occupancy",
+          "weight": 1
+        },
+        {
+          "concept": "NoninterestExpense",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other noninterest expense",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CompensationExpense",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OccupancyExpense",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Income before tax",
+          "weight": 1
+        },
+        {
+          "concept": "IncomeTaxExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Income tax",
+          "weight": -1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other items after tax",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PretaxIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IncomeTaxExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToParent",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToNoncontrollingInterest",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        },
+        {
+          "concept": "OtherComprehensiveIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "ComprehensiveIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Comprehensive income",
+          "weight": 1
+        }
+      ]
+    },
+    "broker_dealer": {
+      "balance_sheet": [
+        {
+          "concept": "Assets",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total assets",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Current assets",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Cash and equivalents",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermInvestments",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Short-term investments",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsReceivable",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accounts receivable",
+          "weight": 1
+        },
+        {
+          "concept": "Inventory",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Inventory",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermInvestments",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Inventory",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Non-current assets",
+          "weight": 1
+        },
+        {
+          "concept": "PropertyPlantEquipment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Property, plant and equipment",
+          "weight": 1
+        },
+        {
+          "concept": "Goodwill",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Goodwill",
+          "weight": 1
+        },
+        {
+          "concept": "IntangibleAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Intangible assets",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease assets",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other non-current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PropertyPlantEquipment",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Goodwill",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IntangibleAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Assets",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other assets",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "CashAndEquivalents",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermInvestments",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccountsReceivable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Inventory",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "PropertyPlantEquipment",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Goodwill",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "IntangibleAssets",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseAssets",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "LiabilitiesAndEquity",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total liabilities and equity",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsPayable",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accounts payable",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Short-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "AccruedLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accrued liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredRevenue",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred revenue",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, current",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AccountsPayable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccruedLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesCurrent",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Non-current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "LongTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Long-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesNonCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, non-current",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredTaxLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred tax liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other non-current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "LongTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesNonCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredTaxLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other liabilities",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "AccountsPayable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccruedLiabilities",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredRevenue",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesCurrent",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "LongTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesNonCurrent",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredTaxLiabilities",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "TemporaryEquity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Temporary equity",
+          "weight": 1
+        },
+        {
+          "concept": "Equity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total equity",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "AdditionalPaidInCapital",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Additional paid-in capital",
+          "weight": 1
+        },
+        {
+          "concept": "RetainedEarnings",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Retained earnings",
+          "weight": 1
+        },
+        {
+          "concept": "TreasuryStock",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Treasury stock",
+          "weight": -1
+        },
+        {
+          "concept": "AccumulatedOtherComprehensiveIncome",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accumulated other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 3,
+          "kind": "other",
+          "label": "Common stock and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AdditionalPaidInCapital",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "RetainedEarnings",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "TreasuryStock",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "AccumulatedOtherComprehensiveIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NoncontrollingInterest",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        }
+      ],
+      "cash_flow": [
+        {
+          "concept": "NetChangeInCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net change in cash",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "DepreciationAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Depreciation and amortization",
+          "weight": 1
+        },
+        {
+          "concept": "ShareBasedCompensation",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share-based compensation",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Working capital and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "NetIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepreciationAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShareBasedCompensation",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Investing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "CapitalExpenditures",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Capital expenditures",
+          "weight": -1
+        },
+        {
+          "concept": "Acquisitions",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Acquisitions",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentPurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Purchases of investments",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentProceeds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Proceeds from investments",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other investing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CapitalExpenditures",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "Acquisitions",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentPurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentProceeds",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Financing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "DividendsPaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Dividends paid",
+          "weight": -1
+        },
+        {
+          "concept": "ShareRepurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share repurchases",
+          "weight": -1
+        },
+        {
+          "concept": "DebtIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt issued",
+          "weight": 1
+        },
+        {
+          "concept": "DebtRepaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt repaid",
+          "weight": -1
+        },
+        {
+          "concept": "DebtChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in debt",
+          "weight": 1
+        },
+        {
+          "concept": "StockIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Stock issued",
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other financing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "DividendsPaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "ShareRepurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtIssued",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DebtRepaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "StockIssued",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "ExchangeRateEffect",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Exchange rate effect",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndRestrictedCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Cash and restricted cash at the end",
+          "weight": 1
+        }
+      ],
+      "income_statement": [
+        {
+          "concept": "Revenue",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total revenue",
+          "weight": 1
+        },
+        {
+          "concept": "CostOfRevenue",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Cost of revenue",
+          "weight": -1
+        },
+        {
+          "concept": "GrossProfit",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Gross profit",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating expenses",
+          "weight": -1
+        },
+        {
+          "concept": "SellingGeneralAdmin",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Selling, general and administrative",
+          "weight": 1
+        },
+        {
+          "concept": "ResearchDevelopment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Research and development",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other operating expenses",
+          "terms": [
+            {
+              "children": [],
+              "concept": "SellingGeneralAdmin",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ResearchDevelopment",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other operating income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "GrossProfit",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "SellingGeneralAdmin",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ResearchDevelopment",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "OperatingExpenses",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Operating income",
+          "weight": 1
+        },
+        {
+          "concept": "InterestExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Interest expense",
+          "weight": -1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "OperatingIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "InterestExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Income before tax",
+          "weight": 1
+        },
+        {
+          "concept": "IncomeTaxExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Income tax",
+          "weight": -1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other items after tax",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PretaxIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IncomeTaxExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToParent",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToNoncontrollingInterest",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        },
+        {
+          "concept": "OtherComprehensiveIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "ComprehensiveIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Comprehensive income",
+          "weight": 1
+        }
+      ]
+    },
+    "industrial": {
+      "balance_sheet": [
+        {
+          "concept": "Assets",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total assets",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Current assets",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Cash and equivalents",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermInvestments",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Short-term investments",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsReceivable",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accounts receivable",
+          "weight": 1
+        },
+        {
+          "concept": "Inventory",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Inventory",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermInvestments",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Inventory",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Non-current assets",
+          "weight": 1
+        },
+        {
+          "concept": "PropertyPlantEquipment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Property, plant and equipment",
+          "weight": 1
+        },
+        {
+          "concept": "Goodwill",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Goodwill",
+          "weight": 1
+        },
+        {
+          "concept": "IntangibleAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Intangible assets",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease assets",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other non-current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PropertyPlantEquipment",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Goodwill",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IntangibleAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Assets",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other assets",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "CashAndEquivalents",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermInvestments",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccountsReceivable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Inventory",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "PropertyPlantEquipment",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Goodwill",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "IntangibleAssets",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseAssets",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "LiabilitiesAndEquity",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total liabilities and equity",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsPayable",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accounts payable",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Short-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "AccruedLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accrued liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredRevenue",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred revenue",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, current",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AccountsPayable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccruedLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesCurrent",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Non-current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "LongTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Long-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesNonCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, non-current",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredTaxLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred tax liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other non-current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "LongTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesNonCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredTaxLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other liabilities",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "AccountsPayable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccruedLiabilities",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredRevenue",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesCurrent",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "LongTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesNonCurrent",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredTaxLiabilities",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "TemporaryEquity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Temporary equity",
+          "weight": 1
+        },
+        {
+          "concept": "Equity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total equity",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "AdditionalPaidInCapital",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Additional paid-in capital",
+          "weight": 1
+        },
+        {
+          "concept": "RetainedEarnings",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Retained earnings",
+          "weight": 1
+        },
+        {
+          "concept": "TreasuryStock",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Treasury stock",
+          "weight": -1
+        },
+        {
+          "concept": "AccumulatedOtherComprehensiveIncome",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accumulated other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 3,
+          "kind": "other",
+          "label": "Common stock and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AdditionalPaidInCapital",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "RetainedEarnings",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "TreasuryStock",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "AccumulatedOtherComprehensiveIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NoncontrollingInterest",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        }
+      ],
+      "cash_flow": [
+        {
+          "concept": "NetChangeInCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net change in cash",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "DepreciationAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Depreciation and amortization",
+          "weight": 1
+        },
+        {
+          "concept": "ShareBasedCompensation",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share-based compensation",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Working capital and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "NetIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepreciationAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShareBasedCompensation",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Investing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "CapitalExpenditures",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Capital expenditures",
+          "weight": -1
+        },
+        {
+          "concept": "Acquisitions",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Acquisitions",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentPurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Purchases of investments",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentProceeds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Proceeds from investments",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other investing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CapitalExpenditures",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "Acquisitions",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentPurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentProceeds",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Financing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "DividendsPaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Dividends paid",
+          "weight": -1
+        },
+        {
+          "concept": "ShareRepurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share repurchases",
+          "weight": -1
+        },
+        {
+          "concept": "DebtIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt issued",
+          "weight": 1
+        },
+        {
+          "concept": "DebtRepaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt repaid",
+          "weight": -1
+        },
+        {
+          "concept": "DebtChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in debt",
+          "weight": 1
+        },
+        {
+          "concept": "StockIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Stock issued",
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other financing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "DividendsPaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "ShareRepurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtIssued",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DebtRepaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "StockIssued",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "ExchangeRateEffect",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Exchange rate effect",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndRestrictedCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Cash and restricted cash at the end",
+          "weight": 1
+        }
+      ],
+      "income_statement": [
+        {
+          "concept": "Revenue",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total revenue",
+          "weight": 1
+        },
+        {
+          "concept": "CostOfRevenue",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Cost of revenue",
+          "weight": -1
+        },
+        {
+          "concept": "GrossProfit",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Gross profit",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating expenses",
+          "weight": -1
+        },
+        {
+          "concept": "SellingGeneralAdmin",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Selling, general and administrative",
+          "weight": 1
+        },
+        {
+          "concept": "ResearchDevelopment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Research and development",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other operating expenses",
+          "terms": [
+            {
+              "children": [],
+              "concept": "SellingGeneralAdmin",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ResearchDevelopment",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other operating income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "GrossProfit",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "SellingGeneralAdmin",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ResearchDevelopment",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "OperatingExpenses",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Operating income",
+          "weight": 1
+        },
+        {
+          "concept": "InterestExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Interest expense",
+          "weight": -1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "OperatingIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "InterestExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Income before tax",
+          "weight": 1
+        },
+        {
+          "concept": "IncomeTaxExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Income tax",
+          "weight": -1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other items after tax",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PretaxIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IncomeTaxExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToParent",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToNoncontrollingInterest",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        },
+        {
+          "concept": "OtherComprehensiveIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "ComprehensiveIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Comprehensive income",
+          "weight": 1
+        }
+      ]
+    },
+    "insurer": {
+      "balance_sheet": [
+        {
+          "concept": "Assets",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total assets",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Cash and equivalents",
+          "weight": 1
+        },
+        {
+          "concept": "Investments",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total investments",
+          "weight": 1
+        },
+        {
+          "concept": "PremiumsReceivable",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Premiums receivable",
+          "weight": 1
+        },
+        {
+          "concept": "ReinsuranceRecoverables",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Reinsurance recoverables",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredPolicyAcquisitionCosts",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Deferred policy acquisition costs",
+          "weight": 1
+        },
+        {
+          "concept": "SeparateAccountAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Separate account assets",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsReceivable",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Accounts receivable",
+          "weight": 1
+        },
+        {
+          "concept": "Inventory",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Inventory",
+          "weight": 1
+        },
+        {
+          "concept": "PropertyPlantEquipment",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Property, plant and equipment",
+          "weight": 1
+        },
+        {
+          "concept": "Goodwill",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Goodwill",
+          "weight": 1
+        },
+        {
+          "concept": "IntangibleAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Intangible assets",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating lease assets",
+          "weight": 1
+        },
+        {
+          "concept": "Assets",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Investments",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PremiumsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ReinsuranceRecoverables",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredPolicyAcquisitionCosts",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "SeparateAccountAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Inventory",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PropertyPlantEquipment",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Goodwill",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IntangibleAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "LiabilitiesAndEquity",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total liabilities and equity",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "UnpaidClaims",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Unpaid claims and claim expenses",
+          "weight": 1
+        },
+        {
+          "concept": "FuturePolicyBenefits",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Future policy benefits",
+          "weight": 1
+        },
+        {
+          "concept": "UnearnedPremiums",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Unearned premiums",
+          "weight": 1
+        },
+        {
+          "concept": "PolicyholderFunds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Policyholder account balances",
+          "weight": 1
+        },
+        {
+          "concept": "SeparateAccountLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Separate account liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsPayable",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accounts payable",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermDebt",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Short-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "AccruedLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accrued liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredRevenue",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Deferred revenue",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesCurrent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease liabilities, current",
+          "weight": 1
+        },
+        {
+          "concept": "LongTermDebt",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Long-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesNonCurrent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease liabilities, non-current",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredTaxLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Deferred tax liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "UnpaidClaims",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "FuturePolicyBenefits",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "UnearnedPremiums",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PolicyholderFunds",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "SeparateAccountLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsPayable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccruedLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "LongTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesNonCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredTaxLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "TemporaryEquity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Temporary equity",
+          "weight": 1
+        },
+        {
+          "concept": "Equity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total equity",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "AdditionalPaidInCapital",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Additional paid-in capital",
+          "weight": 1
+        },
+        {
+          "concept": "RetainedEarnings",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Retained earnings",
+          "weight": 1
+        },
+        {
+          "concept": "TreasuryStock",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Treasury stock",
+          "weight": -1
+        },
+        {
+          "concept": "AccumulatedOtherComprehensiveIncome",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accumulated other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 3,
+          "kind": "other",
+          "label": "Common stock and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AdditionalPaidInCapital",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "RetainedEarnings",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "TreasuryStock",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "AccumulatedOtherComprehensiveIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NoncontrollingInterest",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        }
+      ],
+      "cash_flow": [
+        {
+          "concept": "NetChangeInCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net change in cash",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "DepreciationAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Depreciation and amortization",
+          "weight": 1
+        },
+        {
+          "concept": "ShareBasedCompensation",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share-based compensation",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Working capital and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "NetIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepreciationAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShareBasedCompensation",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Investing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "CapitalExpenditures",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Capital expenditures",
+          "weight": -1
+        },
+        {
+          "concept": "Acquisitions",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Acquisitions",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentPurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Purchases of investments",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentProceeds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Proceeds from investments",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other investing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CapitalExpenditures",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "Acquisitions",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentPurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentProceeds",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Financing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "PolicyholderDeposits",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Policyholder deposits",
+          "weight": 1
+        },
+        {
+          "concept": "PolicyholderWithdrawals",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Policyholder withdrawals",
+          "weight": -1
+        },
+        {
+          "concept": "DividendsPaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Dividends paid",
+          "weight": -1
+        },
+        {
+          "concept": "ShareRepurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share repurchases",
+          "weight": -1
+        },
+        {
+          "concept": "DebtIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt issued",
+          "weight": 1
+        },
+        {
+          "concept": "DebtRepaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt repaid",
+          "weight": -1
+        },
+        {
+          "concept": "DebtChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in debt",
+          "weight": 1
+        },
+        {
+          "concept": "StockIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Stock issued",
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other financing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PolicyholderDeposits",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PolicyholderWithdrawals",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DividendsPaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "ShareRepurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtIssued",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DebtRepaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "StockIssued",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "ExchangeRateEffect",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Exchange rate effect",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndRestrictedCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Cash and restricted cash at the end",
+          "weight": 1
+        }
+      ],
+      "income_statement": [
+        {
+          "concept": "PremiumsEarned",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Premiums earned",
+          "weight": 1
+        },
+        {
+          "concept": "NetInvestmentIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net investment income",
+          "weight": 1
+        },
+        {
+          "concept": "Revenue",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other revenue",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PremiumsEarned",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "NetInvestmentIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Revenue",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total revenue",
+          "weight": 1
+        },
+        {
+          "concept": "BenefitsLossesAndExpenses",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Benefits, losses and expenses",
+          "weight": -1
+        },
+        {
+          "concept": "PolicyholderBenefitsAndClaims",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Benefits and claims",
+          "weight": 1
+        },
+        {
+          "concept": "PolicyAcquisitionCostAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Amortization of policy acquisition costs",
+          "weight": 1
+        },
+        {
+          "concept": "InterestCreditedToPolicyholders",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Interest credited to policyholders",
+          "weight": 1
+        },
+        {
+          "concept": "BenefitsLossesAndExpenses",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other expenses",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PolicyholderBenefitsAndClaims",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "PolicyAcquisitionCostAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "InterestCreditedToPolicyholders",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "Revenue",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "PolicyholderBenefitsAndClaims",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "PolicyAcquisitionCostAmortization",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "InterestCreditedToPolicyholders",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "BenefitsLossesAndExpenses",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Income before tax",
+          "weight": 1
+        },
+        {
+          "concept": "IncomeTaxExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Income tax",
+          "weight": -1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other items after tax",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PretaxIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IncomeTaxExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToParent",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToNoncontrollingInterest",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        },
+        {
+          "concept": "OtherComprehensiveIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "ComprehensiveIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Comprehensive income",
+          "weight": 1
+        }
+      ]
+    },
+    "real_estate": {
+      "balance_sheet": [
+        {
+          "concept": "Assets",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total assets",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Current assets",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndEquivalents",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Cash and equivalents",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermInvestments",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Short-term investments",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsReceivable",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Accounts receivable",
+          "weight": 1
+        },
+        {
+          "concept": "Inventory",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Inventory",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermInvestments",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccountsReceivable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Inventory",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Non-current assets",
+          "weight": 1
+        },
+        {
+          "concept": "PropertyPlantEquipment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Property, plant and equipment",
+          "weight": 1
+        },
+        {
+          "concept": "Goodwill",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Goodwill",
+          "weight": 1
+        },
+        {
+          "concept": "IntangibleAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Intangible assets",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseAssets",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Operating lease assets",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentAssets",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other non-current assets",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PropertyPlantEquipment",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "Goodwill",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IntangibleAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Assets",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other assets",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "CashAndEquivalents",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermInvestments",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccountsReceivable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Inventory",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentAssets",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "PropertyPlantEquipment",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "Goodwill",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "IntangibleAssets",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseAssets",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentAssets",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "LiabilitiesAndEquity",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total liabilities and equity",
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "AccountsPayable",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accounts payable",
+          "weight": 1
+        },
+        {
+          "concept": "ShortTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Short-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "AccruedLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accrued liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredRevenue",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred revenue",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, current",
+          "weight": 1
+        },
+        {
+          "concept": "CurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AccountsPayable",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShortTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "AccruedLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesCurrent",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Non-current liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "LongTermDebt",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Long-term debt",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingLeaseLiabilitiesNonCurrent",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Operating lease liabilities, non-current",
+          "weight": 1
+        },
+        {
+          "concept": "DeferredTaxLiabilities",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Deferred tax liabilities",
+          "weight": 1
+        },
+        {
+          "concept": "NonCurrentLiabilities",
+          "depth": 3,
+          "kind": "other",
+          "label": "Other non-current liabilities",
+          "terms": [
+            {
+              "children": [],
+              "concept": "LongTermDebt",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "OperatingLeaseLiabilitiesNonCurrent",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DeferredTaxLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "Liabilities",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other liabilities",
+          "terms": [
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "AccountsPayable",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ShortTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "AccruedLiabilities",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredRevenue",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesCurrent",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "CurrentLiabilities",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "LongTermDebt",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "OperatingLeaseLiabilitiesNonCurrent",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "DeferredTaxLiabilities",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "NonCurrentLiabilities",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "TemporaryEquity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Temporary equity",
+          "weight": 1
+        },
+        {
+          "concept": "Equity",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Total equity",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "AdditionalPaidInCapital",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Additional paid-in capital",
+          "weight": 1
+        },
+        {
+          "concept": "RetainedEarnings",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Retained earnings",
+          "weight": 1
+        },
+        {
+          "concept": "TreasuryStock",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Treasury stock",
+          "weight": -1
+        },
+        {
+          "concept": "AccumulatedOtherComprehensiveIncome",
+          "depth": 3,
+          "kind": "concept",
+          "label": "Accumulated other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "EquityAttributableToParent",
+          "depth": 3,
+          "kind": "other",
+          "label": "Common stock and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "AdditionalPaidInCapital",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "RetainedEarnings",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "TreasuryStock",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "AccumulatedOtherComprehensiveIncome",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NoncontrollingInterest",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        }
+      ],
+      "cash_flow": [
+        {
+          "concept": "NetChangeInCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net change in cash",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "DepreciationAmortization",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Depreciation and amortization",
+          "weight": 1
+        },
+        {
+          "concept": "ShareBasedCompensation",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share-based compensation",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Working capital and other",
+          "terms": [
+            {
+              "children": [],
+              "concept": "NetIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepreciationAmortization",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ShareBasedCompensation",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Investing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "CapitalExpenditures",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Capital expenditures",
+          "weight": -1
+        },
+        {
+          "concept": "Acquisitions",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Acquisitions",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentPurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Purchases of investments",
+          "weight": -1
+        },
+        {
+          "concept": "InvestmentProceeds",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Proceeds from investments",
+          "weight": 1
+        },
+        {
+          "concept": "InvestingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other investing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "CapitalExpenditures",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "Acquisitions",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentPurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "InvestmentProceeds",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Financing cash flow",
+          "weight": 1
+        },
+        {
+          "concept": "DividendsPaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Dividends paid",
+          "weight": -1
+        },
+        {
+          "concept": "ShareRepurchases",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Share repurchases",
+          "weight": -1
+        },
+        {
+          "concept": "DebtIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt issued",
+          "weight": 1
+        },
+        {
+          "concept": "DebtRepaid",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Debt repaid",
+          "weight": -1
+        },
+        {
+          "concept": "DebtChange",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Net change in debt",
+          "weight": 1
+        },
+        {
+          "concept": "StockIssued",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Stock issued",
+          "weight": 1
+        },
+        {
+          "concept": "FinancingCashFlow",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other financing",
+          "terms": [
+            {
+              "children": [],
+              "concept": "DividendsPaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "ShareRepurchases",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtIssued",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DebtRepaid",
+              "start": false,
+              "weight": -1
+            },
+            {
+              "children": [],
+              "concept": "DebtChange",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "StockIssued",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "ExchangeRateEffect",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Exchange rate effect",
+          "weight": 1
+        },
+        {
+          "concept": "CashAndRestrictedCash",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Cash and restricted cash at the end",
+          "weight": 1
+        }
+      ],
+      "income_statement": [
+        {
+          "concept": "Revenue",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Total revenue",
+          "weight": 1
+        },
+        {
+          "concept": "CostOfRevenue",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Cost of revenue",
+          "weight": -1
+        },
+        {
+          "concept": "GrossProfit",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Gross profit",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Operating expenses",
+          "weight": -1
+        },
+        {
+          "concept": "SellingGeneralAdmin",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Selling, general and administrative",
+          "weight": 1
+        },
+        {
+          "concept": "ResearchDevelopment",
+          "depth": 2,
+          "kind": "concept",
+          "label": "Research and development",
+          "weight": 1
+        },
+        {
+          "concept": "OperatingExpenses",
+          "depth": 2,
+          "kind": "other",
+          "label": "Other operating expenses",
+          "terms": [
+            {
+              "children": [],
+              "concept": "SellingGeneralAdmin",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "ResearchDevelopment",
+              "start": false,
+              "weight": 1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other operating income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "GrossProfit",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [
+                {
+                  "children": [],
+                  "concept": "SellingGeneralAdmin",
+                  "start": false,
+                  "weight": 1
+                },
+                {
+                  "children": [],
+                  "concept": "ResearchDevelopment",
+                  "start": false,
+                  "weight": 1
+                }
+              ],
+              "concept": "OperatingExpenses",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "OperatingIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Operating income",
+          "weight": 1
+        },
+        {
+          "concept": "InterestExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Interest expense",
+          "weight": -1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other income",
+          "terms": [
+            {
+              "children": [],
+              "concept": "OperatingIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "InterestExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "PretaxIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Income before tax",
+          "weight": 1
+        },
+        {
+          "concept": "IncomeTaxExpense",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Income tax",
+          "weight": -1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 1,
+          "kind": "other",
+          "label": "Other items after tax",
+          "terms": [
+            {
+              "children": [],
+              "concept": "PretaxIncome",
+              "start": true,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "IncomeTaxExpense",
+              "start": false,
+              "weight": -1
+            }
+          ],
+          "weight": 1
+        },
+        {
+          "concept": "NetIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Net income",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToParent",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to the parent",
+          "weight": 1
+        },
+        {
+          "concept": "NetIncomeAttributableToNoncontrollingInterest",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Attributable to noncontrolling interests",
+          "weight": 1
+        },
+        {
+          "concept": "OtherComprehensiveIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Other comprehensive income",
+          "weight": 1
+        },
+        {
+          "concept": "ComprehensiveIncome",
+          "depth": 0,
+          "kind": "concept",
+          "label": "Comprehensive income",
+          "weight": 1
+        }
+      ]
+    }
+  },
+  "schema_version": 1
+}

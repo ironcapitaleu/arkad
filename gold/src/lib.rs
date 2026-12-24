@@ -10,12 +10,13 @@
 //!
 //! ## Modules
 //!
-//! - [`contract`]: The JSON Schemas of the three kinds of file and the checks that JSON Schema
+//! - [`contract`]: The JSON Schemas of the four kinds of file and the checks that JSON Schema
 //!   cannot express.
 //! - [`export`]: The [`export()`](export::export) run, its [`Manifest`](export::Manifest), and its
 //!   errors.
 //! - [`file_source`]: The [`FileSource`](file_source::FileSource) port that gives the rows of the
 //!   files table, and its `BigQuery` adapter.
+//! - [`layouts`]: The file of the statement rows of each industry template, which no table holds.
 //! - [`release_store`]: The [`ReleaseStore`](release_store::ReleaseStore) port that writes the
 //!   objects of a release, and its GCS adapter.
 //! - [`shared`]: The value types that more than one module uses, such as
@@ -24,6 +25,7 @@
 pub mod contract;
 pub mod export;
 pub mod file_source;
+pub mod layouts;
 pub mod release_store;
 pub mod shared;
 

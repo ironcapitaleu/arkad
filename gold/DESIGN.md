@@ -14,14 +14,13 @@ describes the tables, the daily build, and the export.
 | `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
 | `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
 | `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+| `layouts.json` | The rows of the three statements for each industry template | The company page | [`layouts.schema.json`](contract/layouts.schema.json) |
 
 `{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
 same when its ticker changes, so the path stays the same too.
 
-The schemas use JSON Schema, draft 2020-12. [`fixtures/`](fixtures/) holds the three kinds of file
-for six companies.
-
-"Statement Layouts" designs a fourth file, `layouts.json`. The build does not write it yet.
+The schemas use JSON Schema, draft 2020-12. [`fixtures/`](fixtures/) holds the four kinds of file,
+with the company files of six companies.
 
 ## Coverage
 
@@ -47,10 +46,10 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)) and `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)). A reader that finds
   an unknown version shows an error and no data. The current version
-  is 2 for `companies.json`, and 4 for `screener.json` and the company files.
+  is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`, and
-  `filings` in the view `silver.unit_manifests`.
+  `filings` in the view `silver.unit_manifests`. `layouts.json` holds no data, so it has no `as_of`.
 - **Columns, not rows.** A table is an object of arrays. Entry `i` of each array belongs to the
   same row. All arrays of one table have the same length. JSON Schema cannot check the lengths, so
   a reader checks them before it uses a table.
@@ -179,8 +178,8 @@ ratio that needs a price, such as the price-to-earnings ratio.
 
 ## Statement Layouts
 
-> **Status:** decided in [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The build
-> does not write the file yet.
+> **Status:** decided in [ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md). The job
+> `gold-export` writes the file.
 
 `layouts.json` holds the lines of the three statements for each industry template, in their order. A
 reader draws the statements of every company from it and from the `lines` of the company file. So a
@@ -201,16 +200,24 @@ of rows:
 | `label` | The label for people, such as "Net interest income" |
 | `depth` | The level of the row, from 0 |
 | `weight` | 1 or -1: how the row counts in its parent |
-| `terms` | Only for an `other` row: the members of the group, each with `concept`, `weight`, and `children`, a list of terms of the same shape. A concept that the layout leaves out, such as `CurrentAssets` for a bank, is no term |
+| `terms` | Only for an `other` row: the members of the group, each with `concept`, `weight`, `start`, and `children`, a list of terms of the same shape. A concept that the layout leaves out, such as `CurrentAssets` for a bank, is no term |
 
-- **Source.** The build writes the file from the groups of the `xbrl` crate, by the rules of
+`start` of a term is `true` for the start of a step, such as `NetIncome` for the other row of
+`OperatingCashFlow`.
+
+- **Source.** `gold/src/layouts/` writes the file from the function `statement_layout` of the `xbrl`
+  crate, by the rules of
   [`xbrl/DESIGN.md`, "Layout of a Template"](../xbrl/DESIGN.md#layout-of-a-template). No second list of
   lines exists.
+- **Labels.** `gold/src/layouts/labels.rs` holds the label of each row. A label can differ for one
+  template. `Revenue` reads "Net revenue" for a bank, because its interest expense stands above it. It
+  reads "Total revenue" for every other company. A row leaves out what its parent says, such as
+  "Attributable to the parent".
 - **Company without a template.** A reader uses the layout `industrial`.
 - **Empty rows.** A reader hides a row with no value in every shown period.
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
-  the parent has none. For a step, the start is a term too, and a start without a value gives `null`.
+  the parent has none. A term with `start` that has no value gives `null`.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
