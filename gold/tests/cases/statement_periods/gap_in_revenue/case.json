@@ -1,0 +1,6 @@
+{
+  "description": "NetIncome adds the period ends in a gap of the Revenue values, in both blocks: the fourth quarter of 2024 and the fiscal year 2023 have a NetIncome value and no Revenue value, between two period ends with Revenue. The quarter of 2023-12-31 lies before the first Revenue period end, so it adds nothing.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

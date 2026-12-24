@@ -1,0 +1,6 @@
+{
+  "description": "The quarter of 2025-06-30 has a NetIncome value and no Revenue value. The TTM revenue, its growth, and each ratio to it are null. The TTM net income and the TTM free cash flow take all four quarters.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
