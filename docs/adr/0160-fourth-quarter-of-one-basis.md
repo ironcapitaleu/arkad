@@ -60,6 +60,16 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** decision 5 does not hold for two values of two kinds. The TTM is then
   `null`, because its quarters can be of two kinds.
 
+## Amendment 2: `build_statement_lines` Computes the Value for the TTM
+
+- **Date:** 2026-12-24
+- **Reason:** `build_screener` read the facts only for decision 5, and billed 4.12 GB of its cap of 5 GB
+  ([ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
+- **Decision:** `build_statement_lines` computes the newest year less the newest nine months, in the
+  column `trailing_value` of `statement_lines`. The TTM sums that column. Decision 5 stays as it is.
+- **Consequence:** `build_screener` does not read `mirror_standardized_facts`. The item about it in
+  "Consequences" does not hold.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

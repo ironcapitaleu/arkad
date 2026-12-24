@@ -167,9 +167,9 @@ The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
   3.36 GB. The daily build then bills about 28.4 GB, and thirty builds about 850 GB. The new SQL gave the
   same 15,312 rows of `screener` and the same 15,552,285 lines as the run of that day.
 - The room under the bound of 30 GB is about 1.6 GB. If the facts grow by about 10%, a daily build can
-  pass it again. The largest step is then `build_mirror_standardized_facts`, with 7.04 GB.
+  pass it again. The largest step is `build_mirror_standardized_facts`, with 7.04 GB on 2026-12-24.
 - `build_statement_lines` has the least room under its cap, 1.64 GB of 5 GB.
-- The last item of "Consequences" in ADR 0160 no longer holds.
+- ADR 0160, Amendment 2, corrects its statement that `build_screener` reads the facts.
 - A `DELETE` can bill less than the size of the whole table. On 2026-12-24, `refresh_mirror` billed
   0.43 GB with three `DELETE` statements on tables of 1.71 GB. The cause is unknown. The choice of
   `TRUNCATE TABLE` stands, because it always bills 0 bytes.
@@ -181,6 +181,16 @@ The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
 | **`trailing_value` in `statement_lines` (chosen)** | 28.4 GB | One more column, and no step reads more |
 | A cap of 10 GB for `build_screener` | 31.3 GB | The build stays over the bound |
 | A short column for the kind of the rule in `mirror_standardized_facts` | Not measured. `rule` takes 0.75 GB of the read of each of two steps | `build_screener` still reads eight other columns of the facts |
+
+### Sources
+
+- The bytes before the change and the 0.43 GB of `refresh_mirror`: the workflow result of the run
+  `fae0a591` in `arkad-dev-516509`, on 2026-12-24.
+- The 1.09 GB of `build_screener` without the facts: the workflow result of the run `a500129f`, on
+  2026-12-23.
+- The 1.19 GB, the 3.36 GB, and the equal rows: a read-only script in dev on 2026-12-24, on the tables of
+  the run `fae0a591`. It built both tables as temporary tables.
+- The table sizes: `gold.__TABLES__` on 2026-12-23, and `bq show` on 2026-12-24.
 
 ## Options Considered
 

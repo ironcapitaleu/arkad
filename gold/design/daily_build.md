@@ -200,7 +200,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 `true`. The rule of [`../DESIGN.md`, "Derived Subtotals"](../DESIGN.md#derived-subtotals) applies
 to every company, in each block and period where `GrossProfit` or `OperatingExpenses` has no
 value. It fills both lines of Amazon, Meta, and Alphabet, and `OperatingExpenses` of Microsoft.
-`statement_lines.trailing_value` is what a quarter adds to a sum of four quarters. Only `screener`
+`statement_lines.trailing_value` is what a flow of a quarter adds to a sum of four quarters. Only `screener`
 reads it. [`../DESIGN.md`, "`screener.json`"](../DESIGN.md#screenerjson) defines it. `statement_lines`
 holds it because that step already reads each fact
 ([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
@@ -788,7 +788,7 @@ Runs in the mode `full` and replays of silver add to a month. Amendment 2 of ADR
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
-10 GiB of free storage.
+10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
 
 ## Access
 

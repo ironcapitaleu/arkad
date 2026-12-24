@@ -338,6 +338,7 @@
     "period_end": "2025-12-31",
     "concept": "Revenue",
     "value": 9999,
-    "derived": false
+    "derived": false,
+    "trailing_value": 9999
   }
 ]

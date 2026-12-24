@@ -1,8 +1,8 @@
 -- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
--- `trailing_value` is what a quarter adds to a sum of four quarters. "`screener.json`" of the same file
--- defines it. This query computes it for the screener, because it already reads each fact.
+-- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
+-- same file defines it. A balance and a per-share value keep their value. This query computes it for the screener, because it already reads each fact.
 WITH
   currencies AS (
     -- The unit of the Revenue value with the latest period end. If two units share that end, the
@@ -122,20 +122,20 @@ WITH
       ORDER BY later.quarters, later.period_start DESC
     ) = 1
   ),
-  -- What the newest year less the newest nine months adds to a fourth quarter that silver derived,
-  -- with a period identity or from a closed group of such quarters.
-  -- Silver can take the year as originally filed, so the two can differ. If only one of the newest two
-  -- values has a weaker rule, they are of two kinds. The difference is then NULL.
-  newest_year_differences AS (
+  -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
+  -- identity or from a closed group of such quarters.
+  -- Silver can take the year as originally filed, so the value of the quarter can differ. If only one of
+  -- the newest two values has a weaker rule, they are of two kinds. The trailing value is then NULL.
+  newest_fourth_quarters AS (
     SELECT
       fourth.cik,
       fourth.period_end,
       fourth.concept,
       IF(
         year.by_weaker_rule = nine_months.by_weaker_rule,
-        year.value - nine_months.value - fourth.value,
+        year.value - nine_months.value,
         NULL
-      ) AS difference
+      ) AS trailing_value
     FROM facts AS fourth
     JOIN facts AS nine_months
       ON nine_months.cik = fourth.cik
@@ -157,24 +157,24 @@ WITH
     ) = 1
   ),
   reported_lines AS (
-    -- A quarterly line without a row in `newest_year_differences` keeps its value as the
-    -- `trailing_value`. A NULL difference makes it NULL. An annual line has none.
+    -- A quarterly line without a row in `newest_fourth_quarters` keeps its value as the
+    -- `trailing_value`. An annual line has none.
     SELECT
       line.*,
       CASE
         WHEN line.block = 'annual' THEN NULL
-        WHEN differences.cik IS NULL THEN line.value
-        ELSE line.value + differences.difference
+        WHEN fourth.cik IS NULL THEN line.value
+        ELSE fourth.trailing_value
       END AS trailing_value
     FROM (
       SELECT * FROM filed_lines
       UNION ALL
       SELECT * FROM year_to_date_lines
     ) AS line
-    LEFT JOIN newest_year_differences AS differences
-      ON differences.cik = line.cik
-      AND differences.period_end = line.period_end
-      AND differences.concept = line.concept
+    LEFT JOIN newest_fourth_quarters AS fourth
+      ON fourth.cik = line.cik
+      AND fourth.period_end = line.period_end
+      AND fourth.concept = line.concept
   ),
   gross_profit AS (
     -- GrossProfit is Revenue minus CostOfRevenue where the line has no value. The value takes the
