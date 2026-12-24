@@ -656,8 +656,25 @@ If one date shows two splits, both count. Example: the totals of a date grow by 
 filing, and the classes of the same date grow by 12 since the filing before it. So a split of 4 for 1
 comes before the split of 3 for 1.
 
+**A split and its reverse.** A filing can give a wrong total for an old date, and the next filing
+corrects it. This looks like a split and its reverse. If a company shows a ratio and its reverse within
+three years, each of the two counts only if the newest total moves with it
+([ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md), Amendment 7):
+
+1. Gold takes the total of the latest date of each filing. It compares the filing that shows the ratio
+   with the earlier filing. On a log scale, the change must lie closer to the ratio than to no change.
+2. Gold skips a newest total that is wrong in one filing, and takes the next one. Such a total differs
+   from the one before it by a factor of 1.4 or more, and the totals before and after it differ by less
+   than 10%.
+3. If there are no two totals to compare, the ratio counts.
+
+This check does not cover the averages. If a company makes a split and its reverse with only one filing
+between them, gold drops both.
+
 After a merger, a filing can show the past of the other company. This can look like a split here,
 because the totals and the classes have no check of the net income.
+Such a check would also drop real splits, because a company can correct its net income in the filing
+that shows the split.
 
 **Splits from the average shares.** A company divides its earnings by the weighted average shares of
 the period. After a split it restates that average for each past period it shows. So `split_events`

@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000, STA-1011.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -444,6 +444,90 @@ WITH RECURSIVE
     )
     WHERE EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),
+  -- The newest total of each filing, per company, numbered in the order of filing. A total that is
+  -- wrong in one filing does not count: the totals before and after it differ by less than 10%, and it
+  -- differs from the one before it by a factor of 1.4 or more. The smallest split ratio is 1.5.
+  company_totals AS (
+    SELECT
+      cik,
+      ARRAY_AGG(
+        STRUCT(
+          position,
+          filing_id,
+          filed,
+          total,
+          IFNULL(
+            ABS(LN(next_total / previous_total)) < LN(1.1)
+            AND ABS(LN(total / previous_total)) >= LN(1.4),
+            FALSE
+          ) AS is_wrong
+        )
+      ) AS totals
+    FROM (
+      SELECT
+        *,
+        ROW_NUMBER() OVER by_filing AS position,
+        LAG(total) OVER by_filing AS previous_total,
+        LEAD(total) OVER by_filing AS next_total
+      FROM (
+        SELECT cik, filing_id, filed, accepted, CAST(total AS FLOAT64) AS total
+        FROM scaled
+        QUALIFY ROW_NUMBER() OVER (PARTITION BY cik, filing_id ORDER BY period_end DESC) = 1
+      )
+      WINDOW by_filing AS (PARTITION BY cik ORDER BY filed, accepted, filing_id)
+    )
+    GROUP BY cik
+  ),
+  -- A split changes the newest total of a filing too. A wrong total of an old date does not. If a
+  -- company shows a ratio and its reverse within three years, one of them can come from such a wrong
+  -- total. So each of them counts only if the newest total moves with it: on a log scale, its change
+  -- since the earlier filing lies closer to the ratio than to no change. If there are no two totals to
+  -- compare, the ratio counts.
+  moved_splits AS (
+    SELECT * EXCEPT (has_reverse, new_total, old_total)
+    FROM (
+      SELECT
+        split.* EXCEPT (position, totals),
+        LOGICAL_OR(numerator > denominator) OVER by_ratio
+          AND LOGICAL_OR(numerator < denominator) OVER by_ratio AS has_reverse,
+        (
+          SELECT company.total
+          FROM UNNEST(split.totals) AS company
+          WHERE company.position >= split.position
+            AND NOT company.is_wrong
+          ORDER BY company.position
+          LIMIT 1
+        ) AS new_total,
+        (
+          SELECT company.total
+          FROM UNNEST(split.totals) AS company
+          WHERE company.position < split.position
+            AND company.filed <= split.previous_filed
+            AND NOT company.is_wrong
+          ORDER BY company.position DESC
+          LIMIT 1
+        ) AS old_total
+      FROM (
+        SELECT
+          filing_splits.*,
+          company_totals.totals,
+          (
+            SELECT company.position
+            FROM UNNEST(company_totals.totals) AS company
+            WHERE company.filing_id = filing_splits.filing_id
+          ) AS position
+        FROM filing_splits
+        LEFT JOIN company_totals USING (cik)
+      ) AS split
+      WINDOW by_ratio AS (
+        PARTITION BY cik, GREATEST(numerator, denominator), LEAST(numerator, denominator)
+        ORDER BY UNIX_DATE(filed)
+        RANGE BETWEEN 1095 PRECEDING AND 1095 FOLLOWING
+      )
+    )
+    WHERE NOT has_reverse
+      OR IFNULL(LN(new_total / old_total) / LN(numerator / denominator) > 0.5, TRUE)
+  ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (
     SELECT
@@ -457,7 +541,7 @@ WITH RECURSIVE
         PARTITION BY cik, numerator, denominator
         ORDER BY filed, accepted, filing_id
       ) AS position
-    FROM filing_splits
+    FROM moved_splits
   ),
   -- For each event, the first later event of the same ratio filed nine or more months later.
   successors AS (

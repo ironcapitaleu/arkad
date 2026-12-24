@@ -286,6 +286,59 @@ The rule does not cover these cases:
 Source: `gold.split_events`, `gold.mirror_share_totals`, `gold.mirror_share_counts`, and
 `gold.mirror_average_shares` in dev, on 2026-12-24.
 
+## Amendment 7: A Split and Its Reverse Need the Newest Total
+
+Date: 2026-12-24. Decided by: the agent of [STA-1011](https://linear.app/state-machine/issue/STA-1011),
+accessed 2026-12-24. Reason: at 86 companies, `split_events` holds 94 pairs of neighboring events that
+cancel each other, such as 1:10 and then 10:1. The filed totals, classes, and averages of all 94 pairs
+show three causes and a rest:
+
+| Cause | Example |
+| ----- | ------- |
+| One filing gives a wrong total for an old date, and the next one corrects it | Carrols Restaurant Group: 51,049,377, then 5,104,937, then 51,049,377 for 2019-12-29 |
+| The company made the split, and a later filing gives an old total from before it | Western Asset Mortgage Capital: 60,380,105 for 2022-06-30, after the split of 1:10 |
+| One filing gives all its totals wrong, the newest one too | iSign Solutions: 576,000 between two filings with 5,760,000 and 5,762,000 |
+| Both changes fit the newest totals | Fuse Enterprises: 5:1 in 2017 and 1:5 in 2024 |
+
+**A ratio and its reverse within three years count only if the newest total moves with them.**
+
+1. The newest total of a filing is the total of its latest date. Gold compares it with the newest total
+   of the earlier filing. On a log scale, the change must lie closer to the ratio than to no change.
+2. A newest total that is wrong in one filing does not count: the totals before and after it differ by
+   less than 10%, and it differs from the one before it by a factor of 1.4 or more.
+3. If there are no two totals to compare, the ratio counts.
+4. The rule covers the events of the totals and the classes. It does not cover the averages.
+
+In dev, the rule removes 107 of the 4,328 rows of `split_events`, and 3 rows are new. The changes lie at
+64 companies. Of the 94 pairs, 41 lose both events, 30 lose one, and 23 stay.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the newest total, for a ratio with a reverse within three years** | Removes 107 rows |
+| B: the newest total, for each ratio | 337 more ratios fail. Many are real: the company also sold shares near the split |
+| C: drop each pair | Drops real splits, such as 1:10 at Western Asset Mortgage Capital |
+| D: the median of the newest totals of three filings | Drops real splits, such as 1:6 at Rezolute in 2014 |
+| E: no limit of three years | Drops 1:5 at Freight Technologies in 2026, because of a wrong 5:1 in 2022 |
+
+**The totals and the classes get no check of the net income.** At 120 events, each shared period has
+another net income than in the earlier filing, by more than 10%. At 88 of them, the newest total moves
+with the ratio, so a check would drop many real splits. The check would not repair Elicio Therapeutics
+(CIK 1601485) either. The ratio of 1:94 there holds a reverse split and the exchange of shares in the
+merger. Without the event, the counts from before the merger stay on the old basis.
+
+The rule does not cover these cases:
+
+- Verity (CIK 1418115) keeps a wrong 10:1, because the newest total of that filing is wrong by a
+  factor of ten. The wrong 1:10 before it is gone, so the two no longer cancel each other.
+- Cyber Apps World (CIK 1230524) and 1847 Holdings (CIK 1599407) each get a wrong event from their
+  averages. The wrong pair of the totals had hidden it.
+- Snap Online Marketing (CIK 1567771) has no totals near the pair. At PURE Bioscience, one of the two
+  events comes from the averages. Both wrong pairs stay.
+- If a company makes a split and its reverse with one filing between them, that filing looks wrong, so
+  gold drops both.
+
+Source: as in Amendment 6.
+
 ## Options Considered
 
 | Option | Found | Verdict |
