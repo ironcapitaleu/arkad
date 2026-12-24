@@ -178,7 +178,19 @@ leaves the choice of the series step open.
 - `candidates` needs one unit per filing, because two units give the same values twice. A template
   is one row, so the rank alone is enough.
 
-Consequences: the layout in gold and the derived lines in silver come from the same row of a filing.
+Measured on 2026-12-24 on the stored rows of `transform_version` 29, for about 3,300 companies of
+13 of the 64 buckets, and the 17 companies that lost a fourth quarter of `Revenue`:
+
+- 89 banks gain 2,339 values of a duration of one quarter or more, and lose none.
+- 60 of the 65 lost quarters of `Revenue` come back. Three banks file a wrong total for the nine
+  months, and two companies have the industrial template.
+- 793 of 869 derived values of `PretaxIncome` lie within 1% of net income plus tax.
+- Companies with an unclassified balance sheet lose 128 derived current and noncurrent subtotals,
+  because their filings report no such split.
+
+Consequences: the layout in gold and the derived lines in silver come from the same source of a
+filing. Gold takes the Notes row that was loaded last, not that of the quarterly file. Both hold the
+same facts.
 
 ## Options Considered
 
