@@ -23,9 +23,9 @@ use xbrl::core::filing::EntityId;
 use crate::datasets::implementations::UnitInput;
 use crate::datasets::series_plan::SeriesMode;
 use crate::datasets::{
-    ArrowRow, CandidateRow, FilingRow, FindingKind, FindingRow, FindingStep, RowFilter,
-    StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates, kept_units,
-    read_files_with_inputs,
+    ArrowRow, CandidateRow, FilingRow, FilingTemplateRow, FindingKind, FindingRow, FindingStep,
+    RowFilter, StandardizedFactRow, UnitPreference, UnitReadError, current_filings_and_candidates,
+    current_templates, kept_units, read_files_with_inputs,
 };
 use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedSeriesInputRead;
@@ -40,12 +40,13 @@ pub use constants::STATE_NAME;
 
 /// Reads the rows of the entities of one series task from the units of its plan.
 ///
-/// - `candidates` and `standardized_facts`: it decodes only the row groups of the buckets of the
+/// - `candidates`, `filing_templates`, and `standardized_facts`: it decodes only the row groups of the buckets of the
 ///   task, and in them only the rows of the entities of the task.
 /// - `filings` and `findings`: it decodes the other columns only for the rows of the entities of
 ///   the task.
 /// - It keeps the `filings` and `candidates` rows of one unit per filing, by
 ///   [`current_filings_and_candidates`].
+/// - It keeps one `filing_templates` row per filing and dimensions, by [`current_templates`].
 /// - A base reads no unit of a series run, because it compares with no current row.
 /// - It keeps the path and the SHA-256 of each part it reads, for the `inputs` of the units of the
 ///   task.
@@ -82,6 +83,7 @@ impl<D> ReadSeriesInputs<D> {
 struct TaskRows {
     filings: Vec<(UnitPreference, Vec<FilingRow>)>,
     candidates: Vec<(UnitPreference, Vec<CandidateRow>)>,
+    templates: Vec<(UnitPreference, Vec<FilingTemplateRow>)>,
     findings: Vec<(Option<UnitPreference>, Vec<FindingRow>)>,
     facts: Vec<StandardizedFactRow>,
     inputs: Vec<UnitInput>,
@@ -112,7 +114,7 @@ where
             }
             let preference = || {
                 let source = unit.source.expect(
-                    "Given a task that SeriesTask::new checked, a candidates or filings unit should always have a source",
+                    "Given a task that SeriesTask::new checked, a candidates, filings, or filing_templates unit should always have a source",
                 );
                 UnitPreference::of(source, &unit.unit_key)
             };
@@ -127,6 +129,12 @@ where
                     rows.filings.push((
                         preference(),
                         self.read(unit, &by_entity, &mut rows.inputs).await?,
+                    ));
+                }
+                FilingTemplateRow::DATASET => {
+                    rows.templates.push((
+                        preference(),
+                        self.read(unit, &in_buckets, &mut rows.inputs).await?,
                     ));
                 }
                 FindingRow::DATASET => {
@@ -149,7 +157,8 @@ where
                         unit,
                         UnitReadError::UnexpectedDataset {
                             dataset: other.to_owned(),
-                            expected: "candidates, filings, findings, or standardized_facts",
+                            expected: "candidates, filings, filing_templates, findings, or \
+                                       standardized_facts",
                         },
                     ));
                 }
@@ -198,6 +207,7 @@ fn group_by_entity(task: &SeriesTask, rows: TaskRows) -> Vec<EntityInputs> {
                 entity: entity.clone(),
                 candidates: Vec::new(),
                 filings: Vec::new(),
+                templates: Vec::new(),
                 conflicts: Vec::new(),
                 current_facts: Vec::new(),
                 current_findings: Vec::new(),
@@ -215,6 +225,11 @@ fn group_by_entity(task: &SeriesTask, rows: TaskRows) -> Vec<EntityInputs> {
     for candidate in candidates {
         if let Some(inputs) = by_entity.get_mut(&candidate.entity) {
             inputs.candidates.push(candidate);
+        }
+    }
+    for template in current_templates(rows.templates) {
+        if let Some(inputs) = by_entity.get_mut(&template.entity) {
+            inputs.templates.push(template);
         }
     }
     for row in rows.facts {
@@ -351,8 +366,13 @@ mod tests {
     use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
     use xbrl::core::fact::{Dimensions, FilingSource};
+    use xbrl::core::filing::Filing;
     use xbrl::core::standardized::StandardizedFact;
-    use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, source, standardized};
+    use xbrl::core::template::{Template, TemplateAssignment};
+    use xbrl::tests::fixtures::sample_fact::builders::{
+        apple, candidate, filing, source, standardized,
+    };
+    use xbrl::tests::fixtures::sample_template::assignment;
 
     use super::*;
     use crate::datasets::implementations::UnitKind;
@@ -387,6 +407,23 @@ mod tests {
         CandidateRow {
             entity_bucket: entity_bucket(&candidate.entity),
             candidate,
+            run: sample_run_columns(),
+        }
+    }
+
+    /// Returns the template of the filing of [`apple_source`], as a filing of `entity`.
+    fn bank_template(entity: EntityId) -> TemplateAssignment {
+        let filing = Filing {
+            id: apple_source().filing,
+            entity,
+            ..filing("10-K", date(2024, 9, 28), "0928")
+        };
+        assignment(&filing, Template::Bank, false)
+    }
+
+    fn template_row(assignment: TemplateAssignment) -> FilingTemplateRow {
+        FilingTemplateRow {
+            assignment,
             run: sample_run_columns(),
         }
     }
@@ -694,6 +731,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_keep_the_notes_template_when_the_instance_unit_of_the_filing_has_none() {
+        let (_directory, store) = store();
+        let task = apple_task(vec![
+            instance_input(
+                &store,
+                1,
+                vec![candidate_row(candidate(&apple_source(), "2"))],
+            )
+            .await,
+            input(&store, 2, vec![template_row(bank_template(apple()))]).await,
+        ]);
+
+        let expected_result = vec![vec![bank_template(apple())]];
+
+        let result: Vec<Vec<TemplateAssignment>> = read(task, store)
+            .await
+            .expect("Given stored units, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.templates)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_no_template_of_an_entity_outside_the_task() {
+        let (_directory, store) = store();
+        let rows = vec![template_row(bank_template(other_entity()))];
+        let task = apple_task(vec![input(&store, 1, rows).await]);
+
+        let expected_result: Vec<Vec<TemplateAssignment>> = vec![Vec::new()];
+
+        let result: Vec<Vec<TemplateAssignment>> = read(task, store)
+            .await
+            .expect("Given a stored templates unit, the read should always succeed")
+            .into_iter()
+            .map(|inputs| inputs.templates)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_keep_only_the_current_facts_of_the_entities_of_the_task() {
         let (_directory, store) = store();
         let period = candidate(&apple_source(), "1").period;
@@ -798,7 +878,8 @@ mod tests {
                 unit_key: "2024q4".to_owned(),
                 source: UnitReadError::UnexpectedDataset {
                     dataset: "as_is_facts".to_owned(),
-                    expected: "candidates, filings, findings, or standardized_facts",
+                    expected: "candidates, filings, filing_templates, findings, or \
+                               standardized_facts",
                 },
             },
         )));
@@ -817,6 +898,7 @@ mod tests {
             entity: apple(),
             candidates: Vec::new(),
             filings: Vec::new(),
+            templates: Vec::new(),
             conflicts: Vec::new(),
             current_facts: Vec::new(),
             current_findings: Vec::new(),

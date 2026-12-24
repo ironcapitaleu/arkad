@@ -160,6 +160,47 @@ as the real estate segment of Icahn Enterprises (70.0%). Two segments of Aflac, 
 United States (0.4%), get none, although they sell insurance. No rule finds a broker-dealer. A
 segment with a wrong template reopens the limit of its rule.
 
+## Amendment 3: The Series Step Ranks the Rows as Gold Does
+
+Date: 2026-12-24. Decided by the agent of
+[STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-24. Reason: Amendment 1
+leaves the choice of the series step open.
+
+1. **The series step takes the instance row of a filing, else the Notes row.** It ranks only units
+   that have a row of the filing. Of two Notes rows, that of the quarterly file wins.
+
+| Option | Instance unit has candidates, only the Notes unit has a template | Gold and silver |
+| ------ | ---------------------------------------------------------------- | --------------- |
+| **A (chosen): the rule of gold** | The periods of the filing have the Notes template | Same template |
+| B: the row of the unit that gives the candidates | The periods have no template | Gold shows the layout of a bank, and silver derives no line of it |
+
+- Both units hold the facts of the same filing, and the same rules read them.
+- `candidates` needs one unit per filing, because two units give the same values twice. A template
+  is one row, so the rank alone is enough.
+- On the sample below, A and B give the same template for each filing. 140 filings sit in both
+  sources, and the instance unit of each filing with a Notes template has the same template. A and B
+  differ only if the unit that gives the candidates has no template row for the filing, and another
+  unit has one.
+
+Measured on 2026-12-24 on the stored rows of `transform_version` 29, for about 3,300 companies of
+13 of the 64 buckets, and the 17 companies that lost a fourth quarter of `Revenue`. The numbers
+compare a run with templates to a run without them, not A to B:
+
+- 89 banks gain 2,339 values of a duration of one quarter or more, and lose none.
+- 60 of the 65 lost quarters of `Revenue` come back. Three banks file a wrong total for the nine
+  months, and two companies have the industrial template.
+- 793 of 869 derived values of `PretaxIncome` lie within 1% of net income plus tax. 57
+  differ by more than 5%. In some of them, net income holds a discontinued business.
+- Companies with an unclassified balance sheet lose 128 derived current and noncurrent subtotals,
+  because their filings report no such split.
+
+Consequences: the layout in gold and the derived lines in silver come from the same source of a
+filing. Gold takes the Notes row that was loaded last, not that of the quarterly file. Both hold the
+same facts.
+
+The templates also turn on their own checks. In the sample, `RollUpMismatch` findings of banks rise
+from 403 to 959, and `MissingRequired` findings of insurers rise from 178 to 434.
+
 ## Options Considered
 
 ### Source of the Template

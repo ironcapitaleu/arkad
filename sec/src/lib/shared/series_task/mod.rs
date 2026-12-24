@@ -14,7 +14,7 @@ use xbrl::core::elements::CanonicalElementKind;
 use xbrl::core::filing::EntityId;
 use xbrl::core::invalid_value::InvalidValue;
 
-use crate::datasets::{ArrowRow, CandidateRow, FilingRow, RunColumns};
+use crate::datasets::{ArrowRow, CandidateRow, FilingRow, FilingTemplateRow, RunColumns};
 use crate::error::State as StateError;
 use crate::jobs::series::SeriesPlan;
 use crate::shared::filing_context::RegistryHandle;
@@ -40,8 +40,8 @@ impl SeriesTask {
     /// - [`InvalidSeriesTask::InvalidTaskIndex`] if the plan has no task of that index.
     /// - [`InvalidSeriesTask::InvalidPlannedEntity`] if an entity of the task is not a valid
     ///   entity ID.
-    /// - [`InvalidSeriesTask::MissingInputSource`] if a `candidates` or `filings` unit of the plan
-    ///   has no source.
+    /// - [`InvalidSeriesTask::MissingInputSource`] if a `candidates`, `filings`, or
+    ///   `filing_templates` unit of the plan has no source.
     pub fn new(plan: SeriesPlan, task_index: u16) -> Result<Self, InvalidSeriesTask> {
         if task_index >= plan.run_tasks {
             return Err(InvalidSeriesTask::InvalidTaskIndex {
@@ -51,7 +51,12 @@ impl SeriesTask {
         }
         if let Some(unit) = plan.inputs.iter().find(|unit| {
             unit.source.is_none()
-                && [CandidateRow::DATASET, FilingRow::DATASET].contains(&unit.dataset.as_str())
+                && [
+                    CandidateRow::DATASET,
+                    FilingRow::DATASET,
+                    FilingTemplateRow::DATASET,
+                ]
+                .contains(&unit.dataset.as_str())
         }) {
             return Err(InvalidSeriesTask::MissingInputSource {
                 dataset: unit.dataset.clone(),
@@ -168,8 +173,8 @@ pub enum InvalidSeriesTask {
         #[source]
         source: InvalidValue,
     },
-    /// A `candidates` or `filings` unit of the plan has no source, so the current facts rule
-    /// cannot rank the unit.
+    /// A `candidates`, `filings`, or `filing_templates` unit of the plan has no source, so the
+    /// current facts rule cannot rank the unit.
     #[error("[MissingInputSource] Unit '{unit_key}' of '{dataset}' in the plan has no source")]
     MissingInputSource {
         /// The dataset of the unit.
@@ -332,6 +337,31 @@ mod tests {
 
         let expected_result = Err(InvalidSeriesTask::MissingInputSource {
             dataset: "filings".to_owned(),
+            unit_key: "2024q1".to_owned(),
+        });
+
+        let result = SeriesTask::new(plan, 0).map(|task| task.task_index());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_missing_input_source_when_a_filing_templates_unit_has_no_source() {
+        let unit = InputUnit {
+            dataset: "filing_templates".to_owned(),
+            source: None,
+            unit_kind: UnitKind::NotesFile,
+            unit_key: "2024q1".to_owned(),
+            schema_version: 1,
+            files: Vec::new(),
+        };
+        let plan = SeriesPlan {
+            inputs: vec![unit],
+            ..plan()
+        };
+
+        let expected_result = Err(InvalidSeriesTask::MissingInputSource {
+            dataset: "filing_templates".to_owned(),
             unit_key: "2024q1".to_owned(),
         });
 

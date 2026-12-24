@@ -2,7 +2,8 @@
 //!
 //! Provides [`current_filings_and_candidates()`], which keeps one unit per filing of the `filings`
 //! and `candidates` rows that a read takes. [`kept_units()`] returns the rank of the unit it keeps
-//! per filing, and [`UnitPreference`] is the rank.
+//! per filing, and [`UnitPreference`] is the rank. [`current_templates()`] keeps one
+//! `filing_templates` row per filing and dimensions.
 //!
 //! A filing can sit in an instance unit and a Notes unit, and in a monthly and a quarterly Notes
 //! unit. The rule keeps the rows of the instance unit, else of the quarterly Notes unit, else of
@@ -10,12 +11,15 @@
 //! the Notes `filings` row of the filing, of the quarterly unit first.
 
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use jiff::Timestamp;
 use xbrl::core::candidate::Candidate;
+use xbrl::core::fact::Dimensions;
 use xbrl::core::filing::{Filing, FilingId};
+use xbrl::core::template::TemplateAssignment;
 
-use crate::datasets::{CandidateRow, FilingRow, SourceKind};
+use crate::datasets::{CandidateRow, FilingRow, FilingTemplateRow, SourceKind};
 use crate::shared::notes_period::NotesPeriod;
 
 /// The rank of a unit for the filings it holds. A lower rank wins.
@@ -134,12 +138,47 @@ pub fn kept_units(
     kept
 }
 
+/// Returns one template assignment per filing and dimensions, sorted by them.
+///
+/// `templates` holds the `filing_templates` rows of each current unit with the rank of the unit. The
+/// row of the unit with the lowest rank wins. If two units of one rank hold a row, the first one
+/// wins.
+///
+/// The rule reads no other dataset. So if the unit that [`kept_units()`] keeps for a filing has no
+/// row, a row of another unit counts: both units hold the facts of the same filing.
+#[must_use]
+pub fn current_templates(
+    templates: Vec<(UnitPreference, Vec<FilingTemplateRow>)>,
+) -> Vec<TemplateAssignment> {
+    let mut kept: BTreeMap<(FilingId, Dimensions), (UnitPreference, TemplateAssignment)> =
+        BTreeMap::new();
+    for (preference, rows) in templates {
+        for FilingTemplateRow { assignment, .. } in rows {
+            let key = (assignment.filing.clone(), assignment.dimensions.clone());
+            match kept.entry(key) {
+                Entry::Vacant(entry) => {
+                    entry.insert((preference, assignment));
+                }
+                Entry::Occupied(mut entry) if preference < entry.get().0 => {
+                    entry.insert((preference, assignment));
+                }
+                Entry::Occupied(_) => {}
+            }
+        }
+    }
+    kept.into_values()
+        .map(|(_, assignment)| assignment)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use xbrl::core::fact::FilingSource;
+    use xbrl::core::template::Template;
     use xbrl::tests::fixtures::sample_fact::builders::{candidate, filing, source};
+    use xbrl::tests::fixtures::sample_template::assignment;
 
     use super::*;
     use crate::datasets::implementations::provenance::sample_provenance;
@@ -184,6 +223,103 @@ mod tests {
             entity_bucket: 7,
             run: sample_run_columns(),
         }
+    }
+
+    /// Returns the `filing_templates` row of the filing [`ACCESSION`], with the template.
+    fn template_row(template: Template) -> FilingTemplateRow {
+        FilingTemplateRow {
+            assignment: assignment(&filing_row(None).filing, template, false),
+            run: sample_run_columns(),
+        }
+    }
+
+    #[test]
+    fn should_keep_the_template_of_the_instance_unit_when_a_notes_unit_has_one() {
+        let templates = vec![
+            (
+                UnitPreference::QuarterlyNotes,
+                vec![template_row(Template::Industrial)],
+            ),
+            (UnitPreference::Instance, vec![template_row(Template::Bank)]),
+        ];
+
+        let expected_result = vec![template_row(Template::Bank).assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_template_of_the_instance_unit_when_a_notes_unit_comes_later() {
+        let templates = vec![
+            (UnitPreference::Instance, vec![template_row(Template::Bank)]),
+            (
+                UnitPreference::QuarterlyNotes,
+                vec![template_row(Template::Industrial)],
+            ),
+        ];
+
+        let expected_result = vec![template_row(Template::Bank).assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_template_of_the_notes_unit_when_the_instance_unit_has_none() {
+        let templates = vec![
+            (
+                UnitPreference::QuarterlyNotes,
+                vec![template_row(Template::Bank)],
+            ),
+            (UnitPreference::Instance, Vec::new()),
+        ];
+
+        let expected_result = vec![template_row(Template::Bank).assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_first_template_when_two_units_of_one_rank_have_one() {
+        let templates = vec![
+            (
+                UnitPreference::MonthlyNotes,
+                vec![template_row(Template::Bank)],
+            ),
+            (
+                UnitPreference::MonthlyNotes,
+                vec![template_row(Template::Insurer)],
+            ),
+        ];
+
+        let expected_result = vec![template_row(Template::Bank).assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_template_of_a_member_next_to_that_of_the_company() {
+        let company = template_row(Template::Insurer);
+        let mut member = template_row(Template::Industrial);
+        member.assignment.dimensions = Dimensions::new([("ProductOrService", "Railroad")])
+            .expect("Given a hardcoded axis and member, the creation should always succeed");
+        let templates = vec![(
+            UnitPreference::Instance,
+            vec![company.clone(), member.clone()],
+        )];
+
+        let expected_result = vec![company.assignment, member.assignment];
+
+        let result = current_templates(templates);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

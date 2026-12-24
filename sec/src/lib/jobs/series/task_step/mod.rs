@@ -463,7 +463,7 @@ mod tests {
                 unit_key: "2024q4".to_owned(),
                 source: UnitReadError::UnexpectedDataset {
                     dataset: "as_is_facts".to_owned(),
-                    expected: "candidates, filings, findings, or standardized_facts",
+                    expected: "candidates, filings, filing_templates, findings, or standardized_facts",
                 },
             })),
         )));

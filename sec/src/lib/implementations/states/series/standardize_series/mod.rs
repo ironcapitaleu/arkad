@@ -100,7 +100,7 @@ fn standardize_entities(
                     let mut outcome = standardize_series(
                         &inputs.candidates,
                         &inputs.filings,
-                        &[],
+                        &inputs.templates,
                         Vec::new(),
                         required,
                     );
@@ -130,7 +130,7 @@ where
 {
     /// Runs `standardize_series` on each entity, and stores the [`StandardizedSeries`] as output.
     ///
-    /// The worker threads borrow the candidates and filings of the input, so the state copies
+    /// The worker threads borrow the candidates, filings, and templates of the input, so the state copies
     /// only the `Conflict` rows, the current rows, and the `inputs` into the output.
     ///
     /// # Errors
@@ -276,12 +276,15 @@ mod tests {
     use pretty_assertions::assert_eq;
     use storage::shared::Sha256Digest;
     use xbrl::core::candidate::Candidate;
+    use xbrl::core::elements::statement::income_statement::IncomeStatementConcept;
     use xbrl::core::fact::Dimensions;
     use xbrl::core::filing::{EntityId, Filing};
     use xbrl::core::finding::Finding;
     use xbrl::core::scope::Scope;
+    use xbrl::core::template::Template;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::builders::{apple, candidate, filing, source};
+    use xbrl::tests::fixtures::sample_template::assignment;
     use xbrl::us_gaap::UsGaap;
 
     use super::*;
@@ -318,6 +321,7 @@ mod tests {
                 entity: entity.clone(),
                 ..filing("10-K", date(2024, 9, 28), "0928")
             }],
+            templates: Vec::new(),
             entity,
             conflicts: Vec::new(),
             current_facts: Vec::new(),
@@ -525,6 +529,62 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the inputs of Apple with the net interest income 60 and the noninterest income 40,
+    /// and no revenue.
+    fn inputs_of_a_bank() -> EntityInputs {
+        let base = inputs_of(apple());
+        let source = source("0000320193-24-000123", date(2024, 11, 1));
+        EntityInputs {
+            candidates: vec![
+                Candidate {
+                    concept: IncomeStatementConcept::NetInterestIncome.element(),
+                    ..candidate(&source, "60")
+                },
+                Candidate {
+                    concept: IncomeStatementConcept::NoninterestIncome.element(),
+                    ..candidate(&source, "40")
+                },
+            ],
+            ..base
+        }
+    }
+
+    /// Returns the rule and the value of each revenue fact of the entities.
+    fn revenue(entities: Vec<StandardizedEntity>) -> Vec<(String, String)> {
+        entities
+            .into_iter()
+            .flat_map(|entity| entity.outcome.series.facts)
+            .filter(|fact| fact.concept == IncomeStatementConcept::Revenue.element())
+            .map(|fact| (fact.rule.to_string(), fact.value.to_string()))
+            .collect()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_derive_the_revenue_of_a_bank_when_the_filing_has_the_bank_template() {
+        let base = inputs_of_a_bank();
+        let entities = vec![EntityInputs {
+            templates: vec![assignment(&base.filings[0], Template::Bank, false)],
+            ..base
+        }];
+
+        let expected_result = vec![("core/roll-up/bank-revenue@1".to_owned(), "100".to_owned())];
+
+        let result = revenue(standardized(entities, 1).await);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn should_derive_no_revenue_of_a_bank_when_the_filing_has_no_template() {
+        let entities = vec![inputs_of_a_bank()];
+
+        let expected_result: Vec<(String, String)> = Vec::new();
+
+        let result = revenue(standardized(entities, 1).await);
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Returns the revenue candidate `value` of `inputs` on the product member `member`.
     fn product(inputs: &EntityInputs, value: &str, member: &str) -> Candidate {
         let source = source("0000320193-24-000123", date(2024, 11, 1));
@@ -620,6 +680,7 @@ mod tests {
             entity: filing.parsed.filing.entity.clone(),
             filings: vec![filing.parsed.filing],
             candidates: filing.candidates,
+            templates: filing.template.into_iter().collect(),
             conflicts: Vec::new(),
             current_facts: Vec::new(),
             current_findings: Vec::new(),
