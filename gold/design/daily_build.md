@@ -863,7 +863,8 @@ the free tier costs about US$0.80.
 daily build bills more than about 36 GB, or a month more than the free tier. Both numbers are under these
 bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other work. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+A month with 29 daily runs and one run in the mode `full` bills about 1,095 GB, so about 5 GB stay for other
+work. With 30 daily runs, it bills about 1,127 GB, about 27 GB above the free tier, or about US$0.21. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
