@@ -460,12 +460,14 @@ To replace a client secret:
 1. Create a second secret in the app, and set the GitHub secret of the environment.
 2. Run `cd.yaml` by hand on `main`.
 3. Read the log of the step "Push". If it does not list `auth.external.<provider>.secret [secret]`,
-   stop. The push sent nothing, so correct the GitHub secret and repeat step 2.
+   stop. The push sent nothing, so correct the GitHub secret of the environment, and repeat from
+   step 2.
 4. Test the sign-in. Supabase now sends the new secret, so a wrong value fails here. If it fails,
    correct the GitHub secret of the environment, and repeat from step 2.
-5. At GitHub, delete the old secret. At Google, disable it, and delete it a day later if the sign-in
-   still works. A person can enable a disabled secret again
-   ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
+5. At GitHub, delete the old secret. At Google, disable it. A person can enable a disabled secret
+   again ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
+6. Test the sign-in again.
+7. At Google, test the sign-in once more a day later. If it works, delete the disabled secret.
 
 ### The Comparison on a Pull Request
 
