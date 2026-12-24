@@ -1660,7 +1660,7 @@ of the larger absolute value:
 #### Segment Sum
 
 > **Status:** `sum_segments` in `core/segment_sum.rs` holds the rule. `standardize_series` does not call
-> it, and `TotalDebt` is no concept.
+> it, and `TotalDebt` is no concept. "Order" and "Results" describe the design with that call.
 > [ADR 0149](../docs/adr/0149-segment-sum-fills-a-missing-value.md) records the options and the
 > measurements.
 

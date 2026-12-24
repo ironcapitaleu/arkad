@@ -884,6 +884,24 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_value_when_a_later_filing_has_the_assets_and_the_cash_on_different_axes() {
+        let domestic = &[("Geographical", "US")];
+        let foreign = &[("Geographical", "NonUs")];
+        let mut candidates = berkshire();
+        candidates.extend(berkshire_assets(&later_report()));
+        candidates.extend([
+            value(&later_report(), CASH, domestic, "50000000000"),
+            value(&later_report(), CASH, foreign, "1877000000"),
+        ]);
+
+        let expected_result = vec![summary(CASH, "51877000000", "core/segment-sum/product@1")];
+
+        let result = sums_of(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_value_when_the_concept_is_not_below_the_assets() {
         let liabilities = BalanceSheetConcept::Liabilities;
         let mut candidates = berkshire_assets(&annual_report());
