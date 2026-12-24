@@ -832,7 +832,7 @@ rounded.
 | 9. `build_companies` | 1.69 GB | | 5 GB |
 | 10. `build_filings` | 0.05 GB | | 5 GB |
 | 11. `build_statement_periods` | 1.79 GB | | 5 GB |
-| 12. `build_statement_lines` | 3.36 GB | | 5 GB |
+| 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 5 GB |
 | 13. `build_split_events` | 0.56 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
 | 14. `build_shares` | 0.17 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
@@ -844,8 +844,8 @@ rounded.
 | 21. `build_files` | 1.87 GB | | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, 1.64 GB.
-If its input tables grow by about 48%, step 12 passes its cap, and the run fails before the export.
+Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, about 1.5 GB.
+If its input tables grow by about 44%, step 12 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
 95.0 GB on 2026-12-24, in the run `31018254`, and the whole run billed 124.0 GB. With the 4.1 GB of

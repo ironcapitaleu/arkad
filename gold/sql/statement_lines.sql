@@ -199,6 +199,8 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
+      -- Empty, because `Revenue` has no `inputs`. If it gets some, this value also needs the sources of the
+      -- cost.
       revenue.sources,
       revenue.trailing_value - cost.trailing_value AS trailing_value
     FROM reported_lines AS revenue
@@ -242,6 +244,8 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
+      -- Empty, because `GrossProfit` has no `inputs`. If it gets some, this value also needs the sources of
+      -- the operating income.
       gross.sources,
       gross.trailing_value - income.trailing_value AS trailing_value
     FROM with_gross_profit AS gross
