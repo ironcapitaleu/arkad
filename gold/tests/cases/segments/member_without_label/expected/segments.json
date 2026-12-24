@@ -130,5 +130,17 @@
     "fiscal_year_end": "2025-06-30",
     "revenue": 20,
     "operating_income": null
+  },
+  {
+    "cik": "0000000003",
+    "axis": "business",
+    "parent_member": null,
+    "member": "McDATAProducts",
+    "name": "McDATA Products",
+    "full_name": "McDATA Products",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-06-30",
+    "revenue": 20,
+    "operating_income": null
   }
 ]

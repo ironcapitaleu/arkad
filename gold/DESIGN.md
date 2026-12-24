@@ -830,9 +830,9 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 
 #### Segment Labels
 
-The `full_name` of a segment is its whole name, and its `name` has at most 24 characters for the
-label of a chart. Both are the label that the company filed for the
-member, else a name that a rule builds from the member. No file of this repository holds a label
+The `full_name` of a segment is the label that the company filed for the member, else a name that a
+rule builds from the member. The `name` is the `full_name`, cut to at most 24 characters for the
+label of a chart. No file of this repository holds a label
 ([ADR 0106](../docs/adr/0106-gold-in-bigquery-served-as-static-files.md), Amendment 2).
 
 A segment takes the filed label of one of its members:
@@ -939,7 +939,7 @@ The fixtures follow the rules of this document. Seven facts describe their data:
 - Each company has the template `industrial` by the rule `us-gaap/template/classified@1`, because
   each has the line `CurrentAssets`. The value is derived from the fixtures, not read from silver.
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
-- The segment names are names that a person chose, not the filed labels of "Segment Labels". A
+- Each `name` and `full_name` of a segment is one that a person chose, not the filed label of "Segment Labels". A
   member that a company renamed counts as one segment.
 - The geographic segments hold the values of the latest 10-K of each company only, so they cover
   the last three fiscal years. The read of an older Notes file of `as_is_facts`, such as `2025q1`,
