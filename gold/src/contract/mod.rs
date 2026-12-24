@@ -198,6 +198,26 @@ mod tests {
     }
 
     #[test]
+    fn should_fail_the_schema_check_when_a_concept_row_has_terms() {
+        let contract = Contract::new();
+        let row = json!({"kind": "concept", "concept": "Revenue", "label": "Total revenue", "depth": 0, "weight": 1, "terms": [{"concept": "PremiumsEarned", "weight": 1, "start": false, "children": []}]});
+        let layout = json!({"income_statement": [row], "balance_sheet": [row], "cash_flow": [row]});
+        let body = json!({"schema_version": 1, "layouts": {
+            "industrial": layout, "bank": layout, "insurer": layout,
+            "broker_dealer": layout, "real_estate": layout
+        }});
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Layouts, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_the_date_when_a_segment_year_is_no_annual_period_end() {
         let body = json!({
             "financials": {"annual": {"period_ends": ["2024-12-31", "2025-12-31"]}},

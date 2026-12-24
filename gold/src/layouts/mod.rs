@@ -39,8 +39,8 @@ const STATEMENTS: [(&str, StatementKind); 3] = [
 ///
 /// # Panics
 ///
-/// Panics if a row of a layout has no label. A unit test builds every layout, so a release build
-/// never misses one.
+/// Panics if a row of a layout has no label, or if `xbrl` gives a kind of line or a weight that the
+/// file cannot hold. A unit test builds every layout, so it fails before a release does.
 #[must_use]
 pub fn layouts_row() -> FileRow {
     FileRow {

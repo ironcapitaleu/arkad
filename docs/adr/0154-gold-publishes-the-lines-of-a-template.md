@@ -53,7 +53,7 @@ build of the file.
 
 | Option for the source of the file | Second copy of the rows | New image after a change to `xbrl` |
 | --------------------------------- | ----------------------- | ---------------------------------- |
-| **A (chosen): `gold-export` calls `xbrl`** | Only the fixture, which a test compares | Yes, about 170 s of build time ([ADR 0141](0141-one-image-key-per-crate.md)) |
+| **A (chosen): `gold-export` calls `xbrl`** | Only the fixture, which a test compares | Yes. The build of the 4 `sec` images grows from 281 s to 336 s with `gold-export` ([ADR 0141](0141-one-image-key-per-crate.md)) |
 | B: a generated file in the repository, compiled in | The file that readers get | Only after a change to the file |
 | C: a SQL file | The rows in SQL | No |
 

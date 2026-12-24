@@ -83,8 +83,8 @@ pub struct Manifest {
 ///
 /// # Panics
 ///
-/// Does not panic: the manifest holds only strings, numbers, and a map with string keys, so its
-/// serialization to JSON always succeeds.
+/// Panics if [`layouts_row`] panics. The serialization of the manifest never panics, because the
+/// manifest holds only strings, numbers, and a map with string keys.
 pub async fn export<S, R>(
     source: &S,
     store: &R,

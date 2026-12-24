@@ -210,15 +210,14 @@ of rows:
   [`xbrl/DESIGN.md`, "Layout of a Template"](../xbrl/DESIGN.md#layout-of-a-template). No second list of
   lines exists.
 - **Labels.** `gold/src/layouts/labels.rs` holds the label of each row. A label can differ for one
-  template: `Revenue` reads "Net revenue" for a bank, because its interest expense stands above it, and
-  "Total revenue" for every other company. A row leaves out what its parent says, such as
+  template. `Revenue` reads "Net revenue" for a bank, because its interest expense stands above it. It
+  reads "Total revenue" for every other company. A row leaves out what its parent says, such as
   "Attributable to the parent".
 - **Company without a template.** A reader uses the layout `industrial`.
 - **Empty rows.** A reader hides a row with no value in every shown period.
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
-  the parent has none. A term with `start` that has no value
-  gives `null`.
+  the parent has none. A term with `start` that has no value gives `null`.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of

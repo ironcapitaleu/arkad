@@ -78,6 +78,16 @@ Consequences: a change to `xbrl` tests `gold` and builds no `gold-export`. The m
 other crate stays in the key, so a change to `xbrl/Cargo.toml` still builds every image. On
 2026-12-22 no crate has a workspace crate only as a dev-dependency, so no key changes.
 
+## Amendment 2: A Change to `xbrl` Builds `gold-export`
+
+Date: 2026-12-24. Decided by: the agent of
+[STA-961](https://linear.app/state-machine/issue/STA-961), accessed 2026-12-24. Reason: `gold` depends
+on `xbrl` as a normal dependency, because `gold-export` writes the statement layouts
+([ADR 0154](0154-gold-publishes-the-lines-of-a-template.md), Amendment 1).
+
+The rule of Amendment 1 stays. Its consequence for `xbrl` does not hold: a change to the code of
+`xbrl` builds the 4 `sec` images and `gold-export`, in about 336 s against 281 s.
+
 ## Options Considered
 
 Counted on 2026-12-21 over the last 60 merges to `main`, up to `5ce211d`, by the key of each
