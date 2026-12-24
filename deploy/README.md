@@ -397,7 +397,7 @@ OpenTofu creates the project and sets none of its settings
   change asks nothing and writes nothing.
 - **On a pull request** that changes `config.toml`, a template, or `supabase-config.yml`, the job
   runs only `supabase config diff` against `development`. Its log shows each setting that the merge
-  would change.
+  would change, except a secret.
 - **`production`** has no push yet. It follows with the deploy path of `production`
   ([STA-327](https://linear.app/state-machine/issue/STA-327), accessed 2026-12-21).
 
@@ -420,16 +420,23 @@ value with `env()`.
 | `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true`, to send through `SUPABASE_AUTH_EMAIL_SMTP_*`. On the Free plan, Supabase rejects the mail templates without a custom SMTP server ([ADR 0127](../docs/adr/0127-supabase-free-plan.md), Amendment 1) |
 | `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server |
 | `SUPABASE_AUTH_EMAIL_SMTP_PASS` | Secret | The password of the mail server |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client of each OAuth app |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The secret of each OAuth app |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED`, `SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED` | Variables | `true` to offer the sign-in with the provider, or `false` |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client ID of each OAuth app, when the provider is on |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The client secret of each OAuth app, when the provider is on |
 
-- The first five values and each `SUPABASE_AUTH_EMAIL_SMTP_*` value are required. If one of the
-  first five is empty, the job fails and names it, before the CLI runs. The job does not check the
-  others.
-- The CLI sends a secret only if its section is on. Google and GitHub are off in `config.toml`, so
-  their secrets stay unsent while they are empty.
-- The project reports each secret only as a digest. So the log names a changed secret and never
-  shows its value.
+- The first five values, each `SUPABASE_AUTH_EMAIL_SMTP_*` value, and both switches
+  `SUPABASE_AUTH_EXTERNAL_*_ENABLED` are required. If a provider is on, its client ID and its secret
+  are required too. If one of these is empty, the job fails and names it, before the CLI runs. The
+  exceptions are `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_PASS`, `_ADMIN_EMAIL`, and
+  `_SENDER_NAME`: the job does not check them.
+- The job also fails if `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` or a switch
+  `SUPABASE_AUTH_EXTERNAL_*_ENABLED` is not exactly `true` or `false`.
+- The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
+  stay empty.
+- The project reports each secret only as a digest, and no log shows its value. The comparison
+  lists each secret as "not compared", so it does not show a changed one. The push compares the
+  digests. It sends a secret only if the digest differs, and its log then lists the name with
+  `[secret]`.
 
 To set a value, run this command on a machine with a `gh` login as an admin of the repository. Use
 `gh secret set` for a secret:
@@ -437,6 +444,30 @@ To set a value, run this command on a machine with a `gh` login as an admin of t
 ```bash
 gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
 ```
+
+### OAuth Apps
+
+An OAuth app is the registration of Arkadic at Google or GitHub. Each environment has its own app per
+provider, with the callback URL `https://<project_ref>.supabase.co/auth/v1/callback`.
+
+| App of `development` | Where a person changes it |
+| -------------------- | ------------------------- |
+| GitHub, `Arkadic (dev)` | [OAuth apps](https://github.com/settings/developers) (accessed 2026-12-24) of the account `ElecDashi`, which registered the app |
+| Google, `Arkadic (dev)` | [Clients of the project `arkad-dev-516509`](https://console.cloud.google.com/auth/clients?project=arkad-dev-516509) (accessed 2026-12-24) |
+
+To replace a client secret:
+
+1. Create a second secret in the app, and set the GitHub secret of the environment.
+2. Run `cd.yaml` by hand on `main`.
+3. Read the log of the step "Push". If it does not list `auth.external.<provider>.secret [secret]`,
+   stop. The push sent nothing, so correct the GitHub secret of the environment, and repeat from
+   step 2.
+4. Test the sign-in. Supabase now sends the new secret, so a wrong value fails here. If it fails,
+   correct the GitHub secret of the environment, and repeat from step 2.
+5. At GitHub, delete the old secret. At Google, disable it. A person can enable a disabled secret
+   again ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
+6. Test the sign-in again.
+7. At Google, test the sign-in once more a day later. If it works, delete the disabled secret.
 
 ### The Comparison on a Pull Request
 
