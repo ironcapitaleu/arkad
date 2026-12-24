@@ -454,14 +454,24 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
 
 1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
    nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
-   runs over the latest filing for each date within 365 days before and after the date, the date
-   itself included. With an even count, the median is the mean of the two middle values. One
-   split of the next step gives a gap of at most 100.5. The check fails in four cases:
-   - Two splits within 365 days multiply to 500 or more. The check drops correct values.
-   - Most nearby values are in the wrong scale. The check drops correct values.
-   - No other date lies within 365 days. The check misses a wrong value.
-   - Exactly two dates lie within 365 days, and one is in the wrong scale. The check can drop the
-     correct value.
+   runs over the values of all filings for the dates within 365 days before and after the date, the
+   date itself included. So a filing in a wrong scale has little weight, even if it is the latest one
+   for several dates in a row
+   ([ADR 0164](../docs/adr/0164-scale-check-over-all-filings.md)). With an even number of values, the
+   median is the mean of the two middle values. One split of the next step gives a gap of at most
+   100.5. The check fails in six cases:
+   - The filings for the dates within 365 days span splits that multiply to 500 or more. The check can
+     drop correct values, such as the values after the splits.
+   - The company has a real jump of 500 times or more, such as a new company that had 1,000 shares
+     before. The check can drop correct values.
+   - Most nearby values are in the wrong scale. The check drops the correct values and keeps the wrong
+     ones.
+   - No other value lies within 365 days. The check misses a wrong value.
+   - Half of the values within 365 days are in the wrong scale. The check can drop the correct values
+     and keep the wrong ones.
+   - A split cancels a part of the wrong scale. For example, a filing after a split of 1 for 50 gives
+     counts 1,000 times too large. The gap is only 20, so the check misses the wrong value. The next
+     step then finds a false split of 20 for 1.
 2. **Splits.** A split shows as a jump between two neighboring filings for one date: the later
    filing restates the value of the earlier one. Both totals must have the same `rule`, in any
    version, and the same members in `input_members`, so the totals of two components show no split.
@@ -476,11 +486,13 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    counted filing. It counts once. A filing nine or more months later counts as a new split, and the
    next nine months run from it. It does not count if it only shows the older split again ("One
    split that two filings show"). The table `split_events` holds one row per counted split. A split
-   adjusts each filing with an earlier filing date. The rule fails in two cases:
+   adjusts each filing with an earlier filing date. The rule fails in three cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
+   - A filing gives the average shares after a split and the counts from before it. The split belongs
+     to this filing, so gold does not adjust its counts.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.

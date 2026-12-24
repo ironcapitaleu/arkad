@@ -1,0 +1,6 @@
+{
+  "description": "The filing of 2019-08-07 gives each count 1,000 times too large, and it is the latest one for three dates in a row. The median over all filings is in the right scale, so gold finds the split of 2 for 1 in the filing of 2018-05-10. Company 1 gives a total. Company 2 gives two classes and no total.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

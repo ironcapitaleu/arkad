@@ -1,0 +1,30 @@
+[
+  {
+    "cik": "0000000001",
+    "period_end": "2016-12-31",
+    "shares_outstanding": 182458718,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2017-12-31",
+    "shares_outstanding": 190115148,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2018-03-31",
+    "shares_outstanding": 192944326,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2018-12-31",
+    "shares_outstanding": 203904265,
+    "split_factor": 1,
+    "classes": []
+  }
+]

@@ -1,0 +1,6 @@
+{
+  "description": "Three filings of Zillow Group give each count 1,000 times too large. For the three dates from 2018-03-31 to 2018-09-30, one of them is the latest filing. The median over all filings is in the right scale, so a date takes its latest value in the right scale. The dates 2018-06-30 and 2018-09-30 have no such value, so they have no row.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}
