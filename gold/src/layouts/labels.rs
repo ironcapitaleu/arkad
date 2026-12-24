@@ -36,7 +36,7 @@ pub fn concept_label(concept: CanonicalElementKind, template: Template) -> Optio
 
 /// Returns the label of the other line of the parent, or `None` if the parent has no other line.
 #[must_use]
-pub fn other_label(parent: CanonicalElementKind) -> Option<&'static str> {
+pub const fn other_label(parent: CanonicalElementKind) -> Option<&'static str> {
     let CanonicalElementKind::Statement(parent) = parent else {
         return None;
     };
