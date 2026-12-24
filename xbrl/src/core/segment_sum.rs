@@ -624,6 +624,22 @@ mod tests {
     }
 
     #[test]
+    fn should_carry_the_scope_of_the_members_when_all_have_the_same_scope() {
+        let mut candidates = berkshire();
+        candidates[3].scope = Some(Scope::ExcludesRestrictedCash);
+        candidates[4].scope = Some(Scope::ExcludesRestrictedCash);
+
+        let expected_result = vec![Some(Scope::ExcludesRestrictedCash)];
+
+        let result: Vec<Option<Scope>> = facts_of(&candidates)
+            .into_iter()
+            .map(|fact| fact.scope)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_value_when_the_members_have_different_scopes() {
         let mut candidates = berkshire();
         candidates[4].scope = Some(Scope::ExcludesRestrictedCash);
