@@ -106,8 +106,13 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
 | Aptevo Therapeutics | 1671584 | 1 for 18 | 2026-08-14 | 2026-03-26 |
 | Stratum Holdings | 1879403 | 1 for 99 | 2026-08-21 | 2026-06-04 |
 
-The balance sheet shows the new date for four of the five. AgEagle keeps the old count for the end of
-2023 in its 10-Q of 2024-11-19, and only its cover page has a lower count.
+For four of the five, the balance sheet in the filing of the new date has the new count.
+
+AgEagle gains one value and loses another. Its 10-Q of 2024-11-19 gives the average shares and the
+earnings per share after the split, but the balance sheet has the counts from before the split. So the
+new date is right for the earnings per share. Gold does not adjust the counts of this 10-Q, and it is the
+only filing for 2024-09-30. Gold shows 17,320,462 shares for this date, which is 50 times too large.
+With the old date, gold showed the right count.
 
 Phunware shows a cost of the rule. Its 10-Q of 2024-05-13 is the second filing after a split of 1 for 50,
 and it gives old counts 1,000 times too large. The two factors give a gap of only 20, so the check
@@ -116,6 +121,8 @@ accepts the counts. Gold then finds a split of 20 for 1, with three effects:
 - Each share count that was filed before this 10-Q is 20 times too large.
 - Each value of earnings per share that was filed before it is 20 times too small.
 - The company file lists the false split.
+
+Gold shows none of the wrong counts of this 10-Q, because a later filing gives each of these dates again.
 
 ## Open Questions
 
