@@ -493,8 +493,9 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    it shows the same ratio and its filing month lies fewer than nine months after the month of the
    counted filing. It counts once. A filing nine or more months later counts as a new split, and the
    next nine months run from it. It does not count if it only shows the older split again ("One
-   split that two filings show"). The table `split_events` holds one row per counted split. A split
-   adjusts each filing with an earlier filing date. The rule fails in three cases:
+   split that two filings show"). Two dates of one filing can show different ratios ("One filing with
+   two ratios"). The table `split_events` holds one row per counted split. A split adjusts each filing
+   with an earlier filing date. The rule fails in three cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
@@ -623,6 +624,31 @@ filing between the two filings of classes has a total, but gold cannot go back t
 - A total changes by 1% or more on the way back, such as in a second split.
 
 The split then also adjusts the filing with that total.
+
+**One filing with two ratios.** Two dates of one filing can show different ratios in steps 1 and 2.
+Gold takes one of them ([ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md),
+Amendment 6):
+
+1. If one earlier filing gives a ratio and its reverse, such as 7 for 1 and 1 for 7, the values of
+   two dates are swapped. The two ratios do not count.
+2. The date with the latest earlier filing counts. A longer time can hold an older split too.
+3. If the earlier filing is the same, a ratio that holds a split of that filing does not count.
+   Example: the earlier filing shows 1 for 5, but not for all dates. The next filing shows 1 for 20
+   and 1 for 100. The 1 for 100 holds the 1 for 5.
+4. Of the other ratios, the one that more dates show counts, then the smallest change.
+
+Rule 3 reads only the splits of the filing that the ratio compares with. If an older filing shows the
+split, and more dates show the ratio that holds it, gold applies that split twice.
+
+If the ratio that does not count holds an older split, and no other filing shows that split, gold
+misses it. The filings before it then keep counts that are too large or too small by its ratio.
+
+If one date shows two splits, both count. Example: the totals of a date grow by 3 since the last
+filing, and the classes of the same date grow by 12 since the filing before it. So a split of 4 for 1
+comes before the split of 3 for 1.
+
+After a merger, a filing can show the past of the other company. This can look like a split here,
+because the totals and the classes have no check of the net income.
 
 **Splits from the average shares.** A company divides its earnings by the weighted average shares of
 the period. After a split it restates that average for each past period it shows. So `split_events`

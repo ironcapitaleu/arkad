@@ -235,6 +235,57 @@ The counts of options B and C come from the bulk file of the SEC, compared with 
 
 Sources: as in Amendment 3.
 
+## Amendment 6: One Filing Can Show Two Ratios in Its Totals
+
+Date: 2026-12-24. Decided by: the agent of [STA-1000](https://linear.app/state-machine/issue/STA-1000),
+accessed 2026-12-24. Reason: Amendment 2 orders the ratios of the averages only. If two dates of a
+filing gave two ratios in the totals or the classes, both counted, and gold multiplied them.
+
+**One of the two ratios counts, unless one date shows both.**
+
+1. If one earlier filing gives a ratio and its reverse, the two do not count.
+2. The date with the latest earlier filing counts, as in Amendment 2.
+3. With the same earlier filing, a ratio that holds a split of that filing does not count.
+4. Of the other ratios, the one that more dates show counts, then the smallest change.
+
+On 2026-12-24, nine filings in dev had two or more ratios. None of them shows two new splits:
+
+| CIK | Filed | Counts | Does not count | Cause of the other ratio |
+| --- | ----- | ------ | -------------- | ------------------------ |
+| 1210708 | 2019-08-14 | 1:10 | 1:8 | The total of 2018-06-30 is 4,019,000. The next filing corrects it to 3,203,000 |
+| 1381074 | 2025-10-29 | 1:20 | 1:100 | It holds the split of 1:5 that the earlier filing shows for another date |
+| 1546679 | 2014-08-18 | none | 1:7 and 7:1 | The filing swaps the values of 2013-07-24 and 2013-07-25 |
+| 1601485 | 2023-08-14 | 1:94 | 1:95, 1:96, 1:97 | One change with four roundings |
+| 1716947 | 2022-11-14 | 1:20 | 1:78 | The total of 2021-06-30 is 310,963. That is 1:20 of the count of 2021-03-31, not of 2021-06-30 |
+| 1824293 | 2024-08-14 | 1:13 | 1:91 | It holds the older split of 1:7 |
+| 1843165 | 2024-04-01 | 1:40 | 1:60 | The count of a class does not fit the total. The averages show 1:40 |
+| 1847986 | 2026-11-13 | 1:8 | 1:80 | It holds the older split of 1:10 |
+| 1860657 | 2024-11-14 | 1:30 | 2:3 | The total of 2024-03-31 does not fit the total of 2023-12-31 |
+
+The rule removes 12 of the 4,340 rows of `split_events`, all of them in these nine filings. No row is
+new.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the latest earlier filing, no ratio that holds its split, then the number of dates, then the smallest change** | Fits the filed values of all nine filings |
+| B: the latest earlier filing, then a total before the classes, then the latest date | Takes 1:100 for CIK 1381074, whose averages show 1:20 |
+| C: the only ratio of each filing, also if one date shows two | Drops a real split that the date shows |
+
+The rule does not cover these cases:
+
+- CIK 1601485 made no split of 1:94. After a merger, the filing shows the past of the other company:
+  the net loss of the first half of 2022 falls from 23.4 to 14.4 million USD. The net
+  income check of Amendment 3 stops this for the averages only.
+- The ratio that does not count can hold an older split. If no other filing shows that split, gold
+  misses it.
+- Rule 3 reads only the splits of the filing that the ratio compares with. If an older filing shows
+  the split, and more dates show the ratio that holds it, gold applies that split twice.
+- At 57 companies, a filing shows a split, and the next comparison shows its reverse. The two cancel
+  each other out, except for the filings between them. No one has read them.
+
+Source: `gold.split_events`, `gold.mirror_share_totals`, `gold.mirror_share_counts`, and
+`gold.mirror_average_shares` in dev, on 2026-12-24.
+
 ## Options Considered
 
 | Option | Found | Verdict |
