@@ -517,8 +517,8 @@ unit in "then" and not in "now". The second part covers a unit that a replay rep
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
 `entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`. It reads
 each `candidates` unit of "now" once, and each one of "then" that is not in "now". Of
-`filing_templates`, it reads only the units that are in exactly one of the two sets, so a new template
-marks its entity also if no candidate changed. It keeps two sets: the entities of all current
+`filing_templates`, it reads only the units that are in exactly one of "now" and "then". So a new
+template marks its entity also if no candidate changed. It keeps two sets: the entities of all current
 `candidates` units, and the entities of the changed units. An entity is in many units,
 so the memory of the step grows with the count of entities, not with the count of units
 ([ADR 0130, Amendment 1](../../../docs/adr/0130-memory-of-the-series-plan-step.md#amendment-1-the-plan-step-holds-no-series-inputs-and-one-entity-set)).
@@ -954,7 +954,7 @@ holds the measurement.
 | Out of memory | A task passes its memory limit | As a timeout | As a timeout | As a timeout |
 | Bug, with a panic | `panic = "abort"` of the release profile ends the process | As a timeout | As a timeout. A series run with a panic never counts | As a timeout. Each later run fails the same way until a fix |
 | Bug, wrong output | A rule gives a wrong value and no error | Written | Not detected by the run | A fix gets a new `transform_version`. A replay of the as-is layer writes new units, and the next series run writes a base |
-| Bad silver unit in the series | A `candidates` unit cannot be read or has an unknown `schema_version` | The series unit of the task is not written | The task fails. The run never counts, and each later run fails the same way | An unknown `schema_version`: deploy a `series` binary that reads it. A unit that cannot be read: a replay with a new `transform_version`, because rule 2 skips a replay with the same digest and version |
+| Bad silver unit in the series | A `candidates` or `filing_templates` unit cannot be read or has an unknown `schema_version` | The series unit of the task is not written | The task fails. The run never counts, and each later run fails the same way | An unknown `schema_version`: deploy a `series` binary that reads it. A unit that cannot be read: a replay with a new `transform_version`, because rule 2 skips a replay with the same digest and version |
 | Lease held | Another run of the job kind is in progress | Not started | The plan step fails before any write. The workflow stops. The references stay with their source | The next run of the workflow |
 | Acknowledgement failed | The source rejects the acknowledgement after the plan step wrote the plan | Written by the worker step | `plan_transform` returns `FailedAcknowledgement`, which holds the written plan and the lease generation. The binary logs `transform_plan_unacknowledged` as `warn` and ends the plan step with success, so the worker step runs the plan ([ADR 0070, Amendment 2](../../../docs/adr/0070-shape-of-a-transform-plan.md#amendment-2-a-failed-acknowledgement-runs-the-worker-step)) | The source hands out the same references again. A later run plans their keys again, and rule 2 skips each written unit |
 | Lease lost | A worker task finds another plan in the lease, or less than one task timeout plus 1 minute before its expiry | Not started | The task fails before any write | Cloud Run retries the task once, and it fails again |

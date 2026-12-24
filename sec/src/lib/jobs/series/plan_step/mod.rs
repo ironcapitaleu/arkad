@@ -622,6 +622,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_plan_the_entity_that_a_replaced_candidates_unit_drops() {
+        let stores = stores();
+        let ids = ["0000000001", "0000000002", "0000000003"];
+        let current = write_candidates(&stores.data, "2024q1", 1, &ids).await;
+        // The unit is in the plan of the counted run, and no longer current.
+        let path = "candidates/old/part-0.parquet";
+        let dropped = UnitManifestRow {
+            dataset: CandidateRow::DATASET.to_owned(),
+            files: vec![stored_part(&stores.data, path, entity_part(&ids[2..])).await],
+            ..notes_unit("2024q2", 2)
+        };
+        write_counted_run(&stores.data).await;
+        write_counted_plan(&stores.control, &[current, dropped]).await;
+
+        let expected_result = (
+            SeriesMode::Delta,
+            vec![PlannedEntity::from(&cik("0000000003"))],
+        );
+
+        let plan = planned(&stores).await;
+        let result = (plan.mode, plan.entities);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_plan_the_entity_that_a_replaced_templates_unit_drops() {
         let stores = stores();
         let ids = ["0000000001", "0000000002", "0000000003"];
