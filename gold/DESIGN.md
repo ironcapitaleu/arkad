@@ -663,11 +663,11 @@ three years, each of the two counts only if the newest total moves with it
 
 1. Gold takes the total of the latest date of each filing. It compares the filing that shows the ratio
    with the earlier filing. On a log scale, the change must lie closer to the ratio than to no change.
-2. A newest total can be wrong in one filing. Gold skips it and takes the next one if two facts hold.
+2. A newest total can be wrong in one filing. Gold skips it and takes the next one if three facts hold.
    The totals before and after it differ by less than 10%. It differs from the total before it by a
-   factor of 1.4 or more. If right and wrong totals alternate, gold can also skip a right one.
+   factor of 1.4 or more. The total after the next one does not lie closer to it than to the total
+   before it.
 3. If there are no two totals to compare, the ratio counts.
-4. If two events of one ratio compare the same two totals, the first one counts.
 
 This check does not cover the averages. If a company makes a split and its reverse with only one filing
 between them, gold drops both.

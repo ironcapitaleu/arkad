@@ -304,12 +304,12 @@ show three causes and a rest:
 
 1. The newest total of a filing is the total of its latest date. Gold compares it with the newest total
    of the earlier filing. On a log scale, the change must lie closer to the ratio than to no change.
-2. A newest total can be wrong in one filing. Gold skips it if two facts hold. The totals before and
+2. A newest total can be wrong in one filing. Gold skips it if three facts hold. The totals before and
    after it differ by less than 10%. It differs from the total before it by a factor of 1.4 or more.
+   The total after the next one does not lie closer to it than to the total before it. Without the
+   third fact, gold also skips a right total between two wrong ones, and moves or repeats a real split.
 3. If there are no two totals to compare, the ratio counts.
-4. If two events of one ratio compare the same two totals, the first one counts. A right total between
-   two wrong ones looks wrong too, so one split could count twice.
-5. The rule covers the events of the totals and the classes. It does not cover the averages.
+4. The rule covers the events of the totals and the classes. It does not cover the averages.
 
 In dev, the rule removes 107 of the 4,328 rows of `split_events`, and 3 rows are new. The changes lie at
 64 companies. Of the 94 pairs, 41 lose both events, 30 lose one, and 23 stay.

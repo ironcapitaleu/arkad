@@ -562,5 +562,89 @@
     "accepted": "2023-03-01T21:00:00Z",
     "source": "instance",
     "unit_key": "2023-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-20-000001",
+    "cik": "0000000009",
+    "period_end": "2019-12-31",
+    "value": 50000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2020-03-02",
+    "accepted": "2020-03-02T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2020-03-02"
+  },
+  {
+    "filing_id": "sec:0000000009-21-000002",
+    "cik": "0000000009",
+    "period_end": "2019-12-31",
+    "value": 5000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2021-03-01",
+    "accepted": "2021-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-21-000002",
+    "cik": "0000000009",
+    "period_end": "2020-12-31",
+    "value": 5000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2021-03-01",
+    "accepted": "2021-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-22-000003",
+    "cik": "0000000009",
+    "period_end": "2020-12-31",
+    "value": 50000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2022-03-01",
+    "accepted": "2022-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2022-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-22-000003",
+    "cik": "0000000009",
+    "period_end": "2021-12-31",
+    "value": 50000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2022-03-01",
+    "accepted": "2022-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2022-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-23-000004",
+    "cik": "0000000009",
+    "period_end": "2021-12-31",
+    "value": 5000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2023-03-01",
+    "accepted": "2023-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2023-03-01"
+  },
+  {
+    "filing_id": "sec:0000000009-23-000004",
+    "cik": "0000000009",
+    "period_end": "2022-12-31",
+    "value": 5600000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2023-03-01",
+    "accepted": "2023-03-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2023-03-01"
   }
 ]

@@ -445,9 +445,10 @@ WITH RECURSIVE
     WHERE EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),
   -- The newest total of each filing, per company, numbered in the order of filing. A newest total can
-  -- be wrong in one filing. It does not count if two facts hold. The totals before and after it differ
-  -- by less than 10%. It differs from the total before it by a factor of 1.4 or more, because the
-  -- smallest split ratio is 1.5.
+  -- be wrong in one filing. It does not count if three facts hold. The totals before and after it
+  -- differ by less than 10%. It differs from the total before it by a factor of 1.4 or more, because
+  -- the smallest split ratio is 1.5. The total after the next one, if there is one, does not lie closer
+  -- to it than to the total before it.
   company_totals AS (
     SELECT
       cik,
@@ -459,7 +460,11 @@ WITH RECURSIVE
           total,
           IFNULL(
             ABS(LN(next_total / previous_total)) < LN(1.1)
-            AND ABS(LN(total / previous_total)) >= LN(1.4),
+            AND ABS(LN(total / previous_total)) >= LN(1.4)
+            AND IFNULL(
+              ABS(LN(second_next_total / total)) >= ABS(LN(second_next_total / previous_total)),
+              TRUE
+            ),
             FALSE
           ) AS is_wrong
         )
@@ -469,7 +474,8 @@ WITH RECURSIVE
         *,
         ROW_NUMBER() OVER by_filing AS position,
         LAG(total) OVER by_filing AS previous_total,
-        LEAD(total) OVER by_filing AS next_total
+        LEAD(total) OVER by_filing AS next_total,
+        LEAD(total, 2) OVER by_filing AS second_next_total
       FROM (
         SELECT cik, filing_id, filed, accepted, CAST(total AS FLOAT64) AS total
         FROM scaled
@@ -483,8 +489,7 @@ WITH RECURSIVE
   -- company shows a ratio and its reverse within three years, one of them can come from such a wrong
   -- total. So each of them counts only if the newest total moves with it: on a log scale, its change
   -- since the earlier filing lies closer to the ratio than to no change. If there are no two totals to
-  -- compare, the ratio counts. Two events of one ratio that compare the same two totals show one split,
-  -- so the first one counts.
+  -- compare, the ratio counts.
   moved_splits AS (
     SELECT * EXCEPT (has_reverse, new_total, old_total)
     FROM (
@@ -493,7 +498,7 @@ WITH RECURSIVE
         LOGICAL_OR(numerator > denominator) OVER by_ratio
           AND LOGICAL_OR(numerator < denominator) OVER by_ratio AS has_reverse,
         (
-          SELECT AS STRUCT company.position, company.total
+          SELECT company.total
           FROM UNNEST(split.totals) AS company
           WHERE company.position >= split.position
             AND NOT company.is_wrong
@@ -501,7 +506,7 @@ WITH RECURSIVE
           LIMIT 1
         ) AS new_total,
         (
-          SELECT AS STRUCT company.position, company.total
+          SELECT company.total
           FROM UNNEST(split.totals) AS company
           WHERE company.position < split.position
             AND company.filed <= split.previous_filed
@@ -528,17 +533,7 @@ WITH RECURSIVE
       )
     )
     WHERE NOT has_reverse
-      OR IFNULL(
-        LN(new_total.total / old_total.total) / LN(numerator / denominator) > 0.5,
-        TRUE
-      )
-    QUALIFY NOT has_reverse
-      OR new_total IS NULL
-      OR old_total IS NULL
-      OR ROW_NUMBER() OVER (
-        PARTITION BY cik, numerator, denominator, old_total.position, new_total.position
-        ORDER BY filed, accepted, filing_id
-      ) = 1
+      OR IFNULL(LN(new_total / old_total) / LN(numerator / denominator) > 0.5, TRUE)
   ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (
