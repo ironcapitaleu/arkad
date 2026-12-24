@@ -9,6 +9,7 @@ use std::hash::{Hash, Hasher};
 use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::candidate::Candidate;
 use xbrl::core::filing::{EntityId, Filing};
+use xbrl::core::template::TemplateAssignment;
 
 use crate::datasets::implementations::UnitInput;
 use crate::datasets::{FindingRow, StandardizedFactRow};
@@ -39,6 +40,8 @@ pub struct EntityInputs {
     pub candidates: Vec<Candidate>,
     /// The filings of the entity, of one unit per filing.
     pub filings: Vec<Filing>,
+    /// The industry templates of the filings of the entity, one per filing and dimensions.
+    pub templates: Vec<TemplateAssignment>,
     /// The `Conflict` rows of the entity with `step = filing`.
     pub conflicts: Vec<FindingRow>,
     /// The `standardized_facts` rows of the entity of the series runs that count.

@@ -301,8 +301,8 @@ bucket, by their statistics.
 
 > **Status:** decided in [ADR 0142](../../../docs/adr/0142-industry-template-per-filing.md). The
 > standardize filing step writes the row of the consolidated company. It writes no row of a segment
-> member yet. Amendment 2 of the ADR decides which members get one. Gold reads the dataset. The
-> series step does not read it yet ([STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-23).
+> member yet. Amendment 2 of the ADR decides which members get one. Gold and the series step read
+> the dataset.
 
 One row per filing with an industry template, from the rules of
 [`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#industry-templates). A segment member with a template of
@@ -333,12 +333,15 @@ its own adds one row. The standardize filing step writes the rows next to `candi
 - **No unit.** A unit key of `transform_version` 11 can lack its unit of `filing_templates`, and a
   unit key of an older version has none. Its filings then have no row, even if a rule gives them a
   template. `unit_manifests` tells this case from "No row": it has no `filing_templates` row for
-  the unit key. A full replay writes the missing units: `transform-notes` for the Notes files, and
+  the unit key. If only the instance unit is missing, the row of the Notes unit of the same filing
+  counts. A full replay writes the missing units: `transform-notes` for the Notes files, and
   `transform-daily` with `ARKAD_UNITS=all` for the filing days. The project lead starts it.
 - **Dates.** The dataset has no `filed`, `accepted`, or `period_of_report`. A read joins `filings` on
   `filing_id`.
-- **One row per filing across sources.** A read runs the steps of [Current Facts](#current-facts), as
-  for `candidates`.
+- **One row per filing across sources.** A read takes the instance row of a filing, else the row of
+  the quarterly Notes unit, else that of the monthly Notes unit. It ranks only units that have a row
+  of the filing, so a Notes row counts if the instance unit has none
+  ([ADR 0142, Amendments 1 and 3](../../../docs/adr/0142-industry-template-per-filing.md)).
 - **Segment members.** A member gets a row if one of the member rules of
   [`xbrl/DESIGN.md`, "Template of a Segment Member"](../../../xbrl/DESIGN.md#template-of-a-segment-member)
   matches. Its `rule` has the kind `member-template`, for example
@@ -715,7 +718,7 @@ Parquet file cannot grow. So an append writes a new file of changed rows next to
 - The first series run writes a `series_base` unit with every row, each with `change` = `new`. A
   new base writes each open finding again as a `new` row. The time a finding first opened is in
   the units before that base.
-- A later run recomputes the entities of every `candidates` unit with a `written_at` after the
+- A later run recomputes the entities of every `candidates` and `filing_templates` unit with a `written_at` after the
   latest `computed_at` in `unit_manifests` of a series run that counts. A unit written during a run
   is new for the next run too.
 - A series run is the units of one plan, so its units share one `computed_at`. Each task writes
@@ -726,7 +729,8 @@ Parquet file cannot grow. So an append writes a new file of changed rows next to
   of a run, only the unit with the latest `written_at`.
 - Each task writes its unit and its `unit_manifests` row, also if no row changed. A unit with no
   changed row has `row_count` 0 and no Parquet file.
-- The run also recomputes the entities of each `candidates` unit that a new unit replaced. So an
+- The run also recomputes the entities of each `candidates` and `filing_templates` unit that a new
+  unit replaced. So an
   entity that a replay drops gets `removed` rows.
 - The run reads the current series rows of these entities, compares, and writes only the rows
   that differ to a `series_delta` unit, with `change` = `new`, `changed`, or `removed`. The run
@@ -862,8 +866,10 @@ as-is concept instead of the standard concept.
 ### Current Facts
 
 A filing can sit in more than one current unit: once per source, and in a monthly and a quarterly
-Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`,
-`candidates`, and `filing_templates` runs these steps, and keeps one unit per filing. A read of `member_labels` runs
+Notes file after the SEC merges a quarter. Every read of `as_is_facts`, `filings`, and
+`candidates` runs these steps, and keeps one unit per filing. A read of `filing_templates` ranks the
+units in the same order, but only those with a row of the filing (see
+[`filing_templates`](#filing_templates)). A read of `member_labels` runs
 them per filing, member, and role (see [`member_labels`](#member_labels)):
 
 1. Take only current units (see [Replays](#replays)). A read "as silver held it at time T" takes

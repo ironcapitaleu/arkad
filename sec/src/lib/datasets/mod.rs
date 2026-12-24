@@ -18,7 +18,7 @@
 //!   [`TaxonomyElementRow`], and [`UnitManifestRow`], and their [`Provenance`] and [`RunColumns`].
 //! - [`arrow_row_error`]: The [`ArrowRowError`] of a row type.
 //! - [`current_facts`]: [`current_filings_and_candidates()`], which keeps one unit per filing,
-//!   [`kept_units()`], the rank of that unit, and [`UnitPreference`].
+//!   [`kept_units()`], the rank of that unit, [`current_templates()`], and [`UnitPreference`].
 //! - [`part_writer`]: [`write_part()`] and the [`PartLocation`] of a part.
 //! - [`part_write_error`]: The [`PartWriteError`] of [`write_part()`].
 //! - [`unit_writer`]: The [`UnitWriter`], its [`UnitSpec`], and [`input_digest()`].
@@ -64,7 +64,9 @@ pub mod unit_writer;
 pub use arrow_row_error::ArrowRowError;
 pub use columns::round_to_decimal_scale;
 pub use constants::{FOLDER_LABELS, UNIT_MANIFEST_FOLDER_LABELS, UTC_TIME_ZONE};
-pub use current_facts::{UnitPreference, current_filings_and_candidates, kept_units};
+pub use current_facts::{
+    UnitPreference, current_filings_and_candidates, current_templates, kept_units,
+};
 pub use implementations::{
     AsIsFactRow, CandidateRow, FactChange, FilingRow, FilingTemplateRow, FindingChange,
     FindingKind, FindingPeriod, FindingRow, FindingStep, MemberLabelRow, Provenance,

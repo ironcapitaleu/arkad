@@ -31,7 +31,8 @@ pub use constants::{ENTITIES_PER_TASK, MAX_RUN_TASKS};
 pub enum SeriesMode {
     /// The run computes every entity with a current `candidates` unit.
     Base,
-    /// The run computes the entities of the `candidates` units that changed since the last run.
+    /// The run computes the entities of the `candidates` and `filing_templates` units that changed
+    /// since the last run.
     Delta,
 }
 
@@ -93,8 +94,8 @@ pub fn series_mode(
 /// same order.
 ///
 /// A unit is a list of file paths, as a plan names a unit in its `inputs`. A delta run computes the
-/// entities of each current `candidates` unit that the plan of the latest run that counts does not
-/// name, and of each unit of that plan that is not current. So the plan step calls this function
+/// entities of each current `candidates` or `filing_templates` unit that the plan of the latest run
+/// that counts does not name, and of each unit of that plan that is not current. So the plan step calls this function
 /// twice, with "now" and "then" swapped. The second call finds a unit that a replay replaced, so an
 /// entity that the replay drops gets `removed` rows.
 ///

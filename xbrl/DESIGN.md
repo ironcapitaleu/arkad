@@ -2113,7 +2113,7 @@ two concepts.
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md). The code
 > holds the types, the `TemplateRules` trait, the rules of `UsGaap`, and `assign_template`. The
 > standardize filing step of `sec` calls it and writes the silver dataset `filing_templates`.
-> `standardize_series` uses the assignments, but `sec` passes none yet ([STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-23). So no period in silver has a template.
+> The series step of `sec` reads the dataset and passes the assignments to `standardize_series`.
 
 A template says which rules of the standardized layer fit the statements of a filing. It is a core
 type, because it names standard concepts.

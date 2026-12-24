@@ -160,6 +160,26 @@ as the real estate segment of Icahn Enterprises (70.0%). Two segments of Aflac, 
 United States (0.4%), get none, although they sell insurance. No rule finds a broker-dealer. A
 segment with a wrong template reopens the limit of its rule.
 
+## Amendment 3: The Series Step Ranks the Rows as Gold Does
+
+Date: 2026-12-24. Decided by the agent of
+[STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-24. Reason: Amendment 1
+leaves the choice of the series step open.
+
+1. **The series step takes the instance row of a filing, else the Notes row.** It ranks only units
+   that have a row of the filing. Of two Notes rows, that of the quarterly file wins.
+
+| Option | Instance unit has candidates, only the Notes unit has a template | Gold and silver |
+| ------ | ---------------------------------------------------------------- | --------------- |
+| **A (chosen): the rule of gold** | The periods of the filing have the Notes template | Same template |
+| B: the row of the unit that gives the candidates | The periods have no template | Gold shows the layout of a bank, and silver derives no line of it |
+
+- Both units hold the facts of the same filing, and the same rules read them.
+- `candidates` needs one unit per filing, because two units give the same values twice. A template
+  is one row, so the rank alone is enough.
+
+Consequences: the layout in gold and the derived lines in silver come from the same row of a filing.
+
 ## Options Considered
 
 ### Source of the Template

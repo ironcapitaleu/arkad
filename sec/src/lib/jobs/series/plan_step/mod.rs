@@ -21,9 +21,9 @@ use xbrl::core::filing::EntityId;
 use crate::datasets::implementations::UnitFile;
 use crate::datasets::series_plan::{SeriesMode, changed_units, run_tasks, series_mode, unit_keys};
 use crate::datasets::{
-    ArrowRow, CandidateRow, CurrentUnits, FilingRow, FindingRow, SourceKind, StandardizedFactRow,
-    UnitManifestRow, UnitReadError, current_units_without_inputs, read_entities,
-    series_units_without_inputs,
+    ArrowRow, CandidateRow, CurrentUnits, FilingRow, FilingTemplateRow, FindingRow, SourceKind,
+    StandardizedFactRow, UnitManifestRow, UnitReadError, current_units_without_inputs,
+    read_entities, series_units_without_inputs,
 };
 use crate::jobs::plan::{LeaseTerms, PlanId, latest_plan_id, read_plan, write_plan};
 use crate::jobs::series::{InputUnit, PlannedEntity, SeriesPlan};
@@ -47,7 +47,7 @@ pub struct WrittenSeriesPlan {
 struct PlanEntities {
     /// The entities of the current `candidates` units.
     current: BTreeSet<EntityId>,
-    /// The entities of the units that [`changed_units`] marks, in "now" and in "then".
+    /// The entities of the `candidates` units that [`changed_units`] marks, in "now" and in "then".
     delta: BTreeSet<EntityId>,
 }
 
@@ -58,13 +58,15 @@ struct PlanEntities {
 ///
 /// 1. It reads the system clock once. The time is the plan ID, the `computed_at` of the run, and
 ///    the start of the lease.
-/// 2. It reads the current `candidates`, `filings`, and `findings` units of both sources, and the
-///    units of the series runs that count. The `findings` units hold the `Conflict` rows that the
+/// 2. It reads the current `candidates`, `filings`, `filing_templates`, and `findings` units of
+///    both sources, and the units of the series runs that count. The `findings` units hold the `Conflict` rows that the
 ///    tasks copy. It reads every unit with no `inputs`, which the plan does not name.
-/// 3. "Then" is the `candidates` units in the `inputs` of the plan of the latest run that counts.
+/// 3. "Then" is the `candidates` and `filing_templates` units in the `inputs` of the plan of the latest run that counts.
 ///    The plan ID of that plan is the `computed_at` of the run.
 /// 4. It reads the entities of each `candidates` unit of "now", and of each unit of "then" that is
 ///    not in "now". It keeps the entities of all current units, and those of the changed units.
+///    It adds the entities of each `filing_templates` unit that is only in "now" or only in "then"
+///    to those of the changed units.
 /// 5. It decides the mode, the entities, and the task count through
 ///    [`series_plan`](crate::datasets::series_plan). `operator_asks_for_base` forces a base run.
 /// 6. It takes the lease of `kind` for the new plan, until the expiry that `terms` give from the
@@ -117,15 +119,34 @@ where
     let computed_at = plan_id.planned_at();
     let candidates = current_of_both_sources(data, CandidateRow::DATASET).await?;
     let filings = current_of_both_sources(data, FilingRow::DATASET).await?;
+    let templates = current_of_both_sources(data, FilingTemplateRow::DATASET).await?;
     let findings = current_of_both_sources(data, FindingRow::DATASET).await?;
     let counted = counted_series_units(data)
         .await
         .map_err(SeriesPlanStepError::FailedUnitRead)?;
-    let then_inputs = then_candidates(control, kind, &counted).await?;
+    let then_inputs = then_units(control, kind, &counted).await?;
 
-    let now_files: Vec<&[UnitFile]> = candidates.iter().map(|unit| &unit.files[..]).collect();
-    let then_files: Vec<&[UnitFile]> = then_inputs.iter().map(|unit| &unit.files[..]).collect();
-    let PlanEntities { current, delta } = plan_entities(data, &now_files, &then_files).await?;
+    let then_files = |dataset: &str| -> Vec<&[UnitFile]> {
+        then_inputs
+            .iter()
+            .filter(|unit| unit.dataset == dataset)
+            .map(|unit| &unit.files[..])
+            .collect()
+    };
+    let PlanEntities { current, mut delta } = plan_entities(
+        data,
+        &unit_files(&candidates),
+        &then_files(CandidateRow::DATASET),
+    )
+    .await?;
+    delta.extend(
+        changed_entities(
+            data,
+            &unit_files(&templates),
+            &then_files(FilingTemplateRow::DATASET),
+        )
+        .await?,
+    );
 
     let mode = series_mode(
         &counted,
@@ -174,6 +195,7 @@ where
             inputs: candidates
                 .iter()
                 .chain(&filings)
+                .chain(&templates)
                 .chain(&findings)
                 .chain(&counted)
                 .map(InputUnit::from)
@@ -246,9 +268,9 @@ where
     Ok(units)
 }
 
-/// Returns the `candidates` units in the `inputs` of the plan of the latest run that counts, or no
-/// unit if no run counts.
-async fn then_candidates<C>(
+/// Returns the units in the `inputs` of the plan of the latest run that counts, or no unit if no
+/// run counts.
+async fn then_units<C>(
     control: &C,
     kind: &JobKind,
     counted: &[UnitManifestRow],
@@ -264,11 +286,7 @@ where
         .await
         .map_err(SeriesPlanStepError::FailedPlanStorage)?
         .ok_or(SeriesPlanStepError::MissingCountedPlan { plan_id })?;
-    Ok(plan
-        .inputs
-        .into_iter()
-        .filter(|unit| unit.dataset == CandidateRow::DATASET)
-        .collect())
+    Ok(plan.inputs)
 }
 
 /// Returns the entities of the current `candidates` units `now`, and the entities of the delta
@@ -306,6 +324,38 @@ where
         }
     }
     Ok(entities)
+}
+
+/// Returns the entities of each unit that is only in `now` or only in `then`.
+///
+/// Reads no unit that is in both.
+async fn changed_entities<D>(
+    data: &D,
+    now: &[&[UnitFile]],
+    then: &[&[UnitFile]],
+) -> Result<BTreeSet<EntityId>, SeriesPlanStepError>
+where
+    D: ReadRepository<Key = DocumentKey, Record = Blob>,
+{
+    let now_paths: Vec<Vec<String>> = now.iter().map(|files| file_paths(files)).collect();
+    let then_paths: Vec<Vec<String>> = then.iter().map(|files| file_paths(files)).collect();
+    let added = now.iter().zip(changed_units(&now_paths, &then_paths));
+    let dropped = then.iter().zip(changed_units(&then_paths, &now_paths));
+    let mut entities = BTreeSet::new();
+    for (files, changed) in added.chain(dropped) {
+        if changed {
+            let unit = read_entities(data, files)
+                .await
+                .map_err(SeriesPlanStepError::FailedUnitRead)?;
+            entities.extend(unit);
+        }
+    }
+    Ok(entities)
+}
+
+/// Returns the files of each unit.
+fn unit_files(units: &[UnitManifestRow]) -> Vec<&[UnitFile]> {
+    units.iter().map(|unit| &unit.files[..]).collect()
 }
 
 /// Returns the paths of the files of a unit, in their order.
@@ -382,9 +432,29 @@ mod tests {
         execution: u128,
         ids: &[&str],
     ) -> UnitManifestRow {
-        let path = format!("candidates/{unit_key}/part-0.parquet");
+        write_unit(data, CandidateRow::DATASET, unit_key, execution, ids).await
+    }
+
+    /// Writes a `filing_templates` unit as [`write_candidates`] writes a `candidates` unit.
+    async fn write_templates(
+        data: &WriteOnceFilesystemRepository,
+        unit_key: &str,
+        execution: u128,
+        ids: &[&str],
+    ) -> UnitManifestRow {
+        write_unit(data, FilingTemplateRow::DATASET, unit_key, execution, ids).await
+    }
+
+    async fn write_unit(
+        data: &WriteOnceFilesystemRepository,
+        dataset: &str,
+        unit_key: &str,
+        execution: u128,
+        ids: &[&str],
+    ) -> UnitManifestRow {
+        let path = format!("{dataset}/{unit_key}/{execution}/part-0.parquet");
         let unit = UnitManifestRow {
-            dataset: CandidateRow::DATASET.to_owned(),
+            dataset: dataset.to_owned(),
             files: vec![stored_part(data, &path, entity_part(ids)).await],
             ..notes_unit(unit_key, execution)
         };
@@ -414,10 +484,10 @@ mod tests {
         write_units(data, 0, 0, vec![counted_base()], "2026-11-02T01:00:00Z").await;
     }
 
-    /// Writes the plan of the run of [`write_counted_run`], whose inputs are `candidates`.
+    /// Writes the plan of the run of [`write_counted_run`], whose inputs are `inputs`.
     async fn write_counted_plan(
         control: &WriteOnceFilesystemRepository,
-        candidates: &[UnitManifestRow],
+        inputs: &[UnitManifestRow],
     ) {
         let plan_id = PlanId::at(time(COUNTED_AT));
         let plan = SeriesPlan {
@@ -427,7 +497,7 @@ mod tests {
             run_tasks: 1,
             unit_keys: vec!["base-t0".to_owned()],
             transform_version: TRANSFORM_VERSION,
-            inputs: candidates.iter().map(InputUnit::from).collect(),
+            inputs: inputs.iter().map(InputUnit::from).collect(),
             entities: Vec::new(),
         };
         write_plan(control, &series(), plan_id, &plan)
@@ -470,7 +540,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_findings_units_after_the_filings_units_in_the_inputs() {
+    async fn should_name_the_templates_units_between_the_filings_and_the_findings_units() {
         let stores = stores();
         let findings = UnitManifestRow {
             dataset: FindingRow::DATASET.to_owned(),
@@ -480,16 +550,24 @@ mod tests {
             dataset: FilingRow::DATASET.to_owned(),
             ..notes_unit("2024q1", 3)
         };
+        let templates = UnitManifestRow {
+            dataset: FilingTemplateRow::DATASET.to_owned(),
+            ..notes_unit("2024q1", 3)
+        };
         write_units(
             &stores.data,
             0,
             0,
-            vec![findings.clone(), filings.clone()],
+            vec![findings.clone(), templates.clone(), filings.clone()],
             "2026-11-01T00:00:00Z",
         )
         .await;
 
-        let expected_result = vec![InputUnit::from(&filings), InputUnit::from(&findings)];
+        let expected_result = vec![
+            InputUnit::from(&filings),
+            InputUnit::from(&templates),
+            InputUnit::from(&findings),
+        ];
 
         let result = planned(&stores).await.inputs;
 
@@ -507,6 +585,72 @@ mod tests {
         let expected_result = (
             SeriesMode::Delta,
             vec![PlannedEntity::from(&cik("0000000002"))],
+        );
+
+        let plan = planned(&stores).await;
+        let result = (plan.mode, plan.entities);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Writes a run that counts, whose plan names one `candidates` unit of three entities and one
+    /// `filing_templates` unit of the first of them.
+    async fn write_counted_run_with_templates(stores: &Stores) {
+        let ids = ["0000000001", "0000000002", "0000000003"];
+        let candidates = write_candidates(&stores.data, "2024q1", 1, &ids).await;
+        let templates = write_templates(&stores.data, "2024q1", 2, &ids[..1]).await;
+        write_counted_run(&stores.data).await;
+        write_counted_plan(&stores.control, &[candidates, templates]).await;
+    }
+
+    #[tokio::test]
+    async fn should_plan_the_entities_of_a_new_templates_unit_when_no_candidates_unit_changed() {
+        let stores = stores();
+        write_counted_run_with_templates(&stores).await;
+        write_templates(&stores.data, "2024q2", 3, &["0000000002"]).await;
+
+        let expected_result = (
+            SeriesMode::Delta,
+            vec![PlannedEntity::from(&cik("0000000002"))],
+        );
+
+        let plan = planned(&stores).await;
+        let result = (plan.mode, plan.entities);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_plan_no_entity_when_the_templates_units_are_those_of_the_counted_run() {
+        let stores = stores();
+        write_counted_run_with_templates(&stores).await;
+
+        let expected_result = (SeriesMode::Delta, Vec::new());
+
+        let plan = planned(&stores).await;
+        let result = (plan.mode, plan.entities);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_plan_the_entity_that_a_replaced_templates_unit_drops() {
+        let stores = stores();
+        let ids = ["0000000001", "0000000002", "0000000003"];
+        let candidates = write_candidates(&stores.data, "2024q1", 1, &ids).await;
+        // The unit is in the plan of the counted run, and no longer current.
+        let path = "filing_templates/old/part-0.parquet";
+        let dropped = UnitManifestRow {
+            dataset: FilingTemplateRow::DATASET.to_owned(),
+            files: vec![stored_part(&stores.data, path, entity_part(&ids[2..])).await],
+            ..notes_unit("2024q1", 2)
+        };
+        write_counted_run(&stores.data).await;
+        write_counted_plan(&stores.control, &[candidates, dropped]).await;
+
+        let expected_result = (
+            SeriesMode::Delta,
+            vec![PlannedEntity::from(&cik("0000000003"))],
         );
 
         let plan = planned(&stores).await;

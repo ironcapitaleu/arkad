@@ -303,8 +303,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   whose minimum and maximum `entity_bucket` hold no bucket of the set, and drops the other rows of
   the kept row groups. The entity filter decodes the entity columns first, and the other columns
   only for the rows of the set. `EntitiesInBuckets` skips the row groups as the bucket filter does,
-  and keeps the rows as the entity filter does. `ReadSeriesInputs` uses it on the `candidates` and
-  `standardized_facts` parts, so a delta task with entities in many buckets holds only the rows of
+  and keeps the rows as the entity filter does. `ReadSeriesInputs` uses it on the `candidates`,
+  `filing_templates`, and `standardized_facts` parts, so a delta task with entities in many buckets holds only the rows of
   its entities.
 - The current facts rule of the contract, one unit per filing, runs on top of these calls.
   `current_filings_and_candidates` holds it for the `filings` and `candidates` rows of the series
@@ -312,7 +312,8 @@ One reader serves every Rust caller. It reads `unit_manifests` and never lists a
   Notes. It copies `accepted` from the Notes `filings` row to a kept instance filing and its
   candidates. The caller passes only current units. `kept_units` returns the rank of the unit it
   keeps per filing, so a reader of the `findings` of the same units keeps the `Conflict` rows of
-  that unit.
+  that unit. `current_templates` keeps one `filing_templates` row per filing and dimensions, by the
+  same rank, from the units that have a row of the filing.
 
 ## Byte Form of `content_digest`
 
@@ -369,7 +370,8 @@ runs the rules of one entity in this order:
 - `candidates` holds one `candidates` unit per filing, by the current facts rule of the contract.
 - `filings` holds the `filings` rows of the entity, for the forms and the fiscal year end.
 - `assignments` holds the industry templates of the filings, and `templates` is the `PeriodTemplates` of
-  them. The series step passes none yet ([STA-989](https://linear.app/state-machine/issue/STA-989), accessed 2026-12-23), so no period has a template.
+  them. The series step passes one assignment per filing and dimensions, by `current_templates`. A
+  period whose filings have no template takes the groups that hold for every company.
 - `conflicts` holds the `Conflict` rows of `findings` with `step = filing` for the filings of
   `candidates`. The series step writes them again with `step = series`.
 - `required` holds `UsGaap::required_concepts()`.
@@ -394,17 +396,17 @@ next by the `TryFrom` transitions:
 
 | State | Input | Output |
 | ----- | ----- | ------ |
-| `ReadSeriesInputs` | The plan, the task index | The candidates, filings, conflicts, and current series rows of the entities of the task |
+| `ReadSeriesInputs` | The plan, the task index | The candidates, filings, templates, conflicts, and current series rows of the entities of the task |
 | `StandardizeSeries` | The inputs per entity | One `SeriesOutcome` per entity |
 | `CompareWithCurrent` | The outcomes and the current rows | The rows to write, with `change` and `computed_at` |
 | `WriteSeriesUnit` | The rows to write | A `WrittenSeriesTask`: the unit key, the row counts of the units of the task, and the count of units an earlier attempt wrote |
 
 - `ReadSeriesInputs` reads every `candidates` part of the plan. In the row groups of the buckets
-  of the task, it decodes only the rows of the entities of the task. It reads the current
-  `standardized_facts` rows the same way. It reads the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
+  of the task, it decodes only the rows of the entities of the task. It reads the
+  `filing_templates` rows and the current `standardized_facts` rows the same way. It reads the `filings` and `findings` units of the plan with `RowFilter::Entities`, which decodes the
   `entity_scheme` and `entity_id` columns of a part first, and the other columns only for the
   rows of the entities of the task. It keeps the `filings` and `candidates` rows of one unit per
-  filing, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
+  filing, one `filing_templates` row per filing and dimensions, and the rows with `step = series`. It keeps a `Conflict` row with `step = filing` only
   from the unit that `kept_units` keeps for the filing. A base reads no unit of a series run,
   because it compares with no current row. The state keeps the path and the SHA-256 of each part
   it reads, for the `inputs` of the units of the task.
@@ -460,14 +462,14 @@ the inner error. An error before `acquire` holds no generation, because the step
 | `run_tasks` | The task count. A delta run has `ceil(entities / 100)` tasks, at least 1 and at most 64. A delta with no entity has one task, which writes an empty `series_delta` unit, so the run counts. A base run has 64 |
 | `unit_keys` | The unit key of each task, in task order: task `t` writes its units with the key at index `t`. See [Mode](#mode) for the keys ([ADR 0071](../../../docs/adr/0071-unit-keys-in-the-series-plan.md)) |
 | `transform_version` | The version of the binary |
-| `inputs` | The current `candidates`, `filings`, and `findings` units, and the units of the current series rows. The `findings` units hold the `Conflict` rows that the tasks copy. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
+| `inputs` | The current `candidates`, `filings`, `filing_templates`, and `findings` units, and the units of the current series rows. The `findings` units hold the `Conflict` rows that the tasks copy. Each holds the dataset, source, kind, key, schema version, and `files` of its `unit_manifests` row |
 | `entities` | The entities to compute, each with its `entity_scheme`, `entity_id`, and `entity_bucket` |
 
 `sec::jobs::series::SeriesPlan` is the plan, and its JSON form has one key per field. A decode
 fails with `InvalidSeriesPlan` if `unit_keys` does not hold `run_tasks` keys.
 `sec::datasets::series_plan` holds the decisions of the plan: `series_mode`, `changed_units`,
 `run_tasks`, `unit_keys`, and `plan_id`. They read no store, so the plan step passes them the rows
-it read, the file paths of the `candidates` units, and the entity sets of
+it read, the file paths of the `candidates` and `filing_templates` units, and the entity sets of
 [Entity Set of a Delta](#entity-set-of-a-delta).
 
 Every task reads the plan, not `unit_manifests`. So every task of a run reads the same units, even if
@@ -503,10 +505,10 @@ keys, and rule 2 of a write cannot skip its tasks. A test of the plan step cover
 
 ### Entity Set of a Delta
 
-The plan step compares two sets of `candidates` units:
+The plan step compares two sets of units, for `candidates` and for `filing_templates`:
 
 - **Now:** the current units, by the current facts rule.
-- **Then:** the `candidates` units in the `inputs` field of the plan of the latest run that counts.
+- **Then:** the units of the dataset in the `inputs` field of the plan of the latest run that counts.
   The plan ID of a series run is its `computed_at`, so the plan step finds that plan from the
   `computed_at` of the run in `unit_manifests`. The control bucket keeps every plan.
 
@@ -514,8 +516,10 @@ The entity set is the entities of each unit in "now" and not in "then", plus the
 unit in "then" and not in "now". The second part covers a unit that a replay replaced, so an entity
 that the replay drops gets `removed` rows. The plan step reads the entities of a unit from its
 `entity_scheme` and `entity_id` columns only, through `read_entities` of `sec::datasets`. It reads
-each unit of "now" once, and each unit of "then" that is not in "now". It keeps two sets: the
-entities of all current units, and the entities of the changed units. An entity is in many units,
+each `candidates` unit of "now" once, and each one of "then" that is not in "now". Of
+`filing_templates`, it reads only the units that are in one of the two sets, so a new template
+marks its entity also if no candidate changed. It keeps two sets: the entities of all current
+`candidates` units, and the entities of the changed units. An entity is in many units,
 so the memory of the step grows with the count of entities, not with the count of units
 ([ADR 0130, Amendment 1](../../../docs/adr/0130-memory-of-the-series-plan-step.md#amendment-1-the-plan-step-holds-no-series-inputs-and-one-entity-set)).
 
