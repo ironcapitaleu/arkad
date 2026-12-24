@@ -149,7 +149,7 @@ is one file `deploy/tofu/bigquery/gold/<table>.json`. Each file is a JSON object
 object has `name`, `type`, `mode`, and `description`.
 
 No step creates or replaces a table at run time. The procedures write rows with DML only. No table
-has a partition, because the largest table holds about 17 million rows.
+has a partition, because the largest table holds about 20 million rows.
 
 `cik` is the CIK with ten digits as `STRING`, such as `0000320193`. Every gold table names the
 company `cik`, the staging tables too. The SQL of a staging table renames the silver column
@@ -717,7 +717,7 @@ reads a table bills at least 10 MB. `TRUNCATE TABLE` is a metadata operation and
 ([TRUNCATE TABLE statement](https://cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax#truncate_table_statement),
 accessed 2026-12-04). A `DELETE` can bill the size of the whole table.
 
-The sizes of the gold tables in development, from the table metadata on 2026-12-24:
+The sizes of the gold tables in development, from `bq show` on 2026-12-24:
 
 | Table | Rows | Size |
 | ----- | ---- | ---- |
@@ -744,7 +744,7 @@ inserted 1 unit and deleted none, as `build_runs` says. Each value is rounded.
 | 1. Load of the tickers | 0 | | None |
 | 2. `build_mirror_standardized_facts` | 7.04 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.52 GB | | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 0.43 GB | The cost depends on the changed units. The run `a500129f` on 2026-12-23 inserted 24 units and deleted 23. It billed 1.85 GB, before `mirror_average_shares` existed. The three tables that the `DELETE` statements read hold 1.71 GB. A run without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.43 GB | The step billed less than the 1.71 GB of the three tables that its `DELETE` statements read. The cause is unknown. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares`. A run without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
 | 5. `build_mirror_member_labels` | 3.43 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
@@ -764,6 +764,7 @@ inserted 1 unit and deleted none, as `build_runs` says. Each value is rounded.
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 17 has the least room, 0.88 GB.
+If its input tables grow by about 20%, step 17 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit. It billed 29.70 GB on
 2026-12-24, in the run `61d78260`, and the whole run billed 61.4 GB. A full silver replay changes
@@ -775,10 +776,12 @@ The daily run of 2026-12-24 billed 31.3 GB. So 30 daily runs bill about 940 GB, 
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 30 GB, or a month more than about 900 GB. The run of 2026-12-24 passes
-the first bound, and 30 such runs pass the second one. So the decision is open.
+the first bound, and 30 such runs pass the second one. So the decision is open, and
+([STA-999](https://linear.app/state-machine/issue/STA-999), accessed 2026-12-24) holds it.
 
 Runs in the mode `full` and replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
-of December 2026 up to 2026-12-23. It assumes that a usual daily build bills 25.8 GB.
+of December 2026 up to 2026-12-23. Its usual month assumes daily builds
+of 25.8 GB, less than the 31.3 GB of 2026-12-24.
 
 The staging and output tables take 8.1 GB of the 10 GiB of free storage.
 
