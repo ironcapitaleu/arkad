@@ -98,10 +98,11 @@ is the larger one.
 - Zillow Group shows the right count for 2017-12-31 and 2018-03-31. It shows none for 2018-06-30 and
   2018-09-30, because each filing for these dates has the wrong scale.
 - The rule loses correct counts too, and it replaces some of them with wrong ones. "Cover Page Counts" and
-  "Counts That Gold Shows" hold the numbers. The check can drop the right count of a date in three cases:
+  "Counts That Gold Shows" hold the numbers. The check can drop the right count of a date in four cases:
   - Most counts near the date have a wrong scale.
   - Half of the counts near the date are too large.
   - Most counts near the date come from before large reverse splits.
+  - The company has a real jump of 500 times or more, such as a new company that had 1,000 shares before.
 - In a test of `split_events` on the same data, 7 splits are new and 5 are gone. 5 more move to
   another date. The tables below compare them with the filed counts.
 - 693 companies still show a jump. Some are real, such as a new company. Others have a wrong scale in

@@ -459,9 +459,11 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    for several dates in a row
    ([ADR 0164](../docs/adr/0164-scale-check-over-all-filings.md)). With an even number of values, the
    median is the mean of the two middle values. One split of the next step gives a gap of at most
-   100.5. The check fails in five cases:
+   100.5. The check fails in six cases:
    - The filings for the dates within 365 days span splits that multiply to 500 or more. The check can
      drop correct values, such as the values after the splits.
+   - The company has a real jump of 500 times or more, such as a new company that had 1,000 shares
+     before. The check can drop correct values.
    - Most nearby values are in the wrong scale. The check drops the correct values and keeps the wrong
      ones.
    - No other value lies within 365 days. The check misses a wrong value.
