@@ -19,7 +19,7 @@ The silver tables hold no link from a member to the member that contains it. The
 ## Assumptions
 
 - The values of one filing have one rounding unit: a million, a thousand, or one.
-- A company files few entries per axis. In the release, 193 of the years with an excess on the axes `business`
+- A company files few entries per axis. In the release, 223 of the years with an excess on the axes `business`
   and `geographic` have more than 12.
 
 ## Decision
@@ -37,7 +37,7 @@ The silver tables hold no link from a member to the member that contains it. The
 
 | Option | Effect |
 | ------ | ------ |
-| **A proof from the numbers (chosen)** | In the release, 5,973 values go in the three axes. The business excess stays in 322 companies |
+| **A proof from the numbers (chosen)** | In the release, 5,973 values go in the three axes. The business excess stays in 363 companies |
 | Drop members by name, such as `Total…` | Misses Berkshire Hathaway, Ford, and FedEx. Drops real segments with such a name |
 | Read the pair `OperatingSegments` of `ConsolidationItems` | Many filings tag no segment with it |
 | Read the definition linkbase of the filing | Silver does not store it. The change needs a run over all filings |
