@@ -1,5 +1,5 @@
 {
-  "description": "The section provenance names the filed facts behind each value. The capital expenditures add two lines and leave two facts out. The third quarter of the operating cash flow subtracts the six months from the nine months, and also names the rule of gold. The fourth quarter of the capital expenditures subtracts the nine months from the year, and also names the rule of the sum. The fourth quarter of a roll-up also names the rule of the difference. A value with a rule that has no text and a value with one fact twice stay out, and so do the facts and the rule of the second one.",
+  "description": "The section provenance names the filed facts behind each value. The capital expenditures add two lines and leave two facts out. The third quarter of the operating cash flow subtracts the six months from the nine months, and also names the rule of gold. The fourth quarter of the capital expenditures subtracts the nine months from the year, and also names the rule of the sum. The fourth quarter of a roll-up also names the rule of the difference. The year of a roll-up names only the roll-up. A fourth quarter with an unknown element stays out. A value with a rule that has no text and a value with one fact twice stay out, and so do the facts and the rule of the second one.",
   "sql": "files.sql",
   "mode": "select",
   "args": {}
