@@ -629,11 +629,14 @@ The split then also adjusts the filing with that total.
 Gold takes one of them ([ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md),
 Amendment 6):
 
-1. The date with the latest earlier filing counts. A longer time can hold an older split too.
-2. If the earlier filing is the same, the smallest change counts. The larger one can hold an older
-   split that the earlier filing did not apply to all dates.
-3. If one earlier filing gives ratios in both directions, such as 7 for 1 and 1 for 7, the values of
-   two dates are swapped. These ratios show no split.
+1. If one earlier filing gives a ratio and its reverse, such as 7 for 1 and 1 for 7, the values of
+   two dates are swapped. The two ratios do not count.
+2. The date with the latest earlier filing counts. A longer time can hold an older split too.
+3. If the earlier filing is the same, the ratio that more dates show counts, then the smallest
+   change. A larger change can hold an older split that the earlier filing did not apply to all dates.
+
+If no other filing shows the older split, gold misses it. The filings before it then keep counts that
+are too large or too small by its ratio.
 
 If one date shows two splits, both count. Example: the totals of a date grow by 3 since the last
 filing, and the classes of the same date grow by 12 since the filing before it. So a split of 4 for 1

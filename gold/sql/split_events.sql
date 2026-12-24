@@ -373,7 +373,8 @@ WITH RECURSIVE
       split.numerator,
       split.denominator,
       MAX(previous.filed) AS previous_filed,
-      ARRAY_AGG(shown.period_end) AS dates
+      ARRAY_AGG(shown.period_end) AS dates,
+      COUNT(DISTINCT shown.period_end) AS date_count
     FROM shown, UNNEST(shown.splits) AS split
     JOIN filings
       ON filings.cik = shown.cik
@@ -387,12 +388,21 @@ WITH RECURSIVE
       filings.cik, filings.filing_id, filings.filed, filings.accepted, split.numerator,
       split.denominator
   ),
+  -- If one earlier filing gives a ratio and its reverse, such as 7 for 1 and 1 for 7, the values of
+  -- two dates are swapped, so the two show no split.
+  unswapped_candidates AS (
+    SELECT *
+    FROM candidates
+    QUALIFY COUNT(*) OVER (
+        PARTITION BY
+          cik, filing_id, previous_filed, GREATEST(numerator, denominator),
+          LEAST(numerator, denominator)
+      ) = 1
+  ),
   -- Two dates of one filing can show different ratios. The one with the latest earlier filing counts,
-  -- as in `average_splits`. With the same earlier filing, the smallest change counts: a larger one can
-  -- hold an older split that the earlier filing did not apply to all dates. A second ratio counts only
-  -- if one date shows both: `shown` divided the second one by the first, so they are two splits. If
-  -- one earlier filing gives ratios in both directions, the values of two dates are swapped, so these
-  -- ratios show no split.
+  -- as in `average_splits`, then the one that more dates show, then the smallest change: a larger one
+  -- can hold an older split that the earlier filing did not apply to all dates. A second ratio counts
+  -- only if one date shows both: `shown` divided the second one by the first, so they are two splits.
   filing_splits AS (
     SELECT *
     FROM (
@@ -400,15 +410,15 @@ WITH RECURSIVE
         *,
         FIRST_VALUE(dates) OVER (
           PARTITION BY cik, filing_id
-          ORDER BY previous_filed DESC, ABS(LN(numerator / denominator)), numerator / denominator
-        ) AS first_dates,
-        COUNT(DISTINCT numerator > denominator) OVER (
-          PARTITION BY cik, filing_id, previous_filed
-        ) AS directions
-      FROM candidates
+          ORDER BY
+            previous_filed DESC,
+            date_count DESC,
+            ABS(LN(numerator / denominator)),
+            numerator / denominator
+        ) AS first_dates
+      FROM unswapped_candidates
     )
-    WHERE directions = 1
-      AND EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
+    WHERE EXISTS (SELECT 1 FROM UNNEST(dates) AS date WHERE date IN UNNEST(first_dates))
   ),
   -- Each filing that shows a split, numbered per company and ratio in the order of filing.
   events AS (

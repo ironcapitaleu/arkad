@@ -243,9 +243,10 @@ filing gave two ratios in the totals or the classes, both counted, and gold mult
 
 **One of the two ratios counts, unless one date shows both.**
 
-1. The date with the latest earlier filing counts, as in Amendment 2.
-2. With the same earlier filing, the smallest change counts. The larger one can hold an older split.
-3. If one earlier filing gives ratios in both directions, these ratios show no split.
+1. If one earlier filing gives a ratio and its reverse, the two do not count.
+2. The date with the latest earlier filing counts, as in Amendment 2.
+3. With the same earlier filing, the ratio that more dates show counts, then the smallest change. The
+   larger one can hold an older split.
 
 On 2026-12-24, nine filings in dev had two or more ratios. None of them shows two new splits:
 
@@ -266,15 +267,17 @@ new.
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the latest earlier filing, then the smallest change** | Fits the filed values of all nine filings |
+| **A (chosen): the latest earlier filing, then the number of dates, then the smallest change** | Fits the filed values of all nine filings |
 | B: the latest earlier filing, then a total before the classes, then the latest date | Takes 1:100 for CIK 1381074, whose averages show 1:20 |
 | C: the only ratio of each filing, also if one date shows two | Drops a real split that the date shows |
 
 The rule does not cover these cases:
 
 - CIK 1601485 made no split of 1:94. After a merger, the filing shows the past of the other company:
-  the net loss of the first half of 2022 falls from 23.4 to 14.4 million USD. Item 3 of the decision
-  in Amendment 3 stops this for the averages only.
+  the net loss of the first half of 2022 falls from 23.4 to 14.4 million USD. The check of
+  the net income of Amendment 3 stops this for the averages only.
+- The ratio that does not count can hold an older split. If no other filing shows that split, gold
+  misses it.
 - At 57 companies, a filing shows a split, and the next comparison shows its reverse. The two cancel
   each other out, except for the filings between them. No one has read them.
 
