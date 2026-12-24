@@ -346,7 +346,9 @@ The rule does not cover these cases:
 - If the latest filing for a date gives a wrong total, that date keeps it. `shares` drops a total that
   is too low, but not one that is too high. At the 64 companies, the dates with more than 1.4 times the
   shares of both neighboring dates fall from 47 to 29. Seven of the 29 are new: their own value stays
-  the same, and the rule corrects the dates next to them.
+  the same, and the rule corrects the dates next to them. At Concierge Technologies (CIK 1005101), the
+  latest filing counts 2015-06-30 on the basis from before the split.
+  [STA-970](https://linear.app/state-machine/issue/STA-970), accessed 2026-12-24, holds this cause.
 
 Source: as in Amendment 6.
 
