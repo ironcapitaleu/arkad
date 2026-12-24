@@ -69,6 +69,28 @@ Terms:
    and in ADR 0076. Decision 1 takes the place of the "crate of its own" for a driver in ADR 0017,
    Decision 2, and in the Consequences of ADR 0040.
 
+## Amendment 1: One Build Call Compiles `api`, `sec`, and `gold`
+
+Date: 2026-12-24. Decided by: the agent of
+[STA-325](https://linear.app/state-machine/issue/STA-325), accessed 2026-12-24. The agent kept the
+build rule that a person set on the ticket on 2026-11-03: compile `api` "in the same call as the
+other binaries" ([STA-325 comment `1176e223`](https://linear.app/state-machine/issue/STA-325#comment-1176e223),
+accessed 2026-12-24). Reason: `api` gets an image, and "Open Questions" leaves the build call to
+that ticket.
+
+1. **The call does not stay separate.** One call compiles each shared library once for all images
+   ([ADR 0141](0141-one-image-key-per-crate.md), Amendment 3). Two calls compile a library twice if
+   its features differ.
+2. **Each build of a `sec` or `gold` image compiles the Postgres driver.** On 2026-12-24 the feature
+   `postgres` adds 32 packages to the build of `sec` and `gold`. These are the packages of
+   `cargo tree -e normal --prefix none -p storage --features gcs,postgres` that the same command
+   with `-p sec -p gold --features tracing-logging` does not list, for the target
+   `x86_64-unknown-linux-musl`. The 33 packages of "Context" are the count of 2026-12-03, with the
+   versions of that day.
+
+Consequences: `sec` and `gold` name no item of the module `postgres`, so Decision 4 holds. The
+option table says that the images of `sec` do not compile the driver. That no longer holds.
+
 ## Options Considered
 
 Compared on 2026-12-03, on `main` at commit `2a124d4f`. The package counts come from

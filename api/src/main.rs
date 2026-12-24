@@ -29,6 +29,13 @@ use tokio::signal::unix::{SignalKind, signal};
 /// The file that a debug build loads into the environment, relative to the working directory.
 const ENV_FILE: &str = ".env";
 
+/// The allocator of the binary on `x86_64`. The allocator of musl, the libc of the static build,
+/// makes the memory of a process with many threads grow. On another architecture, the binary keeps
+/// the allocator of its libc.
+#[cfg(target_arch = "x86_64")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 fn main() -> ExitCode {
     // Loading `.env` sets variables, which is sound only while no other thread runs. The logger
     // and the Tokio runtime both start threads, so the file loads first.

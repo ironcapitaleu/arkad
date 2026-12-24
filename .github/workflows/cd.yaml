@@ -91,7 +91,7 @@ jobs:
           key_of["${name}"]="${key}"
         done < "${RUNNER_TEMP}/image-keys.txt"
 
-        names=(backfill daily-filings transform series gold-export)
+        names=(backfill daily-filings transform series gold-export api)
         stale=()
         for name in "${names[@]}"; do
           image="${IMAGE_REPOSITORY}/${name}"

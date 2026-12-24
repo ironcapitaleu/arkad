@@ -130,7 +130,7 @@ Run the commands in `deploy/tofu/`.
    `cd.yaml` pushes the images and lists their references in its job summary.
 
    ```bash
-   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>","gold-export":"<reference>"}'
+   export TF_VAR_images='{"backfill":"<reference>","daily-filings":"<reference>","transform":"<reference>","series":"<reference>","gold-export":"<reference>","api":"<reference>"}'
    ```
 
 3. Write the plan, and read it:
@@ -212,10 +212,13 @@ deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
 - If the state has no output `images`, the script stops. Then build `TF_VAR_images` from the
   images of the jobs in the state, and export it. The plan must show no change of an image. After
   the apply, the state holds the output `images`, so later runs need no export.
+- If the output `images` lacks a key that `variables.tf` requires, the plan fails. Then export
+  `TF_VAR_images` with every key.
 - A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
 
-The command that builds `TF_VAR_images` from the jobs in the state, after `run.sh` connected
-`deploy/tofu/` to the state of the environment:
+The next command builds `TF_VAR_images` from the jobs in the state. Run it after `run.sh` connected
+`deploy/tofu/` to the state of the environment. No job runs the image `api`, so the result lacks
+the key `api`. Add it by hand, with the reference that "Variables" names for the environment:
 
 ```bash
 export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job") | .values.template[0].template[0].containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"

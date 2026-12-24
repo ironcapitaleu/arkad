@@ -55,6 +55,7 @@ jobs:
       # The later builds reuse the cached build stage, so the binaries compile once.
       - name: Build Images
         run: |
+          docker build --load --target api -t arkad-api .
           docker build --load --target backfill -t arkad-backfill .
           docker build --load --target daily-filings -t arkad-daily-filings .
           docker build --load --target taxonomy-elements -t arkad-taxonomy-elements .
@@ -73,7 +74,7 @@ jobs:
               failed=1
             fi
           }
-          for pair in arkad-backfill:backfill arkad-daily-filings:daily_filings arkad-taxonomy-elements:taxonomy_elements; do
+          for pair in arkad-api:api arkad-backfill:backfill arkad-daily-filings:daily_filings arkad-taxonomy-elements:taxonomy_elements; do
             image="${pair%%:*}"
             binary="${pair#*:}"
             check "$image user" "10001:10001" "$(docker image inspect --format '{{.Config.User}}' "$image")"
@@ -91,13 +92,18 @@ jobs:
           exit "$failed"
 
       # Each binary must start on the static base. A dynamic binary fails there before its first log.
-      # `daily_filings` without ARKAD_FROM stops at startup. `backfill` gets no network. Before its
+      # `api` without PORT and `daily_filings` without ARKAD_FROM stop at startup. `backfill` gets no network. Before its
       # first state, it asks the SEC which Notes quarters exist, and that request fails and retries.
       # So the check needs a JSON log event from `backfill` and a container that still runs.
       # `taxonomy_elements` needs no network. It writes the unit of the release under its home.
       - name: Check Startup
         run: |
           failed=0
+          api_log="$(docker run --rm --network none arkad-api 2>&1 || true)"
+          if ! echo "$api_log" | grep -q '"env_var":"PORT"'; then
+            echo "::error::arkad-api did not stop at the missing PORT: $api_log"
+            failed=1
+          fi
           daily_filings_log="$(docker run --rm arkad-daily-filings 2>&1 || true)"
           if ! echo "$daily_filings_log" | grep -q '\[MissingStartDate\]'; then
             echo "::error::arkad-daily-filings did not stop with MissingStartDate: $daily_filings_log"

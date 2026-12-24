@@ -442,8 +442,8 @@ integration tests of the facade go in `sec/tests/it/`, with the fake SEC clients
   the paths change. Each example gets an `[[example]]` entry with
   `required-features = ["tracing-logging"]`, as the binaries have today. The logger crates stay
   optional dependencies behind that feature, because `backfill` and `daily_filings` need them.
-- No container image holds an example. The `Dockerfile` builds only `backfill` and
-  `daily_filings` (STA-431).
+- No container image holds an example. The header of the root `Dockerfile` lists the binary of each
+  image.
 - `sec/tests/it/notes_backfill.rs` calls the facade (STA-414). `sec/tests/it/daily_filings.rs` calls
   the facade too (STA-415).
 - `stream_etl` builds its machines with `backfill().company_facts().cik(c)`, from one handle per
