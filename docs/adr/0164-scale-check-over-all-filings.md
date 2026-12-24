@@ -78,17 +78,26 @@ is right if it lies within a factor of 5 of the cover page count, after the late
 | Latest filing per date | 305 | 230 | 96 |
 | **A (chosen)** | 440 | 66 | 125 |
 
-102 right counts are lost: 79 have no count now, and 23 are wrong. The wrong ones include single dates of
-large companies, such as Public Service Enterprise Group (2019-12-31), Casey's (2022-04-30), and Roper
-Technologies (2014-12-31 and 2015-12-31).
+The rule corrects 237 dates and loses 102 right counts: 79 have no count now, and 23 are wrong. The wrong
+ones include dates of large companies:
+
+| Company | Date | Gold shows | Filed later | Counts within a year: wrong, right |
+| ------- | ---- | ---------- | ----------- | ---------------------------------- |
+| Public Service Enterprise Group | 2019-12-31 | 504 | 504,000,000 | 3, 1 |
+| Casey's | 2022-04-30 | 37,111,667,000 | 37,111,667 | 30, 24 |
+| Roper Technologies | 2014-12-31 | 100,126 | 100,126,000 | 8, 4 |
+| Roper Technologies | 2015-12-31 | 100,870 | 100,900,000 | 5, 3 |
+
+The four dates have one cause. Most filings near the date have a wrong scale, and only later filings
+correct it. The old rule read the latest filing for each date, so it found the right scale.
 
 ## Consequences
 
 - Zillow Group shows the right count for 2017-12-31 and 2018-03-31. It shows none for 2018-06-30 and
   2018-09-30, because each filing for these dates has the wrong scale.
-- The rule loses correct counts too. The table "Cover Page Counts" and the table "Counts
-That Gold Shows" hold the numbers. A date is lost if
-  most filings near it have a wrong scale, or if they come from before large reverse splits.
+- The rule loses correct counts too, and it replaces some of them with wrong ones. "Cover Page Counts" and
+  "Counts That Gold Shows" hold the numbers. A date is lost in three cases: most counts near it have a
+  wrong scale, half of them do, or they come from before large reverse splits.
 - In a test of `split_events` on the same data, 7 splits are new and 5 are gone. 5 more move to
   another date. The tables below compare them with the filed counts.
 - 693 companies still show a jump. Some are real, such as a new company. Others have a wrong scale in
@@ -126,12 +135,12 @@ For four of the five, the balance sheet in the filing of the new date has the ne
 
 The new date is right for the earnings per share of AgEagle, but not for its share counts. Its 10-Q of
 2024-11-19 gives the average shares and the earnings per share after the split. Its balance sheet has the
-counts from before the split, and gold does not adjust them. Gold shows a count 50 times too large for two
-dates. With the old rule, gold showed the right counts:
+counts from before the split, and gold does not adjust them. With the old rule, gold showed the right
+counts for two dates. With the new rule, it shows these counts, which are 50 times too large:
 
 - 2024-09-30: 17,320,462 shares. This 10-Q is the only filing for the date.
-- 2023-12-31: 7,026,297 shares. The check drops the later count of the 10-K, 140,521, because the splits
-  of 1 for 20 and 1 for 50 put it far below the older counts.
+- 2023-12-31: 7,026,297 shares. The check drops the later count of the 10-K of 2025-03-31, 140,521,
+  because the splits of 1 for 20 and 1 for 50 put it far below the older counts.
 
 Phunware shows a cost of the rule. Its 10-Q of 2024-05-13 is the second filing after a split of 1 for 50,
 and it gives old counts 1,000 times too large. The two factors give a gap of only 20, so the check
