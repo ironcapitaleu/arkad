@@ -180,7 +180,7 @@ The step billed 4.12 GB of its cap of 5 GB, against 1.09 GB before.
 | ------ | ---------------------- | --- |
 | **`trailing_value` in `statement_lines` (chosen)** | 28.4 GB | One more column, and no step reads more |
 | A cap of 10 GB for `build_screener` | 31.3 GB | The build stays over the bound |
-| A short column for the kind of the rule in `mirror_standardized_facts` | Not measured. `rule` takes 0.75 GB of the read of each of two steps | `build_screener` still reads eight other columns of the facts |
+| A short column for the kind of the rule in `mirror_standardized_facts` | Not measured. `rule` takes 0.75 GB of the read of each of two steps | `build_screener` still reads nine other columns of the facts |
 
 ### Sources
 
