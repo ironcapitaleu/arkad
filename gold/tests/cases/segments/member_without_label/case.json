@@ -1,5 +1,5 @@
 {
-  "description": "Checks the rule for members without a filed label, with `name_source` `rule`. The rule drops a final `Segment`, `Member`, or period. It splits the words after a lowercase letter, after a run of capitals that a capital and a lowercase letter follow, and before a digit. It writes small words in lowercase joins `Mc` with the name after it, and cuts a name over 24 characters. The column `full_name` holds the name before the cut.",
+  "description": "Checks the rule for members without a filed label, with `name_source` `rule`. The rule drops a final `Segment`, `Member`, or period. It splits the words after a lowercase letter, after a run of capitals that a capital and a lowercase letter follow, and before a digit. It writes small words in lowercase, joins `Mc` with the name after it, and cuts a name over 24 characters. The column `full_name` holds the name before the cut.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

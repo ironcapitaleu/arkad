@@ -783,7 +783,7 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
   parent has none, because silver gives a template to a member on one axis only. Silver writes no
   template of a segment member yet, so the field is `null` in every file.
 
-[`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
+[`sql/segments.sql`](sql/segments.sql) finds the segment values in six steps:
 
 1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
    `standardized_facts` for a one-year period. Its own pairs are the pairs of its dimensions that
@@ -827,6 +827,23 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
    dimensions. So within one filing, a fact without `ConsolidationItems` wins over its copy with
    `OperatingSegments`. Last, the higher value wins.
+6. **Entries that contain others.** A company can file a total, a group, or a region next to its
+   members, so one revenue counts twice. If the entries of an axis without a parent add up to more
+   than 1.01 times the `Revenue` of the company, a year loses these entries
+   ([ADR 0170](../docs/adr/0170-leave-out-a-segment-that-contains-others.md)):
+   - **Totals.** An entry that equals the sum of smaller entries, such as `TotalSegments` of
+     ConocoPhillips. Also the only entry that is at least the revenue of the company while the others
+     cover 95 % of it. A total stays if the entries exceed the revenue by less than half of the total, or
+     if the rest covers less than 95 % of the revenue.
+   - **Nested entries.** If a year has no total, some inner entries can sit inside one outer entry.
+     Without the inner entries, the rest adds up to the revenue, and they make up 90 % or more of the outer
+     entry. On the axis `business`, the outer entry goes, because the inner entries are the segments. So
+     Berkshire Hathaway keeps its insurance group and loses `InsuranceCorporateAndOther`. On another axis, the
+     inner entries go, so Meta Platforms keeps `USCanada` and loses `US`.
+
+   Two values are equal if they differ by at most the rounding unit of the filing: a million, a
+   thousand, or one. Segments that sell to each other also exceed the revenue. No entry contains
+   another there, so they all stay. A year with more than 12 entries keeps all of them.
 
 #### Segment Labels
 
