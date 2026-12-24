@@ -85,8 +85,9 @@ Date: 2026-12-24. Decided by: the agent of
 on `xbrl` as a normal dependency, because `gold-export` writes the statement layouts
 ([ADR 0154](0154-gold-publishes-the-lines-of-a-template.md), Amendment 1).
 
-The rule of Amendment 1 stays. Its consequence for `xbrl` does not hold: a change to the code of
-`xbrl` builds the 4 `sec` images and `gold-export`, in about 336 s against 281 s.
+The rule of Amendment 1 stays. Its consequence for `xbrl` does not hold, and neither does the one in
+"Consequences". A change to the code of `xbrl` builds the 4 `sec` images and `gold-export`, in about
+336 s. The 4 `sec` images alone take 281 s.
 
 ## Options Considered
 
