@@ -420,14 +420,16 @@ value with `env()`.
 | `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true`, to send through `SUPABASE_AUTH_EMAIL_SMTP_*`. On the Free plan, Supabase rejects the mail templates without a custom SMTP server ([ADR 0127](../docs/adr/0127-supabase-free-plan.md), Amendment 1) |
 | `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server |
 | `SUPABASE_AUTH_EMAIL_SMTP_PASS` | Secret | The password of the mail server |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client of each OAuth app |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The secret of each OAuth app |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED`, `SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED` | Variables | `true` to offer the sign-in with the provider, or `false` |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client ID of each OAuth app, when the provider is on |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The client secret of each OAuth app, when the provider is on |
 
-- The first five values and each `SUPABASE_AUTH_EMAIL_SMTP_*` value are required. If one of the
-  first five is empty, the job fails and names it, before the CLI runs. The job does not check the
-  others.
-- The CLI sends a secret only if its section is on. Google and GitHub are off in `config.toml`, so
-  their secrets stay unsent while they are empty.
+- The first five values, each `SUPABASE_AUTH_EMAIL_SMTP_*` value, and both switches
+  `SUPABASE_AUTH_EXTERNAL_*_ENABLED` are required. If a provider is on, its client ID and its secret
+  are required too. If one of these is empty, the job fails and names it, before the CLI runs. It
+  does not check the host, the login, and the sender of the mail server.
+- The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
+  stay empty.
 - The project reports each secret only as a digest. So the log names a changed secret and never
   shows its value.
 
@@ -437,6 +439,20 @@ To set a value, run this command on a machine with a `gh` login as an admin of t
 ```bash
 gh variable set <name> --repo ironcapitaleu/arkad --env <environment> --body '<value>'
 ```
+
+### OAuth Apps
+
+An OAuth app is the registration of Arkadic at Google or GitHub. Each environment has its own app per
+provider, with the callback URL `https://<project_ref>.supabase.co/auth/v1/callback`.
+
+| App of `development` | Where a person changes it |
+| -------------------- | ------------------------- |
+| GitHub, `Arkadic (dev)` | [OAuth apps of the account](https://github.com/settings/developers) (accessed 2026-12-24) that registered the app |
+| Google, `Arkadic (dev)` | [Clients of the project `arkad-dev-516509`](https://console.cloud.google.com/auth/clients?project=arkad-dev-516509) (accessed 2026-12-24) |
+
+To replace a client secret, create a second secret in the app and set the GitHub secret. Then run
+`cd.yaml` by hand on `main`, and test the sign-in. Delete the old secret last, so the sign-in works
+at each step.
 
 ### The Comparison on a Pull Request
 

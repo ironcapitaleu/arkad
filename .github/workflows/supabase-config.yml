@@ -53,8 +53,10 @@ jobs:
       SUPABASE_AUTH_EMAIL_SMTP_PASS: ${{ secrets.SUPABASE_AUTH_EMAIL_SMTP_PASS }}
       SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_ADMIN_EMAIL }}
       SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME: ${{ vars.SUPABASE_AUTH_EMAIL_SMTP_SENDER_NAME }}
+      SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED: ${{ vars.SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED }}
       SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID }}
       SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET }}
+      SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED: ${{ vars.SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED }}
       SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID }}
       SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET }}
 
@@ -119,11 +121,23 @@ jobs:
       run: |
         missing=0
         for name in SUPABASE_ACCESS_TOKEN SUPABASE_PROJECT_REF SUPABASE_AUTH_SITE_URL \
-            SUPABASE_AUTH_REDIRECT_URL SUPABASE_AUTH_EMAIL_SMTP_ENABLED; do
+            SUPABASE_AUTH_REDIRECT_URL SUPABASE_AUTH_EMAIL_SMTP_ENABLED \
+            SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED; do
           if [ -z "${!name}" ]; then
             echo "::error::The GitHub environment '${ENVIRONMENT_NAME}' has no value for ${name}"
             missing=1
           fi
+        done
+        # A provider that is on needs its client ID and its secret, or no one can sign in with it.
+        for provider in GOOGLE GITHUB; do
+          enabled="SUPABASE_AUTH_EXTERNAL_${provider}_ENABLED"
+          [ "${!enabled}" = true ] || continue
+          for name in "SUPABASE_AUTH_EXTERNAL_${provider}_CLIENT_ID" "SUPABASE_AUTH_EXTERNAL_${provider}_SECRET"; do
+            if [ -z "${!name}" ]; then
+              echo "::error::${enabled} is true, but the GitHub environment '${ENVIRONMENT_NAME}' has no value for ${name}"
+              missing=1
+            fi
+          done
         done
         exit "${missing}"
 

@@ -355,14 +355,14 @@ skip_nonce_check = false
 # If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
 email_optional = false
 
-# Google and GitHub stay off until their OAuth apps exist.
+# Each environment has its own OAuth app per provider, so each turns a provider on by itself.
 [auth.external.google]
-enabled = false
+enabled = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED)"
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 
 [auth.external.github]
-enabled = false
+enabled = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED)"
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)"
 
