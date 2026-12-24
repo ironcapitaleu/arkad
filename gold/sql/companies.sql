@@ -26,7 +26,7 @@ WITH
   ),
   -- The unit of the Revenue value with the latest period end. On a tie, the first unit in
   -- alphabetical order. A company without a Revenue value has the currency USD.
-  -- `statement_lines.sql` must pick the unit of the lines by the same rule.
+  -- `statement_lines.sql` and `segments.sql` must pick the unit of the lines by the same rule.
   currencies AS (
     SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM `${gold}.mirror_standardized_facts`

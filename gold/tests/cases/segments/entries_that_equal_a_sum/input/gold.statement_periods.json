@@ -28,5 +28,35 @@
     "cik": "0000000006",
     "block": "annual",
     "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000007",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000008",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000009",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000010",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000012",
+    "block": "annual",
+    "period_end": "2025-12-31"
   }
 ]

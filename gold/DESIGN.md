@@ -829,13 +829,14 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    `OperatingSegments`. Last, the higher value wins.
 6. **Entries that contain others.** A company can file a total, a group, or a region next to its
    members, so one revenue counts twice. If the entries of an axis without a parent add up to more
-   than 1.01 times the `Revenue` of the company, a year loses these entries
+   than 1.01 times the `Revenue` of the company, the year loses each entry that one of these rules finds
    ([ADR 0170](../docs/adr/0170-leave-out-a-segment-that-contains-others.md)):
    - **Totals.** An entry that equals one smaller entry, or the sum of several, is a total, such as
      `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is also
      a total, if two or more others add up to that revenue within 5 %. A total goes only if the entries
-     exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. The totals
-     of a year go only if they add up to half of the excess or more.
+     exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. A total
+     and the smaller totals after it must also add up to half of the excess that the larger totals leave. Of
+     two equal entries, the one without an operating income goes.
    - **Nested entries.** If a year loses no total, some inner entries can sit inside one outer entry.
      Without the inner entries, the rest adds up to the revenue. They make up 90 % or more of the outer
      entry, and no other entry is as large as they are. If several sets of inner entries match, the one with
@@ -847,6 +848,8 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    thousand, or one. The limits of the rule:
    - Segments that sell to each other also exceed the revenue. They stay, unless one entry equals others by
      chance and explains half of the excess.
+   - An entry that equals the revenue of the company counts as a total, if one other entry makes up 90 % of it.
+   - A small total stays if a larger entry equals a sum by chance and stays.
    - A total that nets the sales between its parts stays, such as `TotalOptum` of UnitedHealth Group.
    - A year with more than 12 entries keeps all of them.
    - An entry with a parent stays, also if its parent goes. It keeps the `parent_member`.

@@ -221,7 +221,8 @@ WITH
   ),
   -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
   -- the company. `tolerance` is the rounding unit of the values: a million, a thousand, or one. A
-  -- year with more than 12 entries stays as filed, because its subsets are too many to test.
+  -- year with more than 12 entries stays as filed, because its subsets are too many to test. Of two
+  -- equal entries, the one without an operating income comes first, so step 6 keeps the other one.
   overlap_years AS (
     SELECT
       segments.cik,
@@ -234,7 +235,10 @@ WITH
         WHEN LOGICAL_AND(MOD(segments.revenue, 1000) = 0) AND MOD(revenue_lines.value, 1000) = 0 THEN 1000
         ELSE 1
       END AS tolerance,
-      ARRAY_AGG(STRUCT(segments.member, segments.revenue) ORDER BY segments.revenue DESC, segments.member) AS entries
+      ARRAY_AGG(
+        STRUCT(segments.member, segments.revenue)
+        ORDER BY segments.revenue DESC, segments.operating_income IS NOT NULL, segments.member
+      ) AS entries
     FROM segments
     JOIN company_revenues AS revenue_lines
       ON revenue_lines.cik = segments.cik
@@ -313,15 +317,20 @@ WITH
         )
       )
   ),
-  -- The totals that go. Each total must pass the two limits again after each larger total is out. The
-  -- totals of a year stay if they explain less than half of the excess, because small entries can equal
-  -- a sum by chance.
+  -- The totals that go. Each total must pass the two limits again without the larger entries of
+  -- `total_entries`. A larger entry that stays also counts there, so a smaller total can stay. Together
+  -- with the smaller totals, a total must explain half of the excess that is left, because a small entry
+  -- can equal a sum by chance.
   dropped_totals AS (
     SELECT cik, axis, fiscal_year_end, member
     FROM total_entries
     WHERE total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
       AND total_revenue - running_revenue >= 0.95 * company_revenue
-    QUALIFY SUM(revenue) OVER (PARTITION BY cik, axis, fiscal_year_end) >= 0.5 * (total_revenue - company_revenue)
+    QUALIFY SUM(revenue) OVER (
+      PARTITION BY cik, axis, fiscal_year_end
+      ORDER BY position
+      ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+    ) >= 0.5 * (total_revenue - (running_revenue - revenue) - company_revenue)
   ),
   -- A year without a total can have entries inside another entry. Without these inner entries, the
   -- rest adds up to the revenue of the company. Exactly one other entry, the outer entry, is as
