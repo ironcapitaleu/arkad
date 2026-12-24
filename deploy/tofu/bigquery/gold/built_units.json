@@ -1,6 +1,6 @@
 {
   "clustering": [],
-  "description": "One row per silver unit of `candidates` whose share totals, share counts, and average shares `mirror_share_totals`, `mirror_share_counts`, and `mirror_average_shares` hold",
+  "description": "One row per silver unit whose rows gold holds: a unit of `candidates` in `mirror_share_totals`, `mirror_share_counts`, and `mirror_average_shares`, and a unit of `as_is_facts` in `mirror_filed_amounts`",
   "schema": [
     {
       "name": "dataset",

@@ -127,11 +127,11 @@ run "should_fail_when_full_is_not_a_boolean_for_gold_daily" {
   }
 }
 
-run "should_set_20_gb_for_staging_120_gb_for_full_and_5_gb_for_a_table_for_gold_daily" {
+run "should_set_20_gb_for_staging_200_gb_for_full_and_5_gb_for_a_table_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]]) == jsonencode(["20000000000", "120000000000", "5000000000"])
+    condition     = jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]]) == jsonencode(["20000000000", "200000000000", "5000000000"])
     error_message = "Got '${jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]])}'."
   }
 }

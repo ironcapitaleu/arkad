@@ -2,7 +2,7 @@
 # `gold/design/daily_build.md`, "Daily Order", describes the steps.
 #
 # Argument, optional, as a map:
-#   full: `true` makes `refresh_mirror` read every as-is unit (mode `full`). Only a person sets it.
+#   full: `true` makes `refresh_mirror` read every candidate unit and every as-is unit (mode `full`). Only a person sets it.
 #         Unset or `false` means mode `daily`: `refresh_mirror` reads the changed units only. Any
 #         other value fails the run before step 0.
 #   parent_execution: the execution ID of the `daily-run` that starts this run. Only `daily-run`
@@ -19,7 +19,7 @@
 #      `gold.build_mirror_segment_axes()`, and `gold.build_mirror_filing_templates()`.
 #   3. CALL `gold.build_<table>()` for each table of `output_tables`, in the order of the list.
 #
-# Each CALL is one BigQuery job with `maximumBytesBilled`: 20 GB for each staging step, 120 GB for
+# Each CALL is one BigQuery job with `maximumBytesBilled`: 20 GB for each staging step, 200 GB for
 # `refresh_mirror` in mode `full`, and 5 GB for each `build_<table>`. A GB is 10^9 bytes. A failed
 # job fails the workflow, and no later step runs. No step catches an error.
 #
@@ -36,7 +36,7 @@ main:
           - gold: ${project + ".gold"}
           - tickers_uri: ${"gs://" + project + "-raw/sec/company_tickers/latest.json"}
           - staging_max_bytes_billed: "20000000000"
-          - full_max_bytes_billed: "120000000000"
+          - full_max_bytes_billed: "200000000000"
           - table_max_bytes_billed: "5000000000"
           - output_tables:
               - tickers
