@@ -67,11 +67,27 @@ and which have a cover page count up to 200 days later. A count is right if it l
 
 Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong counts.
 
+### Counts That Gold Shows
+
+This test runs `shares.sql` with the old and the new rule, each with its own splits. 721 dates of 212
+companies change by more than 2%. 631 of them have a cover page count up to 200 days later. Here a count
+is right if it lies within a factor of 5 of the cover page count, after the later splits.
+
+| Rule | Right | Wrong | No count |
+| ---- | ----- | ----- | -------- |
+| Latest filing per date | 305 | 230 | 96 |
+| **A (chosen)** | 440 | 66 | 125 |
+
+102 right counts are lost: 79 have no count now, and 23 are wrong. The wrong ones include single dates of
+large companies, such as Public Service Enterprise Group (2019-12-31), Casey's (2022-04-30), and Roper
+Technologies (2014-12-31 and 2015-12-31).
+
 ## Consequences
 
 - Zillow Group shows the right count for 2017-12-31 and 2018-03-31. It shows none for 2018-06-30 and
   2018-09-30, because each filing for these dates has the wrong scale.
-- The rule loses correct counts too. The table "Cover Page Counts" holds the numbers. A date is lost if
+- The rule loses correct counts too. The table "Cover Page Counts" and the table "Counts
+That Gold Shows" hold the numbers. A date is lost if
   most filings near it have a wrong scale, or if they come from before large reverse splits.
 - In a test of `split_events` on the same data, 7 splits are new and 5 are gone. 5 more move to
   another date. The tables below compare them with the filed counts.
@@ -108,11 +124,14 @@ Option A corrects 300 dates and loses 162 correct ones. It drops 75 more wrong c
 
 For four of the five, the balance sheet in the filing of the new date has the new count.
 
-AgEagle gains one value and loses another. Its 10-Q of 2024-11-19 gives the average shares and the
-earnings per share after the split, but the balance sheet has the counts from before the split. So the
-new date is right for the earnings per share. Gold does not adjust the counts of this 10-Q, and it is the
-only filing for 2024-09-30. Gold shows 17,320,462 shares for this date, which is 50 times too large.
-With the old date, gold showed the right count.
+The new date is right for the earnings per share of AgEagle, but not for its share counts. Its 10-Q of
+2024-11-19 gives the average shares and the earnings per share after the split. Its balance sheet has the
+counts from before the split, and gold does not adjust them. Gold shows a count 50 times too large for two
+dates. With the old rule, gold showed the right counts:
+
+- 2024-09-30: 17,320,462 shares. This 10-Q is the only filing for the date.
+- 2023-12-31: 7,026,297 shares. The check drops the later count of the 10-K, 140,521, because the splits
+  of 1 for 20 and 1 for 50 put it far below the older counts.
 
 Phunware shows a cost of the rule. Its 10-Q of 2024-05-13 is the second filing after a split of 1 for 50,
 and it gives old counts 1,000 times too large. The two factors give a gap of only 20, so the check

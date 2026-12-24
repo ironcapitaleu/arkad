@@ -483,11 +483,13 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    counted filing. It counts once. A filing nine or more months later counts as a new split, and the
    next nine months run from it. It does not count if it only shows the older split again ("One
    split that two filings show"). The table `split_events` holds one row per counted split. A split
-   adjusts each filing with an earlier filing date. The rule fails in two cases:
+   adjusts each filing with an earlier filing date. The rule fails in three cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
+   - A filing gives the average shares after a split and the counts from before it. The split belongs
+     to this filing, so gold does not adjust its counts.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
