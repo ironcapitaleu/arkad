@@ -57,8 +57,8 @@ Of 3,520 filers with property and equipment and no total, 618 had no value.
 - **Intangible assets.** Synopsys reports the purchase of a business of 16,681 million USD as intangible
   assets in its 10-K for fiscal year 2025. With it, the free cash flow of 1,349 million becomes -15,332
   million. Snowflake defines its free cash flow as the operating cash flow less property and equipment and
-  capitalized software. The cost of the decision: 2,658 million of Comcast and 2,568 million of T-Mobile US
-  no longer count.
+  capitalized software. T-Mobile US subtracts property and equipment, but no spectrum licenses. The cost of
+  the decision: 2,658 million of Comcast and 2,568 million of T-Mobile US do not count.
 - **The lines do not overlap.** A random sample holds 209 pairs of property and equipment and another line in
   one filing. In 196 pairs, both have the same parent in the calculation linkbase of the filer. In 11
   pairs, the other line is in no sum. In 2, it is below the financing cash flow. In no pair is it below
@@ -79,6 +79,9 @@ Of 3,520 filers with property and equipment and no total, 618 had no value.
   million.
 - A filed total can hold intangible assets, and the sum does not. So the values of two companies can
   differ in what they cover.
+- If a filer reports its software as intangible assets, the sum leaves that software out, and the free
+  cash flow is too high. Comcast is such a filer: its 10-K relates cash paid for intangible assets to
+  software development.
 - The free cash flow of a company that develops software falls by that software.
 - 11 of the 209 pairs name a line that is only in a note. If property and equipment holds that amount, the
   sum counts it twice.
@@ -107,6 +110,8 @@ Of 3,520 filers with property and equipment and no total, 618 had no value.
 - The frames `https://data.sec.gov/api/xbrl/frames/us-gaap/<element>/USD/CY2025.json` and `CY2025Q1.json`,
   read on 2026-12-24, and the calculation linkbases of the sampled filings. The scripts were not committed.
 - The company facts of Snowflake, CIK 1640147, and of Synopsys, CIK 883241, read on 2026-12-24.
+- The 10-K of Comcast, CIK 1166691, and of T-Mobile US, CIK 1283699, for the fiscal year 2025, read on
+  2026-12-24.
 - The earnings release of Snowflake of 2026-02-25, exhibit 99.1 of its 8-K, read on 2026-12-24: its
   definition of the free cash flow.
 - `xbrl/src/us_gaap/mappings.rs` at `67361af`: the part rule before this decision.

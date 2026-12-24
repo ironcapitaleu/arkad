@@ -2319,6 +2319,8 @@ not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the fi
   not block the sum. The amounts land in the other line.
 - **Known limit: a filed total can hold intangible assets.** So the values of two companies can differ in
   what they cover.
+- **Known limit: software inside the intangible assets.** If a filer reports its software as intangible
+  assets, the sum leaves that software out. Comcast is such a filer.
 - **One line alone** also gets this rule and `Computed`. So the year and the nine months are of one
   kind, even if only the year reports a second line. The fourth quarter then gets a value.
 - **Known limit: fourth quarter.** If only the year reports a second line, the fourth quarter holds that
@@ -3271,8 +3273,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     lines, and the siblings of each concept between the lines and the total, in the 2026 calculation
     tree. `CashEquivalentsAtCarryingValue` also counts with each element below it. Nine totals
     differ:
-    - `CapitalExpenditures` adds the siblings as lines, so only `PaymentsForDelayedTaxExemptExchange`
-      blocks it.
+    - `CapitalExpenditures` adds most siblings as lines, and only `PaymentsForDelayedTaxExemptExchange`
+      blocks it. `PaymentsToAcquireIntangibleAssets` and `PaymentForAcquisitionCryptoAsset` do not count
+      and do not block.
     - `ProvisionForCreditLosses` has no blocking lines, because it is the difference of two subtotals.
     - The four sums of "Lines of Every Template" have no blocking lines. A line outside the list
       lands in the other line.
