@@ -296,7 +296,7 @@ fn unreconciled(
 }
 
 /// Returns the value of `candidate`, or `None` if it is blocked.
-const fn reported(candidate: &Candidate) -> Option<&BigDecimal> {
+pub(super) const fn reported(candidate: &Candidate) -> Option<&BigDecimal> {
     match &candidate.value {
         CandidateValue::Reported { value, .. } => Some(value),
         CandidateValue::Blocked => None,

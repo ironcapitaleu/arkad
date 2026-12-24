@@ -68,6 +68,7 @@ xbrl/
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
       period_identity.rs   <- core/period/q4-from-fy@2
+      segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity
       chronology.rs        <- order over time, gap check
       suspicious_period.rs <- periods that no filer means, and the filing that confirms the value
@@ -1658,7 +1659,8 @@ of the larger absolute value:
 
 #### Segment Sum
 
-> **Status:** designed, not built.
+> **Status:** `sum_segments` in `core/segment_sum.rs` holds the rule. `standardize_series` does not call
+> it, and `TotalDebt` is no concept.
 > [ADR 0149](../docs/adr/0149-segment-sum-fills-a-missing-value.md) records the options and the
 > measurements.
 
@@ -3559,7 +3561,7 @@ Each element has a tiered resolution chain:
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
 | 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
-| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (not built, see "Segment Sum") |
+| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (no step runs it, see "Segment Sum") |
 
 ```
 Element: "Revenue"
@@ -3753,7 +3755,7 @@ and a length in quarters, as in the value key:
    gives the exception.
 4. Tiers 3 and 4 on the values that remain, only on values without dimensions (see "Segment
    Values").
-5. The segment sum, on the segment candidates (see "Segment Sum"). It is not built.
+5. The segment sum, on the segment candidates (see "Segment Sum"). No step runs it.
 
 **Conflict.** If a copy disagrees with rank 0, the ranks are two or more facts with one exact
 period.

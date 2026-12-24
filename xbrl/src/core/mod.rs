@@ -42,6 +42,7 @@
 //! - [`rule`]: The ID of a rule.
 //! - [`scope`]: How the coverage of a value differs from its standard concept.
 //! - [`segment`]: The segment reconciliation of one filing.
+//! - [`segment_sum`]: The value of the company from the members that cover it.
 //! - [`series`]: The rules that run on every filing of one entity.
 //! - [`share_place`]: The share counts of one filing per class of stock and per component of equity.
 //! - [`share_total`]: The total of shares outstanding of one filing from its component of common stock.
@@ -87,6 +88,7 @@ pub mod roll_up_check;
 pub mod rule;
 pub mod scope;
 pub mod segment;
+pub mod segment_sum;
 pub mod series;
 pub mod share_place;
 pub mod share_total;
