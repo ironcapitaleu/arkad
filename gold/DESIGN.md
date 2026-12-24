@@ -939,7 +939,8 @@ The fixtures follow the rules of this document. Seven facts describe their data:
 - Each company has the template `industrial` by the rule `us-gaap/template/classified@1`, because
   each has the line `CurrentAssets`. The value is derived from the fixtures, not read from silver.
 - The names and the tickers come from the SEC file `company_tickers.json`, read on 2026-12-04.
-- Each `name` and `full_name` of a segment is one that a person chose, not the filed label of "Segment Labels". A
+- A person chose the `name` and the `full_name` of each segment. They are not the filed labels of
+  "Segment Labels". A
   member that a company renamed counts as one segment.
 - The geographic segments hold the values of the latest 10-K of each company only, so they cover
   the last three fiscal years. The read of an older Notes file of `as_is_facts`, such as `2025q1`,

@@ -301,7 +301,7 @@ WITH
   ),
   -- The rule for a member without a filed label, steps 1 to 4: drop a final period and a final
   -- `Segment`, `Segments`, or `Member`, split the words, write the small words in lowercase, and join
-  -- `Mc` with the name after it, so `McLaneCompany` becomes `McLane Company`.
+  -- `Mc` with the word after it, so `McLaneCompany` becomes `McLane Company`.
   rule_names AS (
     SELECT
       member,
