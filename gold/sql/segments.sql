@@ -296,7 +296,10 @@ WITH
       SUM(entries.revenue) OVER (
         PARTITION BY entries.cik, entries.axis, entries.fiscal_year_end
         ORDER BY entries.position
-      ) AS running_revenue
+      ) AS running_revenue,
+      SUM(entries.revenue) OVER (
+        PARTITION BY entries.cik, entries.axis, entries.fiscal_year_end
+      ) AS all_totals_revenue
     FROM (
       SELECT
         *,
@@ -318,8 +321,8 @@ WITH
       )
   ),
   -- The totals that go. Without the larger entries of `total_entries`, the rest must still exceed 1.01
-  -- times the revenue, or it must equal the revenue once the total is out too. Each total must also pass
-  -- the two limits again. If a larger entry of `total_entries` stays, each smaller one stays too. Together
+  -- times the revenue. If it does not, it must exceed the revenue by more than the rounding unit, and
+  -- the entries without any total must equal the revenue. Each total must also pass the two limits again. If a larger entry of `total_entries` stays, each smaller one stays too. Together
   -- with the smaller totals, a total must explain half of the excess that is left, because a small entry
   -- can equal a sum by chance.
   dropped_totals AS (
@@ -327,7 +330,10 @@ WITH
     FROM total_entries
     WHERE (
         total_revenue - (running_revenue - revenue) > 1.01 * company_revenue
-        OR ABS(total_revenue - running_revenue - company_revenue) <= tolerance
+        OR (
+          total_revenue - (running_revenue - revenue) - company_revenue > tolerance
+          AND ABS(total_revenue - all_totals_revenue - company_revenue) <= tolerance
+        )
       )
       AND total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
       AND total_revenue - running_revenue >= 0.95 * company_revenue

@@ -36,7 +36,7 @@ The silver tables hold no link from a member to the member that contains it. The
 
 | Option | Effect |
 | ------ | ------ |
-| **A proof from the numbers (chosen)** | In the release, 5,606 values go in the three axes. The business excess stays in 367 companies |
+| **A proof from the numbers (chosen)** | In the release, 5,607 values go in the three axes. The business excess stays in 367 companies |
 | The same proof, but an entry must equal two or more others, as in [ADR 0120](0120-product-totals-by-their-values.md) | The business excess stays in 417 companies. A company often files a segment and its only part, and each counts. In 1,488 years the two proofs differ. Only the chosen one leaves the revenue of the company (within 0.1 %) in 947 of them, and only the other one in 0 |
 | A mark in the `xbrl` crate, as `mark_product_levels` of ADR 0120 | The crate sees one filing. The proof needs the revenue that the file shows for the year, and the members after steps 3 to 5 of `gold/DESIGN.md`. A new mark also needs a paid run over all of silver |
 | Drop members by name, such as `Total…` | Misses Berkshire Hathaway, Ford, and FedEx. Drops real segments with such a name |
