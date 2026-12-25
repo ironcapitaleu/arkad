@@ -172,6 +172,7 @@ fn notes_filing(tables: &NotesTables) -> NotesFiling {
             })
             .collect(),
         members: Vec::new(),
+        cal: Vec::new(),
     }
 }
 

@@ -1,8 +1,8 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables of one Notes file as maps and the
-//! selection of its filings. Provides [`stream_filings`] and [`bucket_filings`], which send one
-//! filing at a time to a channel.
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the investing sums of `cal` of one
+//! Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
+//! [`bucket_filings`], which send one filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
 //! [`SELECTED_FORMS`] and their amendments, and builds one [`NotesFiling`] from the `num` and `txt`
@@ -21,7 +21,9 @@ use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use xbrl::adapter::edgar::notes::NotesFiling;
-use xbrl::adapter::edgar::notes::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
+use xbrl::adapter::edgar::notes::row::{
+    CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow,
+};
 use xbrl::core::member_label::member_name;
 
 use crate::shared::form::{Form, SELECTED_FORMS};
@@ -40,12 +42,16 @@ pub use notes_reader_error::NotesReaderError;
 pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 
 use columns::{
-    Columns, DIM_COLUMNS, MEMBER_TAG_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, dim_row, member_tag_row,
-    sub_row, tag_row,
+    CAL_COLUMNS, Columns, DIM_COLUMNS, MEMBER_TAG_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, cal_row,
+    dim_row, member_tag_row, sub_row, tag_row,
 };
 
+/// The start of the name of each total of the investing cash flow, with and without the discontinued
+/// operations.
+const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
+
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
-/// and `version`, and the `tag` rows of its members.
+/// and `version`, the `tag` rows of its members, and the investing sums of its selected filings.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
@@ -59,10 +65,13 @@ pub struct NotesMaps {
     custom_members: HashMap<(String, String), MemberTagRow>,
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
+    /// The `cal` rows by `adsh`: of a selected filing, and of a group with an investing total.
+    investing_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
-    /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings.
+    /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
+    /// `cal.tsv`, it keeps the groups of these filings that sum up the investing cash flow.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -98,6 +107,7 @@ impl NotesMaps {
                 .entry((tag.tag.clone(), tag.version.clone()))
                 .or_insert(tag);
         }
+        maps.investing_sums = investing_sums(archive, &maps.selected)?;
         Ok(maps)
     }
 
@@ -127,8 +137,8 @@ impl NotesMaps {
     }
 
     /// Builds the rows of one filing: its `sub` row, its `num` and `txt` rows, the `dim` rows that
-    /// the `num` and `txt` rows name through `dimh`, the `tag` rows that the `num` rows name, and
-    /// the `tag` row of each member that the `dim` rows name.
+    /// the `num` and `txt` rows name through `dimh`, the `tag` rows that the `num` rows name, the
+    /// `tag` row of each member that the `dim` rows name, and the `cal` rows of its investing sums.
     ///
     /// The `dim` rows follow the order of `dimh`, the `tag` rows the order of `tag` and `version`,
     /// and the member rows the order of the member. A `dimh`, a `tag`, or a member with no row in
@@ -161,6 +171,11 @@ impl NotesMaps {
             dim,
             tag,
             members,
+            cal: self
+                .investing_sums
+                .get(&sub.adsh)
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 
@@ -224,6 +239,58 @@ impl NotesMaps {
     }
 }
 
+/// Returns the `cal` rows of each selected filing by `adsh`, of the groups that hold an investing
+/// total as a parent. The rows of a filing follow the order of `grp` and `arc`.
+///
+/// Reads `cal.tsv` twice, because the row with the total can follow the other rows of its group.
+///
+/// # Errors
+///
+/// Returns [`NotesReaderError::MissingColumn`] if the header lacks a column of [`CalRow`], and
+/// [`NotesReaderError::FailedTableRead`] if the table fails its table format checks.
+fn investing_sums(
+    archive: &NotesArchive,
+    selected: &BTreeMap<String, SubRow>,
+) -> Result<HashMap<String, Vec<CalRow>>, NotesReaderError> {
+    let mut groups: HashSet<(String, String)> = HashSet::new();
+    for_each_cal_row(archive, |adsh, cal| {
+        if cal.ptag.starts_with(INVESTING_TOTAL_PREFIX) && selected.contains_key(&adsh) {
+            groups.insert((adsh, cal.grp));
+        }
+    })?;
+    let mut sums: HashMap<String, Vec<CalRow>> = HashMap::new();
+    for_each_cal_row(archive, |adsh, cal| {
+        let group = (adsh, cal.grp.clone());
+        if groups.contains(&group) {
+            sums.entry(group.0).or_default().push(cal);
+        }
+    })?;
+    for rows in sums.values_mut() {
+        rows.sort_by_key(|row| (number(&row.grp), number(&row.arc)));
+    }
+    Ok(sums)
+}
+
+/// Calls `visit` with the `adsh` and the [`CalRow`] of each row of `cal.tsv`.
+fn for_each_cal_row(
+    archive: &NotesArchive,
+    mut visit: impl FnMut(String, CalRow),
+) -> Result<(), NotesReaderError> {
+    let rows = archive.table(NotesTable::Cal)?;
+    let columns = Columns::new(NotesTable::Cal, rows.columns(), CAL_COLUMNS)?;
+    for row in rows {
+        let (adsh, cal) = cal_row(&columns, &row?);
+        visit(adsh, cal);
+    }
+    Ok(())
+}
+
+/// Returns the number that `text` holds, or the highest number if it holds none, so that such a row
+/// goes last.
+fn number(text: &str) -> u32 {
+    text.parse().unwrap_or(u32::MAX)
+}
+
 /// Returns the year of the taxonomy version `version`, the part after `/`, as in `2024` of
 /// `us-gaap/2024`. `dim.tsv` drops the prefix of a member, so the year alone orders the versions of
 /// two taxonomies.
@@ -244,7 +311,7 @@ mod tests {
 
     use super::*;
     use crate::tests::fixtures::sample_notes_archive::{
-        DIM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+        CAL_HEADER, DIM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
     };
 
     const SELECTED_ADSH: &str = "0000320193-24-000006";
@@ -422,9 +489,115 @@ mod tests {
                 },
             ],
             members: vec![],
+            cal: vec![],
         };
 
         let result = maps.filing(&sub, num, txt);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Reads the `cal` rows of the selected filing from a sample with one `cal.tsv` row per tuple of
+    /// `adsh`, `grp`, `arc`, parent, and child.
+    fn cal_rows_of(rows: &[(&str, &str, &str, &str, &str)]) -> Vec<(String, String)> {
+        let fields: Vec<[(&str, &str); 5]> = rows
+            .iter()
+            .map(|&(adsh, grp, arc, ptag, ctag)| {
+                [
+                    ("adsh", adsh),
+                    ("grp", grp),
+                    ("arc", arc),
+                    ("ptag", ptag),
+                    ("ctag", ctag),
+                ]
+            })
+            .collect();
+        let fields: Vec<&[(&str, &str)]> = fields.iter().map(<[_; 5]>::as_slice).collect();
+        let mut builder = NotesZipBuilder::sample();
+        builder.member_mut("sub.tsv").content = sample_tsv(
+            SUB_HEADER,
+            &[
+                &[("adsh", SELECTED_ADSH), ("form", "10-K")],
+                &[("adsh", OTHER_FILER_ADSH), ("form", "10-K")],
+            ],
+        )
+        .into_bytes();
+        builder.member_mut("cal.tsv").content = sample_tsv(CAL_HEADER, &fields).into_bytes();
+        let archive = NotesArchive::open(&Bytes::from(builder.build()))
+            .expect("Given the sample members, the container checks should always pass");
+        let sub = SubRow {
+            adsh: SELECTED_ADSH.to_owned(),
+            ..SubRow::default()
+        };
+        NotesMaps::read(&archive)
+            .expect("Given a sample with one sub row per adsh, the read should always succeed")
+            .filing(&sub, vec![], vec![])
+            .cal
+            .into_iter()
+            .map(|row| (row.ptag, row.ctag))
+            .collect()
+    }
+
+    fn arc(parent: &str, child: &str) -> (String, String) {
+        (parent.to_owned(), child.to_owned())
+    }
+
+    #[test]
+    fn should_keep_the_whole_group_in_the_order_of_the_arcs_when_the_investing_total_comes_last() {
+        let expected_result = vec![
+            arc(INVESTING_TOTAL_PREFIX, "CapitalExpenditures"),
+            arc("CashPeriodIncrease", INVESTING_TOTAL_PREFIX),
+        ];
+
+        let result = cal_rows_of(&[
+            (
+                SELECTED_ADSH,
+                "2",
+                "10",
+                "CashPeriodIncrease",
+                INVESTING_TOTAL_PREFIX,
+            ),
+            (
+                SELECTED_ADSH,
+                "2",
+                "9",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            ),
+        ]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_a_group_when_it_has_no_investing_total() {
+        let expected_result = vec![arc(INVESTING_TOTAL_PREFIX, "CapitalExpenditures")];
+
+        let result = cal_rows_of(&[
+            (SELECTED_ADSH, "1", "1", "Assets", "AssetsCurrent"),
+            (
+                SELECTED_ADSH,
+                "2",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            ),
+        ]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_rows_of_another_filing_when_it_has_an_investing_total() {
+        let expected_result: Vec<(String, String)> = vec![];
+
+        let result = cal_rows_of(&[(
+            OTHER_FILER_ADSH,
+            "2",
+            "1",
+            INVESTING_TOTAL_PREFIX,
+            "CapitalExpenditures",
+        )]);
 
         assert_eq!(result, expected_result);
     }
