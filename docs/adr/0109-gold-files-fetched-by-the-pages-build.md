@@ -160,6 +160,43 @@ Questions":
 - Whether the daily run also calls a hook of `main`. A person must create that hook.
 - Whether the switch to the bucket of production waits until it covers the same companies.
 
+## Amendment 3: A Workflow of the Frontend Calls the Hook of `main`
+
+Date: 2026-12-25. Decided by: the project lead, who approved the data update of `arkadic.com` in the
+chat, and the agent of [STA-1054](https://linear.app/state-machine/issue/STA-1054), accessed
+2026-12-25, who chose the caller. Reason: Amendment 2 left open whether the daily run also calls a
+hook of `main`. The project lead then asked for both hooks in one place.
+
+1. **The daily run calls only the hook of `dev`.** The GitHub workflow `production-data.yaml` of
+   `ironcapitaleu/frontend` calls the hook of `main`. It runs three times a day, and it calls the
+   hook only if `arkadic.dev` serves newer data than `arkadic.com`.
+2. **Each URL lives where its caller reads it.** The URL of `main` is the secret
+   `PRODUCTION_DEPLOY_HOOK_URL` of the repository `ironcapitaleu/frontend`. The URL of `dev` stays in
+   `pages-deploy-hook`. Cloudflare lists both hooks in one place, the settings of the Pages project.
+   The URLs stay apart.
+
+| Option for the URL of `main` | Change |
+| ---------------------------- | ------ |
+| **A secret of the repository of the caller (chosen)** | None in this repository |
+| A new version of `pages-deploy-hook` | `daily-run` reads the latest version, so it builds `main`, and `arkadic.dev` gets no new data |
+| A second secret in Secret Manager | A secret and a grant in OpenTofu, and a login to Google Cloud in the workflow of the frontend |
+
+Consequences:
+
+- New data reaches `arkadic.dev` first. `arkadic.com` follows a few hours later.
+- A wrong value in the gold files of development reaches `arkadic.com` within hours, with no release
+  of the frontend and no person between them.
+- If a build of `main` fails, `arkadic.com` stays older, so each later run calls the hook again.
+- GitHub starts the schedule only after a release of the frontend puts the workflow on its branch
+  `main`. Until then, `arkadic.com` gets new data only with a release of the frontend.
+
+Open question: when `main` reads the bucket of production (Amendment 2, decision 2), what starts its
+builds? The comparison with `arkadic.dev` no longer fits then.
+
+Sources: `production-data.yaml`, `scripts/production-data/`, and ADR 0075 of
+`ironcapitaleu/frontend` at commit `60e955c`, and `deploy/workflows/daily-run.yaml` at commit
+`57ef5b8`.
+
 ## Options Considered
 
 Compared on 2026-12-04, against the Pages project as the Cloudflare API showed it.
