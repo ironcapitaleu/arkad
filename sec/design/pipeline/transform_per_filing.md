@@ -474,10 +474,11 @@ pub struct FilingRows {
   replay writes the unit again.
 - If no other rule gives the capital expenditures, the filing gets the sum of the purchase lines of its own
   calculation linkbase. If its complete statement has none, the value is 0
-  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A Notes unit
-  of `transform_version` 39 or later, and a filing day unit of 40 or later, holds these values. A unit of an older
-  version has no value there, until a full replay writes the unit again. A filing day whose calculation files the store
-  does not hold gets these values only after a daily run stores the files.
+  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A unit of
+  `transform_version` 39 or later holds these values. A unit of an older version has no value there, until a full
+  replay writes the unit again. A filing day whose calculation files the store does not hold gets these values only
+  after a daily run stores the files. A stored calculation file is an input of the unit, so the next transform of the
+  day writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

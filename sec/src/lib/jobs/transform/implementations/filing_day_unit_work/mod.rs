@@ -89,8 +89,8 @@ where
     /// Writes the six units of the day of `unit`, and then the list file of the task.
     ///
     /// The inputs of each unit are the documents of the day that the first read gives: each
-    /// instance, label file, and `submissions` file. Each Notes file that gives a SIC is also an
-    /// input. An input is a key and a SHA-256.
+    /// instance, label file, calculation file, and `submissions` file. Each Notes file that gives a
+    /// SIC is also an input. An input is a key and a SHA-256.
     ///
     /// # Errors
     ///

@@ -468,13 +468,7 @@ mod tests {
 
     /// Returns the facts count, the member labels, and the label file findings of the output of
     /// the fixture instance with the label file `labels`.
-    async fn label_outcome_of(labels: &[u8]) -> (usize, Vec<MemberLabel>, Vec<Finding>) {
-        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
-        state.input.labels = Some(labels.to_vec());
-        state
-            .compute_output_data_async()
-            .await
-            .expect("Given a real instance, a bad label file should never fail the parse");
+    fn label_outcome(state: ParseInstanceFiling) -> (usize, Vec<MemberLabel>, Vec<Finding>) {
         let output = state
             .into_parts()
             .1
@@ -495,7 +489,8 @@ mod tests {
 
     #[tokio::test]
     async fn should_keep_the_facts_and_give_a_finding_when_the_label_file_is_not_utf_8() {
-        let labels = b"<link\xff>";
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.labels = Some(b"<link\xff>".to_vec());
 
         let expected_result = (
             613,
@@ -506,14 +501,19 @@ mod tests {
             }],
         );
 
-        let result = label_outcome_of(labels).await;
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the label file should never fail the parse");
+        let result = label_outcome(state);
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_keep_the_facts_and_give_a_finding_when_the_label_file_is_not_xml() {
-        let labels = b"<link:linkbase>";
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.labels = Some(b"<link:linkbase>".to_vec());
 
         let expected_result = (
             613,
@@ -524,22 +524,20 @@ mod tests {
             }],
         );
 
-        let result = label_outcome_of(labels).await;
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the label file should never fail the parse");
+        let result = label_outcome(state);
 
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the facts count, the arcs, and the calculation file findings of the output of the
-    /// fixture instance with the calculation file `calculations`.
-    async fn calculation_outcome_of(
-        calculations: &[u8],
+    /// Returns the facts count, the arcs, and the calculation file findings of the output of
+    /// `state`.
+    fn calculation_outcome(
+        state: ParseInstanceFiling,
     ) -> (usize, Vec<CalculationArc>, Vec<Finding>) {
-        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
-        state.input.calculations = Some(calculations.to_vec());
-        state
-            .compute_output_data_async()
-            .await
-            .expect("Given a real instance, a bad calculation file should never fail the parse");
         let output = state
             .into_parts()
             .1
@@ -561,6 +559,8 @@ mod tests {
 <link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
 </link:calculationLink>
 </link:linkbase>"#;
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(calculations.to_vec());
         let us_gaap = |name| {
             NamespaceFamily::new("us-gaap")
                 .and_then(|family| ConceptName::new(family, name))
@@ -578,14 +578,19 @@ mod tests {
             Vec::new(),
         );
 
-        let result = calculation_outcome_of(calculations).await;
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the calculation file should never fail the parse");
+        let result = calculation_outcome(state);
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_keep_the_facts_and_give_a_finding_when_the_calculation_file_is_not_utf_8() {
-        let calculations = b"<link\xff>";
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(b"<link\xff>".to_vec());
 
         let expected_result = (
             613,
@@ -596,14 +601,19 @@ mod tests {
             }],
         );
 
-        let result = calculation_outcome_of(calculations).await;
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the calculation file should never fail the parse");
+        let result = calculation_outcome(state);
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_keep_the_facts_and_give_a_finding_when_the_calculation_file_is_not_xml() {
-        let calculations = b"<link:linkbase>";
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(b"<link:linkbase>".to_vec());
 
         let expected_result = (
             613,
@@ -614,7 +624,35 @@ mod tests {
             }],
         );
 
-        let result = calculation_outcome_of(calculations).await;
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the calculation file should never fail the parse");
+        let result = calculation_outcome(state);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_facts_and_give_a_finding_when_an_arc_has_no_weight() {
+        let calculations = br#"<link:calculationLink xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:role="http://www.fedex.com/role/CashFlows"><link:calculationArc xlink:from="total" xlink:to="line"/></link:calculationLink>"#;
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(calculations.to_vec());
+
+        let expected_result = (
+            613,
+            Vec::new(),
+            vec![Finding::InvalidCalculationFile {
+                filing: fixture_filing_id(),
+                reason: "an arc has no weight".to_owned(),
+            }],
+        );
+
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the calculation file should never fail the parse");
+        let result = calculation_outcome(state);
 
         assert_eq!(result, expected_result);
     }
