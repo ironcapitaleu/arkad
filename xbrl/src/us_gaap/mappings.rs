@@ -3059,6 +3059,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "bitcoin",
         "bond",
         "business",
+        "cashacquired",
         "certificate",
         "collateral",
         "companies",
