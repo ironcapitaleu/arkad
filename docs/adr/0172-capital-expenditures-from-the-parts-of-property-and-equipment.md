@@ -97,11 +97,12 @@ filer. The block by such an element takes 9 companies from the first row, 3 of t
   The limit was one in ten, set before the check. The first two parts are above it. To remove them also
   removes Eli Lilly and Electronic Arts, which have no such element. The block stops only the companies that
   have one. After it, each part is below the limit. Juniata Valley Financial (0001104659-26-034395) also has an own total of
-  0.05 million USD, whose content is not clear. It is not in the table.
+  0.05 million USD, whose content is not clear. It is not in the table. The block also stops Advent
+  Technologies, whose own element has a value only in 2023.
 - **Words, not a list of elements.** Each filer names its own element, so a list holds only the filers of
   today. More words, such as real estate, also match notes and investments.
 - **An own element in any period blocks**, for the reason that holds for property and equipment. This costs
-  1 company, Advent Technologies, whose own element has a value only in 2023.
+  1 company, Advent Technologies.
 - **No block by real estate** gives more values, but a company that buys whole buildings then gets only its
   small equipment. Real estate needs a decision of its own.
 - **Land and aircraft** mix with lines of airlines. They need a decision of their own.

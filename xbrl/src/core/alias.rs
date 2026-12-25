@@ -338,7 +338,8 @@ fn is_present(value: Option<&BigDecimal>) -> bool {
 
 /// Returns `true` if the filing reports a purchase under an element of the filer. No plug-in owns such a
 /// concept, its name starts with `Payment` or contains `Procurement`, and it contains one of `words`. Its
-/// value is other than zero, in any period without dimensions, or within `period`.
+/// value has a length and the unit of `period`, and is other than zero, in any period without dimensions
+/// or within `period`. So a balance or a percentage does not count.
 fn own_payment(
     reported: &ReportedPeriods<'_>,
     words: &[&str],
@@ -353,6 +354,8 @@ fn own_payment(
                 && registry.resolver(concept.family()).is_none()
                 && periods.iter().any(|(other, value)| {
                     other.entity == period.entity
+                        && other.unit == period.unit
+                        && other.quarters > 0
                         && is_present(*value)
                         && (other.dimensions.is_empty() || other.falls_within(period))
                 })

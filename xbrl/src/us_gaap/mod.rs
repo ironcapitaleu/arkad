@@ -8277,12 +8277,12 @@ mod tests {
         facts
     }
 
-    /// Each name is the own element of a filer, one for each word.
+    /// Each name contains only one of the words.
     #[test]
     fn should_give_no_parts_total_when_the_filer_has_an_own_element_for_another_purchase() {
         let names = [
             "PaymentForCapitalExpendituresOilAndNaturalGasProperties",
-            "PaymentsToAcquirePropertyPlantEquipmentAndIntangibleAssets",
+            "PaymentsToAcquireEquipmentOnOperatingLeases",
             "PaymentsToAcquireFixedAssets",
             "PaymentsForLeaseholdImprovements",
             "PaymentsToAcquireInvestmentProperty",
@@ -8322,6 +8322,57 @@ mod tests {
     #[test]
     fn should_give_the_parts_total_when_the_own_element_of_a_purchase_is_zero() {
         let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "0");
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_is_a_balance() {
+        let mut facts = part_and_own_element("SoftwareProcurementCommitment", "30");
+        facts[1].context.period = Period::Instant {
+            end: facts[0].context.period.end(),
+        };
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_a_segment_has_an_own_element_in_the_same_period() {
+        let mut facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_a_segment_has_an_own_element_in_a_prior_year() {
+        let mut part = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+        let mut own = part.split_off(1);
+        own[0].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let mut facts = over(date(2024, 1, 1), date(2024, 12, 31), part);
+        facts.extend(over(date(2023, 1, 1), date(2023, 12, 31), own));
 
         let expected_result = vec![(
             rule("us-gaap/parts-total/capital-expenditures@1"),

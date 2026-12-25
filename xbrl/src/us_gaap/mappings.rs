@@ -2413,7 +2413,7 @@ pub struct LineTotalDefinition {
     /// The concepts that stop the sum if the filing reports one of them without
     /// dimensions in any period.
     only_without: &'static [&'static str],
-    /// The words that mark another payment under an element of the filer.
+    /// The words that mark another purchase under an element of the filer.
     own_payment_words: &'static [&'static str],
     /// The place of the sum in the order of the resolution.
     order: LineTotalOrder,
@@ -2516,7 +2516,7 @@ impl LineTotalDefinition {
         self.only_without
     }
 
-    /// Returns the definition with the words that mark another payment under an element of the filer.
+    /// Returns the definition with the words that mark another purchase under an element of the filer.
     #[must_use]
     pub const fn with_own_payment_words(self, own_payment_words: &'static [&'static str]) -> Self {
         Self {
@@ -2525,7 +2525,7 @@ impl LineTotalDefinition {
         }
     }
 
-    /// Returns the words that mark another payment under an element of the filer.
+    /// Returns the words that mark another purchase under an element of the filer.
     #[must_use]
     pub const fn own_payment_words(&self) -> &'static [&'static str] {
         self.own_payment_words

@@ -2407,11 +2407,12 @@ with an element below it in the calculation tree. For these filings,
 - **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to an equal or higher line total of an
   older filing (see "Weaker Value of a Newer Filing").
 - **An element of the filer.** The sum gives no value if the filing reports another purchase under an element
-  of the filer, with a value other than zero in any period. The name of such an element starts with `Payment`
+  of the filer, with a value other than zero in any period. A balance or a value with another unit does not
+  count, and a value of a segment counts only for its own period. The name of such an element starts with `Payment`
   or contains `Procurement`, and contains one of the words of `own_payment_words`, such as `Software`.
 - **Known limits of the words.** An own element with another name does not stop the sum, and the sum is then
-  too low. `Property` also matches an intellectual property, and `Equipment` matches the repayment of an
-  equipment loan. The sum then gives no value, although it is right.
+  too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
+  an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
 #### Lines of the Bank
 
