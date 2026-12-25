@@ -464,7 +464,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
       'None reported',
-      'The cash flow statement of the filing is complete and names no purchase of property and equipment, so the value is 0.'
+      'The cash flow statement is complete and names no purchase of property and equipment. The capital expenditures of that period are 0.'
     ),
     STRUCT(
       'us-gaap/alias/revenue@1',
