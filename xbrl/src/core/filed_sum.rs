@@ -38,7 +38,7 @@ use super::unit::Unit;
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
 ///    its own lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted
-///    also splits it, if none of its own lines is unclear or an assumed debt.
+///    also splits the counted line, if no line below the counted line is unclear or an assumed debt.
 ///    [`LineWords::sort`](super::taxonomy::filed_sum::LineWords::sort) then sorts each line that is not
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
@@ -929,6 +929,35 @@ mod tests {
         ];
 
         let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_only_the_clear_purchase_when_a_net_line_also_holds_an_unclear_one() {
+        let net = "PaymentsForProceedsFromRealEstateHeldforinvestment";
+        let purchase = "PaymentsToAcquireRealEstateHeldForInvestment";
+        let ships = "AcquisitionOfShips";
+        let sale = "ProceedsFromSaleOfRealEstateHeldforinvestment";
+        let rows = [
+            (INVESTING, -60),
+            (net, 40),
+            (SECURITIES, 20),
+            (purchase, 10),
+            (ships, 90),
+            (sale, 60),
+        ];
+        let sums = [
+            ("cash", INVESTING, net, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", net, purchase, 1),
+            ("cash", net, ships, 1),
+            ("cash", net, sale, -1),
+        ];
+
+        let expected_result = sum_of(10);
 
         let result = values(&rows, &sums);
 
