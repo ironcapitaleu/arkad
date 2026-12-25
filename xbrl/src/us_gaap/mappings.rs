@@ -2410,6 +2410,11 @@ pub struct LineTotalDefinition {
     blocking_lines: &'static [&'static str],
     /// The blocking lines that also count with each concept below them in the 2026 calculation tree.
     blocking_line_trees: &'static [&'static str],
+    /// The concepts that stop the sum if the filing reports one of them without
+    /// dimensions in any period.
+    only_without: &'static [&'static str],
+    /// The words that mark another purchase under an element of the filer.
+    own_payment_words: &'static [&'static str],
     /// The place of the sum in the order of the resolution.
     order: LineTotalOrder,
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
@@ -2432,6 +2437,8 @@ impl LineTotalDefinition {
             replaced_parts: &[],
             blocking_lines: &[],
             blocking_line_trees: &[],
+            only_without: &[],
+            own_payment_words: &[],
             order: LineTotalOrder::AfterParts,
             total_rule,
         }
@@ -2490,6 +2497,38 @@ impl LineTotalDefinition {
             blocking_line_trees,
             ..self
         }
+    }
+
+    /// Returns the definition with the concepts that stop the sum if the filing reports one of them
+    /// without dimensions in any period.
+    #[must_use]
+    pub const fn with_only_without(self, only_without: &'static [&'static str]) -> Self {
+        Self {
+            only_without,
+            ..self
+        }
+    }
+
+    /// Returns the concepts that stop the sum if the filing reports one of them without
+    /// dimensions in any period.
+    #[must_use]
+    pub const fn only_without(&self) -> &'static [&'static str] {
+        self.only_without
+    }
+
+    /// Returns the definition with the words that mark another purchase under an element of the filer.
+    #[must_use]
+    pub const fn with_own_payment_words(self, own_payment_words: &'static [&'static str]) -> Self {
+        Self {
+            own_payment_words,
+            ..self
+        }
+    }
+
+    /// Returns the words that mark another purchase under an element of the filer.
+    #[must_use]
+    pub const fn own_payment_words(&self) -> &'static [&'static str] {
+        self.own_payment_words
     }
 
     /// Returns the standard concept the lines add up to.
@@ -2558,6 +2597,9 @@ pub const INTANGIBLE_ASSETS_TOTAL_RULE: &str = "us-gaap/total/intangible-assets@
 pub const DIVIDENDS_PAID_TOTAL_RULE: &str = "us-gaap/total/dividends-paid@1";
 /// The ID of the line total rule of [`CashFlowConcept::CapitalExpenditures`].
 pub const CAPITAL_EXPENDITURES_TOTAL_RULE: &str = "us-gaap/total/capital-expenditures@1";
+/// The ID of the parts total rule of [`CashFlowConcept::CapitalExpenditures`].
+pub const CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE: &str =
+    "us-gaap/parts-total/capital-expenditures@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentPurchases`].
 pub const INVESTMENT_PURCHASES_TOTAL_RULE: &str = "us-gaap/total/investment-purchases@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentProceeds`].
@@ -2737,4 +2779,89 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     )
     .with_subtracted_lines(&["InterestIncomeExpenseAfterProvisionForLoanLoss"])
     .with_order(LineTotalOrder::BeforeAliases),
+];
+
+/// The parts totals of the standard concepts. A parts total runs only if every other rule of the
+/// concept gives no value, so it needs no order.
+pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
+    // Some filers report their whole property and equipment with one of its children in the calculation
+    // tree. The first five lines are these children. The others are the lines next to property and
+    // equipment, as in the line total.
+    //
+    // The total or property and equipment in any period of the filing stops the sum. A part next to it is
+    // then a detail, such as an amount of a note for one quarter.
+    //
+    // The blocking lines are purchases that this sum leaves out: oil and gas, mines, aircraft, land,
+    // buildings, and real estate. The net of the payments and the proceeds also blocks, because it
+    // holds the same payments.
+    //
+    // The words name a purchase that a filer reports with its own element. For example, Mattel reports
+    // its tools, dies, and molds next to its other property and equipment (0001628280-26-010716), and
+    // Globalstar reports the payments for its satellites as payments for services agreements
+    // (0001366868-26-000012).
+    LineTotalDefinition::new(
+        CashFlowConcept::CapitalExpenditures.element(),
+        &[
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "PaymentsToAcquireMachineryAndEquipment",
+            "PaymentsForCapitalImprovements",
+            "PaymentsToAcquireFurnitureAndFixtures",
+            "PaymentsForConstructionInProcess",
+            "PaymentsForSoftware",
+            "PaymentsToDevelopSoftware",
+            "PaymentsToAcquireSoftware",
+            "PaymentsToAcquireEquipmentOnLease",
+            "PaymentsToAcquireMineralRights",
+            "PaymentsToAcquireOtherProductiveAssets",
+        ],
+        CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::OneOfTheFirst(5))
+    .with_only_without(&[
+        "PaymentsToAcquireProductiveAssets",
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+    ])
+    .with_own_payment_words(&[
+        "CapitalExpenditure",
+        "Equipment",
+        "FixedAsset",
+        "Leasehold",
+        "Property",
+        "Satellite",
+        "ServicesAgreement",
+        "Software",
+        "Tools",
+    ])
+    .with_replaced_parts(&[(
+        "PaymentsForSoftware",
+        &["PaymentsToDevelopSoftware", "PaymentsToAcquireSoftware"],
+    )])
+    .with_blocking_lines(
+        &[
+            "PaymentsForProceedsFromProductiveAssets",
+            "PaymentsForDelayedTaxExemptExchange",
+            "PaymentsForFlightEquipment",
+            "PaymentsToExploreAndDevelopOilAndGasProperties",
+            "PaymentsToAcquireMiningAssets",
+            "PaymentsToAcquireTimberlands",
+            "PaymentsToAcquireAndDevelopRealEstate",
+            "PaymentsToDevelopRealEstateAssets",
+            "PaymentsToAcquireRealEstate",
+            "PaymentsForDepositsOnRealEstateAcquisitions",
+            "PaymentsToAcquireBuildings",
+            "PaymentsToAcquireCommercialRealEstate",
+            "PaymentsToAcquireHeldForSaleRealEstate",
+            "PaymentsToAcquireLand",
+            "PaymentsToAcquireLandHeldForUse",
+            "PaymentsToAcquireOtherRealEstate",
+            "PaymentsToAcquireResidentialRealEstate",
+            "PaymentsToAcquireRealEstateHeldForInvestment",
+            "PaymentsForProceedsFromRealEstateHeldforinvestment",
+            "PaymentsToAcquireRealEstateAndRealEstateJointVentures",
+        ],
+        &[
+            "PaymentsToAcquireOilAndGasPropertyAndEquipment",
+            "PaymentsToAcquireWaterAndWasteWaterSystems",
+        ],
+    ),
 ];

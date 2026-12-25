@@ -7,10 +7,12 @@ use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use xbrl::core::closed_group::roll_up_rule;
+use xbrl::core::concept::ConceptName;
 use xbrl::core::elements::CashFlowConcept;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
+use xbrl::core::taxonomy::reference::NeededLines;
 use xbrl::us_gaap::UsGaap;
 
 const FILES: &str = include_str!("../../sql/files.sql");
@@ -56,6 +58,20 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
         .collect()
 }
 
+/// Returns the elements that give a fourth quarter the rule of the parts total.
+fn parts_of_fourth_quarters() -> Vec<&'static str> {
+    let (_, after_start) = FILES
+        .split_once("IF(COUNTIF(element IN UNNEST([")
+        .expect("Given the script names the parts, the list should always be in the text");
+    let (list, _) = after_start
+        .split_once(']')
+        .expect("Given the script is valid SQL, a bracket should always close the list");
+    list.lines()
+        .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
 #[test]
 fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
@@ -88,6 +104,33 @@ fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
 }
 
 #[test]
+fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
+    let taxonomy = UsGaap::new();
+    let parts_total = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .and_then(|aliases| aliases.parts_total.as_ref())
+        .expect("Given the mappings of US GAAP, the capital expenditures should always have a parts total");
+    let NeededLines::OneOfTheFirst(count) = parts_total.needed_lines else {
+        panic!(
+            "Given the parts total needs one of its first lines, the form should always hold their number"
+        );
+    };
+
+    let expected_result: Vec<&str> = parts_total
+        .lines
+        .iter()
+        .take(count)
+        .map(ConceptName::local_name)
+        .collect();
+
+    let result = parts_of_fourth_quarters();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
     let taxonomy = UsGaap::new();
     let aliases = taxonomy.aliases().iter().filter(|aliases| {
@@ -100,13 +143,13 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
         .flat_map(|aliases| {
             let alias = (!aliases.concepts.is_empty()).then(|| aliases.rule.to_string());
             let part = aliases.parts.as_ref().map(|parts| parts.rule.to_string());
-            let total = aliases
-                .line_total
-                .as_ref()
-                .map(|total| total.rule.to_string());
-            [alias, part, total]
+            let totals = aliases.totals().map(|total| total.rule.to_string());
+            alias
+                .into_iter()
+                .chain(part)
+                .chain(totals)
+                .collect::<Vec<_>>()
         })
-        .flatten()
         .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE].map(str::to_owned))
         .chain([roll_up_rule(CashFlowGroup::NetChangeInCash.name()).to_string()])
         .collect();

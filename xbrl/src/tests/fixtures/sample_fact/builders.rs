@@ -182,6 +182,7 @@ pub fn revenue_aliases() -> ConceptAliases {
         ],
         parts: None,
         line_total: None,
+        parts_total: None,
         scopes: Vec::new(),
     }
 }

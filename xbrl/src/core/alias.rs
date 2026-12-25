@@ -89,6 +89,12 @@ pub struct FilingCandidates {
 /// reports the upper line of an entry of [`LineTotal::replaced_parts`] with a value other than zero or
 /// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
+/// If the filing reports a concept of [`LineTotal::only_without`] without dimensions in any period, the
+/// sum gives no candidate. It also gives none if a member reports more than the sum in the same period,
+/// or if the filer has an own element that [`LineTotal::own_payment_words`] describes.
+///
+/// [`ConceptAliases::parts_total`] is a second sum of the same form. It runs last, if no other rule of
+/// the list gives a candidate.
 ///
 /// The candidate holds the sum, with the rule of the line total and confidence
 /// [`Confidence::Computed`], and `inputs` holds the value key of each line in the sum. A conflict on
@@ -157,6 +163,23 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                             periods
                                 .iter()
                                 .any(|(other, _)| other.entity == period.entity)
+                        })
+                    },
+                    reported_for_company: &|other| {
+                        reported.get(other).is_some_and(|periods| {
+                            periods.iter().any(|(other, _)| {
+                                other.entity == period.entity && other.dimensions.is_empty()
+                            })
+                        })
+                    },
+                    own_payment: &|words| own_payment(&reported, words, period, registry),
+                    exceeds_on_member: &|other, sum| {
+                        reported.get(other).is_some_and(|periods| {
+                            periods.iter().any(|(other, value)| {
+                                other.dimensions != period.dimensions
+                                    && other.falls_within(period)
+                                    && value.is_some_and(|value| value.abs() > sum.abs())
+                            })
                         })
                     },
                 };
@@ -313,6 +336,34 @@ fn is_present(value: Option<&BigDecimal>) -> bool {
     value.is_none_or(|value| !value.is_zero())
 }
 
+/// Returns `true` if the filing reports a purchase under an element of the filer. No plug-in owns such a
+/// concept, its name starts with `Payment` or contains `Procurement`, and it contains one of `words`. Its
+/// value is other than zero. It lies within `period`, or it has no dimensions, the unit of `period`, and a
+/// length of 1 quarter or more. So a percentage does not count. A balance counts only at the end of a
+/// `period` of 0 quarters.
+fn own_payment(
+    reported: &ReportedPeriods<'_>,
+    words: &[&str],
+    period: &PeriodKey,
+    registry: &Registry<'_>,
+) -> bool {
+    !words.is_empty()
+        && reported.iter().any(|(concept, periods)| {
+            let name = concept.local_name();
+            (name.starts_with("Payment") || name.contains("Procurement"))
+                && words.iter().any(|word| name.contains(word))
+                && registry.resolver(concept.family()).is_none()
+                && periods.iter().any(|(other, value)| {
+                    is_present(*value)
+                        && (other.falls_within(period)
+                            || (other.entity == period.entity
+                                && other.unit == period.unit
+                                && other.quarters > 0
+                                && other.dimensions.is_empty()))
+                })
+        })
+}
+
 /// Returns `true` if the filing reports `concept` in a period that falls within `period`. If
 /// `present_only` is `true`, a value of zero does not count.
 fn reported_within(
@@ -442,7 +493,8 @@ const MATERIAL_SHARE_PERCENT: u32 = 1;
 const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
 
 /// The checks of the part rule and the line total rule on the concepts of the periods that fall within
-/// one period. [`PartBlockers::reported_anywhere`] looks at every period.
+/// one period. [`PartBlockers::reported_anywhere`] and [`PartBlockers::reported_for_company`] look at every
+/// period.
 struct PartBlockers<'a> {
     /// Accepts a concept with a value other than zero, or with a conflict.
     present: &'a dyn Fn(&ConceptName) -> bool,
@@ -454,6 +506,13 @@ struct PartBlockers<'a> {
     proven_on: &'a dyn Fn(&ConceptName, &str) -> bool,
     /// Accepts a concept that the filing reports in any period, with any value.
     reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
+    /// Accepts a concept that the filing reports without dimensions in any period, with any value.
+    reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
+    /// Returns `true` if the filing reports a purchase under an element of the filer that has one of the
+    /// words in its name.
+    own_payment: &'a dyn Fn(&[&'static str]) -> bool,
+    /// Accepts a concept that has a value on a member within the period above the given sum.
+    exceeds_on_member: &'a dyn Fn(&ConceptName, &BigDecimal) -> bool,
 }
 
 impl PartBlockers<'_> {
@@ -490,7 +549,8 @@ impl PartBlockers<'_> {
     }
 }
 
-/// Picks the candidate of one alias list in one period, from the list, the parts, or the line total.
+/// Picks the candidate of one alias list in one period, from the list, the parts, the line total, or
+/// the parts total.
 /// `resolves` accepts a concept that routes to `plugin` and whose plug-in names each axis of the
 /// period.
 fn pick(
@@ -509,6 +569,10 @@ fn pick(
     total_at(LineTotalOrder::BeforeAliases)
         .or_else(|| pick_filed(plugin, aliases, concepts, resolves, blockers))
         .or_else(|| total_at(LineTotalOrder::AfterParts))
+        .or_else(|| {
+            let total = aliases.parts_total.as_ref()?;
+            add_lines(plugin, aliases, total, concepts, resolves, blockers)
+        })
 }
 
 /// Picks the candidate of one alias list in one period from the list, then from the parts.
@@ -558,8 +622,9 @@ fn pick_filed(
 }
 
 /// Adds and subtracts the lines of `total` in one period and set of dimensions. Gives no candidate if
-/// a needed line has no value there, if two lines cover different periods, or if a blocking line
-/// blocks the sum.
+/// a needed line has no value there, if two lines cover different periods, if a blocking line
+/// blocks the sum, or if the filing reports a concept of [`LineTotal::only_without`]
+/// or an own element that [`LineTotal::own_payment_words`] describes.
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
 /// `decimals` of the lines. A conflict on a line blocks the candidate, and `inputs` then names each
@@ -576,6 +641,10 @@ fn add_lines(
         .blocking_lines
         .iter()
         .any(|line| (blockers.present)(line))
+        || total
+            .only_without
+            .iter()
+            .any(|concept| (blockers.reported_for_company)(concept))
     {
         return None;
     }
@@ -593,11 +662,27 @@ fn add_lines(
             .map(filed);
         match total.needed_lines {
             NeededLines::Each => values.collect(),
-            NeededLines::AtLeastOne | NeededLines::First => Some(values.flatten().collect()),
+            NeededLines::AtLeastOne | NeededLines::First | NeededLines::OneOfTheFirst(_) => {
+                Some(values.flatten().collect())
+            }
         }
     };
-    if total.needed_lines == NeededLines::First {
-        filed(total.lines.first()?)?;
+    let needed_first = match total.needed_lines {
+        NeededLines::Each | NeededLines::AtLeastOne => total.lines.len(),
+        NeededLines::First => 1,
+        NeededLines::OneOfTheFirst(count) => count,
+    };
+    if !total
+        .lines
+        .iter()
+        .take(needed_first)
+        .any(|line| filed(line).is_some())
+    {
+        return None;
+    }
+    // This check reads every concept of the filing, so it runs only if the sum has a line.
+    if (blockers.own_payment)(&total.own_payment_words) {
+        return None;
     }
     let added = filed_of(&total.lines)?;
     let subtracted = filed_of(&total.subtracted_lines)?;
@@ -622,6 +707,12 @@ fn add_lines(
             added.iter().map(|line| line.first()),
             subtracted.iter().map(|line| line.first()),
         )?;
+        if let CandidateValue::Reported { value, .. } = &value {
+            let exceeds = |concept| (blockers.exceeds_on_member)(concept, value);
+            if total.only_without.iter().any(exceeds) {
+                return None;
+            }
+        }
         (value, lines.iter().map(|line| line.first().key()).collect())
     } else {
         (CandidateValue::Blocked, conflicts)
@@ -757,7 +848,7 @@ fn conflict(ranks: &[&AsIsFact], registry: &Registry<'_>) -> Finding {
                             .parts
                             .as_ref()
                             .is_some_and(|parts| parts.parts.contains(&first.concept))
-                        || aliases.line_total.as_ref().is_some_and(|total| {
+                        || aliases.totals().any(|total| {
                             total
                                 .added_and_subtracted_lines()
                                 .any(|line| line == &first.concept)
@@ -813,6 +904,7 @@ mod tests {
             concepts,
             parts: None,
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         }
     }
@@ -848,6 +940,7 @@ mod tests {
                 other_parts: vec![concept_of("us-gaap", "MinorityInterest")],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -893,6 +986,7 @@ mod tests {
                 parts_only_without: vec![],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -935,6 +1029,7 @@ mod tests {
                 other_parts: vec![],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -971,6 +1066,7 @@ mod tests {
                 other_parts: parts,
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -1018,6 +1114,7 @@ mod tests {
                 parts_only_without: vec![],
             }),
             line_total: None,
+            parts_total: None,
             scopes: vec![
                 (narrow, Scope::ExcludesRestrictedCash),
                 (continuing, Scope::ExcludesRestrictedCash),
@@ -1085,8 +1182,11 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines,
+                only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -1133,6 +1233,7 @@ mod tests {
             concepts: vec![concept_of("us-gaap", "CommonStockSharesOutstanding")],
             parts: None,
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -1212,6 +1313,7 @@ mod tests {
                 parts_only_without: vec![],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -2515,6 +2617,8 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         }
     }
@@ -2557,6 +2661,7 @@ mod tests {
             concepts: vec![concept_of("us-gaap", "OperatingExpenses")],
             parts: None,
             line_total: Some(line_total),
+            parts_total: None,
             scopes: Vec::new(),
         };
         plugin_with_aliases(
@@ -2718,6 +2823,44 @@ mod tests {
     {
         let plugin = line_total_plugin(LineTotal {
             needed_lines: NeededLines::First,
+            ..repayments_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("RepaymentsOfNotesPayable", "20000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result: Vec<(RuleId, CandidateValue)> = Vec::new();
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_second_line_when_the_line_total_needs_one_of_the_first_two() {
+        let plugin = line_total_plugin(LineTotal {
+            needed_lines: NeededLines::OneOfTheFirst(2),
+            ..repayments_total()
+        });
+        let registry = registry_of(&plugin);
+        let facts = filed(&[("RepaymentsOfSecuredDebt", "20000000")]);
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![(
+            rule_of("us-gaap/total/operating-expenses@1"),
+            computed(20_000_000),
+        )];
+
+        let result = rules_and_values(&resolve_aliases(&copies, &registry));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_candidate_when_the_filing_reports_only_the_third_line_and_the_line_total_needs_one_of_the_first_two()
+     {
+        let plugin = line_total_plugin(LineTotal {
+            needed_lines: NeededLines::OneOfTheFirst(2),
             ..repayments_total()
         });
         let registry = registry_of(&plugin);

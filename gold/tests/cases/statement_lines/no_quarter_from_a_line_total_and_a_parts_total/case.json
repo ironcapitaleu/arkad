@@ -1,0 +1,6 @@
+{
+  "description": "The nine months of the capital expenditures are a line total of 460, and the year is a parts total of 167. Silver derives no fourth quarter, and gold does not derive one either.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
