@@ -20,8 +20,8 @@ of each of the 3,008 shows these causes:
 | No four quarters, or no usable annual cash flow statement | 574 |
 | A line that the measurement could not sort, such as "other" | 97 |
 
-The first cause needs the lines of the filer, often under its own elements. A longer list of elements never
-ends, because each filer can add its own. The next two causes need proof that the statement is complete.
+Of the 1,024, 850 use a standard element or basis that no rule counts, and 174 use only an element that no list
+names, often one of their own. A longer list of elements never ends, because each filer can add its own. The next two causes need proof that the statement is complete.
 
 A **calculation linkbase** says which elements add up to which total, with a weight of 1 or -1. Two kinds
 exist. The one of US GAAP is the same for every filer, and `xbrl` holds it as the calculation tree. The one of
@@ -55,15 +55,17 @@ Measured on 2026-12-25 on the latest annual filing of each company. A **control*
 
 | Option | Control filings whose sums give the filed total | Gap filings whose sums give the filed total |
 | ------ | --- | --- |
-| **Linkbase of the filer (chosen)** | 128 of 130 | 115 of 128 |
+| **Linkbase of the filer (chosen)** | 128 of 130 | 115 of 128, and 115 of 130 with an unnamed element |
 | Calculation tree of US GAAP | 65 of 130 | 49 of 128 |
 | More elements in the present rules | Not measured: it has no sums | The last such rule reaches at most 92 companies ([ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md)) |
 
-Both rows use the same filings. The gap filings are a random sample of the companies that report their
-purchases under a standard element that no rule counts.
+The first two rows use the same filings. The control filings are a random sample of all companies with a value.
+The 128 gap filings are a random sample of the 850, and the 130 are one of the 174. The tree was not measured
+on the 130, because it does not hold the elements of a filer.
 
 - **The linkbase of the filer** also shows if a statement is complete. A second measurement took 533 gap
-  filings whose sums name no property line. For 413, the sums give the filed total. Of the other 120, 101 have
+  filings whose sums name no property line. For 413, the sums give the filed total. In the table of causes, 266
+  of them are in the second row, 59 in the third, 86 in the last, and 2 in the first. Of the other 120, 101 have
   no full year, 10 have no investing total, and 9 do not add up.
 - **The tree of US GAAP** does not hold the elements of the filer, so half of the statements stay incomplete.
 - **More elements** help one group of filers at a time.
@@ -86,7 +88,9 @@ Coverage of `cal.tsv` in the filings of the selected forms:
   have a cash flow statement without an investing part. In 82, the total has no lines below it. 51 have no sums
   for the cash flow, and 1 has no investing total among its sums.
 - The daily run fetches one more file per filing. In a sample of 240 filings, 47 have no `_cal.xml`, only the
-  `.xsd`, which can hold the linkbase.
+  `.xsd`. In a second sample of 240, all 30 filings without a `_cal.xml` hold the linkbase in their `.xsd`.
+- The decision does not fill the 574 companies without four quarters or a usable statement. For the 470 with
+  missing periods, it helps only if the other filings name the purchases under another line.
 - Two rules exist for one concept. The present rules serve almost every filing before `2013q3`, and each later
   filing without investing sums. In `2024q1`, these are 978 of 5,762 filings.
 
@@ -94,7 +98,8 @@ Coverage of `cal.tsv` in the filings of the selected forms:
 
 - The daily run must also read a linkbase inside a `.xsd`, or it misses about 20% of the filings. The ticket of
   the fetch, [STA-1082](https://linear.app/state-machine/issue/STA-1082) (accessed 2026-12-25), covers the
-  file. The ticket of the rule covers its parse.
+  file. The ticket of the rule, [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed
+  2026-12-25), covers its parse.
 - The 405 filings without an investing part look like filings without a linkbase, because the transform keeps
   no group for them. The ticket of the rule decides if it keeps their cash flow group too.
 - IFRS filings need the IFRS totals. No ticket covers them yet.
