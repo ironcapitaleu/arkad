@@ -539,7 +539,7 @@ rule_texts AS (
     STRUCT(
       'gold/roll-up/gross-profit@1',
       'Revenue - cost of revenue',
-      'No filing reports the gross profit for the period, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
+      'No filing gives one clear gross profit for the period, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
     ),
     STRUCT(
       'core/period/q4-from-fy@2',

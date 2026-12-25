@@ -42,7 +42,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key or a wider limit that an ADR names. Four keys are optional: `classes` of
+  version, except an optional key, a wider limit, or a new `reason` in `provenance` that an ADR names. Four keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), and `full_name` of a segment
