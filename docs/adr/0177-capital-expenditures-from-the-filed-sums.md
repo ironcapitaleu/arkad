@@ -95,6 +95,13 @@ and have a full year of operating cash flow.
   also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear.
   The rule skips a line that combines investing and financing, so a purchase in it stays unseen. `2024q1` has no such
   line in a cash flow statement.
+- **A net line can make the value too low.** If the filer reports only the net of purchases and sales, and it is cash
+  out, the rule counts the net. If the linkbase also proves the purchase and the proceeds below it, the rule counts the
+  purchase. In `2024q1`, this changes one filer: Avis Budget has 15,458 million USD in place of 7,346 million
+  (0000723612-24-000007). Terreno Realty deducts assumed debts below a purchase, not proceeds, so its cash line counts
+  (0001476150-24-000004).
+- **The Notes reader must also keep the group of the whole cash flow statement.** It keeps only the groups with an
+  investing total, so decision 1 gives no value for a filing without one until the reader keeps both.
 - **A sum that is no cash flow statement can count as one.** If the filing reports no investing total, a measure of the
   filer that starts from the operating cash flow can prove a wrong 0.
 - The present rules and the filed sum can count different lines in two filings of one company. Then their kinds
