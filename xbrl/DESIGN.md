@@ -1997,9 +1997,10 @@ second group are freight, energy, and service revenue, so its premiums are zero.
   Hathaway is `NetInvestmentIncome`. The entry counts as one more alias in the tests above. The candidate has the rule of the entry, `us-gaap/extension/net-investment-income@1`. Each
   entry needs the approval of the project owner
   ([ADR 0173](../docs/adr/0173-an-approved-extension-concept-of-one-company.md)).
-- **Two aliases of one standard concept** in the set of a member give no sum. Each holds only a part of the amount.
+- **Another part in the set** stops the sum. The set of a member holds the line, and also another alias of it or a
+  concept above or below one of its aliases in the calculation tree. Each holds only a part of the amount.
 - **A conflict** on a line leaves the member without a set.
-- **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
+- **Two axes** with different sums give nothing, also if they use two aliases of one standard concept. With the same sum, the first kind names the rule:
   `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
 - The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
   any other candidate, so `core/period/q4-from-fy@2` can use it.

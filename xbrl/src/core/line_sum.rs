@@ -82,8 +82,9 @@ const MAX_LINES: usize = 16;
 /// entity of the filing also stands for its standard concept. It counts as an alias in the tests above,
 /// and its own rule names the candidate.
 ///
-/// If the set of a member holds two aliases of one standard concept, neither gets a sum, because each
-/// holds only a part of the amount.
+/// The lines of a set do not overlap. So if a set holds the line, and also another alias of it or a concept
+/// above or below one of its aliases in the calculation tree, each holds only a part of the amount. The
+/// line then gets no sum.
 ///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
@@ -357,7 +358,7 @@ fn collect_sets<'a>(
 
 /// Returns the facts of each concept in a set of `sets` that the rule can give, sorted by member. Leaves
 /// out a concept if the set of a member lacks it, and [`reports_line`] or [`holds_relative`] is true for
-/// this member. Also leaves out a concept if the set of a member holds another alias of it.
+/// this member. Also leaves out a concept if [`holds_another_part`] is true for the set of a member.
 fn sums_of_sets<'a>(
     members: &BTreeMap<&str, Lines<'a>>,
     sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
@@ -372,11 +373,7 @@ fn sums_of_sets<'a>(
             for (member, set) in sets {
                 let lines = members.get(member)?;
                 if set.contains(concept) {
-                    // The lines of a set do not overlap, so another alias in it holds another amount.
-                    if mapped
-                        .aliases_of(concept)
-                        .any(|alias| alias != concept && set.contains(alias))
-                    {
+                    if holds_another_part(set, concept, mapped) {
                         return None;
                     }
                     facts.push(lines.get(concept)?.fact);
@@ -389,6 +386,24 @@ fn sums_of_sets<'a>(
             Some((concept, facts))
         })
         .collect()
+}
+
+/// Returns `true` if `set` holds, next to `concept`, another alias of it, or a concept above or below one
+/// of its aliases in the calculation tree. The lines of a set do not overlap, so that line holds another
+/// part of the amount.
+fn holds_another_part(
+    set: &BTreeSet<&ConceptName>,
+    concept: &ConceptName,
+    mapped: &MappedConcepts<'_>,
+) -> bool {
+    let tree = mapped.plugin.calculation_tree();
+    mapped.aliases_of(concept).any(|alias| {
+        let below = tree.below(alias);
+        set.iter().any(|&line| {
+            line != concept
+                && (line == alias || below.contains(line) || tree.below(line).contains(alias))
+        })
+    })
 }
 
 /// Returns `true` if `lines` holds a conflict or a value other than zero for `concept`.
@@ -413,8 +428,9 @@ fn holds_relative(
         || set.iter().any(|line| tree.below(line).contains(concept))
 }
 
-/// Returns one candidate per line of revenue with a sum. The first alias with a sum decides, then the
-/// first extension concept.
+/// Returns one candidate per line of revenue with a sum. Two aliases of one line have a sum only on
+/// different axes. If the sums differ, the line gets no candidate. If they are equal, the first alias
+/// decides, and an extension concept comes last.
 fn line_candidates(
     total: &AsIsFact,
     sums: &BTreeMap<&ConceptName, Option<LineSum<'_>>>,
@@ -431,12 +447,17 @@ fn line_candidates(
         .filter(|aliases| lines.contains(&aliases.element))
         .filter_map(|aliases| {
             let extensions = extensions_of(&extensions, aliases.element);
-            let (concept, extension_rule, sum) = aliases
+            let mut found = aliases
                 .concepts
                 .iter()
                 .map(|concept| (concept, None))
                 .chain(extensions.map(|extension| (&extension.concept, Some(extension.rule))))
-                .find_map(|(concept, rule)| Some((concept, rule, sums.get(concept)?.as_ref()?)))?;
+                .filter_map(|(concept, rule)| Some((concept, rule, sums.get(concept)?.as_ref())));
+            let (concept, extension_rule, sum) = found.next()?;
+            let sum = sum?;
+            if found.any(|(_, _, other)| other.is_none_or(|other| other.value != sum.value)) {
+                return None;
+            }
             Some(Candidate {
                 source: total.source.clone(),
                 entity: total.context.entity.clone(),
@@ -796,6 +817,42 @@ mod tests {
         let mut rows = BERKSHIRE.to_vec();
         rows[4].2 = 20_261;
         rows.push((INSURANCE, "NetInvestmentIncome", 3_000));
+        let facts = filed_by("0001067983", &rows);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_the_set_holds_a_part_of_it() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows[4].2 = 20_261;
+        rows.push((INSURANCE, "InvestmentIncomeInterestAndDividend", 3_000));
+        let facts = filed_by("0001067983", &rows);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_two_axes_give_different_sums_of_two_aliases() {
+        let us = Some(("Geographical", "US"));
+        let non_us = Some(("Geographical", "NonUs"));
+        let mut rows = BERKSHIRE.to_vec();
+        rows.extend([
+            (us, "Revenues", 300_000),
+            (us, "NetInvestmentIncome", 20_000),
+            (us, "brka:OtherFees", 280_000),
+            (non_us, "Revenues", 61_410),
+            (non_us, "brka:Freight", 61_000),
+            (non_us, "brka:OtherFees", 410),
+        ]);
         let facts = filed_by("0001067983", &rows);
 
         let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
