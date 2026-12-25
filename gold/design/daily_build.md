@@ -218,7 +218,7 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 
 ### Facts of a Line
 
-`line_facts` names the filed facts behind each value of nine lines. [`../DESIGN.md`,
+`line_facts` names the filed facts behind each value of 17 lines. [`../DESIGN.md`,
 "`provenance`"](../DESIGN.md#provenance) lists them. A reader can add the facts up and check the value.
 The path of a fact has three steps:
 
@@ -238,13 +238,14 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 | ---- | ----- |
 | Of the source | The source is the earlier year-to-date value, or a source of the cost in a derived gross profit. If both hold, the sign is 1 |
 | Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
-| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
+| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Liabilities or equity from a roll-up are the total of the balance sheet less the other lines. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
 
 A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
-lines of a bank, has no provenance. `files.sql` has no text for these rules.
+lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
+`files.sql` has no text for these rules.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -256,7 +257,7 @@ says why it does not count:
 | `not_capital_expenditure` | A purchase of intangible or crypto assets is no capital expenditure |
 | `part_of_operating_cash_flow` | The fact covers only a part of the operating cash flow |
 | `covers_other_flows` | The fact also covers investing and financing cash flows |
-| `other_element_counts` | Another element counts for this line of the income statement. The rule of the value says why |
+| `other_element_counts` | Another element counts for this line. The rule of the value says why |
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
@@ -497,8 +498,9 @@ The list holds each element that can give or stop a value of the operating cash 
 expenditures. Silver can derive the operating cash flow from the other cash flows, so the list also holds
 their elements. It also holds each child of `PaymentsToAcquireProductiveAssets` in the calculation tree,
 the filed total of the capital expenditures. Some children do not count, such as
-`PaymentsToAcquireIntangibleAssets`. For each line of the income statement with facts, the list holds only the
-elements that can give a value, and the net income of the noncontrolling interest. The test
+`PaymentsToAcquireIntangibleAssets`. For each other line with facts, the list holds only the elements that
+can give a value. It also holds the other lines of the roll-ups: the net income of the noncontrolling interest,
+the temporary equity, and the total of the liabilities and equity. The test
 `gold/tests/it/filed_amount_list.rs` compares the list with the crate `xbrl`. If a list changes, a run in the mode `full` fills the rows of the old units.
 
 `filed_sum_words` holds the words that count a line of a filed sum
@@ -707,7 +709,8 @@ error names the file and the check:
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
 8. `provenance`: the facts of each entry of `provenance.values` give the value of its line, and the file
-   holds each fact and each rule that an entry names. An entry names at least one fact, and each fact once. A
+   holds each fact and each rule that an entry names. An entry names each fact once. It names at least
+   one fact, unless it has the rule `us-gaap/none-reported/capital-expenditures@1` and its value is 0. A
    value has at most one entry, and a rule has one text.
 9. `schema_version`: the schema version of the row is the `schema_version` of the body.
 10. `body_cik`: the body of a company file names the CIK of its path.

@@ -101,7 +101,7 @@ fn check_entry(entry: &Value, body: &Value, provenance: &Value) -> Result<(), Ch
     let sum = |key: &str| -> f64 { array(&entry[key]).iter().filter_map(amount).sum() };
     let (added, subtracted) = (sum("add"), sum("subtract"));
     let Some(value) = line_value(entry, body) else {
-        return Err(failure(entry, "has facts, but the line has no value"));
+        return Err(failure(entry, "has an entry, but the line has no value"));
     };
     if (added - subtracted - value).abs() > MAX_DIFFERENCE {
         return Err(failure(
@@ -226,7 +226,7 @@ mod tests {
         let mut body = body();
         body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = Value::Null;
 
-        let expected_result = failed("has facts, but the line has no value");
+        let expected_result = failed("has an entry, but the line has no value");
 
         let result = check_provenance(&body);
 

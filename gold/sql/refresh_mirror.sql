@@ -42,10 +42,14 @@ DECLARE share_concepts ARRAY<STRUCT<concept STRING, kind STRING, measure STRING>
 ];
 -- Each US GAAP element that can give, or stop, a value of the operating cash flow or of the capital
 -- expenditures, each child of the filed total of the capital expenditures, and each element that can give
--- a value of the seven income statement lines with facts. The test
+-- a value of another line with facts. The test
 -- `filed_amount_list` of the crate `gold` compares the list with the crate `xbrl`.
 DECLARE amount_elements ARRAY<STRING> DEFAULT [
+  'Assets',
+  'Cash',
+  'CashAndCashEquivalentsAtCarryingValue',
   'CashAndCashEquivalentsPeriodIncreaseDecrease',
+  'CashAndDueFromBanks',
   'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect',
   'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect',
   'CashPeriodIncreaseDecrease',
@@ -65,7 +69,12 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic',
   'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
   'IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments',
+  'InterestBearingDepositsInBanks',
   'InterestIncomeExpenseNet',
+  'Liabilities',
+  'LiabilitiesAndStockholdersEquity',
+  'LongTermDebtNoncurrent',
+  'MarketableSecuritiesCurrent',
   'NetCashProvidedByUsedInDiscontinuedOperations',
   'NetCashProvidedByUsedInFinancingActivities',
   'NetCashProvidedByUsedInFinancingActivitiesContinuingOperations',
@@ -82,7 +91,13 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'PaymentsForCapitalImprovements',
   'PaymentsForConstructionInProcess',
   'PaymentsForDelayedTaxExemptExchange',
+  'PaymentsForRepurchaseOfCommonStock',
+  'PaymentsForRepurchaseOfEquity',
   'PaymentsForSoftware',
+  'PaymentsOfDividends',
+  'PaymentsOfDividendsCommonStock',
+  'PaymentsOfDividendsPreferredStockAndPreferenceStock',
+  'PaymentsOfOrdinaryDividends',
   'PaymentsToAcquireEquipmentOnLease',
   'PaymentsToAcquireFurnitureAndFixtures',
   'PaymentsToAcquireIntangibleAssets',
@@ -95,6 +110,11 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'PaymentsToAcquireSoftware',
   'PaymentsToDevelopSoftware',
   'ProfitLoss',
+  'RedeemableNoncontrollingInterestEquityCarryingAmount',
+  'RedeemableNoncontrollingInterestEquityCommonCarryingAmount',
+  'RedeemableNoncontrollingInterestEquityOtherCarryingAmount',
+  'RedeemableNoncontrollingInterestEquityOtherFairValue',
+  'RedeemableNoncontrollingInterestEquityPreferredCarryingAmount',
   'ResearchAndDevelopmentExpense',
   'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost',
   'RevenueFromContractWithCustomerExcludingAssessedTax',
@@ -104,6 +124,12 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'SalesRevenueGoodsNet',
   'SalesRevenueNet',
   'SalesRevenueServicesNet',
+  'ShortTermInvestments',
+  'StockholdersEquity',
+  'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest',
+  'TemporaryEquityCarryingAmountAttributableToParent',
+  'TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests',
+  'TreasuryStockValueAcquiredCostMethod',
   'UtilityRevenue'
 ];
 -- Each word that can count a line of the filed sum of the capital expenditures. Such a line can be any element of
