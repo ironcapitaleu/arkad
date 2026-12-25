@@ -1,0 +1,6 @@
+{
+  "description": "Checks step 6 with the filed revenue of five companies for 2025. The member `InsuranceCorporateAndOther` of Berkshire Hathaway contains the insurance group, so it is out. `TotalSegments` of ConocoPhillips is a sum of others, so it is out. The aggregation member of Caterpillar exceeds the revenue of the company, so it is out. On the axis `geographic`, `US` of Meta Platforms is inside `USCanada`, so `US` is out. The segments of CVS Health sell to each other, so they exceed its revenue and all stay.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

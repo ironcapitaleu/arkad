@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -200,6 +200,213 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
+  -- The one-year `Revenue` of each company, in the unit of its latest value, as in `statement_lines`.
+  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
+  -- excess, so step 6 keeps more entries.
+  company_revenues AS (
+    SELECT cik, period_end, MAX(value) AS value
+    FROM (
+      SELECT
+        cik,
+        period_end,
+        quarters,
+        value,
+        unit,
+        FIRST_VALUE(unit) OVER (PARTITION BY cik ORDER BY period_end DESC, unit) AS currency
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+    ) AS revenue_facts
+    WHERE quarters = 4 AND unit = currency
+    GROUP BY cik, period_end
+  ),
+  -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
+  -- the company. `tolerance` is the rounding unit of the values: a million, a thousand, or one. A
+  -- year with more than 12 entries stays as filed, because its subsets are too many to test. Of two
+  -- equal entries, the one without an operating income comes first, so step 6 keeps the other one.
+  overlap_years AS (
+    SELECT
+      segments.cik,
+      segments.axis,
+      segments.fiscal_year_end,
+      revenue_lines.value AS company_revenue,
+      SUM(segments.revenue) AS total_revenue,
+      CASE
+        WHEN LOGICAL_AND(MOD(segments.revenue, 1000000) = 0) AND MOD(revenue_lines.value, 1000000) = 0 THEN 1000000
+        WHEN LOGICAL_AND(MOD(segments.revenue, 1000) = 0) AND MOD(revenue_lines.value, 1000) = 0 THEN 1000
+        ELSE 1
+      END AS tolerance,
+      ARRAY_AGG(
+        STRUCT(segments.member, segments.revenue)
+        ORDER BY segments.revenue DESC, segments.operating_income IS NOT NULL, segments.member
+      ) AS entries
+    FROM segments
+    JOIN company_revenues AS revenue_lines
+      ON revenue_lines.cik = segments.cik
+      AND revenue_lines.period_end = segments.fiscal_year_end
+    WHERE segments.parent_key = ''
+      AND segments.revenue > 0
+      AND revenue_lines.value > 0
+    GROUP BY segments.cik, segments.axis, segments.fiscal_year_end, revenue_lines.value
+    HAVING COUNT(*) BETWEEN 2 AND 12
+      AND SUM(segments.revenue) > 1.01 * revenue_lines.value
+  ),
+  -- Each entry of such a year with its position by revenue, the largest first.
+  overlap_entries AS (
+    SELECT overlap_years.* EXCEPT (entries), position, entry.member, entry.revenue
+    FROM overlap_years
+    CROSS JOIN UNNEST(entries) AS entry WITH OFFSET AS position
+  ),
+  -- Each subset of the entries of such a year. Bit `position` of `subset` is 1 if the subset holds
+  -- the entry.
+  entry_subsets AS (
+    SELECT
+      cik,
+      axis,
+      fiscal_year_end,
+      subset,
+      (
+        SELECT SUM(entry.revenue)
+        FROM UNNEST(entries) AS entry WITH OFFSET AS position
+        WHERE (subset >> position) & 1 = 1
+      ) AS subset_revenue
+    FROM overlap_years
+    CROSS JOIN UNNEST(GENERATE_ARRAY(1, (1 << ARRAY_LENGTH(entries)) - 1)) AS subset
+  ),
+  -- The entries that equal the sum of entries after them.
+  sum_entries AS (
+    SELECT DISTINCT
+      overlap_entries.cik,
+      overlap_entries.axis,
+      overlap_entries.fiscal_year_end,
+      overlap_entries.position
+    FROM overlap_entries
+    JOIN entry_subsets
+      ON entry_subsets.cik = overlap_entries.cik
+      AND entry_subsets.axis = overlap_entries.axis
+      AND entry_subsets.fiscal_year_end = overlap_entries.fiscal_year_end
+    WHERE entry_subsets.subset & ((1 << (overlap_entries.position + 1)) - 1) = 0
+      AND ABS(entry_subsets.subset_revenue - overlap_entries.revenue) <= overlap_entries.tolerance
+  ),
+  -- A total is an entry of `sum_entries`, or the only entry that is at least the revenue of the
+  -- company while two or more others add up to that revenue within 5 %. The entries must exceed the
+  -- revenue by half of the total or more, and the rest must cover 95 % of the revenue.
+  total_entries AS (
+    SELECT
+      entries.*,
+      SUM(entries.revenue) OVER (
+        PARTITION BY entries.cik, entries.axis, entries.fiscal_year_end
+        ORDER BY entries.position
+      ) AS running_revenue,
+      SUM(entries.revenue) OVER (
+        PARTITION BY entries.cik, entries.axis, entries.fiscal_year_end
+      ) AS all_totals_revenue
+    FROM (
+      SELECT
+        *,
+        COUNT(*) OVER (PARTITION BY cik, axis, fiscal_year_end) AS entry_count,
+        COUNTIF(revenue >= company_revenue) OVER (PARTITION BY cik, axis, fiscal_year_end) AS whole_count
+      FROM overlap_entries
+    ) AS entries
+    LEFT JOIN sum_entries USING (cik, axis, fiscal_year_end, position)
+    WHERE entries.total_revenue - entries.company_revenue >= 0.5 * entries.revenue
+      AND entries.total_revenue - entries.revenue >= 0.95 * entries.company_revenue
+      AND (
+        sum_entries.cik IS NOT NULL
+        OR (
+          entries.whole_count = 1
+          AND entries.entry_count >= 3
+          AND entries.revenue >= entries.company_revenue
+          AND entries.total_revenue - entries.revenue <= 1.05 * entries.company_revenue
+        )
+      )
+  ),
+  -- The totals that go. Without the larger entries of `total_entries`, the rest must still exceed 1.01
+  -- times the revenue. If it does not, it must exceed the revenue by more than the rounding unit, and
+  -- the entries without any total must equal the revenue. Each total must also pass the two limits again. If a larger entry of `total_entries` stays, each smaller one stays too. Together
+  -- with the smaller totals, a total must explain half of the excess that is left, because a small entry
+  -- can equal a sum by chance.
+  dropped_totals AS (
+    SELECT cik, axis, fiscal_year_end, member
+    FROM total_entries
+    WHERE (
+        total_revenue - (running_revenue - revenue) > 1.01 * company_revenue
+        OR (
+          total_revenue - (running_revenue - revenue) - company_revenue > tolerance
+          AND ABS(total_revenue - all_totals_revenue - company_revenue) <= tolerance
+        )
+      )
+      AND total_revenue - (running_revenue - revenue) - company_revenue >= 0.5 * revenue
+      AND total_revenue - running_revenue >= 0.95 * company_revenue
+    QUALIFY SUM(revenue) OVER (
+      PARTITION BY cik, axis, fiscal_year_end
+      ORDER BY position
+      ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+    ) >= 0.5 * (total_revenue - (running_revenue - revenue) - company_revenue)
+  ),
+  -- A year without a total can have entries inside another entry. Without these inner entries, the
+  -- rest adds up to the revenue of the company. Exactly one other entry, the outer entry, is as
+  -- large as they are, and they make up 90 % of it. The smallest set of inner entries wins.
+  nested_entries AS (
+    SELECT
+      overlap_entries.cik,
+      overlap_entries.axis,
+      overlap_entries.fiscal_year_end,
+      ANY_VALUE(overlap_entries.member) AS outer_member,
+      entry_subsets.subset AS inner_subset
+    FROM overlap_entries
+    JOIN entry_subsets
+      ON entry_subsets.cik = overlap_entries.cik
+      AND entry_subsets.axis = overlap_entries.axis
+      AND entry_subsets.fiscal_year_end = overlap_entries.fiscal_year_end
+      AND ABS(overlap_entries.total_revenue - entry_subsets.subset_revenue - overlap_entries.company_revenue)
+        <= overlap_entries.tolerance
+      AND (entry_subsets.subset >> overlap_entries.position) & 1 = 0
+      AND overlap_entries.revenue >= entry_subsets.subset_revenue
+    LEFT JOIN dropped_totals
+      ON dropped_totals.cik = overlap_entries.cik
+      AND dropped_totals.axis = overlap_entries.axis
+      AND dropped_totals.fiscal_year_end = overlap_entries.fiscal_year_end
+    WHERE dropped_totals.cik IS NULL
+    GROUP BY
+      overlap_entries.cik,
+      overlap_entries.axis,
+      overlap_entries.fiscal_year_end,
+      entry_subsets.subset,
+      entry_subsets.subset_revenue
+    HAVING COUNT(*) = 1
+      AND entry_subsets.subset_revenue >= 0.9 * MAX(overlap_entries.revenue)
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY overlap_entries.cik, overlap_entries.axis, overlap_entries.fiscal_year_end
+      ORDER BY BIT_COUNT(entry_subsets.subset), entry_subsets.subset
+    ) = 1
+  ),
+  -- The entries that go: each total, and one side of a nested pair. On the axis `business` the outer
+  -- entry goes, because the inner entries are the segments. On another axis the inner entries go,
+  -- because the outer regions or products add up to the revenue of the company.
+  dropped_entries AS (
+    SELECT cik, axis, fiscal_year_end, member FROM dropped_totals
+    UNION DISTINCT
+    SELECT cik, axis, fiscal_year_end, overlap_entries.member
+    FROM overlap_entries
+    JOIN nested_entries USING (cik, axis, fiscal_year_end)
+    WHERE IF(
+      axis = 'business',
+      overlap_entries.member = nested_entries.outer_member,
+      (nested_entries.inner_subset >> overlap_entries.position) & 1 = 1
+    )
+  ),
+  -- The entries of step 5 without the entries of `dropped_entries`.
+  counted_segments AS (
+    SELECT segments.*
+    FROM segments
+    LEFT JOIN dropped_entries
+      ON segments.parent_key = ''
+      AND dropped_entries.cik = segments.cik
+      AND dropped_entries.axis = segments.axis
+      AND dropped_entries.fiscal_year_end = segments.fiscal_year_end
+      AND dropped_entries.member = segments.member
+    WHERE dropped_entries.member IS NULL
+  ),
   -- The filed member of each parent in its earliest fiscal year, as step 4 picks a member.
   filed_parents AS (
     SELECT
@@ -215,19 +422,19 @@ WITH
   -- keeps its filed member of the earliest fiscal year.
   parented_segments AS (
     SELECT
-      segments.*,
+      counted_segments.*,
       IF(
-        segments.parent_key = '',
+        counted_segments.parent_key = '',
         NULL,
         COALESCE(parents.shown_member, filed_parents.filed_parent_member)
       ) AS parent_member
-    FROM segments
+    FROM counted_segments
     LEFT JOIN filed_parents USING (cik, parent_key)
     LEFT JOIN shown_members AS parents
-      ON parents.cik = segments.cik
+      ON parents.cik = counted_segments.cik
       AND parents.axis = 'business'
       AND parents.parent_key = ''
-      AND parents.segment_key = segments.parent_key
+      AND parents.segment_key = counted_segments.parent_key
   ),
   -- The filed label of each segment: the label of the latest filing that reports a member of the
   -- segment and gives that member a label. So a renamed segment takes the label of its newest

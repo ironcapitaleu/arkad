@@ -54,6 +54,28 @@ gives a row of `standardized_facts` under its own dimensions, as filed
    crate. Gold keeps the rules that work across filings, such as the latest filing of a fiscal
    year and the split adjustment.
 
+## Amendment 1: Gold Leaves Out an Entry That Contains Others
+
+Date: 2026-12-24. Decided by the agent of STA-1019
+([STA-1019](https://linear.app/state-machine/issue/STA-1019), accessed 2026-12-24).
+
+### Reason
+
+Some companies file a total or a group next to its parts, so the segments of a year count one revenue twice.
+The proof needs the revenue that the file shows for the year and the members that gold shows. The crate sees
+one filing and has neither.
+
+### Decision
+
+A rule that compares the entries of a year after gold picked them belongs to gold. Decision 3 stays for a rule
+that picks a value among the facts of one filing.
+[ADR 0170](0170-leave-out-a-segment-that-contains-others.md) holds the first such rule.
+
+### Consequence
+
+The totals of products have two rules. The crate marks them inside one filing
+([ADR 0120](0120-product-totals-by-their-values.md)), and gold leaves out what still counts twice.
+
 ## Options Considered
 
 Measured on 2026-12-05 in `arkad-dev-516509`, on the current units of silver of 2026-12-04 and

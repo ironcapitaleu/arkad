@@ -801,7 +801,7 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
   parent has none, because silver gives a template to a member on one axis only. Silver writes no
   template of a segment member yet, so the field is `null` in every file.
 
-[`sql/segments.sql`](sql/segments.sql) finds the segment values in five steps:
+[`sql/segments.sql`](sql/segments.sql) finds the segment values in six steps:
 
 1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
    `standardized_facts` for a one-year period. Its own pairs are the pairs of its dimensions that
@@ -845,6 +845,38 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
    fact of the shown member wins, then the fact of the filing of step 3, then the fact with fewer
    dimensions. So within one filing, a fact without `ConsolidationItems` wins over its copy with
    `OperatingSegments`. Last, the higher value wins.
+6. **Entries that contain others.** A company can file a total, a group, or a region next to its
+   members, so one revenue counts twice. If the entries of an axis without a parent add up to more
+   than 1.01 times the `Revenue` of the company, the year loses each entry that one of these rules finds
+   ([ADR 0170](../docs/adr/0170-leave-out-a-segment-that-contains-others.md)):
+   - **Totals.** An entry that equals one smaller entry, or the sum of several, is a total, such as
+     `TotalSegments` of ConocoPhillips. The only entry that is at least the revenue of the company is
+     also a total, if two or more others add up to that revenue within 5 %. A total goes only if the
+     entries exceed the revenue by at least half of the total, and the rest covers 95 % of the revenue. A
+     total and the smaller totals after it must also add up to half of the excess that the larger totals
+     leave. If that excess is 1 % of the revenue or less, the total goes only if the excess is more than
+     the rounding unit and the entries without any total equal the revenue. Of two entries with the same
+     revenue, the one without an operating income goes. If they differ by the rounding unit, the larger
+     one goes.
+   - **Nested entries.** If a year loses no total, some inner entries can sit inside one outer entry.
+     Without the inner entries, the rest adds up to the revenue. They make up 90 % or more of the outer
+     entry, and no other entry is as large as they are. If several sets of inner entries match, the one with
+     the fewest entries counts. On the axis `business`, the outer entry goes, because the inner entries are the
+     segments. So Berkshire Hathaway keeps its insurance group and loses `InsuranceCorporateAndOther`. On
+     another axis, the inner entries go, so Meta Platforms keeps `USCanada` and loses `US`.
+
+   Two values are equal if they differ by at most the rounding unit of the filing: a million, a
+   thousand, or one. The limits of the rule:
+   - Segments that sell to each other also exceed the revenue. They stay, unless one entry equals others by
+     chance and explains half of the excess.
+   - An entry that is at least the revenue of the company looks like a total if the others add up to about that
+     revenue. So on the axis `business`, a segment that sells all its output to the others goes. If an entry
+     equals the revenue, the others need only 90 % of it. With less than 95 %, or with only one other entry,
+     the rule for nested entries decides, so on another axis the others go.
+   - A small total stays if a larger entry equals a sum by chance and stays.
+   - A total that nets the sales between its parts stays, such as `TotalOptum` of UnitedHealth Group.
+   - A year with more than 12 entries keeps all of them.
+   - An entry with a parent stays, also if its parent goes. It keeps the `parent_member`.
 
 #### Segment Labels
 

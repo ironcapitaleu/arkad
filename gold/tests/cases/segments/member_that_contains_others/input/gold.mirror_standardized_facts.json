@@ -1,0 +1,647 @@
+[
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "BerkshireHathawayInsuranceGroup"
+        }
+      }
+    ],
+    "value": 104212000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "InsuranceCorporateAndOther"
+        }
+      }
+    ],
+    "value": 108390000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ManufacturingBusinesses"
+        }
+      }
+    ],
+    "value": 78390000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "McLaneCompany"
+        }
+      }
+    ],
+    "value": 50215000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ServiceAndRetailingBusinesses"
+        }
+      }
+    ],
+    "value": 42560000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "PilotTravelCentersLLC"
+        }
+      }
+    ],
+    "value": 42166000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "BerkshireHathawayEnergyCompany"
+        }
+      }
+    ],
+    "value": 26282000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "BurlingtonNorthernSantaFeCorporation"
+        }
+      }
+    ],
+    "value": 23441000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AlaskaSegment"
+        }
+      }
+    ],
+    "value": 5638000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AsiaPacificOperatingSegment"
+        }
+      }
+    ],
+    "value": 1770000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "CanadaOperatingSegment"
+        }
+      }
+    ],
+    "value": 3625000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "CorporateSegment"
+        }
+      }
+    ],
+    "value": 32000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "EuropeMiddleEastAndNorthAfrica"
+        }
+      }
+    ],
+    "value": 6484000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "LowerFortyEightSegment"
+        }
+      }
+    ],
+    "value": 41395000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "TotalSegments"
+        }
+      }
+    ],
+    "value": 58912000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "AllOtherSegments"
+        }
+      }
+    ],
+    "value": 46000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ConstructionIndustries"
+        }
+      }
+    ],
+    "value": 25060000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "FinancialProducts"
+        }
+      }
+    ],
+    "value": 4220000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "PowerEnergy"
+        }
+      }
+    ],
+    "value": 27143000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ReportableSegmentAggregationBeforeOtherOperatingSegment"
+        }
+      }
+    ],
+    "value": 73955000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "ResourceIndustries"
+        }
+      }
+    ],
+    "value": 12474000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "AsiaPacific"
+        }
+      }
+    ],
+    "value": 53817000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "Europe"
+        }
+      }
+    ],
+    "value": 46569000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "RestOfWorld"
+        }
+      }
+    ],
+    "value": 21714000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "US"
+        }
+      }
+    ],
+    "value": 74780000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "Geographical",
+          "member": "USCanada"
+        }
+      }
+    ],
+    "value": 78866000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000064803",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "HealthCareBenefitsSegment"
+        }
+      }
+    ],
+    "value": 143354000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000064803-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000064803",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "HealthServicesSegment"
+        }
+      }
+    ],
+    "value": 190425000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000064803-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000064803",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "PharmacyAndConsumerHealthSegment"
+        }
+      }
+    ],
+    "value": 139367000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000064803-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001067983",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 371444000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001067983-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001163165",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 58944000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001163165-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000018230",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 67589000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000018230-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001326801",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 200966000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001326801-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0000064803",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 402067000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000064803-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  }
+]
