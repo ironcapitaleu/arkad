@@ -631,6 +631,21 @@ mod tests {
     }
 
     #[test]
+    fn should_report_a_negative_other_when_a_segment_sum_exceeds_its_filed_parent() {
+        let mut candidates = covering_segments(BalanceSheetConcept::CashAndEquivalents);
+        candidates.push(at_year_end(
+            BalanceSheetConcept::CurrentAssets.element(),
+            "100",
+        ));
+
+        let expected_result = vec!["NegativeOther"];
+
+        let result = kinds(&outcome_of(&candidates, &[], &[], Vec::new(), &[]).findings);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_filed_value_when_the_segments_cover_the_company() {
         let cash = BalanceSheetConcept::CashAndEquivalents;
         let filed = at_year_end(cash.element(), "125");

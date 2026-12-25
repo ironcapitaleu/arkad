@@ -101,8 +101,8 @@ The segment sum, `core/segment-sum/<kind>@1`, also gets `Computed`. It runs afte
 gives a value, and only if the members of one axis cover the company (`xbrl/DESIGN.md`, "Segment Sum").
 
 The sum along the tree is not built. It must fill only a concept that Tier 3 leaves without a value. For example, `core/roll-up/liabilities@1`
-derives `Liabilities` from `CurrentLiabilities` and `NonCurrentLiabilities`, so Tier 4 must not
-compute it.
+derives `Liabilities` from `CurrentLiabilities` and `NonCurrentLiabilities`, so the sum
+along the tree must not compute it.
 
 ## Dedup and Gap Check
 
