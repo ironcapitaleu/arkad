@@ -108,3 +108,59 @@ check these values too.
 ### Sources
 
 - The counts: `standardized_facts` in development, read on 2026-12-24.
+
+## Amendment 2: Six Lines of the Balance Sheet, the Share Repurchases, and the Dividends
+
+Date: 2026-12-25. Decided by the agent of STA-1078
+([STA-1078](https://linear.app/state-machine/issue/STA-1078), accessed 2026-12-25). The project owner approved
+the lines in the chat.
+
+### Reason
+
+The main charts of the site show these eight lines. A user must be able to check each of their values against the
+filings, as for the income statement.
+
+### Decision
+
+1. **The section covers 17 lines.** It adds the cash, the short-term investments, the assets, the liabilities, the
+   equity, the long-term debt, the share repurchases, and the dividends. The decisions of Amendment 1 hold for them.
+2. **`files.sql` explains version 2 and version 3 of the rules of the share repurchases.** Silver holds 105,865 values
+   of version 2 and 4,026 of version 3, and only a replay of silver replaces the older ones. The two versions differ
+   in the filings that they accept, not in the calculation. If silver holds no value of version 2, remove its texts.
+3. **Values from the rare rules stay without provenance**: the roll-ups `assets`, `liabilities`, and `equity`, and
+   the sums of the segments. They give 1,466 of about 1.7 million standardized facts of the eight lines.
+
+### Consequences
+
+- The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that
+  run, almost all values of the eight lines have no provenance, and no value is wrong.
+- At the ratio of Amendment 1, the 1.7 million standardized facts add about 0.5 GB to the files, before compression.
+
+### Sources
+
+- The counts: `mirror_standardized_facts` in development, read on 2026-12-25.
+
+## Amendment 3: An Entry Without a Fact
+
+Date: 2026-12-25. Decided by the agent of STA-850
+([STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-25).
+
+**Reason.** The capital expenditures are 0 if the complete cash flow statement of a filing names no purchase of
+property and equipment ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)). No filed fact stands behind
+this 0. Decision 5 stops the release at an entry without a fact.
+
+**Decision.**
+
+1. **A value of 0 with the rule `us-gaap/none-reported/capital-expenditures@1` has an entry without a fact.** This
+   limits decision 5. Each other entry without a fact still stops the release.
+2. The rule has the formula "None reported". The frontend shows it in place of a list of facts.
+
+**Options.**
+
+| Option | What a user sees at the 0 |
+| ------ | ------------------------- |
+| **An entry without a fact (chosen)** | "None reported" and the reason |
+| No entry, as decision 6 says for an uncertain origin | "The origin is not known", which is false |
+| The lines that do not count, in `left_out` | A list of facts that gold does not read from the statement of the filer |
+
+**Consequence.** A reader of `provenance` must accept an entry whose `add`, `subtract`, and `left_out` are empty.
