@@ -2002,7 +2002,8 @@ second group are freight, energy, and service revenue, so its premiums are zero.
 - A member with more than 16 lines gives no set.
 - The rule gives no cost, because the costs of a group hold subtotals.
 - A line can hold an amount of another line. The rule sees this only through the calculation tree. If an extension
-  concept or a concept without an arc holds the amount, the sum is too low.
+  concept or a concept without an arc holds the amount, the sum is too low. An example of a concept without an arc
+  is `PremiumsEarnedNetPropertyAndCasualty`.
 - The balance of an extension concept is unknown. If a company uses extension concepts for a cost and a
   profit, the two can add up to the revenue, and the sum is then wrong.
 - A real line of revenue can have a mapping to another standard concept, as `InterestAndDividendIncomeOperating`
