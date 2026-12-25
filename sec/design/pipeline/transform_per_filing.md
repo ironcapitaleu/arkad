@@ -138,6 +138,8 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 | ---------- | ------- | --------------- |
 | `2011q3` | 7,016 | 10 |
 | `2013q1` | 6,573 | 94 |
+| `2013q2` | 8,808 | 89 |
+| `2013q3` | 7,677 | 7,098 |
 | `2014q1` | 6,904 | 6,860 |
 | `2016q2` | 7,277 | 7,266 |
 | `2024q1` | 5,770 | 5,613 |
@@ -154,6 +156,9 @@ bucket split as the fallback.
 | ----- | ---- | ---------------------------- |
 | Stream | Always first, unless the current unit of the key has `split = buckets` | 463 MB, 45.6 s for the whole unit |
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
+
+Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 156,890
+`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables (measured on 2026-12-25).
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.

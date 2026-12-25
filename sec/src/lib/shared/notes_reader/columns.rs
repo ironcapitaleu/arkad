@@ -36,7 +36,7 @@ pub(super) const TAG_COLUMNS: [&str; 3] = ["tag", "version", "datatype"];
 /// The columns of `tag.tsv` that [`member_tag_row`] reads, in the order of its fields.
 pub(super) const MEMBER_TAG_COLUMNS: [&str; 4] = ["tag", "version", "custom", "tlabel"];
 
-/// The columns of `cal.tsv` that [`cal_row`] reads, in the order of its fields.
+/// The columns of `cal.tsv` that [`cal_row`] takes, in its order.
 pub(super) const CAL_COLUMNS: [&str; 8] = [
     "adsh", "grp", "arc", "negative", "ptag", "pversion", "ctag", "cversion",
 ];
@@ -77,8 +77,12 @@ impl<const N: usize> Columns<N> {
     /// Returns the text of each column of the row. The table reader checks that each row has as
     /// many fields as the header, so every position holds a field.
     fn fields(&self, row: &TableRow) -> [String; N] {
-        self.0
-            .map(|position| row.get(position).unwrap_or_default().to_owned())
+        self.texts(row).map(str::to_owned)
+    }
+
+    /// Borrows the text of each column of the row.
+    pub(super) fn texts<'r>(&self, row: &'r TableRow) -> [&'r str; N] {
+        self.0.map(|position| row.get(position).unwrap_or_default())
     }
 }
 
@@ -213,19 +217,19 @@ pub(super) fn member_tag_row(columns: &Columns<4>, row: &TableRow) -> MemberTagR
     }
 }
 
-/// Builds the `adsh` and the [`CalRow`] of one row of `cal.tsv`.
-pub(super) fn cal_row(columns: &Columns<8>, row: &TableRow) -> (String, CalRow) {
-    let [adsh, grp, arc, negative, ptag, pversion, ctag, cversion] = columns.fields(row);
-    let cal = CalRow {
-        grp,
-        arc,
-        negative,
-        ptag,
-        pversion,
-        ctag,
-        cversion,
-    };
-    (adsh, cal)
+/// Builds the [`CalRow`] of the texts of [`CAL_COLUMNS`] in one row of `cal.tsv`.
+pub(super) fn cal_row(
+    [_, grp, arc, negative, ptag, pversion, ctag, cversion]: [&str; 8],
+) -> CalRow {
+    CalRow {
+        grp: grp.to_owned(),
+        arc: arc.to_owned(),
+        negative: negative.to_owned(),
+        ptag: ptag.to_owned(),
+        pversion: pversion.to_owned(),
+        ctag: ctag.to_owned(),
+        cversion: cversion.to_owned(),
+    }
 }
 
 #[cfg(test)]
@@ -460,20 +464,17 @@ mod tests {
         let columns = Columns::new(NotesTable::Cal, &header, CAL_COLUMNS)
             .expect("Given the header of the sample, every column should always exist");
 
-        let expected_result = (
-            "adsh".to_owned(),
-            CalRow {
-                grp: "grp".to_owned(),
-                arc: "arc".to_owned(),
-                negative: "negative".to_owned(),
-                ptag: "ptag".to_owned(),
-                pversion: "pversion".to_owned(),
-                ctag: "ctag".to_owned(),
-                cversion: "cversion".to_owned(),
-            },
-        );
+        let expected_result = CalRow {
+            grp: "grp".to_owned(),
+            arc: "arc".to_owned(),
+            negative: "negative".to_owned(),
+            ptag: "ptag".to_owned(),
+            pversion: "pversion".to_owned(),
+            ctag: "ctag".to_owned(),
+            cversion: "cversion".to_owned(),
+        };
 
-        let result = cal_row(&columns, &row);
+        let result = cal_row(columns.texts(&row));
 
         assert_eq!(result, expected_result);
     }

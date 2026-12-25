@@ -46,8 +46,8 @@ use columns::{
     dim_row, member_tag_row, sub_row, tag_row,
 };
 
-/// The start of the name of each total of the investing cash flow, with and without the discontinued
-/// operations.
+/// The start of the name of each US GAAP total of the investing cash flow, with and without the
+/// discontinued operations.
 const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
@@ -65,7 +65,8 @@ pub struct NotesMaps {
     custom_members: HashMap<(String, String), MemberTagRow>,
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
-    /// The `cal` rows by `adsh`: of a selected filing, and of a group with an investing total.
+    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an
+    /// investing total.
     investing_sums: HashMap<String, Vec<CalRow>>,
 }
 
@@ -252,17 +253,21 @@ fn investing_sums(
     archive: &NotesArchive,
     selected: &BTreeMap<String, SubRow>,
 ) -> Result<HashMap<String, Vec<CalRow>>, NotesReaderError> {
-    let mut groups: HashSet<(String, String)> = HashSet::new();
-    for_each_cal_row(archive, |adsh, cal| {
-        if cal.ptag.starts_with(INVESTING_TOTAL_PREFIX) && selected.contains_key(&adsh) {
-            groups.insert((adsh, cal.grp));
+    let mut groups: HashMap<String, HashSet<String>> = HashMap::new();
+    for_each_cal_row(archive, |[adsh, grp, _, _, ptag, ..]| {
+        if ptag.starts_with(INVESTING_TOTAL_PREFIX) && selected.contains_key(adsh) {
+            groups
+                .entry(adsh.to_owned())
+                .or_default()
+                .insert(grp.to_owned());
         }
     })?;
     let mut sums: HashMap<String, Vec<CalRow>> = HashMap::new();
-    for_each_cal_row(archive, |adsh, cal| {
-        let group = (adsh, cal.grp.clone());
-        if groups.contains(&group) {
-            sums.entry(group.0).or_default().push(cal);
+    for_each_cal_row(archive, |texts @ [adsh, grp, ..]| {
+        if groups.get(adsh).is_some_and(|kept| kept.contains(grp)) {
+            sums.entry(adsh.to_owned())
+                .or_default()
+                .push(cal_row(texts));
         }
     })?;
     for rows in sums.values_mut() {
@@ -271,16 +276,15 @@ fn investing_sums(
     Ok(sums)
 }
 
-/// Calls `visit` with the `adsh` and the [`CalRow`] of each row of `cal.tsv`.
+/// Calls `visit` with the texts of [`CAL_COLUMNS`] in each row of `cal.tsv`.
 fn for_each_cal_row(
     archive: &NotesArchive,
-    mut visit: impl FnMut(String, CalRow),
+    mut visit: impl FnMut([&str; 8]),
 ) -> Result<(), NotesReaderError> {
     let rows = archive.table(NotesTable::Cal)?;
     let columns = Columns::new(NotesTable::Cal, rows.columns(), CAL_COLUMNS)?;
     for row in rows {
-        let (adsh, cal) = cal_row(&columns, &row?);
-        visit(adsh, cal);
+        visit(columns.texts(&row?));
     }
     Ok(())
 }
@@ -497,9 +501,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Reads the `cal` rows of the selected filing from a sample with one `cal.tsv` row per tuple of
-    /// `adsh`, `grp`, `arc`, parent, and child.
-    fn cal_rows_of(rows: &[(&str, &str, &str, &str, &str)]) -> Vec<(String, String)> {
+    /// Reads a sample with one 10-K, a second 10-K of another filer, one 8-K, and one `cal.tsv` row
+    /// per tuple of `adsh`, `grp`, `arc`, parent, and child.
+    fn maps_with_cal(rows: &[(&str, &str, &str, &str, &str)]) -> NotesMaps {
         let fields: Vec<[(&str, &str); 5]> = rows
             .iter()
             .map(|&(adsh, grp, arc, ptag, ctag)| {
@@ -519,43 +523,38 @@ mod tests {
             &[
                 &[("adsh", SELECTED_ADSH), ("form", "10-K")],
                 &[("adsh", OTHER_FILER_ADSH), ("form", "10-K")],
+                &[("adsh", NOT_SELECTED_ADSH), ("form", "8-K")],
             ],
         )
         .into_bytes();
         builder.member_mut("cal.tsv").content = sample_tsv(CAL_HEADER, &fields).into_bytes();
         let archive = NotesArchive::open(&Bytes::from(builder.build()))
             .expect("Given the sample members, the container checks should always pass");
-        let sub = SubRow {
-            adsh: SELECTED_ADSH.to_owned(),
-            ..SubRow::default()
-        };
         NotesMaps::read(&archive)
             .expect("Given a sample with one sub row per adsh, the read should always succeed")
-            .filing(&sub, vec![], vec![])
-            .cal
-            .into_iter()
-            .map(|row| (row.ptag, row.ctag))
-            .collect()
     }
 
-    fn arc(parent: &str, child: &str) -> (String, String) {
-        (parent.to_owned(), child.to_owned())
+    fn selected_sub() -> SubRow {
+        SubRow {
+            adsh: SELECTED_ADSH.to_owned(),
+            ..SubRow::default()
+        }
+    }
+
+    /// Returns the child of each row.
+    fn children(rows: Vec<CalRow>) -> Vec<String> {
+        rows.into_iter().map(|row| row.ctag).collect()
     }
 
     #[test]
     fn should_keep_the_whole_group_in_the_order_of_the_arcs_when_the_investing_total_comes_last() {
-        let expected_result = vec![
-            arc(INVESTING_TOTAL_PREFIX, "CapitalExpenditures"),
-            arc("CashPeriodIncrease", INVESTING_TOTAL_PREFIX),
-        ];
-
-        let result = cal_rows_of(&[
+        let maps = maps_with_cal(&[
             (
                 SELECTED_ADSH,
                 "2",
                 "10",
                 "CashPeriodIncrease",
-                INVESTING_TOTAL_PREFIX,
+                "InvestingCashFlow",
             ),
             (
                 SELECTED_ADSH,
@@ -566,14 +565,56 @@ mod tests {
             ),
         ]);
 
+        let expected_result = vec!["CapitalExpenditures", "InvestingCashFlow"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_order_the_rows_by_group_first_when_two_groups_hold_an_investing_total() {
+        let maps = maps_with_cal(&[
+            (
+                SELECTED_ADSH,
+                "10",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "LaterGroup",
+            ),
+            (
+                SELECTED_ADSH,
+                "9",
+                "2",
+                INVESTING_TOTAL_PREFIX,
+                "EarlierGroup",
+            ),
+        ]);
+
+        let expected_result = vec!["EarlierGroup", "LaterGroup"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_put_a_row_last_when_its_arc_is_no_number() {
+        let maps = maps_with_cal(&[
+            (SELECTED_ADSH, "2", "x", INVESTING_TOTAL_PREFIX, "NoNumber"),
+            (SELECTED_ADSH, "2", "1", INVESTING_TOTAL_PREFIX, "Number"),
+        ]);
+
+        let expected_result = vec!["Number", "NoNumber"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_out_a_group_when_it_has_no_investing_total() {
-        let expected_result = vec![arc(INVESTING_TOTAL_PREFIX, "CapitalExpenditures")];
-
-        let result = cal_rows_of(&[
+        let maps = maps_with_cal(&[
             (SELECTED_ADSH, "1", "1", "Assets", "AssetsCurrent"),
             (
                 SELECTED_ADSH,
@@ -584,20 +625,46 @@ mod tests {
             ),
         ]);
 
+        let expected_result = vec!["CapitalExpenditures"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_leave_out_the_rows_of_another_filing_when_it_has_an_investing_total() {
-        let expected_result: Vec<(String, String)> = vec![];
+    fn should_leave_out_a_group_when_only_the_same_group_of_another_filing_has_the_total() {
+        let maps = maps_with_cal(&[
+            (
+                OTHER_FILER_ADSH,
+                "2",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            ),
+            (SELECTED_ADSH, "2", "1", "Assets", "AssetsCurrent"),
+        ]);
 
-        let result = cal_rows_of(&[(
-            OTHER_FILER_ADSH,
+        let expected_result: Vec<String> = vec![];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_no_sums_when_the_form_of_the_filing_is_not_selected() {
+        let maps = maps_with_cal(&[(
+            NOT_SELECTED_ADSH,
             "2",
             "1",
             INVESTING_TOTAL_PREFIX,
             "CapitalExpenditures",
         )]);
+
+        let expected_result = HashMap::new();
+
+        let result = maps.investing_sums;
 
         assert_eq!(result, expected_result);
     }
