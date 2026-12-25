@@ -132,17 +132,17 @@ SHA-256 against the metadata on each read.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
 is `1` or `-1`, the weight of the child. The table is near empty before `2013q3` (measured on
-2026-12-25 for the annual and quarterly forms):
+2026-12-25 for the selected forms):
 
 | Notes file | Filings | With `cal` rows |
 | ---------- | ------- | --------------- |
 | `2011q3` | 7,016 | 10 |
-| `2013q1` | 6,573 | 94 |
-| `2013q2` | 8,808 | 89 |
-| `2013q3` | 7,677 | 7,098 |
-| `2014q1` | 6,904 | 6,860 |
-| `2016q2` | 7,277 | 7,266 |
-| `2024q1` | 5,770 | 5,613 |
+| `2013q1` | 6,556 | 94 |
+| `2013q2` | 8,794 | 89 |
+| `2013q3` | 7,674 | 7,096 |
+| `2014q1` | 6,888 | 6,844 |
+| `2016q2` | 7,269 | 7,258 |
+| `2024q1` | 5,762 | 5,605 |
 
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
 needs them. No rule reads the `cal` rows of a filing. `xbrl` takes its calculation tree from the taxonomy

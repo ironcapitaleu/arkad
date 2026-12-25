@@ -147,7 +147,7 @@ Rules of the layout:
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
   `num` rows name through `tag` and `version`, and the `cal` rows of its investing sums. No code reads
-  the `cal` rows. Of the `tag` rows, the parser reads only `datatype`, to restore
+  the `cal` rows ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
 - A parser returns `Finding` values next to its facts. `Finding::UnmappedRow` names a row that the
