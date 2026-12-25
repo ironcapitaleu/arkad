@@ -10,7 +10,9 @@
       {
         "sign": 1,
         "rule": "us-gaap/none-reported/capital-expenditures@1",
-        "inputs": []
+        "inputs": [],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
       }
     ]
   },
@@ -35,7 +37,9 @@
       {
         "sign": 1,
         "rule": "us-gaap/none-reported/capital-expenditures@1",
-        "inputs": []
+        "inputs": [],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
       }
     ]
   },
@@ -51,12 +55,16 @@
       {
         "sign": 1,
         "rule": "us-gaap/none-reported/capital-expenditures@1",
-        "inputs": []
+        "inputs": [],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
       },
       {
         "sign": -1,
         "rule": "us-gaap/none-reported/capital-expenditures@1",
-        "inputs": []
+        "inputs": [],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
       }
     ]
   },
@@ -72,7 +80,9 @@
       {
         "sign": 1,
         "rule": "core/period/q4-from-fy@2",
-        "inputs": []
+        "inputs": [],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
       }
     ]
   }

@@ -1,15 +1,17 @@
 //! # Provenance Rules
 //!
 //! Compares the rules that `gold/sql/files.sql` explains with the rules of the crate `xbrl`. A rule
-//! without a text leaves its values without provenance. The test needs no service.
+//! without a text leaves its values without provenance. It also compares the lines with facts with the
+//! concepts whose inputs `gold/sql/mirror_standardized_facts.sql` keeps. The tests need no service.
 
 use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use xbrl::core::closed_group::roll_up_rule;
 use xbrl::core::concept::ConceptName;
-use xbrl::core::elements::CashFlowConcept;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
+use xbrl::core::elements::statement::income_statement::IncomeStatementGroup;
+use xbrl::core::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
@@ -19,15 +21,26 @@ use xbrl::us_gaap::mappings::{
 };
 
 const FILES: &str = include_str!("../../sql/files.sql");
+const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
 
 /// The lines with a section `provenance`.
-const LINES: [CashFlowConcept; 2] = [
-    CashFlowConcept::OperatingCashFlow,
-    CashFlowConcept::CapitalExpenditures,
+const LINES: [CanonicalElementKind; 9] = [
+    CashFlowConcept::OperatingCashFlow.element(),
+    CashFlowConcept::CapitalExpenditures.element(),
+    IncomeStatementConcept::Revenue.element(),
+    IncomeStatementConcept::CostOfRevenue.element(),
+    IncomeStatementConcept::GrossProfit.element(),
+    IncomeStatementConcept::ResearchDevelopment.element(),
+    IncomeStatementConcept::OperatingIncome.element(),
+    IncomeStatementConcept::PretaxIncome.element(),
+    IncomeStatementConcept::NetIncome.element(),
 ];
 
 /// The rule that `gold/sql/statement_lines.sql` applies to two year-to-date values.
 const YEAR_TO_DATE_RULE: &str = "gold/period/year-to-date-difference@1";
+
+/// The rule that `gold/sql/statement_lines.sql` applies to a revenue and its cost.
+const GROSS_PROFIT_RULE: &str = "gold/roll-up/gross-profit@1";
 
 /// Returns the first text of each entry of `rule_texts`, the ID of its rule, in sorted order. A rule with
 /// two entries is in the list twice.
@@ -52,7 +65,7 @@ fn explained_rules() -> Vec<String> {
 fn rules_of_elements() -> BTreeSet<(String, String)> {
     FILES
         .lines()
-        .filter_map(|line| line.trim().strip_prefix("WHEN element = '"))
+        .filter_map(|line| line.trim().strip_prefix("WHEN '"))
         .filter_map(|line| line.split_once("' THEN 'us-gaap/"))
         .map(|(element, rule)| {
             let rule = rule.trim_end_matches('\'');
@@ -86,18 +99,41 @@ fn capital_expenditures(taxonomy: &UsGaap) -> &ConceptAliases {
         )
 }
 
+/// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
+fn concepts_with_inputs() -> Vec<&'static str> {
+    let (_, after_start) = MIRROR_STANDARDIZED_FACTS
+        .split_once("ARRAY_LENGTH(dimensions) = 0 AND concept IN (")
+        .expect("Given the script keeps the inputs, the list should always be in the text");
+    let (list, _) = after_start
+        .split_once(')')
+        .expect("Given the script is valid SQL, a parenthesis should always close the list");
+    let mut concepts: Vec<&str> = list
+        .split(',')
+        .map(|concept| concept.trim().trim_matches('\''))
+        .collect();
+    concepts.sort_unstable();
+    concepts
+}
+
 #[test]
-fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
+fn should_keep_the_inputs_of_every_line_with_facts_for_the_mirror() {
+    let lines: BTreeSet<&str> = LINES.into_iter().map(CanonicalElementKind::name).collect();
+
+    let expected_result: Vec<&str> = lines.into_iter().collect();
+
+    let result = concepts_with_inputs();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
 
     let expected_result: BTreeSet<(String, String)> = taxonomy
         .aliases()
         .iter()
-        .filter(|aliases| {
-            LINES
-                .map(CashFlowConcept::element)
-                .contains(&aliases.element)
-        })
+        .filter(|aliases| LINES.contains(&aliases.element))
         .flat_map(|aliases| {
             let totals = aliases
                 .concepts
@@ -107,7 +143,17 @@ fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
                 .parts
                 .iter()
                 .flat_map(|parts| parts.parts.iter().map(|concept| (concept, &parts.rule)));
-            totals.chain(parts)
+            // A list of parts gives the rules of the two sums of the capital expenditures.
+            let lines = aliases
+                .line_total
+                .iter()
+                .filter(|_| aliases.element != CashFlowConcept::CapitalExpenditures.element())
+                .flat_map(|total| {
+                    total
+                        .added_and_subtracted_lines()
+                        .map(|concept| (concept, &total.rule))
+                });
+            totals.chain(parts).chain(lines)
         })
         .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
         .collect();
@@ -183,13 +229,12 @@ fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
 }
 
 #[test]
-fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
+fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
     let taxonomy = UsGaap::new();
-    let aliases = taxonomy.aliases().iter().filter(|aliases| {
-        LINES
-            .map(CashFlowConcept::element)
-            .contains(&aliases.element)
-    });
+    let aliases = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| LINES.contains(&aliases.element));
 
     let rules: BTreeSet<String> = aliases
         .flat_map(|aliases| {
@@ -206,12 +251,20 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
             [
                 Q4_FROM_FY,
                 YEAR_TO_DATE_RULE,
+                GROSS_PROFIT_RULE,
                 CAPITAL_EXPENDITURES_FILED_SUM_RULE,
                 CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
             ]
             .map(str::to_owned),
         )
-        .chain([roll_up_rule(CashFlowGroup::NetChangeInCash.name()).to_string()])
+        .chain(
+            [
+                CashFlowGroup::NetChangeInCash.name(),
+                IncomeStatementGroup::GrossProfit.name(),
+                IncomeStatementGroup::NetIncomeAttribution.name(),
+            ]
+            .map(|group| roll_up_rule(group).to_string()),
+        )
         .collect();
     let expected_result: Vec<String> = rules.into_iter().collect();
 

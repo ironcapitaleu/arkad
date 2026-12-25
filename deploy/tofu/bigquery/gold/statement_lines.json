@@ -62,7 +62,7 @@
       "name": "sources",
       "type": "RECORD",
       "mode": "REPEATED",
-      "description": "The standardized facts behind a value of the operating cash flow or of the capital expenditures: one, or two for a quarter from year-to-date values. Empty for every other line",
+      "description": "The standardized facts behind the value: one, two for a quarter from year-to-date values, or those of the revenue and of the cost for a gross profit that the build derives. Empty for a line without facts",
       "fields": [
         {
           "name": "sign",
@@ -113,6 +113,18 @@
               "description": "The rank of the copy of the fact in its filing"
             }
           ]
+        },
+        {
+          "name": "concept",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The standard concept of the fact. It differs from the concept of the line for a gross profit that the build derives"
+        },
+        {
+          "name": "year_to_date_difference",
+          "type": "BOOLEAN",
+          "mode": "NULLABLE",
+          "description": "True if the fact is one of the two year-to-date values of a quarter"
         }
       ]
     }

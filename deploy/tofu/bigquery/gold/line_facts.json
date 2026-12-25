@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per filed fact behind a value of the operating cash flow or of the capital expenditures: per CIK, block, period end, concept, and fact",
+  "description": "One row per filed fact behind a value of a line with facts, such as `Revenue`: per CIK, block, period end, concept, and fact",
   "schema": [
     {
       "name": "cik",
@@ -26,7 +26,7 @@
       "name": "concept",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The standard concept of the value: `OperatingCashFlow` or `CapitalExpenditures`"
+      "description": "The standard concept of the value, such as `OperatingCashFlow` or `GrossProfit`"
     },
     {
       "name": "rule",
@@ -50,7 +50,7 @@
       "name": "reason",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "Why the value leaves the fact out: `zero`, `part_of_counted_fact`, `not_capital_expenditure`, `part_of_operating_cash_flow`, or `covers_other_flows`. Null for a fact that counts"
+      "description": "Why the value leaves the fact out: `zero`, `part_of_counted_fact`, `not_capital_expenditure`, `part_of_operating_cash_flow`, `covers_other_flows`, or `other_element_counts`. Null for a fact that counts"
     },
     {
       "name": "element",

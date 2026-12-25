@@ -1,0 +1,6 @@
+{
+  "description": "A gross profit that gold derives adds the facts of the revenue and subtracts those of the cost. It leaves out the other elements of both lines. In the fourth quarter, the nine months of the cost count with the sign 1.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}
