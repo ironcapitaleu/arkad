@@ -25,6 +25,7 @@ mod parser_comparison;
 mod roll_up_real_filing;
 mod segment_candidate;
 mod segment_reconciliation_real_filing;
+mod segment_sum_real_filing;
 mod statement_real_filing;
 mod suspicious_period_real_filing;
 mod us_gaap_2026_labels;

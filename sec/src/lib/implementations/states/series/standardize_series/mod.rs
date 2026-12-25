@@ -103,6 +103,7 @@ fn standardize_entities(
                         &inputs.templates,
                         Vec::new(),
                         required,
+                        registry,
                     );
                     outcome
                         .findings
