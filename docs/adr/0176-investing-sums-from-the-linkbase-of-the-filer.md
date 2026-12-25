@@ -49,6 +49,21 @@ The choice binds the tickets that follow STA-1075: the fetch of the linkbase in 
 
 A later ADR holds the rule itself: how it sorts the lines, and when the value is 0.
 
+## Amendment 1: The Stored Calculation File
+
+Date: 2026-12-25. Decided by the agent of [STA-1082](https://linear.app/state-machine/issue/STA-1082), accessed
+2026-12-25. Reason: decision 1 names the source of the sums, but not how the daily run stores it, nor when a filing
+can lack it.
+
+1. The run stores the one `_cal.xml` of the folder, or the one `.xsd` if there is no `_cal.xml`. Both get the key
+   `cal.xml` and the type `raw_xbrl_calculations`, so a reader must expect both, and a `.xsd` without sums.
+2. If the SEC answers 404, or a content type other than XML, the run keeps the filing without the file. Every other
+   failure, such as a 403 or a 503, fails the filing. A filing kept without its sums gives no error, so
+   nothing would show the gap.
+
+The run then fails while one calculation file keeps failing and its date is in the window of the run. The label file
+has the same effect.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the latest annual filing of each company. A **control** company has a value for
