@@ -2346,8 +2346,9 @@ with an element below it in the calculation tree. For these filings,
   value.
 - **The other lines** and the replaced parts are those of the sum above.
 - **Only without the line.** If the filing reports property and equipment or the total without dimensions
-  in any period, the sum gives no value. A value of a segment does not stop it. A 10-Q can report property and equipment only for the year to date, and a part in a
-  note for the quarter.
+  in any period, the sum gives no value. A 10-Q can report property and equipment only for the year to
+  date, and a part in a note for the quarter. A value of a segment stops the sum only if it is above the
+  sum in the same period.
 - **Blocking lines.** The sum gives no value next to the net of the payments and the proceeds. It also
   gives none next to purchases of aircraft, oil and gas properties,
   mines, timberlands, water systems, land, buildings, or real estate. Such a line shows that the parts are
@@ -3876,7 +3877,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Value with a scope, such as the debt with finance leases, the cost of the treasury shares, or the future policy benefits with the unpaid claims | `scope` | Always |
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
-| Parts total | The kind `parts-total` of the rule | If its absolute value is equal or lower. It also gives way to an equal or higher line total or narrow part |
+| Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are

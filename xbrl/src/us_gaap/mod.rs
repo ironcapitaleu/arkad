@@ -8194,6 +8194,27 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// The filer uses its own element in the cash flow statement, and a note gives one part.
+    #[test]
+    fn should_give_no_company_value_when_a_segment_reports_more_than_the_parts_total() {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquireMachineryAndEquipment", "20"),
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "500"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(500)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_give_no_capital_expenditures_when_a_line_outside_the_sum_is_next_to_a_part() {
         let lines = [

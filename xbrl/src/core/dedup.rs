@@ -283,14 +283,25 @@ impl ValueKind {
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
-/// never gives way, and nothing gives way to one. A parts total also gives way to an equal value, because
-/// the stronger kind can give a quarter with more periods.
+/// never gives way, and nothing gives way to one. A parts total also gives way to a value that agrees with
+/// it, because more periods have a value of the stronger kind, and a derived quarter needs two values of
+/// one kind.
 fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
     match (&weaker.value, &total.value) {
-        (CandidateValue::Reported { value, .. }, CandidateValue::Reported { value: total, .. }) => {
+        (
+            CandidateValue::Reported {
+                value, decimals, ..
+            },
+            CandidateValue::Reported {
+                value: total,
+                decimals: total_decimals,
+                ..
+            },
+        ) => {
             weaker.scope.is_some()
                 || value.abs() < total.abs()
-                || (is_parts_total(weaker) && value.abs() == total.abs())
+                || (is_parts_total(weaker)
+                    && numbers_agree(&value.abs(), *decimals, &total.abs(), *total_decimals))
         }
         _ => false,
     }
@@ -914,10 +925,30 @@ mod tests {
     }
 
     #[test]
-    fn should_take_the_newer_parts_total_when_it_is_higher_than_the_line_total() {
-        let candidates = three_kinds("100", "105");
+    fn should_keep_the_line_total_when_a_newer_parts_total_differs_only_by_rounding() {
+        let mut candidates = three_kinds("99640000", "100000000");
+        for (candidate, places) in candidates.iter_mut().zip([-6, -3]) {
+            if let CandidateValue::Reported { decimals, .. } = &mut candidate.value {
+                *decimals = Some(Decimals::Finite(places));
+            }
+        }
 
-        let expected_result = vec![BigDecimal::from(105)];
+        let expected_result = vec![BigDecimal::from(99_640_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_parts_total_when_it_is_higher_than_the_line_total() {
+        let candidates = three_kinds("100000000", "105000000");
+
+        let expected_result = vec![BigDecimal::from(105_000_000)];
 
         let result: Vec<BigDecimal> = newest_filing(&candidates)
             .facts

@@ -89,7 +89,8 @@ pub struct FilingCandidates {
 /// reports the upper line of an entry of [`LineTotal::replaced_parts`] with a value other than zero or
 /// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
-/// A concept of [`LineTotal::only_without`] blocks it in every period of the filing, if it has no dimensions.
+/// If the filing reports a concept of [`LineTotal::only_without`] without dimensions in any period, the
+/// sum gives no candidate. It also gives none if a member reports more than the sum in the same period.
 ///
 /// [`ConceptAliases::parts_total`] is a second sum of the same form. It runs last, if no other rule of
 /// the list gives a candidate.
@@ -167,6 +168,15 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                         reported.get(other).is_some_and(|periods| {
                             periods.iter().any(|(other, _)| {
                                 other.entity == period.entity && other.dimensions.is_empty()
+                            })
+                        })
+                    },
+                    exceeds_on_member: &|other, sum| {
+                        reported.get(other).is_some_and(|periods| {
+                            periods.iter().any(|(other, value)| {
+                                other.dimensions != period.dimensions
+                                    && other.falls_within(period)
+                                    && value.is_some_and(|value| value.abs() > sum.abs())
                             })
                         })
                     },
@@ -468,6 +478,8 @@ struct PartBlockers<'a> {
     reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
     /// Accepts a concept that the filing reports without dimensions in any period, with any value.
     reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
+    /// Accepts a concept that has a value on a member within the period above the given sum.
+    exceeds_on_member: &'a dyn Fn(&ConceptName, &BigDecimal) -> bool,
 }
 
 impl PartBlockers<'_> {
@@ -657,6 +669,12 @@ fn add_lines(
             added.iter().map(|line| line.first()),
             subtracted.iter().map(|line| line.first()),
         )?;
+        if let CandidateValue::Reported { value, .. } = &value {
+            let exceeds = |concept| (blockers.exceeds_on_member)(concept, value);
+            if total.only_without.iter().any(exceeds) {
+                return None;
+            }
+        }
         (value, lines.iter().map(|line| line.first().key()).collect())
     } else {
         (CandidateValue::Blocked, conflicts)

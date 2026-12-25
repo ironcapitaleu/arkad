@@ -75,7 +75,9 @@ Each row changes the chosen rules only in the point that it names.
 - **A quarter from two kinds** gives 353 more quarters, and 66 of them are below zero. Of the other 6,106
   new quarters, 156 are. So the pairs of two kinds are often wrong.
 - **An equal value keeps its kind.** If a filer changes its element, the newer filing repeats the older
-  periods under the part. The older kind can still pair with the other periods of that year.
+  periods under the part. The older kind can still pair with the other periods of that year. The cost is Caterpillar
+  Financial Services. Its nine months of 2025 stay a line total, and its year is a parts total, so it gets
+  no trailing value.
 - **Property and equipment in any period stops the sum.** A 10-Q can report property and equipment only for
   the year to date, and a part in a note for the quarter. The part then replaces a correct derived quarter.
 - **No block by real estate** gives more values, but a company that buys whole buildings then gets only its
@@ -84,17 +86,19 @@ Each row changes the chosen rules only in the point that it names.
 - **Every part with no blocking line** reads one part of several. An oil producer that reports its wells
   with its own element then gets only its office equipment.
 - **A kind of its own.** With the kind `total`, 68 stored values fall below an older value of the same
-  period. With `parts-total`, 130 change, almost all to a higher value.
+  period. With `parts-total`, none does.
 
 ## Consequences
 
 - No company loses its trailing value in the model. 6,106 quarters get a value, and 72 of the present
   quarters change, 4 of them to a lower value. Of the 4, 2 belong to one company, whose newer filing gives
-  a higher amount for nine months and for the year.
+  a higher amount for nine months and for the year. The other 2 are filed quarters in place of a derived
+  quarter, or of a quarter with another start.
 - 47 present quarters lose their value, because the two periods that they need are now of two kinds. Silver
   looks for an older pair of one kind, but only for a fourth quarter. A second or third quarter stays
   without a value.
-- A segment that reports property and equipment or the total does not stop the sum of the company.
+- A segment that reports property and equipment or the total stops the sum only if its value is higher. The
+  company facts hold no value with dimensions, so the model does not test this. 101 is an upper limit.
 - Corning, Eli Lilly, and Electronic Arts are among the companies that can get a free cash flow.
 - If a filer reports another purchase with its own element, the sum is too low, and the free cash flow is
   too high. Norwegian Cruise Line reports its ships with its own element. It is not one of
