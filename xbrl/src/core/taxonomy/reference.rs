@@ -39,8 +39,7 @@ pub struct ConceptAliases {
     /// The scope of each concept of the list or of the parts that covers less or more than the
     /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
-    /// The extension concepts of single companies that stand for the standard concept. Only the
-    /// [line sum](crate::core::line_sum) reads them. Empty for almost every standard concept.
+    /// The extension concepts of single companies that stand for the standard concept.
     pub extensions: Vec<ExtensionAlias>,
 }
 
@@ -369,6 +368,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_line_total() {
         implements_auto_traits::<LineTotal>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_extension_alias() {
+        implements_auto_traits::<ExtensionAlias>();
     }
 
     #[test]

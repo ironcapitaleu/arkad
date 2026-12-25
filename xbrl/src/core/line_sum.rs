@@ -2,7 +2,8 @@
 //!
 //! Provides [`add_line_sums`], the rules `core/line-sum/<axis kind>@1`. They give a line of revenue that
 //! the company reports only per member. The members must add up to the revenue of the company, and the
-//! lines of each member to its own revenue.
+//! lines of each member to its own revenue. A sum of an approved extension concept has the rule of its
+//! [`ExtensionAlias`](super::taxonomy::reference::ExtensionAlias) instead.
 //!
 //! The axis kinds come from [`SegmentAxes`](super::taxonomy::segment::SegmentAxes) and the concepts
 //! from the alias lists of the plug-in that resolves the revenue, so this module names no axis and no
@@ -79,7 +80,10 @@ const MAX_LINES: usize = 16;
 ///
 /// An [extension concept](super::taxonomy::reference::ExtensionAlias) that the plug-in approves for the
 /// entity of the filing also stands for its standard concept. It counts as an alias in the tests above,
-/// and its own rule names the candidate. If another alias has a sum, the other alias wins.
+/// and its own rule names the candidate.
+///
+/// If the set of a member holds two aliases of one standard concept, neither gets a sum, because each
+/// holds only a part of the amount.
 ///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
@@ -91,7 +95,8 @@ const MAX_LINES: usize = 16;
 /// although its balance is unknown. If a conflict blocks a line, the member has no set.
 ///
 /// If two axes give different sums, the line gets no candidate. If they give the same sum, the first
-/// axis names the rule: business segments, then geography, then products.
+/// axis names the rule: business segments, then geography, then products. The rule of an approved
+/// extension concept replaces the rule of the axis.
 ///
 /// The candidate has the confidence [`Confidence::Computed`]. Its inputs are the summed facts, sorted
 /// by member.
@@ -352,7 +357,7 @@ fn collect_sets<'a>(
 
 /// Returns the facts of each concept in a set of `sets` that the rule can give, sorted by member. Leaves
 /// out a concept if the set of a member lacks it, and [`reports_line`] or [`holds_relative`] is true for
-/// this member.
+/// this member. Also leaves out a concept if the set of a member holds another alias of it.
 fn sums_of_sets<'a>(
     members: &BTreeMap<&str, Lines<'a>>,
     sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
@@ -367,6 +372,13 @@ fn sums_of_sets<'a>(
             for (member, set) in sets {
                 let lines = members.get(member)?;
                 if set.contains(concept) {
+                    // The lines of a set do not overlap, so another alias in it holds another amount.
+                    if mapped
+                        .aliases_of(concept)
+                        .any(|alias| alias != concept && set.contains(alias))
+                    {
+                        return None;
+                    }
                     facts.push(lines.get(concept)?.fact);
                 } else if mapped.aliases_of(concept).any(|alias| {
                     reports_line(lines, alias) || holds_relative(lines, set, alias, mapped.plugin)
@@ -718,7 +730,10 @@ mod tests {
             fact.context.entity = EntityId::new("http://www.sec.gov/CIK", cik)
                 .expect("Given a hardcoded scheme and ID, the creation should always succeed");
             if fact.concept.family().as_str() == "brka" {
-                fact.concept = extension_concept(&fact.source.filing, fact.concept.local_name());
+                let family = NamespaceFamily::new("sec:0001193125-26-083899")
+                    .expect("Given a hardcoded filing ID, the creation should always succeed");
+                fact.concept = ConceptName::new(family, fact.concept.local_name())
+                    .expect("Given a hardcoded local name, the creation should always succeed");
             }
         }
         facts
@@ -769,6 +784,21 @@ mod tests {
         let facts = filed_by("0001067983", &rows);
 
         let expected_result: Vec<String> = Vec::new();
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_one_member_uses_the_extension_and_the_standard_concept()
+     {
+        let mut rows = BERKSHIRE.to_vec();
+        rows[4].2 = 20_261;
+        rows.push((INSURANCE, "NetInvestmentIncome", 3_000));
+        let facts = filed_by("0001067983", &rows);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
 
         let result = added_candidates(&facts);
 

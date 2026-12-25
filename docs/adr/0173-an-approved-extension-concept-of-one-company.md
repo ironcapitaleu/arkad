@@ -21,7 +21,8 @@ companies can give one name to different amounts, and a company can change what 
 - Berkshire Hathaway keeps the name. Its 10-K filings for 2017 and 2025 and its 10-Q filings for the second and third
   quarter of 2026 use it.
 - The line is the investment income of an insurer. The company calls it "Interest, dividend and other investment
-  income". It holds no gains and no losses on investments.
+  income". It holds no gains and no losses on investments. The name does not say whether the amount is before or
+  after the investment expenses.
 
 ## Decision
 
@@ -50,6 +51,8 @@ In the Notes archives `2026_02`, `2026_03`, and `2026_10`, no other filer uses t
 
 - If the company renames the concept, the amount goes back to "Other revenue". No wrong value appears, and no check
   reports the change.
+- If the company keeps the name and changes what the line holds, the value is wrong, and no check reports it. The
+  exact sum proves that the lines fill the revenue, not what each line means.
 - The segments get no value from an entry.
 - The transform version rises to 35, so the next run reads every company again. The filings of the past need a replay.
 - For a request to add another company, an agent reports the case to the owner and adds no entry.
