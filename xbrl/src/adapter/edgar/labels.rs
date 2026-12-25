@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use roxmltree::{Document, Node};
 
-use crate::adapter::edgar::instance::{LINK_NAMESPACE, XLINK_NAMESPACE};
+use crate::adapter::edgar::instance::LINK_NAMESPACE;
+use crate::adapter::edgar::linkbase::{name, split_href, split_id, xlink};
 use crate::core::filing::FilingId;
 use crate::core::member_label::{LabelRole, MemberLabel};
 use crate::error::parsing::ParseErrorKind;
@@ -32,25 +33,14 @@ const ROLES: [(&str, LabelRole); 2] = [
     ),
 ];
 
-/// The element and attribute names this module reads.
-mod name {
-    pub const LABEL_LINK: &str = "labelLink";
-    pub const LOC: &str = "loc";
-    pub const LABEL: &str = "label";
-    pub const LABEL_ARC: &str = "labelArc";
-    pub const HREF: &str = "href";
-    pub const ROLE: &str = "role";
-    pub const FROM: &str = "from";
-    pub const TO: &str = "to";
-    pub const LANG: &str = "lang";
-}
+/// The name of a label link.
+const LABEL_LINK: &str = "labelLink";
 
-/// The character before the element ID in the `href` of a locator, as in `#aapl_EuropeMember`.
-const FRAGMENT_SEPARATOR: char = '#';
+/// The name of an arc from a locator to a label.
+const LABEL_ARC: &str = "labelArc";
 
-/// The character between the prefix and the local name in an element ID, as in
-/// `us-gaap_OperatingSegmentsMember`.
-const ID_SEPARATOR: char = '_';
+/// The name of the `xml:lang` attribute.
+const LANG: &str = "lang";
 
 /// Returns the labels of the members of the label file `text` of the filing `filing`, sorted by
 /// member, then by role.
@@ -72,7 +62,7 @@ pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<MemberLabel>, ParseErr
     let mut labels = BTreeMap::new();
     let links = document
         .descendants()
-        .filter(|node| node.has_tag_name((LINK_NAMESPACE, name::LABEL_LINK)));
+        .filter(|node| node.has_tag_name((LINK_NAMESPACE, LABEL_LINK)));
     for link in links {
         for label in link_labels(link) {
             labels
@@ -103,7 +93,7 @@ fn link_labels(link: Node<'_, '_>) -> Vec<MemberLabel> {
     }
     let arcs = link
         .children()
-        .filter(|node| node.has_tag_name((LINK_NAMESPACE, name::LABEL_ARC)));
+        .filter(|node| node.has_tag_name((LINK_NAMESPACE, LABEL_ARC)));
     let mut labels = Vec::new();
     for arc in arcs {
         let (Some(from), Some(to)) = (xlink(arc, name::FROM), xlink(arc, name::TO)) else {
@@ -128,23 +118,16 @@ fn link_labels(link: Node<'_, '_>) -> Vec<MemberLabel> {
 fn resource<'a>(node: Node<'a, '_>) -> Option<(LabelRole, &'a str)> {
     let role_uri = xlink(node, name::ROLE)?;
     let (_, role) = ROLES.iter().find(|(uri, _)| *uri == role_uri)?;
-    node.attribute((XML_NAMESPACE, name::LANG))
+    node.attribute((XML_NAMESPACE, LANG))
         .is_some_and(|lang| lang.eq_ignore_ascii_case(LABEL_LANGUAGE))
         .then(|| (*role, node.text().unwrap_or_default()))
-}
-
-/// Returns the `XLink` attribute `name` of the node.
-fn xlink<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
-    node.attribute((XLINK_NAMESPACE, name))
 }
 
 /// Returns the local name of the element that a locator `href` points to: the ID after `#`,
 /// without the prefix before the first `_`.
 fn local_name(href: &str) -> &str {
-    let id = href
-        .split_once(FRAGMENT_SEPARATOR)
-        .map_or(href, |(_, id)| id);
-    id.split_once(ID_SEPARATOR).map_or(id, |(_, name)| name)
+    let id = split_href(href).map_or(href, |(_, id)| id);
+    split_id(id).map_or(id, |(_, name)| name)
 }
 
 #[cfg(test)]

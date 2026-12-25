@@ -154,8 +154,10 @@ Rules of the layout:
   parser dropped, and `Finding::UndeclaredFamily` names a family that no plug-in declares. Only a
   `sub` row that breaks a rule fails the filing. `Finding::InvalidLabelFile` names a label file
   that is not UTF-8 or not XML. The caller of the label parser gives it.
+- `calculations::parse` reads the arcs of the calculation file `cal.xml` of a filing. It fails if one link or arc
+  breaks a rule, because a sum that misses a line can look complete. No code calls it.
 
-**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
+**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the XML text of one calculation file `cal.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
 
 ### Types That Change
 
