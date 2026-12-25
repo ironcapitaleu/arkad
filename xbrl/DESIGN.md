@@ -2405,8 +2405,11 @@ with an element below it in the calculation tree. For these filings,
   not the whole.
 - **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to an equal or higher line total of an
   older filing (see "Weaker Value of a Newer Filing").
-- **Known limit: an element of the filer.** If a filer reports another purchase with its own element, such
-  as ships, the plug-in cannot see it, and the sum is too low.
+- **An element of the filer.** The sum gives no value next to a payment that the filer reports with its
+  own element, if its name starts with `Payment` and contains one of the words of `own_payment_words`, such
+  as `Software`. The value must be other than zero.
+- **Known limit: another name.** If the own element has another name, such as
+  `SatelliteProcurementWorkInProcess`, the sum is too low.
 
 #### Lines of the Bank
 

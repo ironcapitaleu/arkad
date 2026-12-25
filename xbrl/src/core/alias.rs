@@ -90,7 +90,8 @@ pub struct FilingCandidates {
 /// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
 /// If the filing reports a concept of [`LineTotal::only_without`] without dimensions in any period, the
-/// sum gives no candidate. It also gives none if a member reports more than the sum in the same period.
+/// sum gives no candidate. It also gives none if a member reports more than the sum in the same period,
+/// or if the filer has an own element that [`LineTotal::own_payment_words`] describes.
 ///
 /// [`ConceptAliases::parts_total`] is a second sum of the same form. It runs last, if no other rule of
 /// the list gives a candidate.
@@ -171,6 +172,7 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                             })
                         })
                     },
+                    own_payment: &|words| own_payment(&reported, words, period, registry),
                     exceeds_on_member: &|other, sum| {
                         reported.get(other).is_some_and(|periods| {
                             periods.iter().any(|(other, value)| {
@@ -334,6 +336,23 @@ fn is_present(value: Option<&BigDecimal>) -> bool {
     value.is_none_or(|value| !value.is_zero())
 }
 
+/// Returns `true` if a concept that no plug-in owns starts with `Payment`, contains one of `words`, and
+/// has a value other than zero within `period`.
+fn own_payment(
+    reported: &ReportedPeriods<'_>,
+    words: &[&str],
+    period: &PeriodKey,
+    registry: &Registry<'_>,
+) -> bool {
+    reported.keys().any(|concept| {
+        let name = concept.local_name();
+        name.starts_with("Payment")
+            && words.iter().any(|word| name.contains(word))
+            && registry.resolver(concept.family()).is_none()
+            && reported_within(reported, concept, period, true)
+    })
+}
+
 /// Returns `true` if the filing reports `concept` in a period that falls within `period`. If
 /// `present_only` is `true`, a value of zero does not count.
 fn reported_within(
@@ -478,6 +497,9 @@ struct PartBlockers<'a> {
     reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
     /// Accepts a concept that the filing reports without dimensions in any period, with any value.
     reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
+    /// Returns `true` if a payment under an element of the filer has one of the words in its name and a
+    /// value other than zero within the period.
+    own_payment: &'a dyn Fn(&[&'static str]) -> bool,
     /// Accepts a concept that has a value on a member within the period above the given sum.
     exceeds_on_member: &'a dyn Fn(&ConceptName, &BigDecimal) -> bool,
 }
@@ -611,6 +633,7 @@ fn add_lines(
             .only_without
             .iter()
             .any(|concept| (blockers.reported_for_company)(concept))
+        || (blockers.own_payment)(&total.own_payment_words)
     {
         return None;
     }
@@ -1145,6 +1168,7 @@ mod tests {
                 replaced_parts: vec![],
                 blocking_lines,
                 only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
             parts_total: None,
@@ -2579,6 +2603,7 @@ mod tests {
             replaced_parts: vec![],
             blocking_lines: vec![],
             only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         }
     }

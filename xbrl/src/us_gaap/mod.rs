@@ -590,6 +590,7 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
             tree,
         ),
         only_without: concepts(definition.only_without()),
+        own_payment_words: definition.own_payment_words().to_vec(),
         order: definition.order(),
     }
 }
@@ -2049,6 +2050,7 @@ mod tests {
                 replaced_parts: vec![],
                 blocking_lines: vec![],
                 only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             },
         )];
@@ -2081,6 +2083,7 @@ mod tests {
             replaced_parts: vec![],
             blocking_lines: vec![],
             only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         };
 
@@ -2195,6 +2198,7 @@ mod tests {
             )],
             blocking_lines: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
             only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::BeforeAliases,
         };
 
@@ -2778,6 +2782,7 @@ mod tests {
                 replaced_parts: vec![],
                 blocking_lines: vec![],
                 only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
             parts_total: None,
@@ -2808,6 +2813,7 @@ mod tests {
             replaced_parts: vec![],
             blocking_lines: vec![],
             only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         });
 
@@ -8180,6 +8186,52 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns a part of 100 and `value` under the element `name` of the filer.
+    fn part_and_own_element(name: &str, value: &str) -> Vec<AsIsFact> {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquireOtherPropertyPlantAndEquipment", "100"),
+            (name, value),
+        ]);
+        let family = NamespaceFamily::new("sec:0000320193-24-000123")
+            .expect("Given a hardcoded filing ID, the creation should always succeed");
+        facts[1].concept = ConceptName::new(family, name)
+            .expect("Given a local name without a colon, the creation should always succeed");
+        facts
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_the_filer_has_an_own_element_for_another_purchase() {
+        let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_of_a_purchase_is_zero() {
+        let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "0");
+
+        let expected_result = 1;
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_is_not_a_payment() {
+        let facts = part_and_own_element("PropertyAndEquipmentPurchasedInAccountsPayable", "12");
+
+        let expected_result = 1;
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).len();
+
+        assert_eq!(result, expected_result);
+    }
+
     /// The filer uses its own element in the cash flow statement, and a note gives one part.
     #[test]
     fn should_give_no_company_value_when_a_segment_reports_more_than_the_parts_total() {
@@ -9495,6 +9547,7 @@ mod tests {
                 concept("us-gaap", "DueFromBanks"),
             ],
             only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         };
 

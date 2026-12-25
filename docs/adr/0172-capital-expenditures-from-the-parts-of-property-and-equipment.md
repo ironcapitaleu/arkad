@@ -35,7 +35,9 @@ in [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md).
    process. The other lines are those of ADR 0166.
 2. **Another purchase next to a part blocks the sum.** These are aircraft, oil and gas properties, mines,
    timberlands, water systems, land, buildings, real estate, a delayed exchange, and the net of the payments and the
-   proceeds. The parts are then not the whole.
+   proceeds. The parts are then not the whole. An element of the filer also blocks, if its name starts with
+   `Payment` and names property, equipment, fixed assets, capital expenditures, a leasehold, software, or
+   tools.
 3. **The rule has a kind of its own, `parts-total`.** It is weaker than every other kind. A newer parts total
    gives way to an equal or higher line total, narrow part, or filed total of an older filing.
 4. **A derived quarter needs two parts totals, or none.** The difference of property and equipment and a sum
@@ -45,7 +47,8 @@ in [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md).
 
 Measured on 2026-12-25 on the company facts of the 6,139 active companies, with the site data of
 2026-12-24. The model of the present rule gives the same trailing capital expenditures as the site for 6,053 of them.
-Each row changes the chosen rules only in the point that it names.
+Each row changes the chosen rules only in the point that it names. The model does not see an element of the
+filer. The block by such an element takes 6 companies from the first row, 3 of them among the 1,000 largest.
 
 | Option | Companies that get a free cash flow | Of the 1,000 largest | Present quarters that lose their value | Present quarters that get lower |
 | ------ | --- | --- | --- | --- |
@@ -80,6 +83,23 @@ Each row changes the chosen rules only in the point that it names.
   no trailing value.
 - **Property and equipment in any period stops the sum.** A 10-Q can report property and equipment only for
   the year to date, and a part in a note for the quarter. The part then replaces a correct derived quarter.
+- **The elements of the filers decide the limits of the parts.** The latest annual filings of the 101
+  companies show another purchase of property or equipment, with a value other than zero, for these:
+
+  | Part | Companies | With such an own element | Not blocked by the words |
+  | ---- | --------- | ------------------------ | ------------------------ |
+  | Other property and equipment | 30 | 5 | 2: BlackSky (0001753539-26-000032), Globalstar (0001366868-26-000012) |
+  | Machinery and equipment | 20 | 3 | 0 |
+  | Construction in process | 3 | 1 | 1: Globalstar |
+  | Capital improvements | 52 | 1 | 1: Cantor Fitzgerald Income Trust (0001193125-26-120239) |
+
+  The limit was one in ten, set before the check. The first two parts are above it. To remove them also
+  removes Eli Lilly and Electronic Arts, which have no such element. The block stops only the companies that
+  have one. After it, the parts with 20 or more companies are below the limit. Construction in process has
+  too few companies to decide. Juniata Valley Financial (0001104659-26-034395) also has an own total of
+  0.05 million USD, whose content is not clear. It is not in the table.
+- **Words, not a list of elements.** Each filer names its own element, so a list holds only the filers of
+  today. More words, such as real estate, also match notes and investments.
 - **No block by real estate** gives more values, but a company that buys whole buildings then gets only its
   small equipment. Real estate needs a decision of its own.
 - **Land and aircraft** mix with lines of airlines. They need a decision of their own.
@@ -98,20 +118,17 @@ Each row changes the chosen rules only in the point that it names.
   looks for an older pair of one kind, but only for a fourth quarter. A second or third quarter stays
   without a value.
 - A segment that reports property and equipment or the total stops the sum only if its value is higher. The
-  company facts hold no value with dimensions, so the model does not test this. 101 is an upper limit.
+  company facts hold no value with dimensions, so the model does not test this. So 95 is an upper limit.
 - Corning, Eli Lilly, and Electronic Arts are among the companies that can get a free cash flow.
-- If a filer reports another purchase with its own element, the sum is too low, and the free cash flow is
-  too high. Norwegian Cruise Line reports its ships with its own element. It is not one of
-  the 101 companies. The 46 low filers of the measurement show the size
-  of this risk.
+- 95 companies can get a free cash flow, 16 of them among the 1,000 largest. Mattel (0001628280-26-010716),
+  Uniti (0001628280-26-013196), and EquipmentShare (0001628280-26-019656) stay without one.
+- If the own element of a filer has another name, the sum is too low, and the free cash flow is too high.
+  The 46 low filers of the measurement show the size of this risk.
 - The confidence is `Computed`, and the rule ID names the kind, so a reader can tell such a value.
 - The stored values change only through a full replay.
 
 ## Open Questions
 
-- The company facts hold no element of the filer. The calculation linkbase of each filing shows whether
-  another purchase stands next to a part. If more than one in ten of the companies of a part
-  have one, remove the part.
 - `PaymentsToAcquireOtherProductiveAssets` alone, oil and gas, aircraft, and real estate still give no
   value. [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed 2026-12-25) counts them.
 
@@ -119,5 +136,7 @@ Each row changes the chosen rules only in the point that it names.
 
 - `https://data.sec.gov/api/xbrl/companyfacts/CIK<cik>.json` of the 6,139 active companies, read on
   2026-12-25. The scripts were not committed.
+- The calculation linkbase and the facts of the latest annual filing of each of the 101 companies, read
+  from `https://www.sec.gov/Archives/edgar/data/` on 2026-12-25.
 - The calculation tree of US GAAP 2026 in `xbrl` at `9be6341`.
 - The screener and company files of the site with `as_of` 2026-12-24, read on 2026-12-25.
