@@ -65,6 +65,13 @@ the parts of a line that the filing does not report, so it knows less than a lin
 Consequence: [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md) holds the
 measurement.
 
+## Amendment 2: Two More Kinds, and One Pair of Kinds That Fits
+
+Date: 2026-12-25. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-25. The kinds `filed-sum` and `none-reported` ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md))
+give way like a parts total. Decision 7 needs two values of one kind. Nine months with the kind `none-reported` are the
+exception and fit a year of every kind.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,

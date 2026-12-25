@@ -124,14 +124,17 @@ pub struct Series {
 ///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
 /// weaker if it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
-/// [`RuleId::LINE_TOTAL_KIND`], or [`RuleId::PARTS_TOTAL_KIND`]. If the newest candidate is weaker,
+/// [`RuleId::LINE_TOTAL_KIND`], [`RuleId::PARTS_TOTAL_KIND`], [`RuleId::FILED_SUM_KIND`], or
+/// [`RuleId::NONE_REPORTED_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
 ///
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
-/// - A sum with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] gives way to an equal or higher value of
-///   any other kind, also to a narrow part or line total. It is the weakest value, because it knows only some of the parts.
+/// - A value with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`], [`RuleId::FILED_SUM_KIND`], or
+///   [`RuleId::NONE_REPORTED_KIND`] gives way to an equal or higher value of any other kind, also to a
+///   narrow part or line total. These three are the weakest values, because no concept of the taxonomy names the
+///   whole amount. Among them, a parts total is the strongest and a zero without the line is the weakest.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover the line total of two concepts:
@@ -216,10 +219,19 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
 /// Drops the candidates that are newer than a stronger value, if the newest one gives way to it, as
 /// [`newest_filing`] defines it. `group` holds one series, from the oldest filing to the newest.
 ///
-/// A sum of parts first meets the newest value that is no such sum. The value that then stands can
-/// give way to a filed total.
+/// A value meets the newest value of a stronger kind, one kind after the other: a zero of a statement without the
+/// line, then a filed sum, then a parts total. The value that then stands can give way to a filed total.
 pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
-    drop_newer_than(group, is_parts_total);
+    drop_newer_than(group, |candidate| {
+        ValueKind::of(&candidate.rule) == ValueKind::NoneReported
+    });
+    drop_newer_than(group, |candidate| {
+        matches!(
+            ValueKind::of(&candidate.rule),
+            ValueKind::NoneReported | ValueKind::FiledSum
+        )
+    });
+    drop_newer_than(group, is_weakest);
     drop_newer_than(group, is_weaker);
 }
 
@@ -237,9 +249,13 @@ fn drop_newer_than(group: &mut Vec<&Candidate>, is_weak: fn(&Candidate) -> bool)
     }
 }
 
-/// Returns `true` if the rule of `candidate` adds the parts of a line that the filing does not report.
-fn is_parts_total(candidate: &Candidate) -> bool {
-    candidate.rule.kind() == RuleId::PARTS_TOTAL_KIND
+/// Returns `true` if no concept of the taxonomy names the whole amount of `candidate`: it is a parts total, a
+/// filed sum, or a zero of a statement without such a line.
+fn is_weakest(candidate: &Candidate) -> bool {
+    matches!(
+        ValueKind::of(&candidate.rule),
+        ValueKind::PartsTotal | ValueKind::FiledSum | ValueKind::NoneReported
+    )
 }
 
 /// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
@@ -258,7 +274,8 @@ fn has_weaker_rule(rule: &RuleId) -> bool {
     ValueKind::of(rule) != ValueKind::FiledTotal
 }
 
-/// What a value covers, by its rule. The difference of two values of two kinds is no quarter.
+/// What a value covers, by its rule. [`ValueKind::can_subtract`] says which difference of two
+/// values is a quarter.
 ///
 /// `gold/sql/statement_lines.sql` compares the same kinds. If you change a kind here, change it there too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -269,6 +286,10 @@ pub(super) enum ValueKind {
     PartOrLines,
     /// A sum of the parts of a line that the filing does not report.
     PartsTotal,
+    /// A sum of the lines that the calculation linkbase of the filer names.
+    FiledSum,
+    /// Zero, because the complete statement has no such line.
+    NoneReported,
 }
 
 impl ValueKind {
@@ -277,14 +298,23 @@ impl ValueKind {
         match rule.kind() {
             RuleId::NARROW_PART_KIND | RuleId::LINE_TOTAL_KIND => Self::PartOrLines,
             RuleId::PARTS_TOTAL_KIND => Self::PartsTotal,
+            RuleId::FILED_SUM_KIND => Self::FiledSum,
+            RuleId::NONE_REPORTED_KIND => Self::NoneReported,
             _ => Self::FiledTotal,
         }
+    }
+
+    /// Returns `true` if a value of this kind less a value of the kind `earlier` is a quarter. An earlier
+    /// value of [`ValueKind::NoneReported`] fits every kind, because it subtracts nothing. The other way
+    /// around, a year without such a line contradicts earlier months that have one.
+    pub(super) fn can_subtract(self, earlier: Self) -> bool {
+        self == earlier || earlier == Self::NoneReported
     }
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
-/// never gives way, and nothing gives way to one. A parts total also gives way to a value that agrees with
-/// it, because more periods have a value of the stronger kind, and a derived quarter needs two values of
+/// never gives way, and nothing gives way to one. A value of the weakest kinds also gives way to a value that
+/// agrees with it, because more periods have a value of the stronger kind, and a derived quarter needs two values of
 /// one kind.
 fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
     match (&weaker.value, &total.value) {
@@ -300,7 +330,7 @@ fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
         ) => {
             weaker.scope.is_some()
                 || value.abs() < total.abs()
-                || (is_parts_total(weaker)
+                || (is_weakest(weaker)
                     && numbers_agree(&value.abs(), *decimals, &total.abs(), *total_decimals))
         }
         _ => false,
@@ -834,6 +864,88 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_filed_sum() {
+        let candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/filed-sum/capital-expenditures@1",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_sum_when_a_newer_filing_reports_none_of_the_line() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "0",
+            "us-gaap/none-reported/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/filed-sum/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_parts_total_when_a_newer_filing_gives_a_lower_filed_sum() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/filed-sum/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/parts-total/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_reports_none_of_the_line() {
+        let candidates = total_and_newer(
+            "621000000",
+            "0",
+            "us-gaap/none-reported/capital-expenditures@1",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
             .collect();
 
         assert_eq!(result, expected_result);

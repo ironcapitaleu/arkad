@@ -58,6 +58,14 @@ impl RuleId {
     /// `us-gaap/parts-total/capital-expenditures@1`.
     pub const PARTS_TOTAL_KIND: &'static str = "parts-total";
 
+    /// The kind of a rule that adds the lines of the calculation linkbase of the filer, as in
+    /// `us-gaap/filed-sum/capital-expenditures@1`.
+    pub const FILED_SUM_KIND: &'static str = "filed-sum";
+
+    /// The kind of a rule that gives zero, because a complete statement has no such line, as in
+    /// `us-gaap/none-reported/capital-expenditures@1`.
+    pub const NONE_REPORTED_KIND: &'static str = "none-reported";
+
     /// Returns the kind of the rule, for example `alias` for `us-gaap/alias/revenue@1`.
     #[must_use]
     pub fn kind(&self) -> &str {
