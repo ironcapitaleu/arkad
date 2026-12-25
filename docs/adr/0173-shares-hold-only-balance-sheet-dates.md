@@ -33,7 +33,7 @@ that takes its dates as balance sheet dates.
 
 Measured on 2026-12-25 on the gold build `dc8c6b34`, for the 11,234 companies in `shares`. A jump is a change by
 more than 10 times between two dates up to 400 days apart. The first four rows take the present counts and leave out
-100 counts of 0. The last row is a complete run, which also checks the incomplete totals again. Compare it only with
+100 counts that round to 0. The last row is a complete run, which also checks the incomplete totals again. Compare it only with
 the complete run without the rule: 245,330 dates and 1,724 jumps.
 
 | Option | Dates left | Jumps |
@@ -61,10 +61,9 @@ A fifth option, D, is A with the dates up to 7 days from a balance sheet date. I
   at the date of a stock offering or a merger.
 - About 10 older quarter ends of companies with a year of 52 or 53 weeks drop out, because their day changes each year.
 - The query reads 1.15 GB instead of 0.30 GB.
-
 - A period of report from the financial statement data sets is the nearest month end. 79 dates rest on it alone. For
-  2 of them, another date with a count lies within 7 days. The other 77 have no other source, so the rule takes the
-  month end.
+  2 of them, another date with a count lies within 7 days, so they can be counts from a note. The other 77 have no
+  count that close. The rule keeps all 79, because it loses these 77 without this source.
 
 ## Open Questions
 
