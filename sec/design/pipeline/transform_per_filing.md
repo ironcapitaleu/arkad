@@ -459,8 +459,8 @@ pub struct FilingRows {
   `ShareRepurchases` ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md), Amendment 1).
   A unit of `transform_version` 37 or later holds these values. A unit of an older version has no value
   there, until a full replay writes the unit again.
-- A filing without another value of the capital expenditures gets the sum of the purchase lines of its own calculation
-  linkbase, or 0 if its complete statement has none
+- If no other rule gives the capital expenditures, the filing gets the sum of the purchase lines of its own
+  calculation linkbase. If its complete statement has none, the value is 0
   ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Only a Notes filing gives these
   sums to the parser. A unit of `transform_version` 38 or later holds these values. A unit of an older version has no
   value there, until a full replay writes the unit again.

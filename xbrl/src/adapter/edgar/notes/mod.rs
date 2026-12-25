@@ -54,8 +54,9 @@ pub struct NotesFiling {
     pub tag: Vec<TagRow>,
     /// The `tag` rows of the members that the `dim` rows name, at most one per member.
     pub members: Vec<MemberTagRow>,
-    /// The `cal` rows of each group with a US GAAP total of the investing cash flow as a parent, in
-    /// the order of `grp` and `arc`. Empty if no group has such a parent, as in an IFRS filing.
+    /// The `cal` rows of each group with a US GAAP total of the investing cash flow as a parent or of the
+    /// operating cash flow as a child, in the order of `grp` and `arc`. Empty if the filing has no such
+    /// group, as in an IFRS filing.
     pub cal: Vec<CalRow>,
 }
 
@@ -88,7 +89,8 @@ pub struct NotesFacts {
 ///   the accession number marks an extension: its family and version are the filing ID. Any other
 ///   `version` keeps its fact with the full `version` as family and version, and gives one
 ///   [`Finding::UndeclaredFamily`].
-/// - A row that breaks a rule of a core type gives a [`Finding::UnmappedRow`] and no fact.
+/// - A `num` or `txt` row that breaks a rule of a core type gives a [`Finding::UnmappedRow`] and no fact.
+/// - If a `cal` row breaks a rule of a core type, the filing has no filed sums. This gives no finding.
 /// - Rows equal in value, `decimals`, and every key field are one fact. `copy_rank` numbers the
 ///   other rows of one key in `iprx` order, then in the order of the rows.
 ///

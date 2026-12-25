@@ -8,8 +8,8 @@
     "unit": "USD",
     "value": 0,
     "rule": "us-gaap/none-reported/capital-expenditures@1",
-    "filing_id": "sec:0000000001-14-000003",
-    "computed_at": "2026-12-03T07:00:00Z"
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
   },
   {
     "cik": "0000000001",
@@ -21,6 +21,15 @@
     "value": 167,
     "rule": "us-gaap/filed-sum/capital-expenditures@1",
     "filing_id": "sec:0000000001-14-000004",
-    "computed_at": "2026-12-03T07:00:00Z"
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-14-000004",
+        "element": "PaymentsToAcquireRealEstate",
+        "period_end": "2014-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   }
 ]
