@@ -1,7 +1,8 @@
 //! # Provenance Rules
 //!
 //! Compares the rules that `gold/sql/files.sql` explains with the rules of the crate `xbrl`. A rule
-//! without a text leaves its values without provenance. The test needs no service.
+//! without a text leaves its values without provenance. It also compares the lines with facts with the
+//! concepts whose inputs `gold/sql/mirror_standardized_facts.sql` keeps. The tests need no service.
 
 use std::collections::BTreeSet;
 
