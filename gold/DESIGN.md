@@ -144,8 +144,9 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. The three kinds are a sum of the
-kind `parts-total`, a value of the kind `narrow-part` or `total`, and every other value. The
+two kinds, the TTM is `null`, because its quarters can be of two kinds. The five kinds are `none-reported`, a sum of
+the kind `filed-sum`, a sum of the kind `parts-total`, a value of the kind `narrow-part` or `total`, and every other
+value. Nine months of the kind `none-reported` fit a year of every kind. The
 TTM does not compare the kinds of the other quarters. A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
@@ -397,9 +398,10 @@ quarter of silver:
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
 2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
    period end of the company.
-3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, or a
-   `parts-total`. The difference of a filed total and a part is no quarter
-   ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)).
+3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
+   `parts-total`, a `filed-sum`, or `none-reported`. The difference of a filed total and a part is no quarter
+   ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
+   `none-reported` is 0 and fits every kind.
 4. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 

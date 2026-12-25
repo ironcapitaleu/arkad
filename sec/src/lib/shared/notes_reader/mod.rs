@@ -50,6 +50,10 @@ use columns::{
 /// discontinued operations. An element of the filer with this start counts too.
 const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
 
+/// The start of the name of each US GAAP total of the operating cash flow. A sum with such a line is the
+/// change in cash, so it shows the whole cash flow statement.
+const OPERATING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInOperatingActivities";
+
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the investing sums of its selected filings.
 ///
@@ -67,7 +71,7 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an
     /// investing total.
-    investing_sums: HashMap<String, Vec<CalRow>>,
+    cash_flow_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
@@ -108,7 +112,7 @@ impl NotesMaps {
                 .entry((tag.tag.clone(), tag.version.clone()))
                 .or_insert(tag);
         }
-        maps.investing_sums = investing_sums(archive, &maps.selected)?;
+        maps.cash_flow_sums = cash_flow_sums(archive, &maps.selected)?;
         Ok(maps)
     }
 
@@ -173,7 +177,7 @@ impl NotesMaps {
             tag,
             members,
             cal: self
-                .investing_sums
+                .cash_flow_sums
                 .get(&sub.adsh)
                 .cloned()
                 .unwrap_or_default(),
@@ -249,13 +253,15 @@ impl NotesMaps {
 ///
 /// Returns [`NotesReaderError::MissingColumn`] if the header lacks a column of [`CalRow`], and
 /// [`NotesReaderError::FailedTableRead`] if the table fails its table format checks.
-fn investing_sums(
+fn cash_flow_sums(
     archive: &NotesArchive,
     selected: &BTreeMap<String, SubRow>,
 ) -> Result<HashMap<String, Vec<CalRow>>, NotesReaderError> {
     let mut groups: HashMap<String, HashSet<String>> = HashMap::new();
-    for_each_cal_row(archive, |[adsh, grp, _, _, ptag, ..]| {
-        if ptag.starts_with(INVESTING_TOTAL_PREFIX) && selected.contains_key(adsh) {
+    for_each_cal_row(archive, |[adsh, grp, _, _, ptag, _, ctag, _]| {
+        let is_cash_flow =
+            ptag.starts_with(INVESTING_TOTAL_PREFIX) || ctag.starts_with(OPERATING_TOTAL_PREFIX);
+        if is_cash_flow && selected.contains_key(adsh) {
             groups
                 .entry(adsh.to_owned())
                 .or_default()
@@ -616,6 +622,23 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_group_when_the_operating_total_is_one_of_its_lines() {
+        let maps = maps_with_cal(&[(
+            SELECTED_ADSH,
+            "2",
+            "1",
+            "CashPeriodIncrease",
+            OPERATING_TOTAL_PREFIX,
+        )]);
+
+        let expected_result = vec![OPERATING_TOTAL_PREFIX];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_put_a_row_last_when_its_arc_is_no_number() {
         let maps = maps_with_cal(&[
             (SELECTED_ADSH, "2", "x", INVESTING_TOTAL_PREFIX, "NoNumber"),
@@ -681,7 +704,7 @@ mod tests {
 
         let expected_result = HashMap::new();
 
-        let result = maps.investing_sums;
+        let result = maps.cash_flow_sums;
 
         assert_eq!(result, expected_result);
     }

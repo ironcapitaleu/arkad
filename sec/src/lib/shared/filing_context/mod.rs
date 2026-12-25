@@ -51,6 +51,10 @@ impl RegistryHandle {
             .expect("Given the us-gaap plug-in alone, the families of the registry are distinct")
             .with_share_class_axes(plugin)
             .expect("Given the axes of the one plug-in of the registry, the attach always succeeds")
+            .with_filed_sum_rules(plugin)
+            .expect(
+                "Given the rules of the one plug-in of the registry, the attach always succeeds",
+            )
             .with_template_rules(plugin)
             .expect(
                 "Given the rules of the one plug-in of the registry, the attach always succeeds",

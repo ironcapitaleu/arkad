@@ -34,11 +34,14 @@ WITH
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
-        -- that a filing reports. The difference of two values of two kinds is no quarter.
+        -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
+        -- no reported line fits every kind as the earlier value.
         CASE SPLIT(facts.rule, '/')[SAFE_OFFSET(1)]
           WHEN 'narrow-part' THEN 'part_or_lines'
           WHEN 'total' THEN 'part_or_lines'
           WHEN 'parts-total' THEN 'parts_total'
+          WHEN 'filed-sum' THEN 'filed_sum'
+          WHEN 'none-reported' THEN 'none_reported'
           ELSE 'filed_total'
         END AS value_kind,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
@@ -99,7 +102,7 @@ WITH
   year_to_date_lines AS (
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
     -- minus the year-to-date value of the same start that ends at the previous quarter end. The
-    -- shortest year-to-date value wins. Both values are of one kind. The quarter takes the filing
+    -- shortest year-to-date value wins. Both values are of one kind, or the earlier one is `none_reported`. The quarter takes the filing
     -- of the value that ends at the quarter end.
     SELECT
       quarter_ends.cik,
@@ -126,7 +129,7 @@ WITH
       AND earlier.period_start = later.period_start
       AND earlier.period_end = quarter_ends.previous_end
       AND earlier.quarters = later.quarters - 1
-      AND earlier.value_kind = later.value_kind
+      AND earlier.value_kind IN (later.value_kind, 'none_reported')
     LEFT JOIN filed_lines
       ON filed_lines.cik = quarter_ends.cik
       AND filed_lines.block = 'quarterly'
@@ -148,7 +151,7 @@ WITH
       fourth.period_end,
       fourth.concept,
       IF(
-        year.value_kind = nine_months.value_kind,
+        nine_months.value_kind IN (year.value_kind, 'none_reported'),
         year.value - nine_months.value,
         NULL
       ) AS trailing_value

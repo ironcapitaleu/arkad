@@ -1,0 +1,14 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2014-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 167,
+    "derived": true,
+    "filing_id": "sec:0000000001-14-000004",
+    "filed": "2015-02-20",
+    "trailing_value": 167,
+    "sources": []
+  }
+]

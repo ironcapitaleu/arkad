@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-01-01",
+    "period_end": "2014-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 460,
+    "rule": "us-gaap/filed-sum/capital-expenditures@1",
+    "filing_id": "sec:0000000001-14-000003",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-01-01",
+    "period_end": "2014-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 0,
+    "rule": "us-gaap/none-reported/capital-expenditures@1",
+    "filing_id": "sec:0000000001-14-000004",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

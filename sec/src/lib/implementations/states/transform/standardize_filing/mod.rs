@@ -28,6 +28,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::filed_sum::add_filed_sums;
 use xbrl::core::line_sum::add_line_sums;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
@@ -87,7 +88,8 @@ impl State for StandardizeFiling {
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
         let summed = add_line_sums(resolved, &copies, registry);
-        let totaled = add_share_totals(summed, &copies, registry);
+        let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
+        let totaled = add_share_totals(filed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
         let kept = keep_by_cadence(placed, &self.input.filing);
         self.output = Some(StandardizedFiling {
@@ -184,11 +186,12 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
-    use xbrl::core::elements::{IncomeStatementConcept, ShareCountConcept};
+    use xbrl::core::elements::{CashFlowConcept, IncomeStatementConcept, ShareCountConcept};
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
+    use xbrl::core::taxonomy::reference::CalculationArc;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
     use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, since};
@@ -297,6 +300,7 @@ mod tests {
             filing,
             findings: Vec::new(),
             member_labels: Vec::new(),
+            filed_sums: Vec::new(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),
@@ -314,6 +318,37 @@ mod tests {
         line.context.dimensions = Dimensions::new([("ProductOrService", member)])
             .expect("Given one hardcoded pair, the creation should always succeed");
         line
+    }
+
+    /// Returns the 10-Q for [`QUARTER_END`] with the investing cash flow `-100` and one line of it, `name`, with
+    /// the payment `100`.
+    fn report_with_one_investing_line(name: &str) -> ParsedFiling {
+        let total = since(7, "NetCashProvidedByUsedInInvestingActivities", "-100");
+        let line = since(7, name, "100");
+        let filed_sums = vec![CalculationArc {
+            role: "4".to_owned(),
+            parent: total.concept.clone(),
+            child: line.concept.clone(),
+            weight: BigDecimal::from(-1),
+        }];
+        ParsedFiling {
+            filed_sums,
+            ..quarterly_report("3711", vec![total, line])
+        }
+    }
+
+    /// Returns the rule and the value of each candidate of the capital expenditures of `input`.
+    async fn capital_expenditures_of(input: ParsedFiling) -> Vec<(String, BigDecimal)> {
+        output_of(input)
+            .await
+            .candidates
+            .into_iter()
+            .filter(|candidate| candidate.concept == CashFlowConcept::CapitalExpenditures.element())
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
+                _ => None,
+            })
+            .collect()
     }
 
     /// Returns the name of the template, the rule, and the reason of the output of `input`.
@@ -337,6 +372,34 @@ mod tests {
             .into_parts()
             .1
             .expect("Given a computed state, the output should always be present")
+    }
+
+    #[tokio::test]
+    async fn should_take_the_filed_sum_when_no_other_rule_knows_the_line() {
+        let input = report_with_one_investing_line("PaymentsToAcquireCommercialRealEstate");
+
+        let expected_result = vec![(
+            "us-gaap/filed-sum/capital-expenditures@1".to_owned(),
+            BigDecimal::from(100),
+        )];
+
+        let result = capital_expenditures_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_zero_when_the_proven_investing_cash_flow_has_no_purchase_of_property() {
+        let input = report_with_one_investing_line("PaymentsToAcquireInvestments");
+
+        let expected_result = vec![(
+            "us-gaap/none-reported/capital-expenditures@1".to_owned(),
+            BigDecimal::from(0),
+        )];
+
+        let result = capital_expenditures_of(input).await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]

@@ -13,6 +13,9 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::str::FromStr;
+
+use bigdecimal::BigDecimal;
 
 use self::row::{CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 use crate::adapter::edgar::as_is::{
@@ -25,9 +28,10 @@ use crate::core::fact::{
 };
 use crate::core::filing::Filing;
 use crate::core::finding::Finding;
-use crate::core::invalid_value::InvalidValue;
+use crate::core::invalid_value::{InvalidValue, InvalidValueReason};
 use crate::core::member_label::{LabelRole, MemberLabel, member_name};
 use crate::core::period::Period;
+use crate::core::taxonomy::reference::CalculationArc;
 use crate::core::taxonomy::registry::Registry;
 use crate::core::unit::Unit;
 use crate::error::parsing::ParseErrorKind;
@@ -68,6 +72,10 @@ pub struct NotesFacts {
     /// The label of each member of [`NotesFiling::members`], in the role [`LabelRole::Label`], in
     /// the order of the rows.
     pub member_labels: Vec<MemberLabel>,
+    /// One arc per row of [`NotesFiling::cal`], in the order of the rows. The role is the number of the
+    /// group. Empty if one of the rows breaks a rule of a core type, because a sum without one of its lines can
+    /// hide a payment.
+    pub filed_sums: Vec<CalculationArc>,
     /// The `num` and `txt` rows the parser read.
     pub rows_in: u64,
     /// The rows that repeat a fact of an earlier row, and that give no fact and no finding.
@@ -142,11 +150,18 @@ pub fn parse(rows: &NotesFiling, registry: &Registry<'_>) -> Result<NotesFacts, 
             .map(|(row, reason)| parser.unmapped(row, reason)),
     );
     findings.extend(undeclared_families(&filing.id, registry, &facts));
+    let filed_sums = rows
+        .cal
+        .iter()
+        .map(|row| parser.arc(row))
+        .collect::<Result<_, _>>()
+        .unwrap_or_default();
     Ok(NotesFacts {
         facts,
         filing,
         findings,
         member_labels: member_labels(&rows.members),
+        filed_sums,
         rows_in,
         duplicate_rows,
     })
@@ -246,6 +261,26 @@ impl Parser<'_> {
             Some(split) if !is_extension => Ok(split),
             _ => unsplit_namespace(version, is_extension, &self.filing.id),
         }
+    }
+
+    /// Returns the arc of one `cal` row.
+    fn arc(&self, row: &CalRow) -> Result<CalculationArc, InvalidValue> {
+        let concept = |tag: &str, version: &str| {
+            let (family, _) = self.family(version, version == self.adsh)?;
+            ConceptName::new(family, tag)
+        };
+        Ok(CalculationArc {
+            role: row.grp.clone(),
+            parent: concept(&row.ptag, &row.pversion)?,
+            child: concept(&row.ctag, &row.cversion)?,
+            weight: BigDecimal::from_str(&row.negative).map_err(|_| {
+                InvalidValue::new(
+                    "CalculationArc",
+                    InvalidValueReason::NotANumber,
+                    &row.negative,
+                )
+            })?,
+        })
     }
 
     fn unmapped(&self, row: &dyn FactRow, reason: InvalidValue) -> Finding {
@@ -400,6 +435,18 @@ mod tests {
         }
     }
 
+    fn cal_row(child: (&str, &str), weight: &str) -> CalRow {
+        CalRow {
+            grp: "4".to_owned(),
+            arc: "1".to_owned(),
+            negative: weight.to_owned(),
+            ptag: "NetCashProvidedByUsedInInvestingActivities".to_owned(),
+            pversion: "us-gaap/2026".to_owned(),
+            ctag: child.0.to_owned(),
+            cversion: child.1.to_owned(),
+        }
+    }
+
     fn filing_id() -> FilingId {
         FilingId::new("sec", ADSH)
             .expect("Given a hardcoded source and ID, the creation should always succeed")
@@ -425,6 +472,55 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_notes_facts() {
         implements_auto_traits::<NotesFacts>();
+    }
+
+    #[test]
+    fn should_give_one_arc_with_the_family_of_the_filing_when_the_child_is_an_extension() {
+        let rows = NotesFiling {
+            cal: vec![cal_row(("PurchaseOfShips", ADSH), "-1")],
+            ..notes_filing(vec![])
+        };
+        let plugin = us_gaap();
+        let registry = registry(&plugin);
+
+        let expected_result = vec![CalculationArc {
+            role: "4".to_owned(),
+            parent: ConceptName::new(
+                family("us-gaap"),
+                "NetCashProvidedByUsedInInvestingActivities",
+            )
+            .expect("Given a hardcoded local name, the creation should always succeed"),
+            child: ConceptName::new(family(&filing_id().to_string()), "PurchaseOfShips")
+                .expect("Given a hardcoded local name, the creation should always succeed"),
+            weight: BigDecimal::from(-1),
+        }];
+
+        let result = parse(&rows, &registry)
+            .expect("Given a valid sub row, the parse should always succeed")
+            .filed_sums;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_arc_when_the_weight_of_one_row_is_no_number() {
+        let rows = NotesFiling {
+            cal: vec![
+                cal_row(("PaymentsToAcquireInvestments", "us-gaap/2026"), "-1"),
+                cal_row(("PurchaseOfShips", ADSH), "x"),
+            ],
+            ..notes_filing(vec![])
+        };
+        let plugin = us_gaap();
+        let registry = registry(&plugin);
+
+        let expected_result = Vec::new();
+
+        let result = parse(&rows, &registry)
+            .expect("Given a valid sub row, the parse should always succeed")
+            .filed_sums;
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
