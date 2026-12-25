@@ -121,7 +121,7 @@ pub struct PartAliases {
     /// [`PartAliases::parts_only_without`]. For example, the shares that a company bought from one related
     /// party say nothing about its other buybacks. The fact still stops the part if one of these holds:
     ///
-    /// - Its member is one of [`DetailAxis::whole_members`].
+    /// - It has one of [`DetailAxis::whole_members`] on any axis.
     /// - Its amount is above the value of the part.
     /// - The part also has a fact on such an axis, so its value without dimensions can leave out a member.
     pub detail_axes: Vec<DetailAxis>,
@@ -138,7 +138,8 @@ pub struct PartAliases {
 pub struct DetailAxis {
     /// The axis, as written in the dimensions of a fact.
     pub axis: String,
-    /// The members that are no detail. For example, `NonrelatedParty` holds the ordinary buybacks.
+    /// The members that are no detail, on this axis and on any other. For example, `NonrelatedParty` holds
+    /// the ordinary buybacks.
     pub whole_members: Vec<String>,
 }
 

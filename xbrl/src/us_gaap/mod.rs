@@ -8031,11 +8031,30 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_give_no_share_repurchases_when_a_nonrelated_party_is_on_the_deprecated_axis() {
+        let mut facts = treasury_cost("16382000", ("EquityComponents", "TreasuryStockCommon"));
+        let mut purchase = facts_of(&[("PaymentsForRepurchaseOfCommonStock", "5000000")]);
+        purchase[0].context.dimensions = Dimensions::new([
+            ("RelatedPartyTransaction", "SharePurchase"),
+            ("RelatedAndNonrelatedPartyStatus", "NonrelatedParty"),
+        ])
+        .expect("Given two hardcoded axes and members, the creation should always succeed");
+        facts.extend(purchase);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Fiserv gets no value for 2019 this way from the 10-K `0000798354-22-000004`.
     #[test]
     fn should_give_no_share_repurchases_when_a_related_party_purchase_of_another_year_is_above_the_cost()
      {
-        let mut facts = treasury_cost("393000000", ("EquityComponents", "TreasuryStock"));
+        let cost = treasury_cost("393000000", ("EquityComponents", "TreasuryStock"));
+        let mut facts = over(date(2019, 1, 1), date(2019, 12, 31), cost);
         facts.extend(related_party_purchase("RelatedPartyTransaction"));
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();

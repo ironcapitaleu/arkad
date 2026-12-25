@@ -61,7 +61,8 @@ for its shareholder New Omaha Holdings. Decision 4 then removed the cost of each
    `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. Such a value is a detail of one
    purchase and says nothing about the others. This holds for the cash and for the repurchased shares.
 2. **The value still stops the cost in three cases:**
-   - It is on the member `NonrelatedParty`, also next to another axis. That member holds the ordinary buybacks.
+   - It has the member `NonrelatedParty` on any axis, such as the deprecated
+     `RelatedAndNonrelatedPartyStatus`. That member holds the ordinary buybacks.
    - It is above the cost, in any period. In the same period, the cost then holds only a part of the
      buybacks. The rule does not compare the periods, so a purchase of another year also stops the cost. An
      empty value is safer than a wrong one.
