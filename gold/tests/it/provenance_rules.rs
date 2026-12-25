@@ -14,6 +14,7 @@ use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
+use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
 
 const FILES: &str = include_str!("../../sql/files.sql");
 
@@ -221,7 +222,14 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
                 .chain(totals)
                 .collect::<Vec<_>>()
         })
-        .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE].map(str::to_owned))
+        .chain(
+            [
+                Q4_FROM_FY,
+                YEAR_TO_DATE_RULE,
+                CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
+            ]
+            .map(str::to_owned),
+        )
         .chain([roll_up_rule(CashFlowGroup::NetChangeInCash.name()).to_string()])
         .collect();
     let expected_result: Vec<String> = rules.into_iter().collect();

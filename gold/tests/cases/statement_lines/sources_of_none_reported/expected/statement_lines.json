@@ -1,0 +1,79 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2014-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": false,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/none-reported/capital-expenditures@1",
+        "inputs": []
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2014-12-31",
+    "concept": "DividendsPaid",
+    "value": 0,
+    "derived": false,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2014-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": false,
+    "trailing_value": 0,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/none-reported/capital-expenditures@1",
+        "inputs": []
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2014-06-30",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": true,
+    "trailing_value": 0,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/none-reported/capital-expenditures@1",
+        "inputs": []
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/none-reported/capital-expenditures@1",
+        "inputs": []
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2014-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": true,
+    "trailing_value": 0,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": []
+      }
+    ]
+  }
+]

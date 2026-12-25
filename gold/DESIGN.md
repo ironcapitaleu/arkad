@@ -1031,7 +1031,7 @@ section holds two lists and one table:
 | Field | Value |
 | ----- | ----- |
 | `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
-| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months. Earlier months with none reported have no fact, so `rules` does not name their rule and `subtract` is empty |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months. A value with none reported, or after months with none reported, has `us-gaap/none-reported/capital-expenditures@1` |
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 
@@ -1048,6 +1048,10 @@ section holds two lists and one table:
 - A value without an entry in `values` has no provenance. Then its facts do not add up, a fact has
   no amount, one fact appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
 - An entry names a fact at most once, and a value has at most one entry.
+- An entry can name no fact. Then the filings report no capital expenditures, `rules` has
+  `us-gaap/none-reported/capital-expenditures@1`, and the value is 0
+  ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A reader shows "None reported",
+  the `formula` of the rule. If earlier months have none reported, `subtract` is empty and `add` gives the whole value.
 - `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
 

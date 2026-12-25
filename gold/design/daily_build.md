@@ -225,7 +225,7 @@ reader can add the facts up and check the value. The path of a fact has three st
    has an empty list.
 2. `statement_lines.sources` holds the standardized facts behind the line. A filed value and a fourth
    quarter of silver have one. A quarter from two year-to-date values has two, and the earlier one has the
-   sign -1.
+   sign -1. A zero that stands for no reported line keeps its source without inputs.
 3. `line_facts` joins each input with its amount in `mirror_filed_amounts`. `year_to_date_difference` is true
    for a quarter from two year-to-date values.
 
@@ -256,6 +256,8 @@ not count. A filing can report it inside property and equipment or next to it, a
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
+A zero that stands for no reported line has no row either, because it has no fact. `files.sql` reads its rule from
+`statement_lines.sources`.
 
 ## Staging
 

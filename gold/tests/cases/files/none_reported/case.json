@@ -1,0 +1,6 @@
+{
+  "description": "A value of 0 without a filed fact names the rule none reported and no fact. This holds for a year, for a quarter from two year-to-date values, and for a fourth quarter of silver. A quarter or a fourth quarter after months with none reported names the filed facts of the later value, and also this rule. The second company has no filed fact at all, so its list of facts is empty.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

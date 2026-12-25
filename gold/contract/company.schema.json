@@ -155,7 +155,7 @@
           }
         },
         "values": {
-          "description": "One entry per value with provenance. The facts of `add` minus the facts of `subtract` give the value of the line in `financials`.",
+          "description": "One entry per value with provenance. The facts of `add` minus the facts of `subtract` give the value of the line in `financials`. If the three lists are empty, the filings report no such line and the value is 0.",
           "type": "array",
           "items": {
             "type": "object",

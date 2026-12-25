@@ -4,7 +4,8 @@
 -- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
 -- same file defines it. A balance and a per-share value keep their value. This query computes it for the screener, because it already reads each fact.
 -- `sources` names the standardized facts behind a value of the operating cash flow or of the capital
--- expenditures: one fact, or the two year-to-date facts of a derived quarter. `line_facts` reads it.
+-- expenditures: one fact, or the two year-to-date facts of a derived quarter. `line_facts` reads it. A zero that
+-- stands for no reported line has a source without inputs, and `files` reads its rule.
 WITH
   currencies AS (
     -- The unit of the Revenue value with the latest period end. If two units share that end, the
@@ -44,6 +45,15 @@ WITH
           WHEN 'none-reported' THEN 'none_reported'
           ELSE 'filed_total'
         END AS value_kind,
+        -- A zero without inputs that stands for no reported line. A fourth quarter is one if the year and the
+        -- nine months are.
+        facts.concept = 'CapitalExpenditures'
+          AND facts.value = 0
+          AND ARRAY_LENGTH(facts.inputs) = 0
+          AND IFNULL(
+            facts.rule IN ('us-gaap/none-reported/capital-expenditures@1', 'core/period/q4-from-fy@2'),
+            FALSE
+          ) AS zero_without_facts,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
         facts.unit,
         IFNULL(currencies.currency, 'USD') AS currency
@@ -71,7 +81,11 @@ WITH
       facts.by_period_rule AS derived,
       facts.filing_id,
       facts.filed,
-      IF(ARRAY_LENGTH(facts.inputs) = 0, [], [STRUCT(1 AS sign, facts.rule, facts.inputs)]) AS sources
+      IF(
+        ARRAY_LENGTH(facts.inputs) = 0 AND NOT facts.zero_without_facts,
+        [],
+        [STRUCT(1 AS sign, facts.rule, facts.inputs)]
+      ) AS sources
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -95,7 +109,8 @@ WITH
   ),
   cumulative AS (
     SELECT
-      cik, concept, period_start, period_end, quarters, value, value_kind, filing_id, filed, rule, inputs
+      cik, concept, period_start, period_end, quarters, value, value_kind, filing_id, filed, rule, inputs,
+      zero_without_facts
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -114,7 +129,7 @@ WITH
       later.filing_id,
       later.filed,
       IF(
-        ARRAY_LENGTH(later.inputs) = 0,
+        ARRAY_LENGTH(later.inputs) = 0 AND NOT later.zero_without_facts,
         [],
         [STRUCT(1 AS sign, later.rule, later.inputs), STRUCT(-1 AS sign, earlier.rule, earlier.inputs)]
       ) AS sources
