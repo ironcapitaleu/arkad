@@ -525,16 +525,17 @@ Steps 1 and 2 use the dates of every year. Steps 3 and 4 and the file use the da
 right after a reverse split. Such a count has a date of its own. `shares` keeps a date only if one of
 these facts holds ([ADR 0173](../docs/adr/0173-shares-hold-only-balance-sheet-dates.md)):
 
-- The company gives `Assets` or `LiabilitiesAndEquity` without dimensions for the date.
+- The company gives `Assets` or `LiabilitiesAndEquity` for the date.
 - The date is a period end of `statement_periods`.
-- The date is the `period_of_report` of a filing in `mirror_filings`.
+- The date is the `period_of_report` of a filing in `mirror_filings`. For a filing from the financial
+  statement data sets, this is the nearest month end. So it can keep a count from a note at that month end.
 - The date is the same calendar day as one of these dates, in an earlier year. A report can give the
   counts of older year ends without their balance sheets. The last day of a month matches the last
   day of the same month, so 2020-02-29 matches 2021-02-28.
 
 The dates must match exactly. Example: Globalstar gives 1,896,635,805 shares for 2025-02-10 and
-126,442,583 for 2025-02-11, the days around a split. Both drop out. They stay in `share_counts`. The
-other steps still read them, because they can show which counts hold a split. A company
+126,442,583 for 2025-02-11, the days around a split. Both drop out. They stay in `share_counts`.
+Steps 1 and 2 still read them, because they can show which counts hold a split. Step 4 does not. A company
 with counts in notes only has no entry in `shares`.
 
 **The splits that a count holds.** By default, a count holds each split with a filing on or before

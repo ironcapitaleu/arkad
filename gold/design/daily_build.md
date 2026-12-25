@@ -845,7 +845,7 @@ rounded.
 | 11. `build_statement_periods` | 1.79 GB | | 5 GB |
 | 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 5 GB |
 | 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
-| 14. `build_shares` | 1.18 GB | | 5 GB |
+| 14. `build_shares` | 1.15 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
 | 16. `build_metrics` | 1.29 GB | | 5 GB |
 | 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |

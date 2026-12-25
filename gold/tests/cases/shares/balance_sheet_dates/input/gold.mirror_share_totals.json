@@ -132,19 +132,6 @@
   {
     "filing_id": "sec:0000000001-21-000001",
     "cik": "0000000001",
-    "period_end": "2020-11-30",
-    "value": 1150000,
-    "rule": "us-gaap/alias/shares-outstanding@1",
-    "input_members": [],
-    "classes": [],
-    "filed": "2021-05-01",
-    "accepted": "2021-05-01T21:00:00Z",
-    "source": "notes",
-    "unit_key": "2021-05-01"
-  },
-  {
-    "filing_id": "sec:0000000001-21-000001",
-    "cik": "0000000001",
     "period_end": "2021-02-28",
     "value": 1200000,
     "rule": "us-gaap/alias/shares-outstanding@1",
@@ -167,5 +154,70 @@
     "accepted": "2021-03-01T21:00:00Z",
     "source": "notes",
     "unit_key": "2021-03-01"
+  },
+  {
+    "filing_id": "sec:0000000003-24-000001",
+    "cik": "0000000003",
+    "period_end": "2024-09-30",
+    "value": 1000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2024-11-10",
+    "accepted": "2024-11-10T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2024-11-10"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000001",
+    "cik": "0000000003",
+    "period_end": "2024-12-31",
+    "value": 1000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2025-02-01",
+    "accepted": "2025-02-01T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2025-02-01"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000002",
+    "cik": "0000000003",
+    "period_end": "2025-02-10",
+    "value": 2000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2025-05-10",
+    "accepted": "2025-05-10T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2025-05-10"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000002",
+    "cik": "0000000003",
+    "period_end": "2025-02-11",
+    "value": 1000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2025-05-10",
+    "accepted": "2025-05-10T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2025-05-10"
+  },
+  {
+    "filing_id": "sec:0000000003-25-000002",
+    "cik": "0000000003",
+    "period_end": "2025-03-31",
+    "value": 1000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "classes": [],
+    "filed": "2025-05-10",
+    "accepted": "2025-05-10T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2025-05-10"
   }
 ]

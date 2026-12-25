@@ -4,38 +4,20 @@
     "cik": "0001366868",
     "concept": "Assets",
     "period_end": "2024-12-31",
-    "value": 2000000000,
-    "dimensions": []
+    "value": 2000000000
   },
   {
     "filing_id": "sec:0000020520-17-000018",
     "cik": "0000020520",
     "concept": "LiabilitiesAndEquity",
     "period_end": "2017-06-30",
-    "value": 3000000000,
-    "dimensions": []
+    "value": 3000000000
   },
   {
     "filing_id": "sec:0000000001-21-000001",
     "cik": "0000000001",
     "concept": "Assets",
     "period_end": "2021-02-28",
-    "value": 5000000,
-    "dimensions": []
-  },
-  {
-    "filing_id": "sec:0000000001-21-000001",
-    "cik": "0000000001",
-    "concept": "Assets",
-    "period_end": "2020-11-30",
-    "value": 4000000,
-    "dimensions": [
-      {
-        "item": {
-          "axis": "StatementBusinessSegments",
-          "member": "Retail"
-        }
-      }
-    ]
+    "value": 5000000
   }
 ]

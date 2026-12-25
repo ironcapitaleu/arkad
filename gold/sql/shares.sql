@@ -354,7 +354,8 @@ WITH
   ),
   -- The dates with a balance sheet, the ends of the statement periods, and the ends of the reports.
   -- The same day of each earlier year counts too: a report can give the counts of older year ends
-  -- without their balance sheets. The last day of a month stays the last day.
+  -- without their balance sheets. The last day of a month stays the last day. A period of report from a
+  -- Notes file is the nearest month end, so it can differ from the balance sheet date by a few days.
   balance_sheet_dates AS (
     SELECT DISTINCT
       cik,
@@ -367,7 +368,6 @@ WITH
       SELECT cik, period_end
       FROM `${gold}.mirror_standardized_facts`
       WHERE concept IN ('Assets', 'LiabilitiesAndEquity')
-        AND ARRAY_LENGTH(dimensions) = 0
       UNION DISTINCT
       SELECT cik, period_end
       FROM `${gold}.statement_periods`

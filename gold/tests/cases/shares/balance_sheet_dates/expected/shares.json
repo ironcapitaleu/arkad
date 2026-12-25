@@ -40,5 +40,26 @@
     "shares_outstanding": 126579000,
     "split_factor": 1,
     "classes": []
+  },
+  {
+    "cik": "0000000003",
+    "period_end": "2024-09-30",
+    "shares_outstanding": 500,
+    "split_factor": 0.5,
+    "classes": []
+  },
+  {
+    "cik": "0000000003",
+    "period_end": "2024-12-31",
+    "shares_outstanding": 500,
+    "split_factor": 0.5,
+    "classes": []
+  },
+  {
+    "cik": "0000000003",
+    "period_end": "2025-03-31",
+    "shares_outstanding": 1000,
+    "split_factor": 1,
+    "classes": []
   }
 ]

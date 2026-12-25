@@ -3,5 +3,20 @@
     "cik": "0000020520",
     "block": "quarterly",
     "period_end": "2017-09-30"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2024-09-30"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2024-12-31"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31"
   }
 ]
