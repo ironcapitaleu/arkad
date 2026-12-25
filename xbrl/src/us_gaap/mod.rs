@@ -10201,9 +10201,12 @@ mod tests {
             "ProceedsFromPaymentsForRealEstateAcquisitions",
             "ProceedsPaymentsFromCapitalExpenditures",
             "ProceedsUsedInPurchaseOfVendingMachines",
+            "InvestmentsInHotels",
+            "PurchaseOfRailcars",
+            "PurchaseOfRollingStock",
         ];
 
-        let expected_result = vec![LineSort::Counted; 8];
+        let expected_result = vec![LineSort::Counted; 11];
 
         let result = sorts(&names);
 
@@ -10233,12 +10236,13 @@ mod tests {
             "PaymentsToAcquireAssetsInvestingActivities",
             "ExpendituresForLongLivedAssets",
             "DisposalAcquisitionOfFixedAssets",
-            "AcquisitionOfHotels",
-            "InvestmentInHotels",
+            "AcquisitionOfShips",
+            "InvestmentInShips",
             "CostsOfSolarEnergySystemsLeased",
+            "RepaymentsOfAdvancesForConstruction",
         ];
 
-        let expected_result = vec![LineSort::Unclear; 7];
+        let expected_result = vec![LineSort::Unclear; 8];
 
         let result = sorts(&names);
 

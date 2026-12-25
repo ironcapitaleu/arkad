@@ -2429,12 +2429,12 @@ with an element below it in the calculation tree. For these filings,
 
 **Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
-passes its arcs. Without arcs, the rule gives nothing. A period where the copies of the line disagree has a candidate
+passes its arcs. Without arcs, the rule gives nothing. No pipeline step calls it. A period where the copies of the line disagree has a candidate
 without a value, so it gets no filed sum.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
-  difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0. A
-  line with a conflict proves nothing.
+  difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
+  and at least one line needs a value. A line with a conflict proves nothing.
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A

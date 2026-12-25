@@ -81,14 +81,17 @@ and have a full year of operating cash flow.
 - For a bank or an insurer, the value is right and says little, because its operating cash flow holds the
   business itself.
 - **A misleading name can lead to a wrong value.** The cash-out lines of the filings with a proven investing sum and a
-  zero used 98 elements. A check of the names that only a weak word sorted found two purchases with a name of cash in,
+  zero used 98 elements. 19 of them had only the word `acquired`,
+  `acquisition`, `invest`, or `lease`. A check of these names found two purchases with a name of cash in,
   such as `ProceedsFromAcquisitionOfPropertyAndEquipment` with 36 million USD (0000950170-24-021154). So a name of cash
-  in counts only for a line that is cash in. A bare `acquisition`, `investment in`, or `leased` is unclear, because it
-  can be a hotel or a ship.
+  in counts only for a line that is cash in. The list holds none of these four words. It holds `investments`, so a line
+  such as "investments in ships" counts as no purchase of property.
 - An element with `IntellectualProperty` in its name is unclear, because the name also holds `property`. It stops the
   zero, although decision 5 does not ask for that.
 - **The rounding can hide a small line.** With 20 lines in millions, a missing line of up to 10 million USD still counts
   as proven. If the linkbase names a purchase and the filing gives it no value, the value can then be a wrong 0.
+- **An unclear line can stay unseen.** The rule does not read a line outside a proven investing total that is not 0. It
+  also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear.
 - The present rules and the filed sum can count different lines in two filings of one company. Then their kinds
   differ, and the fourth quarter stays empty.
 

@@ -151,8 +151,8 @@ fn original_year(
 /// Returns the year and the nine months of kinds that fit, or `None` if no filing gives such a pair.
 ///
 /// [`ValueKind`] gives the kind of a value, and [`ValueKind::can_subtract`] says which kinds fit. If the two do
-/// not fit, the newest nine months of the kind of `year` replace `nine_months`. A replacement never reports none of
-/// the line next to a year that has it, because newer nine months have a value. If there are none, the newest
+/// not fit, the newest nine months of the kind of `year` replace `nine_months`. Nine months of the kind
+/// [`ValueKind::NoneReported`] never replace newer nine months, because these have a value. If there are none, the newest
 /// year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
 /// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
 fn of_fitting_kinds(
@@ -169,12 +169,14 @@ fn of_fitting_kinds(
     if kind(year).can_subtract(kind(nine_months)) {
         return Some((year.clone(), nine_months.clone()));
     }
-    newest(nine_months, &|earlier| earlier == kind(year))
-        .map(|nine_months| (year.clone(), nine_months))
-        .or_else(|| {
-            newest(year, &|later| later.can_subtract(kind(nine_months)))
-                .map(|year| (year, nine_months.clone()))
-        })
+    newest(nine_months, &|earlier| {
+        earlier == kind(year) && earlier != ValueKind::NoneReported
+    })
+    .map(|nine_months| (year.clone(), nine_months))
+    .or_else(|| {
+        newest(year, &|later| later.can_subtract(kind(nine_months)))
+            .map(|year| (year, nine_months.clone()))
+    })
 }
 
 /// Returns `true` if the filing `source` reports a year of the concept of `year` that ends later.
@@ -1161,6 +1163,27 @@ mod tests {
                 dollar_tree_year(&first_annual_report(), "0"),
                 "us-gaap/none-reported/capital-expenditures@1",
             ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_only_older_nine_months_report_none_of_the_line_like_the_year() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "0"),
+                "us-gaap/none-reported/capital-expenditures@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "0"),
+                "us-gaap/none-reported/capital-expenditures@1",
+            ),
+            dollar_tree_nine_months(&later_quarterly_report(), "460000000"),
         ];
 
         let expected_result: Vec<BigDecimal> = Vec::new();
