@@ -18,7 +18,7 @@
 //! - [`template`]: The [`template::TemplateRules`] trait that tells the industry of a filing.
 
 use self::family::FamilyDeclaration;
-use self::reference::{CalculationTree, ConceptAliases, ElementReference};
+use self::reference::{CalculationTree, ConceptAliases, ElementReference, FiledSumRule};
 use super::concept::ConceptName;
 use super::release::TaxonomyRelease;
 
@@ -91,6 +91,12 @@ pub trait Taxonomy: Send + Sync {
 
     /// Returns the arcs of the calculation linkbase.
     fn calculation_tree(&self) -> &CalculationTree;
+
+    /// Returns the rules that find the lines of a standard concept in the calculation linkbase of the filer.
+    /// A plug-in without such rules returns none.
+    fn filed_sum_rules(&self) -> &[FiledSumRule] {
+        &[]
+    }
 
     /// Returns the reference data of one element, or `None` if the plug-in has none, as for an
     /// extension concept.
