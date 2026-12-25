@@ -16,13 +16,13 @@ use jiff::civil::Date;
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
-use super::concept::ConceptName;
+use super::concept::{ConceptName, NamespaceFamily};
 use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::elements::statement::{bank_groups, groups, insurer_groups, placements};
 use super::elements::{CanonicalElementKind, Group, GroupName, IncomeStatementConcept, Placement};
 use super::fact::{AsIsFact, Decimals, Dimensions, FactValue};
-use super::filing::EntityId;
+use super::filing::{EntityId, FilingId};
 use super::rule::RuleId;
 use super::segment::kind_of;
 use super::taxonomy::Taxonomy;
@@ -77,6 +77,10 @@ const MAX_LINES: usize = 16;
 ///   tree, with a value other than zero.
 /// - The set of the member holds a concept above the line or above another alias of it.
 ///
+/// An [extension concept](super::taxonomy::reference::ExtensionAlias) that the plug-in approves for the
+/// entity of the filing also stands for its standard concept. It counts as an alias in the tests above,
+/// and its own rule names the candidate. If another alias has a sum, the other alias wins.
+///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
 ///
@@ -94,7 +98,8 @@ const MAX_LINES: usize = 16;
 ///
 /// # Panics
 ///
-/// Panics if a hardcoded rule ID breaks the form of [`RuleId`], which a unit test rules out.
+/// Panics if a hardcoded rule ID breaks the form of [`RuleId`], or if the name of an extension concept
+/// breaks the form of [`ConceptName`]. Unit tests rule both out.
 #[must_use]
 pub fn add_line_sums(
     resolved: FilingCandidates,
@@ -240,12 +245,12 @@ fn line_sums<'a>(
     if by_axis.is_empty() {
         return sums;
     }
-    let mapped = MappedConcepts::of(plugin);
+    let mapped = MappedConcepts::of(plugin, total);
     for ((rank, _), members) in &by_axis {
         let Some(sets) = line_sets(total, members, &mapped, registry) else {
             continue;
         };
-        for (concept, facts) in sums_of_sets(members, &sets, &mapped, plugin) {
+        for (concept, facts) in sums_of_sets(members, &sets, &mapped) {
             let value: BigDecimal = facts.iter().filter_map(|fact| number(fact)).sum();
             sums.entry(concept)
                 .and_modify(|first| {
@@ -352,20 +357,19 @@ fn sums_of_sets<'a>(
     members: &BTreeMap<&str, Lines<'a>>,
     sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
     mapped: &MappedConcepts<'_>,
-    plugin: &dyn Taxonomy,
 ) -> BTreeMap<&'a ConceptName, Vec<&'a AsIsFact>> {
     let concepts: BTreeSet<&ConceptName> = sets.values().flatten().copied().collect();
     concepts
         .into_iter()
-        .filter(|concept| mapped.given.contains(concept))
+        .filter(|concept| mapped.gives(concept))
         .filter_map(|concept| {
             let mut facts = Vec::new();
             for (member, set) in sets {
                 let lines = members.get(member)?;
                 if set.contains(concept) {
                     facts.push(lines.get(concept)?.fact);
-                } else if aliases_of(concept, plugin).any(|alias| {
-                    reports_line(lines, alias) || holds_relative(lines, set, alias, plugin)
+                } else if mapped.aliases_of(concept).any(|alias| {
+                    reports_line(lines, alias) || holds_relative(lines, set, alias, mapped.plugin)
                 }) {
                     return None;
                 }
@@ -373,19 +377,6 @@ fn sums_of_sets<'a>(
             Some((concept, facts))
         })
         .collect()
-}
-
-/// Returns `concept` and each other alias of its standard concepts.
-fn aliases_of<'p>(
-    concept: &'p ConceptName,
-    plugin: &'p dyn Taxonomy,
-) -> impl Iterator<Item = &'p ConceptName> {
-    let others = plugin
-        .aliases()
-        .iter()
-        .filter(move |aliases| aliases.concepts.contains(concept))
-        .flat_map(|aliases| &aliases.concepts);
-    std::iter::once(concept).chain(others)
 }
 
 /// Returns `true` if `lines` holds a conflict or a value other than zero for `concept`.
@@ -410,7 +401,8 @@ fn holds_relative(
         || set.iter().any(|line| tree.below(line).contains(concept))
 }
 
-/// Returns one candidate per line of revenue with a sum. The first alias with a sum decides.
+/// Returns one candidate per line of revenue with a sum. The first alias with a sum decides, then the
+/// first extension concept.
 fn line_candidates(
     total: &AsIsFact,
     sums: &BTreeMap<&ConceptName, Option<LineSum<'_>>>,
@@ -420,15 +412,19 @@ fn line_candidates(
         return Vec::new();
     }
     let lines = given_lines();
+    let extensions = extensions_for(total, plugin, &lines);
     plugin
         .aliases()
         .iter()
         .filter(|aliases| lines.contains(&aliases.element))
         .filter_map(|aliases| {
-            let (concept, sum) = aliases
+            let extensions = extensions_of(&extensions, aliases.element);
+            let (concept, extension_rule, sum) = aliases
                 .concepts
                 .iter()
-                .find_map(|concept| Some((concept, sums.get(concept)?.as_ref()?)))?;
+                .map(|concept| (concept, None))
+                .chain(extensions.map(|extension| (&extension.concept, Some(extension.rule))))
+                .find_map(|(concept, rule)| Some((concept, rule, sums.get(concept)?.as_ref()?)))?;
             Some(Candidate {
                 source: total.source.clone(),
                 entity: total.context.entity.clone(),
@@ -441,9 +437,11 @@ fn line_candidates(
                     decimals: lowest_decimals(&sum.facts),
                     confidence: Confidence::Computed,
                 },
-                rule: RuleId::from_str(sum.rule).expect(
-                    "Given a hardcoded rule ID in the documented form, the parse should always succeed",
-                ),
+                rule: extension_rule.cloned().unwrap_or_else(|| {
+                    RuleId::from_str(sum.rule).expect(
+                        "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+                    )
+                }),
                 release: plugin.release().clone(),
                 inputs: sum.facts.iter().map(|fact| fact.key()).collect(),
                 scope: aliases.scope_of(concept),
@@ -481,8 +479,18 @@ fn revenue_lines(keep: impl Fn(&Group) -> bool) -> BTreeSet<CanonicalElementKind
         .collect()
 }
 
+/// An approved extension concept of the company, with the name that it has in this filing.
+struct Extension<'a> {
+    element: CanonicalElementKind,
+    concept: ConceptName,
+    rule: &'a RuleId,
+}
+
 /// The concepts of the alias lists of one plug-in, split by what they mean for the revenue.
 struct MappedConcepts<'a> {
+    plugin: &'a dyn Taxonomy,
+    /// The approved extension concepts of each line of revenue that the rule can give.
+    extensions: Vec<Extension<'a>>,
     /// The aliases of each line of revenue, and the parts of the revenue.
     lines: BTreeSet<&'a ConceptName>,
     /// The aliases of each line of revenue that the rule can give.
@@ -492,7 +500,9 @@ struct MappedConcepts<'a> {
 }
 
 impl<'a> MappedConcepts<'a> {
-    fn of(plugin: &'a dyn Taxonomy) -> Self {
+    /// Splits the concepts of `plugin`, with the extension concepts for the entity and the filing of
+    /// `total`.
+    fn of(plugin: &'a dyn Taxonomy, total: &AsIsFact) -> Self {
         let revenue_lines = revenue_lines(|_| true);
         let mut lines = BTreeSet::new();
         let mut others = BTreeSet::new();
@@ -503,6 +513,7 @@ impl<'a> MappedConcepts<'a> {
             .filter(|aliases| given_lines.contains(&aliases.element))
             .flat_map(|aliases| &aliases.concepts)
             .collect();
+        let extensions = extensions_for(total, plugin, &given_lines);
         for aliases in plugin.aliases() {
             let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
             if aliases.element == TOTAL {
@@ -515,10 +526,42 @@ impl<'a> MappedConcepts<'a> {
             }
         }
         Self {
+            plugin,
+            extensions,
             lines,
             given,
             others,
         }
+    }
+
+    /// Returns `true` if the rule can give a sum of `concept`.
+    fn gives(&self, concept: &ConceptName) -> bool {
+        self.given.contains(concept)
+            || self
+                .extensions
+                .iter()
+                .any(|extension| extension.concept == *concept)
+    }
+
+    /// Returns `concept`, and each other alias and extension concept of its standard concepts.
+    fn aliases_of<'c>(&'c self, concept: &'c ConceptName) -> impl Iterator<Item = &'c ConceptName> {
+        let others = self
+            .plugin
+            .aliases()
+            .iter()
+            .filter(move |aliases| {
+                aliases.concepts.contains(concept)
+                    || extensions_of(&self.extensions, aliases.element)
+                        .any(|extension| extension.concept == *concept)
+            })
+            .flat_map(|aliases| {
+                let extensions = extensions_of(&self.extensions, aliases.element);
+                aliases
+                    .concepts
+                    .iter()
+                    .chain(extensions.map(|extension| &extension.concept))
+            });
+        std::iter::once(concept).chain(others)
     }
 
     /// Returns `true` if `concept` can be a line of a member, as [`add_line_sums`] says.
@@ -531,6 +574,49 @@ impl<'a> MappedConcepts<'a> {
                         .is_some_and(|element| element.balance != Some(Balance::Debit))
                 }))
     }
+}
+
+/// Returns the approved extension concepts of `lines` for the entity of `total`, with their names in the
+/// filing of `total`.
+fn extensions_for<'a>(
+    total: &AsIsFact,
+    plugin: &'a dyn Taxonomy,
+    lines: &BTreeSet<CanonicalElementKind>,
+) -> Vec<Extension<'a>> {
+    plugin
+        .aliases()
+        .iter()
+        .filter(|aliases| lines.contains(&aliases.element))
+        .flat_map(|aliases| {
+            aliases
+                .extensions
+                .iter()
+                .map(|alias| (aliases.element, alias))
+        })
+        .filter(|(_, alias)| alias.entity == total.context.entity)
+        .map(|(element, alias)| Extension {
+            element,
+            concept: extension_concept(&total.source.filing, &alias.local_name),
+            rule: &alias.rule,
+        })
+        .collect()
+}
+
+/// Returns the extension concepts of `element` in `extensions`.
+fn extensions_of<'e, 'a>(
+    extensions: &'e [Extension<'a>],
+    element: CanonicalElementKind,
+) -> impl Iterator<Item = &'e Extension<'a>> {
+    extensions
+        .iter()
+        .filter(move |extension| extension.element == element)
+}
+
+/// Returns the name of the extension concept `local_name` in `filing`. The filing ID is its family.
+fn extension_concept(filing: &FilingId, local_name: &str) -> ConceptName {
+    NamespaceFamily::new(filing.to_string())
+        .and_then(|family| ConceptName::new(family, local_name))
+        .expect("Given a filing ID and a name of the plug-in, the creation should always succeed")
 }
 
 /// Returns the number of `fact`, or `None` for a text.
@@ -547,7 +633,6 @@ mod tests {
 
     use super::*;
     use crate::core::alias::resolve_aliases;
-    use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::taxonomy::registry::Plugin;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
@@ -617,6 +702,85 @@ mod tests {
     #[test]
     fn should_give_the_premiums_when_only_one_member_reports_them() {
         let facts = as_is_facts(&BERKSHIRE);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The rows of [`BERKSHIRE`] as filed by the entity `cik`. The extension concepts have the ID of
+    /// the filing as family, as the parsers write it.
+    fn filed_by(cik: &str, rows: &[Row<'_>]) -> Vec<AsIsFact> {
+        let mut facts = as_is_facts(rows);
+        for fact in &mut facts {
+            fact.context.entity = EntityId::new("http://www.sec.gov/CIK", cik)
+                .expect("Given a hardcoded scheme and ID, the creation should always succeed");
+            if fact.concept.family().as_str() == "brka" {
+                fact.concept = extension_concept(&fact.source.filing, fact.concept.local_name());
+            }
+        }
+        facts
+    }
+
+    #[test]
+    fn should_give_the_investment_income_when_berkshire_hathaway_files_its_approved_extension() {
+        let facts = filed_by("0001067983", &BERKSHIRE);
+
+        let expected_result = vec![
+            "PremiumsEarned core/line-sum/product@1 88902000000".to_owned(),
+            "NetInvestmentIncome us-gaap/extension/net-investment-income@1 23261000000".to_owned(),
+        ];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_another_company_files_the_same_extension() {
+        let facts = filed_by("0000000001", &BERKSHIRE);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_the_extension_has_another_name() {
+        let mut rows = BERKSHIRE;
+        rows[4].1 = "brka:InvestmentIncomeAndOther";
+        let facts = filed_by("0001067983", &rows);
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_the_lines_of_a_member_miss_its_revenue() {
+        let mut rows = BERKSHIRE;
+        rows[4].2 += 1;
+        let facts = filed_by("0001067983", &rows);
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_the_members_use_the_extension_and_the_standard_concept()
+     {
+        let mut rows = BERKSHIRE;
+        rows[8].1 = "NetInvestmentIncome";
+        let facts = filed_by("0001067983", &rows);
 
         let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
 

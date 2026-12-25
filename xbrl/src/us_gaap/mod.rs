@@ -25,12 +25,14 @@ use bigdecimal::BigDecimal;
 
 use crate::core::concept::{ConceptName, NamespaceFamily};
 use crate::core::elements::CanonicalElementKind;
+use crate::core::filing::EntityId;
 use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::reference::{
-    CalculationArc, CalculationTree, ConceptAliases, ElementReference, LineTotal, PartAliases,
+    CalculationArc, CalculationTree, ConceptAliases, ElementReference, ExtensionAlias, LineTotal,
+    PartAliases,
 };
 use crate::core::taxonomy::removed::{RemovedElement, RemovedElements};
 use crate::core::taxonomy::segment::{
@@ -55,6 +57,9 @@ pub mod table;
 #[rustfmt::skip]
 pub mod taxonomy;
 mod template;
+
+/// The scheme of the entities of [`mappings::EXTENSION_CONCEPTS`], as a filing with the SEC names it.
+const CIK_SCHEME: &str = "http://www.sec.gov/CIK";
 
 /// The family of the US GAAP concepts.
 const US_GAAP_FAMILY: &str = "us-gaap";
@@ -517,6 +522,22 @@ fn concept_aliases(
             )
             .map(|(name, scope)| (concept(US_GAAP_FAMILY, name), *scope))
             .collect(),
+        extensions: mappings::EXTENSION_CONCEPTS
+            .iter()
+            .filter(|extension| extension.canonical_element == definition.canonical_element())
+            .map(extension_alias)
+            .collect(),
+    }
+}
+
+/// Returns the extension alias of one definition of [`mappings::EXTENSION_CONCEPTS`].
+fn extension_alias(definition: &mappings::ExtensionDefinition) -> ExtensionAlias {
+    ExtensionAlias {
+        entity: EntityId::new(CIK_SCHEME, definition.cik)
+            .expect("Given a CIK of the definitions, the creation should always succeed"),
+        local_name: definition.local_name.to_owned(),
+        rule: RuleId::from_str(definition.rule)
+            .expect("Given a rule ID of the definitions, the parse should always succeed"),
     }
 }
 
@@ -2756,6 +2777,7 @@ mod tests {
                 order: LineTotalOrder::AfterParts,
             }),
             scopes: Vec::new(),
+            extensions: Vec::new(),
         });
 
         let result = us_gaap
@@ -2868,6 +2890,7 @@ mod tests {
             }),
             line_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         });
 
         let result = us_gaap
@@ -2915,6 +2938,7 @@ mod tests {
             }),
             line_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         });
 
         let result = us_gaap
@@ -3031,6 +3055,36 @@ mod tests {
     // The test writes out every cash flow concept with its alias list in one place, so a list that
     // goes missing fails it.
     #[allow(clippy::too_many_lines)]
+    /// The project owner approves each entry. A second entry needs the approval first.
+    #[test]
+    fn should_hold_only_the_investment_income_of_berkshire_hathaway_for_extension_aliases() {
+        let us_gaap = UsGaap::new();
+
+        let expected_result = vec![(
+            IncomeStatementConcept::NetInvestmentIncome.element(),
+            ExtensionAlias {
+                entity: EntityId::new("http://www.sec.gov/CIK", "0001067983")
+                    .expect("Given a hardcoded CIK, the creation should always succeed"),
+                local_name: "InvestmentIncomeInterestDividendAndOther".to_owned(),
+                rule: RuleId::from_str("us-gaap/extension/net-investment-income@1")
+                    .expect("Given a hardcoded rule ID, the parse should always succeed"),
+            },
+        )];
+
+        let result: Vec<_> = us_gaap
+            .aliases()
+            .iter()
+            .flat_map(|aliases| {
+                aliases
+                    .extensions
+                    .iter()
+                    .map(|alias| (aliases.element, alias.clone()))
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_return_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
@@ -3604,6 +3658,7 @@ mod tests {
             }),
             line_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         });
 
         let result = us_gaap.aliases().iter().find(|aliases| {
@@ -3820,6 +3875,7 @@ mod tests {
             }),
             line_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         });
 
         let result = us_gaap.aliases().iter().find(|aliases| {

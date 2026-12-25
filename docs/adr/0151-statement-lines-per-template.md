@@ -281,6 +281,16 @@ The counts are from the 137 insurer filings (SIC 6300 to 6399) of the Notes arch
   other income as revenue from customers: Porch Group by 66 %, Hartford by 1.3 %, and Kingsway by 1.2 %. No
   check names them, because the negative other check reads no group of a template.
 
+## Amendment 6: The Investment Income of Berkshire Hathaway Has a Line
+
+Date: 2026-12-25. Decided by the project owner ([STA-1020](https://linear.app/state-machine/issue/STA-1020),
+accessed 2026-12-25).
+
+Amendment 5 left the investment income of Berkshire Hathaway in "Other revenue", and rejected a list of its seven
+extension concepts. [ADR 0173](0173-an-approved-extension-concept-of-one-company.md) approves one of the seven, the
+investment income. The other six stay without a line of their own, because `CustomerRevenue` holds most of their
+revenue.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
