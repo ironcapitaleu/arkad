@@ -36,7 +36,9 @@ use super::unit::Unit;
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
-///    not counted itself gives way to its own lines, if they add up to it.
+///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if one
+///    of its own lines is cash in by its value and by its name, because its value is then the net of purchases and
+///    sales.
 ///    [`LineWords::sort`](super::taxonomy::filed_sum::LineWords::sort) then sorts each line that is not
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
@@ -348,10 +350,10 @@ fn lines_below<'v>(
             let weight = &weight * &arc.weight;
             let cash = &weight * line.value;
             let sort = rule.words.sort(arc.child.local_name(), cash.is_negative());
-            let gives_way = sort != LineSort::Counted
-                && sums
-                    .get(&arc.child)
-                    .is_some_and(|arcs| adds_up(&arc.child, arcs, values));
+            let gives_way = sums.get(&arc.child).is_some_and(|arcs| {
+                adds_up(&arc.child, arcs, values)
+                    && (sort != LineSort::Counted || has_proceeds(rule, &weight, arcs, values))
+            });
             if gives_way {
                 open.push((&arc.child, weight));
             } else if !line.value.is_zero() {
@@ -364,6 +366,23 @@ fn lines_below<'v>(
         }
     }
     lines
+}
+
+/// Returns `true` if one of `arcs` leads to a line that is cash in and that its name calls cash in. `weight` is the
+/// weight of their parent in the statement.
+fn has_proceeds(
+    rule: &FiledSumRule,
+    weight: &BigDecimal,
+    arcs: &[&CalculationArc],
+    values: &Values<'_>,
+) -> bool {
+    arcs.iter().any(|arc| {
+        rule.words.names_cash_in(arc.child.local_name())
+            && values
+                .get(&arc.child)
+                .and_then(Option::as_ref)
+                .is_some_and(|line| (weight * &arc.weight * line.value).is_positive())
+    })
 }
 
 /// Returns `true` if a counted line that is cash out or has a conflict stands below `root`. The lines of the
@@ -724,6 +743,58 @@ mod tests {
         ];
 
         let expected_result = sum_of(30);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_purchase_when_the_line_above_it_nets_purchases_and_sales() {
+        let net = "PaymentsForProceedsFromRealEstateHeldforinvestment";
+        let purchase = "PaymentsToAcquireRealEstateHeldForInvestment";
+        let sale = "ProceedsFromSaleOfRealEstateHeldforinvestment";
+        let rows = [
+            (INVESTING, -60),
+            (net, 40),
+            (SECURITIES, 20),
+            (purchase, 100),
+            (sale, 60),
+        ];
+        let sums = [
+            ("cash", INVESTING, net, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", net, purchase, 1),
+            ("cash", net, sale, -1),
+        ];
+
+        let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_cash_paid_when_the_lines_below_it_deduct_assumed_debts() {
+        let purchase = "PaymentsToAcquireBuildings";
+        let acquired = "ReconciliationAcquisitionOfProperties";
+        let assumed = "AssumptionsOfOtherAssetsAndLiabilities";
+        let rows = [
+            (INVESTING, -120),
+            (purchase, 100),
+            (SECURITIES, 20),
+            (acquired, 110),
+            (assumed, 10),
+        ];
+        let sums = [
+            ("cash", INVESTING, purchase, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", purchase, acquired, 1),
+            ("cash", purchase, assumed, -1),
+        ];
+
+        let expected_result = sum_of(100);
 
         let result = values(&rows, &sums);
 
