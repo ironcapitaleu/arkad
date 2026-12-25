@@ -1017,9 +1017,16 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of nine lines, so a user can check a value against the filings. The lines are
-`Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`, `PretaxIncome`,
-`NetIncome`, `OperatingCashFlow`, and `CapitalExpenditures`. The key is optional in the schema
+The filed facts behind each value of 17 lines, so a user can check a value against the filings. The lines are:
+
+- **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
+  `PretaxIncome`, and `NetIncome`.
+- **Balance sheet:** `CashAndEquivalents`, `ShortTermInvestments`, `Assets`, `Liabilities`, `Equity`, and
+  `LongTermDebt`.
+- **Cash flow statement:** `OperatingCashFlow`, `CapitalExpenditures`, `ShareRepurchases`, and
+  `DividendsPaid`.
+
+ The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
 section holds two lists and one table:
 
@@ -1043,7 +1050,7 @@ section holds two lists and one table:
 | `not_capital_expenditure` | It is a purchase of intangible or crypto assets |
 | `part_of_operating_cash_flow` | It covers only a part of the operating cash flow |
 | `covers_other_flows` | It also covers investing and financing cash flows |
-| `other_element_counts` | Another element counts for this line of the income statement |
+| `other_element_counts` | Another element counts for this line |
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.

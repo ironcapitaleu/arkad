@@ -542,6 +542,103 @@ rule_texts AS (
       'No filing gives one clear gross profit for the period, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
     ),
     STRUCT(
+      'us-gaap/alias/assets@1',
+      'Total assets as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/liabilities@1',
+      'Total liabilities as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/equity@1',
+      'Equity with the share of the noncontrolling interest as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/long-term-debt@1',
+      'Long-term debt without its current part as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/cash-and-equivalents@1',
+      'Cash and cash equivalents as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/short-term-investments@1',
+      'Short-term investments as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/dividends-paid@1',
+      'Payments of dividends as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/share-repurchases@1',
+      'Payments to buy back equity as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/part/equity@1',
+      'Equity of the shareholders of the parent company',
+      'The filing reports no total and no noncontrolling interest, so this line is the whole equity.'
+    ),
+    STRUCT(
+      'us-gaap/part/short-term-investments@1',
+      'Current marketable securities',
+      'The filing reports no total and no line that adds to this one. So it is the whole amount.'
+    ),
+    STRUCT(
+      'us-gaap/narrow-part/cash-and-equivalents@2',
+      'Cash and due from banks, or cash',
+      'The filing reports no total and no line that adds to this one. If it reports both lines, cash and due from banks counts.'
+    ),
+    STRUCT(
+      'us-gaap/total/cash-and-equivalents@1',
+      'Cash and due from banks + interest-bearing deposits in banks',
+      'The filing of a bank reports no total, so its two lines add up.'
+    ),
+    STRUCT(
+      'us-gaap/narrow-part/dividends-paid@2',
+      'Payments of ordinary dividends, or of dividends on common stock',
+      'The filing reports no total and no line that adds to this one. If it reports both lines, the ordinary dividends count.'
+    ),
+    STRUCT(
+      'us-gaap/total/dividends-paid@1',
+      'Payments of dividends on common stock + on preferred stock',
+      'The filing reports no total, so its two lines add up.'
+    ),
+    -- Silver holds values of both versions of the rule. The version changes which filings the rule accepts, not
+    -- the calculation.
+    STRUCT(
+      'us-gaap/part/share-repurchases@2',
+      'Payments to buy back common stock',
+      'The filing reports no total. If it also reports the cost of the shares bought back, the cash paid counts.'
+    ),
+    STRUCT(
+      'us-gaap/narrow-part/share-repurchases@2',
+      'Cost of the shares bought back',
+      'The filing reports no cash paid under a standard element, so the cost of the shares counts.'
+    ),
+    STRUCT(
+      'us-gaap/part/share-repurchases@3',
+      'Payments to buy back common stock',
+      'The filing reports no total. If it also reports the cost of the shares bought back, the cash paid counts.'
+    ),
+    STRUCT(
+      'us-gaap/narrow-part/share-repurchases@3',
+      'Cost of the shares bought back',
+      'The filing reports no cash paid under a standard element, so the cost of the shares counts.'
+    ),
+    STRUCT(
+      'core/roll-up/liabilities-and-equity@1',
+      'Total liabilities and equity = liabilities + temporary equity + equity',
+      'No filing gives the whole line for the period, so the total and the other lines give it. If the company has a noncontrolling interest, equity without its share is not the whole equity. If no filing reports temporary equity, it counts as zero.'
+    ),
+    STRUCT(
       'core/period/q4-from-fy@2',
       'Full year - first nine months',
       'Companies file no report for the fourth quarter alone.'
@@ -604,6 +701,21 @@ line_rules AS (
       WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic' THEN 'us-gaap/part/pretax-income@2'
       WHEN 'ProfitLoss' THEN 'us-gaap/alias/net-income@1'
       WHEN 'NetIncomeLoss' THEN 'us-gaap/part/net-income@1'
+      WHEN 'PaymentsOfDividends' THEN 'us-gaap/alias/dividends-paid@1'
+      WHEN 'PaymentsOfOrdinaryDividends' THEN 'us-gaap/narrow-part/dividends-paid@2'
+      WHEN 'PaymentsOfDividendsPreferredStockAndPreferenceStock' THEN 'us-gaap/total/dividends-paid@1'
+      WHEN 'PaymentsForRepurchaseOfEquity' THEN 'us-gaap/alias/share-repurchases@1'
+      -- A fourth quarter does not say the version of its inputs. It names the newest one. The texts of both versions
+      -- are the same.
+      WHEN 'PaymentsForRepurchaseOfCommonStock' THEN 'us-gaap/part/share-repurchases@3'
+      WHEN 'TreasuryStockValueAcquiredCostMethod' THEN 'us-gaap/narrow-part/share-repurchases@3'
+      -- The dividends on common stock count alone, or next to the dividends on preferred stock.
+      WHEN 'PaymentsOfDividendsCommonStock' THEN IF(
+        COUNTIF(element = 'PaymentsOfDividendsPreferredStockAndPreferenceStock')
+          OVER filed_period > 0,
+        'us-gaap/total/dividends-paid@1',
+        'us-gaap/narrow-part/dividends-paid@2'
+      )
       -- An element without a rule leaves its value without provenance. The line total needs property and
       -- equipment. The parts total needs one of its parts and never counts property and equipment. Any other
       -- sum is a filed sum, which has no text. The first list has each line of the two totals. It guards

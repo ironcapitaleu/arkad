@@ -7,7 +7,9 @@ use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use xbrl::core::concept::ConceptName;
-use xbrl::core::elements::{CashFlowConcept, IncomeStatementConcept};
+use xbrl::core::elements::{
+    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
+};
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use xbrl::us_gaap::UsGaap;
@@ -29,27 +31,35 @@ const FLOWS: [CashFlowConcept; 6] = [
     CashFlowConcept::NetChangeInCash,
 ];
 
-/// The lines of the income statement with facts, and the net income of the noncontrolling interest. The last
-/// entry is no line with facts. The net income can be the sum of `NetIncomeLoss` and this share.
-const INCOME_LINES: [IncomeStatementConcept; 8] = [
-    IncomeStatementConcept::Revenue,
-    IncomeStatementConcept::CostOfRevenue,
-    IncomeStatementConcept::GrossProfit,
-    IncomeStatementConcept::ResearchDevelopment,
-    IncomeStatementConcept::OperatingIncome,
-    IncomeStatementConcept::PretaxIncome,
-    IncomeStatementConcept::NetIncome,
-    IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest,
+/// The lines that more than one element can give. A value of such a line can leave one of them out.
+const LINES_WITH_LEFT_OUT_ELEMENTS: [CanonicalElementKind; 10] = [
+    IncomeStatementConcept::Revenue.element(),
+    IncomeStatementConcept::CostOfRevenue.element(),
+    IncomeStatementConcept::ResearchDevelopment.element(),
+    IncomeStatementConcept::PretaxIncome.element(),
+    IncomeStatementConcept::NetIncome.element(),
+    BalanceSheetConcept::CashAndEquivalents.element(),
+    BalanceSheetConcept::ShortTermInvestments.element(),
+    BalanceSheetConcept::Equity.element(),
+    CashFlowConcept::DividendsPaid.element(),
+    CashFlowConcept::ShareRepurchases.element(),
 ];
 
-/// The lines of the income statement that more than one element can give. A value of such a line can leave
-/// one of them out.
-const LINES_WITH_LEFT_OUT_ELEMENTS: [IncomeStatementConcept; 5] = [
-    IncomeStatementConcept::Revenue,
-    IncomeStatementConcept::CostOfRevenue,
-    IncomeStatementConcept::ResearchDevelopment,
-    IncomeStatementConcept::PretaxIncome,
-    IncomeStatementConcept::NetIncome,
+/// The lines that only one element can give.
+const LINES_WITH_ONE_ELEMENT: [CanonicalElementKind; 5] = [
+    IncomeStatementConcept::GrossProfit.element(),
+    IncomeStatementConcept::OperatingIncome.element(),
+    BalanceSheetConcept::Assets.element(),
+    BalanceSheetConcept::Liabilities.element(),
+    BalanceSheetConcept::LongTermDebt.element(),
+];
+
+/// The concepts that are no line with facts, but count in a roll-up. The net income can be the sum of
+/// `NetIncomeLoss` and the first one. The liabilities or the equity can be the last one less the other lines.
+const ROLL_UP_CONCEPTS: [CanonicalElementKind; 3] = [
+    IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest.element(),
+    BalanceSheetConcept::TemporaryEquity.element(),
+    BalanceSheetConcept::LiabilitiesAndEquity.element(),
 ];
 
 /// The filed total whose children the list holds, so gold can show each child that does not count.
@@ -131,11 +141,11 @@ fn mapped_elements(
 
 /// Returns each element that can give a value of the line: its aliases, its parts, and the lines of its
 /// totals, in alphabetical order.
-fn counting_elements(taxonomy: &UsGaap, line: IncomeStatementConcept) -> Vec<String> {
+fn counting_elements(taxonomy: &UsGaap, line: CanonicalElementKind) -> Vec<String> {
     let elements: BTreeSet<&str> = taxonomy
         .aliases()
         .iter()
-        .filter(|aliases| aliases.element == line.element())
+        .filter(|aliases| aliases.element == line)
         .flat_map(|aliases| {
             let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
             let lines = aliases
@@ -171,9 +181,11 @@ fn should_list_every_element_of_the_lines_with_facts_for_refresh_mirror() {
     )
     .into_iter()
     .chain(
-        INCOME_LINES
-            .map(|line| counting_elements(&taxonomy, line))
-            .concat(),
+        LINES_WITH_LEFT_OUT_ELEMENTS
+            .into_iter()
+            .chain(LINES_WITH_ONE_ELEMENT)
+            .chain(ROLL_UP_CONCEPTS)
+            .flat_map(|line| counting_elements(&taxonomy, line)),
     )
     .collect();
     let expected_result: Vec<String> = elements.into_iter().collect();
@@ -216,7 +228,7 @@ fn should_list_every_element_but_the_filed_total_for_left_out_operating_cash_flo
 }
 
 #[test]
-fn should_list_every_counting_element_for_left_out_income_statement_lines() {
+fn should_list_every_counting_element_for_the_lines_with_left_out_elements() {
     let taxonomy = UsGaap::new();
 
     let expected_result =
@@ -225,7 +237,7 @@ fn should_list_every_counting_element_for_left_out_income_statement_lines() {
     let result = LINES_WITH_LEFT_OUT_ELEMENTS.map(|line| {
         let start = format!(
             "SELECT '{}' AS concept, element\n    FROM UNNEST([",
-            line.element().name()
+            line.name()
         );
         let elements = listed_elements(LINE_FACTS, &start);
         (line, elements.into_iter().map(str::to_owned).collect())
@@ -235,17 +247,20 @@ fn should_list_every_counting_element_for_left_out_income_statement_lines() {
 }
 
 #[test]
-fn should_give_one_element_for_income_statement_lines_without_a_list() {
+fn should_give_one_element_for_the_lines_without_a_list() {
     let taxonomy = UsGaap::new();
 
-    let expected_result = vec!["GrossProfit".to_owned(), "OperatingIncomeLoss".to_owned()];
+    let expected_result = vec![
+        "GrossProfit",
+        "OperatingIncomeLoss",
+        "Assets",
+        "Liabilities",
+        "LongTermDebtNoncurrent",
+    ];
 
-    let result = [
-        IncomeStatementConcept::GrossProfit,
-        IncomeStatementConcept::OperatingIncome,
-    ]
-    .map(|line| counting_elements(&taxonomy, line))
-    .concat();
+    let result = LINES_WITH_ONE_ELEMENT
+        .map(|line| counting_elements(&taxonomy, line))
+        .concat();
 
     assert_eq!(result, expected_result);
 }
