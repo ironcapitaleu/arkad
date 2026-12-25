@@ -3,9 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs six rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the line sum, the share total, the share places, and the
-//! cadence filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
+//! The state runs seven rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the line sum, the filed sum, the share total, the share
+//! places, and the cadence filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
 //! findings of the resolution. From the deduplicated facts it also assigns the industry template of
 //! the filing. It returns no error, since the rules return none.
 //!
@@ -77,8 +77,8 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the share total, the share places, and the
-    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
+    /// Runs the dedup, the resolution of aliases, the line sum, the filed sum, the share total, the share
+    /// places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
