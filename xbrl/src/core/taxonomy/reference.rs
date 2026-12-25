@@ -419,6 +419,11 @@ mod tests {
     }
 
     #[test]
+    const fn should_implement_auto_traits_for_detail_axis() {
+        implements_auto_traits::<DetailAxis>();
+    }
+
+    #[test]
     const fn should_implement_auto_traits_for_needed_lines() {
         implements_auto_traits::<NeededLines>();
     }

@@ -61,8 +61,10 @@ for its shareholder New Omaha Holdings. Decision 4 then removed the cost of each
    `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. Such a value is a detail of one
    purchase and says nothing about the others. This holds for the cash and for the repurchased shares.
 2. **The value still stops the cost in three cases:**
-   - Its member is `NonrelatedParty`. That member holds the ordinary buybacks.
-   - It is above the cost, in any period. The cost then holds only a part of the buybacks.
+   - It is on the member `NonrelatedParty`, also next to another axis. That member holds the ordinary buybacks.
+   - It is above the cost, in any period. In the same period, the cost then holds only a part of the
+     buybacks. The rule does not compare the periods, so a purchase of another year also stops the cost. An
+     empty value is safer than a wrong one.
    - The cost also has a value on such an axis. The cost without dimensions can then leave out a purchase.
      Titan International, `0000899751-26-000007`, reports 16.4 million USD without dimensions for 2024, and
      57.6 million USD more from a related party.
@@ -85,7 +87,8 @@ Consequences:
   2019, because the purchase of 588 million USD in 2021 is above the cost of 393 million USD.
 - Venu gets 1.5 million USD for 2024, as its own element for the payment. It gets 6.4 million USD for 2025, but
   its own element `AcquisitionOfTreasuryStockFromSaleOfPropertyRelatedParty` shows that it took these shares
-  for property and paid no cash. The cost cannot tell the two apart, also without this amendment.
+  for property and paid no cash. This value is wrong as cash, and the amendment adds it. The cost cannot tell
+  the two apart in any filing. The scope `CostOfTreasuryShares` marks the value.
 - The amendment helps few companies. The other causes of an empty value stay.
 
 ## Options Considered

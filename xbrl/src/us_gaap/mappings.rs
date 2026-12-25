@@ -144,7 +144,7 @@ pub struct PartDefinition {
     parts_proven_on_axis: &'static [(&'static str, &'static str)],
     /// Each part that counts only if the filing does not report some concepts, with those concepts.
     parts_only_without: &'static [(&'static str, &'static [&'static str])],
-    /// The axes whose members hold only a detail of the company, each with the members that do not.
+    /// The axes whose members hold only a detail of the company, each with its members that are no detail.
     detail_axes: &'static [(&'static str, &'static [&'static str])],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
@@ -340,7 +340,7 @@ impl PartDefinition {
         self.parts_only_without
     }
 
-    /// Returns the axes whose members hold only a detail of the company, each with the members that do not.
+    /// Returns the axes whose members hold only a detail of the company, each with its members that are no detail.
     #[must_use]
     pub const fn detail_axes(&self) -> &'static [(&'static str, &'static [&'static str])] {
         self.detail_axes

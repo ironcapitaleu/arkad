@@ -418,8 +418,8 @@ fn proven_on_axis(
 }
 
 /// Returns `true` if the filing reports `other` in any period, zero included. A detail does not count. A
-/// detail is a fact on one of `detail_axes`, on a member that the axis does not name as a whole, with an
-/// amount that is not above the value of `part` in `period`.
+/// detail is a fact on one of `detail_axes`, on none of their `whole_members`, with an amount that is not
+/// above the value of `part` in `period`.
 ///
 /// If `part` also has a fact on such an axis, there is no detail. The filer then splits the part along the
 /// axis, and the value of the part without dimensions can leave out a member.
@@ -442,10 +442,10 @@ fn reported_beside(
             .iter()
             .any(|(axis, _)| detail_axes.iter().any(|detail| detail.axis == axis))
     };
-    let is_on_detail = |key: &PeriodKey| {
+    let is_on_whole = |key: &PeriodKey| {
         key.dimensions.iter().any(|(axis, member)| {
             detail_axes.iter().any(|detail| {
-                detail.axis == axis && !detail.whole_members.iter().any(|whole| whole == member)
+                detail.axis == axis && detail.whole_members.iter().any(|whole| whole == member)
             })
         })
     };
@@ -455,7 +455,8 @@ fn reported_beside(
         .and_then(|(_, value)| *value);
     let is_detail = |key: &PeriodKey, value: Option<&BigDecimal>| {
         !splits_part
-            && is_on_detail(key)
+            && is_on_axis(key)
+            && !is_on_whole(key)
             && key.unit == period.unit
             && value
                 .zip(part_value)
