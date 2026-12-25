@@ -52,7 +52,7 @@
     "rule": "core/period/q4-from-fy@2",
     "sign": 1,
     "reason": null,
-    "element": "PaymentsForDelayedTaxExemptExchange",
+    "element": "PaymentsToAcquireMachineryAndEquipment",
     "value": 5000000,
     "fact_period_start": "2025-02-01",
     "fact_period_end": "2026-01-31",

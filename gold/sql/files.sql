@@ -496,9 +496,9 @@ line_rules AS (
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
-      -- A value with an element that gives no rule stays without provenance. This holds for any other
-      -- element of the operating cash flow, for an element that neither of the two sums adds, and for a sum
-      -- without property and equipment and without a part of them. Only a filed sum has the last two.
+      -- An element without a rule leaves its value without provenance. A sum needs property and equipment, or
+      -- one of its parts, but never both. Any other sum is a filed sum, which has no text. The first list has
+      -- each line of the two sums. It guards against a new element in the list of `refresh_mirror.sql`.
       ELSE CASE
         WHEN concept != 'CapitalExpenditures' OR element NOT IN UNNEST([
           'PaymentsForCapitalImprovements',
@@ -520,7 +520,11 @@ line_rules AS (
           'PaymentsForCapitalImprovements',
           'PaymentsToAcquireFurnitureAndFixtures',
           'PaymentsForConstructionInProcess'
-        ])) OVER filed_period > 0 THEN 'us-gaap/parts-total/capital-expenditures@1'
+        ])) OVER filed_period > 0 THEN IF(
+          COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0,
+          NULL,
+          'us-gaap/parts-total/capital-expenditures@1'
+        )
         WHEN COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0
           THEN 'us-gaap/total/capital-expenditures@1'
       END

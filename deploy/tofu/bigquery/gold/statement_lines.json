@@ -44,7 +44,7 @@
       "name": "filing_id",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The filing of the value. NULL for a value of the rule `us-gaap/none-reported/capital-expenditures@1`, because no filed fact is behind it"
+      "description": "The filing of the value. NULL if no filed fact is behind the value, as for the rule `us-gaap/none-reported/capital-expenditures@1`"
     },
     {
       "name": "filed",
