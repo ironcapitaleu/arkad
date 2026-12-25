@@ -40,6 +40,18 @@ value that is weaker by its rule. A fourth quarter needs a year and nine months 
    count either, because filers buy them as an investment.
 6. **`PaymentsForDelayedTaxExemptExchange` still blocks.**
 
+## Amendment 1: Without Property and Equipment, Its Parts Can Give the Value
+
+Date: 2026-12-25. Decided by the agent of
+[STA-1043](https://linear.app/state-machine/issue/STA-1043), accessed 2026-12-25. Reason: 101 active companies
+report elements below property and equipment and not the line itself, and got no free cash flow.
+
+1. **Decision 2 holds for this sum only.** If it gives no value, the parts total of
+   [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md) can give one.
+2. **Software alone still gives no value.**
+
+Consequence: ADR 0173 holds the measurement and the limits.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the SEC frames for the calendar year 2025.

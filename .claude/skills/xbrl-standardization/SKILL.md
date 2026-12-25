@@ -48,6 +48,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the
      total stops the sum. A line total can also subtract a line, need only one line, replace parts, or
      run before the alias list (`xbrl/DESIGN.md`, "Three Layers"). The sum gets `Computed`, and it runs with tiers 1 and 2, so it also runs on a segment and wins over Tier 3
+   - If the line total gives no value, add the parts of the parts total,
+     `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is the weakest kind, for a
+     filer that reports only parts of a line. Prove a new part with a filing that reports the same amount
+     under the line and under the part
 3. If no alias resolves, apply an identity the core knows: an accounting identity or a period identity,
    such as Q4 = FY − 9-month year to date (Tier 3: Derived)
 4. If still unresolved, sum the children of the concept along the calculation tree of a plug-in.
