@@ -10213,10 +10213,9 @@ mod tests {
             "PaymentsToAcquireIntangibleAssets",
             "PaymentsForProceedsFromOtherInvestments",
             "ProceedsFromSaleOfPropertyPlantAndEquipment",
-            "NetCashProvidedByUsedInFinancingActivities",
         ];
 
-        let expected_result = vec![LineSort::NotCounted; 5];
+        let expected_result = vec![LineSort::NotCounted; 4];
 
         let result = sorts(&names);
 

@@ -34,7 +34,8 @@ use super::unit::Unit;
 ///    of the section, or zero, the sum of the whole statement can take its place. A line without a value
 ///    counts as zero. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing.
-/// 2. **Lines.** A line that is not counted itself gives way to its own lines, if they add up to it.
+/// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
+///    not counted itself gives way to its own lines, if they add up to it.
 ///    [`LineWords::sort`](super::taxonomy::reference::LineWords::sort) then sorts each line that is not
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
@@ -323,6 +324,9 @@ fn lines_below<'v>(
             let Some(Some(line)) = values.get(&arc.child) else {
                 continue;
             };
+            if rule.words.is_other_section(arc.child.local_name()) {
+                continue;
+            }
             let weight = &weight * &arc.weight;
             let gives_way = rule.words.sort(arc.child.local_name()) != LineSort::Counted
                 && sums
@@ -672,6 +676,28 @@ mod tests {
         let sums = [
             ("cash", CHANGE_IN_CASH, OPERATING, 1),
             ("cash", CHANGE_IN_CASH, FINANCING, 1),
+        ];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_ignore_the_lines_of_the_operating_cash_flow_when_the_whole_statement_adds_up() {
+        let operating_line = "IncreaseDecreaseInRealEstate";
+        let rows = [
+            (CHANGE_IN_CASH, 5),
+            (OPERATING, -10),
+            (operating_line, 10),
+            (FINANCING, 15),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, FINANCING, 1),
+            ("cash", OPERATING, operating_line, -1),
         ];
 
         let expected_result = none_reported();

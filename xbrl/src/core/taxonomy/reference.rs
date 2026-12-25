@@ -303,6 +303,13 @@ pub enum LineSort {
 }
 
 impl LineWords {
+    /// Returns `true` if `name`, the local name of an element, is a line of another section of the statement.
+    #[must_use]
+    pub fn is_other_section(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        self.other_sections.iter().any(|word| name.contains(word))
+    }
+
     /// Returns what `name`, the local name of an element, says about its line. A name with no word of the
     /// lists is unclear.
     #[must_use]
@@ -313,7 +320,7 @@ impl LineWords {
         }
         let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
         let starts = |words: &[&str]| words.iter().any(|word| name.starts_with(word));
-        if holds(self.other_sections) || (starts(self.cash_in_starts) && !starts(self.net_starts)) {
+        if starts(self.cash_in_starts) && !starts(self.net_starts) {
             LineSort::NotCounted
         } else if holds(self.counted) {
             if holds(self.not_counted) {
