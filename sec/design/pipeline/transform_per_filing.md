@@ -277,7 +277,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::line_sum::add_line_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States

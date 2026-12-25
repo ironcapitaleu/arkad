@@ -104,6 +104,9 @@ Procedure"). It adds a fixed list of lines from the plug-in, not the children of
 The segment sum, `core/segment-sum/<kind>@1`, also gets `Computed`. It runs after every other rule that
 gives a value, and only if the members of one axis cover the company (`xbrl/DESIGN.md`, "Segment Sum").
 
+The line sum, `core/line-sum/<kind>@1`, also gets `Computed`. It runs on one filing, after tiers 1 and 2. It
+fills a line of revenue that only members report (`xbrl/DESIGN.md`, "Line Sum").
+
 The sum along the tree is not built. It must fill only a concept that Tier 3 leaves without a value. For example, `core/roll-up/liabilities@1`
 derives `Liabilities` from `CurrentLiabilities` and `NonCurrentLiabilities`, so the sum
 along the tree must not compute it.

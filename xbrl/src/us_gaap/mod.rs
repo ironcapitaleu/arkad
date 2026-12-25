@@ -607,26 +607,12 @@ fn concepts(names: &[&str]) -> Vec<ConceptName> {
 fn concepts_and_trees(names: &[&str], roots: &[&str], tree: &CalculationTree) -> Vec<ConceptName> {
     let mut found = concepts(names);
     for root in concepts(roots) {
-        let below = below(&root, tree);
+        let below = tree.below(&root);
         found.push(root);
         found.extend(below);
     }
     let mut seen = BTreeSet::new();
     found.retain(|concept| seen.insert(concept.clone()));
-    found
-}
-
-/// Returns each concept below `root` in `tree`, in every role, in name order.
-fn below(root: &ConceptName, tree: &CalculationTree) -> BTreeSet<ConceptName> {
-    let mut found = BTreeSet::new();
-    let mut open = vec![root];
-    while let Some(parent) = open.pop() {
-        for arc in tree.arcs.iter().filter(|arc| &arc.parent == parent) {
-            if arc.child != *root && found.insert(arc.child.clone()) {
-                open.push(&arc.child);
-            }
-        }
-    }
     found
 }
 
@@ -9415,7 +9401,9 @@ mod tests {
 
         let expected_result: Vec<ConceptName> = Vec::new();
 
-        let result: Vec<ConceptName> = below(&equity_method_income, us_gaap.calculation_tree())
+        let result: Vec<ConceptName> = us_gaap
+            .calculation_tree()
+            .below(&equity_method_income)
             .into_iter()
             .filter(|child| !own_other_parts.contains(child))
             .collect();

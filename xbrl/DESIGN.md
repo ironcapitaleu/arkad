@@ -1567,8 +1567,8 @@ segments. No standard concept holds them, so they stay as-is facts.
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
-- **The segment sum** reads segment values and gives a consolidated value (see
-  "Segment Sum").
+- **The segment sum** and the **line sum** read segment values and give a consolidated value (see
+  "Segment Sum" and "Line Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
 - `FactSet` and the statement output types take only values without dimensions. A segment value
   enters no statement.
@@ -1958,6 +1958,56 @@ pub struct ComponentMember {
   a family, or `None`.
 - Each `ComponentMember` names an axis of `share_class_axes` of kind `EquityComponents`. A test of
   each plug-in checks this.
+
+### Line Sum
+
+A company can report a line of its revenue only per member. Berkshire Hathaway reports its premiums only
+for `InsuranceAndOther`, and its other group has none. `core::line_sum::add_line_sums` runs after
+`resolve_aliases` and gives the value of the company
+([ADR 0171](../docs/adr/0171-line-sum-fills-a-line-of-revenue.md)).
+
+The rule tests one axis of kind `BusinessSegment`, `Geography`, or `Product`, for one alias of `Revenue`,
+one entity, one period, and one unit. A value of a member has the pair of this axis as its only dimension:
+
+1. At least two members report the revenue, and they add up exactly to the revenue of the company.
+2. In each of them, exactly one set of two or more lines adds up exactly to its revenue.
+
+The second test proves that the listed lines fill the revenue of the member. So a line that a member does not report is zero, and
+the sum over the other members is the value of the company. For Berkshire Hathaway in 2025, the lines of the
+second group are freight, energy, and service revenue, so its premiums are zero.
+
+- **A line** is a value of the member above zero and below its revenue. A cost and a profit also add up to the
+  revenue, so these concepts are no line:
+  - a concept with a debit balance
+  - a concept that the release in use does not hold
+  - an alias or a part of a standard concept outside the lines of revenue, such as the net income
+
+  An alias of a line of revenue and a part of `Revenue` always count. So does an extension concept, although its
+  balance is unknown.
+- **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
+  group, such as `bank-revenue`, derives its one missing line instead. If the
+  concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
+- **A member whose set lacks the line** stops the sum in two cases:
+  - It reports the line, another alias of it, or a concept below one of them in the calculation tree, with a value
+    other than zero. For example, `DirectPremiumsEarned` is below `PremiumsEarnedNet`.
+  - Its set holds a concept above one of them, as `NoninterestIncome` is above `PremiumsEarnedNet`.
+- **A conflict** on a line leaves the member without a set.
+- **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
+  `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
+- The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
+  any other candidate, so `core/period/q4-from-fy@2` can use it.
+
+**Known limits.**
+
+- A member with more than 16 lines gives no set.
+- The rule gives no cost, because the costs of a group hold subtotals.
+- A line can hold an amount of another line. The rule sees this only through the calculation tree. If an extension
+  concept or a concept without an arc holds the amount, the sum is too low. An example of a concept without an arc
+  is `PremiumsEarnedNetPropertyAndCasualty`.
+- The balance of an extension concept is unknown. If a company uses extension concepts for a cost and a
+  profit, the two can add up to the revenue, and the sum is then wrong.
+- A real line of revenue can have a mapping to another standard concept, as `InterestAndDividendIncomeOperating`
+  has. It is no line, so the member gets no set.
 
 ### Share Total
 
@@ -3559,6 +3609,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   roles of the segment reconciliation (see "Segment Values").
 - `core/segment-sum/product@1`: the sum of the members of one axis that cover the company, by the kind
   of the axis (see "Segment Sum").
+- `core/line-sum/product@1`: the sum of a line of revenue over the members of one axis, by the kind of the axis
+  (see "Line Sum").
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 
@@ -3591,7 +3643,7 @@ Each element has a tiered resolution chain:
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
 | 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
-| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (see "Segment Sum") |
+| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum (see "Segment Sum"), or the line sum (see "Line Sum") |
 
 ```
 Element: "Revenue"
@@ -3780,7 +3832,7 @@ and a length in quarters, as in the value key:
 
 1. `core/dedup/more-precise@1` on the as-is facts of each filing.
 2. Tiers 1 and 2 on each filing: at most one candidate per standard concept, set of dimensions,
-   and filing.
+   and filing. Then the line sum on each filing (see "Line Sum").
 3. `core/dedup/newest-filing@1` across filings, on the standard concept. A newer filing wins over
    the alias order, so a restatement under a renamed concept wins. "Weaker Value of a Newer Filing"
    gives the exception.
