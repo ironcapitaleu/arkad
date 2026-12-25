@@ -326,8 +326,8 @@ pub enum SecRequestType {
         /// The file to fetch.
         document: FilingDocumentRef,
     },
-    /// Fetch the XBRL instance and the optional label file of a filing. The URL names the folder
-    /// of the filing, as in [`FetchFilingIndex`](Self::FetchFilingIndex).
+    /// Fetch the XBRL instance, the optional label file, and the optional calculation file of a filing.
+    /// The URL names the folder of the filing, as in [`FetchFilingIndex`](Self::FetchFilingIndex).
     FetchFilingDocumentSet {
         /// The files to fetch.
         documents: FilingDocumentSetRef,

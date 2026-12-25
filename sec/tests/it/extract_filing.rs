@@ -6,7 +6,8 @@
 //!
 //! ## External Dependencies
 //!
-//! - `www.sec.gov`: the folder index, the XBRL instance, and the label file of each filing below.
+//! - `www.sec.gov`: the folder index, the XBRL instance, the label file, and the calculation file of each
+//!   filing below.
 //!   The tests of a missing folder use a fake SEC client, except one live test.
 //!
 //! The tests against the live SEC archive are `#[ignore]`. Run them with
@@ -35,7 +36,9 @@ use sec::shared::http_client::implementations::reqwest_client::ReqwestClient;
 use sec::shared::http_client::implementations::sec_client::SecClient;
 use sec::shared::http_client::{Executes, RetryPolicy, SecClient as SecClientTrait};
 use sec::shared::raw_document::RawDocument;
-use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+use sec::shared::raw_source::{
+    RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+};
 use sec::shared::request::implementations::sec_request::{FilingDocumentSet, FilingIndex};
 use sec::shared::user_agent::UserAgent;
 use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
@@ -43,11 +46,13 @@ use sec::tests::fixtures::sample_http_client::sample_sec_client::routing::Routin
 type FilingIndexRepository = FilesystemRepository<Write, RawDocument<RawFilingIndex>>;
 type InstanceRepository = FilesystemRepository<Write, RawDocument<RawXbrlInstance>>;
 type LabelsRepository = FilesystemRepository<Write, RawDocument<RawXbrlLabels>>;
+type CalculationsRepository = FilesystemRepository<Write, RawDocument<RawXbrlCalculations>>;
 type FilingSuperState<C = SecClient> = ExtractFilingSuperState<
     PrepareSecRequest<FilingIndex>,
     FilingIndexRepository,
     InstanceRepository,
     LabelsRepository,
+    CalculationsRepository,
     C,
 >;
 
@@ -124,6 +129,13 @@ where
             FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<RawXbrlLabels>>()
+                .root(root)
+                .build(),
+        )
+        .calculations_repository(
+            FilesystemRepository::builder()
+                .writer()
+                .document_type::<RawDocument<RawXbrlCalculations>>()
                 .root(root)
                 .build(),
         )
