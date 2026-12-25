@@ -1,0 +1,6 @@
+{
+  "description": "Three lines from roll-ups. The cost of revenue is the revenue less the gross profit. The revenue adds the gross profit and the cost, and the net income adds the two shares. The net income leaves out the filed total, because another element counts.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

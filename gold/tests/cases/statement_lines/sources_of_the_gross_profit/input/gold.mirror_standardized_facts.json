@@ -1,0 +1,178 @@
+[
+  {
+    "cik": "0001640147",
+    "concept": "Revenue",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 1000,
+    "rule": "us-gaap/alias/revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000010",
+        "element": "Revenues",
+        "period_end": "2026-01-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "CostOfRevenue",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 400,
+    "rule": "us-gaap/alias/cost-of-revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000010",
+        "element": "CostOfRevenue",
+        "period_end": "2026-01-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "OperatingIncome",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 100,
+    "rule": "us-gaap/alias/operating-income@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000010",
+        "element": "OperatingIncomeLoss",
+        "period_end": "2026-01-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "Revenue",
+    "period_start": "2024-02-01",
+    "period_end": "2025-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 800,
+    "rule": "us-gaap/alias/revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000005",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000005",
+        "element": "Revenues",
+        "period_end": "2025-01-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "CostOfRevenue",
+    "period_start": "2024-02-01",
+    "period_end": "2025-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 300,
+    "rule": "us-gaap/alias/cost-of-revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000005",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  },
+  {
+    "cik": "0001640147",
+    "concept": "Revenue",
+    "period_start": "2026-05-01",
+    "period_end": "2026-07-31",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 300,
+    "rule": "us-gaap/alias/revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000020",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000020",
+        "element": "Revenues",
+        "period_end": "2026-07-31",
+        "quarters": 1,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "CostOfRevenue",
+    "period_start": "2026-02-01",
+    "period_end": "2026-07-31",
+    "quarters": 2,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 210,
+    "rule": "us-gaap/alias/cost-of-revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000020",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000020",
+        "element": "CostOfRevenue",
+        "period_end": "2026-07-31",
+        "quarters": 2,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "concept": "CostOfRevenue",
+    "period_start": "2026-02-01",
+    "period_end": "2026-04-30",
+    "quarters": 1,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 100,
+    "rule": "us-gaap/alias/cost-of-revenue@1",
+    "restated": false,
+    "filing_id": "sec:0001640147-26-000015",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0001640147-26-000015",
+        "element": "CostOfRevenue",
+        "period_end": "2026-04-30",
+        "quarters": 1,
+        "copy_rank": 0
+      }
+    ]
+  }
+]

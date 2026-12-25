@@ -1,10 +1,10 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015, STA-1077.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
 -- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
 -- same file defines it. A balance and a per-share value keep their value. This query computes it for the screener, because it already reads each fact.
--- `sources` names the standardized facts behind a value of the operating cash flow or of the capital
--- expenditures: one fact, or the two year-to-date facts of a derived quarter. `line_facts` reads it. A zero that
+-- `sources` names the standardized facts behind a value: one fact, the two year-to-date facts of a derived
+-- quarter, or the facts of both lines of a derived gross profit. `line_facts` reads it. A zero that
 -- stands for no reported line has a source without inputs, and `files` reads its rule.
 WITH
   currencies AS (
@@ -84,7 +84,7 @@ WITH
       IF(
         ARRAY_LENGTH(facts.inputs) = 0 AND NOT facts.zero_without_facts,
         [],
-        [STRUCT(1 AS sign, facts.rule, facts.inputs)]
+        [STRUCT(1 AS sign, facts.rule, facts.inputs, facts.concept, FALSE AS year_to_date_difference)]
       ) AS sources
     FROM periods
     JOIN facts
@@ -131,7 +131,10 @@ WITH
       IF(
         ARRAY_LENGTH(later.inputs) = 0 AND NOT later.zero_without_facts,
         [],
-        [STRUCT(1 AS sign, later.rule, later.inputs), STRUCT(-1 AS sign, earlier.rule, earlier.inputs)]
+        [
+          STRUCT(1 AS sign, later.rule, later.inputs, later.concept, TRUE AS year_to_date_difference),
+          STRUCT(-1 AS sign, earlier.rule, earlier.inputs, earlier.concept, TRUE AS year_to_date_difference)
+        ]
       ) AS sources
     FROM quarter_ends
     JOIN cumulative AS later
@@ -222,9 +225,18 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
-      -- Empty, because `Revenue` has no `inputs`. If it gets some, this value also needs the sources of the
-      -- cost with the opposite sign, and `line_facts` must not read them as a year-to-date difference.
-      revenue.sources,
+      -- The sources of the revenue, then those of the cost with the opposite sign. If one line has no
+      -- source, the list is empty, because the other line alone does not explain the value.
+      IF(
+        ARRAY_LENGTH(revenue.sources) = 0 OR ARRAY_LENGTH(cost.sources) = 0,
+        [],
+        ARRAY_CONCAT(revenue.sources, ARRAY(
+          SELECT AS STRUCT
+            -part.sign AS sign, part.rule, part.inputs, part.concept, part.year_to_date_difference
+          FROM UNNEST(cost.sources) AS part WITH OFFSET AS position
+          ORDER BY position
+        ))
+      ) AS sources,
       revenue.trailing_value - cost.trailing_value AS trailing_value
     FROM reported_lines AS revenue
     JOIN reported_lines AS cost
@@ -267,10 +279,6 @@ WITH
       TRUE AS derived,
       source.filing_id,
       source.filed,
-      -- Empty, because `GrossProfit` has no `inputs`. If it gets some, this value also needs the sources of
-      -- the operating income with the opposite sign, and `line_facts` must not read them as a year-to-date
-      -- difference.
-      gross.sources,
       gross.trailing_value - income.trailing_value AS trailing_value
     FROM with_gross_profit AS gross
     JOIN with_gross_profit AS income
@@ -299,5 +307,6 @@ WITH
 SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, sources
 FROM with_gross_profit
 UNION ALL
-SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, sources
+-- `OperatingExpenses` is no line with facts.
+SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, [] AS sources
 FROM operating_expenses

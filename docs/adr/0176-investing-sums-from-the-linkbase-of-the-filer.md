@@ -70,9 +70,10 @@ silver does not start. The label file has the same effect.
 Date: 2026-12-25. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
 2026-12-25.
 
-[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) needs the whole statement of a filing without an
-investing part. So the reader also keeps each group that has the operating cash flow as a line. This replaces the
-first consequence.
+[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) needs the whole statement if a filing reports no
+investing cash flow, or 0. It also looks there for a purchase before it gives a zero. So the reader also keeps
+each group that has the operating cash flow as a line. This replaces the first consequence. In the last
+consequence, 495 filings of `2024q1` without any kept sum take the place of the 978.
 
 For `2024q1`, the reader keeps 165,316 rows of 5,267 filings. After the read, the process holds 88 MB more
 than without these rows, and the read takes 1.5 s longer. The 12 MB of the first consequence are the
@@ -80,7 +81,7 @@ change of the peak, for the groups with an investing total alone.
 
 ### Sources
 
-- The rows, the memory, and the time: a local program that ran `NotesMaps::read` on `2024q1` three times with
+- The rows, the memory, and the time: a local program that ran `NotesMaps::read` at `46bfcf0` on `2024q1` three times with
   and three times without the `cal` rows, on 2026-12-25.
 
 ## Options Considered

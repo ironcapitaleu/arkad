@@ -467,6 +467,86 @@ rule_texts AS (
       'The cash flow statement of the filing is complete and names no purchase of property and equipment, so the value is 0.'
     ),
     STRUCT(
+      'us-gaap/alias/revenue@1',
+      'Revenue as filed',
+      'The filing reports the total, so the value needs no calculation. If it reports total revenues and revenues net of interest expense, total revenues count.'
+    ),
+    STRUCT(
+      'us-gaap/alias/cost-of-revenue@1',
+      'Cost of revenue as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/gross-profit@1',
+      'Gross profit as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/research-development@1',
+      'Research and development expense as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/operating-income@1',
+      'Operating income as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/pretax-income@1',
+      'Income before income taxes as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/net-income@1',
+      'Net income with the share of the noncontrolling interest as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/part/revenue@2',
+      'Revenue from contracts with customers, from goods, from services, or from one industry',
+      'The filing reports no total. If it reports the revenue with and without sales taxes, the revenue without them counts. Net interest income does not count, because most companies report it outside revenue.'
+    ),
+    STRUCT(
+      'us-gaap/total/revenue@1',
+      'Net interest income + noninterest income',
+      'The filing reports no total. The net revenue of a bank is the sum of these two lines.'
+    ),
+    STRUCT(
+      'us-gaap/part/cost-of-revenue@1',
+      'Cost of goods and services sold',
+      'The filing reports no total and no other cost of revenue, so this line is the whole cost.'
+    ),
+    STRUCT(
+      'us-gaap/part/research-development@1',
+      'Research and development expense without acquired projects',
+      'The filing reports no total and no acquired projects, so this line is the whole expense.'
+    ),
+    STRUCT(
+      'us-gaap/part/pretax-income@2',
+      'Income before income taxes and equity method investments, or domestic income before income taxes',
+      'The filing reports no total and no line that adds to this one. If it reports both lines, the income before equity method investments counts.'
+    ),
+    STRUCT(
+      'us-gaap/part/net-income@1',
+      'Net income of the parent company',
+      'The filing reports no total and no noncontrolling interest, so this line is the whole net income.'
+    ),
+    STRUCT(
+      'core/roll-up/gross-profit@1',
+      'Revenue - cost of revenue = gross profit',
+      'No filing reports this line for the period, so the other two lines give it.'
+    ),
+    STRUCT(
+      'core/roll-up/net-income-attribution@1',
+      'Net income of the parent company + net income of the noncontrolling interest',
+      'No filing reports the total for the period, and these two lines always add up to it.'
+    ),
+    STRUCT(
+      'gold/roll-up/gross-profit@1',
+      'Revenue - cost of revenue',
+      'No filing gives one clear gross profit for the period, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
+    ),
+    STRUCT(
       'core/period/q4-from-fy@2',
       'Full year - first nine months',
       'Companies file no report for the fourth quarter alone.'
@@ -474,12 +554,12 @@ rule_texts AS (
     STRUCT(
       'core/roll-up/net-change-in-cash@1',
       'Change in cash - investing cash flow - financing cash flow - effect of exchange rates',
-      'The filing reports no total, and these flows always add up to the change in cash.'
+      'No filing reports the total for the period, and these flows always add up to the change in cash.'
     ),
     STRUCT(
       'gold/period/year-to-date-difference@1',
       'Year to date - year to date at the end of the previous quarter',
-      'The filing reports its cash flows only for the year to date.'
+      'The filing reports the line only for the year to date.'
     )
   ])
 ),
@@ -502,6 +582,11 @@ line_rules AS (
   FROM `${gold}.line_facts`
   WHERE year_to_date_difference
   UNION DISTINCT
+  -- Only its own element gives a filed gross profit. With another element, gold derived the value.
+  SELECT cik, block, period_end, concept, 'gold/roll-up/gross-profit@1' AS rule
+  FROM `${gold}.line_facts`
+  WHERE concept = 'GrossProfit' AND reason IS NULL AND element != 'GrossProfit'
+  UNION DISTINCT
   -- A fourth quarter of silver names only its last rule. The filed element tells which rule gave the year
   -- and the nine months.
   SELECT
@@ -510,6 +595,29 @@ line_rules AS (
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
+      WHEN 'Revenues' THEN 'us-gaap/alias/revenue@1'
+      WHEN 'SalesRevenueNet' THEN 'us-gaap/alias/revenue@1'
+      WHEN 'RevenuesNetOfInterestExpense' THEN 'us-gaap/alias/revenue@1'
+      WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 'us-gaap/part/revenue@2'
+      WHEN 'RevenueFromContractWithCustomerIncludingAssessedTax' THEN 'us-gaap/part/revenue@2'
+      WHEN 'SalesRevenueGoodsNet' THEN 'us-gaap/part/revenue@2'
+      WHEN 'SalesRevenueServicesNet' THEN 'us-gaap/part/revenue@2'
+      WHEN 'UtilityRevenue' THEN 'us-gaap/part/revenue@2'
+      WHEN 'ElectricUtilityRevenue' THEN 'us-gaap/part/revenue@2'
+      WHEN 'OilAndGasRevenue' THEN 'us-gaap/part/revenue@2'
+      WHEN 'InterestIncomeExpenseNet' THEN 'us-gaap/total/revenue@1'
+      WHEN 'NoninterestIncome' THEN 'us-gaap/total/revenue@1'
+      WHEN 'CostOfRevenue' THEN 'us-gaap/alias/cost-of-revenue@1'
+      WHEN 'CostOfGoodsAndServicesSold' THEN 'us-gaap/part/cost-of-revenue@1'
+      WHEN 'GrossProfit' THEN 'us-gaap/alias/gross-profit@1'
+      WHEN 'ResearchAndDevelopmentExpense' THEN 'us-gaap/alias/research-development@1'
+      WHEN 'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost' THEN 'us-gaap/part/research-development@1'
+      WHEN 'OperatingIncomeLoss' THEN 'us-gaap/alias/operating-income@1'
+      WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest' THEN 'us-gaap/alias/pretax-income@1'
+      WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments' THEN 'us-gaap/part/pretax-income@2'
+      WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic' THEN 'us-gaap/part/pretax-income@2'
+      WHEN 'ProfitLoss' THEN 'us-gaap/alias/net-income@1'
+      WHEN 'NetIncomeLoss' THEN 'us-gaap/part/net-income@1'
       -- An element without a rule leaves its value without provenance. The line total needs property and
       -- equipment. The parts total needs one of its parts and never counts property and equipment. Any other
       -- sum is a filed sum, which has no text. The first list has each line of the two totals. It guards

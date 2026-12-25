@@ -107,7 +107,7 @@
       }
     },
     "provenance": {
-      "description": "The filed facts behind each value of the operating cash flow and of the capital expenditures. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
+      "description": "The filed facts behind each value of nine lines, such as `Revenue` and `CapitalExpenditures`. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
       "type": "object",
       "required": ["rules", "facts", "values"],
       "additionalProperties": false,
@@ -195,7 +195,8 @@
                         "part_of_counted_fact",
                         "not_capital_expenditure",
                         "part_of_operating_cash_flow",
-                        "covers_other_flows"
+                        "covers_other_flows",
+                        "other_element_counts"
                       ]
                     }
                   }

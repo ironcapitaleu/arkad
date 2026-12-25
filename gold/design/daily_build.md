@@ -199,7 +199,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
-| `line_facts` | Value of a cash flow line and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
+| `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -218,14 +218,17 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 
 ### Facts of a Line
 
-`line_facts` names the filed facts behind each value of `OperatingCashFlow` and `CapitalExpenditures`. A
-reader can add the facts up and check the value. The path of a fact has three steps:
+`line_facts` names the filed facts behind each value of nine lines. [`../DESIGN.md`,
+"`provenance`"](../DESIGN.md#provenance) lists them. A reader can add the facts up and check the value.
+The path of a fact has three steps:
 
 1. `mirror_standardized_facts.inputs` holds the inputs that silver names for the fact. Every other concept
-   has an empty list.
-2. `statement_lines.sources` holds the standardized facts behind the line. A filed value and a fourth
-   quarter of silver have one. A quarter from two year-to-date values has two, and the earlier one has the
-   sign -1. A zero that stands for no reported line keeps its source without inputs.
+   and each segment value has an empty list.
+2. `statement_lines.sources` holds the standardized facts behind the line, each with its `concept`. A filed
+   value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and the
+   earlier one has the sign -1. A gross profit that gold derives has the sources of the revenue, and those of
+   the cost with the opposite sign. If one of the two lines has no source, the gross profit has none.
+   A zero that stands for no reported line keeps its source without inputs.
 3. `line_facts` joins each input with its amount in `mirror_filed_amounts`. `year_to_date_difference` is true
    for a quarter from two year-to-date values.
 
@@ -233,12 +236,15 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 
 | Sign | -1 if |
 | ---- | ----- |
-| Of the source | The source is the earlier year-to-date value |
+| Of the source | The source is the earlier year-to-date value, or a source of the cost in a derived gross profit. If both hold, the sign is 1 |
 | Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
-| Of the element | The rule is a roll-up, and the element is not the change in cash. The operating cash flow is the change in cash less the other flows |
+| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
+
+A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
+lines of a bank, has no provenance. `files.sql` has no text for these rules.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -250,6 +256,7 @@ says why it does not count:
 | `not_capital_expenditure` | A purchase of intangible or crypto assets is no capital expenditure |
 | `part_of_operating_cash_flow` | The fact covers only a part of the operating cash flow |
 | `covers_other_flows` | The fact also covers investing and financing cash flows |
+| `other_element_counts` | Another element counts for this line of the income statement. The rule of the value says why |
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
@@ -475,7 +482,7 @@ Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in
 
 ### Filed Amounts
 
-`mirror_filed_amounts` holds the filed facts behind the free cash flow, with their amounts
+`mirror_filed_amounts` holds the filed facts behind the lines with facts, with their amounts
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). It has the columns `filing_id`,
 `cik`, `element`, `period_start`, `period_end`, `quarters`, `unit`, `value`, `copy_rank`, `source`, and
 `unit_key`. A row of `as_is_facts` enters the table if all of these hold:
@@ -488,8 +495,9 @@ The list holds each element that can give or stop a value of the operating cash 
 expenditures. Silver can derive the operating cash flow from the other cash flows, so the list also holds
 their elements. It also holds each child of `PaymentsToAcquireProductiveAssets` in the calculation tree,
 the filed total of the capital expenditures. Some children do not count, such as
-`PaymentsToAcquireIntangibleAssets`. The test `gold/tests/it/filed_amount_list.rs` compares the list with the
-crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
+`PaymentsToAcquireIntangibleAssets`. For each line of the income statement with facts, the list holds only the
+elements that can give a value, and the net income of the noncontrolling interest. The test
+`gold/tests/it/filed_amount_list.rs` compares the list with the crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
