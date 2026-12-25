@@ -851,7 +851,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `NetInterestIncome`, `NoninterestIncome` | child of `bank-revenue` |
 | `ProvisionForCreditLosses`, `NoninterestExpense` | child of `bank-pretax-income` |
 | `CompensationExpense`, `OccupancyExpense` | child of `noninterest-expense` |
-| `PremiumsEarned`, `NetInvestmentIncome` | child of `insurer-revenue` |
+| `PremiumsEarned`, `NetInvestmentIncome`, `CustomerRevenue`, `LeaseIncome` | child of `insurer-revenue` |
 | `BenefitsLossesAndExpenses` | item of `insurer-pretax-income` |
 | `PolicyholderBenefitsAndClaims`, `PolicyAcquisitionCostAmortization`, `InterestCreditedToPolicyholders` | child of `benefits-losses-and-expenses` |
 | `Investments`, `PremiumsReceivable`, `ReinsuranceRecoverables`, `DeferredPolicyAcquisitionCosts`, `SeparateAccountAssets` | child of `insurer-assets` |
@@ -1551,10 +1551,11 @@ segments. No standard concept holds them, so they stay as-is facts.
   the facts of one filing only. The checked parts of `Revenue` are the five parts below
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
-  `InterestExpenseDebt`, and the checked part of `FuturePolicyBenefits` is
+  `InterestExpenseDebt`, the checked part of `LeaseIncome` is `OperatingLeaseLeaseIncome`, and the
+  checked part of `FuturePolicyBenefits` is
   `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`. The rules are
-  `us-gaap/part/revenue@2`, `us-gaap/narrow-part/interest-expense@2`, and
-  `us-gaap/part/future-policy-benefits@1`. So the
+  `us-gaap/part/revenue@2`, `us-gaap/narrow-part/interest-expense@2`,
+  `us-gaap/narrow-part/lease-income@1`, and `us-gaap/part/future-policy-benefits@1`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -2512,7 +2513,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - Arrow Financial and New Peoples Bankshares report too few members in their 10-Ks of 2025, so their
   `Revenue` stays open for that year.
 - 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
-  `Assets`. The negative other check finds them.
+  `Assets`. No check finds them yet. The planned negative other check of `assets` covers them (see
+  "Statement Lines of Each Template").
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding. The same holds for a `Revenue` that
   `gross-profit` derives from a filed `GrossProfit` and `CostOfRevenue`.
@@ -2535,6 +2537,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `PremiumsEarned` | Premiums earned | `insurer-revenue` | +1 | flow | `PremiumsEarnedNet` |
 | `NetInvestmentIncome` | Net investment income | `insurer-revenue` | +1 | flow | `NetInvestmentIncome`, `InvestmentIncomeNet` |
+| `CustomerRevenue` | Revenue from customers | `insurer-revenue` | +1 | flow | `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax` |
+| `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet`. Other parts: `DirectFinancingLeaseLeaseIncome`, `SalesTypeLeaseLeaseIncome` |
 | `BenefitsLossesAndExpenses` | Total benefits, losses, and expenses | `insurer-pretax-income` | −1 | flow | `BenefitsLossesAndExpenses`, `CostsAndExpenses` |
 | `PolicyholderBenefitsAndClaims` | Benefits and claims | `benefits-losses-and-expenses` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet`, `LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1` |
 | `PolicyAcquisitionCostAmortization` | Amortization of policy acquisition costs | `benefits-losses-and-expenses` | +1 | flow | `DeferredPolicyAcquisitionCostAmortizationExpense` |
@@ -2568,6 +2572,12 @@ The groups of the insurer template. All are open:
   `PretaxIncome` in 77 of 87 10-Ks. The other 10 report income outside both totals. Allstate sold a
   business, Arch Capital holds affiliates, and Berkshire Hathaway shows its investment gains
   apart. The other line holds these amounts.
+- **Customer revenue and lease income** hold the other businesses of an insurer, such as the railroad and the
+  retailers of Berkshire Hathaway. Amendment 5 of [ADR 0151](../docs/adr/0151-statement-lines-per-template.md)
+  records why.
+- **Known limit.** An insurer can count its premiums as revenue from customers. The lines are then more than `Revenue`.
+  This holds for 3 of 23 insurer filings with a customer revenue. No check finds them, because the negative other
+  check reads no group of a template.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
 - **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` is
@@ -2599,7 +2609,8 @@ The groups of the insurer template. All are open:
   `PolicyholderWithdrawals`. Amendment 2 of
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the count.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
-  future policy benefits with the claims. The negative other check finds them.
+  future policy benefits with the claims. No check finds them yet. The planned negative other check of
+  `liabilities` covers them (see "Statement Lines of Each Template").
 - **Template check.** One check holds for the insurer:
 
 | Check | Terms | Relation | Whole | Holds in |
@@ -3902,7 +3913,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
   `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`,
-  `InterestExpenseDebt`, and `TreasuryStockValueAcquiredCostMethod`. `PartAliases::narrow_parts` holds them.
+  `InterestExpenseDebt`, `TreasuryStockValueAcquiredCostMethod`, and `OperatingLeaseLeaseIncome`. `PartAliases::narrow_parts` holds them.
 - The domestic pretax income is no narrow part, although filers also report it next to the total. It
   counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as

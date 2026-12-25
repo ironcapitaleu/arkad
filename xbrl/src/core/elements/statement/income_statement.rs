@@ -69,6 +69,13 @@ innermost_concepts! {
         PremiumsEarned => "Premiums Earned",
         /// Income of the investments of an insurer, after the investment expenses.
         NetInvestmentIncome => "Net Investment Income",
+        /// Revenue from contracts with customers, such as goods, freight, and fees. For an insurer, it
+        /// is the revenue of its other businesses.
+        CustomerRevenue => "Revenue From Customers",
+        /// Income of a lessor from its leases. The total of all leases always counts. The income of
+        /// operating leases alone counts only if the filing reports no net investment income, because an
+        /// insurer can hold its rent there.
+        LeaseIncome => "Lease Income",
         /// All costs of an insurer: benefits, claims, and expenses.
         BenefitsLossesAndExpenses => "Benefits, Losses, and Expenses",
         /// Benefits and claims that an insurer incurred in the period, after reinsurance. If the
@@ -173,7 +180,10 @@ impl Placed for IncomeStatementConcept {
                 IncomeStatementGroup::NoninterestExpense.name(),
                 Weight::Plus,
             ),
-            Self::PremiumsEarned | Self::NetInvestmentIncome => {
+            Self::PremiumsEarned
+            | Self::NetInvestmentIncome
+            | Self::CustomerRevenue
+            | Self::LeaseIncome => {
                 Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus)
             }
             Self::BenefitsLossesAndExpenses => Placement::child(
@@ -426,6 +436,14 @@ mod tests {
             ),
             (
                 IncomeStatementConcept::NetInvestmentIncome,
+                Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::CustomerRevenue,
+                Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
+            ),
+            (
+                IncomeStatementConcept::LeaseIncome,
                 Placement::child(IncomeStatementGroup::InsurerRevenue.name(), Weight::Plus),
             ),
             (

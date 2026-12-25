@@ -3544,6 +3544,20 @@
           "weight": 1
         },
         {
+          "concept": "CustomerRevenue",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Revenue from customers",
+          "weight": 1
+        },
+        {
+          "concept": "LeaseIncome",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Lease income",
+          "weight": 1
+        },
+        {
           "concept": "Revenue",
           "depth": 1,
           "kind": "other",
@@ -3558,6 +3572,18 @@
             {
               "children": [],
               "concept": "NetInvestmentIncome",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "CustomerRevenue",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "LeaseIncome",
               "start": false,
               "weight": 1
             }

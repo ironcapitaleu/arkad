@@ -64,6 +64,19 @@ interest on debt would show it as its whole interest expense.
 `InterestExpenseOperating` can show the same pattern, but it is not the whole in only 2 of 21
 values.
 
+## Amendment 2: The Lease Income of a Segment
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-25 |
+| Decided by | The agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020), accessed 2026-12-25 |
+
+`OperatingLeaseLeaseIncome` is a part of `LeaseIncome`. In 57 of 73 periods with a filed total, it is not the
+whole ([ADR 0151](0151-statement-lines-per-template.md), Amendment 5). It gets the check of decision 1 too.
+
+`LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`, a part of `FuturePolicyBenefits`, also
+has the check.
+
 ## Options Considered
 
 The allowance, measured on 2026-12-05 with the facts of the SPIKE.

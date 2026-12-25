@@ -445,6 +445,8 @@ Comprehensive Income
         let expected_result = "\
 \x20 Premiums Earned
   Net Investment Income
+  Revenue From Customers
+  Lease Income
   Other of Revenue
 Revenue
   -Benefits, Losses, and Expenses

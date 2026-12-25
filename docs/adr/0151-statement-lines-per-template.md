@@ -231,6 +231,56 @@ Consequences:
   `restated`. 34 dates of 7 filers have this case, and no restatement caused it.
 - The stored candidates need a full replay, because the scope is new. `TRANSFORM_VERSION` goes to 29.
 
+## Amendment 5: Two Lines for the Other Businesses of an Insurer
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-25 |
+| Decided by | The agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020) (accessed 2026-12-25). The project owner approved the four revenue lines of Berkshire Hathaway: premiums, revenue from customers, lease income, and other revenue |
+
+### Reason
+
+Berkshire Hathaway earns most of its revenue outside insurance. For 2025, "Other revenue" held all of its
+371,444 million USD of revenue, less the premiums. Its lines for sales, freight, energy, and investment income
+are extension concepts, so no alias list can name them for other companies.
+
+### Decision
+
+The group `insurer-revenue` gets two standard concepts:
+
+1. **`CustomerRevenue`** is the revenue from contracts with customers. Its two aliases are also parts of `Revenue`.
+2. **`LeaseIncome`** is the income of a lessor. Its part `OperatingLeaseLeaseIncome` counts only if the filing
+   reports no net investment income, because MetLife and others hold their rent in it.
+   The total `LeaseIncome` always counts. One insurer of the count below reports it next to a net investment
+   income: Markel, with 232 million USD for 2025. Its segments with the rent have no investment income.
+3. **`OperatingLeaseLeaseIncome` is a narrow part**, by the rules of
+   [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md). In the same archives, companies of all
+   industries report it next to the total in 73 periods. The two values differ in 57 of them.
+4. **A segment gets `OperatingLeaseLeaseIncome` only if the part is the whole for the company.** The 57 periods
+   show that the part is often not the whole. Amendment 2 of
+   [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) extends its check to this part.
+
+| Option | Lines of Berkshire Hathaway for 2025 | Helps other insurers |
+| ------ | ------------------------------------ | -------------------- |
+| **A (chosen): two concepts of US GAAP** | 247,244 and 10,034 million USD | 22 more filings get a customer revenue |
+| B: a list of the extension concepts of one company | Seven lines | No, and it breaks if the company renames one |
+| C: no new line | None | No |
+
+The counts are from the 137 insurer filings (SIC 6300 to 6399) of the Notes archives `2026_02`, `2026_03`, and
+`2026_10`, read on 2026-12-25. 133 of them report `Revenues`.
+
+### Consequence
+
+- The railroad, the energy business, and the retailers of Berkshire Hathaway stay inside one line.
+- Its investment income stays in "Other revenue", because it has only an extension concept.
+- Every filing resolves the two concepts, so silver also holds them for companies of other templates. No layout
+  of another template shows them.
+- The line sum of [ADR 0171](0171-line-sum-fills-a-line-of-revenue.md) can now give both lines. For lease income, it reads only the element `LeaseIncome`.
+- The transform version rises to 34, so the next run reads every company again.
+- In 3 of the 23 filings, the lines are now more than `Revenue`, because the filing also tags premiums or
+  other income as revenue from customers: Porch Group by 66 %, Hartford by 1.3 %, and Kingsway by 1.2 %. No
+  check names them, because the negative other check reads no group of a template.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
