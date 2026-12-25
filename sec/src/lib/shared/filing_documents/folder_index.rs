@@ -1,7 +1,8 @@
 //! # Folder Index
 //!
 //! Provides [`FolderIndex`], the member names of the folder of one filing, parsed from its
-//! `index.json`, and the rules that pick the XBRL instance and the label file from them.
+//! `index.json`, and the rules that pick the XBRL instance, the label file, and the calculation
+//! file from them.
 
 use serde::{Deserialize, Serialize};
 
@@ -18,8 +19,20 @@ const INLINE_INSTANCE_SUFFIX: &str = "_htm.xml";
 /// The suffix of the label linkbase.
 const LABEL_FILE_SUFFIX: &str = "_lab.xml";
 
+/// The suffix of the calculation linkbase.
+const CALCULATION_FILE_SUFFIX: &str = "_cal.xml";
+
+/// The suffix of the schema of the filer. A folder without a `_cal.xml` can hold the calculation
+/// linkbase in this file.
+const SCHEMA_SUFFIX: &str = ".xsd";
+
 /// The suffixes of the four linkbases, which are never the instance.
-const LINKBASE_SUFFIXES: [&str; 4] = ["_cal.xml", "_def.xml", LABEL_FILE_SUFFIX, "_pre.xml"];
+const LINKBASE_SUFFIXES: [&str; 4] = [
+    CALCULATION_FILE_SUFFIX,
+    "_def.xml",
+    LABEL_FILE_SUFFIX,
+    "_pre.xml",
+];
 
 /// The member that the SEC adds to each folder with XBRL. It is not the instance.
 const FILING_SUMMARY: &str = "FilingSummary.xml";
@@ -43,11 +56,14 @@ impl FolderIndex {
         &self.member_names
     }
 
-    /// Picks the XBRL instance and the label file of the folder.
+    /// Picks the XBRL instance, the label file, and the calculation file of the folder.
     ///
     /// - The instance is the one member that ends in `_htm.xml`. If none exists, it is the one
     ///   `.xml` member that is not `FilingSummary.xml` and is not a linkbase.
     /// - The label file is the one member that ends in `_lab.xml`, or `None`.
+    /// - The calculation file is the one member that ends in `_cal.xml`. If none exists, it is the
+    ///   one `.xsd` member. Without a single candidate it is `None`, never an error, because the
+    ///   instance is complete without it.
     ///
     /// The rules compare ASCII letters without case.
     ///
@@ -109,7 +125,18 @@ impl FolderIndex {
                 )
             })?;
 
-        Ok(FilingDocuments::new(instance, label_file))
+        Ok(FilingDocuments::new(instance, label_file)
+            .with_calculation_file(self.calculation_file()))
+    }
+
+    /// Returns the one `_cal.xml` member, else the one `.xsd` member, or `None` if the rule that
+    /// decides matches no single member.
+    fn calculation_file(&self) -> Option<String> {
+        match self.single_match(is_calculation_file) {
+            Ok(None) => self.single_match(is_schema),
+            calculation_file => calculation_file,
+        }
+        .unwrap_or_default()
     }
 
     /// Returns the one name that matches `rule`, `None` if no name matches, or the number of
@@ -196,6 +223,14 @@ fn is_label_file(name: &str) -> bool {
     ends_with_ignoring_case(name, LABEL_FILE_SUFFIX)
 }
 
+fn is_calculation_file(name: &str) -> bool {
+    ends_with_ignoring_case(name, CALCULATION_FILE_SUFFIX)
+}
+
+fn is_schema(name: &str) -> bool {
+    ends_with_ignoring_case(name, SCHEMA_SUFFIX)
+}
+
 /// Returns `true` if `name` ends in `suffix`, with ASCII letters compared without case.
 fn ends_with_ignoring_case(name: &str, suffix: &str) -> bool {
     name.len() >= suffix.len()
@@ -243,7 +278,8 @@ mod tests {
         let expected_result = Ok(FilingDocuments::new(
             "alco-20260908_htm.xml",
             Some("alco-20260908_lab.xml".to_string()),
-        ));
+        )
+        .with_calculation_file(Some("alco-20260908.xsd".to_string())));
 
         let result = parsed(INLINE_XBRL_FOLDER_INDEX_URL, INLINE_XBRL_FOLDER_INDEX)
             .select_documents(&accession_number);
@@ -260,7 +296,8 @@ mod tests {
         let expected_result = Ok(FilingDocuments::new(
             "aapl-20170930.xml",
             Some("aapl-20170930_lab.xml".to_string()),
-        ));
+        )
+        .with_calculation_file(Some("aapl-20170930_cal.xml".to_string())));
 
         let result = parsed(PLAIN_XBRL_FOLDER_INDEX_URL, PLAIN_XBRL_FOLDER_INDEX)
             .select_documents(&accession_number);
@@ -426,5 +463,73 @@ mod tests {
         assert!(
             matches!(result, Err(InvalidFolderIndex { url, .. }) if url == INLINE_XBRL_FOLDER_INDEX_URL)
         );
+    }
+
+    /// Returns the calculation file that the rules pick from a folder with an instance and `names`.
+    fn picked_calculation_file(names: &[&str]) -> Option<String> {
+        let accession_number = AccessionNumber::new("0000003545-26-000047").expect(
+            "Given a hardcoded accession number of the right shape, creation should always succeed",
+        );
+        let names = [&["alco-20260908_htm.xml"], names].concat();
+        folder_index(&names)
+            .select_documents(&accession_number)
+            .expect("Given a folder with one inline instance, the selection should always succeed")
+            .calculation_file()
+            .map(str::to_owned)
+    }
+
+    #[test]
+    fn should_prefer_the_cal_xml_member_when_the_folder_also_has_a_schema() {
+        let names = ["alco-20260908.xsd", "alco-20260908_cal.xml"];
+
+        let expected_result = Some("alco-20260908_cal.xml".to_string());
+
+        let result = picked_calculation_file(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pick_the_schema_as_the_calculation_file_when_the_folder_has_no_cal_xml_member() {
+        let names = ["alco-20260908.xsd"];
+
+        let expected_result = Some("alco-20260908.xsd".to_string());
+
+        let result = picked_calculation_file(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pick_no_calculation_file_when_the_folder_has_neither_a_cal_xml_member_nor_a_schema() {
+        let names = ["alco-20260908_lab.xml"];
+
+        let expected_result = None;
+
+        let result = picked_calculation_file(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pick_no_calculation_file_when_the_folder_has_two_cal_xml_members() {
+        let names = ["a_cal.xml", "b_cal.xml", "alco-20260908.xsd"];
+
+        let expected_result = None;
+
+        let result = picked_calculation_file(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pick_no_calculation_file_when_the_folder_has_two_schemas_and_no_cal_xml_member() {
+        let names = ["a.xsd", "b.xsd"];
+
+        let expected_result = None;
+
+        let result = picked_calculation_file(&names);
+
+        assert_eq!(result, expected_result);
     }
 }

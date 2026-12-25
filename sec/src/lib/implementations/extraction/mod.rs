@@ -142,6 +142,7 @@
 //!     filing_index: writer(),
 //!     instance: writer(),
 //!     labels: writer(),
+//!     calculations: writer(),
 //!     submissions: writer(),
 //! };
 //! let as_of = date(2026, 10, 31);
@@ -186,24 +187,22 @@
 use storage::implementations::repository::filesystem::IngestionMode;
 use uuid::Uuid;
 
+use crate::implementations::states::extract::daily_index;
 use crate::implementations::states::extract::daily_index::DetectFilingsSuperState;
 use crate::implementations::states::extract::daily_index::builder::{
     DetectFilingsSuperStateBuilder, NoDate,
 };
 use crate::implementations::states::extract::filing::ExtractFilingSuperState;
-use crate::implementations::states::extract::filing::builder::{
-    ExtractFilingSuperStateBuilder, NoFilingIndexRepository, NoFilingRef, NoInstanceRepository,
-    NoLabelsRepository,
-};
+use crate::implementations::states::extract::filing::builder::UnfilledFilingBuilder;
 use crate::implementations::states::extract::submissions::ExtractSubmissionsSuperState;
 use crate::implementations::states::extract::submissions::builder as submissions_builder;
 use crate::implementations::states::extract::submissions::builder::{
     ExtractSubmissionsSuperStateBuilder, NoCik,
 };
-use crate::implementations::states::extract::{daily_index, filing};
 use crate::shared::raw_repository::RawRepository;
 use crate::shared::raw_source::{
-    RawDailyIndex, RawFilingIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels,
+    RawDailyIndex, RawFilingIndex, RawSubmissions, RawXbrlCalculations, RawXbrlInstance,
+    RawXbrlLabels,
 };
 
 pub mod all;
@@ -369,23 +368,17 @@ impl Incremental {
     /// Returns the builder of an [`ExtractFilingSuperState`] for the run.
     ///
     /// The builder still needs a filing, an SEC client, a folder index repository of type `X`, an
-    /// instance repository of type `I`, and a labels repository of type `L`.
+    /// instance repository of type `I`, a labels repository of type `L`, and a calculations repository
+    /// of type `K`.
     #[must_use]
     pub fn filing<
         X: RawRepository<RawFilingIndex>,
         I: RawRepository<RawXbrlInstance>,
         L: RawRepository<RawXbrlLabels>,
+        K: RawRepository<RawXbrlCalculations>,
     >(
         &self,
-    ) -> ExtractFilingSuperStateBuilder<
-        NoFilingRef,
-        filing::builder::NoSecClient,
-        Uuid,
-        IngestionMode,
-        NoFilingIndexRepository<X>,
-        NoInstanceRepository<I>,
-        NoLabelsRepository<L>,
-    > {
+    ) -> UnfilledFilingBuilder<Uuid, IngestionMode, X, I, L, K> {
         ExtractFilingSuperState::builder()
             .execution_id(self.execution_id)
             .ingestion_mode(IngestionMode::Incremental)
@@ -443,7 +436,8 @@ mod tests {
     use crate::tests::fixtures::sample_http_client::sample_sec_client::always_responding::AlwaysRespondingSecClient;
     use crate::tests::fixtures::sample_write_repository::{
         FakeDailyIndexRepository, FakeFilingIndexRepository, FakeNotesRepository,
-        FakeSubmissionsRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeSubmissionsRepository, FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
     };
 
     type NotesSuperState =
@@ -651,6 +645,7 @@ mod tests {
             .filing_index_repository(FakeFilingIndexRepository::new())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         let result = incremental
@@ -660,6 +655,7 @@ mod tests {
             .filing_index_repository(FakeFilingIndexRepository::new())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         assert_eq!(result, expected_result);

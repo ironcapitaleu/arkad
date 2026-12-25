@@ -94,6 +94,7 @@ async fn run_batch() -> Result<(), Box<dyn Error + Send + Sync>> {
             filing_index: raw_store.writer(),
             instance: raw_store.writer(),
             labels: raw_store.writer(),
+            calculations: raw_store.writer(),
             submissions: raw_store.writer(),
         },
         full_index: raw_store.writer(),
