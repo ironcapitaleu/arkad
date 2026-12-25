@@ -144,10 +144,16 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. The five kinds are `none-reported`, a sum of
-the kind `filed-sum`, a sum of the kind `parts-total`, a value of the kind `narrow-part` or `total`, and every other
-value. Nine months of the kind `none-reported` fit a year of every kind. The
-TTM does not compare the kinds of the other quarters. A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+two kinds, the TTM is `null`, because its quarters can be of two kinds. The kind follows from the rule of the value:
+
+- `none-reported`
+- `filed-sum`
+- `parts-total`
+- `narrow-part` or `total`, which are one kind
+- every other rule, which is one kind
+
+Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
+quarters. A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
@@ -1025,7 +1031,7 @@ section holds two lists and one table:
 | Field | Value |
 | ----- | ----- |
 | `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
-| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months. Earlier months with none reported have no fact, so `rules` does not name their rule and `subtract` is empty |
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 

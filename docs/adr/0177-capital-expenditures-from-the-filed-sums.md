@@ -95,11 +95,12 @@ and have a full year of operating cash flow.
   also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear.
   The rule skips a line that combines investing and financing, so a purchase in it stays unseen. `2024q1` has no such
   line in a cash flow statement.
-- **A net line can make the value too low.** If the filer reports only the net of purchases and sales, and it is cash
+- **A net line can make the value too low or too high.** If the filer reports only the net of purchases and sales, and it is cash
   out, the rule counts the net. If the linkbase also proves the purchase and the proceeds below it, the rule counts the
   purchase. The name of the proceeds must start with `Proceeds`. In `2024q1`, this changes one filer: Avis Budget has
   15,458 million USD in place of 7,346 million (0000723612-24-000007). Terreno Realty deducts assumed debts below a
-  purchase, not proceeds, so its cash line counts (0001476150-24-000004).
+  purchase, not proceeds, so its cash line counts (0001476150-24-000004). Proceeds split a net line even if another
+  line below it is unclear or an assumed debt. The value can then be too low or too high.
 - **A mixed line can make the value too high.** If one line holds property and intangible assets, and the linkbase does
   not split it into clear lines, the rule counts the whole line.
 - **The Notes reader must also keep the group of the whole cash flow statement.** It keeps only the groups with an

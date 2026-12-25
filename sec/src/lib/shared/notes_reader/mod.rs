@@ -1,6 +1,6 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the investing sums of `cal` of one
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the cash flow sums of `cal` of one
 //! Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
 //! [`bucket_filings`], which send one filing at a time to a channel.
 //!
@@ -50,12 +50,12 @@ use columns::{
 /// discontinued operations. An element of the filer with this start counts too.
 const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
 
-/// The start of the name of each US GAAP total of the operating cash flow. A sum with such a line is the
-/// change in cash, so it shows the whole cash flow statement.
+/// The start of the name of each US GAAP total of the operating cash flow. The sum of the whole cash flow
+/// statement has such a line. Another measure of the filer can have one too.
 const OPERATING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInOperatingActivities";
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
-/// and `version`, the `tag` rows of its members, and the investing sums of its selected filings.
+/// and `version`, the `tag` rows of its members, and the cash flow sums of its selected filings.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
@@ -69,14 +69,15 @@ pub struct NotesMaps {
     custom_members: HashMap<(String, String), MemberTagRow>,
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
-    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an
-    /// investing total.
+    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an investing
+    /// total as a parent or an operating total as a child.
     cash_flow_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups of these filings that sum up the investing cash flow.
+    /// `cal.tsv`, it keeps the groups of these filings with an investing total as a parent or an operating total
+    /// as a child.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -143,7 +144,7 @@ impl NotesMaps {
 
     /// Builds the rows of one filing: its `sub` row, its `num` and `txt` rows, the `dim` rows that
     /// the `num` and `txt` rows name through `dimh`, the `tag` rows that the `num` rows name, the
-    /// `tag` row of each member that the `dim` rows name, and the `cal` rows of its investing sums.
+    /// `tag` row of each member that the `dim` rows name, and the `cal` rows of its cash flow sums.
     ///
     /// The `dim` rows follow the order of `dimh`, the `tag` rows the order of `tag` and `version`,
     /// and the member rows the order of the member. A `dimh`, a `tag`, or a member with no row in
@@ -245,7 +246,7 @@ impl NotesMaps {
 }
 
 /// Returns the `cal` rows of each selected filing by `adsh`, of the groups that hold an investing
-/// total as a parent. The rows of a filing follow the order of `grp` and `arc`.
+/// total as a parent or an operating total as a child. The rows of a filing follow the order of `grp` and `arc`.
 ///
 /// Reads `cal.tsv` twice, because the row with the total can follow the other rows of its group.
 ///
@@ -653,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn should_leave_out_a_group_when_it_has_no_investing_total() {
+    fn should_leave_out_a_group_when_it_has_no_cash_flow_total() {
         let maps = maps_with_cal(&[
             (SELECTED_ADSH, "1", "1", "Assets", "AssetsCurrent"),
             (

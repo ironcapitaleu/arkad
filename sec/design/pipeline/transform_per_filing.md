@@ -466,10 +466,15 @@ pub struct FilingRows {
   `ShareRepurchases` ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md), Amendment 1).
   A unit of `transform_version` 37 or later holds these values. A unit of an older version has no value
   there, until a full replay writes the unit again.
-- A filing without another value of the capital expenditures gets the sum of the purchase lines of its own calculation
-  linkbase, or 0 if its complete statement has none
-  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A Notes
-  unit of `transform_version` 38 or later, and a filing day unit of 39 or later, holds these values. A unit of an older
+- `ParseInstanceFiling` finds the namespace of the filer by the date of its schema file
+  ([ADR 0178](../../../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). An instance unit of
+  `transform_version` 38 or later holds the filing ID as the family of the facts and the members in this
+  namespace. In an older unit, they have an undeclared family if their prefix does not name the schema file. A full
+  replay writes the unit again.
+- If no other rule gives the capital expenditures, the filing gets the sum of the purchase lines of its own
+  calculation linkbase. If its complete statement has none, the value is 0
+  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A Notes unit
+  of `transform_version` 39 or later, and a filing day unit of 40 or later, holds these values. A unit of an older
   version has no value there, until a full replay writes the unit again. A filing day whose calculation files the store
   does not hold gets these values only after a daily run stores the files.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
