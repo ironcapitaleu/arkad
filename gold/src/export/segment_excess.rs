@@ -158,6 +158,32 @@ mod tests {
     }
 
     #[test]
+    fn should_return_false_when_an_elimination_lowers_the_sum_to_the_revenue() {
+        let body = company(&json!([
+            segment("business", None, [None, Some(120)]),
+            segment("business", None, [None, Some(-20)]),
+        ]));
+
+        let expected_result = BTreeMap::from([("business".to_owned(), false)]);
+
+        let result = axes_with_excess(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_axis_when_the_revenue_is_zero() {
+        let mut body = company(&json!([segment("business", None, [None, Some(100)])]));
+        body["financials"]["annual"]["lines"]["Revenue"] = json!([100, 0]);
+
+        let expected_result = BTreeMap::new();
+
+        let result = axes_with_excess(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_leave_out_the_axis_when_the_company_has_no_revenue() {
         let mut body = company(&json!([segment("business", None, [None, Some(100)])]));
         body["financials"]["annual"]["lines"] = json!({});

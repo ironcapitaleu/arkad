@@ -32,6 +32,33 @@ The silver tables hold no link from a member to the member that contains it. The
 
 `gold/DESIGN.md`, "`segments`", step 6, holds the limits of the rule.
 
+## Amendment 1: The Manifest of a Release Counts the Companies With an Excess
+
+Date: 2026-12-25. Decided by the agent of STA-1019
+([STA-1019](https://linear.app/state-machine/issue/STA-1019), accessed 2026-12-25).
+
+### Reason
+
+A segment that counts twice breaks no schema, so no check of the export sees it. An excess without a proof
+stays (Decision 2), so a check that stops the release never passes.
+
+### Decision
+
+The export job counts, per segment axis, the companies whose segments exceed their revenue by more than 5 %.
+It writes the count into the manifest of the release and into `latest.json`.
+
+- **The export job, not the SQL of gold.** The job already reads each company file, so the count bills no
+  query. It covers the values that the site shows.
+- **5 %, not the 1 % of the rule.** The rule starts early and then asks for a proof. The count has no proof, so
+  a small difference, such as sales between segments, stays out of it.
+- **Negative entries count.** An elimination lowers the sum, as it does for a reader who adds the segments.
+  The counts in "Context" and "Options Considered" add only positive entries, so they are higher.
+
+### Consequence
+
+A comparison of two manifests shows a regression. On the release of 2026-12-24, before the rule of this ADR,
+the counts are 570 for `business`, 576 for `geographic`, and 455 for `product`.
+
 ## Options Considered
 
 | Option | Effect |

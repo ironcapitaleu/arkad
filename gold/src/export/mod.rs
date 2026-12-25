@@ -61,8 +61,9 @@ pub struct Manifest {
     /// The number of files in the archive.
     pub files: usize,
     /// The number of companies per segment axis whose segments add up to more than 105 % of the
-    /// company revenue in their latest fiscal year, such as `{"business": 12}`. A higher number
-    /// than in the last release points to segments that count twice. It fails no check.
+    /// company revenue, such as `{"business": 12}`. The latest fiscal year with a segment revenue
+    /// on the axis decides. A higher number than in the last release can point to segments that
+    /// count twice. It fails no check.
     pub companies_with_segment_excess: BTreeMap<String, usize>,
 }
 
@@ -91,7 +92,7 @@ pub struct Manifest {
 /// # Panics
 ///
 /// Panics if [`layouts_row`] panics. The serialization of the manifest never panics, because the
-/// manifest holds only strings, numbers, and a map with string keys.
+/// manifest holds only strings, numbers, and maps with string keys.
 pub async fn export<S, R>(
     source: &S,
     store: &R,
@@ -116,7 +117,7 @@ where
     }
     let (manifest, archive) = files.finish(build_id)?;
     let manifest_bytes = Bytes::from(serde_json::to_vec_pretty(&manifest).expect(
-        "Given a manifest of strings, numbers, and a map with string keys, the serialization should always succeed",
+        "Given a manifest of strings, numbers, and maps with string keys, the serialization should always succeed",
     ));
     store
         .put(ReleaseObject {
