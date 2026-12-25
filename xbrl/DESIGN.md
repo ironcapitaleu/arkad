@@ -3321,8 +3321,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
       count, because it is a detail of one purchase. `PartAliases::detail_axes` names the two axes,
       `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. The value still counts if
       it has the member `NonrelatedParty` on any axis, or if it is above the cost. It also counts if the
-      cost has a value on one of the two axes, because the cost without dimensions can then leave out that
-      purchase.
+      cost has a value on one of the two axes. The cost without dimensions can then omit that purchase.
       A 10-Q can report the cash only for the year to date, and the cost also for each quarter. Next to
       repurchased shares under another element, the cost can hold only the shares withheld for the taxes
       of employees.

@@ -85,7 +85,7 @@ value, because the amendment only removes a condition:
 Consequences:
 
 - Fiserv gets 1,635 million USD for 2020 and 2,565 million USD for 2021. The 10-K for 2021 gives no value for
-  2019, because the purchase of 588 million USD in 2021 is above the cost of 393 million USD.
+  2019. The purchase of 588 million USD in 2021 is above the cost of 393 million USD.
 - Venu gets 1.5 million USD for 2024, as its own element for the payment. It gets 6.4 million USD for 2025, but
   its own element `AcquisitionOfTreasuryStockFromSaleOfPropertyRelatedParty` shows that it took these shares
   for property and paid no cash. This value is wrong as cash, and the amendment adds it. The cost cannot tell
