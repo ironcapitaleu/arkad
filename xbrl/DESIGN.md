@@ -3666,6 +3666,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `core/roll-up/liabilities@1`: a closed group of the roll-up tree.
 - `core/period/q4-from-fy@2`: a period identity.
 - `core/dedup/newest-filing@1`: a dedup rule.
+- `core/contradicted-total/operating-expenses@1`: a total that the filing reports as its operating expenses (see
+  "Contradicted Total").
 - `core/sum/debt-maturities@1`: the check of a sum of a disclosure, `core/sum/<SUM_NAME>@1`. It
   gives findings and no value. Its own kind keeps the names of sums apart from other checks.
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
@@ -4030,6 +4032,29 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
   kind of the nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
+
+### Contradicted Total
+
+A filer can put the element of a total on one line of it. `core::contradicted_total::without_contradicted_totals`
+drops such a total from the candidates before `core/dedup/newest-filing@1`
+([ADR 0179](../docs/adr/0179-a-contradicted-total-gives-way.md)).
+
+- **Totals.** The rule tests each cost between `Revenue` and `PretaxIncome` that has parts, in the groups of the
+  template of the period: `NoninterestExpense` of a bank and `BenefitsLossesAndExpenses` of an insurer.
+- **Proven costs.** These are `Revenue` less `PretaxIncome` and less the other costs, such as
+  `ProvisionForCreditLosses`. If `PretaxIncome` has no value, `NetIncome` plus `IncomeTaxExpense` takes its place.
+- **Test.** A total is contradicted if its parts add up to more than the total, the proven costs are at least as high as
+  the parts, and the total leaves out more than 10% of the proven costs.
+- **Replacement.** The newest total that is left counts. If none is left, `OperatingExpenses` gives the total if it
+  equals the proven costs within 0.1%. Otherwise the period has no total.
+- **Correct totals below their parts** stay. A gain on market risk benefits lowers the total and the proven costs alike.
+- The rule reads the values of all filings without dimensions, because a filing with a wrong element can lack the revenue.
+- A conflict on one of these values stops the rule.
+
+**Known limits.**
+
+- The rule does not test a derived fourth quarter.
+- A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.
 
 ### Durations Under 46 Days
 

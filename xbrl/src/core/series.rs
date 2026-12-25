@@ -3,7 +3,8 @@
 //! Provides [`standardize_series`], which runs the rules that need every filing of one entity, and
 //! its output [`SeriesOutcome`].
 //!
-//! The rules run in the order that [`standardize_series`] lists: [`newest_filing`], [`derive_q4`],
+//! The rules run in the order that [`standardize_series`] lists: [`without_contradicted_totals`],
+//! [`newest_filing`], [`derive_q4`],
 //! [`derive_from_closed_groups`], [`sum_segments`], the checks, the check of the required concepts,
 //! then chronology. Values with dimensions pass [`newest_filing`] and reach the output. Of the later
 //! rules, only [`sum_segments`] reads values with dimensions. No rule here builds the segment
@@ -12,6 +13,7 @@
 use super::candidate::Candidate;
 use super::chronology::check_chronology;
 use super::closed_group::derive_from_closed_groups;
+use super::contradicted_total::without_contradicted_totals;
 use super::dedup::{Series, newest_filing};
 use super::elements::CanonicalElementKind;
 use super::filing::Filing;
@@ -37,10 +39,11 @@ pub struct SeriesOutcome {
     pub findings: Vec<Finding>,
 }
 
-/// Runs [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the
-/// checks, and chronology on the candidates of one entity.
+/// Runs [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`],
+/// [`sum_segments`], the checks, and chronology on the candidates of one entity.
 ///
-/// The function calls, in this order:
+/// First, [`without_contradicted_totals`] drops the wrong totals from `candidates`. Each later step reads
+/// the candidates that are left. The function then calls, in this order:
 ///
 /// 1. [`newest_filing`] on `candidates`, which gives the series.
 /// 2. [`derive_q4`] on the series, with `candidates`, which gives the fourth quarters.
@@ -57,7 +60,7 @@ pub struct SeriesOutcome {
 ///
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
 /// the entity, for the forms and the fiscal year end. `assignments` holds the industry templates of
-/// `filings`. Steps 3, 6, and 8 read them as [`PeriodTemplates`]. If it is empty, no period has a
+/// `filings`. [`without_contradicted_totals`] and steps 3, 6, and 8 read them as [`PeriodTemplates`]. If it is empty, no period has a
 /// template. `conflicts` holds the
 /// [`Finding::Conflict`] findings of the filings of `candidates`. `required` holds the required
 /// standard concepts of the plug-in, such as [`UsGaap::required_concepts`]. `registry` gives the kind of
@@ -74,6 +77,8 @@ pub fn standardize_series(
     registry: &Registry<'_>,
 ) -> SeriesOutcome {
     let templates = PeriodTemplates::new(filings, assignments);
+    let candidates = without_contradicted_totals(candidates, &templates);
+    let candidates = candidates.as_ref();
     let series = newest_filing(candidates);
     let mut added = derive_q4(&series, candidates);
     let roll_ups = derive_from_closed_groups(&series, &added, &templates);
@@ -566,6 +571,45 @@ mod tests {
                 .collect::<Vec<_>>(),
             kinds(&outcome.findings),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The year reports 48 as its total, and a later copy of the year reports 8 from the line "Other". The
+    /// nine months report 36.
+    #[test]
+    fn should_derive_the_fourth_quarter_from_the_filed_total_when_a_later_filing_tags_another_line()
+    {
+        let later = source("0000320193-25-000079", date(2025, 11, 1));
+        let expense = IncomeStatementConcept::NoninterestExpense.element();
+        let income = |concept: IncomeStatementConcept, amount| {
+            value(&annual_report(), concept.element(), fiscal_year(), amount)
+        };
+        let candidates = vec![
+            income(IncomeStatementConcept::Revenue, "67"),
+            income(IncomeStatementConcept::CompensationExpense, "23"),
+            income(IncomeStatementConcept::PretaxIncome, "19"),
+            value(&annual_report(), expense, fiscal_year(), "48"),
+            value(&later, expense, fiscal_year(), "8"),
+            value(&annual_report(), expense, nine_months(), "36"),
+        ];
+        let filings = vec![filing("10-K", date(2024, 9, 28), "0928")];
+        let assignments = vec![assignment(&filings[0], Template::Bank, false)];
+
+        let expected_result = vec![
+            (nine_months().to_string(), "36".to_owned()),
+            (fourth_quarter().to_string(), "12".to_owned()),
+            (fiscal_year().to_string(), "48".to_owned()),
+        ];
+
+        let outcome = outcome_of(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let result: Vec<(String, String)> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.concept == expense)
+            .map(|fact| (fact.period.to_string(), fact.value.to_string()))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

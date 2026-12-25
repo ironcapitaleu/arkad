@@ -127,6 +127,8 @@ along the tree must not compute it.
   than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
+- `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
+  total of costs that its parts and the income contradict.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
   `restated`. A value with a scope never replaces a filed total. A line total or a narrow part

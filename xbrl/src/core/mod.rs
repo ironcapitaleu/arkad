@@ -17,6 +17,7 @@
 //! - [`concept`]: Concept names, namespace families, and namespaces.
 //! - [`confidence`]: How a standardized value was resolved.
 //! - [`currency_codes`]: The tables of currency codes.
+//! - [`contradicted_total`]: The filed totals of the costs that are no totals.
 //! - [`dedup`]: The dedup rules of the standardized layer.
 //! - [`elements`]: The standard concept set.
 //! - [`entity_name`]: The name of a company.
@@ -64,6 +65,7 @@ pub mod chronology;
 pub mod closed_group;
 pub mod concept;
 pub mod confidence;
+pub mod contradicted_total;
 pub mod currency_codes;
 pub mod dedup;
 pub mod elements;
