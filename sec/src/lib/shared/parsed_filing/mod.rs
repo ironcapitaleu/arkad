@@ -26,12 +26,14 @@ pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     /// The filing and its attributes as filed.
     pub filing: Filing,
-    /// The parser findings: `UnmappedRow`, `UndeclaredFamily`, and `InvalidLabelFile`.
+    /// The parser findings: `UnmappedRow`, `UndeclaredFamily`, `InvalidLabelFile`, and
+    /// `InvalidCalculationFile`.
     pub findings: Vec<Finding>,
     /// The labels of the members of the filing. Empty if the raw document holds none.
     pub member_labels: Vec<MemberLabel>,
-    /// The arcs of the calculation linkbase of the filer that sum up its cash flows. Empty if the
-    /// filing has none, if one of its `cal` rows breaks a rule, and for each instance filing.
+    /// The arcs of the calculation linkbase of the filer. A Notes filing has only the groups of its
+    /// cash flows, and an instance filing has every group. Empty if the filing has none, or if one
+    /// row or arc of its linkbase breaks a rule.
     pub filed_sums: Vec<CalculationArc>,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,

@@ -290,6 +290,7 @@ mod tests {
                 Finding::UndeclaredFamily { .. } => "UndeclaredFamily",
                 Finding::UnmappedRow { .. } => "UnmappedRow",
                 Finding::InvalidLabelFile { .. } => "InvalidLabelFile",
+                Finding::InvalidCalculationFile { .. } => "InvalidCalculationFile",
                 Finding::Conflict { .. } => "Conflict",
                 Finding::Gap { .. } => "Gap",
                 Finding::MissingRequired { .. } => "MissingRequired",

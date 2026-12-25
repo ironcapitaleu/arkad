@@ -49,6 +49,15 @@ pub enum Finding {
         /// The error of the UTF-8 decoder or of the XML parser.
         reason: String,
     },
+    /// The calculation file `cal.xml` of the filing is not UTF-8, is not XML, or has a link, a
+    /// locator, or an arc that breaks a rule, so the filing has no filed sum. The facts of the filing
+    /// stay.
+    InvalidCalculationFile {
+        /// The filing.
+        filing: FilingId,
+        /// The error of the UTF-8 decoder or of the XML parser, or the broken rule.
+        reason: String,
+    },
     /// At least one copy rank of a value key conflicts with rank 0: a copy disagrees with it, or a
     /// rank with another exact start lies nearer to a whole number of quarters than rank 0.
     /// `core/dedup/more-precise@1` keeps every rank and reports the conflict.
