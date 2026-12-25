@@ -407,9 +407,9 @@ the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply t
 | DZS | 1:3.56, 2017 | 1:5, 2017 to 2019 | The averages hold the split and the merger of 2016 |
 
 Gold keeps all 11 rows. American Airlines and DZS show a limit of the rule. A merger can change the
-shares and leave the net income of the past periods the same. Gold then counts it as a split. The company
-restated its past earnings per share by this ratio, so the per-share values need it. A share count can
-still be wrong. At DZS, a count from between the merger and the split needs 1:5, so gold shows it 40% too
+shares and leave the net income of the past periods the same. Gold then counts it as a split. Each
+of the two restated its past earnings per share by its ratio, so the per-share values need it. A share
+count can still be wrong. At DZS, a count from between the merger and the split needs 1:5, so gold shows it 40% too
 large. Without the row, it is 5 times too large.
 At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
 [STA-1080](https://linear.app/state-machine/issue/STA-1080), accessed 2026-12-25, checks the four rows
@@ -423,11 +423,14 @@ A false split adds a step. So a script compared the 42 new splits of the 38 comp
 total of each filing. It took the largest fall between two filings in a row near the split:
 
 - At 9, the total falls by the ratio, within 20%.
-- At 30, it falls by another factor of 2 or more. That agrees with a split and new shares after it, but
-  it does not prove the ratio. At CIK 1559754, with 1:1,300, the total goes from 277,439,783 to 1,011,365, and
+- At 29, it falls by a factor from 2 up to the ratio. That agrees with a split and new shares after it,
+  but it does not prove the ratio. At CIK 1559754, with 1:1,300, the total goes from 277,439,783 to 1,011,365, and
   then to 484,670,610.
-- At 3, it falls by less than 2. Condor Hospitality files the ratio, 1:6.5. CIK 1586495, 1:3.135, restates
-  31,350,683 shares to 10,000,000, which looks like a merger. CIK 1447382, 1:9,200, is open.
+- At 1, it falls by more than the ratio. CIK 1861622, 1:225, files a total of 225, which is the ratio and
+  not a count. The next filing gives 1,629,861.
+- At 3, it falls by less than 2. Condor Hospitality files the ratio, 1:6.5. The other two are open. At CIK
+  1586495, 1:3.135, the average goes from 31,350,683 to 10,000,000, which looks like a merger. At CIK
+  1447382, the ratio is 1:9,200.
 
 A count after a very large ratio can round to 0. The rows with 0 shares rise from 100 at 6 companies to
 245 at 19. The newest of them is of 2023-06-30.
