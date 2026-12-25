@@ -2427,6 +2427,25 @@ with an element below it in the calculation tree. For these filings,
   too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
   an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
+**Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
+the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
+passes its arcs. Without arcs, the rule gives nothing. A period where the copies of the line disagree has a candidate
+without a value, so it gets no filed sum.
+
+- **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
+  difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0. A
+  line with a conflict proves nothing.
+- **Whole statement.** If the filing reports no investing total, or 0, the sum with the operating cash flow as a line
+  takes the place of the investing total.
+- **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A line that is
+  not counted gives way to its own lines if these are proven. The lines of the operating and the financing cash flow
+  are no lines of the statement here.
+- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
+  line and no unclear line. A counted line in any other investing sum of the filing stops it.
+- **Weakest kinds.** Both give way like the parts total. In a fourth quarter, nine months with none reported fit
+  every year. A year with none reported fits only nine months with none reported.
+
 #### Lines of the Bank
 
 A filing that reports a concept of this table gets its value, whatever its template.
@@ -3629,6 +3648,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
   line that the filing does not report.
+- `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
+- `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
 - `us-gaap/member-template/deposits@1`: a rule that assigns an industry template to a segment member
@@ -3968,6 +3989,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
+| Filed sum and none reported | The kinds `filed-sum` and `none-reported` of the rule | Like the parts total |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
