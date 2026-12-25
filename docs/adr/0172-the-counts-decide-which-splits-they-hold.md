@@ -32,8 +32,9 @@ This ADR binds `shares`, and each later table that adjusts a count of shares for
    of the filing of the split and goes back date by date. It stops at the first change of a quarter of the split or
    more, on a log scale. The counts after it get no factor.
 2. **The average shares decide first.** If the average of one of these dates is restated by the ratio, the counts do
-   not hold the split. If the last change is a restated total, and the next total follows the total from before
-   the split, they do not hold it either, unless an average of one of these dates is repeated after the split.
+   not hold the split. The last change can be a restated total, with a next total that follows the total from
+   before the split. Then the counts do not hold the split either. One exception: a filing since the split repeats
+   an average of one of these dates.
 3. **A count does not hold an older split if it repeats a total from before it.** Either an earlier filing from before the
    split has the same total, or a filing since the split has the total times the ratio. The count gets the factor only if
    this brings it closer to the last count before it that repeats no such total.
@@ -52,7 +53,7 @@ jump that gold makes is one where the filed totals change by less than a quarter
 | Decision, but a restated total also says that the counts do not hold the split | 421 | 78 | 68 |
 | Move the split to the filing where the newest total changes | 470 | 102 | 84 |
 
-- The decision changes 386 dates of 163 companies. It adds 81 dates that gold dropped before, and drops 14.
+- The decision changes 386 dates of 162 companies. It adds 81 dates that gold dropped before, and drops 14.
 - The changes between the dates get smaller for 68 companies and larger for 8, by 0.25 or more on a log scale.
 - The option with the restated totals keeps wrong counts for Ryder and Omnicell. A company often restates an old
   total in the same filing in which gold sees the split, although the counts between them hold the split.

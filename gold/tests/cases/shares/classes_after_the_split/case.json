@@ -1,0 +1,6 @@
+{
+  "description": "The count of 2020-09-30 and its classes hold a split of 20 for 1 before the filing that shows the split. They get no factor. The count of 2020-06-30 and its classes get the factor 20.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

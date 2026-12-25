@@ -166,5 +166,53 @@
     "accepted": "2019-02-14T21:00:00Z",
     "source": "instance",
     "unit_key": "2019-02-14"
+  },
+  {
+    "filing_id": "sec:0001213900-24-091756",
+    "cik": "0001769768",
+    "period_end": "2024-06-30",
+    "value": 2044363,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2024-10-29",
+    "accepted": "2024-10-29T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2024-10-29"
+  },
+  {
+    "filing_id": "sec:0001213900-25-104179",
+    "cik": "0001769768",
+    "period_end": "2025-06-30",
+    "value": 4003859,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2025-10-30",
+    "accepted": "2025-10-30T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2025-10-30"
+  },
+  {
+    "filing_id": "sec:0001213900-26-116914",
+    "cik": "0001769768",
+    "period_end": "2026-06-30",
+    "value": 3200210,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2026-11-06",
+    "accepted": "2026-11-06T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2026-11-06"
+  },
+  {
+    "filing_id": "sec:0001213900-24-091756",
+    "cik": "0001769768",
+    "period_end": "2023-06-30",
+    "value": 544981,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2024-10-29",
+    "accepted": "2024-10-29T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2024-10-29"
   }
 ]

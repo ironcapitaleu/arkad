@@ -76,7 +76,7 @@ WITH
       AND CAST(totals.total AS FLOAT64) / medians.median < 500
   ),
   -- For each date: the total and the filing date of the latest filing, the same for the latest
-  -- filing with a class count, and the first filing date. A filing often repeats the total of an
+  -- filing with a class count, and the same for the first filing. A filing often repeats the total of an
   -- earlier date without its classes, so the classes can come from an earlier filing.
   dates AS (
     SELECT
@@ -97,13 +97,18 @@ WITH
         ORDER BY filed DESC, accepted DESC, filing_id DESC
         LIMIT 1
       )[SAFE_OFFSET(0)] AS latest_with_classes,
-      MIN(filed) AS first_filed,
+      ARRAY_AGG(
+        STRUCT(total, filed)
+        ORDER BY filed, accepted, filing_id
+        LIMIT 1
+      )[OFFSET(0)] AS first,
       ARRAY_AGG(STRUCT(total, filed, accepted, filing_id)) AS filed_totals
     FROM scaled
     WHERE period_end >= '2014-01-01'
     GROUP BY cik, period_end
   ),
-  -- The newest total of the filing of each split.
+  -- The newest total of the filing of each split. One filing can show two splits. A count holds both or
+  -- none, so their product counts. A product of 1 changes no count.
   splits AS (
     SELECT
       split.cik,
@@ -112,7 +117,16 @@ WITH
       split.ratio,
       scaled.period_end,
       scaled.total
-    FROM `${gold}.split_events` AS split
+    FROM (
+      SELECT
+        cik,
+        filing_id,
+        filed,
+        CAST(EXP(SUM(LN(CAST(event.ratio AS BIGNUMERIC)))) AS FLOAT64) AS ratio
+      FROM `${gold}.split_events` AS event
+      GROUP BY cik, filing_id, filed
+      HAVING ABS(SUM(LN(event.ratio))) > 0.001
+    ) AS split
     LEFT JOIN scaled USING (cik, filing_id)
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY split.cik, split.filing_id
@@ -136,7 +150,7 @@ WITH
           ARRAY_AGG(
             IF(averages.filed >= splits.filed, averages.shares, NULL)
             IGNORE NULLS
-            ORDER BY averages.filed DESC, averages.accepted DESC, averages.filing_id DESC
+            ORDER BY averages.filed, averages.accepted, averages.filing_id
             LIMIT 1
           )[SAFE_OFFSET(0)]
           / ARRAY_AGG(
@@ -291,7 +305,7 @@ WITH
         dates.period_end,
         dates.latest.filed AS latest_filed,
         dates.latest_with_classes.filed AS class_filed,
-        dates.first_filed,
+        dates.first.filed AS first_filed,
         splits.filed,
         repeated_totals.cik IS NOT NULL AS is_repeated,
         IF(held_splits.cik IS NULL, LN(CAST(splits.ratio AS BIGNUMERIC)), 0) AS log_ratio
@@ -361,8 +375,9 @@ WITH
       SELECT
         dates.*,
         date_factors.latest AS latest_factor,
-        date_factors.first AS first_factor,
         -- A filing with the total of the latest filing counts on the same basis.
+        IF(dates.first.total = dates.latest.total, date_factors.latest, date_factors.first)
+          AS first_factor,
         IF(
           dates.latest_with_classes.total = dates.latest.total,
           date_factors.latest,

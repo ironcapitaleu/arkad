@@ -511,7 +511,8 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
    - A filing gives the average shares after a split and the counts from before it. The split belongs
-     to this filing, so gold does not adjust its counts.
+     to this filing, so gold adjusts only the counts that check 2 of "The splits that a count holds"
+     finds.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
@@ -529,7 +530,8 @@ change on a log scale, as a part of the split: 1 is the full split, 0 is no chan
    that change hold the split already, so they get no factor for it. Example: Transit Pro Tech gives
    20,418,500 shares for 2025-06-30, and a later filing shows a split of 20 for 1. These counts do not
    hold the split in two cases:
-   - The average shares of one of these dates are restated by the ratio, within 0.2.
+   - The average shares of one of these dates are restated by the ratio, within 0.2. The first filing
+     since the split counts, because a later one can hold a further split too.
    - The filing of the split or a later one restates the total at the change, and the next total
      follows the total from before the split. This case does not count if a filing since the split
      repeats the average shares of one of these dates.
@@ -539,6 +541,7 @@ change on a log scale, as a part of the split: 1 is the full split, 0 is no chan
    closer to the last count before it that is no such case. Example: DSS gives 7,066,772
    shares for 2023-12-31 in five filings, and 140,264,240 in the next three.
 
+If one filing shows two splits, a count holds both or none.
 The first count of a company has no count before it, so check 2 does not change it. The per-share
 values use the filing date alone.
 
@@ -776,7 +779,8 @@ for 1 in August 2015. Its filing of 2015-11-05 shows the new shares, but no peri
 split. The filing of 2016-05-04 is the first one that does. The split belongs to 2015-11-05.
 
 A recent split can stay on the later filing for some quarters, until a filing repeats the average.
-Until then, gold adjusts the filings between the two once too often.
+Until then, gold adjusts the per-share values of the filings between the two once too often. For most
+counts, check 1 of "The splits that a count holds" prevents this.
 
 **One split that two filings show counts once.** A company shows a split again for each older date that
 it restates. Each split compares two filings. The window of a split starts the day after its
