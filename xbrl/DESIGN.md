@@ -155,7 +155,8 @@ Rules of the layout:
   `sub` row that breaks a rule fails the filing. `Finding::InvalidLabelFile` names a label file
   that is not UTF-8 or not XML. The caller of the label parser gives it.
 - `calculations::parse` reads the arcs of the calculation file `cal.xml` of a filing. It fails if one link,
-  locator, or arc breaks a rule, because a sum that misses a line can look complete. No code calls it.
+  locator, or arc breaks a rule, because a sum that misses a line can look complete. The caller then
+  gives `Finding::InvalidCalculationFile`, and the filing keeps its facts.
 
 **Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the XML text of one calculation file `cal.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
 
@@ -2431,8 +2432,8 @@ with an element below it in the calculation tree. For these filings,
 
 **Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
-passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it, and only a
-Notes filing has arcs there. A period where the copies of the line disagree has a candidate
+passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it. The arcs come
+from the `cal` rows of a Notes filing or from the calculation file of an instance filing. A period where the copies of the line disagree has a candidate
 without a value, so it gets no filed sum.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The

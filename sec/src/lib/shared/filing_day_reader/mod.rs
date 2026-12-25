@@ -114,8 +114,9 @@ where
         let industry = match industries.entry(filing.cik().clone()) {
             Entry::Occupied(entry) => entry.get().clone(),
             Entry::Vacant(entry) => {
-                let stored = read_industry(&stores.submissions, filing.cik(), &mut inputs).await?;
-                let industry = stored.or_else(|| notes_industries.get(filing.cik()).cloned());
+                let submitted =
+                    read_industry(&stores.submissions, filing.cik(), &mut inputs).await?;
+                let industry = submitted.or_else(|| notes_industries.get(filing.cik()).cloned());
                 entry.insert(industry).clone()
             }
         };
@@ -385,14 +386,17 @@ mod tests {
         Cik::new(cik).expect("Given a hardcoded valid CIK, parsing should always succeed")
     }
 
+    /// Fakes of the stores that the reader reads.
+    type FakeDayStores = FilingDayStores<
+        FakeStore<RawDailyIndex>,
+        FakeStore<RawXbrlInstance>,
+        FakeStore<RawXbrlLabels>,
+        FakeStore<RawXbrlCalculations>,
+        FakeStore<RawSubmissions>,
+    >;
+
     struct Stores {
-        documents: FilingDayStores<
-            FakeStore<RawDailyIndex>,
-            FakeStore<RawXbrlInstance>,
-            FakeStore<RawXbrlLabels>,
-            FakeStore<RawXbrlCalculations>,
-            FakeStore<RawSubmissions>,
-        >,
+        documents: FakeDayStores,
         notes_industries: NotesIndustries,
     }
 
@@ -604,12 +608,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_list_each_instance_label_file_and_submissions_file_read_in_key_order_for_the_inputs()
-     {
+    async fn should_list_each_file_read_in_key_order_for_the_inputs() {
         let stores = sample_stores();
 
         let expected_result = Ok(FilingDayEnd {
             inputs: vec![
+                InputDocument::new(
+                    key(APPLE_10Q_CALCULATIONS_KEY),
+                    Sha256Digest::of(APPLE_10Q_CALCULATIONS),
+                ),
                 InputDocument::new(key(APPLE_10Q_KEY), Sha256Digest::of(b"<xbrl>10-Q</xbrl>")),
                 InputDocument::new(
                     key(APPLE_10Q_LABELS_KEY),

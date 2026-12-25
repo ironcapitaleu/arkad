@@ -554,13 +554,13 @@ mod tests {
 
     #[tokio::test]
     async fn should_give_the_arcs_when_the_store_holds_the_calculation_file() {
-        let calculations = br##"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+        let calculations = br#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
 <link:calculationLink xlink:type="extended" xlink:role="http://www.fedex.com/role/CashFlows">
 <link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
 <link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquirePropertyPlantAndEquipment" xlink:label="line"/>
 <link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
 </link:calculationLink>
-</link:linkbase>"##;
+</link:linkbase>"#;
         let us_gaap = |name| {
             NamespaceFamily::new("us-gaap")
                 .and_then(|family| ConceptName::new(family, name))

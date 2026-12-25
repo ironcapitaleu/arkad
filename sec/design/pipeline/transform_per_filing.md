@@ -237,13 +237,17 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    none, `labels` is `None`, and the filing gives no `member_labels` row. If the file is not
    UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
    finding in place of the rows.
-5. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it. If
+5. For each filing, it reads the stored calculation file `cal.xml` by `calculations_key`. If the store
+   holds none, `calculations` is `None`, and the filing gives no filed sum. If the file is not UTF-8,
+   is not XML, or breaks a rule, the parse keeps the facts of the filing and gives an
+   `InvalidCalculationFile` finding in place of the sums.
+6. It reads the stored `submissions` file of each CIK of the day once, and takes `sic` from it. If
    that gives no SIC, it takes the SIC of the latest Notes filing of the company from the
    `NotesIndustries` that the caller passes.
-6. It hands one `InstanceFilingInput` per filing to the channel.
-7. It hands the writer the inputs of the unit in its end value `FilingDayEnd`, as `InputDocument`
-   values in the order of the key. The inputs are each instance, label file, and `submissions` file
-   that it read. Each Notes file that gives a SIC is also an input. The key and the SHA-256 of each
+7. It hands one `InstanceFilingInput` per filing to the channel.
+8. It hands the writer the inputs of the unit in its end value `FilingDayEnd`, as `InputDocument`
+   values in the order of the key. The inputs are each instance, label file, calculation file, and
+   `submissions` file that it read. Each Notes file that gives a SIC is also an input. The key and the SHA-256 of each
    input enter `input_digest` by rule 1 of a write, as the `filing_day` row of "The Write Unit" of
    the contract lists them.
 
@@ -254,6 +258,7 @@ pub struct InstanceFilingInput {
     pub document: Vec<u8>,
     pub source: SourceDocument,
     pub labels: Option<Vec<u8>>,        // the stored lab.xml
+    pub calculations: Option<Vec<u8>>,  // the stored cal.xml
     pub industry: Option<StoredIndustry>,
 }
 
@@ -297,8 +302,8 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | State | Input | Output | Calls |
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
-| `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::line_sum::add_line_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -308,8 +313,10 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 pub struct ParsedFiling {
     pub facts: Vec<AsIsFact>,
     pub filing: Filing,
-    pub findings: Vec<Finding>,         // UnmappedRow, UndeclaredFamily, InvalidLabelFile
+    pub findings: Vec<Finding>,         // UnmappedRow, UndeclaredFamily, InvalidLabelFile,
+                                        // InvalidCalculationFile
     pub member_labels: Vec<MemberLabel>,
+    pub filed_sums: Vec<CalculationArc>, // the calculation linkbase of the filer
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -461,9 +468,10 @@ pub struct FilingRows {
   there, until a full replay writes the unit again.
 - A filing without another value of the capital expenditures gets the sum of the purchase lines of its own calculation
   linkbase, or 0 if its complete statement has none
-  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Only a Notes filing gives these
-  sums to the parser. A unit of `transform_version` 38 or later holds these values. A unit of an older version has no
-  value there, until a full replay writes the unit again.
+  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). A Notes
+  unit of `transform_version` 38 or later, and a filing day unit of 39 or later, holds these values. A unit of an older
+  version has no value there, until a full replay writes the unit again. A filing day whose calculation files the store
+  does not hold gets these values only after a daily run stores the files.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
@@ -476,8 +484,8 @@ pub struct FilingRows {
   filing, because that version rejected it. The next `transform-notes` run writes each older Notes
   unit again. For an instance unit, a `transform-daily` run with `ARKAD_FROM` and `ARKAD_TO` on its
   filed days writes it again.
-- The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`, and
-  `InvalidLabelFile` go to `findings` with `step = filing`
+- The `Conflict` findings and the parser findings `UnmappedRow`, `UndeclaredFamily`,
+  `InvalidLabelFile`, and `InvalidCalculationFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
