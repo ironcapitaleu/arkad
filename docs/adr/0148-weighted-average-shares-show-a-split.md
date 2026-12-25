@@ -363,10 +363,12 @@ covers. 943 of them, at 282 companies, have a ratio above 100. Lipocine rounds 1
    per share must be in both filings and confirm it.
 2. A total of a date that both filings show must fall by the same ratio, within 3%. If there is no such
    date, a second period of the same two filings must show the ratio within 0.5%.
-3. If only a second period confirms the ratio, the newest total must not rise. Above 1:100, both filings
-   must give a total instead, because a company can sell many shares after such a split.
+3. If only a second period confirms the ratio, the newest total must fall. Above 1:100, both filings
+   must give a total instead, and its change does not count.
 4. A split of the list, the totals, or the classes that overlaps the pair counts, and the pair does not.
-5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number.
+5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number. If a later
+   filing shows a split of the list within 10% of it, by the totals or the classes, the two are one split.
+   It takes the ratio of the later filing and the date of the earlier one.
 
 The list still holds for the totals, the classes, and a split that adds shares. This replaces the limit
 of 100 for the averages only.
@@ -377,12 +379,19 @@ of 100 for the averages only.
 | Any ratio, also for shares that grow | Adds Ally Financial, 310:1, and Clarivate, 132:1. These are listings and mergers, not splits | Rejected |
 | Any ratio below 2:3, and it can displace a split of the list | At CERO Therapeutics, 1:1,552 of the merger displaces the real 1:100 | Rejected |
 | Any ratio below 2:3, only where no other split overlaps | 282 new splits at 252 companies | Chosen |
+| Above 1:100, the newest total must move with the ratio | Drops 47 of 203 splits. 12 of the 47 have a filed ratio, and it confirms 8 of them, such as Delcath, 1:350 | Rejected |
 | Round to the nearest whole number | Wrong for SOBR Safe, 1:33.26, and for United Community Bancorp, 1:1.52 | Rejected |
 
-Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 217 of the new
-ones are above 1:100. One old split, 1:100 at HK Battery Technology, moves from 2015-04-07 to 2014-11-19
-with the ratio 1:102. `data.sec.gov` gives a split ratio that the company files near the date for 65 of
-the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply to it. The other 14 differ.
+Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 216 of the new
+ones are above 1:100. One old split, 1:100 at HK Battery Technology, moves from 2015-04-07 to 2014-11-19. `data.sec.gov` gives a split ratio that the company files near the date for 65 of
+the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply to it. The other 14 differ:
+
+- At 3, the filed ratio is 7% to 12% larger: AquaBounty, 1:18.55 and 1:20, Mustang Bio, 1:13.45 and 1:15,
+  and Steel Connect, 1:9.33 and 1:10.
+- At 11, it is far from the ratio of the averages, so it can belong to another split. No one has checked
+  them: American Airlines, Bio Green Med, BrewBilt Manufacturing, CatchMark, DZS, Logiq, SAExploration,
+  Talis, Tonix, VeriTeq, and CIK 1896425.
+
 At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
 
 Sirius XM and Microvast get no split. Both merged, and the later filings show another income or more

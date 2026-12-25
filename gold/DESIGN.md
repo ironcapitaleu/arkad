@@ -793,14 +793,18 @@ show such a split if all of these facts hold
 3. A total confirms the ratio: for one date that both filings show, the total falls by the same ratio,
    within 3%. If the filings share no date, a second period of the same two filings must show the
    ratio within 0.5%.
-4. Up to 1 for 100, if only a second period confirms the ratio, the newest total must not rise. Above
-   1 for 100, both filings must give a total. A value in thousands also falls by 1,000.
+4. Up to 1 for 100, if only a second period confirms the ratio, the newest total must fall. A missing
+   total stops no split here. Above 1 for 100, both filings must give a total. Gold does not compare
+   the two, because a company can sell many new shares after such a split. So a filing with a wrong
+   scale in the averages and in the earnings of two periods can look like a split.
 5. No split from the list, the totals, or the classes overlaps the time between the two filings. Gold
    keeps that split, because its ratio is the more exact one.
 
 Gold takes the ratio that the averages show, and rounds it to a whole number above 1 for 100. It does
 not guess the ratio that the company announced. So the counts before the split can differ from the
-company's own by the rounding of the company. For Lipocine this is 0.54%. A ratio can hold two splits, if
+company's own. For Lipocine the difference is 0.54%. For AquaBounty it is 7.5%: the averages show 1 for
+18.6, and the company files 1 for 20. If a later filing shows a split of the list within 10% of the ratio,
+by its totals or its classes, gold takes that ratio and keeps the earlier filing. A ratio can hold two splits, if
 both come between the two filings.
 
 **The first filing with the new shares gets the split.** A filing can use the new shares without a
