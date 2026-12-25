@@ -636,7 +636,7 @@ rule_texts AS (
     STRUCT(
       'core/roll-up/liabilities-and-equity@1',
       'Total liabilities and equity = liabilities + temporary equity + equity',
-      'The filing reports the total and the other lines of this sum, and they give the missing line. If it reports no temporary equity, that line counts as zero.'
+      'No filing gives the whole line for the period, so the total and the other lines give it. Equity without the share of the noncontrolling interest is not the whole equity. If no filing reports temporary equity, it counts as zero.'
     ),
     STRUCT(
       'core/period/q4-from-fy@2',
@@ -705,6 +705,8 @@ line_rules AS (
       WHEN 'PaymentsOfOrdinaryDividends' THEN 'us-gaap/narrow-part/dividends-paid@2'
       WHEN 'PaymentsOfDividendsPreferredStockAndPreferenceStock' THEN 'us-gaap/total/dividends-paid@1'
       WHEN 'PaymentsForRepurchaseOfEquity' THEN 'us-gaap/alias/share-repurchases@1'
+      -- A fourth quarter does not say the version of its inputs. It names the newest one. The texts of both versions
+      -- are the same.
       WHEN 'PaymentsForRepurchaseOfCommonStock' THEN 'us-gaap/part/share-repurchases@3'
       WHEN 'TreasuryStockValueAcquiredCostMethod' THEN 'us-gaap/narrow-part/share-repurchases@3'
       -- The dividends on common stock count alone, or next to the dividends on preferred stock.

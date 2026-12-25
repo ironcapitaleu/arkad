@@ -45,7 +45,7 @@ const LINES: [CanonicalElementKind; 17] = [
     BalanceSheetConcept::LongTermDebt.element(),
 ];
 
-/// The element that the part rule and the sum of the dividends share. A SQL case covers its rules.
+/// The element that the part rule and the sum of the dividends share. The script picks one of the two rules.
 const ELEMENT_OF_TWO_RULES: &str = "PaymentsOfDividendsCommonStock";
 
 /// The rules of an earlier version that silver still holds values of.
@@ -114,6 +114,21 @@ fn parts_of_fourth_quarters() -> Vec<&'static str> {
         .collect()
 }
 
+/// Returns the rules of the dividends on common stock in a fourth quarter: the sum, then the part.
+fn rules_of_the_dividends_on_common_stock() -> Vec<&'static str> {
+    let (_, after_start) = FILES
+        .split_once("WHEN 'PaymentsOfDividendsCommonStock' THEN IF(")
+        .expect("Given the script maps the element, the branch should always be in the text");
+    let (branch, _) = after_start
+        .split_once("\n      )")
+        .expect("Given the script is valid SQL, a parenthesis should always close the branch");
+    branch
+        .lines()
+        .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
+        .filter(|line| line.starts_with("us-gaap/"))
+        .collect()
+}
+
 /// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
 fn concepts_with_inputs() -> Vec<&'static str> {
     let (_, after_start) = MIRROR_STANDARDIZED_FACTS
@@ -177,6 +192,33 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
         .collect();
 
     let result = rules_of_elements();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_sum_and_the_part_for_dividends_on_common_stock() {
+    let taxonomy = UsGaap::new();
+    let dividends = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::DividendsPaid.element())
+        .expect("Given the mappings of US GAAP, the dividends should always have aliases");
+    let total = dividends
+        .line_total
+        .iter()
+        .map(|total| total.rule.to_string());
+    let part = dividends.parts.iter().flat_map(|parts| {
+        parts
+            .parts
+            .iter()
+            .filter(|concept| concept.local_name() == ELEMENT_OF_TWO_RULES)
+            .map(|concept| parts.rule_of(concept).to_string())
+    });
+
+    let expected_result: Vec<String> = total.chain(part).collect();
+
+    let result = rules_of_the_dividends_on_common_stock();
 
     assert_eq!(result, expected_result);
 }

@@ -250,15 +250,13 @@ fn should_list_every_counting_element_for_the_lines_with_left_out_elements() {
 fn should_give_one_element_for_the_lines_without_a_list() {
     let taxonomy = UsGaap::new();
 
-    let expected_result: Vec<String> = [
+    let expected_result = vec![
         "GrossProfit",
         "OperatingIncomeLoss",
         "Assets",
         "Liabilities",
         "LongTermDebtNoncurrent",
-    ]
-    .map(str::to_owned)
-    .to_vec();
+    ];
 
     let result = LINES_WITH_ONE_ELEMENT
         .map(|line| counting_elements(&taxonomy, line))

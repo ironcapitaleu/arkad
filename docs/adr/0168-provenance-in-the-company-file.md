@@ -109,11 +109,16 @@ check these values too.
 
 - The counts: `standardized_facts` in development, read on 2026-12-24.
 
-## Amendment 2: Six Lines of the Balance Sheet, the Buybacks, and the Dividends
+## Amendment 2: Six Lines of the Balance Sheet, the Share Repurchases, and the Dividends
 
 Date: 2026-12-25. Decided by the agent of STA-1078
 ([STA-1078](https://linear.app/state-machine/issue/STA-1078), accessed 2026-12-25). The project owner approved
 the lines in the chat.
+
+### Reason
+
+The main charts of the site show these eight lines. A user must be able to check each of their values against the
+filings, as for the income statement.
 
 ### Decision
 
@@ -124,6 +129,12 @@ the lines in the chat.
    in the filings that they accept, not in the calculation. If silver holds no value of version 2, remove its texts.
 3. **Values from the rare rules stay without provenance**: the roll-ups `assets`, `liabilities`, and `equity`, and
    the sums of the segments. They give 1,466 of about 1.7 million standardized facts of the eight lines.
+
+### Consequences
+
+- The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that
+  run, almost all values of the eight lines have no provenance, and no value is wrong.
+- At the ratio of Amendment 1, the 1.7 million standardized facts add about 0.5 GB to the files, before compression.
 
 ### Sources
 

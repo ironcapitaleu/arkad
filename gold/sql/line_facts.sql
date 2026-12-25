@@ -12,8 +12,9 @@ WITH
       ORDER BY source, unit_key DESC
     ) = 1
   ),
-  -- The elements that a value can leave out. Every other line lists each element that can give it.
-  -- A line without a list, such as `GrossProfit` or `Assets`, has only one element.
+  -- The elements that a value can leave out. The lists of the operating cash flow and the capital expenditures
+  -- leave out the filed total. Each other list holds every element that can give the line. A line without a list,
+  -- such as `GrossProfit` or `Assets`, has only one element.
   left_out_elements AS (
     SELECT 'OperatingCashFlow' AS concept, element
     FROM UNNEST([
