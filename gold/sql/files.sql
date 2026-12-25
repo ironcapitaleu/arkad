@@ -636,7 +636,7 @@ rule_texts AS (
     STRUCT(
       'core/roll-up/liabilities-and-equity@1',
       'Total liabilities and equity = liabilities + temporary equity + equity',
-      'No filing gives the whole line for the period, so the total and the other lines give it. Equity without the share of the noncontrolling interest is not the whole equity. If no filing reports temporary equity, it counts as zero.'
+      'No filing gives the whole line for the period, so the total and the other lines give it. If the company has a noncontrolling interest, equity without its share is not the whole equity. If no filing reports temporary equity, it counts as zero.'
     ),
     STRUCT(
       'core/period/q4-from-fy@2',
