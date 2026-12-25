@@ -33,8 +33,8 @@ This ADR binds `shares`, and each later table that adjusts a count of shares for
    more, on a log scale. The counts after it get no factor.
 2. **The average shares decide first.** If the average of one of these dates is restated by the ratio, the counts do
    not hold the split. The last change can be a restated total, with a next total that follows the total from
-   before the split. Then the counts do not hold the split either. One exception: a filing since the split repeats
-   an average of one of these dates.
+   before the split. Then the counts do not hold the split either. One exception: the first filing since the split
+   that gives an average of one of these dates repeats it.
 3. **A count does not hold an older split if it repeats a total from before it.** Either an earlier filing from before the
    split has the same total, or a filing since the split has the total times the ratio. The count gets the factor only if
    this brings it closer to the last count before it that repeats no such total.

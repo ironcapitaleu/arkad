@@ -533,8 +533,8 @@ change on a log scale, as a part of the split: 1 is the full split, 0 is no chan
    - The average shares of one of these dates are restated by the ratio, within 0.2. The first filing
      since the split counts, because a later one can hold a further split too.
    - The filing of the split or a later one restates the total at the change, and the next total
-     follows the total from before the split. This case does not count if a filing since the split
-     repeats the average shares of one of these dates.
+     follows the total from before the split. This case does not count if the first filing
+     since the split that gives the average shares of one of these dates repeats them.
 2. **A count from before an older split.** A later filing can give the count from before the split
    again. Gold finds this in two ways. An earlier filing from before the split has the same total. Or a
    filing since the split has the total times the ratio. The count then gets the factor, if this brings it
