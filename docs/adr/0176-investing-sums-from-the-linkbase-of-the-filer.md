@@ -52,7 +52,7 @@ A later ADR holds the rule itself: how it sorts the lines, and when the value is
 ## Amendment 1: The Stored Calculation File
 
 Date: 2026-12-25. Decided by the agent of [STA-1082](https://linear.app/state-machine/issue/STA-1082), accessed
-2026-12-25. Reason: decision 1 names the source of the sums, but not how the daily run stores it, nor when a filing
+2026-12-25. Reason: decision 2 names the source of the sums, but not how the daily run stores it, nor when a filing
 can lack it.
 
 1. The run stores the one `_cal.xml` of the folder, or the one `.xsd` if there is no `_cal.xml`. Both get the key
