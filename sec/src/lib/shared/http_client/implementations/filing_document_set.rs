@@ -1,7 +1,8 @@
 //! # Filing Document Set Execution
 //!
 //! Implements [`HasResponse`] and [`Executes`] for the [`FilingDocumentSet`] kind. A request of
-//! this kind fetches the XBRL instance, and then the label file if the filing has one.
+//! this kind fetches the XBRL instance, and then the label file and the calculation file if the
+//! filing has them.
 
 use async_trait::async_trait;
 
@@ -16,18 +17,22 @@ impl HasResponse for FilingDocumentSet {
     type Response = FilingDocumentResponses;
 }
 
-/// Fetches the instance first. A failed instance call ends the request before the label call.
+/// Fetches the instance, the label file, and the calculation file, in this order. A failed call
+/// ends the request, except a 404 or a content type other than XML for the calculation file.
 /// Each file goes through [`SecClient::execute_sec_request`], so it takes one rate-limiter turn.
 #[async_trait]
 impl<C> Executes<FilingDocumentSet> for C
 where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
 {
+    /// Requests the instance, then the label file and the calculation file if the request names them.
+    ///
     /// # Errors
     ///
     /// Returns a [`FailedSecRequest`] with
     /// [`ErrorReason::FailedFilingDocument`](crate::shared::http_client::implementations::sec_client::error::ErrorReason::FailedFilingDocument)
-    /// that names the file whose request failed.
+    /// that names the file whose request failed. A 404 or a content type other than XML for the
+    /// calculation file is no error.
     async fn execute(
         &self,
         request: SecRequest<FilingDocumentSet>,
@@ -39,7 +44,15 @@ where
             Some(label_file) => Some(fetch_document(self, filing, label_file).await?),
             None => None,
         };
-        Ok(FilingDocumentResponses::new(instance, labels))
+        let calculations = match documents.calculation_file() {
+            Some(calculation_file) => match fetch_document(self, filing, calculation_file).await {
+                Ok(response) => Some(response),
+                Err(error) if error.is_not_found() || error.has_invalid_content_type() => None,
+                Err(error) => return Err(error),
+            },
+            None => None,
+        };
+        Ok(FilingDocumentResponses::new(instance, labels).with_calculations(calculations))
     }
 }
 
@@ -106,6 +119,10 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_htm.xml";
     const LABEL_FILE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_lab.xml";
+    const CALCULATION_FILE: &str = "alco-20260908_cal.xml";
+    const CALCULATION_FILE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_cal.xml";
+    const CALCULATION_FILE_BODY: &[u8] = b"<link:linkbase>calculations</link:linkbase>";
     const INSTANCE_BODY: &[u8] = b"<xbrl>instance</xbrl>";
     const LABEL_FILE_BODY: &[u8] = b"<link:linkbase>labels</link:linkbase>";
 
@@ -190,6 +207,126 @@ mod tests {
             .expect("Given both files served as text/xml, the request should always succeed")
             .labels()
             .map(|labels| labels.body().to_vec());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a request for the instance and the calculation file.
+    fn calculation_file_request() -> SecRequest<FilingDocumentSet> {
+        let request = document_set_request(None);
+        let documents = FilingDocuments::new(INSTANCE, None)
+            .with_calculation_file(Some(CALCULATION_FILE.to_string()));
+        SecRequest::builder()
+            .filing_documents()
+            .filing_ref(request.input().filing().clone())
+            .documents(documents)
+            .build()
+    }
+
+    #[tokio::test]
+    async fn should_return_the_calculation_file_body_when_the_request_names_one() {
+        let client = client_with_both_files().route(
+            CALCULATION_FILE_URL,
+            200,
+            "text/xml",
+            CALCULATION_FILE_BODY,
+        );
+        let request = calculation_file_request();
+
+        let expected_result = Some(CALCULATION_FILE_BODY.to_vec());
+
+        let result = client
+            .execute(request)
+            .await
+            .expect("Given both files served as text/xml, the request should always succeed")
+            .calculations()
+            .map(|calculations| calculations.body().to_vec());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_filing_document_naming_the_calculation_file_when_the_sec_is_unavailable()
+     {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 503, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Some(
+            FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
+                status_code: StatusCode::ServiceUnavailable,
+            }))
+            .for_file(CALCULATION_FILE),
+        );
+
+        let result = client.execute(request).await.err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_filing_document_naming_the_calculation_file_when_the_sec_refuses_it()
+     {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 403, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Some(
+            FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
+                status_code: StatusCode::Forbidden,
+            }))
+            .for_file(CALCULATION_FILE),
+        );
+
+        let result = client.execute(request).await.err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_filing_document_naming_the_calculation_file_when_the_sec_answers_500()
+     {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 500, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Some(
+            FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
+                status_code: StatusCode::InternalServerError,
+            }))
+            .for_file(CALCULATION_FILE),
+        );
+
+        let result = client.execute(request).await.err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_calculation_response_when_the_calculation_file_is_not_found() {
+        let client = client_with_both_files();
+        let request = calculation_file_request();
+
+        let expected_result = Ok(None);
+
+        let result = client.execute(request).await.map(|responses| {
+            responses
+                .calculations()
+                .map(|calculations| calculations.body().to_vec())
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_calculation_response_when_the_calculation_file_is_not_xml() {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 200, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Ok(None);
+
+        let result = client.execute(request).await.map(|responses| {
+            responses
+                .calculations()
+                .map(|calculations| calculations.body().to_vec())
+        });
 
         assert_eq!(result, expected_result);
     }

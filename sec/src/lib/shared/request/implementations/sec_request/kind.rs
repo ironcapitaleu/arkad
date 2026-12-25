@@ -211,8 +211,8 @@ impl RequestKind for FilingDocument {
     }
 }
 
-/// The kind of a request that downloads the XBRL instance and the optional label file of one
-/// filing.
+/// The kind of a request that downloads the XBRL instance, the optional label file, and the
+/// optional calculation file of one filing.
 ///
 /// The request URL names the folder of the filing. The client fetches each file as one
 /// [`FilingDocument`] request.

@@ -8,7 +8,8 @@
 //! each filing, then the `submissions` file of each company, unless [`SubmissionsMode::Skip`] is
 //! set. Before it sends a request for a
 //! filing, the run reads the store. It skips a filing whose stored XBRL instance passes the size
-//! and SHA-256 check, and a filing whose stored folder index lists no XBRL instance.
+//! and SHA-256 check, if its label file and its calculation file each pass it or are not listed.
+//! It also skips a filing whose stored folder index lists no XBRL instance.
 //!
 //! [`run`]: DailyFilingsBuilder::run
 
@@ -46,7 +47,9 @@ use crate::prelude::{
 };
 use crate::shared::cik::Cik;
 use crate::shared::filing_documents::FolderIndex;
-use crate::shared::filing_documents_ref::{filing_index_key, instance_key, labels_key};
+use crate::shared::filing_documents_ref::{
+    calculations_key, filing_index_key, instance_key, labels_key,
+};
 use crate::shared::filing_ref::FilingRef;
 use crate::shared::http_client::Executes;
 use crate::shared::http_client::SecClient as SecClientTrait;
@@ -54,7 +57,8 @@ use crate::shared::http_client::implementations::sec_client::error::FailedSecReq
 use crate::shared::quarter::Quarter;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{
-    RawDailyIndex, RawFilingIndex, RawFullIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels,
+    RawDailyIndex, RawFilingIndex, RawFullIndex, RawSubmissions, RawXbrlCalculations,
+    RawXbrlInstance, RawXbrlLabels,
 };
 use crate::shared::request::implementations::sec_request::{
     FilingDocumentSet, FilingIndex, FullIndex,
@@ -122,7 +126,9 @@ type InstanceRepository = DocumentStore<Write, RawDocument<RawXbrlInstance>>;
 type InstanceReader = DocumentStore<Read, RawDocument<RawXbrlInstance>>;
 type FilingIndexReader = DocumentStore<Read, RawDocument<RawFilingIndex>>;
 type LabelsRepository = DocumentStore<Write, RawDocument<RawXbrlLabels>>;
+type CalculationsRepository = DocumentStore<Write, RawDocument<RawXbrlCalculations>>;
 type LabelsReader = DocumentStore<Read, RawDocument<RawXbrlLabels>>;
+type CalculationsReader = DocumentStore<Read, RawDocument<RawXbrlCalculations>>;
 type SubmissionsRepository = DocumentStore<Write, RawDocument<RawSubmissions>>;
 
 /// The stores that one run writes to.
@@ -136,6 +142,8 @@ pub struct DailyFilingsRepositories {
     pub instance: InstanceRepository,
     /// The store of the label files.
     pub labels: LabelsRepository,
+    /// The store of the calculation files.
+    pub calculations: CalculationsRepository,
     /// The store of the `submissions` files.
     pub submissions: SubmissionsRepository,
 }
@@ -357,6 +365,7 @@ where
         FilingIndexRepository,
         InstanceRepository,
         LabelsRepository,
+        CalculationsRepository,
         C,
     >: IntoStateMachineStream,
     ExtractSubmissionsSuperState<ValidateCikFormat, SubmissionsRepository, C>:
@@ -596,7 +605,7 @@ where
     /// the input of its files.
     ///
     /// A filing runs no machine if its stored instance passes the size and SHA-256 check and its
-    /// label file passes it or is not listed, or if its stored folder index lists no XBRL instance
+    /// label file and calculation file pass it or are not listed, or if its stored folder index lists no XBRL instance
     /// (see [`StoreReaders::skip`]).
     async fn extract_filings(
         &self,
@@ -609,6 +618,7 @@ where
         let readers = &StoreReaders {
             instance: self.repositories.instance.reader(),
             labels: self.repositories.labels.reader(),
+            calculations: self.repositories.calculations.reader(),
             filing_index: self.repositories.filing_index.reader(),
         };
         let extractions = detected.filings.iter().map(|filing| async move {
@@ -632,6 +642,7 @@ where
                         .filing_index_repository(self.repositories.filing_index.clone())
                         .instance_repository(self.repositories.instance.clone())
                         .labels_repository(self.repositories.labels.clone())
+                        .calculations_repository(self.repositories.calculations.clone())
                         .inputs(inputs.clone())
                         .build()
                         .run_to_documents(|item| observer(&unit, RunEvent::Item(item)))
@@ -754,22 +765,22 @@ fn missing_full_index_date(
 struct StoreReaders {
     instance: InstanceReader,
     labels: LabelsReader,
+    calculations: CalculationsReader,
     filing_index: FilingIndexReader,
 }
 
 impl StoreReaders {
     /// Returns how the run skips `filing`, or `None` if the run must fetch it.
     ///
-    /// The run skips a filing whose stored instance passes the size and SHA-256 check, if its
-    /// stored label file passes the same check or its stored folder index lists no label file.
-    /// It also skips a filing whose stored folder index lists no XBRL instance. Both folder rules
+    /// The run skips a filing if its stored instance passes the size and SHA-256 check. The label file and
+    /// the calculation file must each pass it too, or the stored folder index must not list them.
+    /// It also skips a filing whose stored folder index lists no XBRL instance. The folder rules
     /// are those of [`FolderIndex::select_documents`]. A read error counts as not stored, so the
     /// run fetches the filing again.
     async fn skip(&self, filing: &FilingRef) -> Option<Fetch> {
         if matches!(self.instance.get(instance_key(filing)).await, Ok(Some(_))) {
-            return self
-                .has_intact_labels(filing)
-                .await
+            return (self.has_intact_labels(filing).await
+                && self.has_intact_calculations(filing).await)
                 .then_some(Fetch::AlreadyStored);
         }
         let folder_index = self.folder_index(filing).await?;
@@ -785,6 +796,20 @@ impl StoreReaders {
         self.folder_index(filing)
             .await
             .is_some_and(|folder_index| lists_no_label_file(folder_index.bytes(), filing))
+    }
+
+    /// Returns `true` if the stored calculation file of `filing` passes the size and SHA-256 check,
+    /// or if its stored folder index lists no calculation file.
+    async fn has_intact_calculations(&self, filing: &FilingRef) -> bool {
+        if matches!(
+            self.calculations.get(calculations_key(filing)).await,
+            Ok(Some(_))
+        ) {
+            return true;
+        }
+        self.folder_index(filing)
+            .await
+            .is_some_and(|folder_index| lists_no_calculation_file(folder_index.bytes(), filing))
     }
 
     /// Returns the stored folder index of `filing`, or `None` if the store holds none or the
@@ -805,6 +830,16 @@ fn lists_no_label_file(folder_index: &[u8], filing: &FilingRef) -> bool {
         index
             .select_documents(filing.accession_number())
             .is_ok_and(|documents| documents.label_file().is_none())
+    })
+}
+
+/// Returns `true` if `folder_index` parses, and the selection of `filing` succeeds with no
+/// calculation file.
+fn lists_no_calculation_file(folder_index: &[u8], filing: &FilingRef) -> bool {
+    FolderIndex::from_json(folder_index).is_ok_and(|index| {
+        index
+            .select_documents(filing.accession_number())
+            .is_ok_and(|documents| documents.calculation_file().is_none())
     })
 }
 

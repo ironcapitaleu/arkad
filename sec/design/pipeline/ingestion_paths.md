@@ -39,7 +39,7 @@ The MVP decisions (STA-284) chose these SEC sources:
 | Source | Path | Use |
 | ------ | ---- | --- |
 | Financial Statement and Notes files | Backfill | All values of all filings since 2009, with dimensions |
-| XBRL instance and `_lab.xml` of each filing | New filing | The values and the company labels of one new filing |
+| XBRL instance, `_lab.xml`, and calculation file of each filing | New filing | The values, the company labels, and the sums of one new filing |
 | `submissions` JSON | New filing | The SIC code of a new filing. Without a stored file, the latest Notes filing of the company gives it. The name, tickers, and former names come from the filings (see [Company Data](#company-data)) |
 | `companyfacts` JSON | Neither | Cross-check only. It drops every value with a dimension. |
 
@@ -1194,7 +1194,7 @@ Decided in STA-372:
 
 ### Fetch of Each Filing
 
-One `ExtractFilingSuperState` runs per `FilingRef`. It sends three requests:
+One `ExtractFilingSuperState` runs per `FilingRef`. It sends up to four requests:
 
 1. The folder index `https://www.sec.gov/Archives/edgar/data/<cik>/<accession without dashes>/index.json`.
    This is JSON, so `ExecuteSecRequest` reads it unchanged. The kind `FilingIndex` has
@@ -1203,14 +1203,20 @@ One `ExtractFilingSuperState` runs per `FilingRef`. It sends three requests:
    with a redirect (301).
 2. The XBRL instance.
 3. The `_lab.xml` label file.
+4. The calculation file, which holds the calculation linkbase of the filer.
 
-`SelectFilingDocuments` picks the two file names from the folder index:
+`SelectFilingDocuments` picks the three file names from the folder index:
 
 - The instance is the member that ends in `_htm.xml`. If none exists, it is the one `.xml` member
   that is not `FilingSummary.xml` and does not end in `_cal.xml`, `_def.xml`, `_lab.xml`, or
   `_pre.xml`.
 - The label file is the member that ends in `_lab.xml`. If a filing has none, the machine stores
-  the instance only, and `labels_key` is `None`.
+  no label file, and `labels_key` is `None`.
+- The calculation file is the one member that ends in `_cal.xml`. If none exists, it is the one
+  `.xsd` member, because a filer can put its linkbases into its schema. If the folder has two such
+  members, or none, the filing has no calculation file, and its other files stay stored. Measured on
+  2026-12-25: of 240 annual filings, 210 have a `_cal.xml`, and the other 30 hold the linkbase in
+  their `.xsd`.
 - If a filing has no instance, the machine fails with an error that names the accession number.
 
 Decided in STA-371:
@@ -1223,8 +1229,8 @@ Decided in STA-371:
   the URL, which holds the CIK and the accession number.
 - `FolderIndex::select_documents` holds the rules. The state calls it.
 - Input: the accession number and the `FolderIndex`. Output: `FilingDocuments`, the instance
-  name and an optional label file name.
-- A rule that matches more than one member fails with `AmbiguousFilingDocument`. The state picks
+  name, an optional label file name, and an optional calculation file name.
+- A rule for the instance or the label file that matches more than one member fails with `AmbiguousFilingDocument`. The state picks
   no member by chance.
 - The rules compare ASCII letters without case.
 - A failed selection is `StateError::FailedDocumentSelection`, which wraps a
@@ -1237,8 +1243,18 @@ same names. The fallback rule is measured on one filing without inline XBRL
 (`0000320193-17-000070`, a 10-K of 2017). Its folder holds `aapl-20170930.xml` and four
 linkbases, so the rule picks `aapl-20170930.xml`.
 
-The machine fetches the instance, and the label file if one exists. The files are small (2.8 KB
-and 22.8 KB for this filing), so the run caps filings by the rate limiter only.
+The SEC also serves the `.xsd` of `0000003545-26-000047` as `text/xml`, measured on 2026-12-25. This `.xsd` holds no
+linkbase, so a stored calculation file can lack the sums.
+
+The machine fetches the instance, then the label file and the calculation file if they exist. The
+instance and the label file are small (2.8 KB and 22.8 KB for this filing). A `.xsd` with linkbases can have 4.2 MB.
+The machine holds the files of the filings in flight only, so the run still caps filings by the rate limiter only.
+
+A failed request for the instance or the label file fails the filing. A 404 or a content type other
+than XML for the calculation file does not: the machine stores the other files. The next run over this date
+finds no calculation file and fetches the filing again. Every other failure of the calculation file, such as a 403, a
+500, or a 503 after the retries, fails the filing, so that a rerun fetches the sums too
+([ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md), amendment 1).
 
 For a filing folder that does not exist, the SEC answers 404 or 503 to the request for its
 `index.json`. Measured on 2026-11-01 between 07:25 and 07:41 UTC for
@@ -1300,7 +1316,7 @@ STA-390 compares five designs:
    calls `execute_sec_request` for the instance, and once more if a label file exists.
 5. **Client generic over the kind.** The client implements `Executes<K>` for each kind. One blanket
    impl covers every kind with one call. The kind `FilingDocumentSet` gets its own impl, which sends
-   one or two calls.
+   one to three calls.
 
 ```rust
 // 1. Execution on the request.
@@ -1372,8 +1388,8 @@ where
     C: SecClient<Response<K::Body> = SecResponse<K::Body>, Error = FailedSecRequest>,
 { /* … */ }
 
-// The filing documents: one call for the instance, and one more for the label file if it
-// exists. Each call goes through `execute_sec_request`.
+// The filing documents: one call for the instance, and one more each for the label file and the
+// calculation file if they exist. Each call goes through `execute_sec_request`.
 impl<C> Executes<FilingDocumentSet> for C
 where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
@@ -1448,18 +1464,18 @@ The shape of design 5:
 - The impl for `FilingDocumentSet` downloads the instance first. A failed instance call ends the
   request before the label call. The `ErrorReason` variant `FailedFilingDocument` wraps the failure
   with the file name.
-- `StoreFilingDocuments` receives `FilingDocumentResponses`: `instance: SecResponse<XmlBody>` and
-  `labels: Option<SecResponse<XmlBody>>`, behind the `Arc` of `ExecuteSecRequestOutput`. The
+- `StoreFilingDocuments` receives `FilingDocumentResponses`: `instance: SecResponse<XmlBody>`,
+  `labels: Option<SecResponse<XmlBody>>`, and `calculations: Option<SecResponse<XmlBody>>`, behind the `Arc` of `ExecuteSecRequestOutput`. The
   transition moves the `Arc`, as the transition into `StoreNotesArchive` moves its one.
-- `StoreFilingDocuments<I, L>` holds two repositories, `I: RawRepository<RawXbrlInstance>` and
-  `L: RawRepository<RawXbrlLabels>`. A `WriteRepository` has one `Record` type, so one repository
-  cannot write both sources (STA-375).
-- The state writes the label file first, then the instance. If the label write fails, the state
-  writes no instance and returns `FailedDocumentWrite` with no output. If the instance write
-  fails, the label file stays stored. A new run stores the same label bytes, which `persist`
-  skips, and writes the instance. So a stored instance means that every file of the filing was
-  stored, and the `daily_filings` run can skip a filing by its instance key (STA-413). A label
-  file can still go missing or break later, so the skip also checks the label file (see
+- `StoreFilingDocuments<I, L, K>` holds three repositories, `I: RawRepository<RawXbrlInstance>`,
+  `L: RawRepository<RawXbrlLabels>`, and `K: RawRepository<RawXbrlCalculations>`. A
+  `WriteRepository` has one `Record` type, so one repository cannot write two sources (STA-375).
+- The state writes the label file and the calculation file first, then the instance. If one of the
+  first two writes fails, the state writes no instance and returns `FailedDocumentWrite` with no
+  output. If the instance write fails, the other files stay stored. A new run stores the same bytes,
+  which `persist` skips, and writes the instance. So a stored instance means that every downloaded file of the filing was
+  stored, and the `daily_filings` run can skip a filing by its instance key (STA-413). A file can
+  still go missing or break later, so the skip also checks the other two files (see
   [One Date](#one-date)).
 
 Decided in STA-376:
@@ -1474,9 +1490,10 @@ Decided in STA-376:
   - The transition compares the accession number of the `FilingRef` with the one of
     `SelectFilingDocuments`. A mismatch fails with `FailedContextConversion`, because the request
     URL follows the `FilingRef`.
-- The super-state holds the two repositories of `StoreFilingDocuments`. Its builder takes them
-  with `.instance_repository(…)` and `.labels_repository(…)`, the parameter names of the
-  transition into `StoreFilingDocuments`. A call to `build()` without both does not compile.
+- The super-state holds the three repositories of `StoreFilingDocuments`. Its builder takes them
+  with `.instance_repository(…)`, `.labels_repository(…)`, and `.calculations_repository(…)`, the
+  parameter names of the transition into `StoreFilingDocuments`. A call to `build()` without all
+  three does not compile.
 - STA-376 does not write `index.json`. STA-413 adds the write (see
   [Unextractable Record](#unextractable-record)).
 
@@ -1571,8 +1588,7 @@ or `yesterday-N`, the day `N` days before yesterday (`N` at least 1).
 | Rerun one past day | `ARKAD_FROM=2026-10-15`, `ARKAD_TO=2026-10-15` |
 | Rerun a past week | `ARKAD_FROM=2026-10-13`, `ARKAD_TO=2026-10-19` |
 
-The task timeout of the job is 30 minutes. A new filing takes at least 3 requests, and its company
-1 more. A filing that the store lets the run skip takes none (see [One Date](#one-date)). The rate
+The task timeout of the job is 30 minutes. A new filing with all its files takes 4 requests. A filing that the store lets the run skip takes none (see [One Date](#one-date)). The rate
 limiter allows one request each 110 ms. In 2024q1 the selection kept about 90
 filings per business day. The busiest day measured, 2026-08-10, had 295. So 40 business days take about 26 minutes at the
 rate limit alone. A timeout makes Cloud Run rerun the same range, which times out again. So a
@@ -1627,8 +1643,8 @@ fail.
 - `MissingDailyIndex` also covers a refused request, such as a rate-limit 403. Such a date is
   pending too, and the next run reads it again.
 - Each run reads up to 3 dates again. A second read of a date sends 1 request for the daily
-  index and 1 per company for `submissions`. It sends none for a filing whose instance the store
-  holds, nor for an unextractable filing whose folder index the store holds (STA-413, see
+  index and 1 per company for `submissions`. It sends none for a filing that counts as
+  already stored (see [One Date](#one-date)), nor for an unextractable filing whose folder index the store holds (STA-413, see
   [Unextractable Record](#unextractable-record)). A peak day of 295 filings takes about 9 minutes
   at the rate limit when new, and under 1 minute when read again. So a window of 4 days fits in
   the task timeout. Every write is idempotent, so a second read writes no duplicate row.
@@ -1649,8 +1665,9 @@ All super-states of one run share one `execution_id`. For each date, in this ord
 2. For each `FilingRef`, the run first reads the store with `ReadRepository::get`, in the order of
    [Unextractable Record](#unextractable-record). The keys follow from the `FilingRef` alone
    (`shared/filing_documents_ref/mod.rs`). The filing counts as already stored if the stored
-   instance passes the size and SHA-256 check, and either the stored label file passes the same
-   check or the stored folder index lists no label file. If the store holds a folder index that
+   instance passes the size and SHA-256 check, and each of the label file and the calculation file
+   passes the same check or is not listed in the stored folder index. So a run over earlier dates
+   also fetches the calculation file of a filing that was stored without it. If the store holds a folder index that
    lists no instance, the filing counts as skipped unextractable. Neither sends a request. A read
    error, such as a size or digest mismatch, counts as not stored, so the run fetches the filing
    again, as in STA-400. The reads are by key, not by a listing, which belongs to STA-403.
@@ -1697,7 +1714,7 @@ Each machine ends in one of four outcomes:
 | Outcome | When | Log | Exit code |
 | ------- | ---- | --- | --------- |
 | stored | the machine stored its documents | `info` | no effect |
-| already stored | the store held the intact instance before the run, so no machine ran | none | no effect |
+| already stored | before the run, the store held an intact copy of every file that the selection picks, so no machine ran | none | no effect |
 | skipped unextractable | the store held a folder index without an XBRL instance, so no machine ran | none | no effect |
 | pending | detection fails with `MissingDailyIndex` on a date from `yesterday-2` through yesterday that is not the first date of the run | `warn` | no effect |
 | unextractable | `SelectFilingDocuments` fails with `MissingXbrlInstance`: the folder has no XBRL instance | `warn` | no effect |
@@ -1721,7 +1738,10 @@ Each machine ends in one of four outcomes:
   after the deploy hook
   ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure").
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
-  404 or a 503 for a filing as absent, and calls no `is_absent_file` on the filing path.
+  404 or a 503 for the folder, the instance, or the label file of a filing as absent, and calls no
+  `is_absent_file` on the filing path. Only a 404 or a content type other than XML
+  for the calculation file counts as absent (see
+  [Fetch of Each Filing](#fetch-of-each-filing)).
 - A transient SEC failure gets two levels of retry.
   [ADR 0012](../../../docs/adr/0012-request-retry-policy.md) records the policy.
   - **Per request.** `SecClient` retries inside its request cycle, in the default
@@ -1743,12 +1763,12 @@ Each machine ends in one of four outcomes:
 - `FailedSecRequest::is_transient` decides which failures are transient: a 502, a 503, a 504, a
   429, a failed or timed-out request, and a failed or timed-out read of the body. Every other status, an
   invalid body, and a selection error are permanent. Like `is_absent_file`, it looks through
-  `FailedFilingDocument`, so a 503 for the instance or the label file counts too.
+  `FailedFilingDocument`, so a 503 for the instance, the label file, or the calculation file counts too.
 
 #### Stores
 
-The run writes five raw document types under `ARKAD_STORAGE_ROOT`: `RawDailyIndex`,
-`RawFilingIndex`, `RawXbrlInstance`, `RawXbrlLabels`, and `RawSubmissions`. `sec/src/bin/shared/storage_root.rs`
+The run writes six raw document types under `ARKAD_STORAGE_ROOT`: `RawDailyIndex`,
+`RawFilingIndex`, `RawXbrlInstance`, `RawXbrlLabels`, `RawXbrlCalculations`, and `RawSubmissions`. `sec/src/bin/shared/storage_root.rs`
 gains a generic `raw_writer::<S>()` for any raw source, and `create_root` becomes generic over the
 document type. Every document carries the ingestion mode `incremental`. The `Incremental` handle
 passes it to the daily index, filing, and `submissions` builders. Each super-state hands it to
@@ -1762,7 +1782,7 @@ its store states.
 The filing machine runs `ExecuteSecRequest<FilingIndex>` → `StoreFilingIndex` →
 `SelectFilingDocuments`. The transition into `StoreFilingIndex` checks that the request names
 the filing of the context, as every `StoreSecResponse` transition does. The super-state holds a
-third repository, set with `.filing_index_repository(…)`, and `DailyFilingsRepositories` gains
+repository for the folder index, set with `.filing_index_repository(…)`, and `DailyFilingsRepositories` gains
 the field `filing_index`.
 
 The run stores the folder `index.json` of every filing it fetches as the raw source
@@ -1775,12 +1795,14 @@ state is `StoreFilingIndex`, the `StoreSecResponse` of the kind `FilingIndex`.
   before `SelectFilingDocuments`. That is why every fetched filing stores it, not only an
   unextractable one. The file adds no request and a few KB per filing.
 - Before any request for a filing, the run then checks the store in this order:
-  1. An intact instance: the filing counts as already stored.
-  2. A stored `index.json` and no instance: the run reruns the selection on the stored file. If
+  1. An intact instance, and a label file and a calculation file that are each intact or not listed: the filing
+     counts as already stored.
+  2. An intact instance in any other case: the run fetches the filing.
+  3. A stored `index.json` and no intact instance: the run reruns the selection on the stored file. If
      the selection fails with `MissingXbrlInstance`, the filing counts as unextractable with no
      request. Otherwise an earlier run failed after the folder request, and the run fetches the
      filing.
-  3. Nothing stored: the run fetches the filing.
+  4. No intact instance and no stored `index.json`: the run fetches the filing.
 - The document keeps the body as the SEC sent it, through `RawDocument::from_filing_response`.
   Its metadata names the filing, as the instance and the label file do (see
   [Raw Store](#raw-store)).
@@ -1850,7 +1872,8 @@ runs the facade offline and live.
   unextractable filing run twice, whose second run sends no folder request and lists the filing
   as skipped unextractable; a stored folder index that lists an instance the store does not
   hold, which the second run fetches again (STA-413); a stored label file that is missing, and
-  one that fails the SHA-256 check, both of which the second run fetches again; and a filing
+  one that fails the SHA-256 check, both of which the second run fetches again; the same two cases for the
+  calculation file; and a filing
   without a label file, whose second run sends no folder request.
 - Live against `www.sec.gov`, in `sec/tests/it/daily_filings.rs`, as `sec/tests/it/extract_filing.rs`
   does: one past weekday, which stores the daily index, at least one filing, and its
@@ -2132,7 +2155,7 @@ or a `GcsDocumentRepository`
 ([`document_store.md`](../../../storage/design/data_model/document_store.md)). Each source gets its own
 `RawSource` marker, which holds the document type text as `DOCUMENT_TYPE`
 ([ADR 0008](../../../docs/adr/0008-raw-source-document-type-text.md)). Every marker in this table exists. The XBRL
-instance and the label file arrive as `XmlBody`, and `RawDocument::from_file` builds their
+instance, the label file, and the calculation file arrive as `XmlBody`, and `RawDocument::from_file` builds their
 documents:
 
 | Document | `RawSource` marker | Document type | Key |
@@ -2143,17 +2166,18 @@ documents:
 | Full index | `RawFullIndex` | `raw_full_index` | `sec/full-index/YYYY/QTRn/form.idx`. A later run replaces the file of the current quarter |
 | XBRL instance | `RawXbrlInstance` | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession>/instance.xml` |
 | Label file | `RawXbrlLabels` | `raw_xbrl_labels` | `sec/filings/CIK##########/<accession>/lab.xml` |
+| Calculation file | `RawXbrlCalculations` | `raw_xbrl_calculations` | `sec/filings/CIK##########/<accession>/cal.xml`, also if the SEC file is a `.xsd` |
 | Folder index | `RawFilingIndex` | `raw_filing_index` | `sec/filings/CIK##########/<accession>/index.json` |
 | `submissions` JSON | `RawSubmissions` | `raw_submissions` | `sec/submissions/CIK##########.json` |
 
 - The accession number in a key keeps its dashes, for example `0000003545-26-000047`.
-- The instance and the label file get fixed names, so transform finds them without a listing.
+- The instance, the label file, and the calculation file get fixed names, so transform finds them without a listing.
   The metadata keeps the SEC file name in `requested_url`.
 - The key of a filing's file names its CIK and accession number, not the day it was filed. So the
-  metadata `context` of the instance, the label file, and the folder index also holds `filing`:
+  metadata `context` of the instance, the label file, the calculation file, and the folder index also holds `filing`:
   the `filed_date`, the `form` (`10-Q`), and `is_amendment`. A metadata file without `filing`
   reads as no filing.
-- The `inputs` of the instance, the label file, and the folder index name the daily index that
+- The `inputs` of the instance, the label file, the calculation file, and the folder index name the daily index that
   listed the filing, with its key and SHA-256, so each filing points back to its index. A filing
   machine built without inputs records none (see [Unextractable Record](#unextractable-record)).
 - The daily index is stored so that detection can run again without the SEC.
@@ -2340,7 +2364,7 @@ Moved code does not count toward the 400 lines.
    `sec/examples/`, with the `Dockerfile` and `README.md` (STA-358).
 
 `daily_filings()` skips a filing before any request if the store holds its intact instance and
-its label file is intact or not listed. `notes()` skips an intact stored Notes file the same way
+its label file and its calculation file are intact or not listed. `notes()` skips an intact stored Notes file the same way
 (STA-400). The check reads the stored files by their keys per accession number (STA-413). A rerun
 of `backfill` then downloads only the missing filings.
 
