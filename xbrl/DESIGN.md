@@ -155,7 +155,8 @@ Rules of the layout:
   `sub` row that breaks a rule fails the filing. `Finding::InvalidLabelFile` names a label file
   that is not UTF-8 or not XML. The caller of the label parser gives it.
 - `calculations::parse` reads the arcs of the calculation file `cal.xml` of a filing. It fails if one link,
-  locator, or arc breaks a rule, because a sum that misses a line can look complete. No code calls it.
+  locator, or arc breaks a rule, because a sum that misses a line can look complete. The caller then
+  gives `Finding::InvalidCalculationFile`, and the filing keeps its facts.
 
 **Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the XML text of one calculation file `cal.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
 
@@ -2431,8 +2432,8 @@ with an element below it in the calculation tree. For these filings,
 
 **Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
-passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it, and only a
-Notes filing has arcs there. A period where the copies of the line disagree has a candidate
+passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it. The arcs come
+from the `cal` rows of a Notes filing or from the calculation file of an instance filing. A period where the copies of the line disagree has a candidate
 without a value, so it gets no filed sum.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
@@ -3667,6 +3668,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `core/roll-up/liabilities@1`: a closed group of the roll-up tree.
 - `core/period/q4-from-fy@2`: a period identity.
 - `core/dedup/newest-filing@1`: a dedup rule.
+- `core/contradicted-total/operating-expenses@1`: a total that the filing reports as its operating expenses (see
+  "Contradicted Total").
 - `core/sum/debt-maturities@1`: the check of a sum of a disclosure, `core/sum/<SUM_NAME>@1`. It
   gives findings and no value. Its own kind keeps the names of sums apart from other checks.
 - `core/segment/elimination@1`, `core/segment/corporate@1`, `core/segment/unreconciled@1`: the
@@ -4031,6 +4034,35 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
   kind of the nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
+
+### Contradicted Total
+
+A filer can put the element of a total on one line of it. `core::contradicted_total::without_contradicted_totals`
+drops such a total from the candidates before `core/dedup/newest-filing@1`
+([ADR 0179](../docs/adr/0179-a-contradicted-total-gives-way.md)).
+
+- **Totals.** The rule tests each cost between `Revenue` and `PretaxIncome` that has parts, in the groups of the
+  template of the period: `NoninterestExpense` of a bank and `BenefitsLossesAndExpenses` of an insurer.
+- **Proven costs.** These are `Revenue` less `PretaxIncome` and less the other costs, such as
+  `ProvisionForCreditLosses`. If `PretaxIncome` has no value, `NetIncome` plus `IncomeTaxExpense` takes its place, but
+  only if `OperatingExpenses` equals the proven costs that follow. So a discontinued operation does not count as a cost.
+- **Test.** A total is contradicted if its parts add up to more than the total, the proven costs are at least as high as
+  the parts, and the total leaves out more than 10% of the proven costs.
+- **Replacement.** The newest total that is left counts. If none is left, `OperatingExpenses` gives the total if it
+  equals the proven costs within 0.1%. Otherwise the rule gives no total. For a bank,
+  `core/roll-up/bank-pretax-income@1` can then derive it.
+- **Correct totals below their parts** stay. A gain on market risk benefits lowers the total and the proven costs alike.
+- **Values.** The total of a filing meets the values of that filing, so a restated year does not contradict the total of
+  the original year. For each value that the filing lacks, such as the revenue, the newest value of all filings counts.
+  Values with dimensions never count. If a conflict blocks one of the values, the rule keeps the total.
+
+**Known limits.**
+
+- If a filing lacks the revenue or the pretax income, a restated value of a later filing can contradict its correct
+  total.
+- The rule does not test a derived fourth quarter. If the rule corrects a year and the nine months stay wrong, the
+  fourth quarter is wrong too.
+- A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.
 
 ### Durations Under 46 Days
 

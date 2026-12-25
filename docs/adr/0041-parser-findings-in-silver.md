@@ -84,6 +84,44 @@ not depend on them.
 - A query that lists the filing kinds must name `InvalidLabelFile`.
 - A reversal to B rewrites each filing day with such a finding.
 
+## Amendment 2: A Bad Calculation File Keeps the Facts and Gives a Finding
+
+Date: 2026-12-25. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-25.
+
+**Reason.** The parse filing step also reads the calculation file `cal.xml` of a filing. Its sums give the capital
+expenditures of a filing that no other rule can read ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)).
+The file can be not UTF-8, not XML, or can break a rule of the parser. The facts of the filing do not depend on it.
+
+**Decision.**
+
+1. If the calculation file of a filing is not UTF-8, is not XML, or breaks a rule of the parser, the filing keeps its
+   facts and gets no filed sum. The parse filing step does not fail.
+2. The parser takes no part of a file that breaks a rule. A sum with a missing line can look complete, and then a
+   value is wrong.
+3. **`InvalidCalculationFile` is a kind of `findings`.** The parse filing step writes it as a filing row
+   (`step = filing`), with `filing_id` set. Empty `concepts` and `periods`, and null `subject`, because one filing has
+   one calculation file.
+4. **`reason` of an `InvalidCalculationFile` holds the error of the UTF-8 decoder or of the XML parser**, or the rule
+   that a link, a locator, or an arc breaks, for example `an arc has no weight`.
+5. `dropped_rows` does not count it. A calculation file gives no row of `as_is_facts` or `filings`, so check 3 holds.
+
+**Options.**
+
+| Option | Facts of the filing | Record of the bad file | Risk |
+| ------ | ------------------- | ---------------------- | ---- |
+| **A: keep the facts, add a finding (chosen)** | Written | A query on `findings` | A company has no capital expenditures for the period, unless another rule gives them |
+| B: reject the filing | Not written | The parse error of the run | One bad file removes every value of the filing |
+| C: keep the facts and the good arcs | Written | A query on `findings` | A sum without its bad line gives a wrong value |
+
+**Consequences.**
+
+- `findings` has one more kind. Its rows come only from instance filings. A bad `cal` row of a Notes filing gives no
+  finding.
+- A query that lists the filing kinds must name `InvalidCalculationFile`.
+- One bad arc in a balance sheet also removes the sums of the cash flow statement. The number of such files is not
+  known. A query on `findings` after the first run gives it.
+
 ## Options Considered
 
 Facts from `xbrl/src/core/finding.rs` and the silver contract on `main` at `7e2c83e`, 2026-11-21.

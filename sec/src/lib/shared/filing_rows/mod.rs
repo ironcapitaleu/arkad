@@ -27,8 +27,8 @@ pub struct FilingRows {
     pub filing: FilingRow,
     /// One row per candidate, the ones a conflict blocks included.
     pub candidates: Vec<CandidateRow>,
-    /// The `UnmappedRow`, `UndeclaredFamily`, `InvalidLabelFile`, and `Conflict` findings, with
-    /// `step = filing`.
+    /// The `UnmappedRow`, `UndeclaredFamily`, `InvalidLabelFile`, `InvalidCalculationFile`, and
+    /// `Conflict` findings, with `step = filing`.
     pub findings: Vec<FindingRow>,
     /// One row per label of a member.
     pub member_labels: Vec<MemberLabelRow>,

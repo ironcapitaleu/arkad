@@ -52,7 +52,7 @@ impl FindingRow {
     ///
     /// [`compare_series`](crate::datasets::compare_series) sets the change that the run writes.
     /// Returns `None` for a kind of a filing step: `UndeclaredFamily`, `UnmappedRow`,
-    /// `InvalidLabelFile`, and `Conflict`.
+    /// `InvalidLabelFile`, `InvalidCalculationFile`, and `Conflict`.
     #[must_use]
     pub fn from_series_finding(
         finding: &Finding,

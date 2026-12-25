@@ -173,3 +173,8 @@ Decision 5 stops the release at an entry without a fact.
 ### Consequences
 
 - A reader of `provenance` must accept an entry whose `add`, `subtract`, and `left_out` are empty.
+
+### Sources
+
+- The frontend, read on 2026-12-25 on `main` at `b6700f2`: `src/lib/company/parseCompanyFile.ts` accepts an empty list,
+  and `src/components/company/ValueFactsSheet.tsx` shows the heading "Facts that count" for each line.
