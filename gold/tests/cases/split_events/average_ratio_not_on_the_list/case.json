@@ -1,0 +1,6 @@
+{
+  "description": "A reverse split of a ratio that is not on the list, such as 1 for 2.5 or 1 for 150. The net income and the earnings per share confirm the ratio, except where noted. Company 1: two periods show 1 for 2.5. Company 2: one period shows it, and the total of a shared date does too. Company 3: one period alone is no split. Company 4: the total of a shared date stays the same. Company 5: the two periods show different ratios. Company 6: two periods agree, but the newest total rises. Company 7: two periods show 1 for 150, and both filings give a total, which can rise. Company 8: the same without a total is no split. Company 9: no earnings per share. Company 10: the shares grow by 2.5. Company 11: the net income differs. Company 12: the shares fall by less than one third. Company 13: a longer period shows 1 for 3, which is on the list, so only that ratio counts. Company 14: a total shows 1 for 2 over the same time, so only that split counts. Company 15: no net income.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

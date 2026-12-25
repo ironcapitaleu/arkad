@@ -1,0 +1,6 @@
+{
+  "description": "The filed values of three companies. Lipocine split 1 for 17 in May 2023. It restates the total and the averages by 1 for 16.91, which is 0.54% from 17. Groupon split 1 for 20 in June 2020. No date has a total before and after the split, so only the average shows it. Microvast merged with a blank-check company in July 2021. Its later filings show the past of the other company, so it has no split.",
+  "sql": "split_events.sql",
+  "mode": "select",
+  "args": {}
+}

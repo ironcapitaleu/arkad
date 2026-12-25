@@ -352,6 +352,47 @@ The rule does not cover these cases:
 
 Source: as in Amendment 6.
 
+## Amendment 8: A Reverse Split Can Have Any Ratio
+
+Date: 2026-12-25. Decided by: the agent of [STA-973](https://linear.app/state-machine/issue/STA-973),
+accessed 2026-12-25. Reason: the list of split ratios holds whole numbers up to 100, and 3:2. Restated
+averages with the same net income and fitting earnings show 1,634 changes at 512 companies that no split
+covers. 943 of them, at 282 companies, have a ratio above 100. Lipocine rounds 1:17 to 1:16.91.
+
+1. A pair of averages can show a reverse split of any ratio below 2:3. The net income and the earnings
+   per share must be in both filings and confirm it.
+2. A total of a date that both filings show must fall by the same ratio, within 3%. If there is no such
+   date, a second period of the same two filings must show the ratio within 0.5%.
+3. If only a second period confirms the ratio, the newest total must not rise. Above 1:100, both filings
+   must give a total instead, because a company can sell many shares after such a split.
+4. A split of the list, the totals, or the classes that overlaps the pair counts, and the pair does not.
+5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number.
+
+The list still holds for the totals, the classes, and a split that adds shares. This replaces the limit
+of 100 for the averages only.
+
+| Option | Result on gold | Verdict |
+| ------ | -------------- | ------- |
+| A limit of 3% around a whole number, two periods, up to 1:100 | About 26 companies. Misses 1:2.5 and 1:150 | Rejected |
+| Any ratio, also for shares that grow | Adds Ally Financial, 310:1, and Clarivate, 132:1. These are listings and mergers, not splits | Rejected |
+| Any ratio below 2:3, and it can displace a split of the list | At CERO Therapeutics, 1:1,552 of the merger displaces the real 1:100 | Rejected |
+| Any ratio below 2:3, only where no other split overlaps | 282 new splits at 252 companies | Chosen |
+| Round to the nearest whole number | Wrong for SOBR Safe, 1:33.26, and for United Community Bancorp, 1:1.52 | Rejected |
+
+Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 217 of the new
+ones are above 1:100. One old split, 1:100 at HK Battery Technology, moves from 2015-04-07 to 2014-11-19
+with the ratio 1:102. `data.sec.gov` gives a split ratio that the company files near the date for 65 of
+the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply to it. The other 14 differ.
+At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
+
+Sirius XM and Microvast get no split. Both merged, and the later filings show another income or more
+shares.
+
+Sources: the measurement as in Amendment 3. The filed ratios:
+`data.sec.gov/api/xbrl/companyconcept`, with the elements
+`StockholdersEquityNoteStockSplitConversionRatio1` and `StockholdersEquityReverseStockSplit`, read on
+2026-12-25.
+
 ## Options Considered
 
 | Option | Found | Verdict |
