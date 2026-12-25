@@ -146,8 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of its investing sums. No code reads
-  the `cal` rows ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
+  `num` rows name through `tag` and `version`, and the `cal` rows of its cash flow sums. The
+  parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
 - A parser returns `Finding` values next to its facts. `Finding::UnmappedRow` names a row that the
@@ -2431,7 +2431,8 @@ with an element below it in the calculation tree. For these filings,
 
 **Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
-passes its arcs. Without arcs, the rule gives nothing. No pipeline step calls it. A period where the copies of the line disagree has a candidate
+passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it, and only a
+Notes filing has arcs there. A period where the copies of the line disagree has a candidate
 without a value, so it gets no filed sum.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The

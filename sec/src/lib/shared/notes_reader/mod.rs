@@ -1,6 +1,6 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the investing sums of `cal` of one
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the cash flow sums of `cal` of one
 //! Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
 //! [`bucket_filings`], which send one filing at a time to a channel.
 //!
@@ -50,8 +50,12 @@ use columns::{
 /// discontinued operations. An element of the filer with this start counts too.
 const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
 
+/// The start of the name of each US GAAP total of the operating cash flow. The sum of the whole cash flow
+/// statement has such a line. Another measure of the filer can have one too.
+const OPERATING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInOperatingActivities";
+
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
-/// and `version`, the `tag` rows of its members, and the investing sums of its selected filings.
+/// and `version`, the `tag` rows of its members, and the cash flow sums of its selected filings.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
@@ -65,14 +69,15 @@ pub struct NotesMaps {
     custom_members: HashMap<(String, String), MemberTagRow>,
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
-    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an
-    /// investing total.
-    investing_sums: HashMap<String, Vec<CalRow>>,
+    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an investing
+    /// total as a parent or an operating total as a child.
+    cash_flow_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups of these filings that sum up the investing cash flow.
+    /// `cal.tsv`, it keeps the groups of these filings with an investing total as a parent or an operating total
+    /// as a child.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -108,7 +113,7 @@ impl NotesMaps {
                 .entry((tag.tag.clone(), tag.version.clone()))
                 .or_insert(tag);
         }
-        maps.investing_sums = investing_sums(archive, &maps.selected)?;
+        maps.cash_flow_sums = cash_flow_sums(archive, &maps.selected)?;
         Ok(maps)
     }
 
@@ -139,7 +144,7 @@ impl NotesMaps {
 
     /// Builds the rows of one filing: its `sub` row, its `num` and `txt` rows, the `dim` rows that
     /// the `num` and `txt` rows name through `dimh`, the `tag` rows that the `num` rows name, the
-    /// `tag` row of each member that the `dim` rows name, and the `cal` rows of its investing sums.
+    /// `tag` row of each member that the `dim` rows name, and the `cal` rows of its cash flow sums.
     ///
     /// The `dim` rows follow the order of `dimh`, the `tag` rows the order of `tag` and `version`,
     /// and the member rows the order of the member. A `dimh`, a `tag`, or a member with no row in
@@ -173,7 +178,7 @@ impl NotesMaps {
             tag,
             members,
             cal: self
-                .investing_sums
+                .cash_flow_sums
                 .get(&sub.adsh)
                 .cloned()
                 .unwrap_or_default(),
@@ -241,7 +246,7 @@ impl NotesMaps {
 }
 
 /// Returns the `cal` rows of each selected filing by `adsh`, of the groups that hold an investing
-/// total as a parent. The rows of a filing follow the order of `grp` and `arc`.
+/// total as a parent or an operating total as a child. The rows of a filing follow the order of `grp` and `arc`.
 ///
 /// Reads `cal.tsv` twice, because the row with the total can follow the other rows of its group.
 ///
@@ -249,13 +254,15 @@ impl NotesMaps {
 ///
 /// Returns [`NotesReaderError::MissingColumn`] if the header lacks a column of [`CalRow`], and
 /// [`NotesReaderError::FailedTableRead`] if the table fails its table format checks.
-fn investing_sums(
+fn cash_flow_sums(
     archive: &NotesArchive,
     selected: &BTreeMap<String, SubRow>,
 ) -> Result<HashMap<String, Vec<CalRow>>, NotesReaderError> {
     let mut groups: HashMap<String, HashSet<String>> = HashMap::new();
-    for_each_cal_row(archive, |[adsh, grp, _, _, ptag, ..]| {
-        if ptag.starts_with(INVESTING_TOTAL_PREFIX) && selected.contains_key(adsh) {
+    for_each_cal_row(archive, |[adsh, grp, _, _, ptag, _, ctag, _]| {
+        let is_cash_flow =
+            ptag.starts_with(INVESTING_TOTAL_PREFIX) || ctag.starts_with(OPERATING_TOTAL_PREFIX);
+        if is_cash_flow && selected.contains_key(adsh) {
             groups
                 .entry(adsh.to_owned())
                 .or_default()
@@ -616,6 +623,23 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_group_when_the_operating_total_is_one_of_its_lines() {
+        let maps = maps_with_cal(&[(
+            SELECTED_ADSH,
+            "2",
+            "1",
+            "CashPeriodIncrease",
+            OPERATING_TOTAL_PREFIX,
+        )]);
+
+        let expected_result = vec![OPERATING_TOTAL_PREFIX];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_put_a_row_last_when_its_arc_is_no_number() {
         let maps = maps_with_cal(&[
             (SELECTED_ADSH, "2", "x", INVESTING_TOTAL_PREFIX, "NoNumber"),
@@ -630,7 +654,7 @@ mod tests {
     }
 
     #[test]
-    fn should_leave_out_a_group_when_it_has_no_investing_total() {
+    fn should_leave_out_a_group_when_it_has_no_cash_flow_total() {
         let maps = maps_with_cal(&[
             (SELECTED_ADSH, "1", "1", "Assets", "AssetsCurrent"),
             (
@@ -681,7 +705,7 @@ mod tests {
 
         let expected_result = HashMap::new();
 
-        let result = maps.investing_sums;
+        let result = maps.cash_flow_sums;
 
         assert_eq!(result, expected_result);
     }

@@ -44,13 +44,13 @@
       "name": "filing_id",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The filing of the value"
+      "description": "The filing of the value. NULL if no filed fact is behind the value, as for the rule `us-gaap/none-reported/capital-expenditures@1`"
     },
     {
       "name": "filed",
       "type": "DATE",
       "mode": "NULLABLE",
-      "description": "The filing date of the value"
+      "description": "The filing date of the value. NULL if `filing_id` is NULL"
     },
     {
       "name": "trailing_value",

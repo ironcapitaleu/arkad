@@ -14,7 +14,7 @@ use xbrl::core::elements::statement::income_statement::IncomeStatementGroup;
 use xbrl::core::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
-use xbrl::core::taxonomy::reference::NeededLines;
+use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
 
 const FILES: &str = include_str!("../../sql/files.sql");
@@ -71,11 +71,11 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// Returns the elements that give a fourth quarter the rule of the parts total.
-fn parts_of_fourth_quarters() -> Vec<&'static str> {
+/// Returns the elements of the list that follows the text `start`.
+fn elements_after(start: &str) -> Vec<&'static str> {
     let (_, after_start) = FILES
-        .split_once("IF(COUNTIF(element IN UNNEST([")
-        .expect("Given the script names the parts, the list should always be in the text");
+        .split_once(start)
+        .expect("Given the script names the elements, the list should always be in the text");
     let (list, _) = after_start
         .split_once(']')
         .expect("Given the script is valid SQL, a bracket should always close the list");
@@ -83,6 +83,17 @@ fn parts_of_fourth_quarters() -> Vec<&'static str> {
         .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
         .filter(|line| !line.is_empty())
         .collect()
+}
+
+/// Returns the aliases of the capital expenditures.
+fn capital_expenditures(taxonomy: &UsGaap) -> &ConceptAliases {
+    taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .expect(
+            "Given the mappings of US GAAP, the capital expenditures should always have aliases",
+        )
 }
 
 /// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
@@ -152,12 +163,9 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
 #[test]
 fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
-    let parts_total = taxonomy
-        .aliases()
-        .iter()
-        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
-        .and_then(|aliases| aliases.parts_total.as_ref())
-        .expect("Given the mappings of US GAAP, the capital expenditures should always have a parts total");
+    let parts_total = capital_expenditures(&taxonomy).parts_total.as_ref().expect(
+        "Given the mappings of US GAAP, the capital expenditures should always have a parts total",
+    );
     let NeededLines::OneOfTheFirst(count) = parts_total.needed_lines else {
         panic!(
             "Given the parts total needs one of its first lines, the form should always hold their number"
@@ -171,7 +179,70 @@ fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
         .map(ConceptName::local_name)
         .collect();
 
-    let result = parts_of_fourth_quarters();
+    let result = elements_after("WHEN COUNTIF(element IN UNNEST([");
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
+    let taxonomy = UsGaap::new();
+    let line_total = capital_expenditures(&taxonomy)
+        .line_total
+        .as_ref()
+        .filter(|total| total.needed_lines == NeededLines::First)
+        .expect("Given the mappings of US GAAP, the line total should always need its first line");
+
+    let expected_result: BTreeSet<&str> = line_total
+        .lines
+        .iter()
+        .take(1)
+        .map(ConceptName::local_name)
+        .collect();
+
+    let result: BTreeSet<&str> = FILES
+        .split("COUNTIF(element = '")
+        .skip(1)
+        .filter_map(|text| text.split('\'').next())
+        .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_blocking_line_of_the_line_total_for_fourth_quarters() {
+    let taxonomy = UsGaap::new();
+    let line_total = capital_expenditures(&taxonomy).line_total.as_ref().expect(
+        "Given the mappings of US GAAP, the capital expenditures should always have a line total",
+    );
+
+    let expected_result: Vec<&str> = line_total
+        .blocking_lines
+        .iter()
+        .map(ConceptName::local_name)
+        .collect();
+
+    let result: Vec<&str> = FILES
+        .split("COUNTIF(reason = 'part_of_counted_fact' AND element = '")
+        .skip(1)
+        .filter_map(|text| text.split('\'').next())
+        .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result: BTreeSet<&str> = capital_expenditures(&taxonomy)
+        .totals()
+        .flat_map(|total| total.lines.iter().map(ConceptName::local_name))
+        .collect();
+
+    let result: BTreeSet<&str> = elements_after("OR element NOT IN UNNEST([")
+        .into_iter()
+        .collect();
 
     assert_eq!(result, expected_result);
 }
