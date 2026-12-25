@@ -633,7 +633,6 @@ fn add_lines(
             .only_without
             .iter()
             .any(|concept| (blockers.reported_for_company)(concept))
-        || (blockers.own_payment)(&total.own_payment_words)
     {
         return None;
     }
@@ -667,6 +666,10 @@ fn add_lines(
         .take(needed_first)
         .any(|line| filed(line).is_some())
     {
+        return None;
+    }
+    // This check reads every concept of the filing, so it runs only if the sum has a line.
+    if (blockers.own_payment)(&total.own_payment_words) {
         return None;
     }
     let added = filed_of(&total.lines)?;
