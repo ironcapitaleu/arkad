@@ -5,9 +5,9 @@
 //!
 //! The rules run in the order that [`standardize_series`] lists: [`without_contradicted_totals`],
 //! [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the checks, the
-//! check of the required concepts, then chronology. Values with dimensions pass [`newest_filing`] and reach the output. Of the later
-//! rules, only [`sum_segments`] reads values with dimensions. No rule here builds the segment
-//! reconciliation, so the output holds no line of it.
+//! check of the required concepts, then chronology. Values with dimensions pass [`newest_filing`] and
+//! reach the output. Of the later rules, only [`sum_segments`] reads values with dimensions. No rule here
+//! builds the segment reconciliation, so the output holds no line of it.
 
 use super::candidate::Candidate;
 use super::chronology::check_chronology;
@@ -61,8 +61,9 @@ pub struct SeriesOutcome {
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
 /// the entity, for the forms and the fiscal year end. `assignments` holds the industry templates of
 /// `filings`. [`without_contradicted_totals`] and steps 3, 6, and 8 read them as [`PeriodTemplates`]. If
-/// it is empty, no period has a template. `conflicts` holds the [`Finding::Conflict`] findings of the filings of `candidates`. `required` holds the required
-/// standard concepts of the plug-in, such as [`UsGaap::required_concepts`]. `registry` gives the kind of
+/// it is empty, no period has a template. `conflicts` holds the [`Finding::Conflict`] findings of the
+/// filings of `candidates`. `required` holds the required standard concepts of the plug-in, such
+/// as [`UsGaap::required_concepts`]. `registry` gives the kind of
 /// each segment axis. Without a plug-in that has segment axes, step 4 gives no value.
 ///
 /// [`UsGaap::required_concepts`]: crate::us_gaap::UsGaap::required_concepts

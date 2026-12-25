@@ -4052,8 +4052,8 @@ drops such a total from the candidates before `core/dedup/newest-filing@1`
   `core/roll-up/bank-pretax-income@1` can then derive it.
 - **Correct totals below their parts** stay. A gain on market risk benefits lowers the total and the proven costs alike.
 - **Values.** The total of a filing meets the values of that filing, so a restated year does not contradict the total of
-  the original year. If the filing lacks one of them, such as the revenue, the newest values of all filings count. Values
-  with dimensions never count. If a conflict blocks a value, the values that hold it prove nothing.
+  the original year. For each value that the filing lacks, such as the revenue, the newest value of all filings counts.
+  Values with dimensions never count. If a conflict blocks one of the values, the rule keeps the total.
 
 **Known limits.**
 

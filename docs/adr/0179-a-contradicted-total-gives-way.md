@@ -30,8 +30,9 @@ In this ADR, the **proven costs** are the revenue less the pretax income and les
 1. **A total of costs gives way if three tests hold.** Its parts add up to more than the total, the proven costs are at
    least as high as the parts, and the total leaves out more than 10% of the proven costs.
 2. **The rule runs across filings, before `core/dedup/newest-filing@1`.** The older filing then gives the total again.
-3. **The total of a filing meets the values of that filing first.** The newest values of all filings count only if the
-   filing lacks one. Otherwise a restated year contradicts the correct total of the original year.
+3. **The total of a filing meets the values of that filing first.** For each value that the filing lacks,
+   the newest value of all filings counts. Otherwise a restated year contradicts the correct total of the original
+   year.
 4. **`OperatingExpenses` gives the total only if it equals the proven costs** and no filing gives another total. The
    tolerance is 0.1%. It stays no alias, because in most filings it leaves out the claims.
 5. **No company has a mapping of its own.** The rule reads only standard concepts and the roll-up tree.
@@ -46,6 +47,8 @@ that are lower than their parts.
 | **Parts and proven costs (chosen)** | 8 of 8 | 0 of 20 |
 | Parts only | 8 of 8 | 20 of 20 |
 
+- **One value per period.** The measurement read the values of the gold release. So it does not test decision 3, and the
+  final code did not run on the candidates of each filing.
 - **The 8 wrong totals** are six years of State Auto Financial, 2015 of James River, and 2020 of Peoples Bancorp. The
   rule also finds 17 quarters of Donegal Group, which files its losses as the total.
 - **The 10% limit.** The totals that the rule drops leave out 30% or more. The total of Fidelity & Guaranty Life for the
@@ -61,7 +64,6 @@ that are lower than their parts.
 - The parts of State Auto Financial stay too low. It files its claims without those of its affiliates as
   `PolicyholderBenefitsAndClaimsIncurredNet`.
 - A fourth quarter from a subtraction runs after the rule. The rule does not test it.
-- The measurement reads one value per period. It does not read the candidates of each filing.
 
 ## Sources
 
