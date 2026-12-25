@@ -1025,7 +1025,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_noninterest_income_when_a_member_reports_the_lines_below_it() {
+    fn should_give_no_noninterest_income_when_its_closed_group_can_derive_it() {
         let rows = [
             (None, "Revenues", 150),
             (None, "InterestIncomeExpenseNet", 60),
@@ -1033,12 +1033,8 @@ mod tests {
             (INSURANCE, "InterestIncomeExpenseNet", 60),
             (INSURANCE, "NoninterestIncome", 40),
             (RAILROAD, "Revenues", 50),
-            (
-                RAILROAD,
-                "InvestmentBankingAdvisoryBrokerageAndUnderwritingFeesAndCommissions",
-                30,
-            ),
-            (RAILROAD, "PrincipalTransactionsRevenue", 20),
+            (RAILROAD, "brka:AdvisoryFees", 30),
+            (RAILROAD, "brka:TradingGains", 20),
         ];
 
         let expected_result: Vec<String> = Vec::new();
