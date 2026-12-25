@@ -25,9 +25,7 @@ impl<C> Executes<FilingDocumentSet> for C
 where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
 {
-    /// Requests the instance, then the label file and the calculation file if the request names them. A
-    /// calculation file that the SEC answers with a 404 or with no XML gives no response, because the
-    /// other files are complete without it.
+    /// Requests the instance, then the label file and the calculation file if the request names them.
     ///
     /// # Errors
     ///

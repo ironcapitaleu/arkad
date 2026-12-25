@@ -281,7 +281,7 @@ item. The listing deletes nothing.
 | `get` after a listing | Reads the document | Downloads the document |
 
 None of these numbers is measured. The store holds about 30 GB today, but its file count is not
-measured. A filing adds one directory and three documents. The full index of 2026 Q3 held 6,051
+measured. A filing adds one directory and up to four documents. The full index of 2026 Q3 held 6,051
 filings of the selected forms, so the filings add about 6,000 directories per quarter. On the
 mounted bucket, a walk of `sec/filings/` then sends one list request per directory, and its time
 grows with every quarter. A backend that calls the object API lists a prefix flat, at 1,000
@@ -300,12 +300,12 @@ Each limit comes from a constraint of a consumer. Feature 2 applies these rules:
 
    Record the numbers in this section.
 2. **Project two years ahead.** The filings add about 6,000 directories per quarter. Each filing
-   adds three documents and three metadata files, so about 36,000 objects per quarter. Check the
+   adds up to four documents and four metadata files, so about 48,000 objects per quarter. Check the
    objects per filing against the store, because the mount can also store an object per directory.
    - Mount: (directories of today + 48,000) × time per directory.
-   - Object API: (objects of today + 288,000) / 1,000 × time per list request.
+   - Object API: (objects of today + 384,000) / 1,000 × time per list request.
 3. **Daily run.** The projected `list_keys(sec/filings)` takes at most 3 minutes. The run has a
-   timeout of 30 minutes, and up to 2,000 filings take about 11 of them. 3 minutes keeps the rest
+   timeout of 30 minutes, and up to 2,000 filings take about 15 of them. 3 minutes keeps the rest
    free for the full index and for retries.
    - If the mount projection exceeds 3 minutes, build the object API backend before
      `daily_filings` reads the full index.
@@ -634,7 +634,7 @@ Status: proposed, not measured. See [Limits](#limits).
 Assumptions:
 
 - The bucket is mounted through gcsfuse, with one list request per directory.
-- The filings add about 6,000 directories and 36,000 objects per quarter. This comes from the 6,051
+- The filings add about 6,000 directories and up to 48,000 objects per quarter. This comes from the 6,051
   selected filings of 2026 Q3.
 
 Triggers:

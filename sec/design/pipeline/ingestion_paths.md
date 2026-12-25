@@ -1587,8 +1587,7 @@ or `yesterday-N`, the day `N` days before yesterday (`N` at least 1).
 | Rerun one past day | `ARKAD_FROM=2026-10-15`, `ARKAD_TO=2026-10-15` |
 | Rerun a past week | `ARKAD_FROM=2026-10-13`, `ARKAD_TO=2026-10-19` |
 
-The task timeout of the job is 30 minutes. A new filing takes at least 3 requests, and its company
-1 more. A filing that the store lets the run skip takes none (see [One Date](#one-date)). The rate
+The task timeout of the job is 30 minutes. A new filing with all its files takes 4 requests. A filing that the store lets the run skip takes none (see [One Date](#one-date)). The rate
 limiter allows one request each 110 ms. In 2024q1 the selection kept about 90
 filings per business day. The busiest day measured, 2026-08-10, had 295. So 40 business days take about 26 minutes at the
 rate limit alone. A timeout makes Cloud Run rerun the same range, which times out again. So a
@@ -1871,7 +1870,8 @@ runs the facade offline and live.
   unextractable filing run twice, whose second run sends no folder request and lists the filing
   as skipped unextractable; a stored folder index that lists an instance the store does not
   hold, which the second run fetches again (STA-413); a stored label file that is missing, and
-  one that fails the SHA-256 check, both of which the second run fetches again; and a filing
+  one that fails the SHA-256 check, both of which the second run fetches again; the same two cases for the
+  calculation file; and a filing
   without a label file, whose second run sends no folder request.
 - Live against `www.sec.gov`, in `sec/tests/it/daily_filings.rs`, as `sec/tests/it/extract_filing.rs`
   does: one past weekday, which stores the daily index, at least one filing, and its
