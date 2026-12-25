@@ -85,14 +85,16 @@ and have a full year of operating cash flow.
   `ProceedsFromAcquisitionOfPropertyAndEquipment` with 36 million USD (0000950170-24-021154). So a name of cash in
   counts only for a line that is cash in. The words `acquired`, `acquisition`, `invest`, and `lease` alone say nothing
   about a line, so the list does not hold them. It holds `investments`, so a line such as "investments in ships" counts
-  as no purchase of property.
+  as no purchase of property. It also holds `deposit` and `advance`, so a deposit on
+  equipment counts as no purchase if its name does not say what it is for.
 - An element with `IntellectualProperty` in its name is unclear, because the name also holds `property`. It stops the
   zero, although decision 5 does not ask for that.
 - **The rounding can hide a small line.** With 20 lines in millions, a missing line of up to 10 million USD still counts
   as proven. If the linkbase names a purchase and the filing gives it no value, the value can then be a wrong 0.
 - **An unclear line can stay unseen.** The rule does not read a line outside a proven investing total that is not 0. It
-  also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear. A line that combines investing and
-  financing counts as financing. `2024q1` has no such line in a cash flow statement.
+  also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear.
+  The rule skips a line that combines investing and financing, so a purchase in it stays unseen. `2024q1` has no such
+  line in a cash flow statement.
 - The present rules and the filed sum can count different lines in two filings of one company. Then their kinds
   differ, and the fourth quarter stays empty.
 
