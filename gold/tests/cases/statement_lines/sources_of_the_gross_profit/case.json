@@ -1,0 +1,6 @@
+{
+  "description": "A gross profit that gold derives names the sources of the revenue, then those of the cost with the opposite sign. If the cost has no inputs, the gross profit has no source. Derived operating expenses never have one.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

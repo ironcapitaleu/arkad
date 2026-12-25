@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use xbrl::core::concept::ConceptName;
-use xbrl::core::elements::CashFlowConcept;
+use xbrl::core::elements::{CashFlowConcept, IncomeStatementConcept};
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use xbrl::us_gaap::UsGaap;
@@ -27,6 +27,29 @@ const FLOWS: [CashFlowConcept; 6] = [
     CashFlowConcept::FinancingCashFlow,
     CashFlowConcept::ExchangeRateEffect,
     CashFlowConcept::NetChangeInCash,
+];
+
+/// The lines of the income statement with facts. The net income can also be the sum of two shares, and only
+/// the share of the noncontrolling interest is no element of a line here.
+const INCOME_LINES: [IncomeStatementConcept; 8] = [
+    IncomeStatementConcept::Revenue,
+    IncomeStatementConcept::CostOfRevenue,
+    IncomeStatementConcept::GrossProfit,
+    IncomeStatementConcept::ResearchDevelopment,
+    IncomeStatementConcept::OperatingIncome,
+    IncomeStatementConcept::PretaxIncome,
+    IncomeStatementConcept::NetIncome,
+    IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest,
+];
+
+/// The lines of the income statement that more than one element can give. A value of such a line can leave
+/// one of them out.
+const LINES_WITH_LEFT_OUT_ELEMENTS: [IncomeStatementConcept; 5] = [
+    IncomeStatementConcept::Revenue,
+    IncomeStatementConcept::CostOfRevenue,
+    IncomeStatementConcept::ResearchDevelopment,
+    IncomeStatementConcept::PretaxIncome,
+    IncomeStatementConcept::NetIncome,
 ];
 
 /// The filed total whose children the list holds, so gold can show each child that does not count.
@@ -106,6 +129,25 @@ fn mapped_elements(
     elements.into_iter().map(str::to_owned).collect()
 }
 
+/// Returns each element that can give a value of the line: its aliases, its parts, and the lines of its
+/// totals, in alphabetical order.
+fn counting_elements(taxonomy: &UsGaap, line: IncomeStatementConcept) -> Vec<String> {
+    let elements: BTreeSet<&str> = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| aliases.element == line.element())
+        .flat_map(|aliases| {
+            let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
+            let lines = aliases
+                .totals()
+                .flat_map(LineTotal::added_and_subtracted_lines);
+            aliases.concepts.iter().chain(parts).chain(lines)
+        })
+        .map(ConceptName::local_name)
+        .collect();
+    elements.into_iter().map(str::to_owned).collect()
+}
+
 /// Returns `elements` and each line that a parts total adds, in alphabetical order. Such a line can count,
 /// so gold needs its amount.
 fn with_parts_total_lines(taxonomy: &UsGaap, elements: Vec<String>) -> Vec<String> {
@@ -120,13 +162,21 @@ fn with_parts_total_lines(taxonomy: &UsGaap, elements: Vec<String>) -> Vec<Strin
 }
 
 #[test]
-fn should_list_every_element_of_the_free_cash_flow_for_refresh_mirror() {
+fn should_list_every_element_of_the_lines_with_facts_for_refresh_mirror() {
     let taxonomy = UsGaap::new();
 
-    let expected_result = with_parts_total_lines(
+    let elements: BTreeSet<String> = with_parts_total_lines(
         &taxonomy,
         mapped_elements(&taxonomy, &FLOWS, Some(CAPITAL_EXPENDITURES_TOTAL), None),
-    );
+    )
+    .into_iter()
+    .chain(
+        INCOME_LINES
+            .map(|line| counting_elements(&taxonomy, line))
+            .concat(),
+    )
+    .collect();
+    let expected_result: Vec<String> = elements.into_iter().collect();
 
     let result = listed_elements(REFRESH_MIRROR, LIST_START);
 
@@ -161,6 +211,41 @@ fn should_list_every_element_but_the_filed_total_for_left_out_operating_cash_flo
     );
 
     let result = listed_elements(LINE_FACTS, LEFT_OUT_OPERATING_CASH_FLOW);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_every_counting_element_for_left_out_income_statement_lines() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result =
+        LINES_WITH_LEFT_OUT_ELEMENTS.map(|line| (line, counting_elements(&taxonomy, line)));
+
+    let result = LINES_WITH_LEFT_OUT_ELEMENTS.map(|line| {
+        let start = format!(
+            "SELECT '{}' AS concept, element\n    FROM UNNEST([",
+            line.element().name()
+        );
+        let elements = listed_elements(LINE_FACTS, &start);
+        (line, elements.into_iter().map(str::to_owned).collect())
+    });
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_give_one_element_for_income_statement_lines_without_a_list() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result = vec!["GrossProfit".to_owned(), "OperatingIncomeLoss".to_owned()];
+
+    let result = [
+        IncomeStatementConcept::GrossProfit,
+        IncomeStatementConcept::OperatingIncome,
+    ]
+    .map(|line| counting_elements(&taxonomy, line))
+    .concat();
 
     assert_eq!(result, expected_result);
 }

@@ -67,3 +67,42 @@ line with a provenance.
 - The bytes: one row and one entry of the JSON text that the draft of STA-1008 writes, on 2026-12-24. The count: `statement_lines` in
   development on the same day.
 - [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md): the limit of Cloudflare Pages.
+
+## Amendment 1: Seven Lines of the Income Statement
+
+Date: 2026-12-25. Decided by the agent of STA-1077
+([STA-1077](https://linear.app/state-machine/issue/STA-1077), accessed 2026-12-25). The project owner approved
+the lines in the chat.
+
+### Reason
+
+The first charts of a company also show the revenue, the cost of revenue, the gross profit, the research and
+development expense, the operating income, the pretax income, and the net income. A user must be able to
+check these values too.
+
+### Decision
+
+1. **The section covers these seven lines.** The four parts of a new line in "Consequences" hold for them.
+2. **A gross profit that gold derives names the facts of both lines.** Each source in `statement_lines` holds
+   its `concept` and says whether it is one of two year-to-date values. So the number of the sources has no
+   meaning, and another derived line can use the same form.
+3. **One reason covers each left-out element of these lines: `other_element_counts`.** The text of the rule
+   says why the counted element wins. A reason per element would need a list of pairs of elements, and gold cannot
+   prove from the amounts that one element is a part of another.
+4. **`mirror_filed_amounts` holds only the elements that can give a value of these lines.** An element that only
+   stops a value never stands next to a counted part with an amount other than zero, because it stops
+   the part.
+5. **The rare roll-ups stay without provenance**: a net income from the comprehensive income, and the roll-ups
+   of a bank. They give 3,248 and about 2,450 standardized facts, out of about 3.2 million of the seven lines.
+
+### Consequences
+
+- The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that
+  run, almost all values of the seven lines have no provenance, and no value is wrong.
+- The frontend shows a general text for `other_element_counts` until it has its own text for the reason.
+- The tables grow. The run in the mode `full` gives the measured size and the daily bill
+  ([STA-1079](https://linear.app/state-machine/issue/STA-1079), accessed 2026-12-25).
+
+### Sources
+
+- The counts: `standardized_facts` in development, read on 2026-12-24.

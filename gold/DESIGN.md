@@ -1009,8 +1009,9 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of `OperatingCashFlow` and `CapitalExpenditures`, so a user can check a
-value against the filings. The key is optional in the schema
+The filed facts behind each value of nine lines, so a user can check a value against the filings. The lines are
+`Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`, `PretaxIncome`,
+`NetIncome`, `OperatingCashFlow`, and `CapitalExpenditures`. The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
 section holds two lists and one table:
 
@@ -1023,7 +1024,7 @@ section holds two lists and one table:
 | Field | Value |
 | ----- | ----- |
 | `concept`, `block`, `period_end` | The line, the block (`annual` or `quarterly`), and the period end of the value in `financials` |
-| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months |
+| `rules` | The rules of the value. A quarter from two year-to-date values also has the rule `gold/period/year-to-date-difference@1`. A fourth quarter that silver derives has `core/period/q4-from-fy@2` and the rule of the year and of the nine months. A gross profit that gold derives has `gold/roll-up/gross-profit@1` and the rules of the revenue and of the cost |
 | `add`, `subtract` | The positions in `facts`, from 0, of the facts that count |
 | `left_out` | The facts of the same filings and periods that do not count, each with its position in `fact` and a `reason` |
 
@@ -1034,6 +1035,7 @@ section holds two lists and one table:
 | `not_capital_expenditure` | It is a purchase of intangible or crypto assets |
 | `part_of_operating_cash_flow` | It covers only a part of the operating cash flow |
 | `covers_other_flows` | It also covers investing and financing cash flows |
+| `other_element_counts` | Another element counts for this line of the income statement |
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.

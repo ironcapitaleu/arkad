@@ -1,0 +1,102 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "GrossProfit",
+    "value": 600,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/part/revenue@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Revenue",
+        "year_to_date_difference": false
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "CostOfRevenue",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-01-31",
+    "concept": "GrossProfit",
+    "value": 160,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000030",
+            "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "period_end": "2025-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Revenue",
+        "year_to_date_difference": false
+      },
+      {
+        "sign": -1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "CostOfRevenue",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000030",
+            "element": "CostOfRevenue",
+            "period_end": "2025-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": false
+      }
+    ]
+  }
+]

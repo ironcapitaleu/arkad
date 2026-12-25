@@ -8,8 +8,9 @@ use std::collections::BTreeSet;
 use pretty_assertions::assert_eq;
 use xbrl::core::closed_group::roll_up_rule;
 use xbrl::core::concept::ConceptName;
-use xbrl::core::elements::CashFlowConcept;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
+use xbrl::core::elements::statement::income_statement::IncomeStatementGroup;
+use xbrl::core::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::NeededLines;
@@ -18,13 +19,23 @@ use xbrl::us_gaap::UsGaap;
 const FILES: &str = include_str!("../../sql/files.sql");
 
 /// The lines with a section `provenance`.
-const LINES: [CashFlowConcept; 2] = [
-    CashFlowConcept::OperatingCashFlow,
-    CashFlowConcept::CapitalExpenditures,
+const LINES: [CanonicalElementKind; 9] = [
+    CashFlowConcept::OperatingCashFlow.element(),
+    CashFlowConcept::CapitalExpenditures.element(),
+    IncomeStatementConcept::Revenue.element(),
+    IncomeStatementConcept::CostOfRevenue.element(),
+    IncomeStatementConcept::GrossProfit.element(),
+    IncomeStatementConcept::ResearchDevelopment.element(),
+    IncomeStatementConcept::OperatingIncome.element(),
+    IncomeStatementConcept::PretaxIncome.element(),
+    IncomeStatementConcept::NetIncome.element(),
 ];
 
 /// The rule that `gold/sql/statement_lines.sql` applies to two year-to-date values.
 const YEAR_TO_DATE_RULE: &str = "gold/period/year-to-date-difference@1";
+
+/// The rule that `gold/sql/statement_lines.sql` applies to a revenue and its cost.
+const GROSS_PROFIT_RULE: &str = "gold/roll-up/gross-profit@1";
 
 /// Returns the first text of each entry of `rule_texts`, the ID of its rule, in sorted order. A rule with
 /// two entries is in the list twice.
@@ -73,17 +84,13 @@ fn parts_of_fourth_quarters() -> Vec<&'static str> {
 }
 
 #[test]
-fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
+fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
 
     let expected_result: BTreeSet<(String, String)> = taxonomy
         .aliases()
         .iter()
-        .filter(|aliases| {
-            LINES
-                .map(CashFlowConcept::element)
-                .contains(&aliases.element)
-        })
+        .filter(|aliases| LINES.contains(&aliases.element))
         .flat_map(|aliases| {
             let totals = aliases
                 .concepts
@@ -93,7 +100,17 @@ fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
                 .parts
                 .iter()
                 .flat_map(|parts| parts.parts.iter().map(|concept| (concept, &parts.rule)));
-            totals.chain(parts)
+            // A list of parts gives the rules of the two sums of the capital expenditures.
+            let lines = aliases
+                .line_total
+                .iter()
+                .filter(|_| aliases.element != CashFlowConcept::CapitalExpenditures.element())
+                .flat_map(|total| {
+                    total
+                        .added_and_subtracted_lines()
+                        .map(|concept| (concept, &total.rule))
+                });
+            totals.chain(parts).chain(lines)
         })
         .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
         .collect();
@@ -131,13 +148,12 @@ fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
 }
 
 #[test]
-fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
+fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
     let taxonomy = UsGaap::new();
-    let aliases = taxonomy.aliases().iter().filter(|aliases| {
-        LINES
-            .map(CashFlowConcept::element)
-            .contains(&aliases.element)
-    });
+    let aliases = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| LINES.contains(&aliases.element));
 
     let rules: BTreeSet<String> = aliases
         .flat_map(|aliases| {
@@ -150,8 +166,15 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
                 .chain(totals)
                 .collect::<Vec<_>>()
         })
-        .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE].map(str::to_owned))
-        .chain([roll_up_rule(CashFlowGroup::NetChangeInCash.name()).to_string()])
+        .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE, GROSS_PROFIT_RULE].map(str::to_owned))
+        .chain(
+            [
+                CashFlowGroup::NetChangeInCash.name(),
+                IncomeStatementGroup::GrossProfit.name(),
+                IncomeStatementGroup::NetIncomeAttribution.name(),
+            ]
+            .map(|group| roll_up_rule(group).to_string()),
+        )
         .collect();
     let expected_result: Vec<String> = rules.into_iter().collect();
 

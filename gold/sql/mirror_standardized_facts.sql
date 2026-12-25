@@ -1,4 +1,4 @@
--- Table: mirror_standardized_facts. Inputs: silver.standardized_facts_all_units, silver.findings_all_units_of_series. Tickets: STA-713, STA-824, STA-1015.
+-- Table: mirror_standardized_facts. Inputs: silver.standardized_facts_all_units, silver.findings_all_units_of_series. Tickets: STA-713, STA-824, STA-1015, STA-1077.
 -- One row per current standardized fact: per CIK, concept, period, unit, and dimensions. A fact with
 -- dimensions enters only as a one-year `Revenue` or `OperatingIncome`.
 -- The rule of the current row is in `gold/DESIGN.md`, "Current Rows". A fact with the key and the
@@ -58,9 +58,12 @@ FROM (
     inputs[SAFE_OFFSET(0)].item.filing_id AS filing_id,
     computed_at,
     -- The filed facts behind the value, in the order of silver. `line_facts` reads them. Every other
-    -- concept has an empty list.
+    -- concept and each segment value have an empty list.
     IF(
-      concept IN ('OperatingCashFlow', 'CapitalExpenditures'),
+      ARRAY_LENGTH(dimensions) = 0 AND concept IN (
+        'OperatingCashFlow', 'CapitalExpenditures', 'Revenue', 'CostOfRevenue', 'GrossProfit',
+        'ResearchDevelopment', 'OperatingIncome', 'PretaxIncome', 'NetIncome'
+      ),
       ARRAY(
         SELECT AS STRUCT
           input.item.filing_id,
