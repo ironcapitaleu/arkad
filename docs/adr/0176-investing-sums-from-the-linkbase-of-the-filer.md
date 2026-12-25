@@ -62,10 +62,10 @@ Measured on 2026-12-25 on the latest annual filing of each company. A **control*
 
 The first two rows use the same filings. The control filings are a random sample of all companies with a value.
 The 128 gap filings are a random sample of the 850, and the 130 are one of the 174. The tree was not measured
-on the 130, because it does not hold the elements of a filer.
+on the 130, because it does not hold most of their elements.
 
-- **The linkbase of the filer** also shows if a statement is complete. A second measurement took 533 gap
-  filings whose sums name no property line. For 413, the sums give the filed total. In the table of causes, 266
+- **The linkbase of the filer** also shows if a statement is complete. A second measurement took all
+  533 gap filings that have investing sums and name no property line in them. For 413, the sums give the filed total. In the table of causes, 266
   of them are in the second row, 59 in the third, 86 in the last, and 2 in the first. Of the other 120, 101 have
   no full year, 10 have no investing total, and 9 do not add up.
 - **The tree of US GAAP** does not hold the elements of the filer, so half of the statements stay incomplete.
@@ -92,12 +92,16 @@ Coverage of `cal.tsv` in the filings of the selected forms:
   `.xsd`. In a second sample of 240, all 30 filings without a `_cal.xml` hold the linkbase in their `.xsd`.
 - The decision does not fill the 574 companies without four quarters or a usable statement. For the 470 with
   missing periods, it helps only if the other filings name the purchases under another line.
+- Of the 568 companies with an investing cash flow of 0 or none, the investing sums prove a complete statement
+  for 59. The linkbase of 481 others has no investing sums. In a random sample of 130 of them, the operating and
+  the financing cash flow give the filed change in cash for 124. So their cash flow group can give the proof,
+  if the transform keeps it.
 - Two rules exist for one concept. The present rules serve almost every filing before `2013q3`, and each later
   filing without investing sums. In `2024q1`, these are 978 of 5,762 filings.
 
 ## Open Questions
 
-- The daily run must also read a linkbase inside a `.xsd`, or it misses about 20% of the filings. The ticket of
+- The daily run must also read a linkbase inside a `.xsd`, or it misses 12% to 20% of the filings. The ticket of
   the fetch, [STA-1082](https://linear.app/state-machine/issue/STA-1082) (accessed 2026-12-25), covers the
   file. The ticket of the rule, [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed
   2026-12-25), covers its parse.
