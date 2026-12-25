@@ -88,7 +88,8 @@ check these values too.
    meaning, and another derived line can use the same form.
 3. **One reason covers each left-out element of these lines: `other_element_counts`.** The text of the rule
    says why the counted element wins. A reason per element would need a list of pairs of elements, and gold cannot
-   prove from the amounts that one element is a part of another.
+   prove from the amounts that one element is a part of another. `schema_version` stays 4,
+   because the frontend shows a general text for a reason that it does not know.
 4. **`mirror_filed_amounts` holds only the elements that can give a value of these lines.** An element that only
    stops a value never stands next to a counted part with an amount other than zero, because it stops
    the part.

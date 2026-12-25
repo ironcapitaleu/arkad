@@ -529,17 +529,17 @@ rule_texts AS (
     STRUCT(
       'core/roll-up/gross-profit@1',
       'Revenue - cost of revenue = gross profit',
-      'The filing reports two of these three lines, and they give the third.'
+      'No filing reports this line for the period, so the other two lines give it.'
     ),
     STRUCT(
       'core/roll-up/net-income-attribution@1',
       'Net income of the parent company + net income of the noncontrolling interest',
-      'The filing reports no total, and these two lines always add up to it.'
+      'No filing reports the total for the period, and these two lines always add up to it.'
     ),
     STRUCT(
       'gold/roll-up/gross-profit@1',
       'Revenue - cost of revenue',
-      'The filing reports no gross profit, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
+      'No filing reports the gross profit for the period, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
     ),
     STRUCT(
       'core/period/q4-from-fy@2',
@@ -549,7 +549,7 @@ rule_texts AS (
     STRUCT(
       'core/roll-up/net-change-in-cash@1',
       'Change in cash - investing cash flow - financing cash flow - effect of exchange rates',
-      'The filing reports no total, and these flows always add up to the change in cash.'
+      'No filing reports the total for the period, and these flows always add up to the change in cash.'
     ),
     STRUCT(
       'gold/period/year-to-date-difference@1',
