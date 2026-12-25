@@ -130,8 +130,8 @@ pub struct Series {
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
-/// - A sum with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] gives way in the same way, also to a
-///   higher narrow part or line total. It is the weakest value, because it knows only some of the parts.
+/// - A sum with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] gives way to an equal or higher value of
+///   any other kind, also to a narrow part or line total. It is the weakest value, because it knows only some of the parts.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover the line total of two concepts:
@@ -283,11 +283,14 @@ impl ValueKind {
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
-/// never gives way, and nothing gives way to one.
+/// never gives way, and nothing gives way to one. A parts total also gives way to an equal value, because
+/// the stronger kind can give a quarter with more periods.
 fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
     match (&weaker.value, &total.value) {
         (CandidateValue::Reported { value, .. }, CandidateValue::Reported { value: total, .. }) => {
-            weaker.scope.is_some() || value.abs() < total.abs()
+            weaker.scope.is_some()
+                || value.abs() < total.abs()
+                || (is_parts_total(weaker) && value.abs() == total.abs())
         }
         _ => false,
     }
@@ -890,6 +893,21 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_rule_of_the_line_total_when_a_newer_parts_total_is_equal() {
+        let candidates = three_kinds("100", "100");
+
+        let expected_result = vec!["us-gaap/total/capital-expenditures@1".to_owned()];
+
+        let result: Vec<String> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.rule.to_string())
             .collect();
 
         assert_eq!(result, expected_result);

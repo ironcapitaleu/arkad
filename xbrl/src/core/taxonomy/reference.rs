@@ -159,8 +159,8 @@ pub struct LineTotal {
     /// The blocking lines of the standard concept. If a filing reports one of them in the period, the
     /// sum does not stand for the whole.
     pub blocking_lines: Vec<ConceptName>,
-    /// The concepts that stop the sum if the filing reports one of them in any period, with any length,
-    /// dimensions, and value, zero included. For example, a 10-Q can report property and equipment only for
+    /// The concepts that stop the sum if the filing reports one of them without dimensions in any period,
+    /// with any length and value, zero included. A value of a segment does not stop it. For example, a 10-Q can report property and equipment only for
     /// the year to date, and a part of it in a note for the quarter. The part is then not the whole.
     pub only_without: Vec<ConceptName>,
     /// The place of the sum in the order of the resolution.

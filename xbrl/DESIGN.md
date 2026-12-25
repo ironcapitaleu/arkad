@@ -2345,14 +2345,14 @@ with an element below it in the calculation tree. For these filings,
   `PaymentsToAcquireFurnitureAndFixtures`, and `PaymentsForConstructionInProcess`. At least one needs a
   value.
 - **The other lines** and the replaced parts are those of the sum above.
-- **Only without the line.** If the filing reports property and equipment or the total in any period, the
-  sum gives no value. A 10-Q can report property and equipment only for the year to date, and a part in a
+- **Only without the line.** If the filing reports property and equipment or the total without dimensions
+  in any period, the sum gives no value. A value of a segment does not stop it. A 10-Q can report property and equipment only for the year to date, and a part in a
   note for the quarter.
 - **Blocking lines.** The sum gives no value next to the net of the payments and the proceeds. It also
   gives none next to purchases of aircraft, oil and gas properties,
   mines, timberlands, water systems, land, buildings, or real estate. Such a line shows that the parts are
   not the whole.
-- **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to a higher line total of an
+- **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to an equal or higher line total of an
   older filing (see "Weaker Value of a Newer Filing").
 - **Known limit: an element of the filer.** If a filer reports another purchase with its own element, such
   as ships, the plug-in cannot see it, and the sum is too low.
@@ -3622,7 +3622,7 @@ defaults, and some also name blocking lines.
 | `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one. `First`: the first added line needs a value, and the sum leaves out each other line without one. `OneOfTheFirst(n)`: one of the first `n` added lines needs a value |
 | `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
-| `only_without` | None | If the filing reports one of these concepts in any period, the line total gives no value |
+| `only_without` | None | If the filing reports one of these concepts without dimensions in any period, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
 - A blocking line stops a line total in every form.
@@ -3838,7 +3838,7 @@ Rules the code fixes where the table above leaves a choice:
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
   same period, unit, and set of dimensions. A line total with `BeforeAliases` runs before the alias
   list. If the line total gives no candidate, `ConceptAliases::parts_total` runs in the same way.
-  If the filing reports a line of `blocking_lines`, the total gives no candidate. Otherwise
+  If the filing reports a line of `blocking_lines`, or a concept of `only_without`, the total gives no candidate. Otherwise
   the candidate holds the sum of the lines, with `Computed`. A conflict on a line blocks it. "Three
   Layers" gives every form.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
@@ -3876,7 +3876,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Value with a scope, such as the debt with finance leases, the cost of the treasury shares, or the future policy benefits with the unpaid claims | `scope` | Always |
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
-| Parts total | The kind `parts-total` of the rule | If its absolute value is lower. It also gives way to a higher line total or narrow part |
+| Parts total | The kind `parts-total` of the rule | If its absolute value is equal or lower. It also gives way to an equal or higher line total or narrow part |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are

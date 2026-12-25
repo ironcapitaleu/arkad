@@ -52,6 +52,19 @@ ADR, also a part that is not narrow.
    Gold derives no quarter from two year-to-date values of two kinds. It does not see the
    candidates, so it cannot replace a value.
 
+## Amendment 1: A Parts Total Is a Third Kind
+
+Date: 2026-12-25. Decided by the agent of
+[STA-1043](https://linear.app/state-machine/issue/STA-1043), accessed 2026-12-25. Reason: a parts total adds
+the parts of a line that the filing does not report, so it knows less than a line total.
+
+1. **Decision 2 also covers a parts total.** It gives way to an equal or higher filed total, narrow part, or
+   line total.
+2. **Decision 7 has three kinds:** a filed total, a narrow part or line total, and a parts total.
+
+Consequence: [ADR 0172](0172-capital-expenditures-from-the-parts-of-property-and-equipment.md) holds the
+measurement.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,

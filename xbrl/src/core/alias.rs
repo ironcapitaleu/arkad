@@ -89,7 +89,7 @@ pub struct FilingCandidates {
 /// reports the upper line of an entry of [`LineTotal::replaced_parts`] with a value other than zero or
 /// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
-/// A concept of [`LineTotal::only_without`] blocks it in every period of the filing.
+/// A concept of [`LineTotal::only_without`] blocks it in every period of the filing, if it has no dimensions.
 ///
 /// [`ConceptAliases::parts_total`] is a second sum of the same form. It runs last, if no other rule of
 /// the list gives a candidate.
@@ -161,6 +161,13 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                             periods
                                 .iter()
                                 .any(|(other, _)| other.entity == period.entity)
+                        })
+                    },
+                    reported_for_company: &|other| {
+                        reported.get(other).is_some_and(|periods| {
+                            periods.iter().any(|(other, _)| {
+                                other.entity == period.entity && other.dimensions.is_empty()
+                            })
                         })
                     },
                 };
@@ -446,7 +453,8 @@ const MATERIAL_SHARE_PERCENT: u32 = 1;
 const WHOLE_PART_ALLOWANCE_BASIS_POINTS: u32 = 50;
 
 /// The checks of the part rule and the line total rule on the concepts of the periods that fall within
-/// one period. [`PartBlockers::reported_anywhere`] looks at every period.
+/// one period. [`PartBlockers::reported_anywhere`] and [`PartBlockers::reported_for_company`] look at every
+/// period.
 struct PartBlockers<'a> {
     /// Accepts a concept with a value other than zero, or with a conflict.
     present: &'a dyn Fn(&ConceptName) -> bool,
@@ -458,6 +466,8 @@ struct PartBlockers<'a> {
     proven_on: &'a dyn Fn(&ConceptName, &str) -> bool,
     /// Accepts a concept that the filing reports in any period, with any value.
     reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
+    /// Accepts a concept that the filing reports without dimensions in any period, with any value.
+    reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
 }
 
 impl PartBlockers<'_> {
@@ -567,8 +577,8 @@ fn pick_filed(
 }
 
 /// Adds and subtracts the lines of `total` in one period and set of dimensions. Gives no candidate if
-/// a needed line has no value there, if two lines cover different periods, or if a blocking line
-/// blocks the sum.
+/// a needed line has no value there, if two lines cover different periods, if a blocking line
+/// blocks the sum, or if the filing reports a concept of [`LineTotal::only_without`].
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
 /// `decimals` of the lines. A conflict on a line blocks the candidate, and `inputs` then names each
@@ -588,7 +598,7 @@ fn add_lines(
         || total
             .only_without
             .iter()
-            .any(|concept| (blockers.reported_anywhere)(concept))
+            .any(|concept| (blockers.reported_for_company)(concept))
     {
         return None;
     }
@@ -2947,7 +2957,6 @@ mod tests {
     fn should_give_the_alias_when_a_blocking_line_stops_the_line_total_before_the_aliases() {
         let plugin = line_total_plugin(LineTotal {
             blocking_lines: vec![concept_of("us-gaap", "FeeIncome")],
-            only_without: vec![],
             order: LineTotalOrder::BeforeAliases,
             ..provision_total()
         });

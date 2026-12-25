@@ -8131,15 +8131,21 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// A 10-Q of the second quarter. Its cash flow statement covers six months, and a note gives a part
-    /// of the property and equipment for the quarter.
+    /// Returns the facts of a 10-Q of the second quarter. Its cash flow statement gives `line` for six
+    /// months, and a note gives a part of the property and equipment for the quarter.
+    fn year_to_date_and_part_of_the_quarter(line: &str) -> Vec<AsIsFact> {
+        let part = facts_of(&[("PaymentsForCapitalImprovements", "5")]);
+        let year_to_date = facts_of(&[(line, "100")]);
+        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), year_to_date));
+        facts
+    }
+
     #[test]
     fn should_give_only_the_year_to_date_capital_expenditures_when_a_part_covers_only_the_quarter()
     {
-        let part = facts_of(&[("PaymentsForCapitalImprovements", "5")]);
-        let year_to_date = facts_of(&[("PaymentsToAcquirePropertyPlantAndEquipment", "100")]);
-        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
-        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), year_to_date));
+        let facts =
+            year_to_date_and_part_of_the_quarter("PaymentsToAcquirePropertyPlantAndEquipment");
 
         let expected_result = vec![(
             rule("us-gaap/total/capital-expenditures@1"),
@@ -8148,6 +8154,42 @@ mod tests {
         )];
 
         let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_filed_total_of_the_year_to_date_when_a_part_covers_only_the_quarter() {
+        let facts = year_to_date_and_part_of_the_quarter("PaymentsToAcquireProductiveAssets");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The segment note of many filers reports the total for each segment.
+    #[test]
+    fn should_give_the_parts_total_when_only_a_segment_reports_the_total() {
+        let mut facts = facts_of(&[
+            ("PaymentsForCapitalImprovements", "100"),
+            ("PaymentsToAcquireProductiveAssets", "60"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(100), BigDecimal::from(60)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
 
         assert_eq!(result, expected_result);
     }

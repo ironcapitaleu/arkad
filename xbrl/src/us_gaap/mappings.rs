@@ -2369,7 +2369,8 @@ pub struct LineTotalDefinition {
     blocking_lines: &'static [&'static str],
     /// The blocking lines that also count with each concept below them in the 2026 calculation tree.
     blocking_line_trees: &'static [&'static str],
-    /// The concepts that stop the sum if the filing reports one of them in any period.
+    /// The concepts that stop the sum if the filing reports one of them without
+    /// dimensions in any period.
     only_without: &'static [&'static str],
     /// The place of the sum in the order of the resolution.
     order: LineTotalOrder,
@@ -2454,8 +2455,8 @@ impl LineTotalDefinition {
         }
     }
 
-    /// Returns the definition with the concepts that stop the sum if the filing reports one of them in
-    /// any period.
+    /// Returns the definition with the concepts that stop the sum if the filing reports one of them
+    /// without dimensions in any period.
     #[must_use]
     pub const fn with_only_without(self, only_without: &'static [&'static str]) -> Self {
         Self {
@@ -2464,7 +2465,8 @@ impl LineTotalDefinition {
         }
     }
 
-    /// Returns the concepts that stop the sum if the filing reports one of them in any period.
+    /// Returns the concepts that stop the sum if the filing reports one of them without
+    /// dimensions in any period.
     #[must_use]
     pub const fn only_without(&self) -> &'static [&'static str] {
         self.only_without
@@ -2730,8 +2732,8 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     // The total or property and equipment in any period of the filing stops the sum. A part next to it is
     // then a detail, such as an amount of a note for one quarter.
     //
-    // The blocking lines often stand next to a line that is not in this sum: oil and gas, mines, aircraft,
-    // land, buildings, and real estate. The net of the payments and the proceeds also blocks, because it
+    // The blocking lines are purchases that this sum leaves out: oil and gas, mines, aircraft, land,
+    // buildings, and real estate. The net of the payments and the proceeds also blocks, because it
     // holds the same payments.
     LineTotalDefinition::new(
         CashFlowConcept::CapitalExpenditures.element(),
