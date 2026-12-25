@@ -650,6 +650,10 @@ pub const OCCUPANCY_EXPENSE_RULE: &str = "us-gaap/alias/occupancy-expense@1";
 pub const PREMIUMS_EARNED_RULE: &str = "us-gaap/alias/premiums-earned@1";
 /// The ID of the alias rule of [`IncomeStatementConcept::NetInvestmentIncome`].
 pub const NET_INVESTMENT_INCOME_RULE: &str = "us-gaap/alias/net-investment-income@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::CustomerRevenue`].
+pub const CUSTOMER_REVENUE_RULE: &str = "us-gaap/alias/customer-revenue@1";
+/// The ID of the alias rule of [`IncomeStatementConcept::LeaseIncome`].
+pub const LEASE_INCOME_RULE: &str = "us-gaap/alias/lease-income@1";
 /// The ID of the alias rule of [`IncomeStatementConcept::BenefitsLossesAndExpenses`].
 pub const BENEFITS_LOSSES_AND_EXPENSES_RULE: &str = "us-gaap/alias/benefits-losses-and-expenses@1";
 /// The ID of the alias rule of [`IncomeStatementConcept::PolicyholderBenefitsAndClaims`].
@@ -1489,6 +1493,22 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     ConceptDefinition::new(
+        IncomeStatementConcept::CustomerRevenue.element(),
+        // Both are also parts of `Revenue`.
+        &[
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "RevenueFromContractWithCustomerIncludingAssessedTax",
+        ],
+        CUSTOMER_REVENUE_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
+        IncomeStatementConcept::LeaseIncome.element(),
+        &["LeaseIncome"],
+        LEASE_INCOME_RULE,
+        false,
+    ),
+    ConceptDefinition::new(
         IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
         // `OperatingExpenses` is no alias, because it can leave out the claims.
         &["BenefitsLossesAndExpenses", "CostsAndExpenses"],
@@ -1629,6 +1649,8 @@ pub const SELLING_GENERAL_ADMIN_PART_RULE: &str = "us-gaap/part/selling-general-
 pub const RESEARCH_DEVELOPMENT_PART_RULE: &str = "us-gaap/part/research-development@1";
 /// The ID of the part rule of [`IncomeStatementConcept::InterestExpense`].
 pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
+/// The ID of the part rule of [`IncomeStatementConcept::LeaseIncome`].
+pub const LEASE_INCOME_PART_RULE: &str = "us-gaap/part/lease-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::PretaxIncome`].
 pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@2";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
@@ -2345,6 +2367,25 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     .with_scopes(&[(
         "LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense",
         Scope::IncludesUnpaidClaims,
+    )]),
+    PartDefinition::new(
+        IncomeStatementConcept::LeaseIncome.element(),
+        &["OperatingLeaseLeaseIncome"],
+        // The income of the other two kinds of lease. The tree also splits the total by another rule, into
+        // fixed payments, interest, and variable income. Those lines are left out, because they hold
+        // income of an operating lease.
+        &["DirectFinancingLeaseLeaseIncome", "SalesTypeLeaseLeaseIncome"],
+        &[],
+        LEASE_INCOME_PART_RULE,
+    )
+    // Filers also report the income of operating leases next to the total.
+    .with_narrow_parts(&["OperatingLeaseLeaseIncome"])
+    // A segment can report only its operating leases, while the company reports the total.
+    .with_parts_checked_for_segments(&["OperatingLeaseLeaseIncome"])
+    // An insurer such as MetLife holds the rent of its real estate in the investment income.
+    .with_parts_only_without(&[(
+        "OperatingLeaseLeaseIncome",
+        &["NetInvestmentIncome", "InvestmentIncomeNet"],
     )]),
 ];
 

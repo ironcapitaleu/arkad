@@ -600,7 +600,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_instance_sourc
         "source_key: sec/filings/CIK0002082247/0001628280-26-068246/instance.xml",
         "source_sha256: 016cb233bef42aed2a8ad574aeb797de7cde78fb89695ae076c15eb2c3f8cab6",
         "ingestion_mode: incremental",
-        "run: 34 00000000-0000-0000-0000-000000000012 1970-01-01T00:00:00Z",
+        "run: 35 00000000-0000-0000-0000-000000000012 1970-01-01T00:00:00Z",
     ];
 
     let row = first
@@ -652,7 +652,7 @@ fn should_write_the_candidates_and_none_blocked_per_source_for_the_fixture_filin
         rows.iter().filter(is_blocked).count()
     };
 
-    let expected_result = ((139, 0), (139, 0));
+    let expected_result = ((151, 0), (151, 0));
 
     let result = (
         (candidates.notes.len(), blocked(&candidates.notes)),
@@ -689,7 +689,7 @@ fn should_write_no_conflict_and_one_mixed_starts_finding_per_year_for_the_fixtur
 fn should_write_the_standardized_facts_for_the_fixture_filing() {
     let (first, _) = &*SILVER;
 
-    let expected_result = 143;
+    let expected_result = 155;
 
     let result = first.standardized_facts.len();
 
@@ -719,7 +719,7 @@ fn should_write_each_field_of_the_3_month_revenue_of_2026_for_the_standardized_f
         "restated: false",
         "scope: None",
         "change: New",
-        "run: 34 00000000-0000-0000-0000-000000130017 1970-01-01T00:00:00Z",
+        "run: 35 00000000-0000-0000-0000-000000130017 1970-01-01T00:00:00Z",
     ];
 
     let row = first
@@ -794,11 +794,11 @@ fn should_list_each_unit_with_rows_in_the_unit_manifests_for_the_fixture_filing(
         "filings instance filing_day 2026-10-29 rows=1 files=1",
         "as_is_facts notes notes_file 2026q4 rows=613 files=1",
         "as_is_facts instance filing_day 2026-10-29 rows=613 files=1",
-        "candidates notes notes_file 2026q4 rows=139 files=1",
-        "candidates instance filing_day 2026-10-29 rows=139 files=1",
+        "candidates notes notes_file 2026q4 rows=151 files=1",
+        "candidates instance filing_day 2026-10-29 rows=151 files=1",
         "filing_templates notes notes_file 2026q4 rows=1 files=1",
         "filing_templates instance filing_day 2026-10-29 rows=1 files=1",
-        "standardized_facts - series_base base-t23 rows=143 files=1",
+        "standardized_facts - series_base base-t23 rows=155 files=1",
         "findings - series_base base-t23 rows=2 files=1",
     ];
 

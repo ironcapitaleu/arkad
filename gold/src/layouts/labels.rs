@@ -69,6 +69,8 @@ const fn income_statement_label(concept: IncomeStatementConcept) -> Option<&'sta
         IncomeStatementConcept::OccupancyExpense => "Occupancy",
         IncomeStatementConcept::PremiumsEarned => "Premiums earned",
         IncomeStatementConcept::NetInvestmentIncome => "Net investment income",
+        IncomeStatementConcept::CustomerRevenue => "Revenue from customers",
+        IncomeStatementConcept::LeaseIncome => "Lease income",
         IncomeStatementConcept::BenefitsLossesAndExpenses => "Benefits, losses and expenses",
         IncomeStatementConcept::PolicyholderBenefitsAndClaims => "Benefits and claims",
         IncomeStatementConcept::PolicyAcquisitionCostAmortization => {

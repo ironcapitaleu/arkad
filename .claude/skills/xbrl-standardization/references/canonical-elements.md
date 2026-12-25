@@ -6,7 +6,7 @@ update-frequency: on-code-change
 
 # Standard Concepts
 
-These are the 126 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 128 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -107,6 +107,8 @@ Each value is a duration. The cascade ends with comprehensive income.
 | OccupancyExpense | `noninterest-expense`, +1 |
 | PremiumsEarned | `insurer-revenue`, +1 |
 | NetInvestmentIncome | `insurer-revenue`, +1 |
+| CustomerRevenue | `insurer-revenue`, +1 |
+| LeaseIncome | `insurer-revenue`, +1 |
 | BenefitsLossesAndExpenses | `insurer-pretax-income`, −1 |
 | PolicyholderBenefitsAndClaims | `benefits-losses-and-expenses`, +1 |
 | PolicyAcquisitionCostAmortization | `benefits-losses-and-expenses`, +1 |

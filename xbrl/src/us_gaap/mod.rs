@@ -1505,6 +1505,14 @@ mod tests {
                 "us-gaap/alias/net-investment-income@1",
             ),
             (
+                IncomeStatementConcept::CustomerRevenue.element(),
+                "us-gaap/alias/customer-revenue@1",
+            ),
+            (
+                IncomeStatementConcept::LeaseIncome.element(),
+                "us-gaap/alias/lease-income@1",
+            ),
+            (
                 IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
                 "us-gaap/alias/benefits-losses-and-expenses@1",
             ),
@@ -1825,7 +1833,11 @@ mod tests {
             ),
         ];
 
-        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+        let expected_result = vec![(
+            IncomeStatementConcept::CustomerRevenue.element(),
+            rule("us-gaap/alias/customer-revenue@1"),
+            Some(Confidence::Exact),
+        )];
 
         let result = resolve(&facts, &registry);
 
@@ -2239,6 +2251,7 @@ mod tests {
             IncomeStatementConcept::OtherComprehensiveIncome.element(),
             IncomeStatementConcept::ComprehensiveIncome.element(),
             BalanceSheetConcept::Deposits.element(),
+            IncomeStatementConcept::LeaseIncome.element(),
             BalanceSheetConcept::FuturePolicyBenefits.element(),
         ];
 
@@ -3009,7 +3022,7 @@ mod tests {
     ];
 
     /// The income statement concepts of [`mappings::OPTIONAL_CONCEPTS`].
-    const INCOME_STATEMENT: [CanonicalElementKind; 26] = [
+    const INCOME_STATEMENT: [CanonicalElementKind; 28] = [
         IncomeStatementConcept::CostOfRevenue.element(),
         IncomeStatementConcept::GrossProfit.element(),
         IncomeStatementConcept::SellingGeneralAdmin.element(),
@@ -3032,6 +3045,8 @@ mod tests {
         IncomeStatementConcept::OccupancyExpense.element(),
         IncomeStatementConcept::PremiumsEarned.element(),
         IncomeStatementConcept::NetInvestmentIncome.element(),
+        IncomeStatementConcept::CustomerRevenue.element(),
+        IncomeStatementConcept::LeaseIncome.element(),
         IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
         IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
         IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
@@ -4342,6 +4357,25 @@ mod tests {
                 ],
             ),
             (
+                IncomeStatementConcept::CustomerRevenue.element(),
+                rule("us-gaap/alias/customer-revenue@1"),
+                vec![
+                    concept(
+                        "us-gaap",
+                        "RevenueFromContractWithCustomerExcludingAssessedTax",
+                    ),
+                    concept(
+                        "us-gaap",
+                        "RevenueFromContractWithCustomerIncludingAssessedTax",
+                    ),
+                ],
+            ),
+            (
+                IncomeStatementConcept::LeaseIncome.element(),
+                rule("us-gaap/alias/lease-income@1"),
+                vec![concept("us-gaap", "LeaseIncome")],
+            ),
+            (
                 IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
                 rule("us-gaap/alias/benefits-losses-and-expenses@1"),
                 vec![
@@ -4627,6 +4661,32 @@ mod tests {
                     parts_proven_on_axis: vec![],
                     parts_only_without: vec![],
                     other_parts: vec![],
+                },
+            ),
+            (
+                IncomeStatementConcept::LeaseIncome.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/lease-income@1"),
+                    parts: vec![concept("us-gaap", "OperatingLeaseLeaseIncome")],
+                    own_other_parts: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![concept(
+                        "us-gaap",
+                        "OperatingLeaseLeaseIncome",
+                    )],
+                    narrow_parts: vec![concept("us-gaap", "OperatingLeaseLeaseIncome")],
+                    parts_proven_on_axis: vec![],
+                    parts_only_without: vec![(
+                        concept("us-gaap", "OperatingLeaseLeaseIncome"),
+                        vec![
+                            concept("us-gaap", "NetInvestmentIncome"),
+                            concept("us-gaap", "InvestmentIncomeNet"),
+                        ],
+                    )],
+                    other_parts: vec![
+                        concept("us-gaap", "DirectFinancingLeaseLeaseIncome"),
+                        concept("us-gaap", "SalesTypeLeaseLeaseIncome"),
+                    ],
                 },
             ),
         ];
@@ -6090,11 +6150,18 @@ mod tests {
             "391035000000",
         )];
 
-        let expected_result = vec![(
-            IncomeStatementConcept::Revenue.element(),
-            rule("us-gaap/part/revenue@2"),
-            Some(Confidence::Synonym),
-        )];
+        let expected_result = vec![
+            (
+                IncomeStatementConcept::Revenue.element(),
+                rule("us-gaap/part/revenue@2"),
+                Some(Confidence::Synonym),
+            ),
+            (
+                IncomeStatementConcept::CustomerRevenue.element(),
+                rule("us-gaap/alias/customer-revenue@1"),
+                Some(Confidence::Exact),
+            ),
+        ];
 
         let result = resolve(&facts, &registry);
 
@@ -6202,7 +6269,18 @@ mod tests {
             fact(&filing, "OperatingLeaseLeaseIncome", "960000000"),
         ];
 
-        let expected_result: Vec<(CanonicalElementKind, RuleId, Option<Confidence>)> = Vec::new();
+        let expected_result = vec![
+            (
+                IncomeStatementConcept::CustomerRevenue.element(),
+                rule("us-gaap/alias/customer-revenue@1"),
+                Some(Confidence::Exact),
+            ),
+            (
+                IncomeStatementConcept::LeaseIncome.element(),
+                rule("us-gaap/narrow-part/lease-income@1"),
+                Some(Confidence::Synonym),
+            ),
+        ];
 
         let result = resolve(&facts, &registry);
 
@@ -8844,6 +8922,112 @@ mod tests {
             &facts,
             IncomeStatementConcept::NetInvestmentIncome.element(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_customer_revenue_for_the_2025_income_statement_of_berkshire_hathaway() {
+        let facts = facts_of(&[
+            ("Revenues", "371444000000"),
+            (
+                "RevenueFromContractWithCustomerExcludingAssessedTax",
+                "247244000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/customer-revenue@1"),
+            BigDecimal::from(247_244_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::CustomerRevenue.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_lease_income_for_the_2025_income_statement_of_berkshire_hathaway() {
+        let facts = facts_of(&[
+            ("OperatingLeaseLeaseIncome", "10034000000"),
+            ("OperatingLeaseVariableLeaseIncome", "3123000000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/narrow-part/lease-income@1"),
+            BigDecimal::from(10_034_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_lease_income_when_the_insurer_reports_a_net_investment_income() {
+        let facts = facts_of(&[
+            ("OperatingLeaseLeaseIncome", "358000000"),
+            ("NetInvestmentIncome", "22559000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_total_lease_income_when_the_filing_also_reports_a_net_investment_income() {
+        let facts = facts_of(&[
+            ("LeaseIncome", "231871000"),
+            ("NetInvestmentIncome", "970427000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/lease-income@1"),
+            BigDecimal::from(231_871_000),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_lease_income_when_the_operating_leases_are_less_than_the_total() {
+        let mut facts = facts_of(&[
+            ("LeaseIncome", "1000000000"),
+            ("OperatingLeaseLeaseIncome", "700000000"),
+            ("OperatingLeaseLeaseIncome", "300000000"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/lease-income@1"),
+            BigDecimal::from(1_000_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_lease_income_when_the_filing_reports_two_kinds_of_lease() {
+        let facts = facts_of(&[
+            ("OperatingLeaseLeaseIncome", "80000000"),
+            ("SalesTypeLeaseLeaseIncome", "20000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
 
         assert_eq!(result, expected_result);
     }

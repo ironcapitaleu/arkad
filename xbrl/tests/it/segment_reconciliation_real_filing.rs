@@ -57,7 +57,7 @@ fn should_reconcile_the_reportable_segment_to_zero_for_the_quarters_of_the_fixtu
             Some(false),
             vec!["reported segment".to_string(), "unreconciled 0".to_string()]
         );
-        12
+        14
     ];
 
     let result: Vec<(Option<bool>, Vec<String>)> = reconcile(&candidates, &registry)

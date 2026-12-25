@@ -365,7 +365,7 @@ mod tests {
     async fn should_give_candidates_when_standardizing_the_fixture_filing() {
         let input = fixture_parsed_filing().await;
 
-        let expected_result = 139;
+        let expected_result = 151;
 
         let result = output_of(input).await.candidates.len();
 
@@ -376,10 +376,10 @@ mod tests {
     async fn should_give_the_segment_candidates_when_standardizing_the_fixture_filing() {
         let input = fixture_parsed_filing().await;
 
-        // Revenue on 4 segment and product members, and net income, income tax, net income of
+        // Revenue and customer revenue on 4 segment and product members, and net income, income tax, net income of
         // the parent, depreciation, and compensation expense on the reportable segment, for each
         // of 2 periods.
-        let expected_result = 18;
+        let expected_result = 26;
 
         let result = output_of(input)
             .await
@@ -395,7 +395,7 @@ mod tests {
     async fn should_drop_the_debt_maturity_bucket_when_the_filing_reports_no_fiscal_year() {
         let input = parsed_filing_with_debt_maturity_bucket().await;
 
-        let expected_result = 139;
+        let expected_result = 151;
 
         let result = output_of(input).await.candidates.len();
 
@@ -410,7 +410,7 @@ mod tests {
                 .expect("Given a hardcoded fiscal period, the creation should always succeed"),
         );
 
-        let expected_result = 140;
+        let expected_result = 152;
 
         let result = output_of(input).await.candidates.len();
 
@@ -528,7 +528,8 @@ mod tests {
     async fn should_keep_the_blocked_candidate_when_two_copy_ranks_disagree() {
         let input = parsed_filing_with_conflict().await;
 
-        let expected_result = 1;
+        // The conflicting concept is an alias of the customer revenue and a part of the revenue.
+        let expected_result = 2;
 
         let result = output_of(input)
             .await
@@ -632,7 +633,7 @@ mod tests {
 
         let expected_result = serde_json::json!({
             "accession_number": "0001628280-26-068246",
-            "candidates_count": 139,
+            "candidates_count": 151,
             "conflicts_count": 0,
         });
 
