@@ -915,6 +915,7 @@ mod tests {
             (CHANGE_IN_CASH, 5),
             (OPERATING, 12),
             (INVESTING, 0),
+            (SECURITIES, 0),
             (OTHER, 7),
         ];
         let sums = [

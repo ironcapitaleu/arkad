@@ -152,8 +152,8 @@ fn original_year(
 ///
 /// [`ValueKind`] gives the kind of a value, and [`ValueKind::can_subtract`] says which kinds fit. If the two do
 /// not fit, the newest nine months of the kind of `year` replace `nine_months`. Nine months of the kind
-/// [`ValueKind::NoneReported`] never replace newer nine months, because these have a value. If there are none, the newest
-/// year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
+/// [`ValueKind::NoneReported`] never replace newer nine months, because these have a value. If no filing gives such nine
+/// months, the newest year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
 /// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
 fn of_fitting_kinds(
     year: &StandardizedFact,

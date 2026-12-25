@@ -10241,9 +10241,13 @@ mod tests {
             "InvestmentInShips",
             "CostsOfSolarEnergySystemsLeased",
             "RepaymentsOfAdvancesForConstruction",
+            "RepaymentsOfCustomerAdvancesForConstruction",
+            "InvestmentsInUnconsolidatedRealEstateEntities",
+            "InvestmentsInHotelsEquityMethod",
+            "PurchaseOfBreedingStock",
         ];
 
-        let expected_result = vec![LineSort::Unclear; 8];
+        let expected_result = vec![LineSort::Unclear; 12];
 
         let result = sorts(&names);
 
