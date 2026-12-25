@@ -12,7 +12,8 @@ pub enum Confidence {
     /// Tier 1: Resolved from the first concept of the alias list of a plug-in.
     Exact,
     /// Tier 2: Resolved from a later concept of the alias list, from a part that the filing reports
-    /// with no other part, or, in a planned `ifrs` plug-in, from an ESEF anchor.
+    /// with no other part, from the operating expenses that replace a contradicted total, or, in a planned
+    /// `ifrs` plug-in, from an ESEF anchor.
     Synonym,
     /// Tier 3: Derived from other standardized values by an accounting identity or a period identity.
     Derived,

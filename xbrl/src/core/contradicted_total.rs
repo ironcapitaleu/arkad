@@ -1,9 +1,10 @@
 //! # Contradicted Total
 //!
-//! Provides [`without_contradicted_totals`], which drops a filed total of the costs that is no total.
+//! Provides [`without_contradicted_totals`], which drops a filed total of the costs that holds only
+//! some lines of them.
 //!
 //! A filer can put the element of the total on one line of it. The parts of the total and the income then
-//! show the error. The rule reads the values of all filings, because the filing with the wrong element
+//! show the error. The rule can read the values of other filings, because the filing with the wrong element
 //! can lack the income. It names no concept of a taxonomy: the totals come from the roll-up tree.
 
 use std::borrow::Cow;
@@ -17,9 +18,10 @@ use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::check_tolerance::{ROLL_UP_TOLERANCE_BASIS_POINTS, exceeds_basis_points};
 use super::closed_group::{members, signed};
 use super::confidence::Confidence;
-use super::dedup::{Series, newest_filing};
+use super::dedup::newest_filing;
 use super::elements::{CanonicalElementKind, Group, GroupKind, IncomeStatementConcept, Weight};
-use super::filing::EntityId;
+use super::fact::FilingSource;
+use super::filing::{EntityId, FilingId};
 use super::period_template::PeriodTemplates;
 use super::rule::RuleId;
 use super::unit::Unit;
@@ -41,23 +43,27 @@ const OTHER_TOTAL: CanonicalElementKind = IncomeStatementConcept::OperatingExpen
 /// Returns `candidates` without the contradicted totals, and with the filed total that replaces one.
 ///
 /// A total is a cost between the revenue and the pretax income of the template of its period, such as
-/// `BenefitsLossesAndExpenses` of an insurer. It must have parts in the roll-up tree. The rule reads the
-/// values that [`newest_filing`] gives for one period, without dimensions. The **proven costs** are the
-/// revenue less the pretax income and less the other costs of the step. If the pretax income has no
-/// value, the net income plus the income tax takes its place.
+/// `BenefitsLossesAndExpenses` of an insurer. It must have parts in the roll-up tree. The **proven costs**
+/// are the revenue less the pretax income and less the other costs of the step. If the pretax income has
+/// no value, the net income plus the income tax takes its place, but only if `OperatingExpenses` equals
+/// the proven costs that follow. So a discontinued operation does not count as a cost.
 ///
 /// A total is contradicted if all of these hold:
 ///
-/// - Its parts add up to more than the total.
+/// - Its parts add up to more than the total, beyond the tolerance of the roll-up check.
 /// - The proven costs are at least as high as the sum of the parts.
 /// - The total leaves out more than 10% of the proven costs.
 ///
-/// The second test keeps a correct total with a negative line, such as a gain on market risk benefits.
-/// The rule tests the candidate of each filing, so the total of an older filing can take the place of a
-/// wrong one. If no candidate is left, `OperatingExpenses` gives the total if it equals the proven costs.
-/// Its rule is [`OPERATING_EXPENSES`]. Otherwise the period has no total.
+/// The third test keeps a correct total with a gain inside it, because the gain also lowers the proven
+/// costs. The second test keeps the total if the income does not cover the parts.
 ///
-/// If a conflict blocks one of the values that the rule reads, the rule changes nothing.
+/// The rule tests the total of each filing against the values of that filing, so a restated year does not
+/// contradict the total of the original year. If the filing lacks one of the values, the values that
+/// [`newest_filing`] gives for the period count. Values with dimensions never count. If a conflict blocks
+/// a value, the values that hold it prove nothing.
+///
+/// The newest total that is left then counts. If no filing has one, `OperatingExpenses` gives the total if
+/// it equals the proven costs. Its rule is [`OPERATING_EXPENSES`]. Otherwise the rule gives no total.
 ///
 /// # Panics
 ///
@@ -67,10 +73,10 @@ pub fn without_contradicted_totals<'a>(
     candidates: &'a [Candidate],
     templates: &PeriodTemplates<'_>,
 ) -> Cow<'a, [Candidate]> {
-    let evidence = all_evidence(&newest_filing(candidates), templates);
+    let evidence = Evidences::new(candidates, templates);
     let is_contradicted = |candidate: &Candidate| {
         evidence
-            .get(&candidate.series_key())
+            .of(&candidate.source, &candidate.series_key())
             .is_some_and(|evidence| evidence.contradicts(candidate))
     };
     if !candidates.iter().any(is_contradicted) {
@@ -87,11 +93,59 @@ pub fn without_contradicted_totals<'a>(
     for key in without_total {
         let replacements: Vec<Candidate> = kept
             .iter()
-            .filter_map(|other| evidence[&key].replacement(&key, other))
+            .filter_map(|other| evidence.of(&other.source, &key)?.replacement(&key, other))
             .collect();
         kept.extend(replacements);
     }
     Cow::Owned(kept)
+}
+
+/// The evidence of each filing, and the evidence of the newest values of all filings.
+struct Evidences {
+    of_filing: BTreeMap<(FilingId, SeriesKey), Evidence>,
+    of_all_filings: BTreeMap<SeriesKey, Evidence>,
+}
+
+impl Evidences {
+    fn new(candidates: &[Candidate], templates: &PeriodTemplates<'_>) -> Self {
+        let mut filings: BTreeMap<&FilingId, Vec<(SeriesKey, Option<BigDecimal>)>> =
+            BTreeMap::new();
+        for candidate in candidates {
+            let value = match &candidate.value {
+                CandidateValue::Reported { value, .. } => Some(value.clone()),
+                CandidateValue::Blocked => None,
+            };
+            filings
+                .entry(&candidate.source.filing)
+                .or_default()
+                .push((candidate.series_key(), value));
+        }
+        let of_filing = filings
+            .into_iter()
+            .flat_map(|(filing, values)| {
+                evidence_by_key(values, templates)
+                    .into_iter()
+                    .map(move |(key, evidence)| ((filing.clone(), key), evidence))
+            })
+            .collect();
+        let series = newest_filing(candidates);
+        let reported = series
+            .facts
+            .iter()
+            .map(|fact| (fact.series_key(), Some(fact.value.clone())));
+        let blocked = series.blocked.iter().map(|key| (key.clone(), None));
+        Self {
+            of_filing,
+            of_all_filings: evidence_by_key(reported.chain(blocked), templates),
+        }
+    }
+
+    /// Returns the evidence for the total `key` of the filing `source`.
+    fn of(&self, source: &FilingSource, key: &SeriesKey) -> Option<&Evidence> {
+        self.of_filing
+            .get(&(source.filing.clone(), key.clone()))
+            .or_else(|| self.of_all_filings.get(key))
+    }
 }
 
 /// The two amounts that a total of one period must fit.
@@ -119,6 +173,14 @@ impl Evidence {
             )
     }
 
+    fn equals_proven_costs(&self, value: &BigDecimal) -> bool {
+        !exceeds_basis_points(
+            &(&self.proven_costs - value),
+            &self.proven_costs.abs(),
+            ROLL_UP_TOLERANCE_BASIS_POINTS,
+        )
+    }
+
     /// Returns `other` as the total of `key`, if it is the operating expenses of the same period and
     /// equals the proven costs.
     fn replacement(&self, key: &SeriesKey, other: &Candidate) -> Option<Candidate> {
@@ -134,12 +196,7 @@ impl Evidence {
             concept: OTHER_TOTAL,
             ..key.clone()
         } == other.series_key();
-        let equal = !exceeds_basis_points(
-            &(&self.proven_costs - value),
-            &self.proven_costs.abs(),
-            ROLL_UP_TOLERANCE_BASIS_POINTS,
-        );
-        (same_period && equal).then(|| Candidate {
+        (same_period && self.equals_proven_costs(value)).then(|| Candidate {
             concept: key.concept,
             value: CandidateValue::Reported {
                 value: value.clone(),
@@ -160,15 +217,15 @@ type Slot = (EntityId, Date, u16, Unit);
 /// The value of each concept of one slot. `None` marks a conflict.
 type Values = BTreeMap<CanonicalElementKind, Option<BigDecimal>>;
 
-/// Returns the evidence for each total of `series` that has a part and a full set of income values.
-fn all_evidence(series: &Series, templates: &PeriodTemplates<'_>) -> BTreeMap<SeriesKey, Evidence> {
-    let reported = series
-        .facts
-        .iter()
-        .map(|fact| (fact.series_key(), Some(fact.value.clone())));
-    let blocked = series.blocked.iter().map(|key| (key.clone(), None));
+/// Returns the evidence for each total of `values` that has a part and a full set of income values.
+///
+/// A value of `None` marks a conflict.
+fn evidence_by_key(
+    values: impl IntoIterator<Item = (SeriesKey, Option<BigDecimal>)>,
+    templates: &PeriodTemplates<'_>,
+) -> BTreeMap<SeriesKey, Evidence> {
     let mut slots: BTreeMap<Slot, (Values, Vec<SeriesKey>)> = BTreeMap::new();
-    for (key, value) in reported.chain(blocked) {
+    for (key, value) in values {
         // A duration of 0 quarters can have several exact starts, so its values do not compare.
         if key.dimensions.is_empty() && key.quarters > 0 {
             let slot = (
@@ -231,10 +288,13 @@ fn evidence_for(
         .filter_map(|member| Some((member, values.get(&member.concept)?)))
         .map(|(member, value)| Some(-signed(member.sign, value.as_ref()?)))
         .collect::<Option<_>>()?;
-    (!parts.is_empty()).then(|| Evidence {
+    let evidence = Evidence {
         parts: parts.iter().sum(),
         proven_costs,
-    })
+    };
+    let is_proven = values.contains_key(&PRETAX_INCOME)
+        || matches!(values.get(&OTHER_TOTAL), Some(Some(costs)) if evidence.equals_proven_costs(costs));
+    (!parts.is_empty() && is_proven).then_some(evidence)
 }
 
 /// Returns the net income plus the income tax, or `None` if one of them has no value.
@@ -250,7 +310,7 @@ mod tests {
 
     use super::*;
     use crate::core::filing::Filing;
-    use crate::core::template::Template;
+    use crate::core::template::{Template, TemplateAssignment};
     use crate::tests::fixtures::sample_fact::{candidate, date, filing, source};
     use crate::tests::fixtures::sample_template::assignment;
 
@@ -299,6 +359,18 @@ mod tests {
         (1, PretaxIncome, Some("4732")),
     ];
 
+    /// An insurer that restates a year. The old total of 100 is below the new parts of 108.
+    const RESTATED: [Row; 8] = [
+        (1, Revenue, Some("115")),
+        (1, PolicyholderBenefitsAndClaims, Some("95")),
+        (1, BenefitsLossesAndExpenses, Some("100")),
+        (1, PretaxIncome, Some("15")),
+        (2, Revenue, Some("130")),
+        (2, PolicyholderBenefitsAndClaims, Some("108")),
+        (2, BenefitsLossesAndExpenses, Some("112")),
+        (2, PretaxIncome, Some("18")),
+    ];
+
     fn candidates_of(rows: &[Row]) -> Vec<Candidate> {
         rows.iter()
             .map(|(number, concept, amount)| {
@@ -321,16 +393,16 @@ mod tests {
             .collect()
     }
 
-    /// Returns the amount and the rule of each `total` that the rule leaves in `rows`.
-    fn totals(
-        template: Template,
-        total: IncomeStatementConcept,
-        rows: &[Row],
-    ) -> Vec<(String, String)> {
-        let filings: Vec<Filing> = vec![filing("10-K", date(2024, 9, 28), "0928")];
-        let assignments = vec![assignment(&filings[0], template, false)];
-        let templates = PeriodTemplates::new(&filings, &assignments);
-        without_contradicted_totals(&candidates_of(rows), &templates)
+    /// Returns one filing whose period has `template`, and its assignment.
+    fn assigned(template: Template) -> ([Filing; 1], [TemplateAssignment; 1]) {
+        let filing = filing("10-K", date(2024, 9, 28), "0928");
+        let assignment = assignment(&filing, template, false);
+        ([filing], [assignment])
+    }
+
+    /// Returns the amount and the rule of each candidate of `total`.
+    fn totals(candidates: &[Candidate], total: IncomeStatementConcept) -> Vec<(String, String)> {
+        candidates
             .iter()
             .filter(|candidate| candidate.concept == total.element())
             .map(|candidate| {
@@ -357,94 +429,182 @@ mod tests {
 
     #[test]
     fn should_take_the_operating_expenses_when_the_element_of_the_total_holds_one_line() {
-        let rows = STATE_AUTO;
+        let candidates = candidates_of(&STATE_AUTO);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![(
             "11459".to_owned(),
             "core/contradicted-total/operating-expenses@1".to_owned(),
         )];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
     #[test]
     fn should_give_no_total_when_the_operating_expenses_differ_from_the_proven_costs() {
-        let rows = with(STATE_AUTO, OperatingExpenses, Some("9000"));
+        let candidates = candidates_of(&[
+            (1, Revenue, Some("505")),
+            (1, PolicyholderBenefitsAndClaims, Some("377")),
+            (1, BenefitsLossesAndExpenses, Some("279")),
+            (1, OperatingExpenses, Some("400")),
+            (1, PretaxIncome, Some("60")),
+        ]);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result: Vec<(String, String)> = vec![];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
     #[test]
     fn should_keep_the_total_of_the_older_filing_when_a_newer_one_tags_another_line() {
-        let rows = PEOPLES;
+        let candidates = candidates_of(&PEOPLES);
+        let (filings, assignments) = assigned(Template::Bank);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("48931".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Bank, NoninterestExpense, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, NoninterestExpense), expected_result);
     }
 
     #[test]
-    fn should_keep_the_total_when_a_negative_line_lowers_it_below_its_parts() {
-        let rows = BRIGHTHOUSE;
+    fn should_keep_the_total_of_the_original_year_when_a_later_filing_restates_the_year() {
+        let candidates = candidates_of(&RESTATED);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![
+            ("100".to_owned(), "us-gaap/alias/revenue@1".to_owned()),
+            ("112".to_owned(), "us-gaap/alias/revenue@1".to_owned()),
+        ];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_total_when_a_gain_lowers_it_below_its_parts() {
+        let candidates = candidates_of(&BRIGHTHOUSE);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("2141".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
-    /// The parts, 3,083, fit the proven costs, 3,200, but the total of 3,000 leaves out only 6%.
+    /// The proven costs are 2,873, the parts are 3,083, and the total leaves out 25% of the proven costs.
+    #[test]
+    fn should_keep_the_total_when_the_proven_costs_are_below_its_parts() {
+        let candidates = candidates_of(&with(BRIGHTHOUSE, PretaxIncome, Some("4000")));
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![("2141".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    /// The parts are 4,726, and the total leaves out 21% of the proven costs.
+    #[test]
+    fn should_keep_the_total_when_it_is_above_its_parts() {
+        let candidates = candidates_of(&with(STATE_AUTO, BenefitsLossesAndExpenses, Some("9000")));
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![("9000".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    /// The parts are 3,083 and the proven costs are 3,200, but the total leaves out only 6%.
     #[test]
     fn should_keep_the_total_when_it_leaves_out_a_small_share_of_the_costs() {
-        let rows = with(BRIGHTHOUSE, BenefitsLossesAndExpenses, Some("3000"));
-        let rows = with(rows, PretaxIncome, Some("3673"));
+        let candidates = candidates_of(&with(
+            with(BRIGHTHOUSE, BenefitsLossesAndExpenses, Some("3000")),
+            PretaxIncome,
+            Some("3673"),
+        ));
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("3000".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
     #[test]
-    fn should_keep_the_total_when_a_conflict_blocks_the_revenue() {
-        let rows = with(STATE_AUTO, Revenue, None);
+    fn should_keep_the_total_when_no_pretax_income_and_no_operating_expenses_prove_the_costs() {
+        let candidates = candidates_of(&with(STATE_AUTO, OperatingExpenses, Some("9000")));
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_total_when_a_conflict_blocks_one_of_its_parts() {
+        let candidates = candidates_of(&with(STATE_AUTO, PolicyAcquisitionCostAmortization, None));
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
     #[test]
     fn should_keep_the_total_when_no_part_has_a_value() {
-        let rows = [STATE_AUTO[0], STATE_AUTO[3], STATE_AUTO[5], STATE_AUTO[6]];
+        let candidates = candidates_of(&[
+            STATE_AUTO[0],
+            STATE_AUTO[3],
+            STATE_AUTO[4],
+            STATE_AUTO[5],
+            STATE_AUTO[6],
+        ]);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Insurer, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 
     #[test]
     fn should_keep_the_total_when_the_company_has_another_template() {
-        let rows = STATE_AUTO;
+        let candidates = candidates_of(&STATE_AUTO);
+        let (filings, assignments) = assigned(Template::Industrial);
+        let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
 
-        let result = totals(Template::Industrial, BenefitsLossesAndExpenses, &rows);
+        let result = without_contradicted_totals(&candidates, &templates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
     }
 }

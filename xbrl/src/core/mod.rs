@@ -16,8 +16,8 @@
 //! - [`closed_group`]: The derivation of a member of a closed group of the roll-up tree.
 //! - [`concept`]: Concept names, namespace families, and namespaces.
 //! - [`confidence`]: How a standardized value was resolved.
+//! - [`contradicted_total`]: The filed totals of the costs that hold only some lines.
 //! - [`currency_codes`]: The tables of currency codes.
-//! - [`contradicted_total`]: The filed totals of the costs that are no totals.
 //! - [`dedup`]: The dedup rules of the standardized layer.
 //! - [`elements`]: The standard concept set.
 //! - [`entity_name`]: The name of a company.

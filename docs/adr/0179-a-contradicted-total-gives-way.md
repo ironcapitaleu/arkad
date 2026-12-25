@@ -22,15 +22,19 @@ In this ADR, the **proven costs** are the revenue less the pretax income and les
 
 - The revenue and the pretax income of a filer have the correct elements.
 - A correct total leaves out at most 10% of the proven costs.
+- If a filing reports no pretax income, the net income plus the income tax takes its place. A discontinued operation can
+  break this sum, so `OperatingExpenses` must equal the proven costs that follow.
 
 ## Decision
 
 1. **A total of costs gives way if three tests hold.** Its parts add up to more than the total, the proven costs are at
    least as high as the parts, and the total leaves out more than 10% of the proven costs.
 2. **The rule runs across filings, before `core/dedup/newest-filing@1`.** The older filing then gives the total again.
-3. **`OperatingExpenses` gives the total only if it equals the proven costs** and no filing gives another total. The
+3. **The total of a filing meets the values of that filing first.** The newest values of all filings count only if the
+   filing lacks one. Otherwise a restated year contradicts the correct total of the original year.
+4. **`OperatingExpenses` gives the total only if it equals the proven costs** and no filing gives another total. The
    tolerance is 0.1%. It stays no alias, because in most filings it leaves out the claims.
-4. **No company has a mapping of its own.** The rule reads only standard concepts and the roll-up tree.
+5. **No company has a mapping of its own.** The rule reads only standard concepts and the roll-up tree.
 
 ## Options Considered
 
@@ -52,7 +56,8 @@ that are lower than their parts.
 
 ## Consequences
 
-- A total without a replacement has no value for that period, as for the quarters of Donegal Group.
+- A total without a replacement has no value for that period, as for the quarters of Donegal Group. For a bank,
+  `core/roll-up/bank-pretax-income@1` can derive the total from the income.
 - The parts of State Auto Financial stay too low. It files its claims without those of its affiliates as
   `PolicyholderBenefitsAndClaimsIncurredNet`.
 - A fourth quarter from a subtraction runs after the rule. The rule does not test it.

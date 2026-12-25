@@ -4043,18 +4043,22 @@ drops such a total from the candidates before `core/dedup/newest-filing@1`
 - **Totals.** The rule tests each cost between `Revenue` and `PretaxIncome` that has parts, in the groups of the
   template of the period: `NoninterestExpense` of a bank and `BenefitsLossesAndExpenses` of an insurer.
 - **Proven costs.** These are `Revenue` less `PretaxIncome` and less the other costs, such as
-  `ProvisionForCreditLosses`. If `PretaxIncome` has no value, `NetIncome` plus `IncomeTaxExpense` takes its place.
+  `ProvisionForCreditLosses`. If `PretaxIncome` has no value, `NetIncome` plus `IncomeTaxExpense` takes its place, but
+  only if `OperatingExpenses` equals the proven costs that follow. So a discontinued operation does not count as a cost.
 - **Test.** A total is contradicted if its parts add up to more than the total, the proven costs are at least as high as
   the parts, and the total leaves out more than 10% of the proven costs.
 - **Replacement.** The newest total that is left counts. If none is left, `OperatingExpenses` gives the total if it
-  equals the proven costs within 0.1%. Otherwise the period has no total.
+  equals the proven costs within 0.1%. Otherwise the rule gives no total. For a bank,
+  `core/roll-up/bank-pretax-income@1` can then derive it.
 - **Correct totals below their parts** stay. A gain on market risk benefits lowers the total and the proven costs alike.
-- The rule reads the values of all filings without dimensions, because a filing with a wrong element can lack the revenue.
-- A conflict on one of these values stops the rule.
+- **Values.** The total of a filing meets the values of that filing, so a restated year does not contradict the total of
+  the original year. If the filing lacks one of them, such as the revenue, the newest values of all filings count. Values
+  with dimensions never count. If a conflict blocks a value, the values that hold it prove nothing.
 
 **Known limits.**
 
-- The rule does not test a derived fourth quarter.
+- The rule does not test a derived fourth quarter. If the rule corrects a year and the nine months stay wrong, the
+  fourth quarter is wrong too.
 - A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.
 
 ### Durations Under 46 Days
