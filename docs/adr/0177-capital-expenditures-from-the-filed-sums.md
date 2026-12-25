@@ -95,6 +95,8 @@ and have a full year of operating cash flow.
   also does not read an unclear line below a subtotal that does not add up, if the name of the subtotal is clear.
   The rule skips a line that combines investing and financing, so a purchase in it stays unseen. `2024q1` has no such
   line in a cash flow statement.
+- **A sum that is no cash flow statement can count as one.** If the filing reports no investing total, a measure of the
+  filer that starts from the operating cash flow can prove a wrong 0.
 - The present rules and the filed sum can count different lines in two filings of one company. Then their kinds
   differ, and the fourth quarter stays empty.
 

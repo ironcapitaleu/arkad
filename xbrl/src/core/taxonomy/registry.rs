@@ -1125,9 +1125,11 @@ mod tests {
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed");
 
-        let expected_result = true;
+        let expected_result = None;
 
-        let result = registry.filed_sum_rules(&family("us-gaap")).is_none();
+        let result = registry
+            .filed_sum_rules(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
 
         assert_eq!(result, expected_result);
     }
