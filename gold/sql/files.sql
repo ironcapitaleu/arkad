@@ -464,7 +464,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/alias/revenue@1',
       'Revenue as filed',
-      'The filing reports the total, so the value needs no calculation.'
+      'The filing reports the total, so the value needs no calculation. If it reports total revenues and revenues net of interest expense, total revenues count.'
     ),
     STRUCT(
       'us-gaap/alias/cost-of-revenue@1',
