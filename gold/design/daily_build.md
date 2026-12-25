@@ -702,8 +702,13 @@ development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so an
 | Path | Content |
 | ---- | ------- |
 | `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
-| `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, and its count of `files` |
+| `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, its count of `files`, and `companies_with_segment_excess` |
 | `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
+
+`companies_with_segment_excess` is a data-quality report. Per segment axis, it counts the companies whose
+segments add up to more than 105 % of their revenue in their latest fiscal year. Segments that sell to
+each other also exceed the revenue, so a company in the count is not always an error, and the count stops no
+release. If it rises from one release to the next, read `gold/DESIGN.md`, "`segments`", step 6.
 
 The job writes `latest.json` last. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after

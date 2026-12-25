@@ -17,6 +17,7 @@
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
 //! - [`export_error`]: The [`ExportError`] of a failed export.
 //! - [`release_archive`]: The [`ReleaseArchive`] that holds the files.
+//! - `segment_excess`: The report on companies whose segments exceed their revenue.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -34,10 +35,12 @@ use constants::{
     ARCHIVE_CONTENT_TYPE, ARCHIVE_NAME, COMPANIES_PATH, JSON_CONTENT_TYPE, LAYOUTS_PATH,
     MANIFEST_NAME, POINTER_CACHE_CONTROL, POINTER_NAME, RELEASES_FOLDER, SCREENER_PATH,
 };
+use segment_excess::axes_with_excess;
 
 pub mod constants;
 pub mod export_error;
 pub mod release_archive;
+mod segment_excess;
 
 pub use export_error::ExportError;
 pub use release_archive::ReleaseArchive;
@@ -57,6 +60,10 @@ pub struct Manifest {
     pub sha256: Sha256Digest,
     /// The number of files in the archive.
     pub files: usize,
+    /// The number of companies per segment axis whose segments add up to more than 105 % of the
+    /// company revenue in their latest fiscal year, such as `{"business": 12}`. A higher number
+    /// than in the last release points to segments that count twice. It fails no check.
+    pub companies_with_segment_excess: BTreeMap<String, usize>,
 }
 
 /// Reads every row of the source, adds `layouts.json`, checks each file, and writes the release to
@@ -149,6 +156,7 @@ struct ReleaseFiles {
     as_of: Option<String>,
     has_screener: bool,
     schema_versions: BTreeMap<String, i64>,
+    companies_with_segment_excess: BTreeMap<String, usize>,
 }
 
 impl ReleaseFiles {
@@ -162,6 +170,7 @@ impl ReleaseFiles {
             as_of: None,
             has_screener: false,
             schema_versions: BTreeMap::new(),
+            companies_with_segment_excess: BTreeMap::new(),
         }
     }
 
@@ -240,7 +249,8 @@ impl ReleaseFiles {
         Ok(())
     }
 
-    /// Keeps the CIK of a company file, after a check that the body names the CIK of the row.
+    /// Keeps the CIK of a company file and counts its segment excess, after a check that the body
+    /// names the CIK of the row.
     fn keep_company(&mut self, row: &FileRow, body: &Value) -> Result<(), CheckFailure> {
         let body_cik = body["company"]["cik"].as_str();
         if body_cik != row.cik.as_deref() {
@@ -254,6 +264,9 @@ impl ReleaseFiles {
         }
         self.company_ciks
             .insert(body_cik.unwrap_or_default().to_owned());
+        for (axis, has_excess) in axes_with_excess(body) {
+            *self.companies_with_segment_excess.entry(axis).or_default() += usize::from(has_excess);
+        }
         Ok(())
     }
 
@@ -292,6 +305,7 @@ impl ReleaseFiles {
             build_id: build_id.to_string(),
             sha256: Sha256Digest::of(&archive),
             files,
+            companies_with_segment_excess: self.companies_with_segment_excess,
         };
         Ok((manifest, archive))
     }
@@ -336,6 +350,7 @@ fn text_or_null(value: Option<i64>) -> String {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
+    use serde_json::json;
 
     use super::*;
     use crate::file_source::FileSourceError;
@@ -404,6 +419,37 @@ mod tests {
             manifest.archive,
             manifest.files,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_the_company_in_the_manifest_when_its_segments_exceed_its_revenue() {
+        let rows = replace_body(fixture_rows(), APPLE_PATH, |body| {
+            body["segments"]["fiscal_year_ends"] = json!(["2026-09-26"]);
+            body["segments"]["segments"] = json!([{
+                "axis": "business",
+                "member": "Total",
+                "name": "Total",
+                "full_name": "Total",
+                "parent_member": null,
+                "template": null,
+                "revenue": [900_000_000_000_i64],
+                "operating_income": [null],
+            }]);
+        });
+        let source = FakeFileSource::new(rows, 100);
+        let store = RecordingReleaseStore::new();
+
+        let expected_result = Some(1);
+
+        let manifest = export(&source, &store, &build_id()).await.expect(
+            "Given a company file that follows the contract, the export should always succeed",
+        );
+        let result = manifest
+            .companies_with_segment_excess
+            .get("business")
+            .copied();
 
         assert_eq!(result, expected_result);
     }
