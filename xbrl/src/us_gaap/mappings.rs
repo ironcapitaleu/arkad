@@ -2389,6 +2389,38 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     )]),
 ];
 
+/// An extension concept of one company that stands for a standard concept.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ExtensionDefinition {
+    /// The standard concept.
+    pub canonical_element: CanonicalElementKind,
+    /// The CIK of the company, with 10 digits.
+    pub cik: &'static str,
+    /// The local name that the company gives the concept.
+    pub local_name: &'static str,
+    /// The ID of the rule, for example `us-gaap/extension/net-investment-income@1`.
+    pub rule: &'static str,
+}
+
+/// The ID of the extension rule of [`IncomeStatementConcept::NetInvestmentIncome`].
+pub const NET_INVESTMENT_INCOME_EXTENSION_RULE: &str = "us-gaap/extension/net-investment-income@1";
+
+/// The approved extension concepts.
+///
+/// Never add an entry without the approval of the project owner. An extension concept has no
+/// published definition, and its company can change what it holds. Look for a US GAAP concept or a
+/// general rule first.
+pub const EXTENSION_CONCEPTS: &[ExtensionDefinition] = &[
+    // Berkshire Hathaway: "Interest, dividend and other investment income" of its income statement.
+    // The company reports no US GAAP concept for the line.
+    ExtensionDefinition {
+        canonical_element: IncomeStatementConcept::NetInvestmentIncome.element(),
+        cik: "0001067983",
+        local_name: "InvestmentIncomeInterestDividendAndOther",
+        rule: NET_INVESTMENT_INCOME_EXTENSION_RULE,
+    },
+];
+
 /// The lines that a filing reports in place of the total of a standard concept.
 ///
 /// A new definition adds its lines, needs a value of each, and counts only if no concept of the alias
