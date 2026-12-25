@@ -2796,7 +2796,9 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     // holds the same payments.
     //
     // The words name a purchase that a filer reports with its own element. For example, Mattel reports
-    // its tools, dies, and molds next to its other property and equipment (0001628280-26-010716).
+    // its tools, dies, and molds next to its other property and equipment (0001628280-26-010716), and
+    // Globalstar reports the payments for its satellites as payments for services agreements
+    // (0001366868-26-000012).
     LineTotalDefinition::new(
         CashFlowConcept::CapitalExpenditures.element(),
         &[
@@ -2825,6 +2827,8 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         "FixedAsset",
         "Leasehold",
         "Property",
+        "Satellite",
+        "ServicesAgreement",
         "Software",
         "Tools",
     ])

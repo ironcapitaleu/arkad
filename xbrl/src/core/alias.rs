@@ -336,21 +336,27 @@ fn is_present(value: Option<&BigDecimal>) -> bool {
     value.is_none_or(|value| !value.is_zero())
 }
 
-/// Returns `true` if a concept that no plug-in owns starts with `Payment`, contains one of `words`, and
-/// has a value other than zero within `period`.
+/// Returns `true` if the filing reports a purchase under an element of the filer. No plug-in owns such a
+/// concept, its name starts with `Payment` or contains `Procurement`, and it contains one of `words`. Its
+/// value is other than zero, in any period without dimensions, or within `period`.
 fn own_payment(
     reported: &ReportedPeriods<'_>,
     words: &[&str],
     period: &PeriodKey,
     registry: &Registry<'_>,
 ) -> bool {
-    reported.keys().any(|concept| {
-        let name = concept.local_name();
-        name.starts_with("Payment")
-            && words.iter().any(|word| name.contains(word))
-            && registry.resolver(concept.family()).is_none()
-            && reported_within(reported, concept, period, true)
-    })
+    !words.is_empty()
+        && reported.iter().any(|(concept, periods)| {
+            let name = concept.local_name();
+            (name.starts_with("Payment") || name.contains("Procurement"))
+                && words.iter().any(|word| name.contains(word))
+                && registry.resolver(concept.family()).is_none()
+                && periods.iter().any(|(other, value)| {
+                    other.entity == period.entity
+                        && is_present(*value)
+                        && (other.dimensions.is_empty() || other.falls_within(period))
+                })
+        })
 }
 
 /// Returns `true` if the filing reports `concept` in a period that falls within `period`. If
@@ -497,8 +503,8 @@ struct PartBlockers<'a> {
     reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
     /// Accepts a concept that the filing reports without dimensions in any period, with any value.
     reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
-    /// Returns `true` if a payment under an element of the filer has one of the words in its name and a
-    /// value other than zero within the period.
+    /// Returns `true` if the filing reports a purchase under an element of the filer that has one of the
+    /// words in its name.
     own_payment: &'a dyn Fn(&[&'static str]) -> bool,
     /// Accepts a concept that has a value on a member within the period above the given sum.
     exceeds_on_member: &'a dyn Fn(&ConceptName, &BigDecimal) -> bool,
@@ -612,7 +618,8 @@ fn pick_filed(
 
 /// Adds and subtracts the lines of `total` in one period and set of dimensions. Gives no candidate if
 /// a needed line has no value there, if two lines cover different periods, if a blocking line
-/// blocks the sum, or if the filing reports a concept of [`LineTotal::only_without`].
+/// blocks the sum, or if the filing reports a concept of [`LineTotal::only_without`]
+/// or an own element that [`LineTotal::own_payment_words`] describes.
 ///
 /// The value is the sum, with confidence [`Confidence::Computed`] and the least precise
 /// `decimals` of the lines. A conflict on a line blocks the candidate, and `inputs` then names each

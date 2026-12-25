@@ -2406,11 +2406,12 @@ with an element below it in the calculation tree. For these filings,
   not the whole.
 - **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to an equal or higher line total of an
   older filing (see "Weaker Value of a Newer Filing").
-- **An element of the filer.** The sum gives no value next to a payment that the filer reports with its
-  own element, if its name starts with `Payment` and contains one of the words of `own_payment_words`, such
-  as `Software`. The value must be other than zero.
-- **Known limit: another name.** If the own element has another name, such as
-  `SatelliteProcurementWorkInProcess`, the sum is too low.
+- **An element of the filer.** The sum gives no value if the filing reports another purchase under an element
+  of the filer, with a value other than zero in any period. The name of such an element starts with `Payment`
+  or contains `Procurement`, and contains one of the words of `own_payment_words`, such as `Software`.
+- **Known limits of the words.** An own element with another name does not stop the sum, and the sum is then
+  too low. `Property` also matches an intellectual property, and `Equipment` matches the repayment of an
+  equipment loan. The sum then gives no value, although it is right.
 
 #### Lines of the Bank
 
@@ -3690,6 +3691,7 @@ defaults, and some also name blocking lines.
 | `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
 | `only_without` | None | If the filing reports one of these concepts without dimensions in any period, the line total gives no value |
+| `own_payment_words` | None | If the filing reports a purchase under an element of the filer with one of these words, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
 - A blocking line stops a line total in every form.
@@ -3905,7 +3907,8 @@ Rules the code fixes where the table above leaves a choice:
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
   same period, unit, and set of dimensions. A line total with `BeforeAliases` runs before the alias
   list. If the line total gives no candidate, `ConceptAliases::parts_total` runs in the same way.
-  If the filing reports a line of `blocking_lines`, or a concept of `only_without`, the total gives no candidate. Otherwise
+  If the filing reports a line of `blocking_lines`, a concept of `only_without`, or an own element of
+  `own_payment_words`, the total gives no candidate. Otherwise
   the candidate holds the sum of the lines, with `Computed`. A conflict on a line blocks it. "Three
   Layers" gives every form.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or

@@ -165,9 +165,9 @@ pub struct LineTotal {
     /// the year to date, and a part of it in a note for the quarter. The part is then not the whole.
     /// A value of a segment stops the sum only if it is above the sum in the same period.
     pub only_without: Vec<ConceptName>,
-    /// The words that mark another payment under an element of the filer. If such an element starts with
-    /// `Payment`, contains one of the words, and has a value other than zero in the period, the sum does
-    /// not stand for the whole.
+    /// The words that mark another purchase under an element of the filer. The name of such an element starts
+    /// with `Payment` or contains `Procurement`, and contains one of the words. If the filing reports it with
+    /// a value other than zero in any period, the sum does not stand for the whole.
     pub own_payment_words: Vec<&'static str>,
     /// The place of the sum in the order of the resolution.
     pub order: LineTotalOrder,

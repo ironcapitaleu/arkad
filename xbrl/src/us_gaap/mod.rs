@@ -8277,9 +8277,40 @@ mod tests {
         facts
     }
 
+    /// Each name is the own element of a filer, one for each word.
     #[test]
     fn should_give_no_parts_total_when_the_filer_has_an_own_element_for_another_purchase() {
-        let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+        let names = [
+            "PaymentForCapitalExpendituresOilAndNaturalGasProperties",
+            "PaymentsToAcquirePropertyPlantEquipmentAndIntangibleAssets",
+            "PaymentsToAcquireFixedAssets",
+            "PaymentsForLeaseholdImprovements",
+            "PaymentsToAcquireInvestmentProperty",
+            "SatelliteProcurementWorkInProcess",
+            "PaymentsForServicesAgreements",
+            "PaymentsToAcquireSoftwareAndTechnology",
+            "PaymentsToAcquireToolsDiesAndMolds",
+        ];
+
+        let expected_result: Vec<&str> = vec![];
+
+        let result: Vec<&str> = names
+            .into_iter()
+            .filter(|name| {
+                let facts = part_and_own_element(name, "71");
+                !reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).is_empty()
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_the_own_element_covers_only_the_year_to_date() {
+        let mut part = part_and_own_element("PaymentsToAcquirePropertyAndEquipment", "100");
+        let own = part.split_off(1);
+        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), own));
 
         let expected_result = vec![];
 
@@ -8292,9 +8323,13 @@ mod tests {
     fn should_give_the_parts_total_when_the_own_element_of_a_purchase_is_zero() {
         let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "0");
 
-        let expected_result = 1;
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
 
-        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).len();
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
 
         assert_eq!(result, expected_result);
     }
@@ -8303,9 +8338,13 @@ mod tests {
     fn should_give_the_parts_total_when_the_own_element_is_not_a_payment() {
         let facts = part_and_own_element("PropertyAndEquipmentPurchasedInAccountsPayable", "12");
 
-        let expected_result = 1;
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
 
-        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).len();
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
 
         assert_eq!(result, expected_result);
     }

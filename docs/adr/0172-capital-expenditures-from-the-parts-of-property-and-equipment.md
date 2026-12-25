@@ -35,9 +35,10 @@ in [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md).
    process. The other lines are those of ADR 0166.
 2. **Another purchase next to a part blocks the sum.** These are aircraft, oil and gas properties, mines,
    timberlands, water systems, land, buildings, real estate, a delayed exchange, and the net of the payments and the
-   proceeds. The parts are then not the whole. An element of the filer also blocks, if its name starts with
-   `Payment` and names property, equipment, fixed assets, capital expenditures, a leasehold, software, or
-   tools.
+   proceeds. The parts are then not the whole. An element of the filer also blocks, in
+   any period of the filing. Its name starts with `Payment` or contains `Procurement`, and it names property,
+   equipment, fixed assets, capital expenditures, a leasehold, software, tools, satellites, or a services
+   agreement.
 3. **The rule has a kind of its own, `parts-total`.** It is weaker than every other kind. A newer parts total
    gives way to an equal or higher line total, narrow part, or filed total of an older filing.
 4. **A derived quarter needs two parts totals, or none.** The difference of property and equipment and a sum
@@ -48,7 +49,7 @@ in [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md).
 Measured on 2026-12-25 on the company facts of the 6,139 active companies, with the site data of
 2026-12-24. The model of the present rule gives the same trailing capital expenditures as the site for 6,053 of them.
 Each row changes the chosen rules only in the point that it names. The model does not see an element of the
-filer. The block by such an element takes 6 companies from the first row, 3 of them among the 1,000 largest.
+filer. The block by such an element takes 9 companies from the first row, 3 of them among the 1,000 largest.
 
 | Option | Companies that get a free cash flow | Of the 1,000 largest | Present quarters that lose their value | Present quarters that get lower |
 | ------ | --- | --- | --- | --- |
@@ -88,18 +89,19 @@ filer. The block by such an element takes 6 companies from the first row, 3 of t
 
   | Part | Companies | With such an own element | Not blocked by the words |
   | ---- | --------- | ------------------------ | ------------------------ |
-  | Other property and equipment | 30 | 5 | 2: BlackSky (0001753539-26-000032), Globalstar (0001366868-26-000012) |
+  | Other property and equipment | 30 | 5 | 0 |
   | Machinery and equipment | 20 | 3 | 0 |
-  | Construction in process | 3 | 1 | 1: Globalstar |
+  | Construction in process | 3 | 1 | 0 |
   | Capital improvements | 52 | 1 | 1: Cantor Fitzgerald Income Trust (0001193125-26-120239) |
 
   The limit was one in ten, set before the check. The first two parts are above it. To remove them also
   removes Eli Lilly and Electronic Arts, which have no such element. The block stops only the companies that
-  have one. After it, the parts with 20 or more companies are below the limit. Construction in process has
-  too few companies to decide. Juniata Valley Financial (0001104659-26-034395) also has an own total of
+  have one. After it, each part is below the limit. Juniata Valley Financial (0001104659-26-034395) also has an own total of
   0.05 million USD, whose content is not clear. It is not in the table.
 - **Words, not a list of elements.** Each filer names its own element, so a list holds only the filers of
   today. More words, such as real estate, also match notes and investments.
+- **An own element in any period blocks**, for the reason that holds for property and equipment. This costs
+  1 company, Advent Technologies, whose own element has a value only in 2023.
 - **No block by real estate** gives more values, but a company that buys whole buildings then gets only its
   small equipment. Real estate needs a decision of its own.
 - **Land and aircraft** mix with lines of airlines. They need a decision of their own.
@@ -118,10 +120,15 @@ filer. The block by such an element takes 6 companies from the first row, 3 of t
   looks for an older pair of one kind, but only for a fourth quarter. A second or third quarter stays
   without a value.
 - A segment that reports property and equipment or the total stops the sum only if its value is higher. The
-  company facts hold no value with dimensions, so the model does not test this. So 95 is an upper limit.
+  company facts hold no value with dimensions, so the model does not test this. So 92 is an upper limit.
 - Corning, Eli Lilly, and Electronic Arts are among the companies that can get a free cash flow.
-- 95 companies can get a free cash flow, 16 of them among the 1,000 largest. Mattel (0001628280-26-010716),
-  Uniti (0001628280-26-013196), and EquipmentShare (0001628280-26-019656) stay without one.
+- 92 companies can get a free cash flow, 16 of them among the 1,000 largest. Mattel (0001628280-26-010716),
+  Uniti (0001628280-26-013196), EquipmentShare (0001628280-26-019656), Globalstar (0001366868-26-000012), and
+  BlackSky (0001753539-26-000032) are among the 9 that stay without one.
+- One of the 92 gets a value that is too low: Cantor Fitzgerald Income Trust, by 0.7 million USD. Its own
+  element for real estate does not match the words.
+- The words come from the filings of the same 101 companies. In other filings, the share of missed own
+  elements can be higher.
 - If the own element of a filer has another name, the sum is too low, and the free cash flow is too high.
   The 46 low filers of the measurement show the size of this risk.
 - The confidence is `Computed`, and the rule ID names the kind, so a reader can tell such a value.
