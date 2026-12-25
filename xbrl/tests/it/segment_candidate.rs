@@ -137,12 +137,20 @@ fn should_give_a_part_candidate_of_the_segment_when_the_filing_reports_the_part_
         &cloud,
     )];
 
-    let expected_result = vec![(
-        IncomeStatementConcept::Revenue.element(),
-        rule("us-gaap/part/revenue@2"),
-        dimensions(&cloud),
-        synonym(24_000_000_000),
-    )];
+    let expected_result = vec![
+        (
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/part/revenue@2"),
+            dimensions(&cloud),
+            synonym(24_000_000_000),
+        ),
+        (
+            IncomeStatementConcept::CustomerRevenue.element(),
+            rule("us-gaap/alias/customer-revenue@1"),
+            dimensions(&cloud),
+            exact(24_000_000_000),
+        ),
+    ];
 
     let result = resolve(&facts, &registry);
 
@@ -164,7 +172,20 @@ fn should_give_no_part_candidate_of_the_segment_when_the_filing_reports_an_other
         fact_with("OperatingLeaseLeaseIncome", "500000000", &[]),
     ];
 
-    let expected_result: Vec<Summary> = Vec::new();
+    let expected_result = vec![
+        (
+            IncomeStatementConcept::CustomerRevenue.element(),
+            rule("us-gaap/alias/customer-revenue@1"),
+            dimensions(&[("BusinessSegments", "Cloud")]),
+            exact(24_000_000_000),
+        ),
+        (
+            IncomeStatementConcept::LeaseIncome.element(),
+            rule("us-gaap/part/lease-income@1"),
+            dimensions(&[]),
+            synonym(500_000_000),
+        ),
+    ];
 
     let result = resolve(&facts, &registry);
 

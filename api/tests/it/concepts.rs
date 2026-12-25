@@ -217,6 +217,8 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
             ("occupancy_expense", "Occupancy Expense"),
             ("premiums_earned", "Premiums Earned"),
             ("net_investment_income", "Net Investment Income"),
+            ("customer_revenue", "Revenue From Customers"),
+            ("lease_income", "Lease Income"),
             (
                 "benefits_losses_and_expenses",
                 "Benefits, Losses, and Expenses",

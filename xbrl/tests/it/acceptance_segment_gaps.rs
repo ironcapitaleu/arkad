@@ -83,6 +83,7 @@ fn should_give_no_business_segment_value_of_revenue_for_regions_financial_10_k_2
             "ProductOrService".to_string(),
         ]),
         BTreeSet::from([
+            "CustomerRevenue",
             "Goodwill",
             "IncomeTaxExpense",
             "NetIncome",

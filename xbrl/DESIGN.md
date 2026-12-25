@@ -851,7 +851,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `NetInterestIncome`, `NoninterestIncome` | child of `bank-revenue` |
 | `ProvisionForCreditLosses`, `NoninterestExpense` | child of `bank-pretax-income` |
 | `CompensationExpense`, `OccupancyExpense` | child of `noninterest-expense` |
-| `PremiumsEarned`, `NetInvestmentIncome` | child of `insurer-revenue` |
+| `PremiumsEarned`, `NetInvestmentIncome`, `CustomerRevenue`, `LeaseIncome` | child of `insurer-revenue` |
 | `BenefitsLossesAndExpenses` | item of `insurer-pretax-income` |
 | `PolicyholderBenefitsAndClaims`, `PolicyAcquisitionCostAmortization`, `InterestCreditedToPolicyholders` | child of `benefits-losses-and-expenses` |
 | `Investments`, `PremiumsReceivable`, `ReinsuranceRecoverables`, `DeferredPolicyAcquisitionCosts`, `SeparateAccountAssets` | child of `insurer-assets` |
@@ -2534,6 +2534,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `PremiumsEarned` | Premiums earned | `insurer-revenue` | +1 | flow | `PremiumsEarnedNet` |
 | `NetInvestmentIncome` | Net investment income | `insurer-revenue` | +1 | flow | `NetInvestmentIncome`, `InvestmentIncomeNet` |
+| `CustomerRevenue` | Revenue from customers | `insurer-revenue` | +1 | flow | `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax` |
+| `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet` |
 | `BenefitsLossesAndExpenses` | Total benefits, losses, and expenses | `insurer-pretax-income` | −1 | flow | `BenefitsLossesAndExpenses`, `CostsAndExpenses` |
 | `PolicyholderBenefitsAndClaims` | Benefits and claims | `benefits-losses-and-expenses` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet`, `LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1` |
 | `PolicyAcquisitionCostAmortization` | Amortization of policy acquisition costs | `benefits-losses-and-expenses` | +1 | flow | `DeferredPolicyAcquisitionCostAmortizationExpense` |
@@ -2567,6 +2569,11 @@ The groups of the insurer template. All are open:
   `PretaxIncome` in 77 of 87 10-Ks. The other 10 report income outside both totals. Allstate sold a
   business, Arch Capital holds affiliates, and Berkshire Hathaway shows its investment gains
   apart. The other line holds these amounts.
+- **Customer revenue and lease income** hold the other businesses of an insurer, such as the railroad and the
+  retailers of Berkshire Hathaway. Amendment 5 of [ADR 0151](../docs/adr/0151-statement-lines-per-template.md)
+  records why.
+- **Known limit.** An insurer can count its premiums as revenue from customers. The lines are then more than `Revenue`.
+  This holds for 3 of 23 insurer filings with a customer revenue. The negative other check finds them.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
 - **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` is

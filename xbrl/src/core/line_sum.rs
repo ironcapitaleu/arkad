@@ -918,7 +918,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_premiums_when_a_member_reports_a_part_of_the_revenue() {
+    fn should_give_both_lines_when_a_member_reports_the_customer_revenue() {
         let rows = [
             (None, "Revenues", 150),
             (INSURANCE, "Revenues", 100),
@@ -933,7 +933,10 @@ mod tests {
             (RAILROAD, "OperatingLeaseLeaseIncome", 10),
         ];
 
-        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 90000000".to_owned()];
+        let expected_result = vec![
+            "PremiumsEarned core/line-sum/product@1 90000000".to_owned(),
+            "CustomerRevenue core/line-sum/product@1 40000000".to_owned(),
+        ];
 
         let result = added_candidates(&as_is_facts(&rows));
 

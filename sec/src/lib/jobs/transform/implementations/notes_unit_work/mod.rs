@@ -272,7 +272,7 @@ mod tests {
         let expected_result = Ok(UnitOutcome::Written {
             rows_written: BTreeMap::from([
                 ("as_is_facts".to_owned(), 613),
-                ("candidates".to_owned(), 139),
+                ("candidates".to_owned(), 151),
                 ("filings".to_owned(), 1),
                 ("findings".to_owned(), 0),
                 ("member_labels".to_owned(), 0),
