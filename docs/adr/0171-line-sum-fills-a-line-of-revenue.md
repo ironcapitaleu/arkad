@@ -47,8 +47,8 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 ## Amendment 1: Two More Cases Give No Sum
 
 Date: 2026-12-25. Decided by the agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020),
-accessed 2026-12-25. Reason: the lines of a set do not overlap, so a second line of one standard concept holds
-another part of the amount.
+accessed 2026-12-25. Reason: the lines of a set do not overlap, so a relative in the set holds another part
+of the amount. If two axes give different sums, nothing shows which one is right.
 
 1. **Decision 1 has two more cases.** An axis gives no sum if the set of a member holds the line and a relative of
    it. A relative is another alias, or a concept above or below an alias in the calculation tree. A line gets no
