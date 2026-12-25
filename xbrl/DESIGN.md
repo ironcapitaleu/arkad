@@ -1987,9 +1987,11 @@ second group are freight, energy, and service revenue, so its premiums are zero.
 - **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
   group, such as `bank-revenue`, derives its one missing line instead. If the
   concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
-- **A member whose set lacks the line** stops the sum in two cases. It reports the line or another alias of it
-  outside the set, with a value other than zero. Or its set holds a concept above or below the line in the calculation
-  tree, as `NoninterestIncome` is above `PremiumsEarnedNet`. If a conflict blocks a line, the member has no set.
+- **A member whose set lacks the line** stops the sum in two cases:
+  - It reports the line, another alias of it, or a concept below one of them in the calculation tree, with a value
+    other than zero. For example, `DirectPremiumsEarned` is below `PremiumsEarnedNet`.
+  - Its set holds a concept above one of them, as `NoninterestIncome` is above `PremiumsEarnedNet`.
+- **A conflict** on a line leaves the member without a set.
 - **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
   `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
 - The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as

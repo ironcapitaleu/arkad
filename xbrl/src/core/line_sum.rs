@@ -71,11 +71,11 @@ const MAX_LINES: usize = 16;
 /// 2. For each of these members, exactly one set of two or more of its lines adds up to its revenue.
 ///
 /// A line that a member does not report is then zero for this member, so the sum over the other
-/// members is the value of the company. The line gets no sum if the set of a member lacks it, but the
-/// member reports one of these:
+/// members is the value of the company. If the set of a member lacks the line, each of these stops the sum:
 ///
-/// - The line itself or another alias of it, outside the set and with a value other than zero.
-/// - A line of its set above or below the line in the calculation tree, which can hold an amount of it.
+/// - The member reports the line, another alias of it, or a concept below one of them in the calculation
+///   tree, with a value other than zero.
+/// - The set of the member holds a concept above the line or above another alias of it.
 ///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
@@ -245,7 +245,7 @@ fn line_sums<'a>(
         let Some(sets) = line_sets(total, members, &mapped, registry) else {
             continue;
         };
-        for (concept, facts) in sums_of_sets(members, &sets, plugin) {
+        for (concept, facts) in sums_of_sets(members, &sets, &mapped, plugin) {
             let value: BigDecimal = facts.iter().filter_map(|fact| number(fact)).sum();
             sums.entry(concept)
                 .and_modify(|first| {
@@ -345,25 +345,28 @@ fn collect_sets<'a>(
     collect_sets(others, rest, chosen, sets);
 }
 
-/// Returns the facts of each concept in a set of `sets`, sorted by member. If a member has no such line in
-/// its set, but [`reports_line`] or [`holds_relative`] finds one, it leaves out the concept.
+/// Returns the facts of each concept in a set of `sets` that the rule can give, sorted by member. Leaves
+/// out a concept if the set of a member lacks it, and [`reports_line`] or [`holds_relative`] is true for
+/// this member.
 fn sums_of_sets<'a>(
     members: &BTreeMap<&str, Lines<'a>>,
     sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
+    mapped: &MappedConcepts<'_>,
     plugin: &dyn Taxonomy,
 ) -> BTreeMap<&'a ConceptName, Vec<&'a AsIsFact>> {
     let concepts: BTreeSet<&ConceptName> = sets.values().flatten().copied().collect();
     concepts
         .into_iter()
+        .filter(|concept| mapped.given.contains(concept))
         .filter_map(|concept| {
             let mut facts = Vec::new();
             for (member, set) in sets {
                 let lines = members.get(member)?;
                 if set.contains(concept) {
                     facts.push(lines.get(concept)?.fact);
-                } else if reports_line(lines, concept, plugin)
-                    || holds_relative(set, concept, plugin)
-                {
+                } else if aliases_of(concept, plugin).any(|alias| {
+                    reports_line(lines, alias) || holds_relative(lines, set, alias, plugin)
+                }) {
                     return None;
                 }
             }
@@ -372,34 +375,39 @@ fn sums_of_sets<'a>(
         .collect()
 }
 
-/// Returns `true` if `set` holds a concept above or below `concept` in the calculation tree, such as a
-/// total that can hold an amount of `concept`.
+/// Returns `concept` and each other alias of its standard concepts.
+fn aliases_of<'p>(
+    concept: &'p ConceptName,
+    plugin: &'p dyn Taxonomy,
+) -> impl Iterator<Item = &'p ConceptName> {
+    let others = plugin
+        .aliases()
+        .iter()
+        .filter(move |aliases| aliases.concepts.contains(concept))
+        .flat_map(|aliases| &aliases.concepts);
+    std::iter::once(concept).chain(others)
+}
+
+/// Returns `true` if `lines` holds a conflict or a value other than zero for `concept`.
+fn reports_line(lines: &Lines<'_>, concept: &ConceptName) -> bool {
+    lines
+        .get(concept)
+        .is_some_and(|line| line.value.is_none_or(|value| !value.is_zero()))
+}
+
+/// Returns `true` if `lines` reports a concept below `concept` in the calculation tree, or if `set` holds
+/// a concept above it, such as a total that can hold an amount of `concept`. The revenue is above every
+/// line, so a concept above counts only in the set.
 fn holds_relative(
+    lines: &Lines<'_>,
     set: &BTreeSet<&ConceptName>,
     concept: &ConceptName,
     plugin: &dyn Taxonomy,
 ) -> bool {
     let tree = plugin.calculation_tree();
     let below = tree.below(concept);
-    set.iter()
-        .any(|line| below.contains(*line) || tree.below(line).contains(concept))
-}
-
-/// Returns `true` if `lines` holds a conflict or a value other than zero for `concept`, or for another
-/// alias of a standard concept of `concept`.
-fn reports_line(lines: &Lines<'_>, concept: &ConceptName, plugin: &dyn Taxonomy) -> bool {
-    let is_reported = |concept: &ConceptName| {
-        lines
-            .get(concept)
-            .is_some_and(|line| line.value.is_none_or(|value| !value.is_zero()))
-    };
-    is_reported(concept)
-        || plugin
-            .aliases()
-            .iter()
-            .filter(|aliases| aliases.concepts.contains(concept))
-            .flat_map(|aliases| &aliases.concepts)
-            .any(is_reported)
+    below.iter().any(|part| reports_line(lines, part))
+        || set.iter().any(|line| tree.below(line).contains(concept))
 }
 
 /// Returns one candidate per line of revenue with a sum. The first alias with a sum decides.
@@ -411,8 +419,7 @@ fn line_candidates(
     if sums.is_empty() {
         return Vec::new();
     }
-    // A closed group derives its one missing line from the revenue, so a sum is no better there.
-    let lines = revenue_lines(|group| !group.closed);
+    let lines = given_lines();
     plugin
         .aliases()
         .iter()
@@ -451,6 +458,12 @@ fn lowest_decimals(facts: &[&AsIsFact]) -> Option<Decimals> {
     decimals?.into_iter().min()
 }
 
+/// Returns the lines of revenue that the rule can give. A closed group derives its one missing line from the
+/// revenue, so a sum is no better there.
+fn given_lines() -> BTreeSet<CanonicalElementKind> {
+    revenue_lines(|group| !group.closed)
+}
+
 /// Returns the standard concepts in each group that `keep` accepts and whose parent is the revenue, in any
 /// template.
 fn revenue_lines(keep: impl Fn(&Group) -> bool) -> BTreeSet<CanonicalElementKind> {
@@ -472,6 +485,8 @@ fn revenue_lines(keep: impl Fn(&Group) -> bool) -> BTreeSet<CanonicalElementKind
 struct MappedConcepts<'a> {
     /// The aliases of each line of revenue, and the parts of the revenue.
     lines: BTreeSet<&'a ConceptName>,
+    /// The aliases of each line of revenue that the rule can give.
+    given: BTreeSet<&'a ConceptName>,
     /// The aliases of the revenue, and every alias and part of the other standard concepts.
     others: BTreeSet<&'a ConceptName>,
 }
@@ -481,6 +496,13 @@ impl<'a> MappedConcepts<'a> {
         let revenue_lines = revenue_lines(|_| true);
         let mut lines = BTreeSet::new();
         let mut others = BTreeSet::new();
+        let given_lines = given_lines();
+        let given = plugin
+            .aliases()
+            .iter()
+            .filter(|aliases| given_lines.contains(&aliases.element))
+            .flat_map(|aliases| &aliases.concepts)
+            .collect();
         for aliases in plugin.aliases() {
             let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
             if aliases.element == TOTAL {
@@ -492,7 +514,11 @@ impl<'a> MappedConcepts<'a> {
                 others.extend(aliases.concepts.iter().chain(parts));
             }
         }
-        Self { lines, others }
+        Self {
+            lines,
+            given,
+            others,
+        }
     }
 
     /// Returns `true` if `concept` can be a line of a member, as [`add_line_sums`] says.
@@ -1132,6 +1158,45 @@ mod tests {
             (RAILROAD, "Revenues", 100),
             (RAILROAD, "InterestIncomeExpenseNet", 60),
             (RAILROAD, "NoninterestIncome", 40),
+        ];
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_a_member_reports_a_line_below_another_alias() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 70),
+            (INSURANCE, "NetInvestmentIncome", 30),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "brka:Freight", 30),
+            (RAILROAD, "InvestmentIncomeInterestAndDividend", 20),
+        ];
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 70000000".to_owned()];
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_premiums_when_a_member_reports_a_line_below_them_outside_its_set() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "brka:OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "brka:Freight", 30),
+            (RAILROAD, "brka:Services", 20),
+            (RAILROAD, "DirectPremiumsEarned", 15),
         ];
 
         let expected_result: Vec<String> = Vec::new();

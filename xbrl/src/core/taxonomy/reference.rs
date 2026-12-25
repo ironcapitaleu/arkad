@@ -372,4 +372,39 @@ mod tests {
     const fn should_implement_auto_traits_for_element_reference() {
         implements_auto_traits::<ElementReference>();
     }
+
+    #[test]
+    fn should_give_each_concept_of_every_role_once_when_an_arc_leads_back_to_the_root() {
+        let concept = |name: &str| {
+            NamespaceFamily::new("us-gaap")
+                .and_then(|family| ConceptName::new(family, name))
+                .expect("Given a hardcoded concept, the creation should always succeed")
+        };
+        let arc = |role: &str, parent: &str, child: &str| CalculationArc {
+            role: role.to_owned(),
+            parent: concept(parent),
+            child: concept(child),
+            weight: BigDecimal::from(1),
+        };
+        let tree = CalculationTree {
+            arcs: vec![
+                arc("first", "Assets", "AssetsCurrent"),
+                arc("first", "AssetsCurrent", "Cash"),
+                arc("second", "Assets", "Goodwill"),
+                arc("second", "Goodwill", "Assets"),
+                arc("second", "Liabilities", "Deposits"),
+            ],
+        };
+        let root = concept("Assets");
+
+        let expected_result = BTreeSet::from([
+            concept("AssetsCurrent"),
+            concept("Cash"),
+            concept("Goodwill"),
+        ]);
+
+        let result = tree.below(&root);
+
+        assert_eq!(result, expected_result);
+    }
 }

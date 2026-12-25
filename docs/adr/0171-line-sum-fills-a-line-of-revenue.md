@@ -29,6 +29,7 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 1. **The lines of a member prove which lines it does not have.** The members of one axis must add up exactly
    to the revenue of the company. In each member, exactly one set of two or more lines must add up exactly to its
    revenue. Then a line outside the set is zero, and the sum over the members is the value of the company.
+   If the member reports the line or a relative of it in the calculation tree, the rule gives no sum.
 2. **The rule gives only lines of revenue.** These are the standard concepts in an open group below `Revenue`, in any
    template, such as the premiums. A closed group, such as `bank-revenue`, already derives its one missing line. A sum
    there can replace a right value: a member that lists the parts of its noninterest income has no line for the total.
