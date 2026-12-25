@@ -457,6 +457,11 @@ rule_texts AS (
       'The filing reports no total, so its lines add up. Purchased intangible assets and crypto assets do not count.'
     ),
     STRUCT(
+      'us-gaap/parts-total/capital-expenditures@1',
+      'Payments for machinery and equipment + furniture and fixtures + capital improvements + construction in process + other property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total for its property, plant, and equipment, so the parts add up. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
       'core/period/q4-from-fy@2',
       'Full year - first nine months',
       'Companies file no report for the fourth quarter alone.'
@@ -492,7 +497,21 @@ line_rules AS (
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
       -- Any other element of the operating cash flow gives no rule, so its value stays without provenance.
-      ELSE IF(concept = 'CapitalExpenditures', 'us-gaap/total/capital-expenditures@1', NULL)
+      -- Only the parts total counts one of the listed elements.
+      ELSE IF(
+        concept = 'CapitalExpenditures',
+        IF(COUNTIF(element IN UNNEST([
+          'PaymentsToAcquireOtherPropertyPlantAndEquipment',
+          'PaymentsToAcquireMachineryAndEquipment',
+          'PaymentsForCapitalImprovements',
+          'PaymentsToAcquireFurnitureAndFixtures',
+          'PaymentsForConstructionInProcess'
+        ])) OVER (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end) > 0,
+          'us-gaap/parts-total/capital-expenditures@1',
+          'us-gaap/total/capital-expenditures@1'
+        ),
+        NULL
+      )
     END AS rule
   FROM `${gold}.line_facts`
   WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'

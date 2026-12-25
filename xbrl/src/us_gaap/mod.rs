@@ -307,7 +307,11 @@ impl UsGaap {
                 checksum,
             },
             families: FAMILIES.iter().map(declaration).collect(),
-            aliases: alias_lists(mappings::LINE_TOTAL_CONCEPTS, &calculation_tree),
+            aliases: alias_lists(
+                mappings::LINE_TOTAL_CONCEPTS,
+                mappings::PARTS_TOTAL_CONCEPTS,
+                &calculation_tree,
+            ),
             calculation_tree,
             elements: taxonomy::ELEMENTS
                 .iter()
@@ -470,9 +474,10 @@ fn declaration(spec: &FamilySpec) -> FamilyDeclaration {
 
 /// Returns one alias list per definition of [`mappings::REQUIRED_CONCEPTS`] and
 /// [`mappings::OPTIONAL_CONCEPTS`], each with its parts of [`mappings::PART_CONCEPTS`] and its line
-/// total of `line_totals`.
+/// total of `line_totals` and its parts total of `parts_totals`.
 fn alias_lists(
     line_totals: &[mappings::LineTotalDefinition],
+    parts_totals: &[mappings::LineTotalDefinition],
     tree: &CalculationTree,
 ) -> Vec<ConceptAliases> {
     mappings::REQUIRED_CONCEPTS
@@ -483,22 +488,32 @@ fn alias_lists(
             let parts = mappings::PART_CONCEPTS
                 .iter()
                 .find(|parts| parts.canonical_element() == element);
-            let line_total = line_totals
-                .iter()
-                .find(|total| total.canonical_element() == element);
-            concept_aliases(definition, parts, line_total, tree)
+            let total_in = |totals: &[mappings::LineTotalDefinition]| {
+                totals
+                    .iter()
+                    .find(|total| total.canonical_element() == element)
+                    .map(|total| line_total(total, tree))
+            };
+            concept_aliases(
+                definition,
+                parts,
+                total_in(line_totals),
+                total_in(parts_totals),
+                tree,
+            )
         })
         .collect()
 }
 
 /// Returns the alias list of one definition of [`mappings`], with the parts of `part_definition`
-/// and the lines of `line_total_definition`.
+/// and the two sums.
 ///
 /// The scopes hold the scopes of the definition, then the scopes of the parts.
 fn concept_aliases(
     definition: &mappings::ConceptDefinition,
     part_definition: Option<&mappings::PartDefinition>,
-    line_total_definition: Option<&mappings::LineTotalDefinition>,
+    line_total: Option<LineTotal>,
+    parts_total: Option<LineTotal>,
     tree: &CalculationTree,
 ) -> ConceptAliases {
     ConceptAliases {
@@ -511,7 +526,8 @@ fn concept_aliases(
             .map(|name| concept(US_GAAP_FAMILY, name))
             .collect(),
         parts: part_definition.map(|parts| part_aliases(parts, tree)),
-        line_total: line_total_definition.map(|total| line_total(total, tree)),
+        line_total,
+        parts_total,
         scopes: definition
             .scopes()
             .iter()
@@ -575,7 +591,8 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
     }
 }
 
-/// Returns the line total of one definition of [`mappings::LINE_TOTAL_CONCEPTS`].
+/// Returns the sum of one definition of [`mappings::LINE_TOTAL_CONCEPTS`] or
+/// [`mappings::PARTS_TOTAL_CONCEPTS`].
 fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree) -> LineTotal {
     LineTotal {
         rule: RuleId::from_str(definition.total_rule())
@@ -593,6 +610,8 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
             definition.blocking_line_trees(),
             tree,
         ),
+        only_without: concepts(definition.only_without()),
+        own_payment_words: definition.own_payment_words().to_vec(),
         order: definition.order(),
     }
 }
@@ -1612,7 +1631,7 @@ mod tests {
                         .chain(own)
                         .chain(absent)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| {
+                let lines = aliases.totals().flat_map(|total| {
                     let replaced = total
                         .replaced_parts
                         .iter()
@@ -1620,6 +1639,7 @@ mod tests {
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(&total.only_without)
                         .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
@@ -1744,7 +1764,7 @@ mod tests {
                         .chain(own)
                         .chain(absent)
                 });
-                let lines = aliases.line_total.iter().flat_map(|total| {
+                let lines = aliases.totals().flat_map(|total| {
                     let replaced = total
                         .replaced_parts
                         .iter()
@@ -1752,6 +1772,7 @@ mod tests {
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(&total.only_without)
                         .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
@@ -2061,11 +2082,13 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines: vec![],
+                only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             },
         )];
 
-        let result: Vec<(CanonicalElementKind, LineTotal)> = alias_lists(&line_totals, &tree)
+        let result: Vec<(CanonicalElementKind, LineTotal)> = alias_lists(&line_totals, &[], &tree)
             .into_iter()
             .filter_map(|aliases| Some((aliases.element, aliases.line_total?)))
             .collect();
@@ -2092,6 +2115,8 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         };
 
@@ -2100,14 +2125,31 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the definition of every line total and of every parts total.
+    fn total_definitions() -> impl Iterator<Item = &'static mappings::LineTotalDefinition> {
+        mappings::LINE_TOTAL_CONCEPTS
+            .iter()
+            .chain(mappings::PARTS_TOTAL_CONCEPTS)
+    }
+
+    #[test]
+    fn should_have_the_kind_of_a_parts_total_for_every_parts_total() {
+        let expected_result: Vec<&str> = Vec::new();
+
+        let result: Vec<&str> = mappings::PARTS_TOTAL_CONCEPTS
+            .iter()
+            .map(mappings::LineTotalDefinition::total_rule)
+            .filter(|id| rule(id).kind() != RuleId::PARTS_TOTAL_KIND)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_name_only_lines_of_the_sum_as_upper_lines_and_replaced_parts_for_every_line_total() {
-        let definitions = mappings::LINE_TOTAL_CONCEPTS;
-
         let expected_result: Vec<(&str, &str)> = Vec::new();
 
-        let result: Vec<(&str, &str)> = definitions
-            .iter()
+        let result: Vec<(&str, &str)> = total_definitions()
             .flat_map(|total| {
                 total
                     .replaced_parts()
@@ -2143,12 +2185,9 @@ mod tests {
 
     #[test]
     fn should_not_need_each_line_for_every_line_total_with_replaced_parts() {
-        let definitions = mappings::LINE_TOTAL_CONCEPTS;
-
         let expected_result: Vec<&str> = Vec::new();
 
-        let result: Vec<&str> = definitions
-            .iter()
+        let result: Vec<&str> = total_definitions()
             .filter(|total| {
                 !total.replaced_parts().is_empty() && total.needed_lines() == NeededLines::Each
             })
@@ -2191,6 +2230,8 @@ mod tests {
                 vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
             )],
             blocking_lines: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
+            only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::BeforeAliases,
         };
 
@@ -2352,7 +2393,7 @@ mod tests {
             ),
         ];
 
-        let result = concept_aliases(&definition, Some(&parts), None, &tree).scopes;
+        let result = concept_aliases(&definition, Some(&parts), None, None, &tree).scopes;
 
         assert_eq!(result, expected_result);
     }
@@ -2774,8 +2815,11 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines: vec![],
+                only_without: vec![],
+                own_payment_words: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
+            parts_total: None,
             scopes: Vec::new(),
             extensions: Vec::new(),
         });
@@ -2803,6 +2847,8 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         });
 
@@ -2889,6 +2935,7 @@ mod tests {
                 ],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
             extensions: Vec::new(),
         });
@@ -2937,6 +2984,7 @@ mod tests {
                 ],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
             extensions: Vec::new(),
         });
@@ -3657,6 +3705,7 @@ mod tests {
                 ],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
             extensions: Vec::new(),
         });
@@ -3874,6 +3923,7 @@ mod tests {
                 ],
             }),
             line_total: None,
+            parts_total: None,
             scopes: Vec::new(),
             extensions: Vec::new(),
         });
@@ -8097,8 +8147,413 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Corning reports its whole property and equipment as capital improvements. The amount is the one
+    /// of its 10-K for the fiscal year 2025, 0000024741-26-000124.
     #[test]
-    fn should_give_no_capital_expenditures_when_the_filing_reports_no_property_and_equipment() {
+    fn should_give_the_capital_improvements_as_capital_expenditures_for_corning_2025() {
+        let facts = facts_of(&[("PaymentsForCapitalImprovements", "1282000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(1_282_000_000),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_sum_of_every_part_as_capital_expenditures_when_the_filing_reports_no_property_and_equipment()
+     {
+        // Each line has its own power of two, so a line that the sum leaves out changes the result.
+        // `PaymentsForSoftware` replaces two of these lines, so another test covers it.
+        let facts = facts_of(&[
+            ("PaymentsToAcquireOtherPropertyPlantAndEquipment", "1"),
+            ("PaymentsToAcquireMachineryAndEquipment", "2"),
+            ("PaymentsForCapitalImprovements", "4"),
+            ("PaymentsToAcquireFurnitureAndFixtures", "8"),
+            ("PaymentsForConstructionInProcess", "16"),
+            ("PaymentsToDevelopSoftware", "32"),
+            ("PaymentsToAcquireSoftware", "64"),
+            ("PaymentsToAcquireEquipmentOnLease", "128"),
+            ("PaymentsToAcquireMineralRights", "256"),
+            ("PaymentsToAcquireOtherProductiveAssets", "512"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(1023),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_capital_expenditures_for_each_needed_part_alone() {
+        let parts = [
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "PaymentsToAcquireMachineryAndEquipment",
+            "PaymentsForCapitalImprovements",
+            "PaymentsToAcquireFurnitureAndFixtures",
+            "PaymentsForConstructionInProcess",
+        ];
+
+        let expected_result = vec![BigDecimal::from(7); parts.len()];
+
+        let result: Vec<BigDecimal> = parts
+            .iter()
+            .flat_map(|part| {
+                reported_values(
+                    &facts_of(&[(part, "7")]),
+                    CashFlowConcept::CapitalExpenditures.element(),
+                )
+            })
+            .map(|(_, value, _)| value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_software_once_when_the_filing_reports_a_part_of_property_and_equipment() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquireMachineryAndEquipment", "1"),
+            ("PaymentsForSoftware", "2"),
+            ("PaymentsToDevelopSoftware", "4"),
+            ("PaymentsToAcquireSoftware", "8"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(3),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_parts_when_the_filing_also_reports_property_and_equipment() {
+        let facts = facts_of(&[
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "10"),
+            ("PaymentsToAcquireMachineryAndEquipment", "7"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(10),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the facts of a 10-Q of the second quarter. Its cash flow statement gives `line` for six
+    /// months, and a note gives a part of the property and equipment for the quarter.
+    fn year_to_date_and_part_of_the_quarter(line: &str) -> Vec<AsIsFact> {
+        let part = facts_of(&[("PaymentsForCapitalImprovements", "5")]);
+        let year_to_date = facts_of(&[(line, "100")]);
+        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), year_to_date));
+        facts
+    }
+
+    #[test]
+    fn should_give_only_the_year_to_date_capital_expenditures_when_a_part_covers_only_the_quarter()
+    {
+        let facts =
+            year_to_date_and_part_of_the_quarter("PaymentsToAcquirePropertyPlantAndEquipment");
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_filed_total_of_the_year_to_date_when_a_part_covers_only_the_quarter() {
+        let facts = year_to_date_and_part_of_the_quarter("PaymentsToAcquireProductiveAssets");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The segment note of many filers reports the total for each segment.
+    #[test]
+    fn should_give_the_parts_total_when_only_a_segment_reports_the_total() {
+        let mut facts = facts_of(&[
+            ("PaymentsForCapitalImprovements", "100"),
+            ("PaymentsToAcquireProductiveAssets", "60"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(100), BigDecimal::from(60)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a part of 100 and `value` under the element `name` of the filer.
+    fn part_and_own_element(name: &str, value: &str) -> Vec<AsIsFact> {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquireOtherPropertyPlantAndEquipment", "100"),
+            (name, value),
+        ]);
+        let family = NamespaceFamily::new("sec:0000320193-24-000123")
+            .expect("Given a hardcoded filing ID, the creation should always succeed");
+        facts[1].concept = ConceptName::new(family, name)
+            .expect("Given a local name without a colon, the creation should always succeed");
+        facts
+    }
+
+    /// Each name contains only one of the words.
+    #[test]
+    fn should_give_no_parts_total_when_the_filer_has_an_own_element_for_another_purchase() {
+        let names = [
+            "PaymentForCapitalExpendituresOilAndNaturalGasProperties",
+            "PaymentsToAcquireEquipmentOnOperatingLeases",
+            "PaymentsToAcquireFixedAssets",
+            "PaymentsForLeaseholdImprovements",
+            "PaymentsToAcquireInvestmentProperty",
+            "SatelliteProcurementWorkInProcess",
+            "PaymentsForServicesAgreements",
+            "PaymentsToAcquireSoftwareAndTechnology",
+            "PaymentsToAcquireToolsDiesAndMolds",
+        ];
+
+        let expected_result: Vec<&str> = vec![];
+
+        let result: Vec<&str> = names
+            .into_iter()
+            .filter(|name| {
+                let facts = part_and_own_element(name, "71");
+                !reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).is_empty()
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_the_own_element_covers_only_the_year_to_date() {
+        let mut part = part_and_own_element("PaymentsToAcquirePropertyAndEquipment", "100");
+        let own = part.split_off(1);
+        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), own));
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_of_a_purchase_is_zero() {
+        let facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "0");
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_is_a_balance() {
+        let mut facts = part_and_own_element("SoftwareProcurementCommitment", "30");
+        facts[1].context.period = Period::Instant {
+            end: facts[0].context.period.end(),
+        };
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_has_another_unit() {
+        let mut facts = part_and_own_element("PaymentsForPropertyPercentage", "30");
+        facts[1].unit = Some(
+            Unit::from_str("pure")
+                .expect("Given a hardcoded unit, the creation should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_the_own_element_covers_the_same_short_period() {
+        let part_and_own = part_and_own_element("PaymentsToAcquirePropertyAndEquipment", "71");
+        let facts = over(date(2024, 6, 1), date(2024, 6, 30), part_and_own);
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_a_segment_has_an_own_element_in_the_same_period() {
+        let mut facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_a_segment_has_an_own_element_in_a_prior_year() {
+        let mut part = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
+        let mut own = part.split_off(1);
+        own[0].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let mut facts = over(date(2024, 1, 1), date(2024, 12, 31), part);
+        facts.extend(over(date(2023, 1, 1), date(2023, 12, 31), own));
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_parts_total_when_the_own_element_is_not_a_payment() {
+        let facts = part_and_own_element("PropertyAndEquipmentPurchasedInAccountsPayable", "12");
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The filer uses its own element in the cash flow statement, and a note gives one part.
+    #[test]
+    fn should_give_no_company_value_when_a_segment_reports_more_than_the_parts_total() {
+        let mut facts = facts_of(&[
+            ("PaymentsToAcquireMachineryAndEquipment", "20"),
+            ("PaymentsToAcquirePropertyPlantAndEquipment", "500"),
+        ]);
+        facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![BigDecimal::from(500)];
+
+        let result: Vec<BigDecimal> =
+            reported_values(&facts, CashFlowConcept::CapitalExpenditures.element())
+                .into_iter()
+                .map(|(_, value, _)| value)
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_capital_expenditures_when_a_line_outside_the_sum_is_next_to_a_part() {
+        let lines = [
+            "PaymentsForProceedsFromProductiveAssets",
+            "PaymentsForDelayedTaxExemptExchange",
+            "PaymentsForFlightEquipment",
+            "PaymentsToAcquireOilAndGasPropertyAndEquipment",
+            "PaymentsToAcquireOilAndGasProperty",
+            "PaymentsToExploreAndDevelopOilAndGasProperties",
+            "PaymentsToAcquireMiningAssets",
+            "PaymentsToAcquireTimberlands",
+            "PaymentsToAcquireWaterAndWasteWaterSystems",
+            "PaymentsToAcquireAndDevelopRealEstate",
+            "PaymentsToDevelopRealEstateAssets",
+            "PaymentsToAcquireRealEstate",
+            "PaymentsForDepositsOnRealEstateAcquisitions",
+            "PaymentsToAcquireBuildings",
+            "PaymentsToAcquireCommercialRealEstate",
+            "PaymentsToAcquireHeldForSaleRealEstate",
+            "PaymentsToAcquireLand",
+            "PaymentsToAcquireLandHeldForUse",
+            "PaymentsToAcquireOtherRealEstate",
+            "PaymentsToAcquireResidentialRealEstate",
+            "PaymentsToAcquireRealEstateHeldForInvestment",
+            "PaymentsForProceedsFromRealEstateHeldforinvestment",
+            "PaymentsToAcquireRealEstateAndRealEstateJointVentures",
+        ];
+
+        let expected_result: Vec<&str> = Vec::new();
+
+        let result: Vec<&str> = lines
+            .into_iter()
+            .filter(|line| {
+                let facts = facts_of(&[
+                    ("PaymentsToAcquireOtherPropertyPlantAndEquipment", "1"),
+                    (line, "2"),
+                ]);
+                !reported_values(&facts, CashFlowConcept::CapitalExpenditures.element()).is_empty()
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_capital_expenditures_when_the_filing_reports_only_software() {
         let facts = facts_of(&[("PaymentsToDevelopSoftware", "4")]);
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
@@ -9452,6 +9907,8 @@ mod tests {
                 concept("us-gaap", "CashUninsuredAmount"),
                 concept("us-gaap", "DueFromBanks"),
             ],
+            only_without: vec![],
+            own_payment_words: vec![],
             order: LineTotalOrder::AfterParts,
         };
 

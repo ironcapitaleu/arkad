@@ -11,7 +11,7 @@ use jiff::civil::Date;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
 use super::dedup::{
-    Series, drop_weaker_newer, filing_order, has_weaker_rule, numbers_agree, standardize,
+    Series, ValueKind, drop_weaker_newer, filing_order, numbers_agree, standardize,
 };
 use super::fact::FilingSource;
 use super::period::{Duration, Period};
@@ -55,8 +55,8 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// so if the original year has another scope than the nine months, or if no filing reported the nine
 /// months by then. The fourth quarter can then mix two bases.
 ///
-/// The two inputs must also be of one kind: both filed totals, or both a narrow part or a line total
-/// (see [`newest_filing`](super::dedup::newest_filing)). If the kinds differ, the rule takes the
+/// The two inputs must also be of one kind: both filed totals, both a narrow part or a line total, or both
+/// a parts total (see [`newest_filing`](super::dedup::newest_filing)). If the kinds differ, the rule takes the
 /// newest nine months of the kind of the year. If no filing reports them, it takes the newest year of
 /// the kind of the nine months. Without such a year, it derives nothing.
 ///
@@ -149,7 +149,7 @@ fn original_year(
 
 /// Returns the year and the nine months of one kind, or `None` if no filing gives such a pair.
 ///
-/// The kind says if a value is a filed total, or a narrow part or line total. If the two differ, the
+/// [`ValueKind`] gives the kind of a value. If the two differ, the
 /// newest nine months of the kind of `year` replace `nine_months`. If there are none, the newest
 /// year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
 /// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
@@ -159,12 +159,12 @@ fn of_one_kind(
     candidates: &[Candidate],
 ) -> Option<(StandardizedFact, StandardizedFact)> {
     let of_kind = |fact: &StandardizedFact, other: &StandardizedFact| {
-        let is_weaker = has_weaker_rule(&other.rule);
-        if has_weaker_rule(&fact.rule) == is_weaker {
+        let kind = ValueKind::of(&other.rule);
+        if ValueKind::of(&fact.rule) == kind {
             return Some(fact.clone());
         }
         let mut reports = candidates_of(fact, candidates);
-        reports.retain(|report| has_weaker_rule(&report.rule) == is_weaker);
+        reports.retain(|report| ValueKind::of(&report.rule) == kind);
         standardize(&reports)
     };
     of_kind(nine_months, year)
@@ -948,6 +948,28 @@ mod tests {
         ];
 
         let expected_result = vec![BigDecimal::from(42_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_the_year_is_a_parts_total_and_the_nine_months_a_line_total() {
+        let nine_months = dollar_tree_nine_months(&first_quarterly_report(), "460000000");
+        let year = dollar_tree_year(&first_annual_report(), "621000000");
+        let with_rule = |candidate: Candidate, id: &str| Candidate {
+            rule: RuleId::from_str(id).expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            ),
+            ..candidate
+        };
+        let candidates = vec![
+            with_rule(nine_months, "us-gaap/total/capital-expenditures@1"),
+            with_rule(year, "us-gaap/parts-total/capital-expenditures@1"),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
 
         let result = fourth_quarter_values(&candidates);
 

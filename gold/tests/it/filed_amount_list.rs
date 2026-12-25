@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use xbrl::core::concept::ConceptName;
 use xbrl::core::elements::CashFlowConcept;
 use xbrl::core::taxonomy::Taxonomy;
-use xbrl::core::taxonomy::reference::ConceptAliases;
+use xbrl::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use xbrl::us_gaap::UsGaap;
 
 const LINE_FACTS: &str = include_str!("../../sql/line_facts.sql");
@@ -58,7 +58,9 @@ fn listed_elements(script: &'static str, start: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// Returns each element that can give or stop a value of the standard concept.
+/// Returns each element that can give or stop a value of the standard concept, except those of its parts
+/// total. `line_facts.sql` cannot say why a value leaves out such a part, because a filing can report it
+/// next to property and equipment or inside it.
 fn elements_of(aliases: &ConceptAliases) -> impl Iterator<Item = &ConceptName> {
     let parts = aliases.parts.iter().flat_map(|parts| {
         parts
@@ -104,12 +106,27 @@ fn mapped_elements(
     elements.into_iter().map(str::to_owned).collect()
 }
 
+/// Returns `elements` and each line that a parts total adds, in alphabetical order. Such a line can count,
+/// so gold needs its amount.
+fn with_parts_total_lines(taxonomy: &UsGaap, elements: Vec<String>) -> Vec<String> {
+    let lines = taxonomy
+        .aliases()
+        .iter()
+        .filter_map(|aliases| aliases.parts_total.as_ref())
+        .flat_map(LineTotal::added_and_subtracted_lines)
+        .map(|line| line.local_name().to_owned());
+    let all: BTreeSet<String> = elements.into_iter().chain(lines).collect();
+    all.into_iter().collect()
+}
+
 #[test]
 fn should_list_every_element_of_the_free_cash_flow_for_refresh_mirror() {
     let taxonomy = UsGaap::new();
 
-    let expected_result =
-        mapped_elements(&taxonomy, &FLOWS, Some(CAPITAL_EXPENDITURES_TOTAL), None);
+    let expected_result = with_parts_total_lines(
+        &taxonomy,
+        mapped_elements(&taxonomy, &FLOWS, Some(CAPITAL_EXPENDITURES_TOTAL), None),
+    );
 
     let result = listed_elements(REFRESH_MIRROR, LIST_START);
 

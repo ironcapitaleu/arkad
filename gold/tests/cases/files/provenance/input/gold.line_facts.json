@@ -418,5 +418,50 @@
     "fact_period_end": "2026-04-30",
     "filing_id": "sec:0001640147-26-000015",
     "year_to_date_difference": true
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": 1,
+    "reason": null,
+    "element": "PaymentsToAcquireMachineryAndEquipment",
+    "value": 40000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2025-01-31",
+    "filing_id": "sec:0001640147-25-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": 1,
+    "reason": null,
+    "element": "PaymentsToDevelopSoftware",
+    "value": 5000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2025-01-31",
+    "filing_id": "sec:0001640147-25-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": -1,
+    "reason": null,
+    "element": "PaymentsToAcquireMachineryAndEquipment",
+    "value": 30000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2024-10-31",
+    "filing_id": "sec:0001640147-24-000200",
+    "year_to_date_difference": false
   }
 ]

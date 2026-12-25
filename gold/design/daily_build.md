@@ -251,6 +251,9 @@ says why it does not count:
 | `part_of_operating_cash_flow` | The fact covers only a part of the operating cash flow |
 | `covers_other_flows` | The fact also covers investing and financing cash flows |
 
+A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
+not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
+
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
 

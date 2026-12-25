@@ -36,6 +36,10 @@ pub struct ConceptAliases {
     /// The lines whose sum stands for the standard concept. [`LineTotal::order`] says whether the sum
     /// comes before the list or after the parts.
     pub line_total: Option<LineTotal>,
+    /// The parts whose sum stands for the standard concept if [`ConceptAliases::line_total`] gives no
+    /// candidate. The kind of its rule is [`RuleId::PARTS_TOTAL_KIND`], and [`LineTotal::order`] has no
+    /// effect.
+    pub parts_total: Option<LineTotal>,
     /// The scope of each concept of the list or of the parts that covers less or more than the
     /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
@@ -173,6 +177,16 @@ pub struct LineTotal {
     /// The blocking lines of the standard concept. If a filing reports one of them in the period, the
     /// sum does not stand for the whole.
     pub blocking_lines: Vec<ConceptName>,
+    /// The concepts that stop the sum if the filing reports one of them without dimensions in any period,
+    /// with any length and value, zero included. For example, a 10-Q can report property and equipment only for
+    /// the year to date, and a part of it in a note for the quarter. The part is then not the whole.
+    /// A value of a segment stops the sum only if it is above the sum in the same period.
+    pub only_without: Vec<ConceptName>,
+    /// The words that mark another purchase under an element of the filer. The name of such an element starts
+    /// with `Payment` or contains `Procurement`, and contains one of the words. If the filing reports it with
+    /// a length, the unit of the sum, and a value other than zero in any period, the sum does not stand for
+    /// the whole. A value of a segment counts only for its own period.
+    pub own_payment_words: Vec<&'static str>,
     /// The place of the sum in the order of the resolution.
     pub order: LineTotalOrder,
 }
@@ -181,6 +195,13 @@ impl LineTotal {
     /// Returns each line that the sum adds, then each line that it subtracts.
     pub fn added_and_subtracted_lines(&self) -> impl Iterator<Item = &ConceptName> {
         self.lines.iter().chain(&self.subtracted_lines)
+    }
+}
+
+impl ConceptAliases {
+    /// Returns the line total, then the parts total.
+    pub fn totals(&self) -> impl Iterator<Item = &LineTotal> {
+        self.line_total.iter().chain(&self.parts_total)
     }
 }
 
@@ -193,6 +214,9 @@ pub enum NeededLines {
     AtLeastOne,
     /// The first added line. The sum leaves out each other line without a value.
     First,
+    /// At least one of the first added lines, as many as the number says. The sum leaves out each line
+    /// without a value.
+    OneOfTheFirst(usize),
 }
 
 /// The place of a [`LineTotal`] in the order of the resolution.
