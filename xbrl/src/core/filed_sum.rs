@@ -36,9 +36,8 @@ use super::unit::Unit;
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
-///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if one
-///    of its own lines is cash in by its value and by its name, because its value is then the net of purchases and
-///    sales.
+///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
+///    its own lines split it into a counted purchase and a line that is not counted, such as the proceeds of a sale.
 ///    [`LineWords::sort`](super::taxonomy::filed_sum::LineWords::sort) then sorts each line that is not
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
@@ -352,7 +351,7 @@ fn lines_below<'v>(
             let sort = rule.words.sort(arc.child.local_name(), cash.is_negative());
             let gives_way = sums.get(&arc.child).is_some_and(|arcs| {
                 adds_up(&arc.child, arcs, values)
-                    && (sort != LineSort::Counted || has_proceeds(rule, &weight, arcs, values))
+                    && (sort != LineSort::Counted || splits_a_purchase(rule, &weight, arcs, values))
             });
             if gives_way {
                 open.push((&arc.child, weight));
@@ -368,21 +367,35 @@ fn lines_below<'v>(
     lines
 }
 
-/// Returns `true` if one of `arcs` leads to a line that is cash in and that its name calls cash in. `weight` is the
-/// weight of their parent in the statement.
-fn has_proceeds(
+/// Returns `true` if `arcs` lead to a counted line that is cash out, and to a line that is certainly not counted.
+///
+/// A line that is cash in also needs a name of cash in, because a filer can deduct the debts that the buyer assumed.
+/// `weight` is the weight of the parent of `arcs` in the statement.
+fn splits_a_purchase(
     rule: &FiledSumRule,
     weight: &BigDecimal,
     arcs: &[&CalculationArc],
     values: &Values<'_>,
 ) -> bool {
-    arcs.iter().any(|arc| {
-        rule.words.names_cash_in(arc.child.local_name())
-            && values
-                .get(&arc.child)
-                .and_then(Option::as_ref)
-                .is_some_and(|line| (weight * &arc.weight * line.value).is_positive())
-    })
+    let mut has_counted_line = false;
+    let mut has_other_line = false;
+    for arc in arcs {
+        let Some(Some(line)) = values.get(&arc.child) else {
+            continue;
+        };
+        let name = arc.child.local_name();
+        let cash = weight * &arc.weight * line.value;
+        if cash.is_negative() {
+            match rule.words.sort(name, true) {
+                LineSort::Counted => has_counted_line = true,
+                LineSort::NotCounted => has_other_line = true,
+                LineSort::Unclear => {}
+            }
+        } else if cash.is_positive() && rule.words.names_cash_in(name) {
+            has_other_line = true;
+        }
+    }
+    has_counted_line && has_other_line
 }
 
 /// Returns `true` if a counted line that is cash out or has a conflict stands below `root`. The lines of the
@@ -795,6 +808,117 @@ mod tests {
         ];
 
         let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_a_net_line_when_the_name_of_its_purchase_is_unclear() {
+        let rows = [
+            (INVESTING, -70),
+            ("PaymentsForProceedsFromVessels", 40),
+            ("PaymentsToAcquireRealEstate", 10),
+            (SECURITIES, 20),
+            ("AcquisitionOfShips", 100),
+            ("ProceedsFromSaleOfVessels", 60),
+        ];
+        let sums = [
+            ("cash", INVESTING, "PaymentsForProceedsFromVessels", -1),
+            ("cash", INVESTING, "PaymentsToAcquireRealEstate", -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            (
+                "cash",
+                "PaymentsForProceedsFromVessels",
+                "AcquisitionOfShips",
+                1,
+            ),
+            (
+                "cash",
+                "PaymentsForProceedsFromVessels",
+                "ProceedsFromSaleOfVessels",
+                -1,
+            ),
+        ];
+
+        let expected_result = sum_of(50);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_only_the_property_when_the_line_above_it_also_holds_intangible_assets() {
+        let rows = [
+            (INVESTING, -120),
+            ("AcquisitionOfRealEstateAndIntangibleAssets", 100),
+            (SECURITIES, 20),
+            ("PaymentsToAcquireRealEstate", 90),
+            ("PaymentsToAcquireIntangibleAssets", 10),
+        ];
+        let sums = [
+            (
+                "cash",
+                INVESTING,
+                "AcquisitionOfRealEstateAndIntangibleAssets",
+                -1,
+            ),
+            ("cash", INVESTING, SECURITIES, -1),
+            (
+                "cash",
+                "AcquisitionOfRealEstateAndIntangibleAssets",
+                "PaymentsToAcquireRealEstate",
+                1,
+            ),
+            (
+                "cash",
+                "AcquisitionOfRealEstateAndIntangibleAssets",
+                "PaymentsToAcquireIntangibleAssets",
+                1,
+            ),
+        ];
+
+        let expected_result = sum_of(90);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_purchase_when_the_line_above_it_is_a_net_sale() {
+        let rows = [
+            (INVESTING, -15),
+            ("PaymentsForProceedsFromRealEstateHeldforinvestment", -5),
+            (SECURITIES, 20),
+            ("PaymentsToAcquireRealEstateHeldForInvestment", 10),
+            ("ProceedsFromSaleOfRealEstateHeldforinvestment", 15),
+        ];
+        let sums = [
+            (
+                "cash",
+                INVESTING,
+                "PaymentsForProceedsFromRealEstateHeldforinvestment",
+                -1,
+            ),
+            ("cash", INVESTING, SECURITIES, -1),
+            (
+                "cash",
+                "PaymentsForProceedsFromRealEstateHeldforinvestment",
+                "PaymentsToAcquireRealEstateHeldForInvestment",
+                1,
+            ),
+            (
+                "cash",
+                "PaymentsForProceedsFromRealEstateHeldforinvestment",
+                "ProceedsFromSaleOfRealEstateHeldforinvestment",
+                -1,
+            ),
+        ];
+
+        let expected_result = sum_of(10);
 
         let result = values(&rows, &sums);
 

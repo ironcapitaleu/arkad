@@ -97,7 +97,8 @@ and have a full year of operating cash flow.
   line in a cash flow statement.
 - **A net line can make the value too low.** If the filer reports only the net of purchases and sales, and it is cash
   out, the rule counts the net. If the linkbase also proves the purchase and the proceeds below it, the rule counts the
-  purchase. In `2024q1`, this changes one filer: Avis Budget has 15,458 million USD in place of 7,346 million
+  purchase. The name of the proceeds must start with `Proceeds`. A line that mixes property and intangible assets works
+  the same way: without its own lines, it counts in full. In `2024q1`, this changes one filer: Avis Budget has 15,458 million USD in place of 7,346 million
   (0000723612-24-000007). Terreno Realty deducts assumed debts below a purchase, not proceeds, so its cash line counts
   (0001476150-24-000004).
 - **The Notes reader must also keep the group of the whole cash flow statement.** It keeps only the groups with an

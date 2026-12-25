@@ -92,6 +92,18 @@ pub enum ParseErrorKind {
         reason: String,
     },
 
+    /// The calculation file `cal.xml` of a filing is not well-formed XML, or one of its links,
+    /// locators, or arcs breaks a rule.
+    #[error(
+        "[InvalidCalculationFile] Failed to parse the calculation file of the filing '{filing}', Reason: '{reason}'"
+    )]
+    InvalidCalculationFile {
+        /// The filing.
+        filing: FilingId,
+        /// The error of the XML parser, or the broken rule.
+        reason: String,
+    },
+
     /// A cover fact of an instance document is missing or breaks a rule of a core type, so the
     /// filing has no [`Filing`](crate::core::filing::Filing).
     #[error(
