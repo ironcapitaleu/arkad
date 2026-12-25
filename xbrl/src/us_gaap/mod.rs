@@ -4621,7 +4621,7 @@ mod tests {
                     own_other_parts: vec![],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    narrow_parts: vec![],
+                    narrow_parts: vec![concept("us-gaap", "OperatingLeaseLeaseIncome")],
                     parts_proven_on_axis: vec![],
                     parts_only_without: vec![(
                         concept("us-gaap", "OperatingLeaseLeaseIncome"),
@@ -6224,7 +6224,7 @@ mod tests {
             ),
             (
                 IncomeStatementConcept::LeaseIncome.element(),
-                rule("us-gaap/part/lease-income@1"),
+                rule("us-gaap/narrow-part/lease-income@1"),
                 Some(Confidence::Synonym),
             ),
         ];
@@ -8618,7 +8618,7 @@ mod tests {
         ]);
 
         let expected_result = vec![(
-            rule("us-gaap/part/lease-income@1"),
+            rule("us-gaap/narrow-part/lease-income@1"),
             BigDecimal::from(10_034_000_000_i64),
             Confidence::Synonym,
         )];
@@ -8636,6 +8636,24 @@ mod tests {
         ]);
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_total_lease_income_when_the_filing_also_reports_a_net_investment_income() {
+        let facts = facts_of(&[
+            ("LeaseIncome", "231871000"),
+            ("NetInvestmentIncome", "970427000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/lease-income@1"),
+            BigDecimal::from(231_871_000),
+            Confidence::Exact,
+        )];
 
         let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
 

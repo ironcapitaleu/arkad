@@ -2512,7 +2512,7 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - Arrow Financial and New Peoples Bankshares report too few members in their 10-Ks of 2025, so their
   `Revenue` stays open for that year.
 - 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
-  `Assets`. The negative other check finds them.
+  `Assets`. No check finds them, because the negative other check reads no group of a template.
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding. The same holds for a `Revenue` that
   `gross-profit` derives from a filed `GrossProfit` and `CostOfRevenue`.
@@ -2574,7 +2574,8 @@ The groups of the insurer template. All are open:
   retailers of Berkshire Hathaway. Amendment 5 of [ADR 0151](../docs/adr/0151-statement-lines-per-template.md)
   records why.
 - **Known limit.** An insurer can count its premiums as revenue from customers. The lines are then more than `Revenue`.
-  This holds for 3 of 23 insurer filings with a customer revenue. The negative other check finds them.
+  This holds for 3 of 23 insurer filings with a customer revenue. No check finds them, because the negative other
+  check reads no group of a template.
 - **`OperatingExpenses` is no alias of `BenefitsLossesAndExpenses`.** In 22 of 27 filings, it leaves
   out the claims.
 - **Short-term investments.** `Investments` is the total and holds them. So `ShortTermInvestments` is
@@ -2606,7 +2607,8 @@ The groups of the insurer template. All are open:
   `PolicyholderWithdrawals`. Amendment 2 of
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the count.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
-  future policy benefits with the claims. The negative other check finds them.
+  future policy benefits with the claims. No check finds them, because the negative other check reads no
+  group of a template.
 - **Template check.** One check holds for the insurer:
 
 | Check | Terms | Relation | Whole | Holds in |
@@ -3909,7 +3911,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
   `CashAndDueFromBanks`, `Cash`, `PaymentsOfOrdinaryDividends`, `PaymentsOfDividendsCommonStock`,
-  `InterestExpenseDebt`, and `TreasuryStockValueAcquiredCostMethod`. `PartAliases::narrow_parts` holds them.
+  `InterestExpenseDebt`, `TreasuryStockValueAcquiredCostMethod`, and `OperatingLeaseLeaseIncome`. `PartAliases::narrow_parts` holds them.
 - The domestic pretax income is no narrow part, although filers also report it next to the total. It
   counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as

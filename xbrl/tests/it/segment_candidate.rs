@@ -181,7 +181,7 @@ fn should_give_no_part_candidate_of_the_segment_when_the_filing_reports_an_other
         ),
         (
             IncomeStatementConcept::LeaseIncome.element(),
-            rule("us-gaap/part/lease-income@1"),
+            rule("us-gaap/narrow-part/lease-income@1"),
             dimensions(&[]),
             synonym(500_000_000),
         ),

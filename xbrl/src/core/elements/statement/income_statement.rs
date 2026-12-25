@@ -72,8 +72,9 @@ innermost_concepts! {
         /// Revenue from contracts with customers, such as goods, freight, and fees. For an insurer, it
         /// is the revenue of its other businesses.
         CustomerRevenue => "Revenue From Customers",
-        /// Income of a lessor from its leases. Next to a net investment income, only the total of all
-        /// leases counts, because an insurer can hold its rent in the investment income.
+        /// Income of a lessor from its leases. The total of all leases always counts. The income of
+        /// operating leases alone counts only if the filing reports no net investment income, because an
+        /// insurer can hold its rent there.
         LeaseIncome => "Lease Income",
         /// All costs of an insurer: benefits, claims, and expenses.
         BenefitsLossesAndExpenses => "Benefits, Losses, and Expenses",
