@@ -79,7 +79,8 @@ pub struct FilingCandidates {
 /// A part of [`PartAliases::parts_proven_on_axis`] counts only if it is above zero and the filing
 /// reports the same value for one member of the named axis in the same span. It gives no segment
 /// value. A part of [`PartAliases::parts_only_without`] counts only if the filing reports none of the
-/// named concepts in any period.
+/// named concepts in any period. A value on an axis of [`PartAliases::detail_axes`] counts only if
+/// the part also has a value on such an axis.
 ///
 /// The line total rule runs on [`ConceptAliases::line_total`]. With [`LineTotalOrder::AfterParts`],
 /// it runs if no concept of the list and no part resolves. With [`LineTotalOrder::BeforeAliases`], it
@@ -158,12 +159,8 @@ pub fn resolve_aliases(copies: &Copies<'_>, registry: &Registry<'_>) -> FilingCa
                     reported: &|other| reported_in_span(&reported, other, period),
                     shows_whole: &|part| outside.shows_whole(part),
                     proven_on: &|part, axis| proven_on_axis(&reported, part, axis, period),
-                    reported_anywhere: &|other| {
-                        reported.get(other).is_some_and(|periods| {
-                            periods
-                                .iter()
-                                .any(|(other, _)| other.entity == period.entity)
-                        })
+                    reported_beside: &|part, other, detail_axes| {
+                        reported_beside(&reported, part, other, detail_axes, period)
                     },
                     reported_for_company: &|other| {
                         reported.get(other).is_some_and(|periods| {
@@ -420,6 +417,32 @@ fn proven_on_axis(
         })
 }
 
+/// Returns `true` if the filing reports `other` in any period, with any value. A value on one of
+/// `detail_axes` counts only if `part` also has a value on such an axis. Then the filer splits the part
+/// along the axis, and the value of the part without dimensions can leave out a member.
+fn reported_beside(
+    reported: &ReportedPeriods<'_>,
+    part: &ConceptName,
+    other: &ConceptName,
+    detail_axes: &[String],
+    period: &PeriodKey,
+) -> bool {
+    let is_detail = |key: &PeriodKey| {
+        key.dimensions
+            .iter()
+            .any(|(axis, _)| detail_axes.iter().any(|name| name == axis))
+    };
+    let has_period = |concept: &ConceptName, accepts: &dyn Fn(&PeriodKey) -> bool| {
+        reported.get(concept).is_some_and(|periods| {
+            periods
+                .iter()
+                .any(|(key, _)| key.entity == period.entity && accepts(key))
+        })
+    };
+    let splits_part = has_period(part, &is_detail);
+    has_period(other, &|key| splits_part || !is_detail(key))
+}
+
 /// The other parts of a segment period that lie outside its dimensions.
 struct OutsideParts<'a, 'p> {
     reported: &'a ReportedPeriods<'p>,
@@ -504,8 +527,9 @@ struct PartBlockers<'a> {
     shows_whole: &'a dyn Fn(&ConceptName) -> bool,
     /// Accepts a part, the first argument, that the filing proves on an axis, the second one.
     proven_on: &'a dyn Fn(&ConceptName, &str) -> bool,
-    /// Accepts a concept that the filing reports in any period, with any value.
-    reported_anywhere: &'a dyn Fn(&ConceptName) -> bool,
+    /// Accepts a part, the first argument, and a concept that the filing reports beside it in any period.
+    /// See [`reported_beside`] for the axes.
+    reported_beside: &'a dyn Fn(&ConceptName, &ConceptName, &[String]) -> bool,
     /// Accepts a concept that the filing reports without dimensions in any period, with any value.
     reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
     /// Returns `true` if the filing reports a purchase under an element of the filer that has one of the
@@ -520,7 +544,7 @@ impl PartBlockers<'_> {
     /// [`PartAliases::parts_checked_for_segments`] also stops if the filing does not show that it
     /// is the whole. A part of [`PartAliases::parts_proven_on_axis`] also stops without its proof,
     /// and a part of [`PartAliases::parts_only_without`] stops if the filing reports one of the named
-    /// concepts in any period.
+    /// concepts in any period, as [`PartAliases::detail_axes`] limits it.
     fn block(&self, part: &ConceptName, parts: &PartAliases) -> bool {
         let others = || parts.other_parts_of(part);
         let blocked_by_total = || {
@@ -544,7 +568,10 @@ impl PartBlockers<'_> {
             || unproven()
             || unproven_on_axis()
             || parts.parts_only_without.iter().any(|(owner, others)| {
-                owner == part && others.iter().any(|other| (self.reported_anywhere)(other))
+                owner == part
+                    && others
+                        .iter()
+                        .any(|other| (self.reported_beside)(part, other, &parts.detail_axes))
             })
     }
 }
@@ -937,6 +964,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
                 other_parts: vec![concept_of("us-gaap", "MinorityInterest")],
             }),
             line_total: None,
@@ -984,6 +1012,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
             }),
             line_total: None,
             parts_total: None,
@@ -1026,6 +1055,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
                 other_parts: vec![],
             }),
             line_total: None,
@@ -1063,6 +1093,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
                 other_parts: parts,
             }),
             line_total: None,
@@ -1112,6 +1143,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
             }),
             line_total: None,
             parts_total: None,
@@ -1171,6 +1203,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
             }),
             line_total: Some(LineTotal {
                 rule: rule_of("us-gaap/total/revenue@1"),
@@ -1311,6 +1344,7 @@ mod tests {
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
+                detail_axes: vec![],
             }),
             line_total: None,
             parts_total: None,

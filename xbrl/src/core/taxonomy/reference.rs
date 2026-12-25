@@ -99,6 +99,11 @@ pub struct PartAliases {
     /// the cash paid for buybacks only for the year to date, and the cost of the shares also for the
     /// quarter. The cost of the quarter then replaces no missing cash value. A nil value does not count.
     pub parts_only_without: Vec<(ConceptName, Vec<ConceptName>)>,
+    /// The axes, as written in the dimensions of a fact, whose members hold only a detail of the company. A
+    /// value on such an axis stops no part of [`PartAliases::parts_only_without`], unless the part also has a
+    /// value on such an axis. For example, the shares that a company bought from one related party say
+    /// nothing about its other buybacks.
+    pub detail_axes: Vec<String>,
     /// The parts that do not replace a higher filed total of an older filing.
     /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an
     /// element that filers also report next to the total, for example `InterestExpenseDebt`. A part
@@ -357,6 +362,7 @@ mod tests {
             narrow_parts: vec![],
             parts_proven_on_axis: vec![],
             parts_only_without: vec![],
+            detail_axes: vec![],
         };
         let part = concept("SalesRevenueGoodsNet");
 
