@@ -366,9 +366,10 @@ covers. 943 of them, at 282 companies, have a ratio above 100. Lipocine rounds 1
 3. If only a second period confirms the ratio, the newest total must fall. Above 1:100, both filings
    must give a total instead, and its change does not count.
 4. A split of the list, the totals, or the classes that overlaps the pair counts, and the pair does not.
-5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number. If a later
-   filing shows a split of the list within 10% of it, by the totals or the classes, the two are one split.
-   It takes the ratio of the later filing and the date of the earlier one.
+5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number. If the
+   totals or the classes show a split of the list within 13% of it, the two are one split. It takes the
+   ratio of the list and the date of the earlier filing. The largest gap of a filed ratio is 11.5%, at
+   Mustang Bio, and two splits of neighboring ratios can lie 15% apart.
 
 The list still holds for the totals, the classes, and a split that adds shares. This replaces the limit
 of 100 for the averages only.
@@ -379,19 +380,34 @@ of 100 for the averages only.
 | Any ratio, also for shares that grow | Adds Ally Financial, 310:1, and Clarivate, 132:1. These are listings and mergers, not splits | Rejected |
 | Any ratio below 2:3, and it can displace a split of the list | At CERO Therapeutics, 1:1,552 of the merger displaces the real 1:100 | Rejected |
 | Any ratio below 2:3, only where no other split overlaps | 282 new splits at 252 companies | Chosen |
-| Above 1:100, the newest total must move with the ratio | Drops 47 of 203 splits. 12 of the 47 have a filed ratio, and it confirms 8 of them, such as Delcath, 1:350 | Rejected |
+| Above 1:100, the newest total must move with the ratio | Drops 47 of the 203 new splits that a script can match with their pair. 12 of the 47 have a filed ratio, and it confirms 8 of them, such as Delcath, 1:350 | Rejected |
 | Round to the nearest whole number | Wrong for SOBR Safe, 1:33.26, and for United Community Bancorp, 1:1.52 | Rejected |
 
-Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 216 of the new
+Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 282 rows
+are new, and one of them is an old split at another date. 216 of the new
 ones are above 1:100. One old split, 1:100 at HK Battery Technology, moves from 2015-04-07 to 2014-11-19. `data.sec.gov` gives a split ratio that the company files near the date for 65 of
 the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply to it. The other 14 differ:
 
 - At 3, the filed ratio is 7% to 12% larger: AquaBounty, 1:18.55 and 1:20, Mustang Bio, 1:13.45 and 1:15,
   and Steel Connect, 1:9.33 and 1:10.
-- At 11, it is far from the ratio of the averages, so it can belong to another split. No one has checked
-  them: American Airlines, Bio Green Med, BrewBilt Manufacturing, CatchMark, DZS, Logiq, SAExploration,
-  Talis, Tonix, VeriTeq, and CIK 1896425.
+- At 11, the filed ratio does not describe the split that the averages show:
 
+| Company | Averages | Filed ratio, and the years of its filings | Finding |
+| ------- | -------- | ----------------------------------------- | ------- |
+| SAExploration | 1:135, 2016 | 1:20, 2018 to 2020 | Another split, years later |
+| BrewBilt Manufacturing | 1:3,000, 2019 | 1:150, 2016 to 2017 | Another split, years earlier |
+| Tonix | 1:31.6, 2022 | 1:10, 2019 to 2020 | Another split, years earlier |
+| Talis | 1:14.79, 2023 | 1:1.43, 2021 | Another ratio, years earlier |
+| VeriTeq | 1:10,065,294, 2016 | 1:30, 2014 | Another split, years earlier |
+| CIK 1896425 | 1:19,982, 2026 | 1:100, 2026 | Not checked. It can hold two splits |
+| Bio Green Med | 1:240, 2026 | 1:14.93, 2024 to 2025 | Not checked. It can hold two splits |
+| CatchMark | 1:2.5, 2013 | 1:10, 2014 to 2015 | Not checked |
+| Logiq | 1:9,999, 2014 | 1:1,000 and 1:100,000, 2015 to 2017 | Not checked |
+| American Airlines | 1:2.68, 2014 | 1, 2015 | No split ratio. The averages change with the merger of 2013 |
+| DZS | 1:3.56, 2017 | 1:5, 2017 to 2019 | The averages hold the split and the merger of 2016 |
+
+For each of the 11, the net income stays the same in two or more periods, and the earnings per share
+fit the ratio within the limit of Amendment 1.
 At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
 
 Sirius XM and Microvast get no split. Both merged, and the later filings show another income or more

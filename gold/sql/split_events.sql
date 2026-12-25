@@ -790,8 +790,9 @@ WITH RECURSIVE
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
-  --    1 for 95 and 1 for 97 are one split. Case 3, `found_events`, and the final SELECT repeat
-  --    this limit, so change all four together.
+  --    1 for 95 and 1 for 97 are one split. Case 3, `repeated_events`, and the final SELECT repeat
+  --    this limit, so change all four together. For a pair whose ratio is not on the list, the limit
+  --    is 13%, because its average can lie further from the split. `repeated_events` repeats it.
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
@@ -817,7 +818,7 @@ WITH RECURSIVE
           event.filed = pair.previous_filed
           AND ABS(
             (pair.split.numerator * event.denominator) / (pair.split.denominator * event.numerator) - 1
-          ) < 0.03
+          ) < IF(pair.is_listed, 0.03, 0.13)
         )
         OR (
           event.previous_filed < pair.filed
@@ -907,12 +908,29 @@ WITH RECURSIVE
     FROM counted_averages
     JOIN average_splits USING (cik, position)
   ),
-  -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
-  -- That filing can be the one the event compares with: it restates the average and leaves the total. An
+  -- An event from totals or classes that shows the same split as an average of an earlier filing. That
+  -- filing can be the one the event compares with: it restates the average and leaves the total. An
   -- average from before that filing shows the same split if it is less than nine months older than the
   -- event, as in `successors`. Otherwise it shows an earlier split, so the event stays.
-  -- A ratio that is not on the list can differ more, because the company rounds the average. So the
-  -- limit is 10% there. The average then keeps its date and takes the ratio of the event.
+  repeated_events AS (
+    SELECT
+      average.position AS average_position,
+      average.is_listed,
+      event.*
+    FROM average_events AS average
+    JOIN counted_events AS event
+      ON event.cik = average.cik
+      AND ABS(
+        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
+      ) < IF(average.is_listed, 0.03, 0.13)
+      AND (
+        average.filed >= event.previous_filed
+        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
+      )
+      AND average.filed < event.filed
+  ),
+  -- The average keeps the split, and the event drops out. An average whose ratio is not on the list
+  -- takes the ratio of the event, because that one is more exact.
   found_events AS (
     SELECT
       event.cik,
@@ -922,40 +940,28 @@ WITH RECURSIVE
       event.numerator,
       event.denominator
     FROM counted_events AS event
-    LEFT JOIN average_events AS average
-      ON average.cik = event.cik
-      AND ABS(
-        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
-      ) < IF(average.is_listed, 0.03, 0.1)
-      AND (
-        average.filed >= event.previous_filed
-        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
-      )
-      AND average.filed < event.filed
-    WHERE average.cik IS NULL
+    LEFT JOIN repeated_events AS repeated
+      ON repeated.cik = event.cik
+      AND repeated.filing_id = event.filing_id
+      AND repeated.numerator = event.numerator
+      AND repeated.denominator = event.denominator
+    WHERE repeated.cik IS NULL
     UNION ALL
     SELECT
       average.cik,
       average.filing_id,
       average.filed,
       average.previous_filed,
-      IFNULL(event.numerator, average.numerator) AS numerator,
-      IFNULL(event.denominator, average.denominator) AS denominator
+      IFNULL(repeated.numerator, average.numerator) AS numerator,
+      IFNULL(repeated.denominator, average.denominator) AS denominator
     FROM average_events AS average
-    LEFT JOIN counted_events AS event
-      ON NOT average.is_listed
-      AND event.cik = average.cik
-      AND ABS(
-        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
-      ) < 0.1
-      AND (
-        average.filed >= event.previous_filed
-        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
-      )
-      AND average.filed < event.filed
+    LEFT JOIN repeated_events AS repeated
+      ON NOT repeated.is_listed
+      AND repeated.cik = average.cik
+      AND repeated.average_position = average.position
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY average.cik, average.position
-      ORDER BY event.filed, event.filing_id
+      ORDER BY repeated.filed, repeated.filing_id
     ) = 1
   ),
   -- The averages of each company. `is_newest` marks the average of the newest period of a filing, and

@@ -803,9 +803,13 @@ show such a split if all of these facts hold
 Gold takes the ratio that the averages show, and rounds it to a whole number above 1 for 100. It does
 not guess the ratio that the company announced. So the counts before the split can differ from the
 company's own. For Lipocine the difference is 0.54%. For AquaBounty it is 7.5%: the averages show 1 for
-18.6, and the company files 1 for 20. If a later filing shows a split of the list within 10% of the ratio,
-by its totals or its classes, gold takes that ratio and keeps the earlier filing. A ratio can hold two splits, if
-both come between the two filings.
+18.6, and the company files 1 for 20.
+
+The totals or the classes can show the same split with a ratio of the list. If that ratio lies within 13%
+of the averages, the two are one split. Gold takes the ratio of the list and the date of the earlier
+filing.
+
+A ratio can hold two splits, if both come between the two filings.
 
 **The first filing with the new shares gets the split.** A filing can use the new shares without a
 period from before the split. The first filing that shows an old period again then comes later. So
@@ -842,6 +846,7 @@ and the totals or the classes show the other one:
 - The averages show their split first, and the other one follows less than nine months later.
 
 If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
+For a ratio of the averages that is not on the list, this limit is 13%.
 
 ### `segments`
 
