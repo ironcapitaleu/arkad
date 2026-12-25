@@ -455,7 +455,7 @@ impl<D> FilingDocumentSetBuilder<NoFilingRef, D> {
 }
 
 impl<F> FilingDocumentSetBuilder<F, NoDocuments> {
-    /// Sets the instance and the label file picked from the folder of the filing.
+    /// Sets the instance, the label file, and the calculation file picked from the folder of the filing.
     #[must_use]
     pub fn documents(
         self,

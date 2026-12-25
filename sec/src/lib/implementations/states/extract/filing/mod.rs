@@ -1,10 +1,10 @@
 //! # Extract Filing Super-State
 //!
 //! Provides the [`ExtractFilingSuperState`], which downloads the folder index, the XBRL instance,
-//! and the label file of one filing and writes them to the store.
+//! the label file, and the calculation file of one filing and writes them to the store.
 //!
 //! The super-state owns the [`FilingRef`], the shared SEC client, the `execution_id`, the ingestion
-//! mode of the run, and the three storage repositories.
+//! mode of the run, and the four storage repositories.
 //!
 //! ## Modules
 //!
@@ -22,8 +22,9 @@
 //!
 //! [`StoreFilingIndex`] stores the folder index before the selection, so the store also holds the
 //! folder index of a filing whose folder has no XBRL instance. A failed request for the instance or
-//! the label file fails the filing. The super-state stores no instance or label file of a filing
-//! whose documents request failed.
+//! the label file fails the filing. A failed request for the calculation file fails it only if the failure
+//! is transient. Otherwise the super-state stores the other files. It stores none of these files if the
+//! documents request failed.
 //!
 //! ## Usage
 //!
@@ -223,7 +224,8 @@ where
     }
 }
 
-/// Hierarchical super-state that extracts the XBRL instance and the label file of one filing.
+/// Hierarchical super-state that extracts the XBRL instance, the label file, and the
+/// calculation file of one filing.
 ///
 /// Wraps the active state in its `S` type parameter.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]

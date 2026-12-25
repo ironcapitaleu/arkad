@@ -16,7 +16,8 @@ use crate::traits::state_machine::state::StateData;
 /// Output data of the [`SelectFilingDocuments`](super::super::SelectFilingDocuments) state.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
 pub struct SelectFilingDocumentsOutput {
-    /// The file names of the XBRL instance and the optional label file.
+    /// The file names of the XBRL instance the optional label file, and the optional
+    /// calculation file.
     pub documents: FilingDocuments,
 }
 
@@ -76,9 +77,10 @@ impl fmt::Display for SelectFilingDocumentsOutput {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
             f,
-            "\tInstance: {}, Label File: {}",
+            "\tInstance: {}, Label File: {}, Calculation File: {}",
             self.documents.instance(),
-            self.documents.label_file().unwrap_or("None")
+            self.documents.label_file().unwrap_or("None"),
+            self.documents.calculation_file().unwrap_or("None")
         )
     }
 }
@@ -150,14 +152,14 @@ mod tests {
             "alco-20260908_htm.xml",
             Some("alco-20260908_lab.xml".to_string()),
         )
+        .with_calculation_file(Some("alco-20260908_cal.xml".to_string()))
     }
 
     #[test]
-    fn should_display_both_file_names_when_the_filing_has_a_label_file() {
+    fn should_display_each_file_name_when_the_filing_has_all_files() {
         let output = SelectFilingDocumentsOutput::new(inline_documents());
 
-        let expected_result =
-            "\tInstance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml";
+        let expected_result = "\tInstance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml, Calculation File: alco-20260908_cal.xml";
 
         let result = output.to_string();
 
@@ -165,11 +167,12 @@ mod tests {
     }
 
     #[test]
-    fn should_display_none_when_the_filing_has_no_label_file() {
+    fn should_display_none_when_the_filing_has_only_an_instance() {
         let output =
             SelectFilingDocumentsOutput::new(FilingDocuments::new("aapl-20170930.xml", None));
 
-        let expected_result = "\tInstance: aapl-20170930.xml, Label File: None";
+        let expected_result =
+            "\tInstance: aapl-20170930.xml, Label File: None, Calculation File: None";
 
         let result = output.to_string();
 

@@ -6,7 +6,10 @@
 use crate::shared::raw_source::traits::{RawFileSource, RawSource};
 
 /// Marks the calculation file of one filing, as the SEC returns it: the `_cal.xml` file, or the `.xsd`
-/// file if the folder holds no `_cal.xml`. It says which concepts of the company add up to which.
+/// file if the folder holds no `_cal.xml`.
+///
+/// It says which concepts of the company add up to which.
+/// A `.xsd` can hold no such sums.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct RawXbrlCalculations;
 

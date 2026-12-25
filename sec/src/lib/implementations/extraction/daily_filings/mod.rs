@@ -771,9 +771,8 @@ struct StoreReaders {
 impl StoreReaders {
     /// Returns how the run skips `filing`, or `None` if the run must fetch it.
     ///
-    /// The run skips a filing whose stored instance passes the size and SHA-256 check, if its
-    /// stored label file and its stored calculation file pass the same check, or its stored folder
-    /// index lists no such file.
+    /// The run skips a filing if its stored instance passes the size and SHA-256 check. The label file and
+    /// the calculation file must each pass it too, or the stored folder index must not list them.
     /// It also skips a filing whose stored folder index lists no XBRL instance. Both folder rules
     /// are those of [`FolderIndex::select_documents`]. A read error counts as not stored, so the
     /// run fetches the filing again.

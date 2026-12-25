@@ -82,6 +82,8 @@ impl<I, L, K, C: SecClientTrait>
     /// [`FilingDocumentSet`] kind, the `execution_id`, the ingestion mode, the repository of the
     /// instances, the repository of the label files, and the repository of the calculation files.
     ///
+    /// The input names no calculation file if the request for it gave no response.
+    ///
     /// # Errors
     ///
     /// Returns [`TransitionError::MissingOutput`] if `state` has no computed output.
@@ -125,6 +127,7 @@ impl<I, L, K, C: SecClientTrait>
             .map(|label_file| requested_file_url(filing, label_file));
         let calculations_url = documents
             .calculation_file()
+            .filter(|_| output_data.response.calculations().is_some())
             .map(|calculation_file| requested_file_url(filing, calculation_file));
         let new_input = StoreFilingDocumentsInput::new(
             output_data.response,
@@ -180,6 +183,9 @@ mod tests {
 
     const INSTANCE: &str = "alco-20260908_htm.xml";
     const LABEL_FILE: &str = "alco-20260908_lab.xml";
+    const CALCULATION_FILE: &str = "alco-20260908_cal.xml";
+    const CALCULATION_FILE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_cal.xml";
     const INSTANCE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_htm.xml";
     const LABEL_FILE_URL: &str =
@@ -214,6 +220,7 @@ mod tests {
         RoutingSecClient::new()
             .route(INSTANCE_URL, 200, "text/xml", b"<xbrl/>")
             .route(LABEL_FILE_URL, 200, "text/xml", b"<labels/>")
+            .route(CALCULATION_FILE_URL, 200, "text/xml", b"<sums/>")
     }
 
     fn execute_without_output(
@@ -300,16 +307,29 @@ mod tests {
     #[tokio::test]
     async fn should_build_the_calculations_url_from_the_file_name_when_the_filing_has_one() {
         let documents = FilingDocuments::new(INSTANCE, None)
-            .with_calculation_file(Some(LABEL_FILE.to_string()));
+            .with_calculation_file(Some(CALCULATION_FILE.to_string()));
         let state = store_documents(FilingDocumentSetRef::new(filing(), documents)).await;
 
-        let expected_result = Some(LABEL_FILE_URL);
+        let expected_result = Some(CALCULATION_FILE_URL);
 
         let result = state
             .input_data()
             .calculations_url
             .as_ref()
             .map(Url::as_str);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_set_no_calculations_url_when_the_calculation_file_is_not_found() {
+        let documents = FilingDocuments::new(INSTANCE, None)
+            .with_calculation_file(Some("missing_cal.xml".to_string()));
+        let state = store_documents(FilingDocumentSetRef::new(filing(), documents)).await;
+
+        let expected_result = None;
+
+        let result = state.input_data().calculations_url.clone();
 
         assert_eq!(result, expected_result);
     }

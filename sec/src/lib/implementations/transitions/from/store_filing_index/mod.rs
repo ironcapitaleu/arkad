@@ -6,7 +6,7 @@
 //!
 //! ## Modules
 //!
-//! - [`select_filing_documents`]: Transition into the state that picks the XBRL instance and the
-//!   label file from the stored folder index.
+//! - [`select_filing_documents`]: Transition into the state that picks the XBRL instance, the
+//!   label file, and the calculation file from the stored folder index.
 
 pub mod select_filing_documents;

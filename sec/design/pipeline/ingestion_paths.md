@@ -1194,7 +1194,7 @@ Decided in STA-372:
 
 ### Fetch of Each Filing
 
-One `ExtractFilingSuperState` runs per `FilingRef`. It sends three requests:
+One `ExtractFilingSuperState` runs per `FilingRef`. It sends up to four requests:
 
 1. The folder index `https://www.sec.gov/Archives/edgar/data/<cik>/<accession without dashes>/index.json`.
    This is JSON, so `ExecuteSecRequest` reads it unchanged. The kind `FilingIndex` has
@@ -1211,7 +1211,7 @@ One `ExtractFilingSuperState` runs per `FilingRef`. It sends three requests:
   that is not `FilingSummary.xml` and does not end in `_cal.xml`, `_def.xml`, `_lab.xml`, or
   `_pre.xml`.
 - The label file is the member that ends in `_lab.xml`. If a filing has none, the machine stores
-  the instance only, and `labels_key` is `None`.
+  no label file, and `labels_key` is `None`.
 - The calculation file is the one member that ends in `_cal.xml`. If none exists, it is the one
   `.xsd` member, because a filer can put its linkbases into its schema. If the folder has two such
   members, or none, the filing has no calculation file, and its other files stay stored. Measured on
@@ -1243,8 +1243,17 @@ same names. The fallback rule is measured on one filing without inline XBRL
 (`0000320193-17-000070`, a 10-K of 2017). Its folder holds `aapl-20170930.xml` and four
 linkbases, so the rule picks `aapl-20170930.xml`.
 
+The SEC also serves the `.xsd` of this folder as `text/xml`, measured on 2026-12-25. This `.xsd` holds no
+linkbase, so a stored calculation file can lack the sums.
+
 The machine fetches the instance, then the label file and the calculation file if they exist. The
-instance and the label file are small (2.8 KB and 22.8 KB for this filing), so the run caps filings by the rate limiter only.
+instance and the label file are small (2.8 KB and 22.8 KB for this filing). A `.xsd` with linkbases can have 4.2 MB.
+The machine holds the files of the filings in flight only, so the run still caps filings by the rate limiter only.
+
+A failed request for the instance or the label file fails the filing. A calculation file that fails for good, such as
+with a 404 or a content type other than XML, does not: the machine stores the other files. The next run over this date
+finds no calculation file and fetches the filing again. A transient failure, such as a 503, fails the filing after the
+retries, so that a rerun fetches the sums too.
 
 For a filing folder that does not exist, the SEC answers 404 or 503 to the request for its
 `index.json`. Measured on 2026-11-01 between 07:25 and 07:41 UTC for
@@ -1770,7 +1779,7 @@ its store states.
 The filing machine runs `ExecuteSecRequest<FilingIndex>` → `StoreFilingIndex` →
 `SelectFilingDocuments`. The transition into `StoreFilingIndex` checks that the request names
 the filing of the context, as every `StoreSecResponse` transition does. The super-state holds a
-third repository, set with `.filing_index_repository(…)`, and `DailyFilingsRepositories` gains
+repository for the folder index, set with `.filing_index_repository(…)`, and `DailyFilingsRepositories` gains
 the field `filing_index`.
 
 The run stores the folder `index.json` of every filing it fetches as the raw source

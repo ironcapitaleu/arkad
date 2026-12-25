@@ -25,11 +25,16 @@ impl<C> Executes<FilingDocumentSet> for C
 where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
 {
+    /// Requests the instance, then the label file and the calculation file if the request names them. A
+    /// permanent failure of the calculation file gives no response for it, because the other files are
+    /// complete without it.
+    ///
     /// # Errors
     ///
     /// Returns a [`FailedSecRequest`] with
     /// [`ErrorReason::FailedFilingDocument`](crate::shared::http_client::implementations::sec_client::error::ErrorReason::FailedFilingDocument)
-    /// that names the file whose request failed.
+    /// that names the file whose request failed. For the calculation file, only a transient failure is an
+    /// error, so that a later run can fetch the whole filing again.
     async fn execute(
         &self,
         request: SecRequest<FilingDocumentSet>,
@@ -42,7 +47,11 @@ where
             None => None,
         };
         let calculations = match documents.calculation_file() {
-            Some(calculation_file) => Some(fetch_document(self, filing, calculation_file).await?),
+            Some(calculation_file) => match fetch_document(self, filing, calculation_file).await {
+                Ok(response) => Some(response),
+                Err(error) if error.is_transient() => return Err(error),
+                Err(_) => None,
+            },
             None => None,
         };
         Ok(FilingDocumentResponses::new(instance, labels).with_calculations(calculations))
@@ -239,16 +248,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_name_the_calculation_file_in_the_error_when_it_is_not_found() {
+    async fn should_return_failed_filing_document_naming_the_calculation_file_when_the_sec_is_unavailable()
+     {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 503, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Some(
+            FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
+                status_code: StatusCode::ServiceUnavailable,
+            }))
+            .for_file(CALCULATION_FILE),
+        );
+
+        let result = client.execute(request).await.err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_calculation_response_when_the_calculation_file_is_not_found() {
         let client = client_with_both_files();
         let request = calculation_file_request();
 
-        let expected_result = true;
+        let expected_result = Ok(None);
 
-        let result = client
-            .execute(request)
-            .await
-            .is_err_and(|error| error.to_string().contains(CALCULATION_FILE));
+        let result = client.execute(request).await.map(|responses| {
+            responses
+                .calculations()
+                .map(|calculations| calculations.body().to_vec())
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_no_calculation_response_when_the_calculation_file_is_not_xml() {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 200, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Ok(None);
+
+        let result = client.execute(request).await.map(|responses| {
+            responses
+                .calculations()
+                .map(|calculations| calculations.body().to_vec())
+        });
 
         assert_eq!(result, expected_result);
     }
