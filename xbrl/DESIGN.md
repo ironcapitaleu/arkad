@@ -4057,6 +4057,8 @@ drops such a total from the candidates before `core/dedup/newest-filing@1`
 
 **Known limits.**
 
+- If a filing lacks the revenue or the pretax income, a restated value of a later filing can contradict its correct
+  total.
 - The rule does not test a derived fourth quarter. If the rule corrects a year and the nine months stay wrong, the
   fourth quarter is wrong too.
 - A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.

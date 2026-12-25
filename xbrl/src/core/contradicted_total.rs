@@ -310,6 +310,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::fact::Dimensions;
     use crate::core::filing::Filing;
     use crate::core::template::{Template, TemplateAssignment};
     use crate::tests::fixtures::sample_fact::{candidate, date, filing, source};
@@ -656,6 +657,61 @@ mod tests {
         let templates = PeriodTemplates::new(&filings, &assignments);
 
         let expected_result = vec![("4725".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    /// The first filing lacks the acquisition costs, and a conflict blocks them in the second one.
+    #[test]
+    fn should_keep_the_total_when_a_conflict_blocks_a_part_that_its_filing_lacks() {
+        let mut rows = STATE_AUTO;
+        rows[2] = (2, PolicyAcquisitionCostAmortization, None);
+        let candidates = candidates_of(&rows);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    /// A conflict blocks the acquisition costs of the first filing. The second one reports them.
+    #[test]
+    fn should_keep_the_total_when_another_filing_reports_the_blocked_part() {
+        let mut rows = with(STATE_AUTO, PolicyAcquisitionCostAmortization, None).to_vec();
+        rows.push((2, PolicyAcquisitionCostAmortization, Some("2218")));
+        let candidates = candidates_of(&rows);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![("73".to_owned(), "us-gaap/alias/revenue@1".to_owned())];
+
+        let result = without_contradicted_totals(&candidates, &templates);
+
+        assert_eq!(totals(&result, BenefitsLossesAndExpenses), expected_result);
+    }
+
+    /// The segment reports a revenue of 100, and the company reports 11,727.
+    #[test]
+    fn should_read_the_revenue_of_the_company_when_a_segment_also_reports_revenue() {
+        let segment = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let mut candidates = candidates_of(&STATE_AUTO);
+        let mut segment_revenue = candidates[0].clone();
+        segment_revenue.dimensions = segment;
+        segment_revenue.value = candidates_of(&[(1, Revenue, Some("100"))])[0].value.clone();
+        candidates.push(segment_revenue);
+        let (filings, assignments) = assigned(Template::Insurer);
+        let templates = PeriodTemplates::new(&filings, &assignments);
+
+        let expected_result = vec![(
+            "11459".to_owned(),
+            "core/contradicted-total/operating-expenses@1".to_owned(),
+        )];
 
         let result = without_contradicted_totals(&candidates, &templates);
 
