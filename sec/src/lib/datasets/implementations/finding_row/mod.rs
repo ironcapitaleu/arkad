@@ -83,6 +83,8 @@ pub enum FindingKind {
     UnmappedRow,
     /// A label file that is not UTF-8 or not XML.
     InvalidLabelFile,
+    /// A calculation file that is not UTF-8, is not XML, or breaks a rule.
+    InvalidCalculationFile,
     /// A filed value with more than 10 digits after the point, stored rounded.
     RoundedValue,
     /// Copies of one value key with different values.
@@ -117,10 +119,11 @@ pub enum FindingKind {
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
         Self::InvalidLabelFile,
+        Self::InvalidCalculationFile,
         Self::RoundedValue,
         Self::Conflict,
         Self::Gap,
@@ -145,6 +148,7 @@ impl FindingKind {
             Self::UndeclaredFamily => "UndeclaredFamily",
             Self::UnmappedRow => "UnmappedRow",
             Self::InvalidLabelFile => "InvalidLabelFile",
+            Self::InvalidCalculationFile => "InvalidCalculationFile",
             Self::RoundedValue => "RoundedValue",
             Self::Conflict => "Conflict",
             Self::Gap => "Gap",
@@ -177,6 +181,7 @@ impl FindingKind {
             Self::UndeclaredFamily
             | Self::UnmappedRow
             | Self::InvalidLabelFile
+            | Self::InvalidCalculationFile
             | Self::RoundedValue
             | Self::Conflict
             | Self::Gap

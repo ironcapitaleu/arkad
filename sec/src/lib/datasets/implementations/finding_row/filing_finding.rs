@@ -19,6 +19,8 @@ impl FindingRow {
     /// - `UnmappedRow`: `subject` holds the row as the parser prints it, and `reason` the name of
     ///   the rule the row breaks, for example `NotANumber`.
     /// - `InvalidLabelFile`: `reason` holds the error of the UTF-8 decoder or of the XML parser.
+    /// - `InvalidCalculationFile`: `reason` holds the error of the UTF-8 decoder or of the XML parser, or
+    ///   the rule that a link, a locator, or an arc breaks.
     /// - `Conflict`: `concepts` holds the as-is concept, then the standard concept if a plug-in
     ///   maps it. `periods` holds the period of the value key, with no `period_start`, because the
     ///   value key holds no start. `unit` and `dimensions` hold those of the value key.
@@ -67,6 +69,11 @@ impl FindingRow {
                 reason: Some(reason.clone()),
                 filing: Some(filing.clone()),
                 ..row(FindingKind::InvalidLabelFile, entity)
+            }),
+            Finding::InvalidCalculationFile { filing, reason } => Some(Self {
+                reason: Some(reason.clone()),
+                filing: Some(filing.clone()),
+                ..row(FindingKind::InvalidCalculationFile, entity)
             }),
             Finding::Conflict {
                 entity: conflict_entity,
@@ -237,6 +244,23 @@ mod tests {
         let expected_result = Some(FindingRow {
             reason: Some("the root node was opened but never closed".to_owned()),
             ..filing_row(FindingKind::InvalidLabelFile)
+        });
+
+        let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_error_as_reason_for_an_invalid_calculation_file() {
+        let finding = Finding::InvalidCalculationFile {
+            filing: filing("0000320193-26-000001"),
+            reason: "an arc has no weight".to_owned(),
+        };
+
+        let expected_result = Some(FindingRow {
+            reason: Some("an arc has no weight".to_owned()),
+            ..filing_row(FindingKind::InvalidCalculationFile)
         });
 
         let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());

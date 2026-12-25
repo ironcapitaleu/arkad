@@ -1,8 +1,8 @@
 -- Findings per kind, source, and year. The year is the year of the first period of the finding.
 -- It reads the series rows, and the filing rows of `UndeclaredFamily`, `UnmappedRow`,
--- `InvalidLabelFile`, and `RoundedValue`, which have no series row. The series step copies each `Conflict`, so the query skips its filing row.
+-- `InvalidLabelFile`, `InvalidCalculationFile`, and `RoundedValue`, which have no series row. The series step copies each `Conflict`, so the query skips its filing row.
 -- An entity without standardized facts gets no series run, so its `Conflict` rows do not count.
--- `source` is `notes` or `instance` for the four filing kinds, and `series` for the others. Of the
+-- `source` is `notes` or `instance` for the five filing kinds, and `series` for the others. Of the
 -- filing kinds, only `RoundedValue` has a period, so the year of the others is null. A series finding counts while it is open,
 -- as `silver_layer.md`, "`findings`", defines it: its latest row is not `resolved`.
 WITH
@@ -21,7 +21,7 @@ WITH
   open_findings AS (
     SELECT *
     FROM `silver.findings`
-    WHERE step = 'filing' AND kind IN ('UndeclaredFamily', 'UnmappedRow', 'InvalidLabelFile', 'RoundedValue')
+    WHERE step = 'filing' AND kind IN ('UndeclaredFamily', 'UnmappedRow', 'InvalidLabelFile', 'InvalidCalculationFile', 'RoundedValue')
     UNION ALL
     SELECT *
     FROM series_findings_now

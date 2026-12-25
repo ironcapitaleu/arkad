@@ -54,9 +54,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      under the line and under the part
    - If the parts total gives no value, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count, or gives 0 if the complete statement has none (`xbrl/DESIGN.md`,
-     "Filed sum of the capital expenditures"). Only a Notes filing gives these sums to the parser. Add an
-     element to a list if a daily filing, or a filing before `2013q3`, needs it. Do not add it if only Notes
-     filings with a filed sum need it
+     "Filed sum of the capital expenditures"). A Notes filing and a daily filing give
+     these sums to the parser. Add an element to a list if a filing before `2013q3`, or a filing without a
+     calculation file, needs it. Do not add it if only filings with a filed sum need it
 3. If no alias resolves, apply an identity the core knows: an accounting identity or a period identity,
    such as Q4 = FY − 9-month year to date (Tier 3: Derived)
 4. If still unresolved, sum the children of the concept along the calculation tree of a plug-in.

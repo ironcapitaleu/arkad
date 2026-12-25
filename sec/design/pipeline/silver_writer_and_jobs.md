@@ -806,8 +806,8 @@ units of `filings`, for the filings without a SIC in a `submissions` file
 reads the day twice ([ADR 0074](../../../docs/adr/0074-two-reads-of-a-filing-day.md)), and both reads
 take the same SICs:
 
-1. `read_filing_day_inputs` gives the inputs of the unit: each instance, label file, and
-   `submissions` file of the day. Each Notes file that gives a SIC is also an input. An input is a
+1. `read_filing_day_inputs` gives the inputs of the unit: each instance, label file, calculation
+   file, and `submissions` file of the day. Each Notes file that gives a SIC is also an input. An input is a
    key and a SHA-256.
    The writer starts with them. If the day skips by rule 2, the work ends without a parse.
 2. `write_filing_day` writes the six units. If its reader finds other inputs than the first read,
