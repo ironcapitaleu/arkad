@@ -385,39 +385,26 @@ fn read_footnote_link<'a>(link: Node<'a, '_>, footnotes: &mut HashMap<&'a str, V
 
 /// Returns the namespace that the schema file of the filing defines, as in `fdxf-20260930.xsd`.
 ///
-/// The first match counts:
-///
-/// 1. The namespace whose prefix names the file and whose URI ends with the date of the file.
-/// 2. The one namespace whose URI ends with that date. The filer can use another prefix, such as `FDXF` or
-///    `fil`. If two URIs end with the date, none counts.
-/// 3. The namespace whose prefix names the file.
+/// This is the one namespace whose URI ends with the date of the file, because the filer can use another
+/// prefix, such as `FDXF` or `fil`. If no URI or more than one ends with the date, it is the namespace whose
+/// prefix names the file.
 fn extension_namespace<'a>(root: Node<'a, '_>, schema_ref: Node<'a, '_>) -> Option<&'a str> {
     let href = schema_ref.attribute((XLINK_NAMESPACE, name::HREF))?;
     let file = href.rsplit(PATH_SEPARATOR).next()?;
     let (prefix, date) = file.rsplit_once(SCHEMA_NAME_SEPARATOR)?;
-    let by_prefix = root.lookup_namespace_uri(Some(prefix));
-    let Some(date) = date.strip_suffix(SCHEMA_FILE_SUFFIX) else {
-        return by_prefix;
-    };
-    by_prefix
-        .filter(|uri| ends_with_date(uri, date))
-        .or_else(|| only_namespace_of(root, date))
-        .or(by_prefix)
+    date.strip_suffix(SCHEMA_FILE_SUFFIX)
+        .and_then(|date| only_namespace_of(root, date))
+        .or_else(|| root.lookup_namespace_uri(Some(prefix)))
 }
 
-/// Returns the namespace whose URI ends with `date`, or `None` if there is none or more than one.
+/// Returns the namespace whose URI has `date` as the last part of its path, or `None` if there is none or more than one.
 fn only_namespace_of<'a>(root: Node<'a, '_>, date: &str) -> Option<&'a str> {
     let mut uris = root
         .namespaces()
         .map(Namespace::uri)
-        .filter(|uri| ends_with_date(uri, date));
+        .filter(|uri| uri.rsplit(PATH_SEPARATOR).next() == Some(date));
     let uri = uris.next()?;
     uris.all(|other| other == uri).then_some(uri)
-}
-
-/// Returns `true` if `date` is the last part of the path of `uri`.
-fn ends_with_date(uri: &str, date: &str) -> bool {
-    uri.rsplit(PATH_SEPARATOR).next() == Some(date)
 }
 
 fn child<'a, 'input>(node: Node<'a, 'input>, local_name: &str) -> Option<Node<'a, 'input>> {

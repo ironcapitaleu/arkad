@@ -461,9 +461,9 @@ pub struct FilingRows {
   there, until a full replay writes the unit again.
 - `ParseInstanceFiling` finds the namespace of the filer by the date of its schema file
   ([ADR 0178](../../../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). An instance unit of
-  `transform_version` 38 or later holds the filing ID as the family of these facts. In a unit of an older
-  version, they have an undeclared family if the prefix does not name the schema file, until a full replay writes the
-  unit again.
+  `transform_version` 38 or later holds the filing ID as the family of the facts in this namespace. In an older unit,
+  these facts have an undeclared family if their prefix does not name the schema file. A full replay writes the unit
+  again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
