@@ -15,7 +15,7 @@
 //! - [`notes`]: The rows of one filing of the Notes data set.
 //! - [`instance`]: One XBRL instance document.
 //! - [`labels`]: The member labels of the label file `lab.xml` of one filing.
-//! - `linkbase`: What the parsers of the label file and of the calculation file share.
+//! - `linkbase`: The `XLink` attributes of a linkbase, and the parts of a locator `href`.
 //! - [`frame`]: The `frame` field of a data point.
 //! - [`quarter`]: The calendar quarter of a frame.
 

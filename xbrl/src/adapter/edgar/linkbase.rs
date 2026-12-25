@@ -6,7 +6,7 @@ use roxmltree::Node;
 
 use crate::adapter::edgar::instance::XLINK_NAMESPACE;
 
-/// The element and attribute names of both files.
+/// The element and attribute names of a linkbase.
 pub mod name {
     pub const LOC: &str = "loc";
     pub const LABEL: &str = "label";
