@@ -116,7 +116,7 @@ SHA-256 against the metadata on each read.
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
    of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
-   group sums up the investing cash flow. `sec::shared::notes_reader` holds this step and
+   group sums up the investing cash flow, or has the operating cash flow as a line. `sec::shared::notes_reader` holds this step and
    steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
@@ -127,7 +127,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the investing sums. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the `cal` rows of the cash flow sums. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
@@ -145,8 +145,8 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 | `2024q1` | 5,762 | 5,605 |
 
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
-needs them. No rule reads the `cal` rows of a filing. `xbrl` takes its calculation tree from the taxonomy
-release. `pre.tsv` and `ren.tsv` stay unread.
+needs them. `StandardizeFiling` passes them to `add_filed_sums`, which finds the capital expenditures that no other
+rule gives. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 
@@ -158,9 +158,10 @@ bucket split as the fallback.
 | Stream | Always first, unless the current unit of the key has `split = buckets` | 463 MB, 45.6 s for the whole unit |
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
 
-Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 156,890
-`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables,
-and 1.8 s to their read of 4.7 s (measured on 2026-12-25).
+Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 165,316
+`cal` rows of 5,267 filings. After the read, the process holds 88 MB more than without these rows. The peak
+of the read stays the same, and the time grows from 4.3 s to 5.8 s (measured on 2026-12-25).
+The rows stay in memory for the whole unit, so they can add up to 88 MB to the peaks in the table.
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.
@@ -298,7 +299,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::line_sum::add_line_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -310,6 +311,7 @@ pub struct ParsedFiling {
     pub filing: Filing,
     pub findings: Vec<Finding>,         // UnmappedRow, UndeclaredFamily, InvalidLabelFile
     pub member_labels: Vec<MemberLabel>,
+    pub filed_sums: Vec<CalculationArc>, // empty for an instance filing
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -464,6 +466,11 @@ pub struct FilingRows {
   `transform_version` 38 or later holds the filing ID as the family of the facts and the members in this
   namespace. In an older unit, they have an undeclared family if their prefix does not name the schema file. A full
   replay writes the unit again.
+- If no other rule gives the capital expenditures, the filing gets the sum of the purchase lines of its own
+  calculation linkbase. If its complete statement has none, the value is 0
+  ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Only a Notes filing gives these
+  sums to the parser. A unit of `transform_version` 39 or later holds these values. A unit of an older version has no
+  value there, until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

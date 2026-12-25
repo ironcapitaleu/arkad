@@ -1,0 +1,114 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "Liabilities",
+    "value": 550,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/roll-up/liabilities-and-equity@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "LiabilitiesAndStockholdersEquity",
+            "period_end": "2026-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "RedeemableNoncontrollingInterestEquityCarryingAmount",
+            "period_end": "2026-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "StockholdersEquity",
+            "period_end": "2026-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Liabilities",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2025-01-31",
+    "concept": "Equity",
+    "value": 300,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/roll-up/liabilities-and-equity@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "LiabilitiesAndStockholdersEquity",
+            "period_end": "2025-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "Liabilities",
+            "period_end": "2025-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Equity",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "CashAndEquivalents",
+    "value": 70,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/total/cash-and-equivalents@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "CashAndDueFromBanks",
+            "period_end": "2026-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "InterestBearingDepositsInBanks",
+            "period_end": "2026-01-31",
+            "quarters": 0,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CashAndEquivalents",
+        "year_to_date_difference": false
+      }
+    ]
+  }
+]

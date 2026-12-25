@@ -1,0 +1,6 @@
+{
+  "description": "The nine months report no capital expenditures, so silver gives 0. The year is a filed sum of 167. Gold derives the fourth quarter of 167.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

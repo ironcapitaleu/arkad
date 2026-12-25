@@ -1,0 +1,6 @@
+{
+  "description": "The liabilities, or the equity, from a roll-up are the total less the other lines. The cash of a bank adds two lines and leaves out a third one. A balance has no first day.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

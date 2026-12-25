@@ -11,6 +11,13 @@
     "restated": false,
     "filing_id": "sec:0000320193-26-000001",
     "computed_at": "2026-12-04T10:00:00Z",
-    "inputs": []
+    "inputs": [
+      {
+        "filing_id": "sec:0000320193-26-000001"
+      },
+      {
+        "filing_id": "sec:0000320193-25-000009"
+      }
+    ]
   }
 ]

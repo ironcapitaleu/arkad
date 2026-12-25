@@ -83,6 +83,7 @@ impl State for ParseNotesFiling {
             filing: parsed.filing,
             findings: parsed.findings,
             member_labels: parsed.member_labels,
+            filed_sums: parsed.filed_sums,
             source: self.input.source.clone(),
             industry_source: None,
             counts,
@@ -175,6 +176,7 @@ mod tests {
 
     use pretty_assertions::assert_eq;
     use xbrl::adapter::edgar::notes::NotesFiling;
+    use xbrl::adapter::edgar::notes::row::CalRow;
     use xbrl::core::invalid_value::{InvalidValue, InvalidValueReason};
     use xbrl::error::parsing::ParseErrorKind;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
@@ -234,6 +236,26 @@ mod tests {
         let expected_result = 613;
 
         let result = output_of(rows).await.facts.len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_filed_sums_of_the_parser_when_the_filing_has_a_cal_row() {
+        let mut rows = notes_fixture_rows();
+        rows.cal = vec![CalRow {
+            grp: "4".to_owned(),
+            arc: "1".to_owned(),
+            negative: "-1".to_owned(),
+            ptag: "NetCashProvidedByUsedInInvestingActivities".to_owned(),
+            pversion: "us-gaap/2026".to_owned(),
+            ctag: "PaymentsToAcquireRealEstate".to_owned(),
+            cversion: "us-gaap/2026".to_owned(),
+        }];
+
+        let expected_result = 1;
+
+        let result = output_of(rows).await.filed_sums.len();
 
         assert_eq!(result, expected_result);
     }
