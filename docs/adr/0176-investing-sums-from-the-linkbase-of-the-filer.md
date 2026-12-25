@@ -57,12 +57,13 @@ can lack it.
 
 1. The run stores the one `_cal.xml` of the folder, or the one `.xsd` if there is no `_cal.xml`. Both get the key
    `cal.xml` and the type `raw_xbrl_calculations`, so a reader must expect both, and a `.xsd` without sums.
-2. If the SEC answers 404, or a content type other than XML, the run keeps the filing without the file. Every other
-   failure, such as a 403 or a 503, fails the filing. A filing kept without its sums gives no error, so
-   nothing would show the gap.
+2. If the SEC answers 404, or a content type other than XML, the run keeps the filing without the file, because the
+   instance is complete without it. A folder without exactly one candidate also gives no file and no error.
+3. Every other failure, such as a 403 or a 503, fails the filing. The SEC can still serve the file later, and a filing
+   kept without it gives no error that starts a rerun.
 
-The run then fails while one calculation file keeps failing and its date is in the window of the run. The label file
-has the same effect.
+While one calculation file keeps failing and its date is in the window of the run, the run exits with code 1, and
+silver does not start. The label file has the same effect.
 
 ## Options Considered
 

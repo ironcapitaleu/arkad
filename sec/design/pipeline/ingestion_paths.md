@@ -1714,7 +1714,7 @@ Each machine ends in one of four outcomes:
 | Outcome | When | Log | Exit code |
 | ------- | ---- | --- | --------- |
 | stored | the machine stored its documents | `info` | no effect |
-| already stored | the store held an intact copy of every file that the selection picks before the run, so no machine ran | none | no effect |
+| already stored | before the run, the store held an intact copy of every file that the selection picks, so no machine ran | none | no effect |
 | skipped unextractable | the store held a folder index without an XBRL instance, so no machine ran | none | no effect |
 | pending | detection fails with `MissingDailyIndex` on a date from `yesterday-2` through yesterday that is not the first date of the run | `warn` | no effect |
 | unextractable | `SelectFilingDocuments` fails with `MissingXbrlInstance`: the folder has no XBRL instance | `warn` | no effect |
