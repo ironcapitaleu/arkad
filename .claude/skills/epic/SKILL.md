@@ -7,7 +7,7 @@ description: >
   Project. This skill works at the project level (the `linear` skill works at the ticket level).
   It defines and refines the project — destination, milestones, a living fog log, and a decisions
   ledger that links to in-repo artifacts.
-version: 0.1.0
+version: 0.1.1
 argument-hint: "[project name] [define|refine]"
 allowed-tools: [Read, Write, Bash, AskUserQuestion, mcp__Linear__get_project, mcp__Linear__save_project, mcp__Linear__list_milestones, mcp__Linear__save_milestone, mcp__Linear__list_issues, mcp__Linear__save_issue, mcp__Linear__list_documents, mcp__Linear__save_document]
 ---
@@ -24,6 +24,9 @@ keeps the planning state in Linear and the deliverable artifacts in the reposito
 
 Every project description, ticket, ledger entry, and design doc this skill writes is English text.
 The `plain-english` skill applies to all of this text.
+
+If a session has no Linear tool with a name from this skill, read "Tool Names" in the `linear` skill.
+It maps each name to the name in the claude.ai Linear connector.
 
 ## The Split: Linear Plans, the Repo Holds Artifacts
 
