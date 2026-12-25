@@ -604,26 +604,51 @@ line_rules AS (
       WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic' THEN 'us-gaap/part/pretax-income@2'
       WHEN 'ProfitLoss' THEN 'us-gaap/alias/net-income@1'
       WHEN 'NetIncomeLoss' THEN 'us-gaap/part/net-income@1'
-      -- For every line but the capital expenditures, an unlisted element gives no rule. The value then has no
-      -- provenance.
-      -- Only the parts total counts one of the listed elements.
-      ELSE IF(
-        concept = 'CapitalExpenditures',
-        IF(COUNTIF(element IN UNNEST([
+      -- An element without a rule leaves its value without provenance. The line total needs property and
+      -- equipment. The parts total needs one of its parts and never counts property and equipment. Any other
+      -- sum is a filed sum, which has no text. The first list has each line of the two totals. It guards
+      -- against a new element in the list of `refresh_mirror.sql`.
+      ELSE CASE
+        WHEN concept != 'CapitalExpenditures' OR element NOT IN UNNEST([
+          'PaymentsForCapitalImprovements',
+          'PaymentsForConstructionInProcess',
+          'PaymentsForSoftware',
+          'PaymentsToAcquireEquipmentOnLease',
+          'PaymentsToAcquireFurnitureAndFixtures',
+          'PaymentsToAcquireMachineryAndEquipment',
+          'PaymentsToAcquireMineralRights',
+          'PaymentsToAcquireOtherProductiveAssets',
+          'PaymentsToAcquireOtherPropertyPlantAndEquipment',
+          'PaymentsToAcquirePropertyPlantAndEquipment',
+          'PaymentsToAcquireSoftware',
+          'PaymentsToDevelopSoftware'
+        ]) THEN NULL
+        WHEN COUNTIF(element IN UNNEST([
           'PaymentsToAcquireOtherPropertyPlantAndEquipment',
           'PaymentsToAcquireMachineryAndEquipment',
           'PaymentsForCapitalImprovements',
           'PaymentsToAcquireFurnitureAndFixtures',
           'PaymentsForConstructionInProcess'
-        ])) OVER (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end) > 0,
-          'us-gaap/parts-total/capital-expenditures@1',
-          'us-gaap/total/capital-expenditures@1'
-        ),
-        NULL
-      )
+        ])) OVER filed_period > 0 THEN IF(
+          COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0,
+          NULL,
+          'us-gaap/parts-total/capital-expenditures@1'
+        )
+        WHEN COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0
+          THEN 'us-gaap/total/capital-expenditures@1'
+      END
     END AS rule
   FROM `${gold}.line_facts`
   WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
+  WINDOW filed_period AS (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end)
+  UNION DISTINCT
+  -- An exchange stops the line total and the parts total, so a fourth quarter next to one is a filed sum.
+  SELECT cik, block, period_end, concept, CAST(NULL AS STRING) AS rule
+  FROM `${gold}.line_facts`
+  WHERE concept = 'CapitalExpenditures' AND rule = 'core/period/q4-from-fy@2'
+  GROUP BY cik, block, period_end, concept
+  HAVING COUNTIF(reason = 'part_of_counted_fact' AND element = 'PaymentsForDelayedTaxExemptExchange') > 0
+    AND COUNTIF(reason IS NULL AND element = 'PaymentsToAcquireProductiveAssets') = 0
   UNION DISTINCT
   -- A roll-up of fourth quarters names only the roll-up. Its facts end at the year and at the nine months.
   SELECT cik, block, period_end, concept, 'core/period/q4-from-fy@2' AS rule

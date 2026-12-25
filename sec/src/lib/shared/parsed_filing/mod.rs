@@ -11,6 +11,7 @@ use xbrl::core::fact::AsIsFact;
 use xbrl::core::filing::Filing;
 use xbrl::core::finding::Finding;
 use xbrl::core::member_label::MemberLabel;
+use xbrl::core::taxonomy::reference::CalculationArc;
 
 use crate::error::State as StateError;
 use crate::shared::filing_input::StoredIndustry;
@@ -29,6 +30,9 @@ pub struct ParsedFiling {
     pub findings: Vec<Finding>,
     /// The labels of the members of the filing. Empty if the raw document holds none.
     pub member_labels: Vec<MemberLabel>,
+    /// The arcs of the calculation linkbase of the filer that sum up its cash flows. Empty if the
+    /// filing has none, if one of its `cal` rows breaks a rule, and for each instance filing.
+    pub filed_sums: Vec<CalculationArc>,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,
     /// The SIC of an instance filing and the stored document that gives it, or `None`.
@@ -125,6 +129,7 @@ mod tests {
             },
             findings,
             member_labels: Vec::new(),
+            filed_sums: Vec::new(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),
