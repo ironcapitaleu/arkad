@@ -71,8 +71,11 @@ const MAX_LINES: usize = 16;
 /// 2. For each of these members, exactly one set of two or more of its lines adds up to its revenue.
 ///
 /// A line that a member does not report is then zero for this member, so the sum over the other
-/// members is the value of the company. If a member reports the line outside its set, the line gets no
-/// sum, unless the value is zero. The same holds if it reports another alias of the line.
+/// members is the value of the company. The line gets no sum if the set of a member lacks it, but the
+/// member reports one of these:
+///
+/// - The line itself or another alias of it, outside the set and with a value other than zero.
+/// - A line of its set above or below the line in the calculation tree, which can hold an amount of it.
 ///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
@@ -342,9 +345,8 @@ fn collect_sets<'a>(
     collect_sets(others, rest, chosen, sets);
 }
 
-/// Returns the facts of each concept in a set of `sets`, sorted by member. It leaves out a concept that
-/// a member reports outside its set, under any alias of one standard concept, with a conflict or a value
-/// other than zero.
+/// Returns the facts of each concept in a set of `sets`, sorted by member. If a member has no such line in
+/// its set, but [`reports_line`] or [`holds_relative`] finds one, it leaves out the concept.
 fn sums_of_sets<'a>(
     members: &BTreeMap<&str, Lines<'a>>,
     sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
@@ -359,13 +361,28 @@ fn sums_of_sets<'a>(
                 let lines = members.get(member)?;
                 if set.contains(concept) {
                     facts.push(lines.get(concept)?.fact);
-                } else if reports_line(lines, concept, plugin) {
+                } else if reports_line(lines, concept, plugin)
+                    || holds_relative(set, concept, plugin)
+                {
                     return None;
                 }
             }
             Some((concept, facts))
         })
         .collect()
+}
+
+/// Returns `true` if `set` holds a concept above or below `concept` in the calculation tree, such as a
+/// total that can hold an amount of `concept`.
+fn holds_relative(
+    set: &BTreeSet<&ConceptName>,
+    concept: &ConceptName,
+    plugin: &dyn Taxonomy,
+) -> bool {
+    let tree = plugin.calculation_tree();
+    let below = tree.below(concept);
+    set.iter()
+        .any(|line| below.contains(*line) || tree.below(line).contains(concept))
 }
 
 /// Returns `true` if `lines` holds a conflict or a value other than zero for `concept`, or for another
@@ -1057,6 +1074,64 @@ mod tests {
             (RAILROAD, "Revenues", 50),
             (RAILROAD, "RevenuesNetOfInterestExpense", 40),
             (RAILROAD, "brka:InterestOnDebt", 10),
+        ];
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_investment_income_when_both_members_report_it() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "NetInvestmentIncome", 90),
+            (INSURANCE, "brka:OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "NetInvestmentIncome", 20),
+            (RAILROAD, "brka:Freight", 30),
+        ];
+
+        let expected_result =
+            vec!["NetInvestmentIncome core/line-sum/product@1 110000000".to_owned()];
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_investment_income_when_a_member_reports_a_line_below_it() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 70),
+            (INSURANCE, "NetInvestmentIncome", 30),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "PremiumsEarnedNet", 30),
+            (RAILROAD, "InsuranceInvestmentIncome", 20),
+        ];
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 100000000".to_owned()];
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_premiums_when_a_member_reports_a_total_above_them() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 50),
+            (INSURANCE, "PremiumsEarnedNet", 30),
+            (INSURANCE, "brka:OtherFees", 20),
+            (RAILROAD, "Revenues", 100),
+            (RAILROAD, "InterestIncomeExpenseNet", 60),
+            (RAILROAD, "NoninterestIncome", 40),
         ];
 
         let expected_result: Vec<String> = Vec::new();

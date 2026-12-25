@@ -1977,15 +1977,19 @@ the sum over the other members is the value of the company. For Berkshire Hathaw
 second group are freight, energy, and service revenue, so its premiums are zero.
 
 - **A line** is a value of the member above zero and below its revenue. A cost and a profit also add up to the
-  revenue, so three kinds of concept are no line: a concept with a debit balance, a concept that the release in
-  use does not hold, and an alias or a part of a standard concept outside the lines of revenue, such as the net income.
+  revenue, so these concepts are no line:
+  - a concept with a debit balance
+  - a concept that the release in use does not hold
+  - an alias or a part of a standard concept outside the lines of revenue, such as the net income
+
   An alias of a line of revenue and a part of `Revenue` always count. So does an extension concept, although its
   balance is unknown.
 - **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
   group, such as `bank-revenue`, derives its one missing line instead. If the
   concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
-- **A line outside the set** stops the sum of its concept, unless the value is zero. A value under another alias
-  of the same standard concept also stops it. If a conflict blocks a line, the member has no set.
+- **A member whose set lacks the line** stops the sum in two cases. It reports the line or another alias of it
+  outside the set, with a value other than zero. Or its set holds a concept above or below the line in the calculation
+  tree, as `NoninterestIncome` is above `PremiumsEarnedNet`. If a conflict blocks a line, the member has no set.
 - **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
   `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
 - The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
@@ -1995,8 +1999,8 @@ second group are freight, energy, and service revenue, so its premiums are zero.
 
 - A member with more than 16 lines gives no set.
 - The rule gives no cost, because the costs of a group hold subtotals.
-- A line can hold an amount of another line under a wider or narrower concept, such as direct premiums next to
-  net premiums. The rule does not see this, and the sum is then too low.
+- A line can hold an amount of another line. The rule sees this only through the calculation tree. If an extension
+  concept or a concept without an arc holds the amount, the sum is too low.
 - The balance of an extension concept is unknown. If a company uses extension concepts for a cost and a
   profit, the two can add up to the revenue, and the sum is then wrong.
 - A real line of revenue can have a mapping to another standard concept, as `InterestAndDividendIncomeOperating`

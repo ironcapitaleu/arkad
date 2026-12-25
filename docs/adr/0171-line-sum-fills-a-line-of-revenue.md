@@ -20,8 +20,8 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 
 - A member that lists every line of its revenue leaves out no line. The rule accepts the list only if the
   lines add up exactly to the revenue of the member.
-- No listed line holds an amount of another line under a wider or narrower concept, such as direct premiums next to net
-  premiums. The rule does not see this, and the sum is then too low.
+- No listed line holds an amount of another line, unless the calculation tree shows it. The rule reads the tree and
+  then gives no sum. If an extension concept or a concept without an arc holds the amount, the sum is too low.
 - A filing reports few lines per member. The rule reads up to 16.
 
 ## Decision

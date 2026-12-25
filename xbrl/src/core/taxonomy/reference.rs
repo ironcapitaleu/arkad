@@ -6,6 +6,7 @@
 //! The types are records. A plug-in fills them from static data compiled into the binary, so every
 //! field is public.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use bigdecimal::BigDecimal;
@@ -206,6 +207,23 @@ pub struct CalculationArc {
 pub struct CalculationTree {
     /// Every arc of the tree.
     pub arcs: Vec<CalculationArc>,
+}
+
+impl CalculationTree {
+    /// Returns each concept below `root`, in every role, in name order.
+    #[must_use]
+    pub fn below(&self, root: &ConceptName) -> BTreeSet<ConceptName> {
+        let mut found = BTreeSet::new();
+        let mut open = vec![root];
+        while let Some(parent) = open.pop() {
+            for arc in self.arcs.iter().filter(|arc| &arc.parent == parent) {
+                if arc.child != *root && found.insert(arc.child.clone()) {
+                    open.push(&arc.child);
+                }
+            }
+        }
+        found
+    }
 }
 
 /// The balance type of a monetary element.
