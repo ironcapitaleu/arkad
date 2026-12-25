@@ -101,6 +101,8 @@ pub struct InstanceFilingInput {
     pub source: SourceDocument,
     /// The bytes of the stored label file `lab.xml`, or `None` if the store holds none.
     pub labels: Option<Vec<u8>>,
+    /// The bytes of the stored calculation file `cal.xml`, or `None` if the store holds none.
+    pub calculations: Option<Vec<u8>>,
     /// The SIC of the company, or `None` if no stored document gives one.
     pub industry: Option<StoredIndustry>,
 }

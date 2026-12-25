@@ -8,7 +8,10 @@
 //! input, since the instance has no industry code. It reads the member labels of the
 //! stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
 //! no label. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
-//! and gets a [`Finding::InvalidLabelFile`]. The state fails if the bytes of the instance are not
+//! and gets a [`Finding::InvalidLabelFile`]. It reads the arcs of the stored calculation file
+//! `cal.xml` with the calculation parser of `xbrl`. A filing without a calculation file, or with a
+//! broken one, keeps its facts and gets no arc. A broken file gives a
+//! [`Finding::InvalidCalculationFile`]. The state fails if the bytes of the instance are not
 //! UTF-8, if the instance is not XML, or if a cover fact is missing or breaks a rule.
 //!
 //! ## Modules
@@ -27,12 +30,14 @@ use async_trait::async_trait;
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
+use xbrl::adapter::edgar::calculations;
 use xbrl::adapter::edgar::company_facts::SEC_FILING_SOURCE;
 use xbrl::adapter::edgar::instance::{self, InstanceFiling};
 use xbrl::adapter::edgar::labels;
 use xbrl::core::filing::FilingId;
 use xbrl::core::finding::Finding;
 use xbrl::core::member_label::MemberLabel;
+use xbrl::core::taxonomy::reference::CalculationArc;
 use xbrl::error::parsing::ParseErrorKind;
 
 use crate::error::State as StateError;
@@ -51,7 +56,7 @@ pub use constants::STATE_NAME;
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
 /// A successful output holds the facts, the filing, and the findings of the parser, the member
-/// labels of the label file, the industry of the input, and the fact elements
+/// labels of the label file, the arcs of the calculation file, the industry of the input, and the fact elements
 /// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
@@ -97,6 +102,7 @@ impl State for ParseInstanceFiling {
             "Given an accession number of digits and dashes, the creation of a filing ID should always succeed",
         );
         let labels = member_labels(self.input.labels.as_deref(), &id);
+        let sums = filed_sums(self.input.calculations.as_deref(), &id);
         let input = InstanceFiling {
             document,
             id,
@@ -113,6 +119,13 @@ impl State for ParseInstanceFiling {
             });
             Vec::new()
         });
+        let filed_sums = sums.unwrap_or_else(|reason| {
+            findings.push(Finding::InvalidCalculationFile {
+                filing: input.id.clone(),
+                reason,
+            });
+            Vec::new()
+        });
         let mut filing = parsed.filing;
         filing.company.industry = self
             .input
@@ -124,7 +137,7 @@ impl State for ParseInstanceFiling {
             filing,
             findings,
             member_labels,
-            filed_sums: Vec::new(),
+            filed_sums,
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
             counts,
@@ -146,6 +159,24 @@ fn member_labels(bytes: Option<&[u8]>, filing: &FilingId) -> Result<Vec<MemberLa
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     labels::parse(text, filing).map_err(|error| match error {
         ParseErrorKind::InvalidLabelXml { reason, .. } => reason,
+        other => other.to_string(),
+    })
+}
+
+/// Returns the arcs of the calculation file `bytes` of the filing `filing`, or none if the filing has
+/// no calculation file.
+///
+/// # Errors
+///
+/// Returns the error of the UTF-8 decoder or of the XML parser if `bytes` are not UTF-8 or not XML,
+/// or the rule that a link, a locator, or an arc breaks.
+fn filed_sums(bytes: Option<&[u8]>, filing: &FilingId) -> Result<Vec<CalculationArc>, String> {
+    let Some(bytes) = bytes else {
+        return Ok(Vec::new());
+    };
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    calculations::parse(text, filing).map_err(|error| match error {
+        ParseErrorKind::InvalidCalculationFile { reason, .. } => reason,
         other => other.to_string(),
     })
 }
@@ -235,9 +266,11 @@ impl Serialize for ParseInstanceFiling {
 mod tests {
     use std::collections::BTreeMap;
 
+    use bigdecimal::BigDecimal;
     use jiff::Timestamp;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::member_label::LabelRole;
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
@@ -275,6 +308,7 @@ mod tests {
             document: document.to_vec(),
             source: instance_source(),
             labels: None,
+            calculations: None,
             industry: Some(stored_industry()),
         };
         ParseInstanceFiling::new(input, fixture_context())
@@ -491,6 +525,96 @@ mod tests {
         );
 
         let result = label_outcome_of(labels).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the facts count, the arcs, and the calculation file findings of the output of the
+    /// fixture instance with the calculation file `calculations`.
+    async fn calculation_outcome_of(
+        calculations: &[u8],
+    ) -> (usize, Vec<CalculationArc>, Vec<Finding>) {
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(calculations.to_vec());
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, a bad calculation file should never fail the parse");
+        let output = state
+            .into_parts()
+            .1
+            .expect("Given a computed state, the output should always be present");
+        let findings = output
+            .findings
+            .into_iter()
+            .filter(|finding| matches!(finding, Finding::InvalidCalculationFile { .. }))
+            .collect();
+        (output.facts.len(), output.filed_sums, findings)
+    }
+
+    #[tokio::test]
+    async fn should_give_the_arcs_when_the_store_holds_the_calculation_file() {
+        let calculations = br##"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:calculationLink xlink:type="extended" xlink:role="http://www.fedex.com/role/CashFlows">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquirePropertyPlantAndEquipment" xlink:label="line"/>
+<link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
+</link:calculationLink>
+</link:linkbase>"##;
+        let us_gaap = |name| {
+            NamespaceFamily::new("us-gaap")
+                .and_then(|family| ConceptName::new(family, name))
+                .expect("Given a hardcoded family and name, the creation should always succeed")
+        };
+
+        let expected_result = (
+            613,
+            vec![CalculationArc {
+                role: "http://www.fedex.com/role/CashFlows".to_owned(),
+                parent: us_gaap("NetCashProvidedByUsedInInvestingActivities"),
+                child: us_gaap("PaymentsToAcquirePropertyPlantAndEquipment"),
+                weight: BigDecimal::from(-1),
+            }],
+            Vec::new(),
+        );
+
+        let result = calculation_outcome_of(calculations).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_facts_and_give_a_finding_when_the_calculation_file_is_not_utf_8() {
+        let calculations = b"<link\xff>";
+
+        let expected_result = (
+            613,
+            Vec::new(),
+            vec![Finding::InvalidCalculationFile {
+                filing: fixture_filing_id(),
+                reason: "invalid utf-8 sequence of 1 bytes from index 5".to_owned(),
+            }],
+        );
+
+        let result = calculation_outcome_of(calculations).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_facts_and_give_a_finding_when_the_calculation_file_is_not_xml() {
+        let calculations = b"<link:linkbase>";
+
+        let expected_result = (
+            613,
+            Vec::new(),
+            vec![Finding::InvalidCalculationFile {
+                filing: fixture_filing_id(),
+                reason: "an unknown namespace prefix 'link' at 1:2".to_owned(),
+            }],
+        );
+
+        let result = calculation_outcome_of(calculations).await;
 
         assert_eq!(result, expected_result);
     }

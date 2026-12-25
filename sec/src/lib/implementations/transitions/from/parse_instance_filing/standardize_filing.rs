@@ -63,6 +63,7 @@ mod tests {
             document: INSTANCE_DOCUMENT.as_bytes().to_vec(),
             source: instance_source(),
             labels: None,
+            calculations: None,
             industry: None,
         };
         ParseInstanceFiling::new(input, us_gaap_context())

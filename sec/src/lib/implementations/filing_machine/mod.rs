@@ -158,6 +158,7 @@ mod tests {
             document: document.to_vec(),
             source: instance_source(),
             labels: None,
+            calculations: None,
             industry: None,
         })
     }

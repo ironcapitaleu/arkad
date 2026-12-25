@@ -34,10 +34,13 @@ use crate::shared::filing_day_reader::{FilingDayEnd, FilingDayReaderError, read_
 use crate::shared::filing_input::{FilingInput, InstanceFilingInput};
 use crate::shared::notes_industries::NotesIndustries;
 use crate::shared::raw_document::RawDocument;
-use crate::shared::raw_source::{RawDailyIndex, RawSubmissions, RawXbrlInstance, RawXbrlLabels};
+use crate::shared::raw_source::{
+    RawDailyIndex, RawSubmissions, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+};
 
 pub mod filing_day_pipeline_error;
 
+pub use crate::shared::filing_day_reader::FilingDayStores;
 pub use filing_day_pipeline_error::FilingDayPipelineError;
 
 /// The table of `source_rows` of `as_is_facts` for a filing day: the fact elements of the
@@ -46,20 +49,6 @@ const INSTANCE_FACTS_TABLE: &str = "instance_facts";
 
 /// The table of `source_rows` of `filings` for a filing day: one row per instance.
 const INSTANCES_TABLE: &str = "instances";
-
-/// The four raw stores that the filing day reader reads. The reader thread takes ownership of
-/// the stores, so clone them to run both passes.
-#[derive(Debug, Clone)]
-pub struct FilingDayStores<D, I, L, S> {
-    /// The store of the daily indexes.
-    pub daily_indexes: D,
-    /// The store of the main instances.
-    pub instances: I,
-    /// The store of the label files.
-    pub labels: L,
-    /// The store of the `submissions` files.
-    pub submissions: S,
-}
 
 /// Hands every filing of the daily index of `date` to `writer`, and returns the `source_rows` of the
 /// unit and the [`FilingDayEnd`] of the reader.
@@ -93,9 +82,9 @@ pub struct FilingDayStores<D, I, L, S> {
 ///
 /// Panics if the reader thread or a filing worker panics, or if a restart message reaches the
 /// writer. The filing day path has no sender of restart messages, so this does not occur.
-pub async fn write_filing_day<D, I, L, S, W>(
+pub async fn write_filing_day<D, I, L, K, S, W>(
     date: Date,
-    stores: FilingDayStores<D, I, L, S>,
+    stores: FilingDayStores<D, I, L, K, S>,
     notes_industries: Arc<NotesIndustries>,
     context: FilingContext,
     workers: NonZeroUsize,
@@ -106,6 +95,7 @@ where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
     L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
+    K: ReadRepository<Record = RawDocument<RawXbrlCalculations>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
     W: WriteRepository<Record = Blob>
         + ReadRepository<Key = DocumentKey, Record = Blob>
@@ -146,8 +136,8 @@ where
 /// Runs the filing day reader alone, drops every filing it sends, and returns the inputs of the
 /// unit.
 ///
-/// The inputs are the documents of the day: each instance, label file, and `submissions` file. Each
-/// Notes file that gives a SIC is also an input. An input is a key and a SHA-256.
+/// The inputs are the documents of the day: each instance, label file, calculation file, and
+/// `submissions` file. Each Notes file that gives a SIC is also an input. An input is a key and a SHA-256.
 ///
 /// # Errors
 ///
@@ -156,15 +146,16 @@ where
 /// # Panics
 ///
 /// Panics if the reader thread panics.
-pub async fn read_filing_day_inputs<D, I, L, S>(
+pub async fn read_filing_day_inputs<D, I, L, K, S>(
     date: Date,
-    stores: FilingDayStores<D, I, L, S>,
+    stores: FilingDayStores<D, I, L, K, S>,
     notes_industries: Arc<NotesIndustries>,
 ) -> Result<Vec<InputDocument>, FilingDayPipelineError>
 where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
     L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
+    K: ReadRepository<Record = RawDocument<RawXbrlCalculations>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
 {
     let (sender, receiver) = sync_channel(1);
@@ -181,9 +172,9 @@ where
 
 /// Starts the reader thread: a current-thread runtime that runs [`read_filing_day`] with
 /// `block_on`.
-fn spawn_reader<D, I, L, S>(
+fn spawn_reader<D, I, L, K, S>(
     date: Date,
-    stores: FilingDayStores<D, I, L, S>,
+    stores: FilingDayStores<D, I, L, K, S>,
     notes_industries: Arc<NotesIndustries>,
     sender: SyncSender<InstanceFilingInput>,
 ) -> JoinHandle<Result<FilingDayEnd, FilingDayReaderError>>
@@ -191,21 +182,14 @@ where
     D: ReadRepository<Record = RawDocument<RawDailyIndex>, Key = DocumentKey> + 'static,
     I: ReadRepository<Record = RawDocument<RawXbrlInstance>, Key = DocumentKey> + 'static,
     L: ReadRepository<Record = RawDocument<RawXbrlLabels>, Key = DocumentKey> + 'static,
+    K: ReadRepository<Record = RawDocument<RawXbrlCalculations>, Key = DocumentKey> + 'static,
     S: ReadRepository<Record = RawDocument<RawSubmissions>, Key = DocumentKey> + 'static,
 {
     thread::spawn(move || {
         let runtime = Builder::new_current_thread().enable_all().build().expect(
             "Given a thread without a runtime, building a current-thread runtime should succeed",
         );
-        runtime.block_on(read_filing_day(
-            date,
-            &stores.daily_indexes,
-            &stores.instances,
-            &stores.labels,
-            &stores.submissions,
-            &notes_industries,
-            &sender,
-        ))
+        runtime.block_on(read_filing_day(date, &stores, &notes_industries, &sender))
     })
 }
 
