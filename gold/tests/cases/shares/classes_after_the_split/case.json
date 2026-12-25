@@ -1,5 +1,5 @@
 {
-  "description": "The count of 2020-09-30 and its classes hold a split of 20 for 1 before the filing that shows the split. They get no factor. The count of 2020-06-30 and its classes get the factor 20. The third company repeats the count of 2020-03-31 from before a split of 2 for 1 in a filing after it, with its classes. The count and the classes get the factor 2.",
+  "description": "The count of 2020-09-30 and its classes hold a split of 20 for 1 before the filing that shows the split. They get no factor. The count of 2020-06-30 and its classes get the factor 20. CIK 0000000003 makes a split of 2 for 1. A filing after the split repeats the count of 2020-03-31 from before it, and adds its classes. The count and the classes get the factor 2.",
   "sql": "shares.sql",
   "mode": "select",
   "args": {}
