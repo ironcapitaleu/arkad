@@ -418,8 +418,8 @@ fn proven_on_axis(
 }
 
 /// Returns `true` if the filing reports `other` in any period, zero included. A detail does not count. A
-/// detail is a fact on one of `detail_axes`, with none of their `whole_members` on any axis, and with an
-/// amount that is not above the value of `part` in `period`.
+/// detail is a fact on one of `detail_axes`, with none of their `whole_members` on any axis. Its amount is
+/// not above the value of `part` in `period`.
 ///
 /// If `part` also has a fact on such an axis, there is no detail. The filer then splits the part along the
 /// axis, and the value of the part without dimensions can leave out a member.
