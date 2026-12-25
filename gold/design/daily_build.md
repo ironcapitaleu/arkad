@@ -662,7 +662,8 @@ service account `gold-export`.
 
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
-writes no value that it computes. Each row holds the path and the JSON text of one file. The job adds one file that
+changes no value of a file. It computes only fields of the manifest, such as `sha256` and
+`companies_with_segment_excess`. Each row holds the path and the JSON text of one file. The job adds one file that
 no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
@@ -702,8 +703,15 @@ development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so an
 | Path | Content |
 | ---- | ------- |
 | `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
-| `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, and its count of `files` |
+| `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, its count of `files`, and `companies_with_segment_excess` |
 | `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
+
+`companies_with_segment_excess` is a data-quality report. Per segment axis, it counts the companies whose
+segments add up to more than 105 % of their revenue. The latest fiscal year with a segment revenue on the
+axis decides. Segments that sell to each other also exceed the revenue, so a company in the count is not
+always an error. The count stops no release. If it rises from one release to the next, read
+`gold/DESIGN.md`, "`segments`", step 6.
+[ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
 
 The job writes `latest.json` last. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after

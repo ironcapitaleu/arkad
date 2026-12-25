@@ -78,6 +78,9 @@ async fn main() -> ExitCode {
                 archive = %manifest.archive,
                 as_of = %manifest.as_of,
                 files = manifest.files,
+                context = %serde_json::json!({
+                    "companies_with_segment_excess": manifest.companies_with_segment_excess,
+                }),
                 sha256 = %manifest.sha256,
             );
             ExitCode::SUCCESS
