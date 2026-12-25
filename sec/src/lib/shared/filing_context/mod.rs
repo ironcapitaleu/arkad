@@ -32,7 +32,7 @@ impl RegistryHandle {
     }
 
     /// Returns a handle on a registry that holds the `us-gaap` plug-in with its segment axes, its
-    /// share-class axes, and its template rules.
+    /// share-class axes, its filed sum rules, and its template rules.
     ///
     /// The alias rule gives a candidate for a fact with dimensions only if the registry names each
     /// of its axes as a segment axis. The product-total rule marks a value only if the registry

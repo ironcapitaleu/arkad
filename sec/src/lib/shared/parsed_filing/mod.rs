@@ -30,8 +30,8 @@ pub struct ParsedFiling {
     pub findings: Vec<Finding>,
     /// The labels of the members of the filing. Empty if the raw document holds none.
     pub member_labels: Vec<MemberLabel>,
-    /// The arcs of the calculation linkbase of the filer that sum up its cash flows. Empty if the raw
-    /// document holds none.
+    /// The arcs of the calculation linkbase of the filer that sum up its cash flows. Empty if the
+    /// filing has none, if one of its `cal` rows breaks a rule, and for each instance filing.
     pub filed_sums: Vec<CalculationArc>,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,
