@@ -1,5 +1,5 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_average_shares, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-970, STA-992.
--- One row per count of shares outstanding of a company: per CIK and period end.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_average_shares, gold.mirror_filings, gold.mirror_standardized_facts, gold.statement_periods, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-970, STA-972, STA-992.
+-- One row per count of shares outstanding of a company: per CIK and balance sheet date.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
 WITH
@@ -352,6 +352,34 @@ WITH
       JOIN dates USING (cik, period_end)
     )
   ),
+  -- The dates with a balance sheet, the ends of the statement periods, and the ends of the reports.
+  -- The same day of each earlier year counts too: a report can give the counts of older year ends
+  -- without their balance sheets. The last day of a month stays the last day. A period of report from a
+  -- Notes file is the nearest month end, so it can differ from the balance sheet date by a few days.
+  balance_sheet_dates AS (
+    SELECT DISTINCT
+      cik,
+      IF(
+        period_end = LAST_DAY(period_end),
+        LAST_DAY(DATE_SUB(period_end, INTERVAL years YEAR)),
+        DATE_SUB(period_end, INTERVAL years YEAR)
+      ) AS period_end
+    FROM (
+      SELECT cik, period_end
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept IN ('Assets', 'LiabilitiesAndEquity')
+      UNION DISTINCT
+      SELECT cik, period_end
+      FROM `${gold}.statement_periods`
+      UNION DISTINCT
+      SELECT cik, period_of_report
+      FROM `${gold}.mirror_filings`
+      WHERE period_of_report IS NOT NULL
+    )
+    CROSS JOIN UNNEST(GENERATE_ARRAY(0, EXTRACT(YEAR FROM period_end) - 2014)) AS years
+  ),
+  -- The counts on the basis of the latest split. A count from a note, such as the count on the day of a
+  -- split, has a date of its own. It helps to find the basis of the other counts, but it drops out here.
   adjusted AS (
     SELECT
       cik,
@@ -385,6 +413,7 @@ WITH
         ) AS class_factor
       FROM dates
       JOIN date_factors USING (cik, period_end)
+      JOIN balance_sheet_dates USING (cik, period_end)
     )
   ),
   neighbors AS (

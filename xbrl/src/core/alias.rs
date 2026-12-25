@@ -933,6 +933,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         }
     }
 
@@ -970,6 +971,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1017,6 +1019,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1061,6 +1064,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1099,6 +1103,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1151,6 +1156,7 @@ mod tests {
                 (narrow, Scope::ExcludesRestrictedCash),
                 (continuing, Scope::ExcludesRestrictedCash),
             ],
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1221,6 +1227,7 @@ mod tests {
             }),
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1268,6 +1275,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -1349,6 +1357,7 @@ mod tests {
             line_total: None,
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",
@@ -2697,6 +2706,7 @@ mod tests {
             line_total: Some(line_total),
             parts_total: None,
             scopes: Vec::new(),
+            extensions: Vec::new(),
         };
         plugin_with_aliases(
             "us-gaap/2026",

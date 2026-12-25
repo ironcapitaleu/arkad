@@ -107,6 +107,10 @@ gives a value, and only if the members of one axis cover the company (`xbrl/DESI
 The line sum, `core/line-sum/<kind>@1`, also gets `Computed`. It runs on one filing, after tiers 1 and 2. It
 fills a line of revenue that only members report (`xbrl/DESIGN.md`, "Line Sum").
 
+An approved extension concept of one company, `us-gaap/extension/<name>@1`, counts only in the line sum.
+Never add an entry to `EXTENSION_CONCEPTS` without the approval of the project owner. First look for a US GAAP
+concept or a general rule. If none exists, report the case to the owner (`docs/adr/0174-an-approved-extension-concept-of-one-company.md`).
+
 The sum along the tree is not built. It must fill only a concept that Tier 3 leaves without a value. For example, `core/roll-up/liabilities@1`
 derives `Liabilities` from `CurrentLiabilities` and `NonCurrentLiabilities`, so the sum
 along the tree must not compute it.

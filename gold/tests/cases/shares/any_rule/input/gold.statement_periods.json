@@ -1,0 +1,22 @@
+[
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2020-12-31"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2021-03-31"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2021-06-30"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2021-09-30"
+  }
+]

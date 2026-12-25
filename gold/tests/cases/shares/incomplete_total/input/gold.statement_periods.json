@@ -1,0 +1,42 @@
+[
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2019-12-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2020-03-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2020-06-30"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2020-09-30"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2020-12-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2021-03-31"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2021-06-30"
+  },
+  {
+    "cik": "0000000005",
+    "block": "quarterly",
+    "period_end": "2020-12-31"
+  }
+]

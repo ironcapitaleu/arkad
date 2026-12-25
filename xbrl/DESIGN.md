@@ -56,7 +56,7 @@ xbrl/
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
-        reference.rs       <- ConceptAliases, PartAliases, LineTotal, CalculationTree, ElementReference
+        reference.rs       <- ConceptAliases, ExtensionAlias, PartAliases, LineTotal, CalculationTree, ElementReference
         registry.rs        <- Registry, Plugin, RegistryError
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole
@@ -1992,8 +1992,16 @@ second group are freight, energy, and service revenue, so its premiums are zero.
   - It reports the line, another alias of it, or a concept below one of them in the calculation tree, with a value
     other than zero. For example, `DirectPremiumsEarned` is below `PremiumsEarnedNet`.
   - Its set holds a concept above one of them, as `NoninterestIncome` is above `PremiumsEarnedNet`.
+- **An approved extension concept** also stands for a standard concept, but only in the filings of one company.
+  `us_gaap::mappings::EXTENSION_CONCEPTS` holds one entry: `InvestmentIncomeInterestDividendAndOther` of Berkshire
+  Hathaway is `NetInvestmentIncome`. The entry counts as one more alias in the tests above. The candidate has the rule of the entry, `us-gaap/extension/net-investment-income@1`. Each
+  entry needs the approval of the project owner
+  ([ADR 0174](../docs/adr/0174-an-approved-extension-concept-of-one-company.md)).
+- **Another part in the set** stops the sum on this axis. A set can hold the line and a relative of it. A relative is
+  another alias, or a concept above or below an alias in the calculation tree. Each holds only a part of the amount.
 - **A conflict** on a line leaves the member without a set.
-- **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
+- **Two axes** with different sums give nothing, also if they use two aliases of one standard concept. If the sums
+  are equal, the first alias in the list decides. For one alias, the first kind names the rule:
   `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
 - The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
   any other candidate, so `core/period/q4-from-fy@2` can use it.
@@ -2007,6 +2015,10 @@ second group are freight, energy, and service revenue, so its premiums are zero.
   is `PremiumsEarnedNetPropertyAndCasualty`.
 - The balance of an extension concept is unknown. If a company uses extension concepts for a cost and a
   profit, the two can add up to the revenue, and the sum is then wrong.
+- If one axis gives no sum because a set holds another part of the line, a sum of another axis still counts. It is too
+  low if that axis reports only one part.
+- If a company keeps the name of an approved extension concept and changes what the line holds, the value is wrong,
+  and no check reports it. The exact sum proves that the lines fill the revenue, not what each line means.
 - A real line of revenue can have a mapping to another standard concept, as `InterestAndDividendIncomeOperating`
   has. It is no line, so the member gets no set.
 
@@ -2565,7 +2577,7 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `PremiumsEarned` | Premiums earned | `insurer-revenue` | +1 | flow | `PremiumsEarnedNet` |
-| `NetInvestmentIncome` | Net investment income | `insurer-revenue` | +1 | flow | `NetInvestmentIncome`, `InvestmentIncomeNet` |
+| `NetInvestmentIncome` | Net investment income | `insurer-revenue` | +1 | flow | `NetInvestmentIncome`, `InvestmentIncomeNet`. One approved extension concept (see "Line Sum") |
 | `CustomerRevenue` | Revenue from customers | `insurer-revenue` | +1 | flow | `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax` |
 | `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet`. Other parts: `DirectFinancingLeaseLeaseIncome`, `SalesTypeLeaseLeaseIncome` |
 | `BenefitsLossesAndExpenses` | Total benefits, losses, and expenses | `insurer-pretax-income` | −1 | flow | `BenefitsLossesAndExpenses`, `CostsAndExpenses` |
@@ -3631,6 +3643,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   of the axis (see "Segment Sum").
 - `core/line-sum/product@1`: the sum of a line of revenue over the members of one axis, by the kind of the axis
   (see "Line Sum").
+- `us-gaap/extension/net-investment-income@1`: a line sum of an approved extension concept of one company (see
+  "Line Sum").
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 

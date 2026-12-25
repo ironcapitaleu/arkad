@@ -1,7 +1,7 @@
 //! # Reference Data
 //!
 //! Provides the tables a plug-in hands to the core: [`ConceptAliases`], [`PartAliases`],
-//! [`LineTotal`], [`CalculationTree`], and [`ElementReference`].
+//! [`LineTotal`], [`ExtensionAlias`], [`CalculationTree`], and [`ElementReference`].
 //!
 //! The types are records. A plug-in fills them from static data compiled into the binary, so every
 //! field is public.
@@ -13,6 +13,7 @@ use bigdecimal::BigDecimal;
 
 use crate::core::concept::ConceptName;
 use crate::core::elements::CanonicalElementKind;
+use crate::core::filing::EntityId;
 use crate::core::release::TaxonomyReleaseId;
 use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
@@ -42,6 +43,22 @@ pub struct ConceptAliases {
     /// The scope of each concept of the list or of the parts that covers less or more than the
     /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
+    /// The extension concepts of single companies that stand for the standard concept.
+    pub extensions: Vec<ExtensionAlias>,
+}
+
+/// An extension concept of one company that stands for a standard concept.
+///
+/// A company defines an extension concept in its own filing, so the name has no meaning for another
+/// company. The entry counts only in the filings of `entity`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
+pub struct ExtensionAlias {
+    /// The company that defines the concept.
+    pub entity: EntityId,
+    /// The local name of the concept. Its family is the ID of the filing, so it differs per filing.
+    pub local_name: String,
+    /// The ID of the rule, for example `us-gaap/extension/net-investment-income@1`.
+    pub rule: RuleId,
 }
 
 impl ConceptAliases {
@@ -381,6 +398,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_line_total() {
         implements_auto_traits::<LineTotal>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_extension_alias() {
+        implements_auto_traits::<ExtensionAlias>();
     }
 
     #[test]
