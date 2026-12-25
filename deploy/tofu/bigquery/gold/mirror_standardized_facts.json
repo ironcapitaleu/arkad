@@ -103,7 +103,7 @@
       "name": "inputs",
       "type": "RECORD",
       "mode": "REPEATED",
-      "description": "The filed facts behind a value of the operating cash flow or of the capital expenditures. Empty for every other concept",
+      "description": "The filed facts behind a value of a line with facts, such as `Revenue`. Empty for every other concept and for a segment value",
       "fields": [
         {
           "name": "filing_id",

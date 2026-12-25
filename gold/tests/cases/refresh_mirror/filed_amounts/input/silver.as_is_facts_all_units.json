@@ -74,7 +74,7 @@
     "filing_id": "sec:0001640147-26-000040",
     "entity_id": "1640147",
     "concept_family": "us-gaap",
-    "concept_name": "Revenues",
+    "concept_name": "InterestExpense",
     "period_start": "2026-02-01",
     "period_end": "2026-10-31",
     "quarters": 3,

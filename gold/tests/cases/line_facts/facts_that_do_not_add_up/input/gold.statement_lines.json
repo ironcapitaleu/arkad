@@ -21,7 +21,9 @@
             "quarters": 4,
             "copy_rank": 0
           }
-        ]
+        ],
+        "concept": "OperatingCashFlow",
+        "year_to_date_difference": false
       }
     ]
   },
@@ -54,7 +56,9 @@
             "quarters": 4,
             "copy_rank": 0
           }
-        ]
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
       }
     ]
   }

@@ -21,7 +21,9 @@
             "quarters": 3,
             "copy_rank": 0
           }
-        ]
+        ],
+        "concept": "OperatingCashFlow",
+        "year_to_date_difference": true
       },
       {
         "sign": -1,
@@ -34,7 +36,9 @@
             "quarters": 2,
             "copy_rank": 0
           }
-        ]
+        ],
+        "concept": "OperatingCashFlow",
+        "year_to_date_difference": true
       }
     ]
   }

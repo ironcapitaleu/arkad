@@ -1,5 +1,5 @@
 {
-  "description": "The capital expenditures keep their inputs in the order of silver. The revenue has an empty list.",
+  "description": "The capital expenditures keep their inputs in the order of silver. The interest expense, a line without facts, has an empty list.",
   "sql": "mirror_standardized_facts.sql",
   "mode": "select",
   "args": {

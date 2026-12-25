@@ -41,7 +41,8 @@ DECLARE share_concepts ARRAY<STRUCT<concept STRING, kind STRING, measure STRING>
   ('SharesBoughtAndRetired', NULL, 'bought_and_retired')
 ];
 -- Each US GAAP element that can give, or stop, a value of the operating cash flow or of the capital
--- expenditures, and each child of the filed total of the capital expenditures. The test
+-- expenditures, each child of the filed total of the capital expenditures, and each element that can give
+-- a value of the seven income statement lines with facts. The test
 -- `filed_amount_list` of the crate `gold` compares the list with the crate `xbrl`.
 DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'CashAndCashEquivalentsPeriodIncreaseDecrease',
@@ -51,12 +52,20 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations',
   'CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations',
   'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations',
+  'CostOfGoodsAndServicesSold',
+  'CostOfRevenue',
   'EffectOfExchangeRateOnCashAndCashEquivalents',
   'EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations',
   'EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations',
   'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
   'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations',
   'EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations',
+  'ElectricUtilityRevenue',
+  'GrossProfit',
+  'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic',
+  'IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest',
+  'IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments',
+  'InterestIncomeExpenseNet',
   'NetCashProvidedByUsedInDiscontinuedOperations',
   'NetCashProvidedByUsedInFinancingActivities',
   'NetCashProvidedByUsedInFinancingActivitiesContinuingOperations',
@@ -64,6 +73,11 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'NetCashProvidedByUsedInInvestingActivitiesContinuingOperations',
   'NetCashProvidedByUsedInOperatingActivities',
   'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations',
+  'NetIncomeLoss',
+  'NetIncomeLossAttributableToNoncontrollingInterest',
+  'NoninterestIncome',
+  'OilAndGasRevenue',
+  'OperatingIncomeLoss',
   'PaymentForAcquisitionCryptoAsset',
   'PaymentsForCapitalImprovements',
   'PaymentsForConstructionInProcess',
@@ -79,7 +93,18 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'PaymentsToAcquireProductiveAssets',
   'PaymentsToAcquirePropertyPlantAndEquipment',
   'PaymentsToAcquireSoftware',
-  'PaymentsToDevelopSoftware'
+  'PaymentsToDevelopSoftware',
+  'ProfitLoss',
+  'ResearchAndDevelopmentExpense',
+  'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost',
+  'RevenueFromContractWithCustomerExcludingAssessedTax',
+  'RevenueFromContractWithCustomerIncludingAssessedTax',
+  'Revenues',
+  'RevenuesNetOfInterestExpense',
+  'SalesRevenueGoodsNet',
+  'SalesRevenueNet',
+  'SalesRevenueServicesNet',
+  'UtilityRevenue'
 ];
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
