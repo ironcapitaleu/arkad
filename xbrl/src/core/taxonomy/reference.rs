@@ -112,21 +112,34 @@ pub struct PartAliases {
     pub parts_proven_on_axis: Vec<(ConceptName, String)>,
     /// The parts that count only if the filing does not report some concepts at all. Each entry names
     /// the part and those concepts. A value of such a concept stops the part in every period of the
-    /// filing, with any length, dimensions, and value, zero included. For example, a 10-Q can report
+    /// filing, with any length and value, zero included. It also counts in any dimensions, except a
+    /// detail of [`PartAliases::detail_axes`]. For example, a 10-Q can report
     /// the cash paid for buybacks only for the year to date, and the cost of the shares also for the
     /// quarter. The cost of the quarter then replaces no missing cash value. A nil value does not count.
     pub parts_only_without: Vec<(ConceptName, Vec<ConceptName>)>,
-    /// The axes, as written in the dimensions of a fact, whose members hold only a detail of the company. A
-    /// value on such an axis stops no part of [`PartAliases::parts_only_without`], unless the part also has a
-    /// value on such an axis. For example, the shares that a company bought from one related party say
-    /// nothing about its other buybacks.
-    pub detail_axes: Vec<String>,
+    /// The axes whose members hold only a detail of the company. A fact on such an axis stops no part of
+    /// [`PartAliases::parts_only_without`]. For example, the shares that a company bought from one related
+    /// party say nothing about its other buybacks. The fact still stops the part if one of these holds:
+    ///
+    /// - Its member is one of [`DetailAxis::whole_members`].
+    /// - Its amount is above the value of the part.
+    /// - The part also has a fact on such an axis, so its value without dimensions can leave out a member.
+    pub detail_axes: Vec<DetailAxis>,
     /// The parts that do not replace a higher filed total of an older filing.
     /// [`newest_filing`](crate::core::dedup::newest_filing) gives the rule. Such a part is an
     /// element that filers also report next to the total, for example `InterestExpenseDebt`. A part
     /// that a filer uses as the new name of the total is not in the list, for example
     /// `InterestExpenseNonoperating`.
     pub narrow_parts: Vec<ConceptName>,
+}
+
+/// An axis whose members hold only a detail of the company, for [`PartAliases::detail_axes`].
+#[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize)]
+pub struct DetailAxis {
+    /// The axis, as written in the dimensions of a fact.
+    pub axis: String,
+    /// The members that are no detail. For example, `NonrelatedParty` holds the ordinary buybacks.
+    pub whole_members: Vec<String>,
 }
 
 impl PartAliases {

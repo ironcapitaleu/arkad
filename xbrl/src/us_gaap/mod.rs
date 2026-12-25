@@ -31,8 +31,8 @@ use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::reference::{
-    CalculationArc, CalculationTree, ConceptAliases, ElementReference, ExtensionAlias, LineTotal,
-    PartAliases,
+    CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
+    LineTotal, PartAliases,
 };
 use crate::core::taxonomy::removed::{RemovedElement, RemovedElements};
 use crate::core::taxonomy::segment::{
@@ -591,7 +591,13 @@ fn part_aliases(definition: &mappings::PartDefinition, tree: &CalculationTree) -
         detail_axes: definition
             .detail_axes()
             .iter()
-            .map(|axis| (*axis).to_string())
+            .map(|(axis, whole_members)| DetailAxis {
+                axis: (*axis).to_string(),
+                whole_members: whole_members
+                    .iter()
+                    .map(|member| (*member).to_string())
+                    .collect(),
+            })
             .collect(),
     }
 }
@@ -3431,8 +3437,14 @@ mod tests {
                         ],
                     )],
                     detail_axes: vec![
-                        "RelatedPartyTransaction".to_string(),
-                        "RelatedPartyTransactionsByRelatedParty".to_string(),
+                        DetailAxis {
+                            axis: "RelatedPartyTransaction".to_string(),
+                            whole_members: vec![],
+                        },
+                        DetailAxis {
+                            axis: "RelatedPartyTransactionsByRelatedParty".to_string(),
+                            whole_members: vec!["NonrelatedParty".to_string()],
+                        },
                     ],
                     other_parts: vec![
                         concept(
@@ -7878,12 +7890,22 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns `amounts` with one member of one axis.
+    fn on_member(axis_and_member: (&str, &str), amounts: &[(&str, &str)]) -> Vec<AsIsFact> {
+        let mut facts = facts_of(amounts);
+        for fact in &mut facts {
+            fact.context.dimensions = Dimensions::new([axis_and_member])
+                .expect("Given one hardcoded axis and member, the creation should always succeed");
+        }
+        facts
+    }
+
     /// Returns the shares that Fiserv bought from one shareholder on one day, on `axis`.
     fn related_party_purchase(axis: &str) -> Vec<AsIsFact> {
-        let mut purchase =
-            facts_of(&[("StockRepurchasedAndRetiredDuringPeriodValue", "588000000")]);
-        purchase[0].context.dimensions = Dimensions::new([(axis, "NewOmahaHoldings")])
-            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let purchase = on_member(
+            (axis, "NewOmahaHoldings"),
+            &[("StockRepurchasedAndRetiredDuringPeriodValue", "588000000")],
+        );
         over(date(2021, 5, 3), date(2021, 5, 3), purchase)
     }
 
@@ -7922,21 +7944,67 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// The values of Titan International for 2024, from the 10-K `0000899751-26-000007`. The cost without
+    #[test]
+    fn should_give_the_treasury_cost_when_the_cash_paid_has_only_a_related_party() {
+        let mut facts = treasury_cost("16382000", ("EquityComponents", "TreasuryStockCommon"));
+        facts.extend(on_member(
+            ("RelatedPartyTransactionsByRelatedParty", "RelatedParty"),
+            &[("PaymentsForRepurchaseOfCommonStock", "5000000")],
+        ));
+
+        let expected_result = vec![(
+            rule("us-gaap/narrow-part/share-repurchases@3"),
+            BigDecimal::from(16_382_000),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Titan International splits the cost this way in the 10-K `0000899751-26-000007`. The cost without
     /// dimensions leaves out the purchase from the related party.
     #[test]
     fn should_give_no_share_repurchases_when_the_treasury_cost_also_has_a_related_party() {
-        let axis = "RelatedPartyTransactionsByRelatedParty";
         let mut facts = treasury_cost("16382000", ("EquityComponents", "TreasuryStockCommon"));
-        let mut split = facts_of(&[
-            ("TreasuryStockValueAcquiredCostMethod", "57636000"),
-            ("PaymentsForRepurchaseOfCommonStock", "57636000"),
-        ]);
-        for fact in &mut split {
-            fact.context.dimensions = Dimensions::new([(axis, "RelatedParty")])
-                .expect("Given one hardcoded axis and member, the creation should always succeed");
-        }
-        facts.extend(split);
+        facts.extend(on_member(
+            ("RelatedPartyTransactionsByRelatedParty", "RelatedParty"),
+            &[
+                ("TreasuryStockValueAcquiredCostMethod", "5000000"),
+                ("PaymentsForRepurchaseOfCommonStock", "5000000"),
+            ],
+        ));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_a_related_party_purchase_is_above_the_treasury_cost() {
+        let mut facts = treasury_cost("3000000", ("EquityComponents", "TreasuryStockCommon"));
+        facts.extend(on_member(
+            ("RelatedPartyTransactionsByRelatedParty", "RelatedParty"),
+            &[("StockRepurchasedDuringPeriodValue", "38000000")],
+        ));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::ShareRepurchases.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_share_repurchases_when_another_element_has_a_nonrelated_party() {
+        let mut facts = treasury_cost("16382000", ("EquityComponents", "TreasuryStockCommon"));
+        facts.extend(on_member(
+            ("RelatedPartyTransactionsByRelatedParty", "NonrelatedParty"),
+            &[("PaymentsForRepurchaseOfCommonStock", "5000000")],
+        ));
 
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 

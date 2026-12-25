@@ -50,19 +50,22 @@ ways: the date of the payment, the excise tax, and the shares withheld for the t
 6. **The cost never replaces the cash of an older filing.**
    [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md) gives this rule for each value with a scope.
 
-## Amendment 1: A Purchase from a Related Party Stops Nothing
+## Amendment 1: A Detail of a Related Party Does Not Stop the Cost
 
 Date: 2026-12-25. Decided by the agent of
 [STA-1051](https://linear.app/state-machine/issue/STA-1051), accessed 2026-12-25. Reason: the 10-Ks of
 Fiserv for 2020 to 2022 report `StockRepurchasedAndRetiredDuringPeriodValue` only for single days and only
 for its shareholder New Omaha Holdings. Decision 4 then removed the cost of each year.
 
-1. **Decision 4 does not count a value on an axis of a related party.** The axes are
+1. **Decisions 1 and 4 do not count a value on an axis of a related party.** The axes are
    `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. Such a value is a detail of one
-   purchase and says nothing about the others.
-2. **It counts if the cost also has a value on such an axis.** The company then splits the cost, and the
-   cost without dimensions can leave out a purchase. Titan International, `0000899751-26-000007`, reports
-   16.4 million USD without dimensions for 2024, and 57.6 million USD more from a related party.
+   purchase and says nothing about the others. This holds for the cash and for the repurchased shares.
+2. **The value still stops the cost in three cases:**
+   - Its member is `NonrelatedParty`. That member holds the ordinary buybacks.
+   - It is above the cost, in any period. The cost then holds only a part of the buybacks.
+   - The cost also has a value on such an axis. The cost without dimensions can then leave out a purchase.
+     Titan International, `0000899751-26-000007`, reports 16.4 million USD without dimensions for 2024, and
+     57.6 million USD more from a related party.
 3. **A value on any other axis still stops the cost**, and so does a value without an axis. A class of
    stock can hold all buybacks of the company.
 
@@ -78,8 +81,11 @@ value, because the amendment only removes a condition:
 
 Consequences:
 
-- Fiserv gets 1,635 million USD for 2020 and 2,565 million USD for 2021.
-- Venu gets 1.5 million USD for 2024 and 6.4 million USD for 2025.
+- Fiserv gets 1,635 million USD for 2020 and 2,565 million USD for 2021. The 10-K for 2021 gives no value for
+  2019, because the purchase of 588 million USD in 2021 is above the cost of 393 million USD.
+- Venu gets 1.5 million USD for 2024, as its own element for the payment. It gets 6.4 million USD for 2025, but
+  its own element `AcquisitionOfTreasuryStockFromSaleOfPropertyRelatedParty` shows that it took these shares
+  for property and paid no cash. The cost cannot tell the two apart, also without this amendment.
 - The amendment helps few companies. The other causes of an empty value stay.
 
 ## Options Considered

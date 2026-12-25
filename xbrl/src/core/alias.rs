@@ -21,7 +21,7 @@ use super::rule::RuleId;
 use super::scope::Scope;
 use super::taxonomy::Taxonomy;
 use super::taxonomy::reference::{
-    ConceptAliases, LineTotal, LineTotalOrder, NeededLines, PartAliases,
+    ConceptAliases, DetailAxis, LineTotal, LineTotalOrder, NeededLines, PartAliases,
 };
 use super::taxonomy::registry::Registry;
 use super::unit::Unit;
@@ -79,8 +79,8 @@ pub struct FilingCandidates {
 /// A part of [`PartAliases::parts_proven_on_axis`] counts only if it is above zero and the filing
 /// reports the same value for one member of the named axis in the same span. It gives no segment
 /// value. A part of [`PartAliases::parts_only_without`] counts only if the filing reports none of the
-/// named concepts in any period. A value on an axis of [`PartAliases::detail_axes`] counts only if
-/// the part also has a value on such an axis.
+/// named concepts in any period. [`PartAliases::detail_axes`] names the facts of these
+/// concepts that do not count.
 ///
 /// The line total rule runs on [`ConceptAliases::line_total`]. With [`LineTotalOrder::AfterParts`],
 /// it runs if no concept of the list and no part resolves. With [`LineTotalOrder::BeforeAliases`], it
@@ -417,30 +417,51 @@ fn proven_on_axis(
         })
 }
 
-/// Returns `true` if the filing reports `other` in any period, with any value. A value on one of
-/// `detail_axes` counts only if `part` also has a value on such an axis. Then the filer splits the part
-/// along the axis, and the value of the part without dimensions can leave out a member.
+/// Returns `true` if the filing reports `other` in any period, zero included. A detail does not count. A
+/// detail is a fact on one of `detail_axes`, on a member that the axis does not name as a whole, with an
+/// amount that is not above the value of `part` in `period`.
+///
+/// If `part` also has a fact on such an axis, there is no detail. The filer then splits the part along the
+/// axis, and the value of the part without dimensions can leave out a member.
 fn reported_beside(
     reported: &ReportedPeriods<'_>,
     part: &ConceptName,
     other: &ConceptName,
-    detail_axes: &[String],
+    detail_axes: &[DetailAxis],
     period: &PeriodKey,
 ) -> bool {
-    let is_detail = |key: &PeriodKey| {
+    let facts_of = |concept: &ConceptName| {
+        reported
+            .get(concept)
+            .into_iter()
+            .flatten()
+            .filter(|(key, _)| key.entity == period.entity)
+    };
+    let is_on_axis = |key: &PeriodKey| {
         key.dimensions
             .iter()
-            .any(|(axis, _)| detail_axes.iter().any(|name| name == axis))
+            .any(|(axis, _)| detail_axes.iter().any(|detail| detail.axis == axis))
     };
-    let has_period = |concept: &ConceptName, accepts: &dyn Fn(&PeriodKey) -> bool| {
-        reported.get(concept).is_some_and(|periods| {
-            periods
-                .iter()
-                .any(|(key, _)| key.entity == period.entity && accepts(key))
+    let is_on_detail = |key: &PeriodKey| {
+        key.dimensions.iter().any(|(axis, member)| {
+            detail_axes.iter().any(|detail| {
+                detail.axis == axis && !detail.whole_members.iter().any(|whole| whole == member)
+            })
         })
     };
-    let splits_part = has_period(part, &is_detail);
-    has_period(other, &|key| splits_part || !is_detail(key))
+    let splits_part = facts_of(part).any(|(key, _)| is_on_axis(key));
+    let part_value = facts_of(part)
+        .find(|(key, _)| *key == period)
+        .and_then(|(_, value)| *value);
+    let is_detail = |key: &PeriodKey, value: Option<&BigDecimal>| {
+        !splits_part
+            && is_on_detail(key)
+            && key.unit == period.unit
+            && value
+                .zip(part_value)
+                .is_some_and(|(value, whole)| value.abs() <= whole.abs())
+    };
+    facts_of(other).any(|(key, value)| !is_detail(key, *value))
 }
 
 /// The other parts of a segment period that lie outside its dimensions.
@@ -529,7 +550,7 @@ struct PartBlockers<'a> {
     proven_on: &'a dyn Fn(&ConceptName, &str) -> bool,
     /// Accepts a part, the first argument, and a concept that the filing reports beside it in any period.
     /// See [`reported_beside`] for the axes.
-    reported_beside: &'a dyn Fn(&ConceptName, &ConceptName, &[String]) -> bool,
+    reported_beside: &'a dyn Fn(&ConceptName, &ConceptName, &[DetailAxis]) -> bool,
     /// Accepts a concept that the filing reports without dimensions in any period, with any value.
     reported_for_company: &'a dyn Fn(&ConceptName) -> bool,
     /// Returns `true` if the filing reports a purchase under an element of the filer that has one of the

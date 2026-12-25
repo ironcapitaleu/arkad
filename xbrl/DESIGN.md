@@ -3318,10 +3318,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
       `PaymentsForRepurchaseOfEquity`, and two concepts of repurchased shares:
       `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`.
       `PartAliases::parts_only_without` names them. A value on an axis of a related party does not
-      count, because it is a detail of one purchase. It counts if the cost also has a value on such an
-      axis, because the cost without dimensions can then leave out that purchase.
-      `PartAliases::detail_axes` names the two axes, `RelatedPartyTransaction` and
-      `RelatedPartyTransactionsByRelatedParty`. A 10-Q can report the cash only for the year to
+      count, because it is a detail of one purchase. `PartAliases::detail_axes` names the two axes,
+      `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. The value still counts if
+      its member is `NonrelatedParty`, if it is above the cost, or if the cost also has a value on such an
+      axis. In the last case, the cost without dimensions can leave out that purchase. A 10-Q can report the cash only for the year to
       date, and the cost also for each quarter. Next to repurchased shares under another element, the
       cost can hold only the shares withheld for the taxes of employees.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize

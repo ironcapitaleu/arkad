@@ -144,8 +144,8 @@ pub struct PartDefinition {
     parts_proven_on_axis: &'static [(&'static str, &'static str)],
     /// Each part that counts only if the filing does not report some concepts, with those concepts.
     parts_only_without: &'static [(&'static str, &'static [&'static str])],
-    /// The axes whose members hold only a detail of the company, as written in the dimensions of a fact.
-    detail_axes: &'static [&'static str],
+    /// The axes whose members hold only a detail of the company, each with the members that do not.
+    detail_axes: &'static [(&'static str, &'static [&'static str])],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -263,10 +263,13 @@ impl PartDefinition {
         }
     }
 
-    /// Returns the definition with `detail_axes`. A value on such an axis stops no part of
-    /// [`PartDefinition::parts_only_without`], unless the part also has a value on such an axis.
+    /// Returns the definition with `detail_axes`. Each entry names an axis, as written in the dimensions of a
+    /// fact, and the members that are no detail. A detail stops no part of `parts_only_without`.
     #[must_use]
-    pub const fn with_detail_axes(self, detail_axes: &'static [&'static str]) -> Self {
+    pub const fn with_detail_axes(
+        self,
+        detail_axes: &'static [(&'static str, &'static [&'static str])],
+    ) -> Self {
         Self {
             detail_axes,
             ..self
@@ -337,9 +340,9 @@ impl PartDefinition {
         self.parts_only_without
     }
 
-    /// Returns the axes whose members hold only a detail of the company.
+    /// Returns the axes whose members hold only a detail of the company, each with the members that do not.
     #[must_use]
-    pub const fn detail_axes(&self) -> &'static [&'static str] {
+    pub const fn detail_axes(&self) -> &'static [(&'static str, &'static [&'static str])] {
         self.detail_axes
     }
 
@@ -2288,11 +2291,14 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "StockRepurchasedDuringPeriodValue",
         ],
     )])
-    // Fiserv reports the shares that it bought from one shareholder on such an axis. Titan International
-    // also splits the cost along the axis, and its cost without dimensions leaves out the related party.
+    // Fiserv reports the shares that it bought from one shareholder on such an axis. The member
+    // `NonrelatedParty` holds the ordinary buybacks.
     .with_detail_axes(&[
-        "RelatedPartyTransaction",
-        "RelatedPartyTransactionsByRelatedParty",
+        ("RelatedPartyTransaction", &[]),
+        (
+            "RelatedPartyTransactionsByRelatedParty",
+            &["NonrelatedParty"],
+        ),
     ])
     // A note can hold the cost since the start of a program. A line of the statement of equity cannot.
     .with_parts_proven_on_axis(&[(
