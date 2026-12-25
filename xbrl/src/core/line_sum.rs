@@ -1,0 +1,787 @@
+//! # Line Sum
+//!
+//! Provides [`add_line_sums`], the rules `core/line-sum/<axis kind>@1`: if the members of one axis
+//! add up to the revenue of the company, and the lines of each member add up to its revenue, the
+//! members give a line of revenue that the company reports only per member.
+//!
+//! The axis kinds come from [`SegmentAxes`](super::taxonomy::segment::SegmentAxes) and the concepts
+//! from the alias lists of the plug-in that resolves the revenue, so this module names no axis and no
+//! concept of a taxonomy.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::str::FromStr;
+
+use bigdecimal::{BigDecimal, Signed, Zero};
+use jiff::civil::Date;
+
+use super::alias::FilingCandidates;
+use super::candidate::{Candidate, CandidateValue};
+use super::concept::ConceptName;
+use super::confidence::Confidence;
+use super::dedup::Copies;
+use super::elements::statement::{bank_groups, groups, insurer_groups, placements};
+use super::elements::{CanonicalElementKind, GroupName, IncomeStatementConcept, Placement};
+use super::fact::{AsIsFact, Dimensions, FactValue};
+use super::filing::EntityId;
+use super::rule::RuleId;
+use super::segment::kind_of;
+use super::taxonomy::Taxonomy;
+use super::taxonomy::reference::Balance;
+use super::taxonomy::registry::Registry;
+use super::taxonomy::segment::SegmentAxisKind;
+use super::unit::Unit;
+
+/// The rule ID of a line sum over the members of an axis of business segments.
+pub const BUSINESS_SEGMENT: &str = "core/line-sum/business-segment@1";
+
+/// The rule ID of a line sum over the members of an axis of countries and regions.
+pub const GEOGRAPHY: &str = "core/line-sum/geography@1";
+
+/// The rule ID of a line sum over the members of an axis of products and services.
+pub const PRODUCT: &str = "core/line-sum/product@1";
+
+/// The axis kinds whose members can add up to the company, with the rule of each. An earlier kind
+/// names the rule if two axes give the same sum.
+const AXIS_RULES: [(SegmentAxisKind, &str); 3] = [
+    (SegmentAxisKind::BusinessSegment, BUSINESS_SEGMENT),
+    (SegmentAxisKind::Geography, GEOGRAPHY),
+    (SegmentAxisKind::Product, PRODUCT),
+];
+
+/// The concept whose member values show that the members add up to the company.
+const TOTAL: CanonicalElementKind = IncomeStatementConcept::Revenue.element();
+
+/// The most lines of one member that the search reads. A member with more lines gives no set, because
+/// the count of sets doubles with each line.
+const MAX_LINES: usize = 16;
+
+/// Adds one candidate for each line of revenue that the filing reports only per member.
+///
+/// A line of revenue is a standard concept in a group whose parent is
+/// [`IncomeStatementConcept::Revenue`], in any template. The candidates of `resolved` stay as they
+/// are. A line with a candidate without dimensions, blocked or not, gets no sum for that period.
+///
+/// A **member** is a pair of an axis and a member name, on an axis of kind
+/// [`SegmentAxisKind::BusinessSegment`], [`SegmentAxisKind::Geography`], or
+/// [`SegmentAxisKind::Product`]. A value of a member has this pair as its only dimension. The rule
+/// tests one axis, for one alias of the revenue, one entity, one period, and one unit:
+///
+/// 1. At least two members report the revenue. Together they add up
+///    exactly to the value without dimensions.
+/// 2. For each of these members, exactly one set of two or more of its lines adds up to its revenue.
+///
+/// A line that a member does not report is then zero for this member, so the sum over the other
+/// members is the value of the company. A member that reports the line outside its set stops the sum
+/// of this line, unless the value is zero.
+///
+/// The lines of a member are its values above zero and below its revenue. A concept with a debit balance is
+/// no line, and neither is an alias of a concept at [`Placement::Top`], such as the operating income.
+/// Costs and operating income also add up to the revenue. A concept without reference data, such as
+/// an extension concept, is a line, because its balance is unknown.
+///
+/// If two axes give different sums, the line gets no candidate. If they give the same sum, the first
+/// axis names the rule: business segments, then geography, then products.
+///
+/// The candidate has the confidence [`Confidence::Computed`]. Its inputs are the summed facts, sorted
+/// by member.
+///
+/// # Panics
+///
+/// Panics if a hardcoded rule ID breaks the form of [`RuleId`], which a unit test rules out.
+#[must_use]
+pub fn add_line_sums(
+    resolved: FilingCandidates,
+    copies: &Copies<'_>,
+    registry: &Registry<'_>,
+) -> FilingCandidates {
+    let FilingCandidates {
+        mut candidates,
+        findings,
+    } = resolved;
+    let mut taken: BTreeSet<(Span, CanonicalElementKind)> = candidates
+        .iter()
+        .filter(|candidate| candidate.dimensions.is_empty())
+        .map(|candidate| (Span::of_candidate(candidate), candidate.concept))
+        .collect();
+    let mut members: Option<BTreeMap<Span, Vec<Reported<'_>>>> = None;
+    for total in copies.facts.iter().copied() {
+        let Some(plugin) = registry.resolver(total.concept.family()) else {
+            continue;
+        };
+        let Some(span) = Span::of(total).filter(|_| is_total(total, plugin)) else {
+            continue;
+        };
+        let reported = members
+            .get_or_insert_with(|| member_values(copies))
+            .get(&span)
+            .map_or(&[][..], Vec::as_slice);
+        let sums = line_sums(total, reported, plugin, registry);
+        for candidate in line_candidates(total, &sums, plugin) {
+            if taken.insert((span.clone(), candidate.concept)) {
+                candidates.push(candidate);
+            }
+        }
+    }
+    FilingCandidates {
+        candidates,
+        findings,
+    }
+}
+
+/// The entity, period, and unit of a value. Two values of one filing with one span can be added.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Span {
+    entity: EntityId,
+    period_end: Date,
+    quarters: u16,
+    unit: Unit,
+}
+
+impl Span {
+    fn of(fact: &AsIsFact) -> Option<Self> {
+        Some(Self {
+            entity: fact.context.entity.clone(),
+            period_end: fact.context.period.end(),
+            quarters: fact.context.period.quarters(),
+            unit: fact.unit.clone()?,
+        })
+    }
+
+    fn of_candidate(candidate: &Candidate) -> Self {
+        Self {
+            entity: candidate.entity.clone(),
+            period_end: candidate.period.end(),
+            quarters: candidate.period.quarters(),
+            unit: candidate.unit.clone(),
+        }
+    }
+}
+
+/// A value with exactly one pair: the fact, and its number. The number is `None` if a conflict blocks
+/// it.
+#[derive(Debug, Clone, Copy)]
+struct Reported<'a> {
+    fact: &'a AsIsFact,
+    value: Option<&'a BigDecimal>,
+}
+
+/// The values of one member by concept.
+type Lines<'a> = BTreeMap<&'a ConceptName, Reported<'a>>;
+
+/// The sum of one concept over the members of one axis, with the summed facts.
+struct LineSum<'a> {
+    rule: &'static str,
+    value: BigDecimal,
+    facts: Vec<&'a AsIsFact>,
+}
+
+/// Returns `true` if `fact` is a revenue of the company.
+fn is_total(fact: &AsIsFact, plugin: &dyn Taxonomy) -> bool {
+    fact.context.dimensions.is_empty()
+        && plugin
+            .aliases()
+            .iter()
+            .any(|aliases| aliases.element == TOTAL && aliases.concepts.contains(&fact.concept))
+}
+
+/// Groups the values with exactly one pair by span.
+fn member_values<'a>(copies: &Copies<'a>) -> BTreeMap<Span, Vec<Reported<'a>>> {
+    let single = copies.facts.iter().map(|&fact| Reported {
+        fact,
+        value: number(fact),
+    });
+    let blocked = copies.conflicts.iter().map(|ranks| Reported {
+        fact: ranks[0],
+        value: None,
+    });
+    let mut spans: BTreeMap<Span, Vec<Reported<'a>>> = BTreeMap::new();
+    for reported in single.chain(blocked) {
+        if reported.fact.context.dimensions.iter().count() != 1 {
+            continue;
+        }
+        if let Some(span) = Span::of(reported.fact) {
+            spans.entry(span).or_default().push(reported);
+        }
+    }
+    spans
+}
+
+/// Returns the sum of each concept that the members of `reported` give for the company, by the rules of
+/// [`add_line_sums`]. A concept with two different sums is `None`.
+fn line_sums<'a>(
+    total: &AsIsFact,
+    reported: &[Reported<'a>],
+    plugin: &dyn Taxonomy,
+    registry: &Registry<'_>,
+) -> BTreeMap<&'a ConceptName, Option<LineSum<'a>>> {
+    let mut sums: BTreeMap<&ConceptName, Option<LineSum<'_>>> = BTreeMap::new();
+    let Some(axes_plugin) = registry.segment_axes(total.concept.family()) else {
+        return sums;
+    };
+    let mut by_axis: BTreeMap<(usize, &str), BTreeMap<&str, Lines<'a>>> = BTreeMap::new();
+    for &value in reported {
+        let Some((axis, member)) = value.fact.context.dimensions.iter().next() else {
+            continue;
+        };
+        let rank = kind_of(axes_plugin, axis)
+            .and_then(|kind| AXIS_RULES.iter().position(|(ruled, _)| *ruled == kind));
+        if let Some(rank) = rank {
+            let lines = by_axis.entry((rank, axis)).or_default().entry(member);
+            lines.or_default().insert(&value.fact.concept, value);
+        }
+    }
+    let tops = top_concepts(plugin);
+    for ((rank, _), members) in &by_axis {
+        let Some(sets) = line_sets(total, members, &tops, registry) else {
+            continue;
+        };
+        for (concept, facts) in sums_of_sets(members, &sets) {
+            let value: BigDecimal = facts.iter().filter_map(|fact| number(fact)).sum();
+            sums.entry(concept)
+                .and_modify(|first| {
+                    if first.as_ref().is_some_and(|first| first.value != value) {
+                        *first = None;
+                    }
+                })
+                .or_insert_with(|| {
+                    Some(LineSum {
+                        rule: AXIS_RULES[*rank].1,
+                        value: value.clone(),
+                        facts,
+                    })
+                });
+        }
+    }
+    sums
+}
+
+/// Returns the one set of lines of each member that reports the revenue, or `None` if the members do
+/// not add up to `total` or if a member has no set or several sets.
+fn line_sets<'a, 'm>(
+    total: &AsIsFact,
+    members: &BTreeMap<&'m str, Lines<'a>>,
+    tops: &BTreeSet<&ConceptName>,
+    registry: &Registry<'_>,
+) -> Option<BTreeMap<&'m str, BTreeSet<&'a ConceptName>>> {
+    let revenues: Vec<(&str, &BigDecimal, &Lines<'_>)> = members
+        .iter()
+        .filter_map(|(member, lines)| Some((*member, lines.get(&total.concept)?, lines)))
+        .map(|(member, revenue, lines)| Some((member, revenue.value?, lines)))
+        .collect::<Option<_>>()?;
+    let sum: BigDecimal = revenues.iter().map(|(_, revenue, _)| *revenue).sum();
+    let covers = revenues.len() >= 2 && number(total) == Some(&sum);
+    if !covers {
+        return None;
+    }
+    revenues
+        .into_iter()
+        .map(|(member, revenue, lines)| {
+            let lines: Vec<(&ConceptName, &BigDecimal)> = lines
+                .iter()
+                .filter(|(concept, _)| !tops.contains(*concept) && !is_debit(concept, registry))
+                .filter_map(|(concept, line)| Some((*concept, line.value?)))
+                .filter(|(_, value)| value.is_positive() && *value < revenue)
+                .collect();
+            only_set(lines, revenue).map(|set| (member, set))
+        })
+        .collect()
+}
+
+/// Returns the concepts of the one set of at least two of `lines` that adds up to `total`, or `None` if
+/// no set or more than one set does, or if `lines` holds more than [`MAX_LINES`].
+fn only_set<'a>(
+    mut lines: Vec<(&'a ConceptName, &BigDecimal)>,
+    total: &BigDecimal,
+) -> Option<BTreeSet<&'a ConceptName>> {
+    if lines.len() > MAX_LINES {
+        return None;
+    }
+    // Each value is above zero, so a branch ends when it passes the total or can no longer reach it.
+    lines.sort_by(|(_, left), (_, right)| right.cmp(left));
+    let mut sets = Vec::new();
+    collect_sets(&lines, total, &mut Vec::new(), &mut sets);
+    match sets.as_slice() {
+        [set] => Some(set.iter().copied().collect()),
+        _ => None,
+    }
+}
+
+/// Adds each set of `lines` that adds up to `rest`, with the lines of `chosen` before it, to `sets`. It
+/// stops after two sets.
+fn collect_sets<'a>(
+    lines: &[(&'a ConceptName, &BigDecimal)],
+    rest: &BigDecimal,
+    chosen: &mut Vec<&'a ConceptName>,
+    sets: &mut Vec<Vec<&'a ConceptName>>,
+) {
+    if rest.is_zero() {
+        if chosen.len() >= 2 {
+            sets.push(chosen.clone());
+        }
+        return;
+    }
+    let reachable: BigDecimal = lines.iter().map(|(_, value)| *value).sum();
+    let Some(((concept, value), others)) = lines.split_first() else {
+        return;
+    };
+    if sets.len() > 1 || &reachable < rest {
+        return;
+    }
+    if *value <= rest {
+        chosen.push(concept);
+        collect_sets(others, &(rest - *value), chosen, sets);
+        chosen.pop();
+    }
+    collect_sets(others, rest, chosen, sets);
+}
+
+/// Returns the facts of each concept in a set of `sets`, sorted by member. It leaves out a concept that
+/// a member reports outside its set with a conflict or a value other than zero.
+fn sums_of_sets<'a>(
+    members: &BTreeMap<&str, Lines<'a>>,
+    sets: &BTreeMap<&str, BTreeSet<&'a ConceptName>>,
+) -> BTreeMap<&'a ConceptName, Vec<&'a AsIsFact>> {
+    let concepts: BTreeSet<&ConceptName> = sets.values().flatten().copied().collect();
+    concepts
+        .into_iter()
+        .filter_map(|concept| {
+            let mut facts = Vec::new();
+            for (member, set) in sets {
+                let line = members.get(member).and_then(|lines| lines.get(concept));
+                match line {
+                    Some(line) if set.contains(concept) => facts.push(line.fact),
+                    Some(line) if line.value.is_none_or(|value| !value.is_zero()) => return None,
+                    _ => {}
+                }
+            }
+            Some((concept, facts))
+        })
+        .collect()
+}
+
+/// Returns one candidate per line of revenue with a sum. The first alias with a sum decides.
+fn line_candidates(
+    total: &AsIsFact,
+    sums: &BTreeMap<&ConceptName, Option<LineSum<'_>>>,
+    plugin: &dyn Taxonomy,
+) -> Vec<Candidate> {
+    if sums.is_empty() {
+        return Vec::new();
+    }
+    let lines = revenue_lines();
+    plugin
+        .aliases()
+        .iter()
+        .filter(|aliases| lines.contains(&aliases.element))
+        .filter_map(|aliases| {
+            let (concept, sum) = aliases
+                .concepts
+                .iter()
+                .find_map(|concept| Some((concept, sums.get(concept)?.as_ref()?)))?;
+            Some(Candidate {
+                source: total.source.clone(),
+                entity: total.context.entity.clone(),
+                concept: aliases.element,
+                period: total.context.period,
+                unit: total.unit.clone()?,
+                dimensions: Dimensions::default(),
+                value: CandidateValue::Reported {
+                    value: sum.value.clone(),
+                    decimals: sum.facts.iter().filter_map(|fact| fact.decimals).min(),
+                    confidence: Confidence::Computed,
+                },
+                rule: RuleId::from_str(sum.rule).expect(
+                    "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+                ),
+                release: plugin.release().clone(),
+                inputs: sum.facts.iter().map(|fact| fact.key()).collect(),
+                scope: aliases.scope_of(concept),
+            })
+        })
+        .collect()
+}
+
+/// Returns the standard concepts in a group whose parent is the revenue, in any template.
+fn revenue_lines() -> BTreeSet<CanonicalElementKind> {
+    let names: BTreeSet<GroupName> = groups()
+        .chain(bank_groups())
+        .chain(insurer_groups())
+        .filter(|group| group.parent == TOTAL)
+        .map(|group| group.name)
+        .collect();
+    placements()
+        .filter(|(_, placement)| {
+            matches!(placement, Placement::Child { group, .. } if names.contains(group))
+        })
+        .map(|(concept, _)| concept)
+        .collect()
+}
+
+/// Returns each alias of a standard concept at [`Placement::Top`], such as the operating income.
+fn top_concepts(plugin: &dyn Taxonomy) -> BTreeSet<&ConceptName> {
+    let tops: BTreeSet<CanonicalElementKind> = placements()
+        .filter(|(_, placement)| matches!(placement, Placement::Top))
+        .map(|(concept, _)| concept)
+        .collect();
+    plugin
+        .aliases()
+        .iter()
+        .filter(|aliases| tops.contains(&aliases.element))
+        .flat_map(|aliases| &aliases.concepts)
+        .collect()
+}
+
+/// Returns `true` if the reference data of `concept` gives a debit balance, as for a cost.
+fn is_debit(concept: &ConceptName, registry: &Registry<'_>) -> bool {
+    registry
+        .resolver(concept.family())
+        .and_then(|plugin| plugin.element(concept))
+        .is_some_and(|element| element.balance == Some(Balance::Debit))
+}
+
+/// Returns the number of `fact`, or `None` for a text.
+const fn number(fact: &AsIsFact) -> Option<&BigDecimal> {
+    match &fact.value {
+        FactValue::Numeric(value) => Some(value),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+    use crate::core::alias::resolve_aliases;
+    use crate::core::concept::NamespaceFamily;
+    use crate::core::dedup::more_precise;
+    use crate::core::taxonomy::registry::Plugin;
+    use crate::tests::fixtures::sample_fact::{date, fact, source};
+    use crate::us_gaap::UsGaap;
+
+    /// One value in million USD: the axis and member, or `None` for the company, the concept, and the
+    /// number.
+    type Row<'a> = (Option<(&'a str, &'a str)>, &'a str, i64);
+
+    const INSURANCE: Option<(&str, &str)> = Some(("ProductOrService", "InsuranceAndOther"));
+    const RAILROAD: Option<(&str, &str)> = Some(("ProductOrService", "RailroadUtilitiesAndEnergy"));
+
+    /// The revenue of Berkshire Hathaway for 2025, without the leases of the insurance group. The
+    /// company tags every line except the premiums with a concept of its own.
+    const BERKSHIRE: [Row<'_>; 9] = [
+        (None, "Revenues", 361_410),
+        (INSURANCE, "Revenues", 311_687),
+        (INSURANCE, "PremiumsEarnedNet", 88_902),
+        (INSURANCE, "SalesAndServiceRevenue", 199_524),
+        (
+            INSURANCE,
+            "InvestmentIncomeInterestDividendAndOther",
+            23_261,
+        ),
+        (RAILROAD, "Revenues", 49_723),
+        (RAILROAD, "RailroadTransportationRevenues", 23_330),
+        (RAILROAD, "UtilityAndEnergyOperatingRevenues", 21_856),
+        (RAILROAD, "ServiceRevenuesAndOtherIncome", 4_537),
+    ];
+
+    fn as_is_facts(rows: &[Row<'_>]) -> Vec<AsIsFact> {
+        let filing = source("0001193125-26-083899", date(2026, 3, 2));
+        rows.iter()
+            .map(|(pair, concept, value)| {
+                let mut row = fact(&filing, concept, &format!("{value}000000"));
+                row.context.dimensions = Dimensions::new(*pair)
+                    .expect("Given at most one hardcoded pair, the creation should always succeed");
+                row
+            })
+            .collect()
+    }
+
+    /// Returns the concept, the rule, and the value of each candidate that the line sum adds to `facts`.
+    fn sums_of(facts: &[AsIsFact]) -> Vec<(&'static str, String, String)> {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let copies = more_precise(facts);
+        let resolved = resolve_aliases(&copies, &registry);
+        let known = resolved.candidates.len();
+        add_line_sums(resolved, &copies, &registry).candidates[known..]
+            .iter()
+            .map(|candidate| {
+                let CandidateValue::Reported { value, .. } = &candidate.value else {
+                    panic!("Given a line sum, the candidate should always hold a value")
+                };
+                let rule = candidate.rule.as_str().to_owned();
+                (candidate.concept.name(), rule, value.to_string())
+            })
+            .collect()
+    }
+
+    fn sums(rows: &[Row<'_>]) -> Vec<(&'static str, String, String)> {
+        sums_of(&as_is_facts(rows))
+    }
+
+    fn premiums(rule: &str, value: &str) -> Vec<(&'static str, String, String)> {
+        vec![("PremiumsEarned", rule.to_owned(), value.to_owned())]
+    }
+
+    #[test]
+    fn should_give_the_premiums_when_only_one_member_reports_them() {
+        let rows = BERKSHIRE;
+
+        let expected_result = premiums("core/line-sum/product@1", "88902000000");
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_premiums_when_the_other_lines_are_extension_concepts() {
+        let mut facts = as_is_facts(&BERKSHIRE);
+        for row in &mut facts {
+            if !["Revenues", "PremiumsEarnedNet"].contains(&row.concept.local_name()) {
+                let family = NamespaceFamily::new("brka")
+                    .expect("Given a hardcoded prefix, the creation should always succeed");
+                row.concept = ConceptName::new(family, row.concept.local_name()).expect(
+                    "Given the local name of a concept, the creation should always succeed",
+                );
+            }
+        }
+
+        let expected_result = premiums("core/line-sum/product@1", "88902000000");
+
+        let result = sums_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_premiums_when_two_members_report_them() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "PremiumsEarnedNet", 20),
+            (RAILROAD, "Freight", 30),
+        ];
+
+        let expected_result = premiums("core/line-sum/product@1", "110000000");
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_the_filing_reports_the_line_of_the_company() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.push((None, "PremiumsEarnedNet", 88_900));
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_the_members_miss_the_revenue_of_the_company() {
+        let mut rows = BERKSHIRE;
+        rows[0].2 += 1;
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_only_one_member_reports_the_revenue() {
+        let rows = [
+            (None, "Revenues", 100),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "OtherFees", 10),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_the_lines_of_one_member_miss_its_revenue() {
+        let mut rows = BERKSHIRE;
+        rows[8].2 += 1;
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_two_sets_of_lines_add_up_to_the_revenue_of_a_member() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.push((RAILROAD, "FreightAndOther", 27_867));
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_a_member_reports_the_line_outside_its_set() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.push((RAILROAD, "PremiumsEarnedNet", 7));
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_premiums_when_a_member_reports_them_as_zero() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.push((RAILROAD, "PremiumsEarnedNet", 0));
+
+        let expected_result = premiums("core/line-sum/product@1", "88902000000");
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_a_cost_and_the_operating_income_add_up_to_the_revenue_of_a_member() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "SegmentExpenses", 40),
+            (RAILROAD, "OperatingIncomeLoss", 10),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_a_line_of_the_set_has_a_debit_balance() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "CostOfRevenue", 40),
+            (RAILROAD, "SegmentProfit", 10),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_a_conflict_blocks_the_revenue_of_a_member() {
+        let mut facts = as_is_facts(&BERKSHIRE);
+        let mut copy = as_is_facts(&[(RAILROAD, "Revenues", 60_000)]).remove(0);
+        copy.copy_rank = 1;
+        facts.push(copy);
+
+        let expected_result = Vec::new();
+
+        let result = sums_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_two_axes_give_different_sums() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.extend([
+            (Some(("Geographical", "US")), "Revenues", 300_000),
+            (Some(("Geographical", "US")), "PremiumsEarnedNet", 80_000),
+            (Some(("Geographical", "US")), "OtherFees", 220_000),
+            (Some(("Geographical", "NonUs")), "Revenues", 61_410),
+            (Some(("Geographical", "NonUs")), "Freight", 61_000),
+            (Some(("Geographical", "NonUs")), "OtherFees", 410),
+        ]);
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_first_axis_when_two_axes_give_the_same_sum() {
+        let mut rows = BERKSHIRE.to_vec();
+        rows.extend([
+            (Some(("Geographical", "US")), "Revenues", 300_000),
+            (Some(("Geographical", "US")), "PremiumsEarnedNet", 88_902),
+            (Some(("Geographical", "US")), "OtherFees", 211_098),
+            (Some(("Geographical", "NonUs")), "Revenues", 61_410),
+            (Some(("Geographical", "NonUs")), "Freight", 61_000),
+            (Some(("Geographical", "NonUs")), "OtherFees", 410),
+        ]);
+
+        let expected_result = premiums("core/line-sum/geography@1", "88902000000");
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_a_member_has_more_lines_than_the_search_reads() {
+        let names: Vec<String> = (0..14).map(|index| format!("Line{index}")).collect();
+        let mut rows = BERKSHIRE.to_vec();
+        // No set holds one of these lines, because no line has the value of the rest, 1.
+        rows.extend(names.iter().map(|name| (RAILROAD, name.as_str(), 49_722)));
+
+        let expected_result = Vec::new();
+
+        let result = sums(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_summed_facts_as_inputs_when_the_line_gets_a_sum() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        let facts = as_is_facts(&BERKSHIRE);
+        let copies = more_precise(&facts);
+        let resolved = resolve_aliases(&copies, &registry);
+
+        let expected_result = Some(vec![facts[2].key()]);
+
+        let result = add_line_sums(resolved, &copies, &registry)
+            .candidates
+            .pop()
+            .map(|candidate| candidate.inputs);
+
+        assert_eq!(result, expected_result);
+    }
+}

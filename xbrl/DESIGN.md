@@ -1959,6 +1959,37 @@ pub struct ComponentMember {
 - Each `ComponentMember` names an axis of `share_class_axes` of kind `EquityComponents`. A test of
   each plug-in checks this.
 
+### Line Sum
+
+A company can report a line of its revenue only per member. Berkshire Hathaway reports its premiums only
+for `InsuranceAndOther`, and its other group has none. `core::line_sum::add_line_sums` runs after
+`resolve_aliases` and gives the value of the company
+([ADR 0171](../docs/adr/0171-line-sum-fills-a-line-of-revenue.md)).
+
+The rule tests one axis of kind `BusinessSegment`, `Geography`, or `Product`, for one alias of `Revenue`,
+one entity, one period, and one unit. A value of a member has the pair of this axis as its only dimension:
+
+1. At least two members report the revenue, and they add up exactly to the revenue of the company.
+2. In each of them, exactly one set of two or more lines adds up exactly to its revenue.
+
+The second test proves that the member has no other line. So a line that a member does not report is zero, and
+the sum over the other members is the value of the company. For Berkshire Hathaway in 2025, the lines of the
+second group are freight, energy, and service revenue, so its premiums are zero.
+
+- **A line** is a value of the member above zero and below its revenue. A concept with a debit balance is no
+  line, and neither is an alias of a concept at `Top`, such as the operating income: a cost and a profit also
+  add up to the revenue. An extension concept has no known balance, and it is a line.
+- **The output** is one candidate per standard concept in a group below `Revenue`, in any template. If the
+  concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
+- **A line outside the set** stops the sum of its concept, unless the value is zero.
+- **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
+  `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
+- The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
+  any other candidate, so `core/period/q4-from-fy@2` can use it.
+
+**Known limits.** A member with more than 16 lines gives no set. The rule gives no cost, because the costs of a
+group hold subtotals.
+
 ### Share Total
 
 A filing can give no count without dimensions, but give one on the equity component of common stock.

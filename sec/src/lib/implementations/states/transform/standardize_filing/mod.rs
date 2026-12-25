@@ -3,9 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs five rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the share total, the share places, and the cadence
-//! filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
+//! The state runs six rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the line sum, the share total, the share places, and the
+//! cadence filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
 //! findings of the resolution. From the deduplicated facts it also assigns the industry template of
 //! the filing. It returns no error, since the rules return none.
 //!
@@ -28,6 +28,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::line_sum::add_line_sums;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
@@ -85,7 +86,8 @@ impl State for StandardizeFiling {
         let copies = more_precise(&self.input.facts);
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
-        let totaled = add_share_totals(resolved, &copies, registry);
+        let summed = add_line_sums(resolved, &copies, registry);
+        let totaled = add_share_totals(summed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
         let kept = keep_by_cadence(placed, &self.input.filing);
         self.output = Some(StandardizedFiling {
