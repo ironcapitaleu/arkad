@@ -2,8 +2,9 @@
 //!
 //! Provides [`FakeRawRepository`], an in-memory [`WriteRepository`] of raw documents of one
 //! source, and its aliases [`FakeWriteRepository`], [`FakeNotesRepository`],
-//! [`FakeDailyIndexRepository`], [`FakeFullIndexRepository`], [`FakeFilingIndexRepository`], [`FakeSubmissionsRepository`], [`FakeXbrlInstanceRepository`], and
-//! [`FakeXbrlLabelsRepository`].
+//! [`FakeDailyIndexRepository`], [`FakeFullIndexRepository`], [`FakeFilingIndexRepository`],
+//! [`FakeSubmissionsRepository`], [`FakeXbrlInstanceRepository`],
+//! [`FakeXbrlLabelsRepository`], and [`FakeXbrlCalculationsRepository`].
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -18,7 +19,7 @@ use storage::{WriteError, WriteRepository};
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{
     RawCompanyFacts, RawDailyIndex, RawFilingIndex, RawFullIndex, RawNotesArchive, RawSource,
-    RawSubmissions, RawXbrlInstance, RawXbrlLabels,
+    RawSubmissions, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
 };
 
 /// An in-memory [`WriteRepository`] that records each persisted document, or rejects each write.
@@ -53,6 +54,9 @@ pub type FakeXbrlInstanceRepository = FakeRawRepository<RawXbrlInstance>;
 
 /// A [`FakeRawRepository`] of raw label files.
 pub type FakeXbrlLabelsRepository = FakeRawRepository<RawXbrlLabels>;
+
+/// A [`FakeRawRepository`] of raw calculation files.
+pub type FakeXbrlCalculationsRepository = FakeRawRepository<RawXbrlCalculations>;
 
 impl<S: RawSource> Default for FakeRawRepository<S> {
     fn default() -> Self {

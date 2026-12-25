@@ -254,7 +254,8 @@ mod tests {
         let expected_result = FilingDocuments::new(
             "alco-20260908_htm.xml",
             Some("alco-20260908_lab.xml".to_string()),
-        );
+        )
+        .with_calculation_file(Some("alco-20260908.xsd".to_string()));
 
         let result = computed_documents(&mut state).await;
 

@@ -1,7 +1,8 @@
 //! # Filing Document Set Execution
 //!
 //! Implements [`HasResponse`] and [`Executes`] for the [`FilingDocumentSet`] kind. A request of
-//! this kind fetches the XBRL instance, and then the label file if the filing has one.
+//! this kind fetches the XBRL instance, and then the label file and the calculation file if the
+//! filing has them.
 
 use async_trait::async_trait;
 
@@ -16,7 +17,8 @@ impl HasResponse for FilingDocumentSet {
     type Response = FilingDocumentResponses;
 }
 
-/// Fetches the instance first. A failed instance call ends the request before the label call.
+/// Fetches the instance, the label file, and the calculation file, in this order. A failed call ends
+/// the request.
 /// Each file goes through [`SecClient::execute_sec_request`], so it takes one rate-limiter turn.
 #[async_trait]
 impl<C> Executes<FilingDocumentSet> for C
@@ -39,7 +41,11 @@ where
             Some(label_file) => Some(fetch_document(self, filing, label_file).await?),
             None => None,
         };
-        Ok(FilingDocumentResponses::new(instance, labels))
+        let calculations = match documents.calculation_file() {
+            Some(calculation_file) => Some(fetch_document(self, filing, calculation_file).await?),
+            None => None,
+        };
+        Ok(FilingDocumentResponses::new(instance, labels).with_calculations(calculations))
     }
 }
 
@@ -106,6 +112,10 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_htm.xml";
     const LABEL_FILE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_lab.xml";
+    const CALCULATION_FILE: &str = "alco-20260908_cal.xml";
+    const CALCULATION_FILE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_cal.xml";
+    const CALCULATION_FILE_BODY: &[u8] = b"<link:linkbase>calculations</link:linkbase>";
     const INSTANCE_BODY: &[u8] = b"<xbrl>instance</xbrl>";
     const LABEL_FILE_BODY: &[u8] = b"<link:linkbase>labels</link:linkbase>";
 
@@ -190,6 +200,55 @@ mod tests {
             .expect("Given both files served as text/xml, the request should always succeed")
             .labels()
             .map(|labels| labels.body().to_vec());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a request for the instance and the calculation file.
+    fn calculation_file_request() -> SecRequest<FilingDocumentSet> {
+        let request = document_set_request(None);
+        let documents = FilingDocuments::new(INSTANCE, None)
+            .with_calculation_file(Some(CALCULATION_FILE.to_string()));
+        SecRequest::builder()
+            .filing_documents()
+            .filing_ref(request.input().filing().clone())
+            .documents(documents)
+            .build()
+    }
+
+    #[tokio::test]
+    async fn should_return_the_calculation_file_body_when_the_request_names_one() {
+        let client = client_with_both_files().route(
+            CALCULATION_FILE_URL,
+            200,
+            "text/xml",
+            CALCULATION_FILE_BODY,
+        );
+        let request = calculation_file_request();
+
+        let expected_result = Some(CALCULATION_FILE_BODY.to_vec());
+
+        let result = client
+            .execute(request)
+            .await
+            .expect("Given both files served as text/xml, the request should always succeed")
+            .calculations()
+            .map(|calculations| calculations.body().to_vec());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_calculation_file_in_the_error_when_it_is_not_found() {
+        let client = client_with_both_files();
+        let request = calculation_file_request();
+
+        let expected_result = true;
+
+        let result = client
+            .execute(request)
+            .await
+            .is_err_and(|error| error.to_string().contains(CALCULATION_FILE));
 
         assert_eq!(result, expected_result);
     }

@@ -12,15 +12,15 @@ use storage::implementations::repository::filesystem::{IngestionMode, InputDocum
 use uuid::Uuid;
 
 use crate::shared::raw_repository::RawRepository;
-use crate::shared::raw_source::{RawXbrlInstance, RawXbrlLabels};
+use crate::shared::raw_source::{RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels};
 use crate::traits::state_machine::state::Context;
 
 /// Context for the [`StoreFilingDocuments`](super::StoreFilingDocuments) state.
 ///
-/// A repository writes the documents of one source, so the instance and the label file each get
-/// a repository.
+/// A repository writes the documents of one source, so the instance, the label file, and the
+/// calculation file each get a repository.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
-pub struct StoreFilingDocumentsContext<I, L> {
+pub struct StoreFilingDocumentsContext<I, L, K> {
     /// The ID of the run.
     pub execution_id: Uuid,
     /// The ingestion mode of the run. The metadata of the stored documents records it.
@@ -29,6 +29,8 @@ pub struct StoreFilingDocumentsContext<I, L> {
     pub instance_repository: I,
     /// The repository of the label files.
     pub labels_repository: L,
+    /// The repository of the calculation files.
+    pub calculations_repository: K,
     /// The documents that the filing came from, for the metadata of the stored files. Empty by
     /// default.
     pub inputs: Vec<InputDocument>,
@@ -42,7 +44,7 @@ pub struct StoreFilingDocumentsContext<I, L> {
     pub max_retries: u32,
 }
 
-impl<I, L> StoreFilingDocumentsContext<I, L> {
+impl<I, L, K> StoreFilingDocumentsContext<I, L, K> {
     /// Creates a new [`StoreFilingDocumentsContext`] with a retry budget of 0.
     ///
     /// # Examples
@@ -52,7 +54,7 @@ impl<I, L> StoreFilingDocumentsContext<I, L> {
     /// use storage::implementations::repository::filesystem::IngestionMode;
     /// use uuid::Uuid;
     ///
-    /// let context = StoreFilingDocumentsContext::new(Uuid::nil(), IngestionMode::Incremental, (), ());
+    /// let context = StoreFilingDocumentsContext::new(Uuid::nil(), IngestionMode::Incremental, (), (), ());
     ///
     /// let expected_result = 0;
     ///
@@ -66,12 +68,14 @@ impl<I, L> StoreFilingDocumentsContext<I, L> {
         ingestion_mode: IngestionMode,
         instance_repository: I,
         labels_repository: L,
+        calculations_repository: K,
     ) -> Self {
         Self {
             execution_id,
             ingestion_mode,
             instance_repository,
             labels_repository,
+            calculations_repository,
             inputs: Vec::new(),
             max_retries: 0,
         }
@@ -84,22 +88,24 @@ impl<I, L> StoreFilingDocumentsContext<I, L> {
     }
 }
 
-impl<I, L> Context for StoreFilingDocumentsContext<I, L>
+impl<I, L, K> Context for StoreFilingDocumentsContext<I, L, K>
 where
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
     fn max_retries(&self) -> u32 {
         self.max_retries
     }
 }
 
-impl<I, L> SMContext for StoreFilingDocumentsContext<I, L>
+impl<I, L, K> SMContext for StoreFilingDocumentsContext<I, L, K>
 where
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
-    type UpdateType = StoreFilingDocumentsContextUpdater<I, L>;
+    type UpdateType = StoreFilingDocumentsContextUpdater<I, L, K>;
 
     fn context(&self) -> &Self {
         self
@@ -116,6 +122,9 @@ where
         if let Some(labels_repository) = updates.labels_repository {
             self.labels_repository = labels_repository;
         }
+        if let Some(calculations_repository) = updates.calculations_repository {
+            self.calculations_repository = calculations_repository;
+        }
         if let Some(inputs) = updates.inputs {
             self.inputs = inputs;
         }
@@ -128,7 +137,7 @@ where
     }
 }
 
-impl<I, L> fmt::Display for StoreFilingDocumentsContext<I, L> {
+impl<I, L, K> fmt::Display for StoreFilingDocumentsContext<I, L, K> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "\tExecution ID: {}", self.execution_id)
     }
@@ -138,13 +147,15 @@ impl<I, L> fmt::Display for StoreFilingDocumentsContext<I, L> {
 ///
 /// Fields set to `None` stay unchanged when the updater is applied.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord)]
-pub struct StoreFilingDocumentsContextUpdater<I, L> {
+pub struct StoreFilingDocumentsContextUpdater<I, L, K> {
     /// The new `execution_id`.
     pub execution_id: Option<Uuid>,
     /// The new repository of the XBRL instances.
     pub instance_repository: Option<I>,
     /// The new repository of the label files.
     pub labels_repository: Option<L>,
+    /// The new repository of the calculation files.
+    pub calculations_repository: Option<K>,
     /// The new documents that the filing came from.
     pub inputs: Option<Vec<InputDocument>>,
     /// The new ingestion mode.
@@ -153,26 +164,27 @@ pub struct StoreFilingDocumentsContextUpdater<I, L> {
     pub max_retries: Option<u32>,
 }
 
-impl<I, L> StoreFilingDocumentsContextUpdater<I, L> {
+impl<I, L, K> StoreFilingDocumentsContextUpdater<I, L, K> {
     /// Returns a [`StoreFilingDocumentsContextUpdaterBuilder`] with no field set.
     #[must_use]
-    pub const fn builder() -> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
+    pub const fn builder() -> StoreFilingDocumentsContextUpdaterBuilder<I, L, K> {
         StoreFilingDocumentsContextUpdaterBuilder::new()
     }
 }
 
 /// Fluent builder for a [`StoreFilingDocumentsContextUpdater`].
 #[derive(Debug)]
-pub struct StoreFilingDocumentsContextUpdaterBuilder<I, L> {
+pub struct StoreFilingDocumentsContextUpdaterBuilder<I, L, K> {
     execution_id: Option<Uuid>,
     instance_repository: Option<I>,
     labels_repository: Option<L>,
+    calculations_repository: Option<K>,
     inputs: Option<Vec<InputDocument>>,
     ingestion_mode: Option<IngestionMode>,
     max_retries: Option<u32>,
 }
 
-impl<I, L> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
+impl<I, L, K> StoreFilingDocumentsContextUpdaterBuilder<I, L, K> {
     /// Creates a [`StoreFilingDocumentsContextUpdaterBuilder`] with no field set.
     #[must_use]
     pub const fn new() -> Self {
@@ -180,6 +192,7 @@ impl<I, L> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
             execution_id: None,
             instance_repository: None,
             labels_repository: None,
+            calculations_repository: None,
             inputs: None,
             ingestion_mode: None,
             max_retries: None,
@@ -209,6 +222,14 @@ impl<I, L> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
         self
     }
 
+    /// Sets the repository of the calculation files.
+    #[must_use]
+    #[allow(clippy::missing_const_for_fn)]
+    pub fn calculations_repository(mut self, calculations_repository: K) -> Self {
+        self.calculations_repository = Some(calculations_repository);
+        self
+    }
+
     /// Sets the documents that the filing came from.
     #[must_use]
     pub fn inputs(mut self, inputs: Vec<InputDocument>) -> Self {
@@ -232,11 +253,12 @@ impl<I, L> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
 
     /// Builds the [`StoreFilingDocumentsContextUpdater`].
     #[must_use]
-    pub fn build(self) -> StoreFilingDocumentsContextUpdater<I, L> {
+    pub fn build(self) -> StoreFilingDocumentsContextUpdater<I, L, K> {
         StoreFilingDocumentsContextUpdater {
             execution_id: self.execution_id,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
             ingestion_mode: self.ingestion_mode,
             max_retries: self.max_retries,
@@ -244,7 +266,7 @@ impl<I, L> StoreFilingDocumentsContextUpdaterBuilder<I, L> {
     }
 }
 
-impl<I, L> Default for StoreFilingDocumentsContextUpdaterBuilder<I, L> {
+impl<I, L, K> Default for StoreFilingDocumentsContextUpdaterBuilder<I, L, K> {
     fn default() -> Self {
         Self::new()
     }
@@ -260,11 +282,14 @@ mod tests {
     use super::*;
     use crate::tests::fixtures::sample_input_document::daily_index_inputs;
     use crate::tests::fixtures::sample_write_repository::{
-        FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
     };
 
-    type TestContext =
-        StoreFilingDocumentsContext<FakeXbrlInstanceRepository, FakeXbrlLabelsRepository>;
+    type TestContext = StoreFilingDocumentsContext<
+        FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository,
+    >;
 
     fn test_context() -> TestContext {
         StoreFilingDocumentsContext::new(
@@ -272,6 +297,7 @@ mod tests {
             IngestionMode::Incremental,
             FakeXbrlInstanceRepository::new(),
             FakeXbrlLabelsRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
         )
     }
 
@@ -336,6 +362,23 @@ mod tests {
 
         context.update_context(update);
         let result = context.labels_repository;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_update_calculations_repository_when_update_contains_calculations_repository() {
+        let mut context = test_context();
+        let rejecting =
+            FakeXbrlCalculationsRepository::rejecting(WriteError::conflicting_write("Sample"));
+        let update = StoreFilingDocumentsContextUpdater::builder()
+            .calculations_repository(rejecting.clone())
+            .build();
+
+        let expected_result = rejecting;
+
+        context.update_context(update);
+        let result = context.calculations_repository;
 
         assert_eq!(result, expected_result);
     }

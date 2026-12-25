@@ -36,7 +36,9 @@
 //! use sec::shared::form::{Form, ParsedForm};
 //! use sec::shared::http_client::implementations::sec_client::SecClient;
 //! use sec::shared::raw_document::RawDocument;
-//! use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+//! use sec::shared::raw_source::{
+//!     RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+//! };
 //! use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode};
 //! use uuid::Uuid;
 //!
@@ -63,6 +65,11 @@
 //!     .document_type::<RawDocument<RawXbrlLabels>>()
 //!     .root("data")
 //!     .build();
+//! let calculations_repository = FilesystemRepository::builder()
+//!     .writer()
+//!     .document_type::<RawDocument<RawXbrlCalculations>>()
+//!     .root("data")
+//!     .build();
 //! let extract_state = ExtractFilingSuperState::builder()
 //!     .filing_ref(filing_ref)
 //!     .sec_client(SecClient::default())
@@ -71,6 +78,7 @@
 //!     .filing_index_repository(filing_index_repository)
 //!     .instance_repository(instance_repository)
 //!     .labels_repository(labels_repository)
+//!     .calculations_repository(calculations_repository)
 //!     .build();
 //! let documents = extract_state
 //!     .run_to_documents(|_item| {})
@@ -94,8 +102,7 @@ use crate::error::State as StateError;
 use crate::error::state_machine::transition::Transition as TransitionError;
 use crate::implementations::states::extract::execute_sec_request::ExecuteSecRequest;
 use crate::implementations::states::extract::filing::builder::{
-    ExtractFilingSuperStateBuilder, NoExecutionId, NoFilingIndexRepository, NoFilingRef,
-    NoIngestionMode, NoInstanceRepository, NoLabelsRepository, NoSecClient,
+    ExtractFilingSuperStateBuilder, NoExecutionId, NoIngestionMode, UnfilledFilingBuilder,
 };
 use crate::implementations::states::extract::prepare_sec_request::PrepareSecRequest;
 use crate::implementations::states::extract::select_filing_documents::SelectFilingDocuments;
@@ -107,7 +114,9 @@ use crate::shared::filing_ref::FilingRef;
 use crate::shared::http_client::implementations::sec_client::SecClient;
 use crate::shared::http_client::{Executes, SecClient as SecClientTrait};
 use crate::shared::raw_repository::RawRepository;
-use crate::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+use crate::shared::raw_source::{
+    RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+};
 use crate::shared::request::implementations::sec_request::{FilingDocumentSet, FilingIndex};
 use crate::traits::state_machine::stream::{OutputSlot, terminal_stream_with};
 
@@ -134,7 +143,7 @@ impl StateData for ExtractFilingSuperStateData {
 
 /// Context for the [`ExtractFilingSuperState`].
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ExtractFilingSuperStateContext<X, I, L, C> {
+pub struct ExtractFilingSuperStateContext<X, I, L, K, C> {
     pub(crate) filing_ref: FilingRef,
     pub(crate) sec_client: C,
     pub(crate) execution_id: Uuid,
@@ -142,13 +151,18 @@ pub struct ExtractFilingSuperStateContext<X, I, L, C> {
     pub(crate) filing_index_repository: X,
     pub(crate) instance_repository: I,
     pub(crate) labels_repository: L,
+    pub(crate) calculations_repository: K,
     pub(crate) documents_slot: OutputSlot<FilingDocumentsRef>,
     pub(crate) inputs: Vec<InputDocument>,
 }
 
-impl<X, I, L, C> ExtractFilingSuperStateContext<X, I, L, C> {
+impl<X, I, L, K, C> ExtractFilingSuperStateContext<X, I, L, K, C> {
     /// Creates a new [`ExtractFilingSuperStateContext`] from the [`FilingRef`], the SEC client,
-    /// the `execution_id`, the ingestion mode, and the three storage repositories.
+    /// the `execution_id`, the ingestion mode, and the four storage repositories.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "The crate builds the context only through `ExtractFilingSuperStateBuilder`, which names each argument."
+    )]
     #[must_use]
     pub fn new(
         filing_ref: FilingRef,
@@ -158,6 +172,7 @@ impl<X, I, L, C> ExtractFilingSuperStateContext<X, I, L, C> {
         filing_index_repository: X,
         instance_repository: I,
         labels_repository: L,
+        calculations_repository: K,
     ) -> Self {
         Self {
             filing_ref,
@@ -167,6 +182,7 @@ impl<X, I, L, C> ExtractFilingSuperStateContext<X, I, L, C> {
             filing_index_repository,
             instance_repository,
             labels_repository,
+            calculations_repository,
             documents_slot: OutputSlot::default(),
             inputs: Vec::new(),
         }
@@ -179,11 +195,12 @@ impl<X, I, L, C> ExtractFilingSuperStateContext<X, I, L, C> {
     }
 }
 
-impl<X, I, L, C> SMContext for ExtractFilingSuperStateContext<X, I, L, C>
+impl<X, I, L, K, C> SMContext for ExtractFilingSuperStateContext<X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     type UpdateType = ();
@@ -193,11 +210,12 @@ where
     fn update_context(&mut self, (): Self::UpdateType) {}
 }
 
-impl<X, I, L, C> Context for ExtractFilingSuperStateContext<X, I, L, C>
+impl<X, I, L, K, C> Context for ExtractFilingSuperStateContext<X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     fn max_retries(&self) -> u32 {
@@ -214,20 +232,22 @@ pub struct ExtractFilingSuperState<
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait = SecClient,
 > {
     current_state: S,
     input: ExtractFilingSuperStateData,
     output: Option<ExtractFilingSuperStateData>,
-    context: ExtractFilingSuperStateContext<X, I, L, C>,
+    context: ExtractFilingSuperStateContext<X, I, L, K, C>,
 }
 
-impl<S, X, I, L, C> Display for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> Display for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
@@ -239,17 +259,18 @@ where
     }
 }
 
-impl<S, X, I, L, C> SMState for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> SMState for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     type InputData = ExtractFilingSuperStateData;
     type OutputData = ExtractFilingSuperStateData;
-    type Context = ExtractFilingSuperStateContext<X, I, L, C>;
+    type Context = ExtractFilingSuperStateContext<X, I, L, K, C>;
 
     fn state_name(&self) -> impl ToString {
         self.to_string()
@@ -289,12 +310,13 @@ where
 }
 
 #[async_trait]
-impl<S, X, I, L, C> State for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> State for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
@@ -305,12 +327,13 @@ where
     }
 }
 
-impl<S, X, I, L, C> SMStateMachine<S> for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> SMStateMachine<S> for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     fn current_state(&self) -> &S {
@@ -333,65 +356,62 @@ where
     }
 }
 
-impl<S, X, I, L, C> StateMachine<S> for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> StateMachine<S> for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
 }
 
-impl<S, X, I, L, C> SMSuperState<S> for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> SMSuperState<S> for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
 }
 
-impl<S, X, I, L, C> SuperState<S> for ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> SuperState<S> for ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
 }
 
-impl<X, I, L> ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L>
+impl<X, I, L, K> ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, K>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
     /// Returns an [`ExtractFilingSuperStateBuilder`] that holds no field yet.
     #[must_use]
-    pub const fn builder() -> ExtractFilingSuperStateBuilder<
-        NoFilingRef,
-        NoSecClient,
-        NoExecutionId,
-        NoIngestionMode,
-        NoFilingIndexRepository<X>,
-        NoInstanceRepository<I>,
-        NoLabelsRepository<L>,
-    > {
+    pub const fn builder() -> UnfilledFilingBuilder<NoExecutionId, NoIngestionMode, X, I, L, K> {
         ExtractFilingSuperStateBuilder::new()
     }
 }
 
 // --- Streaming ---
 
-impl<S, X, I, L, C> ExtractFilingSuperState<S, X, I, L, C>
+impl<S, X, I, L, K, C> ExtractFilingSuperState<S, X, I, L, K, C>
 where
     S: State,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
     Self: IntoStateMachineStream,
 {
@@ -435,82 +455,90 @@ where
     }
 }
 
-impl<X, I, L, C> NonTerminal for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal
+    for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
     type Current = PrepareSecRequest<FilingIndex>;
     type Next = ExecuteSecRequest<FilingIndex, C>;
 }
 
-impl<X, I, L, C> NonTerminal
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
     type Current = ExecuteSecRequest<FilingIndex, C>;
     type Next = StoreFilingIndex<X>;
 }
 
-impl<X, I, L, C> NonTerminal for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     type Current = StoreFilingIndex<X>;
     type Next = SelectFilingDocuments;
 }
 
-impl<X, I, L, C> NonTerminal for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     type Current = SelectFilingDocuments;
     type Next = PrepareSecRequest<FilingDocumentSet>;
 }
 
-impl<X, I, L, C> NonTerminal
-    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal
+    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
     type Current = PrepareSecRequest<FilingDocumentSet>;
     type Next = ExecuteSecRequest<FilingDocumentSet, C>;
 }
 
-impl<X, I, L, C> NonTerminal
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, C>
+impl<X, I, L, K, C> NonTerminal
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
     type Current = ExecuteSecRequest<FilingDocumentSet, C>;
-    type Next = StoreFilingDocuments<I, L>;
+    type Next = StoreFilingDocuments<I, L, K>;
 }
 
 /// Ends the stream after [`StoreFilingDocuments`] writes the files of the filing to the store.
-impl<X, I, L, C> IntoStateMachineStream
-    for ExtractFilingSuperState<StoreFilingDocuments<I, L>, X, I, L, C>
+impl<X, I, L, K, C> IntoStateMachineStream
+    for ExtractFilingSuperState<StoreFilingDocuments<I, L, K>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex> + 'static,
     I: RawRepository<RawXbrlInstance> + 'static,
     L: RawRepository<RawXbrlLabels> + 'static,
+    K: RawRepository<RawXbrlCalculations> + 'static,
     C: SecClientTrait + 'static,
 {
     fn into_stream(self, execution_id: Uuid) -> StateMachineStream {
@@ -518,7 +546,7 @@ where
         terminal_stream_with(
             self,
             execution_id,
-            move |state: &StoreFilingDocuments<I, L>| {
+            move |state: &StoreFilingDocuments<I, L, K>| {
                 if let Some(output) = state.output_data() {
                     documents_slot.put(output.documents.clone());
                 }
@@ -529,12 +557,13 @@ where
 
 // --- Transitions ---
 
-impl<X, I, L, C> Transition<PrepareSecRequest<FilingIndex>, ExecuteSecRequest<FilingIndex, C>>
-    for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, C>
+impl<X, I, L, K, C> Transition<PrepareSecRequest<FilingIndex>, ExecuteSecRequest<FilingIndex, C>>
+    for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -548,15 +577,17 @@ where
     }
 }
 
-impl<X, I, L, C> SMTransition<PrepareSecRequest<FilingIndex>, ExecuteSecRequest<FilingIndex, C>>
-    for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, C>
+impl<X, I, L, K, C> SMTransition<PrepareSecRequest<FilingIndex>, ExecuteSecRequest<FilingIndex, C>>
+    for ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
-    type NewStateMachine = ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, C>;
+    type NewStateMachine =
+        ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -565,12 +596,13 @@ where
     }
 }
 
-impl<X, I, L, C> Transition<ExecuteSecRequest<FilingIndex, C>, StoreFilingIndex<X>>
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, C>
+impl<X, I, L, K, C> Transition<ExecuteSecRequest<FilingIndex, C>, StoreFilingIndex<X>>
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -590,15 +622,16 @@ where
     }
 }
 
-impl<X, I, L, C> SMTransition<ExecuteSecRequest<FilingIndex, C>, StoreFilingIndex<X>>
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, C>
+impl<X, I, L, K, C> SMTransition<ExecuteSecRequest<FilingIndex, C>, StoreFilingIndex<X>>
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingIndex, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingIndex>,
 {
-    type NewStateMachine = ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, C>;
+    type NewStateMachine = ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -607,12 +640,13 @@ where
     }
 }
 
-impl<X, I, L, C> Transition<StoreFilingIndex<X>, SelectFilingDocuments>
-    for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, C>
+impl<X, I, L, K, C> Transition<StoreFilingIndex<X>, SelectFilingDocuments>
+    for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -628,15 +662,16 @@ where
     }
 }
 
-impl<X, I, L, C> SMTransition<StoreFilingIndex<X>, SelectFilingDocuments>
-    for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, C>
+impl<X, I, L, K, C> SMTransition<StoreFilingIndex<X>, SelectFilingDocuments>
+    for ExtractFilingSuperState<StoreFilingIndex<X>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
-    type NewStateMachine = ExtractFilingSuperState<SelectFilingDocuments, X, I, L, C>;
+    type NewStateMachine = ExtractFilingSuperState<SelectFilingDocuments, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -645,12 +680,13 @@ where
     }
 }
 
-impl<X, I, L, C> Transition<SelectFilingDocuments, PrepareSecRequest<FilingDocumentSet>>
-    for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, C>
+impl<X, I, L, K, C> Transition<SelectFilingDocuments, PrepareSecRequest<FilingDocumentSet>>
+    for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -664,16 +700,17 @@ where
     }
 }
 
-impl<X, I, L, C> SMTransition<SelectFilingDocuments, PrepareSecRequest<FilingDocumentSet>>
-    for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, C>
+impl<X, I, L, K, C> SMTransition<SelectFilingDocuments, PrepareSecRequest<FilingDocumentSet>>
+    for ExtractFilingSuperState<SelectFilingDocuments, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait,
 {
     type NewStateMachine =
-        ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, C>;
+        ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -682,13 +719,14 @@ where
     }
 }
 
-impl<X, I, L, C>
+impl<X, I, L, K, C>
     Transition<PrepareSecRequest<FilingDocumentSet>, ExecuteSecRequest<FilingDocumentSet, C>>
-    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, C>
+    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -702,17 +740,18 @@ where
     }
 }
 
-impl<X, I, L, C>
+impl<X, I, L, K, C>
     SMTransition<PrepareSecRequest<FilingDocumentSet>, ExecuteSecRequest<FilingDocumentSet, C>>
-    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, C>
+    for ExtractFilingSuperState<PrepareSecRequest<FilingDocumentSet>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
     type NewStateMachine =
-        ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, C>;
+        ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -721,12 +760,14 @@ where
     }
 }
 
-impl<X, I, L, C> Transition<ExecuteSecRequest<FilingDocumentSet, C>, StoreFilingDocuments<I, L>>
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, C>
+impl<X, I, L, K, C>
+    Transition<ExecuteSecRequest<FilingDocumentSet, C>, StoreFilingDocuments<I, L, K>>
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
     fn transition_to_next_state_sec(self) -> Result<Self::NewStateMachine, TransitionError> {
@@ -737,6 +778,7 @@ where
                 self.context.ingestion_mode,
                 self.context.instance_repository.clone(),
                 self.context.labels_repository.clone(),
+                self.context.calculations_repository.clone(),
             ))?
             .with_inputs(self.context.inputs.clone()),
             input: ExtractFilingSuperStateData,
@@ -746,15 +788,17 @@ where
     }
 }
 
-impl<X, I, L, C> SMTransition<ExecuteSecRequest<FilingDocumentSet, C>, StoreFilingDocuments<I, L>>
-    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, C>
+impl<X, I, L, K, C>
+    SMTransition<ExecuteSecRequest<FilingDocumentSet, C>, StoreFilingDocuments<I, L, K>>
+    for ExtractFilingSuperState<ExecuteSecRequest<FilingDocumentSet, C>, X, I, L, K, C>
 where
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
     C: SecClientTrait + Executes<FilingDocumentSet>,
 {
-    type NewStateMachine = ExtractFilingSuperState<StoreFilingDocuments<I, L>, X, I, L, C>;
+    type NewStateMachine = ExtractFilingSuperState<StoreFilingDocuments<I, L, K>, X, I, L, K, C>;
 
     fn transition_to_next_state(self) -> Result<Self::NewStateMachine, &'static str> {
         Err(
@@ -790,7 +834,8 @@ mod tests {
     use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
     use crate::tests::fixtures::sample_input_document::daily_index_inputs;
     use crate::tests::fixtures::sample_write_repository::{
-        FakeFilingIndexRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeFilingIndexRepository, FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
     };
 
     type TestSuperState<S> = ExtractFilingSuperState<
@@ -798,6 +843,7 @@ mod tests {
         FakeFilingIndexRepository,
         FakeXbrlInstanceRepository,
         FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository,
         RoutingSecClient,
     >;
 
@@ -816,6 +862,8 @@ mod tests {
     type FilingIndexFilesystemRepository = FilesystemRepository<Write, RawDocument<RawFilingIndex>>;
     type InstanceFilesystemRepository = FilesystemRepository<Write, RawDocument<RawXbrlInstance>>;
     type LabelsFilesystemRepository = FilesystemRepository<Write, RawDocument<RawXbrlLabels>>;
+    type CalculationsFilesystemRepository =
+        FilesystemRepository<Write, RawDocument<RawXbrlCalculations>>;
 
     fn sec_client() -> RoutingSecClient {
         RoutingSecClient::new()
@@ -851,6 +899,7 @@ mod tests {
                 FakeFilingIndexRepository::new(),
                 FakeXbrlInstanceRepository::new(),
                 FakeXbrlLabelsRepository::new(),
+                FakeXbrlCalculationsRepository::new(),
             ),
         }
     }
@@ -925,6 +974,7 @@ mod tests {
         FilingIndexFilesystemRepository,
         InstanceFilesystemRepository,
         LabelsFilesystemRepository,
+        CalculationsFilesystemRepository,
         RoutingSecClient,
     > {
         ExtractFilingSuperState::builder()
@@ -950,6 +1000,13 @@ mod tests {
                 FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<RawXbrlLabels>>()
+                    .root(root)
+                    .build(),
+            )
+            .calculations_repository(
+                FilesystemRepository::builder()
+                    .writer()
+                    .document_type::<RawDocument<RawXbrlCalculations>>()
                     .root(root)
                     .build(),
             )
@@ -1200,6 +1257,7 @@ mod tests {
             .filing_index_repository(FakeFilingIndexRepository::new())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         let expected_result = Some((SELECT_FILING_DOCUMENTS.to_string(), "[FailedDocumentSelection] Failed to select the filing documents, Caused by: [MissingXbrlInstance] The folder of filing '0000003545-26-000047' holds no XBRL instance".to_string()));
@@ -1275,6 +1333,7 @@ mod tests {
             .filing_index_repository(FakeFilingIndexRepository::new())
             .instance_repository(instance_repository.clone())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         let expected_result = vec![IngestionMode::Backfill];
@@ -1303,6 +1362,7 @@ mod tests {
             .filing_index_repository(filing_index_repository.clone())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         let expected_result = vec![IngestionMode::Backfill];
@@ -1330,6 +1390,7 @@ mod tests {
             .filing_index_repository(filing_index_repository.clone())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .inputs(daily_index_inputs())
             .build();
 
@@ -1365,6 +1426,7 @@ mod tests {
             .filing_index_repository(FakeFilingIndexRepository::new())
             .instance_repository(FakeXbrlInstanceRepository::new())
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         let expected_result = Some(FilingDocumentsRef::new(filing_ref(), false));
@@ -1445,6 +1507,7 @@ mod tests {
                 FakeFilingIndexRepository,
                 FakeXbrlInstanceRepository,
                 FakeXbrlLabelsRepository,
+                FakeXbrlCalculationsRepository,
                 RoutingSecClient,
             >,
         >();

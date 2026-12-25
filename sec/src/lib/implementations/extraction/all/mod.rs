@@ -47,8 +47,8 @@ use crate::shared::http_client::implementations::sec_client::error::FailedSecReq
 use crate::shared::notes_period::NotesPeriod;
 use crate::shared::raw_document::RawDocument;
 use crate::shared::raw_source::{
-    RawDailyIndex, RawFilingIndex, RawFullIndex, RawNotesArchive, RawSubmissions, RawXbrlInstance,
-    RawXbrlLabels,
+    RawDailyIndex, RawFilingIndex, RawFullIndex, RawNotesArchive, RawSubmissions,
+    RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
 };
 use crate::shared::request::implementations::sec_request::{FilingIndex, FullIndex};
 use crate::shared::response::implementations::sec_response::{SecResponse, ZipHeadBody};
@@ -297,6 +297,7 @@ where
         DocumentStore<Write, RawDocument<RawFilingIndex>>,
         DocumentStore<Write, RawDocument<RawXbrlInstance>>,
         DocumentStore<Write, RawDocument<RawXbrlLabels>>,
+        DocumentStore<Write, RawDocument<RawXbrlCalculations>>,
         C,
     >: IntoStateMachineStream,
     ExtractSubmissionsSuperState<
@@ -506,6 +507,12 @@ mod tests {
                     .build()
                     .into(),
                 labels: FilesystemRepository::builder()
+                    .writer()
+                    .document_type::<RawDocument<_>>()
+                    .root(root.path())
+                    .build()
+                    .into(),
+                calculations: FilesystemRepository::builder()
                     .writer()
                     .document_type::<RawDocument<_>>()
                     .root(root.path())

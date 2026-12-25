@@ -189,6 +189,12 @@ mod run_loop {
                 .root(root.path())
                 .build()
                 .into(),
+            calculations: FilesystemRepository::builder()
+                .writer()
+                .document_type::<RawDocument<_>>()
+                .root(root.path())
+                .build()
+                .into(),
             submissions: FilesystemRepository::builder()
                 .writer()
                 .document_type::<RawDocument<_>>()
@@ -554,6 +560,68 @@ mod run_loop {
             BTreeMap::from([(INDEX_URL.to_string(), 1), (SUBMISSIONS_URL.to_string(), 1)]);
 
         let result = second_client.inner.request_counts.per_key();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A folder with an XBRL instance and a calculation file.
+    const FOLDER_INDEX_WITH_CALCULATION_FILE: &[u8] = br#"{"directory":{"item":[{"name":"alco-20260908_htm.xml"},{"name":"alco-20260908_cal.xml"}]}}"#;
+    const CALCULATION_FILE_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_cal.xml";
+
+    /// The stored calculation file of the 10-Q of 2026-10-26, under the storage root.
+    const STORED_CALCULATION_FILE: &str = "sec/filings/CIK0000003545/0000003545-26-000047/cal.xml";
+
+    /// Runs 2026-10-26 twice in one store with a folder that lists a calculation file, and calls
+    /// `change` with the path of the stored calculation file between the runs. Returns how often the
+    /// second run requests the calculation file.
+    async fn calculation_file_requests_after(
+        change: impl FnOnce(&std::path::Path) -> std::io::Result<()>,
+    ) -> Option<usize> {
+        let root = temporary_root();
+        let dates = [date("2026-10-26")];
+        let folder = [(200, "application/json", FOLDER_INDEX_WITH_CALCULATION_FILE)];
+        let client = || {
+            sec_client_with_folder(&folder).route(CALCULATION_FILE_URL, 200, "text/xml", b"<cal/>")
+        };
+        let _ = run_offline_in(&root, &dates, &client()).await;
+        change(&root.path().join(STORED_CALCULATION_FILE))
+            .expect("Given a file that the first run stored, changing it should always succeed");
+        let second_client = client();
+        let _ = run_offline_in(&root, &dates, &second_client).await;
+        second_client
+            .inner
+            .request_counts
+            .per_key()
+            .get(CALCULATION_FILE_URL)
+            .copied()
+    }
+
+    #[tokio::test]
+    async fn should_fetch_the_calculation_file_again_when_the_stored_file_is_missing() {
+        let expected_result = Some(1);
+
+        let result = calculation_file_requests_after(|file| std::fs::remove_file(file)).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fetch_the_calculation_file_again_when_the_stored_file_fails_the_sha256_check() {
+        // The same 6 bytes as the stored `<cal/>`, so the size check passes and the SHA-256 check
+        // fails.
+        let expected_result = Some(1);
+
+        let result = calculation_file_requests_after(|file| std::fs::write(file, b"<caX/>")).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_not_fetch_the_calculation_file_again_when_the_stored_file_is_intact() {
+        let expected_result = None;
+
+        let result = calculation_file_requests_after(|_| Ok(())).await;
 
         assert_eq!(result, expected_result);
     }
@@ -1315,6 +1383,7 @@ mod live {
             filing_index: writer(root).into(),
             instance: writer(root).into(),
             labels: writer(root).into(),
+            calculations: writer(root).into(),
             submissions: writer(root).into(),
         }
     }

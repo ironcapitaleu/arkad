@@ -145,6 +145,7 @@ flowchart TB
     F --> F1["index.json"]:::file
     F --> F2["instance.xml"]:::file
     F --> F3["lab.xml"]:::file
+    F --> F4["cal.xml"]:::file
     ROOT --> S["submissions/"]:::dir --> S1["CIK0000320193.json"]:::file
     ROOT --> C["companyfacts/"]:::dir --> C1["CIK0000320193.json"]:::file
 ```
@@ -157,11 +158,12 @@ flowchart TB
 | Folder index | `raw_filing_index` | `sec/filings/CIK##########/<accession number>/index.json` |
 | XBRL instance | `raw_xbrl_instance` | `sec/filings/CIK##########/<accession number>/instance.xml` |
 | Label file | `raw_xbrl_labels` | `sec/filings/CIK##########/<accession number>/lab.xml` |
+| Calculation file | `raw_xbrl_calculations` | `sec/filings/CIK##########/<accession number>/cal.xml` |
 | `submissions` | `raw_submissions` | `sec/submissions/CIK##########.json` |
 | Company Facts | `raw_company_facts` | `sec/companyfacts/CIK##########.json` |
 
 The CIK in a key has 10 digits with leading zeros. The accession number keeps its dashes. The
-instance and the label file get fixed names, so a reader finds them without a listing.
+instance, the label file, and the calculation file get fixed names, so a reader finds them without a listing.
 
 ### Metadata of Each Document
 
@@ -180,7 +182,7 @@ Every metadata file has the same top-level fields:
 | `ingestion_mode` | `backfill` or `incremental` | Run field |
 | `producer` | The code that wrote it: name, crate version, git commit | Run field |
 
-The instance, the label file, and the folder index name the daily index that listed the filing in
+The instance, the label file, the calculation file, and the folder index name the daily index that listed the filing in
 `inputs`. The Notes file, `submissions`, and Company Facts name no input.
 
 ### How a Write Works
@@ -283,13 +285,14 @@ endpoint. Sizes are bodies without gzip, measured on 2026-11-02 unless the table
 | Folder index | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/index.json` | Accession number | The files of one filing: name, size, last-modified | `FilingIndex` | `backfill`, catch-up, and `daily_filings` | Yes | 8 KB for a 10-Q with 86 files |
 | XBRL instance | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_htm.xml` | Accession number and file name | All values of one filing, with dimensions | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 3.9 MB for one 10-Q. 2.8 KB for one small filer |
 | Label file | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_lab.xml` | Accession number and file name | The labels the company gave to its concepts | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes | 0.88 MB for the same 10-Q |
+| Calculation file | `www.sec.gov/Archives/edgar/data/<cik>/<accession>/<name>_cal.xml`, or `<name>.xsd` | Accession number and file name | The sums of the filer: which concepts add up to which total ([ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)) | `FilingDocumentSet` | `backfill`, catch-up, and `daily_filings` | Yes. No code reads it | Not measured |
 | `submissions` | `data.sec.gov/submissions/CIK##########.json` | CIK | Name, SIC and its description, tickers, exchanges, former names, EIN, fiscal year end, addresses. It has an `lei` field, but the field was `null` for all 5 companies checked on 2026-11-02, among them JPMorgan Chase and Goldman Sachs. The last 1,000 filings with form, dates, and XBRL flags | `Submissions` | The facade with `SubmissionsMode::Fetch`, and `backfill().submissions()`. The binaries fetch none | Yes | 164 KB for CIK 320193 |
 | Company Facts | `data.sec.gov/api/xbrl/companyfacts/CIK##########.json` | CIK | All values of all filings of one company, without dimensions. The entity name | `CompanyFacts` | Only `stream_etl` and the `extraction` demo | Yes, when called | 3.8 MB for CIK 320193 |
 | Company tickers | `www.sec.gov/files/company_tickers.json` | None | One entry per ticker: CIK, ticker, and company title. A company with two share classes has two entries | `CompanyTickers` | `daily_filings`, once per run | Yes, at `sec/company_tickers/latest.json` and `sec/company_tickers/<YYYY-MM-DD>.json` | 791 KB, 10,341 entries of 7,952 CIKs on 2026-12-05 |
 | Full index | `www.sec.gov/Archives/edgar/full-index/YYYY/QTRn/form.idx` and `xbrl.idx` | Quarter | One row per filing of the quarter: form, company name, CIK, date filed, path. `xbrl.idx` lists only filings with XBRL. [ADR 0003](../../../docs/adr/0003-full-index-source.md) picks `form.idx` | `FullIndex`, for `form.idx` | `backfill`, catch-up | Yes, `form.idx` | `form.idx` for 2026 Q3: 47.2 MB, or 4.8 MB as `form.gz`. `xbrl.idx`: 5.1 MB |
 
 `FilingDocument` fetches one file of a folder. The filing machine uses `FilingDocumentSet`, which
-fetches the instance and the label file of one filing.
+fetches the instance, the label file, and the calculation file of one filing.
 
 ### Overlap of the Data
 
@@ -361,18 +364,22 @@ against its stored filings.
 4. Stored as `RawFilingIndex`, before the selection of the files. A filing without an instance
    keeps this file as the record that it is unextractable.
 5. Provenance: the metadata of the request, the `filing` fields, and the daily index as input.
-6. `SelectFilingDocuments` picks the instance and the label file:
+6. `SelectFilingDocuments` picks the instance, the label file, and the calculation file:
    - The instance is the file that ends in `_htm.xml`. If none exists, it is the one `.xml` file
      that is not `FilingSummary.xml` and not a linkbase.
-   - The label file ends in `_lab.xml`. A filing without one stores the instance only.
-   - A rule that matches two files fails the filing with `AmbiguousFilingDocument`.
+   - The label file ends in `_lab.xml`. A filing can have none.
+   - The calculation file ends in `_cal.xml`. If none exists, it is the one `.xsd` file. A filing
+     with two candidates has no calculation file.
+   - A rule for the instance or the label file that matches two files fails the filing with
+     `AmbiguousFilingDocument`.
 
-#### XBRL Instance and Label File
+#### XBRL Instance, Label File, and Calculation File
 
 1. Key: the accession number and the file names from the folder index.
 2. Request: one GET per file.
 3. Response: XML.
-4. Stored as `RawXbrlInstance` under `instance.xml` and `RawXbrlLabels` under `lab.xml`. The
+4. Stored as `RawXbrlInstance` under `instance.xml`, `RawXbrlLabels` under `lab.xml`, and
+   `RawXbrlCalculations` under `cal.xml`. The
    metadata keeps the SEC file name in `requested_url`.
 5. Provenance: the `filing` fields, and the daily index that listed the filing as the input.
 
@@ -435,9 +442,9 @@ flowchart TB
     DI -- "no, no later index" --> P["Pending or failed,<br/>by the window rules"]:::fail
     SD --> F["For each filing, at most 8 at once"]:::step
     F --> R{"In the store?"}
-    R -- "intact instance, label file intact or not listed" --> S1["Already stored,<br/>no request"]:::skip
+    R -- "intact instance, label and calculation file<br/>intact or not listed" --> S1["Already stored,<br/>no request"]:::skip
     R -- "folder index without instance" --> S2["Unextractable,<br/>no request"]:::skip
-    R -- "nothing" --> X["Fetch and store index.json,<br/>select files, fetch and store<br/>instance and label file"]:::step
+    R -- "nothing" --> X["Fetch and store index.json,<br/>select files, fetch and store<br/>instance, label file, and calculation file"]:::step
     X -- "transient failure" --> RT["Retry after 60 s"]:::fail
     RT -- "retry" --> X
     RT -- "second attempt fails" --> C
@@ -473,8 +480,8 @@ A `backfill` run that finishes without a failure leaves:
 
 - One Notes file for each published period, 79 on 2026-10-31.
 - One daily index for each date with filings, from the cut-over date to yesterday.
-- For each selected filing of those dates: `index.json`, and `instance.xml` and `lab.xml` if the
-  folder has them.
+- For each selected filing of those dates: `index.json`, and `instance.xml`, `lab.xml`, and `cal.xml`
+  if the folder has them.
 - One `submissions` file for each company of those filings.
 - A metadata file beside each document. All of them carry the same `execution_id`. The Notes
   files carry `backfill`, the rest carry `incremental`.
@@ -487,7 +494,7 @@ A rerun with the same dates sends requests only for work that is not done:
 | -------- | --------------- |
 | Notes file | Skipped if the stored file passes the size and SHA-256 check. No request |
 | Daily index | Fetched again. The repository skips the write if the bytes are equal |
-| Filing | Skipped if the stored instance passes the check and the stored label file passes it or is not listed. Also skipped if the stored folder index lists no instance. No request |
+| Filing | Skipped if the stored instance passes the check, and the stored label file and calculation file each pass it or are not listed. Also skipped if the stored folder index lists no instance. No request |
 | `submissions` | Fetched again. The repository skips the write if the bytes are equal, and replaces the file otherwise |
 
 A skipped write keeps the run fields of the first run. So `execution_id` and `produced_at` name

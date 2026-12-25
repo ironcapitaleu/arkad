@@ -2,7 +2,7 @@
 //!
 //! Implements the [`TryFrom`] conversion producing a [`StoreFilingDocuments`] from an
 //! [`ExecuteSecRequest`] of the [`FilingDocumentSet`] kind, the `execution_id`, the ingestion mode,
-//! and the two storage repositories.
+//! and the three storage repositories.
 //!
 //! It moves the [`Arc`](std::sync::Arc) of the responses from the output of the source state and
 //! keeps no clone of it. It copies the filing from its context and the `User-Agent` from its
@@ -21,17 +21,19 @@
 //! use storage::implementations::repository::filesystem::IngestionMode;
 //! use uuid::Uuid;
 //!
-//! fn store_as_filing_documents<I, L>(
+//! fn store_as_filing_documents<I, L, K>(
 //!     state: ExecuteSecRequest<NotesFile, SecClient>,
 //!     instances: I,
 //!     labels: L,
+//!     calculations: K,
 //! ) {
-//!     let _next = StoreFilingDocuments::<I, L>::try_from((
+//!     let _next = StoreFilingDocuments::<I, L, K>::try_from((
 //!         state,
 //!         Uuid::nil(),
 //!         IngestionMode::Incremental,
 //!         instances,
 //!         labels,
+//!         calculations,
 //!     ));
 //! }
 //! ```
@@ -64,20 +66,21 @@ use crate::shared::request::implementations::sec_request::{
 };
 use crate::shared::url::Url;
 
-impl<I, L, C: SecClientTrait>
+impl<I, L, K, C: SecClientTrait>
     TryFrom<(
         ExecuteSecRequest<FilingDocumentSet, C>,
         Uuid,
         IngestionMode,
         I,
         L,
-    )> for StoreFilingDocuments<I, L>
+        K,
+    )> for StoreFilingDocuments<I, L, K>
 {
     type Error = TransitionError;
 
     /// Builds a [`StoreFilingDocuments`] from a computed [`ExecuteSecRequest`] of the
     /// [`FilingDocumentSet`] kind, the `execution_id`, the ingestion mode, the repository of the
-    /// instances, and the repository of the label files.
+    /// instances, the repository of the label files, and the repository of the calculation files.
     ///
     /// # Errors
     ///
@@ -87,12 +90,20 @@ impl<I, L, C: SecClientTrait>
     /// documents than its context. The keys and the URLs follow the context, so a mismatch
     /// stores a file under the wrong filing.
     fn try_from(
-        (state, execution_id, ingestion_mode, instance_repository, labels_repository): (
+        (
+            state,
+            execution_id,
+            ingestion_mode,
+            instance_repository,
+            labels_repository,
+            calculations_repository,
+        ): (
             ExecuteSecRequest<FilingDocumentSet, C>,
             Uuid,
             IngestionMode,
             I,
             L,
+            K,
         ),
     ) -> Result<Self, TransitionError> {
         let (input, output, context) = state.into_parts();
@@ -112,18 +123,23 @@ impl<I, L, C: SecClientTrait>
         let labels_url = documents
             .label_file()
             .map(|label_file| requested_file_url(filing, label_file));
+        let calculations_url = documents
+            .calculation_file()
+            .map(|calculation_file| requested_file_url(filing, calculation_file));
         let new_input = StoreFilingDocumentsInput::new(
             output_data.response,
             filing.clone(),
             instance_url,
             labels_url,
             input.sec_client.user_agent().clone(),
-        );
+        )
+        .with_calculations_url(calculations_url);
         let new_context = StoreFilingDocumentsContext::new(
             execution_id,
             ingestion_mode,
             instance_repository,
             labels_repository,
+            calculations_repository,
         );
 
         Ok(Self::new(new_input, new_context))
@@ -157,7 +173,7 @@ mod tests {
     use crate::shared::user_agent::UserAgent;
     use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
     use crate::tests::fixtures::sample_write_repository::{
-        FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
     };
 
     const SAMPLE_EXECUTION_ID: Uuid = Uuid::from_u128(7);
@@ -170,7 +186,11 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_lab.xml";
 
     type TestExecute = ExecuteSecRequest<FilingDocumentSet, RoutingSecClient>;
-    type TestStore = StoreFilingDocuments<FakeXbrlInstanceRepository, FakeXbrlLabelsRepository>;
+    type TestStore = StoreFilingDocuments<
+        FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository,
+    >;
 
     fn filing() -> FilingRef {
         FilingRef::new(
@@ -218,13 +238,17 @@ mod tests {
     }
 
     async fn store(label_file: Option<&str>) -> TestStore {
-        let documents = document_set(INSTANCE, label_file);
+        store_documents(document_set(INSTANCE, label_file)).await
+    }
+
+    async fn store_documents(documents: FilingDocumentSetRef) -> TestStore {
         StoreFilingDocuments::try_from((
             execute_with_output(documents.clone(), documents).await,
             SAMPLE_EXECUTION_ID,
             IngestionMode::Backfill,
             FakeXbrlInstanceRepository::new(),
             FakeXbrlLabelsRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
         ))
         .expect("Given a source state with output, the transition should always succeed")
     }
@@ -274,6 +298,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_build_the_calculations_url_from_the_file_name_when_the_filing_has_one() {
+        let documents = FilingDocuments::new(INSTANCE, None)
+            .with_calculation_file(Some(LABEL_FILE.to_string()));
+        let state = store_documents(FilingDocumentSetRef::new(filing(), documents)).await;
+
+        let expected_result = Some(LABEL_FILE_URL);
+
+        let result = state
+            .input_data()
+            .calculations_url
+            .as_ref()
+            .map(Url::as_str);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_set_no_labels_url_when_the_filing_has_no_label_file() {
         let state = store(None).await;
 
@@ -306,6 +347,7 @@ mod tests {
             IngestionMode::Backfill,
             FakeXbrlInstanceRepository::new(),
             FakeXbrlLabelsRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
         );
 
         let result = state.context_data();
@@ -325,7 +367,7 @@ mod tests {
             transition::FailedContextConversion::new(
                 EXECUTE_SEC_REQUEST,
                 STORE_FILING_DOCUMENTS,
-                "The request targets 'https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/' for documents '0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml)', but the context names documents '0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None)'",
+                "The request targets 'https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/' for documents '0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml, Calculation File: None)', but the context names documents '0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None, Calculation File: None)'",
             ),
         ));
 
@@ -335,6 +377,7 @@ mod tests {
             IngestionMode::Backfill,
             FakeXbrlInstanceRepository::new(),
             FakeXbrlLabelsRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
         ));
 
         assert_eq!(result, expected_result);
@@ -355,6 +398,7 @@ mod tests {
             IngestionMode::Backfill,
             FakeXbrlInstanceRepository::new(),
             FakeXbrlLabelsRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
         ));
 
         assert_eq!(result, expected_result);
@@ -376,10 +420,11 @@ mod tests {
             PrepareSecRequest, PrepareSecRequestContext, PrepareSecRequestInput,
         };
         use crate::shared::raw_document::RawDocument;
-        use crate::shared::raw_source::{RawXbrlInstance, RawXbrlLabels};
+        use crate::shared::raw_source::{RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels};
 
         type InstanceRepository = FilesystemRepository<Write, RawDocument<RawXbrlInstance>>;
         type LabelsRepository = FilesystemRepository<Write, RawDocument<RawXbrlLabels>>;
+        type CalculationsRepository = FilesystemRepository<Write, RawDocument<RawXbrlCalculations>>;
 
         const FILING_FOLDER: &str = "sec/filings/CIK0000003545/0000003545-26-000047";
 
@@ -405,6 +450,14 @@ mod tests {
                 .build()
         }
 
+        fn calculations_repository(root: &Path) -> CalculationsRepository {
+            FilesystemRepository::builder()
+                .writer()
+                .document_type::<RawDocument<RawXbrlCalculations>>()
+                .root(root)
+                .build()
+        }
+
         async fn run(
             sec_client: RoutingSecClient,
             label_file: Option<&str>,
@@ -425,6 +478,7 @@ mod tests {
                 IngestionMode::Incremental,
                 instance_repository(root),
                 labels_repository(root),
+                calculations_repository(root),
             ))
             .expect("Given an executed request, the transition should always succeed");
             store.compute_output_data_async().await

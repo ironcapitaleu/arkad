@@ -91,6 +91,12 @@ fn repositories(root: &TempDir) -> DailyFilingsRepositories {
             .root(root.path())
             .build()
             .into(),
+        calculations: FilesystemRepository::builder()
+            .writer()
+            .document_type::<RawDocument<_>>()
+            .root(root.path())
+            .build()
+            .into(),
         submissions: FilesystemRepository::builder()
             .writer()
             .document_type::<RawDocument<_>>()
