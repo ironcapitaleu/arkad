@@ -1,0 +1,6 @@
+{
+  "description": "The dividends on common stock of a fourth quarter have the rule of the sum next to the dividends on preferred stock, and the rule of the part alone. A balance has a fact without a first day.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}
