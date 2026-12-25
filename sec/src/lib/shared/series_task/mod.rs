@@ -199,7 +199,7 @@ pub struct SeriesTaskContext<D> {
     /// The required standard concepts of the plug-in, such as
     /// [`UsGaap::required_concepts`](xbrl::us_gaap::UsGaap::required_concepts).
     pub required: Vec<CanonicalElementKind>,
-    /// The registry whose segment axes mark the product totals, such as
+    /// The registry whose segment axes give the segment sums and mark the product totals, such as
     /// [`RegistryHandle::us_gaap`].
     pub registry: RegistryHandle,
 }

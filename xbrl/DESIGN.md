@@ -694,8 +694,8 @@ A value that `core/roll-up/<group>@1` derived from a group makes that group hold
 So the check of that group is skipped for that period.
 
 - `check_roll_ups` in `core/roll_up_check.rs` runs the checks on the series of one entity. It
-  takes the facts of `core/period/q4-from-fy@2` and of `core/roll-up/<group>@1` next to the
-  series.
+  takes the facts of `core/period/q4-from-fy@2`, of `core/roll-up/<group>@1`, and of the segment
+  sum next to the series.
 - A closed group gets no check for a period if a member has no value and is not zero if absent,
   or if dedup blocks a member. `ExchangeRateEffect` counts as zero in the check.
 - The values of one period end and length in quarters share a slot, which holds every group of
@@ -4373,7 +4373,7 @@ never fails. The shape of its finding follows
 - **Filled.** A value without dimensions of the concept fills the period of report if its end lies
   within 7 days of it. A value of any length fills it, except a short duration (see "Durations
   Under 46 Days"). A value of the series counts, from any
-  filing, and so does a value of Tier 3 or of `core/period/q4-from-fy@2`.
+  filing, and so does a value of Tier 3, of `core/period/q4-from-fy@2`, or of the segment sum.
 - **Finding.** Each required concept that no value fills gives one `MissingRequired` finding with
   the entity, the filing, the concept, and the period of report.
 - **Reason.** `Conflict` if dedup blocks a value of the concept at the period of report.

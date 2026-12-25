@@ -128,7 +128,8 @@ mod tests {
     /// The concept, the period, and the rule of a standardized fact.
     type Summary = (CanonicalElementKind, String, String);
 
-    /// Runs [`standardize_series`] with [`UsGaap`] and its segment axes.
+    /// Runs [`standardize_series`] with [`UsGaap`] and its segment axes. The registry borrows the
+    /// plug-in, so without this helper each test builds both.
     fn outcome_of(
         candidates: &[Candidate],
         filings: &[Filing],
@@ -611,6 +612,20 @@ mod tests {
         )];
 
         let result = company_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_missing_concept_when_a_segment_sum_fills_it() {
+        let cash = BalanceSheetConcept::CashAndEquivalents;
+        let candidates = covering_segments(cash);
+        let filings = vec![filing("10-K", date(2024, 9, 28), "0928")];
+        let required = [cash.element()];
+
+        let expected_result: Vec<&str> = Vec::new();
+
+        let result = kinds(&outcome_of(&candidates, &filings, &[], Vec::new(), &required).findings);
 
         assert_eq!(result, expected_result);
     }

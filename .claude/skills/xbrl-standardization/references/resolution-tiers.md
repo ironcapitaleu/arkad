@@ -1,6 +1,6 @@
 ---
 source: xbrl/DESIGN.md (section "3) Resolution", "Three Layers")
-last-verified: 2026-11-09
+last-verified: 2026-12-25
 update-frequency: on-design-change
 ---
 
@@ -51,6 +51,9 @@ are present.
 Example: `Liabilities` absent, but `LiabilitiesCurrent` and `LiabilitiesNoncurrent` present.
 Compute: `Liabilities = LiabilitiesCurrent + LiabilitiesNoncurrent`
 
+The segment sum also gives a value of this tier: the sum of the members of one axis, if their `Assets`
+add up exactly to the `Assets` of the company.
+
 The procedure is in `SKILL.md`, "Computation Rules (Tier 4)".
 
 ## Confidence Model
@@ -60,7 +63,7 @@ The procedure is in `SKILL.md`, "Computation Rules (Tier 4)".
 | 1 | Exact | The first concept of the alias list of a plug-in |
 | 2 | Synonym | A later concept of the alias list, a part with no other part reported, or an ESEF anchor (planned `ifrs` plug-in) |
 | 3 | Derived | An identity the core knows: an accounting identity or a period identity |
-| 4 | Computed | A sum along the calculation tree of a plug-in |
+| 4 | Computed | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum |
 
 The level of a derived or computed value is the weakest of its own level and the levels of its
 inputs. Consumers can filter by level, for example a screener that takes only Exact and Synonym.

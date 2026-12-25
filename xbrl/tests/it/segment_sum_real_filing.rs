@@ -24,16 +24,14 @@ fn should_sum_the_balances_that_kkr_reports_only_per_segment_for_the_10_k_of_202
     let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
         .expect("Given one plug-in with distinct families, the registry should always start");
 
-    let expected_result: Vec<String> = [
-        "CashAndEquivalents 2024-12-31 14878493000.0000",
-        "CashAndEquivalents 2025-12-31 16892147000.0000",
-        "Goodwill 2024-12-31 1019533000.0000",
-        "Goodwill 2025-12-31 1029554000.0000",
-        "OperatingLeaseAssets 2024-12-31 866478000.0000",
-        "OperatingLeaseAssets 2025-12-31 863997000.0000",
-    ]
-    .map(str::to_owned)
-    .to_vec();
+    let expected_result = vec![
+        "CashAndEquivalents 2024-12-31 14878493000.0000".to_owned(),
+        "CashAndEquivalents 2025-12-31 16892147000.0000".to_owned(),
+        "Goodwill 2024-12-31 1019533000.0000".to_owned(),
+        "Goodwill 2025-12-31 1029554000.0000".to_owned(),
+        "OperatingLeaseAssets 2024-12-31 866478000.0000".to_owned(),
+        "OperatingLeaseAssets 2025-12-31 863997000.0000".to_owned(),
+    ];
 
     let result: Vec<String> = standardize_series(
         &resolved.candidates,
