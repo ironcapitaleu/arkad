@@ -155,9 +155,24 @@ Cloud Scheduler starts `daily-run` as `scheduler-runtime`, which has `roles/work
 
 ### Store the Deploy Hook
 
-OpenTofu creates the secret `pages-deploy-hook` without a value. A person creates the hook once and
-stores its URL as a version of the secret, in the project of development only
+The Pages project `arkad-frontend` has one deploy hook per site. A person creates each hook, and the
+URL lives where its caller reads it
 ([ADR 0109](../docs/adr/0109-gold-files-fetched-by-the-pages-build.md)):
+
+| Hook | Branch | Site | Caller | Where the URL lives |
+| ---- | ------ | ---- | ------ | ------------------- |
+| `daily-run` | `dev` | `arkadic.dev` | The workflow `daily-run` | The secret `pages-deploy-hook` in Secret Manager |
+| `production-data` | `main` | `arkadic.com` | The GitHub workflow `production-data.yaml` of `ironcapitaleu/frontend` | The secret `PRODUCTION_DEPLOY_HOOK_URL` of that repository |
+
+GitHub runs the schedule of `production-data.yaml` only from the file on the branch `main` of the
+frontend.
+
+Never store the URL of `production-data` in `pages-deploy-hook`. `daily-run` calls the URL in the
+latest version of that secret. If that URL is the hook of `main`, `daily-run` builds `main`, and
+`arkadic.dev` gets no new data.
+
+**The hook `daily-run`.** OpenTofu creates the secret `pages-deploy-hook` without a value. Store the
+URL as a version of the secret, in the project of development only:
 
 1. In the Cloudflare dashboard, open **Workers & Pages**, then the project `arkad-frontend`, then
    **Settings** > **Build**, and select **Add deploy hook**
@@ -173,8 +188,18 @@ printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --projec
 unset HOOK_URL
 ```
 
+**The hook `production-data`.** Store the URL as a secret of the frontend repository:
+
+1. In the same settings of `arkad-frontend`, select **Add deploy hook**.
+2. Name the hook `production-data`, set the branch to `main`, and copy the URL.
+3. Store the URL. This command asks for it and does not show it:
+
+```bash
+gh secret set PRODUCTION_DEPLOY_HOOK_URL --repo ironcapitaleu/frontend
+```
+
 The URL is the secret of the hook. Never put it in a file, a ticket, or a chat. If the URL leaks,
-delete the hook, create a new one, and store its URL as a new version.
+delete the hook, create a new one, and store its URL in the same place.
 
 ### Run by Hand
 
