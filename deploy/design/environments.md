@@ -201,7 +201,7 @@ variable names. The configuration adds the prefix of the pool to the claim
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
   of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
 - **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
-  `pages-deploy-hook` holds the URL of the deploy hook of the Pages project. OpenTofu creates it
+  `pages-deploy-hook` holds the URL of the deploy hook of the branch `dev`. OpenTofu creates it
   without a value, in `region`, with deletion protection. The secret `api-database-url` holds the
   connection string of `api` to the Supabase project of the environment. OpenTofu creates it the
   same way, and `deploy/tofu/supabase/` writes its versions.
@@ -276,7 +276,7 @@ always belongs to the commit of the git tag.
 | BigQuery dataset | `silver` | One external table `<dataset>_all_units` and one view `<dataset>` per silver dataset. `findings` has two external tables. The views `segments`, `income_statements`, `balance_sheets`, and `cash_flow_statements` read `standardized_facts`. The data stays in the dataset bucket |
 | BigQuery dataset | `gold` | One native table per file of `deploy/tofu/bigquery/gold/`, one procedure `build_<table>` per file of `gold/sql/` but `refresh_mirror.sql`, and the procedure `refresh_mirror(mode, build_id)` ([`daily_build.md`](../../gold/design/daily_build.md), "Dataset `gold`") |
 | Gold files bucket | `<project_id>-gold-files` | The releases of the gold files. Public read. A lifecycle rule deletes each object under `releases/` after 90 days |
-| Secret | `pages-deploy-hook` | The URL of the deploy hook of the Pages project. A person sets the value once ([`README.md`](../README.md), "Store the Deploy Hook") |
+| Secret | `pages-deploy-hook` | The URL of the deploy hook of the branch `dev` of the Pages project. A person sets the value once ([`README.md`](../README.md), "Store the Deploy Hook") |
 
 Every bucket has uniform bucket-level access. Every bucket but the bucket of the gold files has no
 public access. `storage.tf` creates the three data buckets in `region`, with versioning off and `force_destroy = false`. The outputs `buckets`,

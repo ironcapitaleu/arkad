@@ -141,7 +141,7 @@ the mode, and each `maximum_bytes_billed`.
 
 After `gold-daily`, the workflow `daily-run` runs the job `gold-export`. It passes the `build_id` of
 `gold-daily` to the job as the container environment variable `GOLD_BUILD_ID`, an override of this
-run of the job. Then `daily-run` calls the deploy hook of the Pages project. If the export fails,
+run of the job. Then `daily-run` calls the deploy hook of the branch `dev`. If the export fails,
 `daily-run` calls no hook.
 
 ## Dataset `gold`
@@ -743,7 +743,8 @@ The script picks its source by the branch that Pages builds, from `CF_PAGES_BRAN
 
 `main` reads the bucket of development until production has a release
 ([ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md), Amendment 2). The daily
-run starts no build of `main`, so the data of `main` has the date of the last build of `main`.
+run starts no build of `main`. The GitHub workflow `production-data.yaml` of the frontend does, if
+`arkadic.dev` serves newer data than `arkadic.com` (Amendment 3).
 
 The bucket name is not secret, so it is a constant of the script. A push to the frontend also
 builds with the current release, so the data and the code deploy on their own schedules.
@@ -914,5 +915,5 @@ STA-708 creates the service accounts and their roles.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
 - **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
   applies it to the whole script or to each statement.
-- **Production.** The deploy hook belongs to the branch `dev`. Production has no release and no
-  hook.
+- **Production.** The Google Cloud project of production has no release, and its secret
+  `pages-deploy-hook` has no version. `main` reads the release of development.
