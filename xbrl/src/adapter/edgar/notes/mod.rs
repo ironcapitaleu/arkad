@@ -14,7 +14,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-use self::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
+use self::row::{CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 use crate::adapter::edgar::as_is::{
     Candidate, NumberedCopies, number_copies, undeclared_families, unsplit_namespace,
 };
@@ -50,6 +50,9 @@ pub struct NotesFiling {
     pub tag: Vec<TagRow>,
     /// The `tag` rows of the members that the `dim` rows name, at most one per member.
     pub members: Vec<MemberTagRow>,
+    /// The `cal` rows of each group with a US GAAP total of the investing cash flow as a parent, in
+    /// the order of `grp` and `arc`. Empty if no group has such a parent, as in an IFRS filing.
+    pub cal: Vec<CalRow>,
 }
 
 /// The as-is facts, the filing, and the findings of one Notes filing.
@@ -393,6 +396,7 @@ mod tests {
                 datatype: "perShare".to_owned(),
             }],
             members: vec![],
+            cal: vec![],
         }
     }
 

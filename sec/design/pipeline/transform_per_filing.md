@@ -112,10 +112,12 @@ SHA-256 against the metadata on each read.
    each table. `sec::shared::notes_archive` holds this step and the table reads of step 2. `zip`
    reads the ZIP index, `flate2` unzips each member, and `csv` reads the fields
    ([ADR 0065](../../../docs/adr/0065-zip-flate2-and-csv-for-notes-files.md)).
-2. **Read the small tables whole.** It reads `sub.tsv`, `dim.tsv`, and `tag.tsv` into maps: `sub`
+2. **Read the small tables.** It reads `sub.tsv`, `dim.tsv`, and `tag.tsv` into maps: `sub`
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
-   of `2024q1` (measured). `sec::shared::notes_reader` holds this step and steps 3 to 5.
+   of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
+   group sums up the investing cash flow. `sec::shared::notes_reader` holds this step and
+   steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
    ([`extraction_overview.md`](extraction_overview.md), "Filings We Select"). The rows of the other
@@ -124,12 +126,27 @@ SHA-256 against the metadata on each read.
 4. **Split by `adsh`.** It streams `num.tsv` and `txt.tsv` side by side, first in one pass, and in
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
-   the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, and
-   the `tag` rows that the `num` rows name. It adds the provenance of the raw document and sends
+   the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
+   `tag` rows that the `num` rows name, and the `cal` rows of the investing sums. It adds the provenance of the raw document and sends
    the filing to the channel.
 
-`pre.tsv`, `cal.tsv`, and `ren.tsv` stay unread in the MVP. `xbrl` takes its calculation tree from
-the taxonomy release, not from the filing.
+`cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
+is `1` or `-1`, the weight of the child. The table is near empty before `2013q3` (measured on
+2026-12-25 for the selected forms):
+
+| Notes file | Filings | With `cal` rows |
+| ---------- | ------- | --------------- |
+| `2011q3` | 7,016 | 10 |
+| `2013q1` | 6,556 | 94 |
+| `2013q2` | 8,794 | 89 |
+| `2013q3` | 7,674 | 7,096 |
+| `2014q1` | 6,888 | 6,844 |
+| `2016q2` | 7,269 | 7,258 |
+| `2024q1` | 5,762 | 5,605 |
+
+[ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
+needs them. No rule reads the `cal` rows of a filing. `xbrl` takes its calculation tree from the taxonomy
+release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 
@@ -140,6 +157,10 @@ bucket split as the fallback.
 | ----- | ---- | ---------------------------- |
 | Stream | Always first, unless the current unit of the key has `split = buckets` | 463 MB, 45.6 s for the whole unit |
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
+
+Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 156,890
+`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables,
+and 1.8 s to their read of 4.7 s (measured on 2026-12-25).
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.

@@ -1,0 +1,122 @@
+# ADR 0176: The Investing Sums Come From the Calculation Linkbase of the Filer
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-25 |
+| Decided by | The product owner, in the free cash flow session |
+| Ticket | [STA-1075](https://linear.app/state-machine/issue/STA-1075), accessed 2026-12-25 |
+
+## Context
+
+Of 6,139 active companies, 3,131 have a trailing free cash flow, and 3,008 have none. The latest annual filing
+of each of the 3,008 shows these causes:
+
+| Cause | Companies |
+| ----- | --------- |
+| The filing has a property line under an element or a basis that no rule counts | 1,024 |
+| The filing names every line, and none is a purchase of property | 275 |
+| The investing cash flow is 0 or not reported | 568 |
+| The property line is only in some of the needed periods | 470 |
+| No four quarters, or no usable annual cash flow statement | 574 |
+| A line that the measurement could not sort, such as "other" | 97 |
+
+Of the 1,024, 850 use a standard element or basis that no rule counts, and 174 use only an element that no list
+names, often one of their own. A longer list of elements never ends, because each filer can add its own.
+The next two causes need proof that the statement is complete.
+
+A **calculation linkbase** says which elements add up to which total, with a weight of 1 or -1. Two kinds
+exist. The one of US GAAP is the same for every filer, and `xbrl` holds it as the calculation tree. The one of
+the filer belongs to one filing, and it also holds the elements of the filer. The **investing sums** are the
+part of it that adds up to the investing cash flow.
+
+The choice binds the tickets that follow STA-1075: the fetch of the linkbase in the daily run, the rule for
+`CapitalExpenditures`, and the check of its coverage.
+
+## Assumptions
+
+- The linkbase of a filing shows every line of its cash flow statement. A sum that differs from the filed total
+  shows a filing where this is false.
+- The SEC keeps `cal.tsv` in the Notes files, with the same columns.
+
+## Decision
+
+1. **The rule for `CapitalExpenditures` finds the lines in the investing sums of the filing.** It does not
+   guess from a list of elements which lines belong to the investing cash flow.
+2. **For a filing of the Notes files, the sums come from `cal.tsv`.** For a filing of the daily run, they come
+   from the calculation linkbase in its folder.
+3. **The present rules stay for a filing without these sums.** This holds for almost every filing before
+   `2013q3`.
+
+A later ADR holds the rule itself: how it sorts the lines, and when the value is 0.
+
+## Options Considered
+
+Measured on 2026-12-25 on the latest annual filing of each company. A **control** company has a value for
+`CapitalExpenditures` today. A **gap** company has none.
+
+| Option | Control filings whose sums give the filed total | Gap filings whose sums give the filed total |
+| ------ | --- | --- |
+| **Linkbase of the filer (chosen)** | 128 of 130 | 115 of 128, and 115 of 130 with an unnamed element |
+| Calculation tree of US GAAP | 65 of 130 | 49 of 128 |
+| More elements in the present rules | Not measured: it has no sums | The last such rule reaches at most 92 companies ([ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md)) |
+
+The first two rows use the same filings. The control filings are a random sample of all companies with a value.
+The 128 gap filings are a random sample of the 850, and the 130 are one of the 174. The tree was not measured
+on the 130, because it does not hold most of their elements.
+
+- **The linkbase of the filer** also shows if a statement is complete. A second measurement took all
+  533 gap filings that have investing sums and name no property line in them. For 413, the sums give the filed
+  total. In the table of causes, 266 of them are in the second row, 59 in the third, 86 in the last, and 2 in
+  the first. Of the other 120, 101 have
+  no full year, 10 have no investing total, and 9 do not add up.
+- **The tree of US GAAP** does not hold the elements of the filer, so half of the statements stay incomplete.
+- **More elements** help one group of filers at a time.
+
+Coverage of `cal.tsv` in the filings of the selected forms:
+
+| Notes file | Filings | With `cal` rows |
+| ---------- | ------- | --------------- |
+| `2013q1` | 6,556 | 94 |
+| `2013q2` | 8,794 | 89 |
+| `2013q3` | 7,674 | 7,096 |
+| `2014q1` | 6,888 | 6,844 |
+| `2024q1` | 5,762 | 5,605 |
+
+## Consequences
+
+- The transform keeps only the groups with an investing total. For `2024q1`, this adds 12 MB of memory and
+  1.8 s.
+- In `2024q1`, 821 filings have `cal` rows and no US GAAP investing total as a parent. 282 report in IFRS. 405
+  have a cash flow statement without an investing part. In 82, the total has no lines below it. 51 have no sums
+  for the cash flow, and 1 has no investing total among its sums.
+- The daily run fetches one more file per filing. In a sample of 240 filings, 47 have no `_cal.xml`, only the
+  `.xsd`. In a second sample of 240, all 30 filings without a `_cal.xml` hold the linkbase in their `.xsd`.
+- The decision does not fill the 574 companies without four quarters or a usable statement. For the 470 with
+  missing periods, it helps only if the other filings name the purchases under another line.
+- Of the 568 companies with an investing cash flow of 0 or none, the investing sums prove a complete statement
+  for 59, and for 12 they do not. 16 filings were not read. The linkbase of the other 481 has no investing sums.
+  In a random sample of 130 of them, the filed operating and financing cash flow give the filed change in cash
+  for 124. So nothing is missing there. The ticket of the rule must test if their cash flow group shows the same.
+- Two rules exist for one concept. The present rules serve almost every filing before `2013q3`, and each later
+  filing without investing sums. In `2024q1`, these are 978 of 5,762 filings.
+
+## Open Questions
+
+- The daily run must also read a linkbase inside a `.xsd`, or it misses 12% to 20% of the filings. The ticket of
+  the fetch, [STA-1082](https://linear.app/state-machine/issue/STA-1082) (accessed 2026-12-25), covers the
+  file. The ticket of the rule, [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed
+  2026-12-25), covers its parse.
+- The 405 filings without an investing part look like filings without a linkbase, because the transform keeps
+  no group for them. The ticket of the rule decides if it keeps their cash flow group too.
+- IFRS filings need the IFRS totals. No ticket covers them yet.
+- The same source can replace other lists of elements, such as those for debt. The measured result of this
+  rule decides.
+
+## Sources
+
+- `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/<period>_notes.zip`, `cal.tsv` and
+  `sub.tsv`, read on 2026-12-25. The scripts were not committed.
+- The instance and the linkbases of the latest annual filings, read from
+  `https://www.sec.gov/Archives/edgar/data/` on 2026-12-25.
+- The screener file of the site with `as_of` 2026-12-24, read on 2026-12-25.
+- `NotesMaps::read` at `e088434`, on the small tables of `2024q1`.

@@ -145,8 +145,9 @@ Rules of the layout:
   TSV quotes a field that holds a quote or a tab, as in CSV, and the transform removes the quoting
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
-  the `dim` rows that its `num` and `txt` rows name through `dimh`, and the `tag` rows that its
-  `num` rows name through `tag` and `version`. The parser reads only `tag.datatype`, to restore
+  the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
+  `num` rows name through `tag` and `version`, and the `cal` rows of its investing sums. No code reads
+  the `cal` rows ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
 - A parser returns `Finding` values next to its facts. `Finding::UnmappedRow` names a row that the
