@@ -291,6 +291,37 @@ extension concepts. [ADR 0174](0174-an-approved-extension-concept-of-one-company
 investment income. The other six stay without a line of their own, because `CustomerRevenue` holds most of their
 revenue.
 
+## Amendment 7: The Amortization of Policy Acquisition Costs Has a Second Element
+
+Date: 2026-12-25. Decided by the agent of the session. The project lead asked for the missing cost lines of Voya
+Retirement Insurance and Annuity. There is no ticket.
+
+`PolicyAcquisitionCostAmortization` gets a second standard element of US GAAP, and it comes first:
+
+1. `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`, the **wide element**. It also holds the
+   amortization of the value of acquired insurance contracts.
+2. `DeferredPolicyAcquisitionCostAmortizationExpense`, the **narrow element**.
+
+The counts are from the Notes archives of the SEC, read on 2026-12-25. They hold the values of the company for the
+fiscal year, without dimensions:
+
+| Fiscal year | Filings with one of the two | Only the wide element | Both, with two amounts |
+| ----------- | --------------------------- | --------------------- | ---------------------- |
+| 2019 | 107 | 4 | 7 of 12 |
+| 2023 | 91 | 7 | 4 of 6 |
+| 2024 | 98 | 8 | 3 of 6 |
+
+- **Why the wide element comes first.** In the 14 filings with two amounts, 7 show the wide element on the income
+  statement, and none shows the narrow one. For 2023, American International Group and MetLife file the narrow
+  element with a negative sign.
+- **Fourth quarters.** With this order, the year and the nine months have two different elements and two different
+  amounts for 1 company of 2019, and for none of 2023 and 2024. With the other order, 5 companies of 2019 and 1 of 2023
+  mix the two.
+- **Consequence.** Athene, Brighthouse Financial, Corebridge, SiriusPoint, and Voya Financial also get the line.
+- **Consequence.** A company that reports only the narrow element gets the confidence `Synonym` in place of `Exact`.
+- **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
+  line.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

@@ -4510,10 +4510,16 @@ mod tests {
             (
                 IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
                 rule("us-gaap/alias/policy-acquisition-cost-amortization@1"),
-                vec![concept(
-                    "us-gaap",
-                    "DeferredPolicyAcquisitionCostAmortizationExpense",
-                )],
+                vec![
+                    concept(
+                        "us-gaap",
+                        "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+                    ),
+                    concept(
+                        "us-gaap",
+                        "DeferredPolicyAcquisitionCostAmortizationExpense",
+                    ),
+                ],
             ),
             (
                 IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
@@ -9494,6 +9500,78 @@ mod tests {
         let result = reported_values(
             &facts,
             IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_acquisition_cost_amortization_for_the_2025_income_statement_of_voya_retirement()
+     {
+        let facts = facts_of(&[(
+            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+            "102000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policy-acquisition-cost-amortization@1"),
+            BigDecimal::from(102_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_amount_of_the_wide_element_when_metlife_reports_two_amortizations_for_2023()
+    {
+        let facts = facts_of(&[
+            (
+                "DeferredPolicyAcquisitionCostAmortizationExpense",
+                "-1791000000",
+            ),
+            (
+                "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+                "1952000000",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policy-acquisition-cost-amortization@1"),
+            BigDecimal::from(1_952_000_000_i64),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_acquisition_cost_amortization_when_the_filing_reports_only_the_narrow_element()
+     {
+        let facts = facts_of(&[(
+            "DeferredPolicyAcquisitionCostAmortizationExpense",
+            "1000000",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/policy-acquisition-cost-amortization@1"),
+            BigDecimal::from(1_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
         );
 
         assert_eq!(result, expected_result);

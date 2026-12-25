@@ -1554,7 +1554,12 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
-        &["DeferredPolicyAcquisitionCostAmortizationExpense"],
+        // An insurer can report both with two amounts. The first is the line of its income statement. It also
+        // holds the amortization of the value of acquired insurance contracts.
+        &[
+            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+            "DeferredPolicyAcquisitionCostAmortizationExpense",
+        ],
         POLICY_ACQUISITION_COST_AMORTIZATION_RULE,
         false,
     ),

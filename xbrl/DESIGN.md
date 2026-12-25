@@ -2610,7 +2610,7 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 | `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet`. Other parts: `DirectFinancingLeaseLeaseIncome`, `SalesTypeLeaseLeaseIncome` |
 | `BenefitsLossesAndExpenses` | Total benefits, losses, and expenses | `insurer-pretax-income` | −1 | flow | `BenefitsLossesAndExpenses`, `CostsAndExpenses` |
 | `PolicyholderBenefitsAndClaims` | Benefits and claims | `benefits-losses-and-expenses` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet`, `LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1` |
-| `PolicyAcquisitionCostAmortization` | Amortization of policy acquisition costs | `benefits-losses-and-expenses` | +1 | flow | `DeferredPolicyAcquisitionCostAmortizationExpense` |
+| `PolicyAcquisitionCostAmortization` | Amortization of policy acquisition costs | `benefits-losses-and-expenses` | +1 | flow | `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`, `DeferredPolicyAcquisitionCostAmortizationExpense` |
 | `InterestCreditedToPolicyholders` | Interest credited to policyholders | `benefits-losses-and-expenses` | +1 | flow | `InterestCreditedToPolicyholdersAccountBalances` |
 | `Investments` | Total investments | `insurer-assets` | +1 | balance | `Investments` |
 | `PremiumsReceivable` | Premiums receivable | `insurer-assets` | +1 | balance | `PremiumsReceivableAtCarryingValue`, `PremiumsAndOtherReceivablesNet` |
@@ -2657,6 +2657,11 @@ The groups of the insurer template. All are open:
   ([ADR 0159](../docs/adr/0159-template-concepts-in-unlisted-groups.md)).
 - **Known limit.** `PolicyholderBenefitsAndClaims` can be too low. Its second alias holds only the
   claims, and it counts if the filing does not report the first.
+- **`PolicyAcquisitionCostAmortization`** can also hold the amortization of the value of acquired insurance
+  contracts. Its first alias holds both amounts, and it is the line of the income statement. Amendment 7 of
+  [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) gives the counts.
+- **Known limit.** The two aliases of `PolicyAcquisitionCostAmortization` can differ. If a 10-K reports only one and
+  its 10-Qs only the other, the derived fourth quarter mixes the two.
 - **Known limit.** `NetInvestmentIncome` and `InvestmentIncomeNet` can differ: Progressive reports 3,549
   and 4,276 million USD for 2025. If a 10-K reports the first and its 10-Qs only the second, the
   derived fourth quarter mixes the two.
