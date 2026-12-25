@@ -8353,6 +8353,37 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_parts_total_when_the_own_element_has_another_unit() {
+        let mut facts = part_and_own_element("PaymentsForPropertyPercentage", "30");
+        facts[1].unit = Some(
+            Unit::from_str("pure")
+                .expect("Given a hardcoded unit, the creation should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/parts-total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_parts_total_when_the_own_element_covers_the_same_short_period() {
+        let part_and_own = part_and_own_element("PaymentsToAcquirePropertyAndEquipment", "71");
+        let facts = over(date(2024, 6, 1), date(2024, 6, 30), part_and_own);
+
+        let expected_result = vec![];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_parts_total_when_a_segment_has_an_own_element_in_the_same_period() {
         let mut facts = part_and_own_element("PaymentsToAcquireToolsDiesAndMolds", "71");
         facts[1].context.dimensions = Dimensions::new([("BusinessSegments", "Glass")])

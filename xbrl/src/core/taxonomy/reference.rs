@@ -167,7 +167,8 @@ pub struct LineTotal {
     pub only_without: Vec<ConceptName>,
     /// The words that mark another purchase under an element of the filer. The name of such an element starts
     /// with `Payment` or contains `Procurement`, and contains one of the words. If the filing reports it with
-    /// a value other than zero in any period, the sum does not stand for the whole.
+    /// a length, the unit of the sum, and a value other than zero in any period, the sum does not stand for
+    /// the whole. A value of a segment counts only for its own period.
     pub own_payment_words: Vec<&'static str>,
     /// The place of the sum in the order of the resolution.
     pub order: LineTotalOrder,
