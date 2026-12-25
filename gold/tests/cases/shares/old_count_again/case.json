@@ -1,0 +1,6 @@
+{
+  "description": "A filing after a split gives a count from before it. Howmet repeats the total of an earlier filing. DSS takes its restated total back. Both get the split. ENB Financial repeats a total too, but the split would move it away from the count before it, so it gets no split. Known gap: Howmet at 2016-10-04 keeps a count from before the split, because no filing from before the split gives this date.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -658,5 +658,77 @@
     "accepted": "2023-03-01T21:00:00Z",
     "source": "instance",
     "unit_key": "2023-03-01"
+  },
+  {
+    "filing_id": "sec:0001047335-15-000074",
+    "cik": "0001047335",
+    "period_end": "2014-12-31",
+    "value": 14110859,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-08-06",
+    "accepted": "2015-08-06T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2015q3"
+  },
+  {
+    "filing_id": "sec:0001047335-15-000074",
+    "cik": "0001047335",
+    "period_end": "2015-06-30",
+    "value": 14249336,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-08-06",
+    "accepted": "2015-08-06T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2015q3"
+  },
+  {
+    "filing_id": "sec:0001047335-15-000131",
+    "cik": "0001047335",
+    "period_end": "2014-12-31",
+    "value": 1411085,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-11-05",
+    "accepted": "2015-11-05T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2015q4"
+  },
+  {
+    "filing_id": "sec:0001047335-15-000131",
+    "cik": "0001047335",
+    "period_end": "2015-09-30",
+    "value": 14305185,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2015-11-05",
+    "accepted": "2015-11-05T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2015q4"
+  },
+  {
+    "filing_id": "sec:0001047335-16-000180",
+    "cik": "0001047335",
+    "period_end": "2014-12-31",
+    "value": 14110859,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2016-02-19",
+    "accepted": "2016-02-19T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2016q1"
+  },
+  {
+    "filing_id": "sec:0001047335-16-000180",
+    "cik": "0001047335",
+    "period_end": "2015-12-31",
+    "value": 15000616,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2016-02-19",
+    "accepted": "2016-02-19T21:00:00Z",
+    "source": "notes",
+    "unit_key": "2016q1"
   }
 ]

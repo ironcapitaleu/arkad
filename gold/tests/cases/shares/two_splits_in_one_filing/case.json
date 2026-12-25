@@ -1,0 +1,6 @@
+{
+  "description": "One filing shows a split of 3 for 1 and a split of 4 for 1. The earlier counts, with their classes, get the factor 12.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

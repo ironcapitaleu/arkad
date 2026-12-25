@@ -1,4 +1,4 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-992.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_average_shares, gold.mirror_filings, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-970, STA-992.
 -- One row per count of shares outstanding of a company: per CIK and period end.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
@@ -75,21 +75,8 @@ WITH
       AND CAST(totals.total AS FLOAT64) / medians.median > 1 / 500
       AND CAST(totals.total AS FLOAT64) / medians.median < 500
   ),
-  -- The product of the splits filed after each filing date. EXP and LN run on BIGNUMERIC, so a
-  -- product such as 4 times 10 casts to the FLOAT64 40, not 40.000000000000014.
-  factors AS (
-    SELECT
-      filings.cik,
-      filings.filed,
-      EXP(IFNULL(SUM(LN(CAST(split_events.ratio AS BIGNUMERIC))), 0)) AS factor
-    FROM (SELECT DISTINCT cik, filed FROM scaled) AS filings
-    LEFT JOIN `${gold}.split_events` AS split_events
-      ON split_events.cik = filings.cik
-      AND split_events.filed > filings.filed
-    GROUP BY filings.cik, filings.filed
-  ),
   -- For each date: the total and the filing date of the latest filing, the same for the latest
-  -- filing with a class count, and the first filing date. A filing often repeats the total of an
+  -- filing with a class count, and the same for the first filing. A filing often repeats the total of an
   -- earlier date without its classes, so the classes can come from an earlier filing.
   dates AS (
     SELECT
@@ -110,42 +97,295 @@ WITH
         ORDER BY filed DESC, accepted DESC, filing_id DESC
         LIMIT 1
       )[SAFE_OFFSET(0)] AS latest_with_classes,
-      MIN(filed) AS first_filed
+      ARRAY_AGG(
+        STRUCT(total, filed)
+        ORDER BY filed, accepted, filing_id
+        LIMIT 1
+      )[OFFSET(0)] AS first,
+      ARRAY_AGG(STRUCT(total, filed, accepted, filing_id)) AS filed_totals
     FROM scaled
     WHERE period_end >= '2014-01-01'
     GROUP BY cik, period_end
   ),
+  -- The newest total of the filing of each split. One filing can show two splits. A count holds both or
+  -- none, so their product counts. A product of 1 changes no count.
+  splits AS (
+    SELECT
+      split.cik,
+      split.filing_id,
+      split.filed,
+      split.ratio,
+      scaled.period_end,
+      scaled.total
+    FROM (
+      SELECT
+        cik,
+        filing_id,
+        filed,
+        CAST(EXP(SUM(LN(CAST(event.ratio AS BIGNUMERIC)))) AS FLOAT64) AS ratio
+      FROM `${gold}.split_events` AS event
+      GROUP BY cik, filing_id, filed
+      HAVING ABS(SUM(LN(event.ratio))) > 0.001
+    ) AS split
+    LEFT JOIN scaled USING (cik, filing_id)
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY split.cik, split.filing_id
+      ORDER BY scaled.period_end DESC
+    ) = 1
+  ),
+  -- For each split, the last date whose average shares are restated by the ratio, and the last one
+  -- whose average shares are repeated. The average of the shortest period that ends at a date counts.
+  average_steps AS (
+    SELECT
+      cik,
+      filing_id,
+      MAX(IF(ABS(step - 1) < 0.2, period_end, NULL)) AS last_restated,
+      MAX(IF(ABS(step) < 0.2, period_end, NULL)) AS last_repeated
+    FROM (
+      SELECT
+        splits.cik,
+        splits.filing_id,
+        averages.period_end,
+        LN(
+          ARRAY_AGG(
+            IF(averages.filed >= splits.filed, averages.shares, NULL)
+            IGNORE NULLS
+            ORDER BY averages.filed, averages.accepted, averages.filing_id
+            LIMIT 1
+          )[SAFE_OFFSET(0)]
+          / ARRAY_AGG(
+            IF(averages.filed < splits.filed, averages.shares, NULL)
+            IGNORE NULLS
+            ORDER BY averages.filed DESC, averages.accepted DESC, averages.filing_id DESC
+            LIMIT 1
+          )[SAFE_OFFSET(0)]
+        ) / LN(splits.ratio) AS step
+      FROM splits
+      JOIN (
+        SELECT
+          average.cik,
+          average.period_end,
+          average.filing_id,
+          average.filed,
+          average.accepted,
+          CAST(average.shares AS FLOAT64) AS shares
+        FROM `${gold}.mirror_average_shares` AS average
+        WHERE average.shares > 0
+          AND NOT EXISTS (
+            SELECT 1
+            FROM `${gold}.mirror_filings` AS filing
+            WHERE filing.filing_id = average.filing_id
+              AND filing.is_amendment
+          )
+        QUALIFY ROW_NUMBER() OVER (
+          PARTITION BY average.cik, average.filing_id, average.period_end
+          ORDER BY
+            average.period_start DESC,
+            IF(average.source = 'instance', 0, 1),
+            average.unit_key DESC
+        ) = 1
+      ) AS averages
+        ON averages.cik = splits.cik
+        AND averages.period_end <= splits.period_end
+      GROUP BY splits.cik, splits.filing_id, splits.ratio, averages.period_end
+    )
+    GROUP BY cik, filing_id
+  ),
+  -- The dates before the newest date of the filing of a split. `step` is the change to the total of
+  -- the next date, as a part of the split on a log scale: 1 is the full split, 0 is no change.
+  -- `old_step` starts at the last total from before the split instead of the latest total.
+  steps AS (
+    SELECT
+      cik,
+      filing_id,
+      filed,
+      period_end,
+      latest_filed,
+      ABS(LN(next_total / total) / LN(ratio)) AS step,
+      ABS(LN(next_total / old_total) / LN(ratio)) AS old_step
+    FROM (
+      SELECT
+        splits.cik,
+        splits.filing_id,
+        splits.ratio,
+        splits.filed,
+        dates.period_end,
+        dates.latest.filed AS latest_filed,
+        CAST(dates.latest.total AS FLOAT64) AS total,
+        CAST(
+          (
+            SELECT total
+            FROM UNNEST(dates.filed_totals)
+            WHERE filed < splits.filed
+            ORDER BY filed DESC, accepted DESC, filing_id DESC
+            LIMIT 1
+          ) AS FLOAT64
+        ) AS old_total,
+        CAST(
+          IFNULL(
+            LEAD(dates.latest.total) OVER (
+              PARTITION BY splits.cik, splits.filing_id
+              ORDER BY dates.period_end
+            ),
+            splits.total
+          ) AS FLOAT64
+        ) AS next_total
+      FROM splits
+      JOIN dates
+        ON dates.cik = splits.cik
+        AND dates.period_end < splits.period_end
+    )
+  ),
+  -- The last step of 0.25 or more before the filing of a split. If that filing or a later one
+  -- restates the total of the date, and the next total follows the one from before the split, the
+  -- next total is from before the split too.
+  last_steps AS (
+    SELECT
+      cik,
+      filing_id,
+      MAX(period_end) AS period_end,
+      MAX_BY(latest_filed >= filed AND IFNULL(old_step < 0.25, FALSE), period_end) AS is_restated
+    FROM steps
+    WHERE step >= 0.25
+    GROUP BY cik, filing_id
+  ),
+  -- The dates after that last step. Their totals from before the split lead to the total of the split
+  -- without a change, so they hold the split already. The average shares of these dates decide first:
+  -- if one is restated by the ratio, no date holds the split. If one is repeated, a restated total at
+  -- the last step does not count.
+  held_splits AS (
+    SELECT cik, filing_id, period_end
+    FROM (
+      SELECT
+        steps.cik,
+        steps.filing_id,
+        steps.period_end,
+        IFNULL(last_steps.is_restated, FALSE) AS is_restated,
+        average_steps.last_restated,
+        average_steps.last_repeated,
+        MIN(steps.period_end) OVER (PARTITION BY steps.cik, steps.filing_id) AS first_date
+      FROM steps
+      LEFT JOIN last_steps USING (cik, filing_id)
+      LEFT JOIN average_steps USING (cik, filing_id)
+      WHERE steps.period_end > IFNULL(last_steps.period_end, '0001-01-01')
+        AND steps.old_step < 0.25
+    )
+    WHERE IFNULL(last_restated < first_date, TRUE)
+      AND (NOT is_restated OR IFNULL(last_repeated >= first_date, FALSE))
+  ),
+  -- The latest totals from before a split that a filing since the split repeats. A filing before the
+  -- split has the same total, or a filing since the split has the total after the split.
+  repeated_totals AS (
+    SELECT DISTINCT dates.cik, splits.filing_id, dates.period_end
+    FROM dates
+    CROSS JOIN UNNEST(dates.filed_totals) AS earlier
+    JOIN splits
+      ON splits.cik = dates.cik
+      AND splits.filed <= dates.latest.filed
+    WHERE earlier.filed < dates.latest.filed
+      AND IF(
+        earlier.filed < splits.filed,
+        earlier.total = dates.latest.total,
+        ABS(LN(CAST(earlier.total / dates.latest.total AS FLOAT64)) / LN(splits.ratio) - 1) < 0.05
+      )
+  ),
+  -- The splits that each count of a date does not hold yet, as a product. EXP and LN run on
+  -- BIGNUMERIC, so a product such as 4 times 10 casts to the FLOAT64 40, not 40.000000000000014.
+  factors AS (
+    SELECT
+      cik,
+      period_end,
+      EXP(IFNULL(SUM(IF(filed > latest_filed, log_ratio, 0)), 0)) AS latest,
+      EXP(IFNULL(SUM(IF(filed > latest_filed OR is_repeated, log_ratio, 0)), 0)) AS repeated,
+      EXP(IFNULL(SUM(IF(filed > class_filed, log_ratio, 0)), 0)) AS class,
+      EXP(IFNULL(SUM(IF(filed > first_filed, log_ratio, 0)), 0)) AS first
+    FROM (
+      SELECT
+        dates.cik,
+        dates.period_end,
+        dates.latest.filed AS latest_filed,
+        dates.latest_with_classes.filed AS class_filed,
+        dates.first.filed AS first_filed,
+        splits.filed,
+        repeated_totals.cik IS NOT NULL AS is_repeated,
+        IF(held_splits.cik IS NULL, LN(CAST(splits.ratio AS BIGNUMERIC)), 0) AS log_ratio
+      FROM dates
+      LEFT JOIN splits USING (cik)
+      LEFT JOIN held_splits
+        ON held_splits.cik = dates.cik
+        AND held_splits.filing_id = splits.filing_id
+        AND held_splits.period_end = dates.period_end
+      LEFT JOIN repeated_totals
+        ON repeated_totals.cik = dates.cik
+        AND repeated_totals.filing_id = splits.filing_id
+        AND repeated_totals.period_end = dates.period_end
+    )
+    GROUP BY cik, period_end
+  ),
+  -- A repeated total takes its splits only if its value then lies closer, on a log scale, to the last
+  -- value before it that repeats no total. Else the split can be a false one.
+  date_factors AS (
+    SELECT
+      cik,
+      period_end,
+      IF(
+        ABS(LN(CAST(total * repeated / previous AS FLOAT64)))
+          < ABS(LN(CAST(total * latest / previous AS FLOAT64))),
+        repeated,
+        latest
+      ) AS latest,
+      class,
+      first
+    FROM (
+      SELECT
+        factors.*,
+        dates.latest.total AS total,
+        LAST_VALUE(
+          IF(factors.repeated = factors.latest, dates.latest.total * factors.latest, NULL)
+          IGNORE NULLS
+        ) OVER (
+          PARTITION BY dates.cik
+          ORDER BY dates.period_end
+          ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+        ) AS previous
+      FROM factors
+      JOIN dates USING (cik, period_end)
+    )
+  ),
   adjusted AS (
     SELECT
-      dates.cik,
-      dates.period_end,
-      dates.latest.total * latest_factors.factor AS shares,
-      CAST(first_factors.factor AS FLOAT64) AS split_factor,
+      cik,
+      period_end,
+      latest.total * latest_factor AS shares,
+      CAST(first_factor AS FLOAT64) AS split_factor,
       -- The classes count only if the total of their filing, after splits, is within 1% of the
       -- total of the date. A later filing can restate a total by a small amount. A blocked class has
       -- no value and drops out.
       IF(
-        ABS(
-          dates.latest_with_classes.total * class_factors.factor
-            - dates.latest.total * latest_factors.factor
-        ) < 0.01 * dates.latest.total * latest_factors.factor,
+        ABS(latest_with_classes.total * class_factor - latest.total * latest_factor)
+          < 0.01 * latest.total * latest_factor,
         ARRAY(
-          SELECT AS STRUCT class.axis, class.member, class.value * class_factors.factor AS shares
-          FROM UNNEST(dates.latest_with_classes.classes) AS class
+          SELECT AS STRUCT class.axis, class.member, class.value * class_factor AS shares
+          FROM UNNEST(latest_with_classes.classes) AS class
           WHERE class.value IS NOT NULL
         ),
         []
       ) AS classes
-    FROM dates
-    JOIN factors AS latest_factors
-      ON latest_factors.cik = dates.cik
-      AND latest_factors.filed = dates.latest.filed
-    LEFT JOIN factors AS class_factors
-      ON class_factors.cik = dates.cik
-      AND class_factors.filed = dates.latest_with_classes.filed
-    JOIN factors AS first_factors
-      ON first_factors.cik = dates.cik
-      AND first_factors.filed = dates.first_filed
+    FROM (
+      SELECT
+        dates.*,
+        date_factors.latest AS latest_factor,
+        -- A filing with the total of the latest filing counts on the same basis.
+        IF(dates.first.total = dates.latest.total, date_factors.latest, date_factors.first)
+          AS first_factor,
+        IF(
+          dates.latest_with_classes.total = dates.latest.total,
+          date_factors.latest,
+          date_factors.class
+        ) AS class_factor
+      FROM dates
+      JOIN date_factors USING (cik, period_end)
+    )
   ),
   neighbors AS (
     SELECT
