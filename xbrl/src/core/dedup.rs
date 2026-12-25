@@ -123,13 +123,15 @@ pub struct Series {
 /// disagrees with it.
 ///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
-/// weaker if it has a [`Scope`], or if the kind of its rule is
-/// [`RuleId::NARROW_PART_KIND`] or [`RuleId::LINE_TOTAL_KIND`]. If the newest candidate is weaker,
+/// weaker if it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
+/// [`RuleId::LINE_TOTAL_KIND`], or [`RuleId::PARTS_TOTAL_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
 ///
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
+/// - A sum with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] gives way in the same way, also to a
+///   higher narrow part or line total. It is the weakest value, because it knows only some of the parts.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover the line total of two concepts:
@@ -211,19 +213,33 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
     });
 }
 
-/// Drops the candidates that are newer than the filed total, if the newest one is weaker and gives
-/// way to it, as [`newest_filing`] defines it. `group` holds one series, from the oldest filing to
-/// the newest.
+/// Drops the candidates that are newer than a stronger value, if the newest one gives way to it, as
+/// [`newest_filing`] defines it. `group` holds one series, from the oldest filing to the newest.
+///
+/// A sum of parts first meets the newest value that is no such sum. The value that then stands can
+/// give way to a filed total.
 pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
-    let Some(newest) = group.last().filter(|newest| is_weaker(newest)) else {
+    drop_newer_than(group, is_parts_total);
+    drop_newer_than(group, is_weaker);
+}
+
+/// Drops the candidates after the newest one that `is_weak` does not accept, if `is_weak` accepts the
+/// last candidate and the last one gives way to it.
+fn drop_newer_than(group: &mut Vec<&Candidate>, is_weak: fn(&Candidate) -> bool) {
+    let Some(newest) = group.last().filter(|newest| is_weak(newest)) else {
         return;
     };
-    let Some(position) = group.iter().rposition(|candidate| !is_weaker(candidate)) else {
+    let Some(position) = group.iter().rposition(|candidate| !is_weak(candidate)) else {
         return;
     };
     if gives_way(newest, group[position]) {
         group.truncate(position + 1);
     }
+}
+
+/// Returns `true` if the rule of `candidate` adds the parts of a line that the filing does not report.
+fn is_parts_total(candidate: &Candidate) -> bool {
+    candidate.rule.kind() == RuleId::PARTS_TOTAL_KIND
 }
 
 /// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
@@ -237,11 +253,16 @@ fn is_weaker(candidate: &Candidate) -> bool {
     candidate.scope.is_some() || (has_weaker_rule(&candidate.rule) && !is_standing_line_total)
 }
 
-/// Returns `true` if `rule` picks a narrow part or adds the lines of a total.
+/// Returns `true` if `rule` picks a narrow part, or adds the lines of a total or the parts of a line.
 ///
-/// `gold/sql/statement_lines.sql` compares the same two kinds. If you add a kind here, add it there too.
+/// `gold/sql/statement_lines.sql` compares the same kinds. If you add a kind here, add it there too.
 pub(super) fn has_weaker_rule(rule: &RuleId) -> bool {
-    [RuleId::NARROW_PART_KIND, RuleId::LINE_TOTAL_KIND].contains(&rule.kind())
+    [
+        RuleId::NARROW_PART_KIND,
+        RuleId::LINE_TOTAL_KIND,
+        RuleId::PARTS_TOTAL_KIND,
+    ]
+    .contains(&rule.kind())
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
@@ -802,6 +823,73 @@ mod tests {
             .into_iter()
             .map(|fact| (fact.value, fact.restated))
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_parts_total() {
+        let candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/parts-total/capital-expenditures@1",
+        );
+
+        let expected_result = vec![(BigDecimal::from(621_000_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the values of a filed total of 90, a line total of `line_total`, and a newer parts total of
+    /// `parts_total`. The filing of the filed total is the oldest.
+    fn values_of_three_kinds(line_total: &str, parts_total: &str) -> Vec<BigDecimal> {
+        let mut candidates = total_and_newer(
+            line_total,
+            parts_total,
+            "us-gaap/parts-total/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/total/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+        let mut oldest = candidate(&source("0000759944-18-000001", date(2018, 2, 21)), "90");
+        oldest.concept = candidates[1].concept;
+        candidates.push(oldest);
+        newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect()
+    }
+
+    #[test]
+    fn should_keep_the_line_total_when_a_newer_filing_gives_a_lower_parts_total() {
+        let expected_result = vec![BigDecimal::from(100)];
+
+        let result = values_of_three_kinds("100", "95");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_parts_total_when_it_is_higher_than_the_line_total() {
+        let expected_result = vec![BigDecimal::from(105)];
+
+        let result = values_of_three_kinds("100", "105");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_parts_total_gives_way_to_a_line_total_below_it() {
+        let expected_result = vec![BigDecimal::from(90)];
+
+        let result = values_of_three_kinds("80", "70");
 
         assert_eq!(result, expected_result);
     }

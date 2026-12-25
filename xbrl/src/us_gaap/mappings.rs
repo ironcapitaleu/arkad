@@ -2517,6 +2517,9 @@ pub const INTANGIBLE_ASSETS_TOTAL_RULE: &str = "us-gaap/total/intangible-assets@
 pub const DIVIDENDS_PAID_TOTAL_RULE: &str = "us-gaap/total/dividends-paid@1";
 /// The ID of the line total rule of [`CashFlowConcept::CapitalExpenditures`].
 pub const CAPITAL_EXPENDITURES_TOTAL_RULE: &str = "us-gaap/total/capital-expenditures@1";
+/// The ID of the parts total rule of [`CashFlowConcept::CapitalExpenditures`].
+pub const CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE: &str =
+    "us-gaap/parts-total/capital-expenditures@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentPurchases`].
 pub const INVESTMENT_PURCHASES_TOTAL_RULE: &str = "us-gaap/total/investment-purchases@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentProceeds`].
@@ -2696,4 +2699,66 @@ pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     )
     .with_subtracted_lines(&["InterestIncomeExpenseAfterProvisionForLoanLoss"])
     .with_order(LineTotalOrder::BeforeAliases),
+];
+
+/// The parts totals of the standard concepts. A parts total runs only if every other rule of the
+/// concept gives no value, so it needs no order.
+pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
+    // Some filers report their whole property and equipment with one of its children in the calculation
+    // tree. The first five lines are these children. The others are the lines next to property and
+    // equipment, as in the line total.
+    //
+    // The blocking lines are the total, property and equipment, and the children that often stand next
+    // to a line that is not in this sum: oil and gas, mines, aircraft, land, buildings, and real estate.
+    // The net of the payments and the proceeds also blocks, because it holds the same payments.
+    LineTotalDefinition::new(
+        CashFlowConcept::CapitalExpenditures.element(),
+        &[
+            "PaymentsToAcquireOtherPropertyPlantAndEquipment",
+            "PaymentsToAcquireMachineryAndEquipment",
+            "PaymentsForCapitalImprovements",
+            "PaymentsToAcquireFurnitureAndFixtures",
+            "PaymentsForConstructionInProcess",
+            "PaymentsForSoftware",
+            "PaymentsToDevelopSoftware",
+            "PaymentsToAcquireSoftware",
+            "PaymentsToAcquireEquipmentOnLease",
+            "PaymentsToAcquireMineralRights",
+            "PaymentsToAcquireOtherProductiveAssets",
+        ],
+        CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE,
+    )
+    .with_needed_lines(NeededLines::OneOfTheFirst(5))
+    .with_replaced_parts(&[(
+        "PaymentsForSoftware",
+        &["PaymentsToDevelopSoftware", "PaymentsToAcquireSoftware"],
+    )])
+    .with_blocking_lines(
+        &[
+            "PaymentsToAcquireProductiveAssets",
+            "PaymentsForProceedsFromProductiveAssets",
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsForDelayedTaxExemptExchange",
+            "PaymentsForFlightEquipment",
+            "PaymentsToExploreAndDevelopOilAndGasProperties",
+            "PaymentsToAcquireMiningAssets",
+            "PaymentsToAcquireTimberlands",
+            "PaymentsToAcquireAndDevelopRealEstate",
+            "PaymentsToDevelopRealEstateAssets",
+            "PaymentsToAcquireRealEstate",
+            "PaymentsForDepositsOnRealEstateAcquisitions",
+            "PaymentsToAcquireBuildings",
+            "PaymentsToAcquireCommercialRealEstate",
+            "PaymentsToAcquireHeldForSaleRealEstate",
+            "PaymentsToAcquireLand",
+            "PaymentsToAcquireLandHeldForUse",
+            "PaymentsToAcquireOtherRealEstate",
+            "PaymentsToAcquireResidentialRealEstate",
+            "PaymentsToAcquireRealEstateHeldForInvestment",
+        ],
+        &[
+            "PaymentsToAcquireOilAndGasPropertyAndEquipment",
+            "PaymentsToAcquireWaterAndWasteWaterSystems",
+        ],
+    ),
 ];

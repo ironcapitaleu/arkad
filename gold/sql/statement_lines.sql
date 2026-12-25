@@ -33,8 +33,8 @@ WITH
         facts.inputs,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
-        -- A narrow part or a line total can be lower than the total that a filing reports.
-        IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total'), FALSE) AS by_weaker_rule,
+        -- A narrow part, a line total, or a parts total can be lower than the total that a filing reports.
+        IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total', 'parts-total'), FALSE) AS by_weaker_rule,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
         facts.unit,
         IFNULL(currencies.currency, 'USD') AS currency

@@ -34,6 +34,10 @@ pub struct ConceptAliases {
     /// The lines whose sum stands for the standard concept. [`LineTotal::order`] says whether the sum
     /// comes before the list or after the parts.
     pub line_total: Option<LineTotal>,
+    /// The parts whose sum stands for the standard concept if [`ConceptAliases::line_total`] gives no
+    /// candidate. The kind of its rule is [`RuleId::PARTS_TOTAL_KIND`], and [`LineTotal::order`] has no
+    /// effect.
+    pub parts_total: Option<LineTotal>,
     /// The scope of each concept of the list or of the parts that covers less or more than the
     /// standard concept. A concept that is not here covers the full scope.
     pub scopes: Vec<(ConceptName, Scope)>,
@@ -166,6 +170,13 @@ impl LineTotal {
     }
 }
 
+impl ConceptAliases {
+    /// Returns the line total, then the parts total.
+    pub fn totals(&self) -> impl Iterator<Item = &LineTotal> {
+        self.line_total.iter().chain(&self.parts_total)
+    }
+}
+
 /// The lines of a [`LineTotal`] that must have a value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum NeededLines {
@@ -175,6 +186,9 @@ pub enum NeededLines {
     AtLeastOne,
     /// The first added line. The sum leaves out each other line without a value.
     First,
+    /// At least one of the first added lines, as many as the number says. The sum leaves out each line
+    /// without a value.
+    OneOfTheFirst(usize),
 }
 
 /// The place of a [`LineTotal`] in the order of the resolution.

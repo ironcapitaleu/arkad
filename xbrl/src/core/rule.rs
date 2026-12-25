@@ -54,6 +54,10 @@ impl RuleId {
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 
+    /// The kind of a rule that adds the parts of a line of a total that the filing does not report, as in
+    /// `us-gaap/parts-total/capital-expenditures@1`.
+    pub const PARTS_TOTAL_KIND: &'static str = "parts-total";
+
     /// Returns the kind of the rule, for example `alias` for `us-gaap/alias/revenue@1`.
     #[must_use]
     pub fn kind(&self) -> &str {

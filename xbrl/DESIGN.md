@@ -2310,7 +2310,8 @@ cash flow total. The remaining filings of each row show no difference.
 not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the filing reports
 ([ADR 0166](../docs/adr/0166-sum-of-the-capital-expenditure-lines.md)):
 
-- **The needed line** is `PaymentsToAcquirePropertyPlantAndEquipment`. Without it, there is no value.
+- **The needed line** is `PaymentsToAcquirePropertyPlantAndEquipment`. Without it, this sum gives no value,
+  and the parts total below runs.
 - **The other lines** are `PaymentsForSoftware`,
   `PaymentsToDevelopSoftware`, `PaymentsToAcquireSoftware`, `PaymentsToAcquireEquipmentOnLease`,
   `PaymentsToAcquireMineralRights`, and `PaymentsToAcquireOtherProductiveAssets`.
@@ -2333,6 +2334,25 @@ not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the fi
   equipment already holds the amount, the sum counts it twice.
 - **Known limit: segments.** The sum runs on each segment. A segment that reports only property and
   equipment gets that value, so the segments can add up to less than the company.
+
+**Parts total of the capital expenditures.** Some filers report no
+`PaymentsToAcquirePropertyPlantAndEquipment`. They report their whole purchases of property and equipment
+with an element below it in the calculation tree. For these filings,
+`us-gaap/parts-total/capital-expenditures@1` adds the parts ([ADR 0172](../docs/adr/0172-capital-expenditures-from-the-parts-of-property-and-equipment.md)):
+
+- **The needed parts** are `PaymentsToAcquireOtherPropertyPlantAndEquipment`,
+  `PaymentsToAcquireMachineryAndEquipment`, `PaymentsForCapitalImprovements`,
+  `PaymentsToAcquireFurnitureAndFixtures`, and `PaymentsForConstructionInProcess`. At least one needs a
+  value.
+- **The other lines** and the replaced parts are those of the sum above.
+- **Blocking lines.** The sum gives no value next to property and equipment, the total, or the net of the
+  payments and the proceeds. It also gives none next to purchases of aircraft, oil and gas properties,
+  mines, timberlands, water systems, land, buildings, or real estate. Such a line shows that the parts are
+  not the whole.
+- **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to a higher line total of an
+  older filing (see "Weaker Value of a Newer Filing").
+- **Known limit: an element of the filer.** If a filer reports another purchase with its own element, such
+  as ships, the plug-in cannot see it, and the sum is too low.
 
 #### Lines of the Bank
 
@@ -3267,7 +3287,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-  Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
+- A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs last, if
+  no other rule of the concept gives a value. Only `CapitalExpenditures` has one, in
+  `PARTS_TOTAL_CONCEPTS`.
+- Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
   (see "Lines of the Bank"), and `CapitalExpenditures` and the four sums of "Lines of Every Template".
   - A blocking line stops the line total, because the sum is then not the whole. It blocks as an other
@@ -3516,6 +3539,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
+- `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
+  line that the filing does not report.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
 - `us-gaap/member-template/deposits@1`: a rule that assigns an industry template to a segment member
@@ -3584,20 +3609,20 @@ resolved value carries which tier produced it.
 **Forms of a line total.** A `LineTotal` has the forms of this table. A definition of
 `us_gaap::mappings` names each form that differs from the default. The four sums of "Lines of Every
 Template" use `AtLeastOne`, and `InvestmentProceeds` also names replaced parts. `CapitalExpenditures`
-uses `First` and names replaced parts and a blocking line.
+uses `First` and names replaced parts and a blocking line. Its parts total uses `OneOfTheFirst`.
 `ProvisionForCreditLosses` subtracts a line and uses `BeforeAliases`. The other definitions use the
 defaults, and some also name blocking lines.
 
 | Field | Default | Other form |
 | ----- | ------- | ---------- |
 | `subtracted_lines` | None | The sum subtracts these lines, so each has the weight -1 |
-| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one. `First`: the first added line needs a value, and the sum leaves out each other line without one |
+| `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one. `First`: the first added line needs a value, and the sum leaves out each other line without one. `OneOfTheFirst(n)`: one of the first `n` added lines needs a value |
 | `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
 - A blocking line stops a line total in every form.
-- `replaced_parts` needs `AtLeastOne` or `First`. With `Each`, the upper line must have a value, so a filing that
+- `replaced_parts` needs `AtLeastOne`, `First`, or `OneOfTheFirst`. With `Each`, the upper line must have a value, so a filing that
   reports only the parts gets no value.
 - A subtracted line alone gives no value in any form.
 - An upper line of zero does not replace its parts. The conflict of a replaced part does not block the
@@ -3808,7 +3833,8 @@ Rules the code fixes where the table above leaves a choice:
   does not block. A conflict does.
 - If no alias and no part resolves, the line total runs on `ConceptAliases::line_total`, in the
   same period, unit, and set of dimensions. A line total with `BeforeAliases` runs before the alias
-  list. If the filing reports a line of `blocking_lines`, the line total gives no candidate. Otherwise
+  list. If the line total gives no candidate, `ConceptAliases::parts_total` runs in the same way.
+  If the filing reports a line of `blocking_lines`, the total gives no candidate. Otherwise
   the candidate holds the sum of the lines, with `Computed`. A conflict on a line blocks it. "Three
   Layers" gives every form.
 - The candidate takes the scope that `ConceptAliases::scopes` names for the winning concept or
@@ -3846,6 +3872,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Value with a scope, such as the debt with finance leases, the cost of the treasury shares, or the future policy benefits with the unpaid claims | `scope` | Always |
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
+| Parts total | The kind `parts-total` of the rule | If its absolute value is lower. It also gives way to a higher line total or narrow part |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
