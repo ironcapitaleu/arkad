@@ -12,7 +12,7 @@
 //!   [`StoredAs`](crate::shared::request::implementations::sec_request::StoredAs) kind into the
 //!   generic store state.
 //! - [`store_filing_documents`]: Transition of the filing documents kind into the state that
-//!   stores the XBRL instance and the label file.
+//!   stores the XBRL instance, the label file, and the calculation file.
 
 mod request_check;
 pub mod store_filing_documents;

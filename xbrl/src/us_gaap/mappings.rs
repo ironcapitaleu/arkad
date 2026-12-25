@@ -3067,6 +3067,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "otherasset",
         "otherdeposit",
         "projects",
+        "purchaseofasset",
     ],
     known: &[
         "advance",

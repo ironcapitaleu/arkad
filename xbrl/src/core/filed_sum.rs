@@ -653,14 +653,14 @@ mod tests {
     #[test]
     fn should_name_no_inputs_when_the_value_is_zero() {
         let facts = facts(&[(INVESTING, -20), (SECURITIES, 20)]);
+        let sums = [("cash", INVESTING, SECURITIES, -1)];
 
         let expected_result = vec![0];
 
-        let result: Vec<usize> =
-            capital_expenditures_of(&facts, &[("cash", INVESTING, SECURITIES, -1)])
-                .iter()
-                .map(|candidate| candidate.inputs.len())
-                .collect();
+        let result: Vec<usize> = capital_expenditures_of(&facts, &sums)
+            .iter()
+            .map(|candidate| candidate.inputs.len())
+            .collect();
 
         assert_eq!(result, expected_result);
     }
