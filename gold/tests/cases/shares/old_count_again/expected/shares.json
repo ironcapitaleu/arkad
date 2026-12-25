@@ -22,20 +22,6 @@
   },
   {
     "cik": "0000004281",
-    "period_end": "2016-10-04",
-    "shares_outstanding": 1300000000,
-    "split_factor": 1,
-    "classes": []
-  },
-  {
-    "cik": "0000004281",
-    "period_end": "2016-10-05",
-    "shares_outstanding": 400000000,
-    "split_factor": 1,
-    "classes": []
-  },
-  {
-    "cik": "0000004281",
     "period_end": "2016-12-31",
     "shares_outstanding": 438519780,
     "split_factor": 1,

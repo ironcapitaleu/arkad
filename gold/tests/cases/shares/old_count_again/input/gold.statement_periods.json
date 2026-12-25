@@ -1,0 +1,77 @@
+[
+  {
+    "cik": "0000004281",
+    "block": "quarterly",
+    "period_end": "2014-09-30"
+  },
+  {
+    "cik": "0000004281",
+    "block": "quarterly",
+    "period_end": "2014-12-31"
+  },
+  {
+    "cik": "0000004281",
+    "block": "quarterly",
+    "period_end": "2015-12-31"
+  },
+  {
+    "cik": "0000004281",
+    "block": "quarterly",
+    "period_end": "2016-12-31"
+  },
+  {
+    "cik": "0000771999",
+    "block": "quarterly",
+    "period_end": "2023-09-30"
+  },
+  {
+    "cik": "0000771999",
+    "block": "quarterly",
+    "period_end": "2023-12-31"
+  },
+  {
+    "cik": "0000771999",
+    "block": "quarterly",
+    "period_end": "2024-03-31"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2018-03-31"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2018-06-30"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2018-09-30"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2018-12-31"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2019-03-31"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2019-06-30"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2019-09-30"
+  },
+  {
+    "cik": "0001437479",
+    "block": "quarterly",
+    "period_end": "2019-12-31"
+  }
+]

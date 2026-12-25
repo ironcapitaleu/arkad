@@ -432,7 +432,7 @@ holds for a company whose own total of costs includes the cost of revenue, such 
 
 The common shares outstanding at each balance sheet date, adjusted for stock splits.
 
-- **`period_ends`**: the balance sheet dates.
+- **`period_ends`**: the balance sheet dates ("The balance sheet dates").
 - **`shares_outstanding`**: the latest filed value for the date, times the product of the stock
   splits that this value does not hold yet, rounded to a whole share. So every value counts shares
   on the basis of the latest split. "The splits that a count holds" says which splits these are.
@@ -468,7 +468,7 @@ before the split. That value would show a reverse split, and it would be the lat
 date. So each date takes the latest filing that is no amendment. An amendment that corrects a value
 does not count either. A form outside `mirror_filings`, such as a 20-F, counts as no amendment.
 
-A total of 0 or less does not count. Three steps run on the totals, in this order:
+A total of 0 or less does not count. Four steps run on the totals, in this order:
 
 1. **Wrong scale.** A filed value at least 500 times smaller or larger than the median of the
    nearby dates is in the wrong scale, such as thousands of shares. It does not count. The median
@@ -513,12 +513,29 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    - A filing gives the average shares after a split and the counts from before it. The split belongs
      to this filing, so gold adjusts only the counts that check 2 of "The splits that a count holds"
      finds.
-3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
+3. **Other dates.** A count at a date that is no balance sheet date drops out.
+4. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
 
-Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
+Steps 1 and 2 use the dates of every year. Steps 3 and 4 and the file use the dates on or after
 2014-01-01.
+
+**The balance sheet dates.** A company can give a count in a note, such as the counts right before and
+right after a reverse split. Such a count has a date of its own. `shares` keeps a date only if one of
+these facts holds ([ADR 0173](../docs/adr/0173-shares-hold-only-balance-sheet-dates.md)):
+
+- The company gives `Assets` or `LiabilitiesAndEquity` without dimensions for the date.
+- The date is a period end of `statement_periods`.
+- The date is the `period_of_report` of a filing in `mirror_filings`.
+- The date is the same calendar day as one of these dates, in an earlier year. A report can give the
+  counts of older year ends without their balance sheets. The last day of a month matches the last
+  day of the same month, so 2020-02-29 matches 2021-02-28.
+
+The dates must match exactly. Example: Globalstar gives 1,896,635,805 shares for 2025-02-10 and
+126,442,583 for 2025-02-11, the days around a split. Both drop out. They stay in `share_counts`. The
+other steps still read them, because they can show which counts hold a split. A company
+with counts in notes only has no entry in `shares`.
 
 **The splits that a count holds.** By default, a count holds each split with a filing on or before
 its own filing date. The filing date can mislead, so two checks can change this

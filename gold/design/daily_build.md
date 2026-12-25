@@ -57,7 +57,7 @@ flowchart TD
         fil --> sp["Step 11<br/>build_statement_periods<br/>in: mirror_standardized_facts, mirror_filings<br/>out: statement_periods"]
         sp --> sl["Step 12<br/>build_statement_lines<br/>in: mirror_standardized_facts, mirror_filings, statement_periods<br/>out: statement_lines"]
         sl --> se["Step 13<br/>build_split_events<br/>in: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filings<br/>out: split_events"]
-        se --> sh["Step 14<br/>build_shares<br/>in: mirror_share_totals, mirror_average_shares, mirror_filings, split_events<br/>out: shares"]
+        se --> sh["Step 14<br/>build_shares<br/>in: mirror_share_totals, mirror_average_shares, mirror_filings, mirror_standardized_facts,<br/>statement_periods, split_events<br/>out: shares"]
         sh --> psl["Step 15<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 16<br/>build_metrics<br/>in: statement_lines, statement_periods, companies<br/>out: metrics"]
         met --> scr["Step 17<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
@@ -108,7 +108,7 @@ is a UUID, so neither can hold a quote.
 | 11 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
 | 12 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
 | 13 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filings` | `split_events` | 5 GB |
-| 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `split_events` | `shares` | 5 GB |
+| 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `mirror_standardized_facts`, `statement_periods`, `split_events` | `shares` | 5 GB |
 | 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
 | 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 5 GB |
 | 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
@@ -845,7 +845,7 @@ rounded.
 | 11. `build_statement_periods` | 1.79 GB | | 5 GB |
 | 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 5 GB |
 | 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
-| 14. `build_shares` | 0.30 GB | | 5 GB |
+| 14. `build_shares` | 1.18 GB | | 5 GB |
 | 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
 | 16. `build_metrics` | 1.29 GB | | 5 GB |
 | 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
