@@ -29,12 +29,15 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 1. **The lines of a member prove which lines it does not have.** The members of one axis must add up exactly
    to the revenue of the company. In each member, exactly one set of two or more lines must add up exactly to its
    revenue. Then a line outside the set is zero, and the sum over the members is the value of the company.
-2. **The rule gives only lines of revenue.** These are the standard concepts in a group below `Revenue`, in any template.
+2. **The rule gives only lines of revenue.** These are the standard concepts in an open group below `Revenue`, in any
+   template, such as the premiums. A closed group, such as `bank-revenue`, already derives its one missing line. A sum
+   there can replace a right value: a member that lists the parts of its noninterest income has no line for the total.
 3. **A cost or a profit is no line.** The search leaves out each concept with a debit balance. It also leaves out each
-   concept that the plug-in maps to a standard concept other than a line of revenue, such as the net income.
-   An extension concept has no known balance,
-   and it counts as a line. Without it, Berkshire Hathaway gets no value.
-4. **The rule runs per filing**, after the alias lists. So the choice of the newest filing and the derivation of
+   concept that the plug-in maps to a standard concept other than a line of revenue, such as the net income. A concept
+   that the release in use does not hold, such as `CostOfGoodsSold`, has no known balance, so it is no line either. An
+   alias of a line of revenue and a part of `Revenue` always count.
+4. **An extension concept is a line**, although its balance is unknown. Without it, Berkshire Hathaway gets no value.
+5. **The rule runs per filing**, after the alias lists. So the choice of the newest filing and the derivation of
    the fourth quarter treat the value as any other.
 
 `xbrl/DESIGN.md`, "Line Sum", holds the rule in full.
@@ -43,13 +46,14 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 
 Measured on 2026-12-25 on the 10-K and 10-Q filings of the Notes archives `2026_02`, `2026_03`, and
 `2026_10`, which are 5,942 filings. A value that differs by one rounding unit counts as equal. A comparison is one line of one filing and period that the filing also reports for the
-company. The table counts every line, not only the standard concepts, to test the proof.
+company. The table counts every line, not only the standard concepts, to test the proof. The options
+differ only in the lines that they accept.
 
 | Option | Comparisons | Wrong values | Premiums of Berkshire Hathaway |
 | ------ | ----------- | ------------ | ------------------------------ |
 | **A (chosen):** extension concepts count, mapped costs and profits do not | 104 | 0 | 83,403, 88,257, and 88,902 million USD for 2023 to 2025 |
 | B: extension concepts and mapped profits count | 96 | 3 | The same |
-| C: only concepts with a known credit balance count | 68 | 0 | None |
+| C: only concepts with a known credit balance count | 66 | 0 | None |
 | D: a table with the members of Berkshire Hathaway | None | Not measured | The same |
 
 - B reads `OperatingIncomeLoss` and a cost as two lines of revenue. J.P. Morgan Real Estate Income Trust is the
@@ -67,9 +71,9 @@ company. The table counts every line, not only the standard concepts, to test th
 
 ## Open Questions
 
-- The rule can be wrong where a filing uses concepts of unknown balance for a cost and a profit that add up to the revenue, and no
-  other set does. Extension concepts have no known balance, and neither has a
-  concept that the release of 2026 does not hold, such as `CostOfGoodsSold`. No such case is in the three archives. A wrong value reopens part 3.
+- A filing can use extension concepts for a cost and a profit. If only these two add up to the revenue, the
+  rule is wrong. No such case is in the three archives. A wrong value reopens part 4.
+- The archives hold filings of 2026 only. The replay is the first run on older filings.
 
 ## Sources
 

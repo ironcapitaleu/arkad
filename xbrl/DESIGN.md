@@ -1976,11 +1976,13 @@ The second test proves that the listed lines fill the revenue of the member. So 
 the sum over the other members is the value of the company. For Berkshire Hathaway in 2025, the lines of the
 second group are freight, energy, and service revenue, so its premiums are zero.
 
-- **A line** is a value of the member above zero and below its revenue. A cost and a profit also
-  add up to the revenue. So a concept with a debit balance is no line, and neither is an alias or a part of a standard
-  concept outside the lines of revenue, such as the net income. A part of `Revenue` is a line. An extension
-  concept has no known balance, and it is a line.
-- **The output** is one candidate per standard concept in a group below `Revenue`, in any template. If the
+- **A line** is a value of the member above zero and below its revenue. A cost and a profit also add up to the
+  revenue, so three kinds of concept are no line: a concept with a debit balance, a concept that the release in
+  use does not hold, and an alias or a part of a standard concept outside the lines of revenue, such as the net income.
+  An alias of a line of revenue and a part of `Revenue` always count. So does an extension concept, although its
+  balance is unknown.
+- **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
+  group, such as `bank-revenue`, derives its one missing line instead. If the
   concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
 - **A line outside the set** stops the sum of its concept, unless the value is zero. A value under another alias
   of the same standard concept also stops it. If a conflict blocks a line, the member has no set.
@@ -1995,8 +1997,10 @@ second group are freight, energy, and service revenue, so its premiums are zero.
 - The rule gives no cost, because the costs of a group hold subtotals.
 - A line can hold an amount of another line under a wider or narrower concept, such as direct premiums next to
   net premiums. The rule does not see this, and the sum is then too low.
-- The rule knows the balance only of the concepts of the release in use. A cost under a removed concept, such as
-  `CostOfGoodsSold`, counts as a line. With a profit under an extension concept, it can add up to the revenue.
+- The balance of an extension concept is unknown. If a company uses extension concepts for a cost and a
+  profit, the two can add up to the revenue, and the sum is then wrong.
+- A real line of revenue can have a mapping to another standard concept, as `InterestAndDividendIncomeOperating`
+  has. It is no line, so the member gets no set.
 
 ### Share Total
 

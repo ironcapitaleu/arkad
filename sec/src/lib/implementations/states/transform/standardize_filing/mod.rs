@@ -304,8 +304,13 @@ mod tests {
     }
 
     /// Returns the value of `member` on the axis of products for the quarter that ends on [`QUARTER_END`].
+    /// A concept with a prefix is an extension concept.
     fn member_line(member: &str, concept: &str, value: &str) -> AsIsFact {
-        let mut line = since(7, concept, value);
+        let (prefix, name) = concept.split_once(':').unwrap_or(("us-gaap", concept));
+        let mut line = since(7, name, value);
+        line.concept = NamespaceFamily::new(prefix)
+            .and_then(|family| ConceptName::new(family, name))
+            .expect("Given a hardcoded concept, the creation should always succeed");
         line.context.dimensions = Dimensions::new([("ProductOrService", member)])
             .expect("Given one hardcoded pair, the creation should always succeed");
         line
@@ -474,10 +479,10 @@ mod tests {
             since(7, "Revenues", "150"),
             member_line("InsuranceAndOther", "Revenues", "100"),
             member_line("InsuranceAndOther", "PremiumsEarnedNet", "90"),
-            member_line("InsuranceAndOther", "OtherFees", "10"),
+            member_line("InsuranceAndOther", "brka:OtherFees", "10"),
             member_line("Railroad", "Revenues", "50"),
-            member_line("Railroad", "Freight", "30"),
-            member_line("Railroad", "Services", "20"),
+            member_line("Railroad", "brka:Freight", "30"),
+            member_line("Railroad", "brka:Services", "20"),
         ];
         let input = quarterly_report("6331", facts);
 
