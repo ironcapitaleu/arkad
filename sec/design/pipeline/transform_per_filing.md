@@ -434,6 +434,10 @@ pub struct FilingRows {
   ([ADR 0173](../../../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md)). A unit
   of `transform_version` 35 or later holds these values. A unit of an older version has no value there,
   until a full replay writes the unit again.
+- A buyback element on an axis of a related party does not stop the cost of the treasury shares as
+  `ShareRepurchases` ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md), Amendment 1).
+  A unit of `transform_version` 37 or later holds these values. A unit of an older version has no value
+  there, until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

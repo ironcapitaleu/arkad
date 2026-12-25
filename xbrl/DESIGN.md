@@ -3317,9 +3317,14 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
       value does not count. The elements are the concepts of the cash paid, such as
       `PaymentsForRepurchaseOfEquity`, and two concepts of repurchased shares:
       `StockRepurchasedDuringPeriodValue` and `StockRepurchasedAndRetiredDuringPeriodValue`.
-      `PartAliases::parts_only_without` names them. A 10-Q can report the cash only for the year to date,
-      and the cost also for each quarter. Next to repurchased shares under another element, the cost can
-      hold only the shares withheld for the taxes of employees.
+      `PartAliases::parts_only_without` names them. A value on an axis of a related party does not
+      count, because it is a detail of one purchase. `PartAliases::detail_axes` names the two axes,
+      `RelatedPartyTransaction` and `RelatedPartyTransactionsByRelatedParty`. The value still counts if
+      it has the member `NonrelatedParty` on any axis, or if it is above the cost. It also counts if the
+      cost has a value on one of the two axes. The cost without dimensions can then omit that purchase.
+      A 10-Q can report the cash only for the year to date, and the cost also for each quarter. Next to
+      repurchased shares under another element, the cost can hold only the shares withheld for the taxes
+      of employees.
   - For `DepreciationAmortization`, the concepts below `AdjustmentForAmortization` that amortize
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report
