@@ -189,11 +189,8 @@ fn should_name_the_blocking_line_of_the_line_total_for_fourth_quarters() {
 fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
 
-    let expected_result: BTreeSet<&str> = taxonomy
-        .aliases()
-        .iter()
-        .filter(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
-        .flat_map(ConceptAliases::totals)
+    let expected_result: BTreeSet<&str> = capital_expenditures(&taxonomy)
+        .totals()
         .flat_map(|total| total.lines.iter().map(ConceptName::local_name))
         .collect();
 

@@ -161,6 +161,7 @@ bucket split as the fallback.
 Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 165,316
 `cal` rows of 5,267 filings. After the read, the process holds 88 MB more than without these rows. The peak
 of the read stays the same, and the time grows from 4.3 s to 5.8 s (measured on 2026-12-25).
+The rows stay in memory for the whole unit, so they can add up to 88 MB to the peaks in the table.
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.
