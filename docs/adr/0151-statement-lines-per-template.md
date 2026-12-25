@@ -256,8 +256,9 @@ The group `insurer-revenue` gets two standard concepts:
 3. **`OperatingLeaseLeaseIncome` is a narrow part**, by the rules of
    [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md). In the same archives, companies of all
    industries report it next to the total in 73 periods. The two values differ in 57 of them.
-   So a segment gets the part only if the part is the whole for the company, as
-   [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) says.
+4. **A segment gets `OperatingLeaseLeaseIncome` only if the part is the whole for the company.** The 57 periods
+   show that the part is often not the whole. Amendment 2 of
+   [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) extends its check to this part.
 
 | Option | Lines of Berkshire Hathaway for 2025 | Helps other insurers |
 | ------ | ------------------------------------ | -------------------- |

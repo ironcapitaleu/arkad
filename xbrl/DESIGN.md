@@ -2538,7 +2538,7 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 | `PremiumsEarned` | Premiums earned | `insurer-revenue` | +1 | flow | `PremiumsEarnedNet` |
 | `NetInvestmentIncome` | Net investment income | `insurer-revenue` | +1 | flow | `NetInvestmentIncome`, `InvestmentIncomeNet` |
 | `CustomerRevenue` | Revenue from customers | `insurer-revenue` | +1 | flow | `RevenueFromContractWithCustomerExcludingAssessedTax`, `RevenueFromContractWithCustomerIncludingAssessedTax` |
-| `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet` |
+| `LeaseIncome` | Lease income | `insurer-revenue` | +1 | flow | `LeaseIncome`. Part: `OperatingLeaseLeaseIncome`, only if the filing reports no `NetInvestmentIncome` and no `InvestmentIncomeNet`. Other parts: `DirectFinancingLeaseLeaseIncome`, `SalesTypeLeaseLeaseIncome` |
 | `BenefitsLossesAndExpenses` | Total benefits, losses, and expenses | `insurer-pretax-income` | −1 | flow | `BenefitsLossesAndExpenses`, `CostsAndExpenses` |
 | `PolicyholderBenefitsAndClaims` | Benefits and claims | `benefits-losses-and-expenses` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet`, `LiabilityForUnpaidClaimsAndClaimsAdjustmentExpenseIncurredClaims1` |
 | `PolicyAcquisitionCostAmortization` | Amortization of policy acquisition costs | `benefits-losses-and-expenses` | +1 | flow | `DeferredPolicyAcquisitionCostAmortizationExpense` |
