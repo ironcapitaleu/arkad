@@ -2443,9 +2443,9 @@ without a value, so it gets no filed sum.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
-  lines split it into a counted purchase and a line that is not counted. Examples are the proceeds of a sale and a
-  purchase of intangible assets. For proceeds, the rule also checks the name, because the lines below a purchase can
-  deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
+  lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted, such as one of
+  intangible assets, also splits it, if every own line is clear. For proceeds, the rule also checks the name, because the
+  lines below a purchase can deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
   are no lines of the statement here.
 - **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
 - **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
