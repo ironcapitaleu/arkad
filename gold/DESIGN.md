@@ -728,8 +728,9 @@ compares the basic average of one period, with the same start and the same end, 
 the latest earlier filing that has it
 ([ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md)):
 
-1. The ratio of the two averages must be a split ratio, by the list of `shares`. An amendment, a
-   blocked average, and an average of zero do not count.
+1. The ratio of the two averages must be a split ratio, by the list of `shares`. "A reverse split of a
+   ratio that is not on the list" gives the exception. An amendment, a blocked average, and an average
+   of zero do not count.
 2. The basic earnings per share of the two filings must confirm the ratio. After a split of 2 for 1
    they fall to one half. Gold compares logarithms, because a company rounds its earnings per share.
    The change can differ from the inverse of the ratio by less than half of the logarithm of the
@@ -776,9 +777,41 @@ This rule misses a split in these cases, among others:
 - The earnings per share are missing, and fewer than two periods show the split with the same net
   income.
 - The company also corrects the net income of the period by more than 10%.
-- The company rounds the average, so the ratio lies outside 0.5% of the split ratio.
+- Only one period shows a ratio that is not on the list, and no total of a shared date shows it.
+- The shares grow by a ratio that is not on the list, such as 5 for 2.
 
 If two splits come within about a year, gold can give the second one to a later filing, or miss it.
+
+**A reverse split of a ratio that is not on the list.** A company can split 1 for 2.5 or 1 for 150. It
+can also round fractions of shares, so Lipocine shows its split of 1 for 17 as 1 for 16.91. The averages
+show such a split if all of these facts hold
+([ADR 0148](../docs/adr/0148-weighted-average-shares-show-a-split.md), Amendment 8):
+
+1. The average falls to less than two thirds.
+2. The net income and the earnings per share of both filings confirm the ratio, by rules 2 and 3 above.
+   Here a missing value confirms nothing.
+3. A total confirms the ratio: for one date that both filings show, the total falls by the same ratio,
+   within 3%. If the filings share no date, a second period of the same two filings must show the
+   ratio within 0.5%.
+4. Up to 1 for 100, if only a second period confirms the ratio, the newest total must fall. A missing
+   total stops no split here. Above 1 for 100, both filings must give a total. Gold does not compare
+   the two, because a company can sell many new shares after such a split. So a filing with a wrong
+   scale in the averages and in the earnings of two periods can look like a split.
+5. No split from the list, the totals, or the classes overlaps the time between the two filings. Gold
+   keeps that split, because its ratio is the more exact one.
+
+Gold takes the ratio that the averages show, and rounds it to a whole number above 1 for 100. It does
+not guess the ratio that the company announced. So the counts before the split can differ from the
+company's own. For Lipocine the difference is 0.54%. For AquaBounty it is 7.8%: the averages show 1 for
+18.55, and the company files 1 for 20.
+
+The totals or the classes can show the same split with a ratio of the list. If that ratio lies within 13%
+of the averages, the two are one split. Gold takes the ratio of the list and the date of the earlier
+filing.
+
+A ratio can hold two splits, if both come between the two filings. A merger can also look like a split,
+if the company restates its past earnings per share and its past net income stays the same. American
+Airlines shows 1 for 2.68 after its merger of 2013.
 
 **The first filing with the new shares gets the split.** A filing can use the new shares without a
 period from before the split. The first filing that shows an old period again then comes later. So
@@ -815,6 +848,8 @@ and the totals or the classes show the other one:
 - The averages show their split first, and the other one follows less than nine months later.
 
 If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
+Between a ratio of the averages that is not on the list and a ratio of the totals or the classes, this
+limit is 13%.
 
 ### `segments`
 

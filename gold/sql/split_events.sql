@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000, STA-1011.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000, STA-1011, STA-973.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -247,7 +247,7 @@ WITH RECURSIVE
       AND IFNULL(total_runs.first_position > pair.previous_position, TRUE)
   ),
   -- A ratio within 0.5% of n, 1/n, 3/2, or 2/3, for n from 2 to 100, as the fraction
-  -- `numerator` / `denominator`. `shown` and `average_pairs` repeat this list of ratios, so change
+  -- `numerator` / `denominator`. `shown` and `listed_pairs` repeat this list of ratios, so change
   -- all of them together.
   fractions AS (
     SELECT
@@ -615,7 +615,7 @@ WITH RECURSIVE
   ),
   -- Each average with the average of the latest earlier filing for the same period, if the two show a
   -- split. The list of split ratios is the one of `fractions`.
-  average_pairs AS (
+  listed_pairs AS (
     SELECT
       *,
       CASE
@@ -635,6 +635,7 @@ WITH RECURSIVE
         period_start,
         period_end,
         LAG(filed) OVER by_filing AS previous_filed,
+        LAG(filing_id) OVER by_filing AS previous_filing_id,
         shares / LAG(shares) OVER by_filing AS ratio,
         earnings IS NOT NULL AND LAG(earnings) OVER by_filing IS NOT NULL AS has_earnings,
         SAFE_DIVIDE(earnings, LAG(earnings) OVER by_filing) AS earnings_ratio,
@@ -659,6 +660,102 @@ WITH RECURSIVE
         ORDER BY filed, accepted, filing_id
       )
     )
+  ),
+  -- The pairs whose average falls to less than 2/3 by a ratio that is not on the list. Examples are 1
+  -- for 2.5, 1 for 150, and 1 for 16.91, which has rounded fractions of shares. The net income and the earnings per share
+  -- must confirm the ratio, as in `confirmed_pairs`. Here a missing value confirms nothing.
+  unlisted_pairs AS (
+    SELECT *
+    FROM listed_pairs
+    WHERE split IS NULL
+      AND ratio < 1 / 1.5
+      AND (is_same_income OR is_same_income_to_parent)
+      AND ABS(SAFE.LN(ABS(earnings_ratio)) + LN(ratio)) < ABS(LN(ratio)) / 2
+  ),
+  -- The total of the latest date of each filing, at any scale: a split of 1 for 1,000 looks like a wrong
+  -- scale in `scaled`.
+  newest_totals AS (
+    SELECT cik, filing_id, CAST(total AS FLOAT64) AS total
+    FROM totals
+    WHERE total > 0
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY cik, filing_id ORDER BY period_end DESC) = 1
+  ),
+  -- The ratios of the totals that both filings of a pair give for one date.
+  shared_totals AS (
+    SELECT
+      pair.cik,
+      pair.filing_id,
+      pair.period_start,
+      pair.period_end,
+      LOGICAL_OR(
+        ABS(LN(CAST(total.total AS FLOAT64) / CAST(previous.total AS FLOAT64) / pair.ratio)) < 0.03
+      ) AS shows_ratio
+    FROM unlisted_pairs AS pair
+    JOIN totals AS total
+      ON total.cik = pair.cik
+      AND total.filing_id = pair.filing_id
+      AND total.total > 0
+    JOIN totals AS previous
+      ON previous.cik = pair.cik
+      AND previous.filing_id = pair.previous_filing_id
+      AND previous.period_end = total.period_end
+      AND previous.total > 0
+    GROUP BY pair.cik, pair.filing_id, pair.period_start, pair.period_end
+  ),
+  -- The unlisted pairs that show a reverse split. If the two filings share
+  -- dates, the total of one of them must fall by the same ratio. If they share none, another period of
+  -- the two filings must show the ratio. Two periods alone are weaker: up to 1 for 100, the newest
+  -- total must then fall, if both filings give one. Above 1 for 100, both filings must give a total,
+  -- but its change does not count. After such a split, a company can sell many new shares.
+  restated_pairs AS (
+    SELECT
+      pair.cik,
+      pair.filing_id,
+      pair.period_start,
+      pair.period_end,
+      IF(pair.ratio < 1 / 100, ROUND(1 / pair.ratio), 1 / pair.ratio) AS denominator
+    FROM unlisted_pairs AS pair
+    LEFT JOIN shared_totals AS shared USING (cik, filing_id, period_start, period_end)
+    LEFT JOIN newest_totals AS newest
+      ON newest.cik = pair.cik
+      AND newest.filing_id = pair.filing_id
+    LEFT JOIN newest_totals AS previous
+      ON previous.cik = pair.cik
+      AND previous.filing_id = pair.previous_filing_id
+    WHERE IF(
+        pair.ratio < 1 / 100,
+        newest.total IS NOT NULL AND previous.total IS NOT NULL,
+        shared.shows_ratio IS TRUE OR IFNULL(newest.total < previous.total, TRUE)
+      )
+      AND (
+        shared.shows_ratio IS TRUE
+        OR (
+          shared.shows_ratio IS NULL
+          AND EXISTS (
+            SELECT 1
+            FROM unlisted_pairs AS other
+            WHERE other.cik = pair.cik
+              AND other.filing_id = pair.filing_id
+              AND other.previous_filing_id = pair.previous_filing_id
+              AND (other.period_start != pair.period_start OR other.period_end != pair.period_end)
+              AND ABS(LN(other.ratio / pair.ratio)) < 0.005
+          )
+        )
+      )
+  ),
+  average_pairs AS (
+    SELECT
+      listed_pairs.* REPLACE (
+        CASE
+          WHEN split IS NOT NULL
+            THEN STRUCT(CAST(split.numerator AS FLOAT64) AS numerator, CAST(split.denominator AS FLOAT64) AS denominator)
+          WHEN restated_pairs.denominator IS NOT NULL
+            THEN STRUCT(1.0, restated_pairs.denominator)
+        END AS split
+      ),
+      split IS NOT NULL AS is_listed
+    FROM listed_pairs
+    LEFT JOIN restated_pairs USING (cik, filing_id, period_start, period_end)
   ),
   -- The filings that show one split ratio, with the same net income, for two or more periods. A pair
   -- without earnings per share needs such a filing: one period alone can hold a value in a wrong scale.
@@ -689,38 +786,24 @@ WITH RECURSIVE
   -- of up to 10% of the larger value is allowed. The sign of the income does not count either. After a
   -- merger, a filing can show the past of the other company, with another income. One of the two
   -- incomes is enough. If the filings share no income in one currency, the pair stays. A pair shows no
-  -- split of its own in three cases:
+  -- split of its own in four cases:
   -- 1. A counted event lies between its two filings.
   -- 2. A counted event of the same ratio is in the first filing, which left the average as it was.
   --    Two ratios are the same if they differ by less than 3%, because a company rounds its counts:
-  --    1 for 95 and 1 for 97 are one split. Case 3, `found_events`, and the final SELECT repeat
-  --    this limit, so change all four together.
+  --    1 for 95 and 1 for 97 are one split. Case 3, `repeated_events`, and the final SELECT repeat
+  --    this limit, so change all four together. For a pair whose ratio is not on the list, the limit
+  --    is 13%, because its average can lie further from the split. `repeated_events` repeats it.
   -- 3. A counted event of a larger ratio in the same direction compares a filing from before the pair
   --    shows its split with one from after it. Its ratio holds the split of the pair already. The
   --    dates must differ: two filings in a row that show different ratios show two splits.
+  -- 4. Its ratio is not on the list, and a counted event or a pair with a listed ratio overlaps it. The
+  --    listed ratio is the more exact one. `average_splits` handles the pairs.
   -- If two periods of one filing show different ratios, the one with the latest earlier filing comes
   -- first, then the shortest one, then the latest one. Fewer changes of the share count fall into a
   -- short period, so its average is more exact. The unit of the length is a quarter, so a leap day or
   -- a 53rd week makes no difference.
-  average_splits AS (
-    SELECT
-      pair.cik,
-      pair.filing_id,
-      pair.filed,
-      pair.previous_filed,
-      pair.split.numerator,
-      pair.split.denominator,
-      ROW_NUMBER() OVER (
-        PARTITION BY pair.cik
-        ORDER BY
-          pair.filed,
-          pair.previous_filed DESC,
-          pair.accepted,
-          pair.filing_id,
-          ROUND(DATE_DIFF(pair.period_end, pair.period_start, DAY) / 91),
-          pair.period_end DESC,
-          pair.period_start DESC
-      ) AS position
+  confirmed_pairs AS (
+    SELECT pair.*
     FROM average_pairs AS pair
     LEFT JOIN repeated_ratios AS repeated
       ON repeated.cik = pair.cik
@@ -735,7 +818,7 @@ WITH RECURSIVE
           event.filed = pair.previous_filed
           AND ABS(
             (pair.split.numerator * event.denominator) / (pair.split.denominator * event.numerator) - 1
-          ) < 0.03
+          ) < IF(pair.is_listed, 0.03, 0.13)
         )
         OR (
           event.previous_filed < pair.filed
@@ -748,6 +831,11 @@ WITH RECURSIVE
             LN(event.numerator / event.denominator),
             LN(pair.split.numerator / pair.split.denominator)
           ) > 1
+        )
+        OR (
+          NOT pair.is_listed
+          AND event.previous_filed < pair.filed
+          AND event.filed > pair.previous_filed
         )
       )
     WHERE pair.split IS NOT NULL
@@ -763,6 +851,37 @@ WITH RECURSIVE
         TRUE
       )
       AND event.cik IS NULL
+  ),
+  average_splits AS (
+    SELECT
+      cik,
+      filing_id,
+      filed,
+      previous_filed,
+      split.numerator,
+      split.denominator,
+      is_listed,
+      ROW_NUMBER() OVER (
+        PARTITION BY cik
+        ORDER BY
+          filed,
+          previous_filed DESC,
+          accepted,
+          filing_id,
+          ROUND(DATE_DIFF(period_end, period_start, DAY) / 91),
+          period_end DESC,
+          period_start DESC
+      ) AS position
+    FROM confirmed_pairs AS pair
+    WHERE is_listed
+      OR NOT EXISTS (
+        SELECT 1
+        FROM confirmed_pairs AS listed
+        WHERE listed.cik = pair.cik
+          AND listed.is_listed
+          AND listed.previous_filed < pair.filed
+          AND listed.filed > pair.previous_filed
+      )
   ),
   -- For each such pair, the first later pair whose first filing is not older than the filing that
   -- shows the split. Each pair before that one spans the same split again.
@@ -789,10 +908,29 @@ WITH RECURSIVE
     FROM counted_averages
     JOIN average_splits USING (cik, position)
   ),
-  -- An event from totals or classes drops out if an average shows the same split in an earlier filing.
-  -- That filing can be the one the event compares with: it restates the average and leaves the total. An
+  -- An event from totals or classes that shows the same split as an average of an earlier filing. That
+  -- filing can be the one the event compares with: it restates the average and leaves the total. An
   -- average from before that filing shows the same split if it is less than nine months older than the
   -- event, as in `successors`. Otherwise it shows an earlier split, so the event stays.
+  repeated_events AS (
+    SELECT
+      average.position AS average_position,
+      average.is_listed,
+      event.*
+    FROM average_events AS average
+    JOIN counted_events AS event
+      ON event.cik = average.cik
+      AND ABS(
+        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
+      ) < IF(average.is_listed, 0.03, 0.13)
+      AND (
+        average.filed >= event.previous_filed
+        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
+      )
+      AND average.filed < event.filed
+  ),
+  -- The average keeps the split, and the event drops out. An average whose ratio is not on the list
+  -- takes the ratio of the event, because that one is more exact.
   found_events AS (
     SELECT
       event.cik,
@@ -802,26 +940,29 @@ WITH RECURSIVE
       event.numerator,
       event.denominator
     FROM counted_events AS event
-    LEFT JOIN average_events AS average
-      ON average.cik = event.cik
-      AND ABS(
-        (average.numerator * event.denominator) / (average.denominator * event.numerator) - 1
-      ) < 0.03
-      AND (
-        average.filed >= event.previous_filed
-        OR DATE_DIFF(event.filed, average.filed, MONTH) < 9
-      )
-      AND average.filed < event.filed
-    WHERE average.cik IS NULL
+    LEFT JOIN repeated_events AS repeated
+      ON repeated.cik = event.cik
+      AND repeated.filing_id = event.filing_id
+      AND repeated.numerator = event.numerator
+      AND repeated.denominator = event.denominator
+    WHERE repeated.cik IS NULL
     UNION ALL
     SELECT
-      cik,
-      filing_id,
-      filed,
-      previous_filed,
-      numerator,
-      denominator
-    FROM average_events
+      average.cik,
+      average.filing_id,
+      average.filed,
+      average.previous_filed,
+      IFNULL(repeated.numerator, average.numerator) AS numerator,
+      IFNULL(repeated.denominator, average.denominator) AS denominator
+    FROM average_events AS average
+    LEFT JOIN repeated_events AS repeated
+      ON NOT repeated.is_listed
+      AND repeated.cik = average.cik
+      AND repeated.average_position = average.position
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY average.cik, average.position
+      ORDER BY repeated.filed, repeated.filing_id
+    ) = 1
   ),
   -- The averages of each company. `is_newest` marks the average of the newest period of a filing, and
   -- of the shortest one that ends then. It shows a change of the share count the most.
