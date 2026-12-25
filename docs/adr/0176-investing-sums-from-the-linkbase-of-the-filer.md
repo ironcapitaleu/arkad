@@ -74,6 +74,7 @@ Date: 2026-12-25. Decided by the agent of [STA-850](https://linear.app/state-mac
 investing cash flow, or 0. It also looks there for a purchase before it gives a zero. So the reader also keeps
 each group that has the operating cash flow as a line. This replaces the first consequence. In the last
 consequence, 495 filings of `2024q1` without any kept sum take the place of the 978.
+This also answers the second open question: the transform keeps the cash flow group of the 405 filings.
 
 For `2024q1`, the reader keeps 165,316 rows of 5,267 filings. After the read, the process holds 88 MB more
 than without these rows, and the read takes 1.5 s longer. The 12 MB of the first consequence are the
