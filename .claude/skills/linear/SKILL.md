@@ -670,12 +670,12 @@ Before finalizing a Definition of Done, verify:
 
 ## Tool Names
 
-The name of a Linear tool depends on the Linear server of the session. This skill uses the names of
-the first column. The claude.ai Linear connector offers the names of the second column, as of
-2026-12-25. Use the tool that your session has. If neither name exists, use the tool that does the
-same job.
+The name of a Linear tool depends on the Linear server of the session. This skill and the `epic`
+skill use the names of the first column. The claude.ai Linear connector offers the names of the
+second column, as of 2026-12-25. Use the tool that your session has. If neither name exists, use the
+tool that does the same job.
 
-| Name in this skill | Name in the claude.ai Linear connector |
+| Name in the skills | Name in the claude.ai Linear connector |
 | --- | --- |
 | `mcp__Linear__save_issue` | `mcp__Linear__CreateIssue`, `mcp__Linear__UpdateIssue` |
 | `mcp__Linear__save_comment` | `mcp__Linear__PostComment`, `mcp__Linear__EditComment` |

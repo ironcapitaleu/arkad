@@ -26,7 +26,7 @@ Every project description, ticket, ledger entry, and design doc this skill write
 The `plain-english` skill applies to all of this text.
 
 If a session has no Linear tool with a name from this skill, read "Tool Names" in the `linear` skill.
-It maps each name to the current one.
+It maps each name to the name in the claude.ai Linear connector.
 
 ## The Split: Linear Plans, the Repo Holds Artifacts
 
