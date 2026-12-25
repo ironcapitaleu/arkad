@@ -52,11 +52,16 @@ It writes the count into the manifest of the release and into `latest.json`.
 - **5 %, not the 1 % of the rule.** The rule starts early and then asks for a proof. The count has no proof, so
   a small difference, such as sales between segments, stays out of it.
 - **Negative entries count.** An elimination lowers the sum, as it does for a reader who adds the segments.
-  The counts in "Context" and "Options Considered" add only positive entries, so they are higher.
+  "Context" adds only positive entries, so it names 602 business companies, and this count gives 570. The
+  counts in "Options Considered" also add only positive entries, but they apply after the rule.
 
 ### Consequence
 
-A comparison of two manifests shows a regression. On the release of 2026-12-24, before the rule of this ADR,
+A higher count than in the last release can point to a regression. New companies and new sales between
+segments also raise it. The count reads one year per axis, so it misses an excess in an older year. No job
+compares two manifests.
+
+On the release of 2026-12-24, before the rule of this ADR,
 the counts are 570 for `business`, 576 for `geographic`, and 455 for `product`.
 
 ## Options Considered

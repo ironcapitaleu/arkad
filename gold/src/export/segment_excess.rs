@@ -144,6 +144,17 @@ mod tests {
     }
 
     #[test]
+    fn should_use_an_older_year_when_the_latest_year_has_no_segment_revenue() {
+        let body = company(&json!([segment("business", None, [Some(200), None])]));
+
+        let expected_result = BTreeMap::from([("business".to_owned(), true)]);
+
+        let result = axes_with_excess(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_ignore_a_segment_when_it_has_a_parent() {
         let body = company(&json!([
             segment("product", None, [None, Some(100)]),
