@@ -1,0 +1,121 @@
+[
+  {
+    "cik": "0000004281",
+    "period_end": "2014-09-30",
+    "shares_outstanding": 392557344,
+    "split_factor": 0.333333333333,
+    "classes": []
+  },
+  {
+    "cik": "0000004281",
+    "period_end": "2014-12-31",
+    "shares_outstanding": 405554554,
+    "split_factor": 0.333333333333,
+    "classes": []
+  },
+  {
+    "cik": "0000004281",
+    "period_end": "2015-12-31",
+    "shares_outstanding": 436720047,
+    "split_factor": 0.333333333333,
+    "classes": []
+  },
+  {
+    "cik": "0000004281",
+    "period_end": "2016-10-04",
+    "shares_outstanding": 1300000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000004281",
+    "period_end": "2016-10-05",
+    "shares_outstanding": 400000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000004281",
+    "period_end": "2016-12-31",
+    "shares_outstanding": 438519780,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000771999",
+    "period_end": "2023-09-30",
+    "shares_outstanding": 7013213,
+    "split_factor": 0.05,
+    "classes": []
+  },
+  {
+    "cik": "0000771999",
+    "period_end": "2023-12-31",
+    "shares_outstanding": 7013212,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000771999",
+    "period_end": "2024-03-31",
+    "shares_outstanding": 7066772,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2018-03-31",
+    "shares_outstanding": 5706958,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2018-06-30",
+    "shares_outstanding": 5715408,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2018-09-30",
+    "shares_outstanding": 5722548,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2018-12-31",
+    "shares_outstanding": 5705064,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2019-03-31",
+    "shares_outstanding": 5694452,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2019-06-30",
+    "shares_outstanding": 5692384,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2019-09-30",
+    "shares_outstanding": 5677161,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001437479",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 5640742,
+    "split_factor": 1,
+    "classes": []
+  }
+]

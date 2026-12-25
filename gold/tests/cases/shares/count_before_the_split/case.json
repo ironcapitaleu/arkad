@@ -1,0 +1,6 @@
+{
+  "description": "Two counts lie close to the count of the split, but come from before it. Service Properties restates its count of 2025-12-31 in the filing of the split. Cognex restates only its average shares there, not its counts. So the split adjusts the count of Service Properties of 2026-03-31 and the count of Cognex of 2015-12-31.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}
