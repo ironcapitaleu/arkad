@@ -185,10 +185,10 @@ Consequences:
 
 - New data reaches `arkadic.dev` first. `arkadic.com` follows a few hours later.
 - A wrong value in the gold files of development reaches `arkadic.com` within hours, with no release
-  and no person between them.
+  of the frontend and no person between them.
 - If a build of `main` fails, `arkadic.com` stays older, so each later run calls the hook again.
-- GitHub starts the schedule only after a release puts the workflow on `main` of the frontend. Until
-  then, `arkadic.com` gets new data only with a release.
+- GitHub starts the schedule only after a release of the frontend puts the workflow on its branch
+  `main`. Until then, `arkadic.com` gets new data only with a release of the frontend.
 
 Open question: when `main` reads the bucket of production (Amendment 2, decision 2), what starts its
 builds? The comparison with `arkadic.dev` no longer fits then.
