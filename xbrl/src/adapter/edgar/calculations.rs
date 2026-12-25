@@ -48,7 +48,7 @@ const SCHEME_SEPARATOR: &str = "://";
 /// - An arc that repeats an earlier arc in role, parent, child, and weight counts once.
 ///
 /// The arcs are complete, or the parse fails. A sum that misses a line can look as if the filer
-/// reports no such line.
+/// reports no such line. A text without a calculation link gives no arc and no error.
 ///
 /// # Errors
 ///
@@ -57,7 +57,8 @@ const SCHEME_SEPARATOR: &str = "://";
 ///
 /// - A link has a role.
 /// - An arc names a label that a locator of its link has, at both ends.
-/// - A locator has a label and an `href` to an element ID with a prefix and a local name.
+/// - A locator has a label and an `href`. If an arc names the locator, the `href` points to an
+///   element ID with a prefix and a local name.
 /// - An arc has a weight that is a decimal number.
 /// - No arc has the `use` value `prohibited`. Such an arc cancels another one.
 pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, ParseErrorKind> {
