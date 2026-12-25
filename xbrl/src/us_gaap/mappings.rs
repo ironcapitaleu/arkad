@@ -2380,6 +2380,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     )
     // Filers also report the income of operating leases next to the total.
     .with_narrow_parts(&["OperatingLeaseLeaseIncome"])
+    // A segment can report only its operating leases, while the company reports the total.
+    .with_parts_checked_for_segments(&["OperatingLeaseLeaseIncome"])
     // An insurer such as MetLife holds the rent of its real estate in the investment income.
     .with_parts_only_without(&[(
         "OperatingLeaseLeaseIncome",

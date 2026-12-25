@@ -1551,10 +1551,11 @@ segments. No standard concept holds them, so they stay as-is facts.
   the facts of one filing only. The checked parts of `Revenue` are the five parts below
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
-  `InterestExpenseDebt`, and the checked part of `FuturePolicyBenefits` is
+  `InterestExpenseDebt`, the checked part of `LeaseIncome` is `OperatingLeaseLeaseIncome`, and the
+  checked part of `FuturePolicyBenefits` is
   `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`. The rules are
-  `us-gaap/part/revenue@2`, `us-gaap/narrow-part/interest-expense@2`, and
-  `us-gaap/part/future-policy-benefits@1`. So the
+  `us-gaap/part/revenue@2`, `us-gaap/narrow-part/interest-expense@2`,
+  `us-gaap/narrow-part/lease-income@1`, and `us-gaap/part/future-policy-benefits@1`. So the
   goods revenue of a segment whose other revenue the filing tags `ContractsRevenue` gives no
   segment value. [ADR 0116](../docs/adr/0116-segment-revenue-from-a-part-needs-the-whole.md)
   records why.
@@ -2512,7 +2513,8 @@ MDB Capital its revenue. The layout rule below leaves the line out.
 - Arrow Financial and New Peoples Bankshares report too few members in their 10-Ks of 2025, so their
   `Revenue` stays open for that year.
 - 5 of 331 banks report an amount in two lines of the balance sheet, so the lines are more than
-  `Assets`. No check finds them, because the negative other check reads no group of a template.
+  `Assets`. No check finds them yet. The planned negative other check of `assets` covers them (see
+  "Statement Lines of Each Template").
 - If `Revenue` is wrong and `bank-revenue` and `bank-pretax-income` each lack a member, no check can
   fail. The derived members are then wrong, with no finding. The same holds for a `Revenue` that
   `gross-profit` derives from a filed `GrossProfit` and `CostOfRevenue`.
@@ -2607,8 +2609,8 @@ The groups of the insurer template. All are open:
   `PolicyholderWithdrawals`. Amendment 2 of
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the count.
 - **Known limit.** Some insurers, for example Voya Retirement Insurance and UTG, report one liability in two of the lines, such as
-  future policy benefits with the claims. No check finds them, because the negative other check reads no
-  group of a template.
+  future policy benefits with the claims. No check finds them yet. The planned negative other check of
+  `liabilities` covers them (see "Statement Lines of Each Template").
 - **Template check.** One check holds for the insurer:
 
 | Check | Terms | Relation | Whole | Holds in |

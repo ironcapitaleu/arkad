@@ -4620,7 +4620,10 @@ mod tests {
                     parts: vec![concept("us-gaap", "OperatingLeaseLeaseIncome")],
                     own_other_parts: vec![],
                     other_part_totals: vec![],
-                    parts_checked_for_segments: vec![],
+                    parts_checked_for_segments: vec![concept(
+                        "us-gaap",
+                        "OperatingLeaseLeaseIncome",
+                    )],
                     narrow_parts: vec![concept("us-gaap", "OperatingLeaseLeaseIncome")],
                     parts_proven_on_axis: vec![],
                     parts_only_without: vec![(
@@ -8652,6 +8655,27 @@ mod tests {
         let expected_result = vec![(
             rule("us-gaap/alias/lease-income@1"),
             BigDecimal::from(231_871_000),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::LeaseIncome.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_segment_lease_income_when_the_operating_leases_are_less_than_the_total() {
+        let mut facts = facts_of(&[
+            ("LeaseIncome", "1000000000"),
+            ("OperatingLeaseLeaseIncome", "700000000"),
+            ("OperatingLeaseLeaseIncome", "300000000"),
+        ]);
+        facts[2].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/lease-income@1"),
+            BigDecimal::from(1_000_000_000_i64),
             Confidence::Exact,
         )];
 

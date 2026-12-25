@@ -236,7 +236,7 @@ Consequences:
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-25 |
-| Decided by | The agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020) (accessed 2026-12-25). The project owner approved the four revenue lines of Berkshire Hathaway |
+| Decided by | The agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020) (accessed 2026-12-25). The project owner approved the four revenue lines of Berkshire Hathaway: premiums, revenue from customers, lease income, and other revenue |
 
 ### Reason
 
@@ -256,6 +256,8 @@ The group `insurer-revenue` gets two standard concepts:
 3. **`OperatingLeaseLeaseIncome` is a narrow part**, by the rules of
    [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md). In the same archives, companies of all
    industries report it next to the total in 73 periods. The two values differ in 57 of them.
+   So a segment gets the part only if the part is the whole for the company, as
+   [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) says.
 
 | Option | Lines of Berkshire Hathaway for 2025 | Helps other insurers |
 | ------ | ------------------------------------ | -------------------- |
