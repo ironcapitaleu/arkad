@@ -1,0 +1,29 @@
+[
+  {
+    "filing_id": "sec:0000000001-14-000002",
+    "cik": "0000000001",
+    "accession_number": "0000000001-14-000002",
+    "form": "10-Q",
+    "filed": "2014-08-01",
+    "period_of_report": "2014-06-30",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000001-14-000003",
+    "cik": "0000000001",
+    "accession_number": "0000000001-14-000003",
+    "form": "10-Q",
+    "filed": "2014-11-03",
+    "period_of_report": "2014-09-30",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000001-14-000004",
+    "cik": "0000000001",
+    "accession_number": "0000000001-14-000004",
+    "form": "10-K",
+    "filed": "2015-02-20",
+    "period_of_report": "2014-12-31",
+    "source": "instance"
+  }
+]

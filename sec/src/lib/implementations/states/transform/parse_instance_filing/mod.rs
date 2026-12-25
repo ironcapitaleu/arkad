@@ -124,6 +124,7 @@ impl State for ParseInstanceFiling {
             filing,
             findings,
             member_labels,
+            filed_sums: Vec::new(),
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
             counts,
