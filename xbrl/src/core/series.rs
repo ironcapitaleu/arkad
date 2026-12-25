@@ -3,15 +3,16 @@
 //! Provides [`standardize_series`], which runs the rules that need every filing of one entity, and
 //! its output [`SeriesOutcome`].
 //!
-//! The rules run in the order that [`standardize_series`] lists: [`newest_filing`], [`derive_q4`],
-//! [`derive_from_closed_groups`], [`sum_segments`], the checks, the check of the required concepts,
-//! then chronology. Values with dimensions pass [`newest_filing`] and reach the output. Of the later
-//! rules, only [`sum_segments`] reads values with dimensions. No rule here builds the segment
-//! reconciliation, so the output holds no line of it.
+//! The rules run in the order that [`standardize_series`] lists: [`without_contradicted_totals`],
+//! [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the checks, the
+//! check of the required concepts, then chronology. Values with dimensions pass [`newest_filing`] and
+//! reach the output. Of the later rules, only [`sum_segments`] reads values with dimensions. No rule here
+//! builds the segment reconciliation, so the output holds no line of it.
 
 use super::candidate::Candidate;
 use super::chronology::check_chronology;
 use super::closed_group::derive_from_closed_groups;
+use super::contradicted_total::without_contradicted_totals;
 use super::dedup::{Series, newest_filing};
 use super::elements::CanonicalElementKind;
 use super::filing::Filing;
@@ -37,10 +38,12 @@ pub struct SeriesOutcome {
     pub findings: Vec<Finding>,
 }
 
-/// Runs [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the
-/// checks, and chronology on the candidates of one entity.
+/// Runs [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`],
+/// [`sum_segments`], the checks, and chronology on the candidates of one entity.
 ///
-/// The function calls, in this order:
+/// First, [`without_contradicted_totals`] drops the wrong totals from `candidates`. Steps 1, 2, 4, and 9
+/// read the candidates that are left. Step 8 reads all of them, because a dropped total still has a tag in
+/// its filing. The function then calls, in this order:
 ///
 /// 1. [`newest_filing`] on `candidates`, which gives the series.
 /// 2. [`derive_q4`] on the series, with `candidates`, which gives the fourth quarters.
@@ -57,10 +60,10 @@ pub struct SeriesOutcome {
 ///
 /// `candidates` holds the candidates of every filing of the entity. `filings` holds the filings of
 /// the entity, for the forms and the fiscal year end. `assignments` holds the industry templates of
-/// `filings`. Steps 3, 6, and 8 read them as [`PeriodTemplates`]. If it is empty, no period has a
-/// template. `conflicts` holds the
-/// [`Finding::Conflict`] findings of the filings of `candidates`. `required` holds the required
-/// standard concepts of the plug-in, such as [`UsGaap::required_concepts`]. `registry` gives the kind of
+/// `filings`. [`without_contradicted_totals`] and steps 3, 6, and 8 read them as [`PeriodTemplates`]. If
+/// it is empty, no period has a template. `conflicts` holds the [`Finding::Conflict`] findings of the
+/// filings of `candidates`. `required` holds the required standard concepts of the plug-in, such
+/// as [`UsGaap::required_concepts`]. `registry` gives the kind of
 /// each segment axis. Without a plug-in that has segment axes, step 4 gives no value.
 ///
 /// [`UsGaap::required_concepts`]: crate::us_gaap::UsGaap::required_concepts
@@ -74,18 +77,19 @@ pub fn standardize_series(
     registry: &Registry<'_>,
 ) -> SeriesOutcome {
     let templates = PeriodTemplates::new(filings, assignments);
-    let series = newest_filing(candidates);
-    let mut added = derive_q4(&series, candidates);
+    let kept = without_contradicted_totals(candidates, &templates);
+    let series = newest_filing(&kept);
+    let mut added = derive_q4(&series, &kept);
     let roll_ups = derive_from_closed_groups(&series, &added, &templates);
     added.extend(roll_ups);
-    let segment_sums = sum_segments(candidates, &series, &added, registry);
+    let segment_sums = sum_segments(&kept, &series, &added, registry);
     added.extend(segment_sums);
     let mut findings = check_roll_ups(&series, &added, &templates);
     findings.extend(check_all_sums(&series, &added));
     findings.extend(check_required(
         &series, &added, candidates, filings, required, &templates,
     ));
-    let chronology = check_chronology(merged(series, added), candidates, filings, conflicts);
+    let chronology = check_chronology(merged(series, added), &kept, filings, conflicts);
     findings.extend(chronology.findings);
     SeriesOutcome {
         series: chronology.series,
@@ -116,6 +120,7 @@ mod tests {
         IncomeStatementConcept,
     };
     use crate::core::fact::{Dimensions, FilingSource};
+    use crate::core::finding::MissingReason;
     use crate::core::period::{Duration, Period};
     use crate::core::rule::RuleId;
     use crate::core::segment::ReconciliationLine;
@@ -567,6 +572,122 @@ mod tests {
                 .collect::<Vec<_>>(),
             kinds(&outcome.findings),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A later filing restates the year from 100 to 112 million and does not restate the nine months.
+    #[test]
+    fn should_derive_the_fourth_quarter_from_the_original_total_when_a_later_filing_restates_the_year()
+     {
+        let later = source("0000320193-25-000079", date(2025, 11, 1));
+        let next_year = Period::Duration(
+            Duration::from_dates(date(2024, 9, 29), date(2025, 9, 27))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let total = IncomeStatementConcept::BenefitsLossesAndExpenses.element();
+        let claims = IncomeStatementConcept::PolicyholderBenefitsAndClaims.element();
+        let revenue = IncomeStatementConcept::Revenue.element();
+        let pretax_income = IncomeStatementConcept::PretaxIncome.element();
+        let candidates = vec![
+            value(&annual_report(), revenue, fiscal_year(), "115000000"),
+            value(&annual_report(), claims, fiscal_year(), "95000000"),
+            value(&annual_report(), total, fiscal_year(), "100000000"),
+            value(&annual_report(), pretax_income, fiscal_year(), "15000000"),
+            value(&annual_report(), total, nine_months(), "74000000"),
+            value(&later, revenue, fiscal_year(), "130000000"),
+            value(&later, claims, fiscal_year(), "108000000"),
+            value(&later, total, fiscal_year(), "112000000"),
+            value(&later, pretax_income, fiscal_year(), "18000000"),
+            value(&later, total, next_year, "120000000"),
+        ];
+        let filings = vec![filing("10-K", date(2024, 9, 28), "0928")];
+        let assignments = vec![assignment(&filings[0], Template::Insurer, false)];
+
+        let expected_result = vec!["26000000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.concept == total && fact.period == fourth_quarter())
+            .map(|fact| fact.value.to_string())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_call_a_total_untagged_when_the_rule_drops_the_only_one() {
+        let total = IncomeStatementConcept::BenefitsLossesAndExpenses.element();
+        let income = |concept: IncomeStatementConcept, amount| {
+            value(&annual_report(), concept.element(), fiscal_year(), amount)
+        };
+        let candidates = vec![
+            income(IncomeStatementConcept::Revenue, "505"),
+            income(IncomeStatementConcept::PolicyholderBenefitsAndClaims, "377"),
+            income(IncomeStatementConcept::BenefitsLossesAndExpenses, "279"),
+            income(IncomeStatementConcept::PretaxIncome, "60"),
+        ];
+        let filings = vec![Filing {
+            id: annual_report().filing,
+            ..filing("10-K", date(2024, 9, 28), "0928")
+        }];
+        let assignments = vec![assignment(&filings[0], Template::Insurer, false)];
+
+        let expected_result = vec![None];
+
+        let outcome = outcome_of(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let result: Vec<Option<MissingReason>> = outcome
+            .findings
+            .iter()
+            .filter_map(|finding| match finding {
+                Finding::MissingRequired {
+                    concept, reason, ..
+                } if *concept == total => Some(*reason),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The year reports 48 as its total, and a later copy of the year reports 8 from the line "Other". The
+    /// nine months report 36.
+    #[test]
+    fn should_derive_the_fourth_quarter_from_the_filed_total_when_a_later_filing_tags_another_line()
+    {
+        let later = source("0000320193-25-000079", date(2025, 11, 1));
+        let expense = IncomeStatementConcept::NoninterestExpense.element();
+        let income = |concept: IncomeStatementConcept, amount| {
+            value(&annual_report(), concept.element(), fiscal_year(), amount)
+        };
+        let candidates = vec![
+            income(IncomeStatementConcept::Revenue, "67"),
+            income(IncomeStatementConcept::CompensationExpense, "23"),
+            income(IncomeStatementConcept::PretaxIncome, "19"),
+            value(&annual_report(), expense, fiscal_year(), "48"),
+            value(&later, expense, fiscal_year(), "8"),
+            value(&annual_report(), expense, nine_months(), "36"),
+        ];
+        let filings = vec![filing("10-K", date(2024, 9, 28), "0928")];
+        let assignments = vec![assignment(&filings[0], Template::Bank, false)];
+
+        let expected_result = vec![
+            (nine_months().to_string(), "36".to_owned()),
+            (fourth_quarter().to_string(), "12".to_owned()),
+            (fiscal_year().to_string(), "48".to_owned()),
+        ];
+
+        let outcome = outcome_of(&candidates, &filings, &assignments, Vec::new(), &[]);
+        let result: Vec<(String, String)> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.concept == expense)
+            .map(|fact| (fact.period.to_string(), fact.value.to_string()))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
