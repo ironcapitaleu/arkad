@@ -24,6 +24,7 @@ use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
 
 const FILES: &str = include_str!("../../sql/files.sql");
 const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
+const STATEMENT_LINES: &str = include_str!("../../sql/statement_lines.sql");
 
 /// The lines with a section `provenance`.
 const LINES: [CanonicalElementKind; 17] = [
@@ -321,6 +322,23 @@ fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
     let result: BTreeSet<&str> = elements_after("OR element NOT IN UNNEST([")
         .into_iter()
         .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_rule_of_none_reported_for_each_script() {
+    let expected_result = [
+        BTreeSet::from([CAPITAL_EXPENDITURES_NONE_REPORTED_RULE]),
+        BTreeSet::from([CAPITAL_EXPENDITURES_NONE_REPORTED_RULE]),
+    ];
+
+    let result = [FILES, STATEMENT_LINES].map(|script| {
+        script
+            .split('\'')
+            .filter(|text| text.starts_with("us-gaap/none-reported/"))
+            .collect::<BTreeSet<&str>>()
+    });
 
     assert_eq!(result, expected_result);
 }
