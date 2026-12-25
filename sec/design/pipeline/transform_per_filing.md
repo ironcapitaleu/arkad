@@ -158,9 +158,10 @@ bucket split as the fallback.
 | Stream | Always first, unless the current unit of the key has `split = buckets` | 463 MB, 45.6 s for the whole unit |
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
 
-Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 156,890
-`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables,
-and 1.8 s to their read of 4.7 s (measured on 2026-12-25).
+Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 165,316
+`cal` rows of 5,267 filings. After the read, the process holds 88 MB more than without these rows. The peak
+of the read stays the same, and the time grows from 4.3 s to 5.8 s (measured on 2026-12-25).
+The rows stay in memory for the whole unit, so they can add up to 88 MB to the peaks in the table.
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.
