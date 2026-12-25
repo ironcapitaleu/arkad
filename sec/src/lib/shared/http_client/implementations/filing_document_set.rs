@@ -17,8 +17,8 @@ impl HasResponse for FilingDocumentSet {
     type Response = FilingDocumentResponses;
 }
 
-/// Fetches the instance, the label file, and the calculation file, in this order. A failed call for the
-/// instance or the label file ends the request.
+/// Fetches the instance, the label file, and the calculation file, in this order. A failed call
+/// ends the request, except a 404 or a content type other than XML for the calculation file.
 /// Each file goes through [`SecClient::execute_sec_request`], so it takes one rate-limiter turn.
 #[async_trait]
 impl<C> Executes<FilingDocumentSet> for C
@@ -33,8 +33,8 @@ where
     ///
     /// Returns a [`FailedSecRequest`] with
     /// [`ErrorReason::FailedFilingDocument`](crate::shared::http_client::implementations::sec_client::error::ErrorReason::FailedFilingDocument)
-    /// that names the file whose request failed. Every other failure of the calculation file is
-    /// an error too, so that a later run can fetch the whole filing again.
+    /// that names the file whose request failed. A 404 or a content type other than XML for the
+    /// calculation file is no error.
     async fn execute(
         &self,
         request: SecRequest<FilingDocumentSet>,

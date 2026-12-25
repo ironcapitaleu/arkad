@@ -1315,7 +1315,7 @@ STA-390 compares five designs:
    calls `execute_sec_request` for the instance, and once more if a label file exists.
 5. **Client generic over the kind.** The client implements `Executes<K>` for each kind. One blanket
    impl covers every kind with one call. The kind `FilingDocumentSet` gets its own impl, which sends
-   one or two calls.
+   one to three calls.
 
 ```rust
 // 1. Execution on the request.
@@ -1795,7 +1795,8 @@ state is `StoreFilingIndex`, the `StoreSecResponse` of the kind `FilingIndex`.
   before `SelectFilingDocuments`. That is why every fetched filing stores it, not only an
   unextractable one. The file adds no request and a few KB per filing.
 - Before any request for a filing, the run then checks the store in this order:
-  1. An intact instance: the filing counts as already stored.
+  1. An intact instance, and a label file and a calculation file that are each intact or not listed: the filing
+     counts as already stored.
   2. A stored `index.json` and no instance: the run reruns the selection on the stored file. If
      the selection fails with `MissingXbrlInstance`, the filing counts as unextractable with no
      request. Otherwise an earlier run failed after the folder request, and the run fetches the

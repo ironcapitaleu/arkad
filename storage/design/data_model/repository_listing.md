@@ -526,7 +526,7 @@ Rules of the run:
 
 - **Cap.** A run hands at most 2,000 filings to the filing machines, oldest `Date Filed` first.
   An unextractable filing of step 5 sends no request, so it does not count against the cap. A
-  new filing takes at least 3 requests at one request each 110 ms, so 2,000 filings take about 11
+  new filing with all its files takes 4 requests at one request each 110 ms, so 2,000 filings take about 15
   minutes at the rate limit alone, inside the timeout of 30 minutes. The next run takes the rest.
   The cap is a configuration value and needs a measurement.
 - **Exact range.** If `ARKAD_FROM` and `ARKAD_TO` are set, the run reads the full index of each
@@ -537,7 +537,7 @@ Rules of the run:
   for these reads. Nothing moves, because no bookmark exists.
 - **Alert.** After the run, a filing with a `Date Filed` older than 7 days logs an `error` and
   sets the error exit code if it reached step 6 and the run did not store it. A filing with a
-  stored instance whose label file fails on each run raises the alert too. This alert replaces the alert "the bookmark has not
+  stored instance whose label file or calculation file fails on each run raises the alert too. This alert replaces the alert "the bookmark has not
   moved in N days".
 - **Quarter boundary.** The previous quarter is final in its full index after its last business
   day. A filing of the previous quarter that is still missing after 30 days goes to the weekly
@@ -601,7 +601,7 @@ Assumptions:
   index. This was measured once, on 2026-11-02.
 - The SEC keeps publishing `full-index/YYYY/QTRn/form.idx`. The file of 2026 Q3 held 47.2 MB.
 - Accession numbers never change and are never reused (A5).
-- The run has a timeout of 30 minutes, and a new filing takes at least 3 requests at one request each 110 ms.
+- The run has a timeout of 30 minutes, and a new filing with all its files takes 4 requests at one request each 110 ms.
 
 Triggers:
 

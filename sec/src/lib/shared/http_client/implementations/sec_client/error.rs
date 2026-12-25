@@ -570,6 +570,22 @@ mod tests {
     }
 
     #[test]
+    fn should_report_an_invalid_content_type_when_a_filing_document_is_not_xml() {
+        let error = FailedSecRequest::from(InvalidSecResponse::new(
+            SecResponseErrorReason::InvalidContentType {
+                content_type: ContentType::Html,
+            },
+        ))
+        .for_file("alco-20260908_cal.xml");
+
+        let expected_result = true;
+
+        let result = error.has_invalid_content_type();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_report_no_invalid_content_type_when_the_sec_answers_404() {
         let error = invalid_status_code(StatusCode::NotFound).for_file("alco-20260908_cal.xml");
 
