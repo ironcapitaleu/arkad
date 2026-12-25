@@ -3052,9 +3052,6 @@ mod tests {
         CashFlowConcept::PolicyholderWithdrawals.element(),
     ];
 
-    // The test writes out every cash flow concept with its alias list in one place, so a list that
-    // goes missing fails it.
-    #[allow(clippy::too_many_lines)]
     /// The project owner approves each entry. A second entry needs the approval first.
     #[test]
     fn should_hold_only_the_investment_income_of_berkshire_hathaway_for_extension_aliases() {
@@ -3085,6 +3082,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    // The test writes out every cash flow concept with its alias list in one place, so a list that
+    // goes missing fails it.
+    #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_cash_flow_concepts_in_priority_order_when_created() {
         let us_gaap = UsGaap::new();
