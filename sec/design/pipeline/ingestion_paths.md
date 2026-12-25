@@ -1250,11 +1250,10 @@ The machine fetches the instance, then the label file and the calculation file i
 instance and the label file are small (2.8 KB and 22.8 KB for this filing). A `.xsd` with linkbases can have 4.2 MB.
 The machine holds the files of the filings in flight only, so the run still caps filings by the rate limiter only.
 
-A failed request for the instance or the label file fails the filing. A calculation file that fails for good, such as
-with a 404 or a content type other than XML, does not: the machine stores the other files. The next run over this date
-finds no calculation file and fetches the filing again. Two failures of the calculation file
-fail the filing, so that a rerun fetches the sums too: a transient failure, such as a 503, after the retries, and a
-403. The folder index lists the file, so a 403 means that the SEC refused the request.
+A failed request for the instance or the label file fails the filing. A 404 or a content type other
+than XML for the calculation file does not: the machine stores the other files. The next run over this date
+finds no calculation file and fetches the filing again. Every other failure of the calculation file, such as a 403, a
+500, or a 503 after the retries, fails the filing, so that a rerun fetches the sums too.
 
 For a filing folder that does not exist, the SEC answers 404 or 503 to the request for its
 `index.json`. Measured on 2026-11-01 between 07:25 and 07:41 UTC for
@@ -1388,8 +1387,8 @@ where
     C: SecClient<Response<K::Body> = SecResponse<K::Body>, Error = FailedSecRequest>,
 { /* … */ }
 
-// The filing documents: one call for the instance, and one more for the label file if it
-// exists. Each call goes through `execute_sec_request`.
+// The filing documents: one call for the instance, and one more each for the label file and the
+// calculation file if they exist. Each call goes through `execute_sec_request`.
 impl<C> Executes<FilingDocumentSet> for C
 where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
@@ -1740,7 +1739,8 @@ Each machine ends in one of four outcomes:
   ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure").
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
   404 or a 503 for the folder, the instance, or the label file of a filing as absent, and calls no
-  `is_absent_file` on the filing path. Only a 404 for the calculation file counts as absent (see
+  `is_absent_file` on the filing path. Only a 404 or a content type other than XML
+  for the calculation file counts as absent (see
   [Fetch of Each Filing](#fetch-of-each-filing)).
 - A transient SEC failure gets two levels of retry.
   [ADR 0012](../../../docs/adr/0012-request-retry-policy.md) records the policy.
@@ -1763,7 +1763,7 @@ Each machine ends in one of four outcomes:
 - `FailedSecRequest::is_transient` decides which failures are transient: a 502, a 503, a 504, a
   429, a failed or timed-out request, and a failed or timed-out read of the body. Every other status, an
   invalid body, and a selection error are permanent. Like `is_absent_file`, it looks through
-  `FailedFilingDocument`, so a 503 for the instance or the label file counts too.
+  `FailedFilingDocument`, so a 503 for the instance, the label file, or the calculation file counts too.
 
 #### Stores
 

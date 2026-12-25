@@ -14,7 +14,7 @@ Extraction has two parts. Each part has its own SEC sources:
 
 - **History.** One Notes file per quarter or month holds the values of every filing in that period.
 - **New filings.** One daily index per day lists the filings of that day. For each selected filing,
-  the run fetches the folder `index.json`, the XBRL instance, and the label file. The facade can
+  the run fetches the folder `index.json`, the XBRL instance, the label file, and the calculation file. The facade can
   also fetch `submissions` for each company of those filings. The `backfill` and `daily_filings`
   binaries do not ([ADR 0104](../../../docs/adr/0104-no-submissions-in-the-scheduled-runs.md)).
 
@@ -33,7 +33,7 @@ flowchart LR
         DI["Daily index<br/>key: date"]:::sec
         QL["Quarter listing<br/>key: quarter"]:::sec
         FI["Folder index.json<br/>key: accession number"]:::sec
-        XI["XBRL instance + label file<br/>key: accession number"]:::sec
+        XI["XBRL instance + label file + calculation file<br/>key: accession number"]:::sec
         SU["submissions<br/>key: CIK"]:::sec
         CF["Company Facts<br/>key: CIK"]:::unused
     end
@@ -116,7 +116,7 @@ facade writes the ingestion mode, `backfill` or `incremental`, into the metadata
 | Binary | Facade calls | Started by | Stores |
 | ------ | ------------ | ---------- | ------ |
 | `backfill` | `backfill().all()`: the Notes periods and, at the same time, `incremental().daily_filings()` from the cut-over date to yesterday, with the same `execution_id` | An operator, on demand | Notes files, and everything `daily_filings` stores except the copy of `company_tickers.json` |
-| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO`, and `copy_company_tickers` once per run | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, and the copy of `company_tickers.json` |
+| `daily_filings` | `incremental().daily_filings()` for the dates of `ARKAD_FROM` to `ARKAD_TO`, and `copy_company_tickers` once per run | An operator today. A daily schedule is planned | Daily indexes, folder indexes, instances, label files, calculation files, and the copy of `company_tickers.json` |
 | `stream_etl` | `backfill().company_facts()` per CIK, for a fixed list of 469 CIKs | An operator, for tests | Company Facts |
 | `extraction` | None. It runs the Company Facts states one by one for CIK 1067983 | An operator, as a demo | Company Facts |
 
@@ -520,7 +520,7 @@ Take one Notes month more, for example a `backfill` run on 9 November instead of
 
 - The filings of that month come as Notes rows, not as instances.
 - The catch-up starts one month later. So it stores one month less of daily indexes, folder
-  indexes, instances, and label files.
+  indexes, instances, label files, and calculation files.
 - It also stores fewer `submissions` files. Only companies with a filing after the cut-over date
   get one.
 

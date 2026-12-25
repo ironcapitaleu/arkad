@@ -26,15 +26,15 @@ where
     C: SecClient<Response<XmlBody> = SecResponse<XmlBody>, Error = FailedSecRequest>,
 {
     /// Requests the instance, then the label file and the calculation file if the request names them. A
-    /// permanent failure of the calculation file gives no response for it, because the other files are
-    /// complete without it.
+    /// calculation file that the SEC answers with a 404 or with no XML gives no response, because the
+    /// other files are complete without it.
     ///
     /// # Errors
     ///
     /// Returns a [`FailedSecRequest`] with
     /// [`ErrorReason::FailedFilingDocument`](crate::shared::http_client::implementations::sec_client::error::ErrorReason::FailedFilingDocument)
-    /// that names the file whose request failed. For the calculation file, only a transient failure and a
-    /// refused request are errors, so that a later run can fetch the whole filing again.
+    /// that names the file whose request failed. Every other failure of the calculation file is
+    /// an error too, so that a later run can fetch the whole filing again.
     async fn execute(
         &self,
         request: SecRequest<FilingDocumentSet>,
@@ -49,8 +49,8 @@ where
         let calculations = match documents.calculation_file() {
             Some(calculation_file) => match fetch_document(self, filing, calculation_file).await {
                 Ok(response) => Some(response),
-                Err(error) if error.is_transient() || error.is_refused() => return Err(error),
-                Err(_) => None,
+                Err(error) if error.is_not_found() || error.has_invalid_content_type() => None,
+                Err(error) => return Err(error),
             },
             None => None,
         };
@@ -274,6 +274,24 @@ mod tests {
         let expected_result = Some(
             FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
                 status_code: StatusCode::Forbidden,
+            }))
+            .for_file(CALCULATION_FILE),
+        );
+
+        let result = client.execute(request).await.err();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_failed_filing_document_naming_the_calculation_file_when_the_sec_answers_500()
+     {
+        let client = client_with_both_files().route(CALCULATION_FILE_URL, 500, "text/html", b"");
+        let request = calculation_file_request();
+
+        let expected_result = Some(
+            FailedSecRequest::from(InvalidSecResponse::new(ErrorReason::InvalidStatusCode {
+                status_code: StatusCode::InternalServerError,
             }))
             .for_file(CALCULATION_FILE),
         );

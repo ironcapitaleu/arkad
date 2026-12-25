@@ -69,14 +69,11 @@ impl FailedSecRequest {
             .has_status(|status| *status == StatusCode::NotFound)
     }
 
-    /// Returns `true` if the SEC answered 403, also for the file that an
+    /// Returns `true` if the content type of the response did not match, also for the file that an
     /// [`ErrorReason::FailedFilingDocument`] names.
-    ///
-    /// For a file that the folder index of a filing lists, a 403 means that the SEC refused the request.
     #[must_use]
-    pub fn is_refused(&self) -> bool {
-        self.reason
-            .has_status(|status| *status == StatusCode::Forbidden)
+    pub fn has_invalid_content_type(&self) -> bool {
+        self.reason.has_invalid_content_type()
     }
 
     /// Returns `true` if the SEC answered 503, also for the file that an
@@ -150,6 +147,21 @@ impl ErrorReason {
                 ResponseErrorReason::InvalidStatusCode { status_code } if is_match(status_code)
             ),
             Self::FailedFilingDocument { source, .. } => source.has_status(is_match),
+            Self::FailedRequestExecution { .. } | Self::TimedOutRequest { .. } => false,
+        }
+    }
+
+    /// Returns `true` if the content type of the response did not match, also under a
+    /// [`FailedFilingDocument`](Self::FailedFilingDocument).
+    fn has_invalid_content_type(&self) -> bool {
+        match self {
+            Self::InvalidResponse { source } => {
+                matches!(
+                    source.reason,
+                    ResponseErrorReason::InvalidContentType { .. }
+                )
+            }
+            Self::FailedFilingDocument { source, .. } => source.has_invalid_content_type(),
             Self::FailedRequestExecution { .. } | Self::TimedOutRequest { .. } => false,
         }
     }
@@ -558,13 +570,12 @@ mod tests {
     }
 
     #[test]
-    fn should_tell_a_refused_request_when_the_status_is_403_and_not_404() {
-        let forbidden = invalid_status_code(StatusCode::Forbidden);
-        let not_found = invalid_status_code(StatusCode::NotFound);
+    fn should_report_no_invalid_content_type_when_the_sec_answers_404() {
+        let error = invalid_status_code(StatusCode::NotFound).for_file("alco-20260908_cal.xml");
 
-        let expected_result = (true, false);
+        let expected_result = false;
 
-        let result = (forbidden.is_refused(), not_found.is_refused());
+        let result = error.has_invalid_content_type();
 
         assert_eq!(result, expected_result);
     }

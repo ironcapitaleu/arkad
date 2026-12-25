@@ -199,7 +199,7 @@ pub enum StoredDocument {
 
 `list_keys` ignores `D`. The document type sits in the metadata file, and `list_keys` reads no
 file. So `list_keys` yields every key under the prefix that has a document file and a metadata file.
-Under `sec/filings/`, it yields the folder index, the instance, and the label file of each filing.
+Under `sec/filings/`, it yields the folder index, the instance, the label file, and the calculation file of each filing.
 The caller knows the key layout and keeps the file names it needs.
 
 ## Filesystem Sketch
@@ -454,13 +454,13 @@ See [Bookmark or Full Index](#bookmark-or-full-index) for the choice. Each run:
 2. Reads the full index of the current quarter. In the first 30 days of a quarter, it also reads
    the full index of the previous quarter.
 3. Keeps the rows with a selected form and a `Date Filed` from the cut-over date through yesterday.
-4. Calls `list_keys(sec/filings)` once, and removes each row whose `instance.xml` key and
-   `lab.xml` key are in the result. The key holds the CIK and the accession number, so the row maps
+4. Calls `list_keys(sec/filings)` once, and removes each row whose `instance.xml` key,
+   `lab.xml` key, and `cal.xml` key are in the result. The key holds the CIK and the accession number, so the row maps
    to its keys with no read. The run sorts the rows by the bytes of the key text, the order of the
    stream, and merges them with the stream. So it holds no set of the stored keys, and its memory does not grow with the count of stored filings.
 5. Hands each other row with a stored `index.json` or `instance.xml` key to the store check before
    any request. The check works as today:
-   - An instance without a label file counts as stored if the folder index lists no label file.
+   - An instance without a label file or a calculation file counts as stored if the folder index lists no such file.
    - A folder index without an instance: the check reruns the selection on it. A filing without an
      instance counts as unextractable, with no request.
    - Any other filing failed in an earlier run, and joins the filings of step 6.

@@ -66,7 +66,7 @@ stateDiagram-v2
         PrepareFilingDocumentsRequest --> ExecuteFilingDocumentsRequest
         note right of PrepareFilingDocumentsRequest : Generic state with the FilingDocumentSet kind. The transition takes the FilingRef from the super-state
         ExecuteFilingDocumentsRequest --> StoreFilingDocuments
-        note right of ExecuteFilingDocumentsRequest : Generic state with the FilingDocumentSet kind. Fetches the instance, then the label file and the calculation file if they exist. A failed instance or label file fails the filing, and a calculation file that the SEC does not serve does not
+        note right of ExecuteFilingDocumentsRequest : Generic state with the FilingDocumentSet kind. Fetches the instance, then the label file and the calculation file if they exist. A failed instance or label file fails the filing. A calculation file that gives a 404 or no XML does not
         note right of StoreFilingDocuments : The stream ends after this state with the FilingDocumentsRef
     }
 
