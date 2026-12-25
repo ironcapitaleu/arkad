@@ -1,0 +1,6 @@
+{
+  "description": "Each count lies close to the count of the split, but comes from before it. Service Properties restates its count of 2025-12-31 in the filing of the split. Cognex restates only its average shares there, not its counts. So the split adjusts the count of Service Properties of 2026-03-31 and the count of Cognex of 2015-12-31. CIK 0001769768 makes two splits. Its filing of the first one restates the average shares of 2024-06-30 by that split, and the filing of the second one by the second. So both splits adjust the count of 2024-06-30.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

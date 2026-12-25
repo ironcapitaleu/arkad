@@ -1,0 +1,27 @@
+[
+  {
+    "cik": "0000000001",
+    "period_end": "2019-12-31",
+    "shares_outstanding": 1200000000,
+    "split_factor": 12,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Common Class A",
+        "shares": 480000000
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Common Class B",
+        "shares": 720000000
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2020-06-30",
+    "shares_outstanding": 1200000000,
+    "split_factor": 1,
+    "classes": []
+  }
+]

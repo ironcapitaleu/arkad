@@ -1,0 +1,79 @@
+[
+  {
+    "cik": "0001634293",
+    "period_end": "2016-09-30",
+    "shares_outstanding": 400000000,
+    "split_factor": 20,
+    "classes": []
+  },
+  {
+    "cik": "0001634293",
+    "period_end": "2016-12-31",
+    "shares_outstanding": 20000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001634293",
+    "period_end": "2017-03-31",
+    "shares_outstanding": 20000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001634293",
+    "period_end": "2017-06-30",
+    "shares_outstanding": 20000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001634293",
+    "period_end": "2017-09-30",
+    "shares_outstanding": 20000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2024-09-30",
+    "shares_outstanding": 20000000,
+    "split_factor": 20,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2024-12-31",
+    "shares_outstanding": 20000000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2025-03-31",
+    "shares_outstanding": 20418500,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2025-06-30",
+    "shares_outstanding": 20418500,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2025-09-30",
+    "shares_outstanding": 20236794,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0002016167",
+    "period_end": "2025-12-31",
+    "shares_outstanding": 20236794,
+    "split_factor": 1,
+    "classes": []
+  }
+]

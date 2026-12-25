@@ -1,0 +1,65 @@
+[
+  {
+    "cik": "0000851205",
+    "period_end": "2015-12-31",
+    "shares_outstanding": 169712000,
+    "split_factor": 2,
+    "classes": []
+  },
+  {
+    "cik": "0000851205",
+    "period_end": "2017-12-31",
+    "shares_outstanding": 173507000,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000945394",
+    "period_end": "2025-12-31",
+    "shares_outstanding": 33614025,
+    "split_factor": 0.2,
+    "classes": []
+  },
+  {
+    "cik": "0000945394",
+    "period_end": "2026-03-31",
+    "shares_outstanding": 33610914,
+    "split_factor": 0.2,
+    "classes": []
+  },
+  {
+    "cik": "0000945394",
+    "period_end": "2026-06-30",
+    "shares_outstanding": 129527433,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0000945394",
+    "period_end": "2026-09-30",
+    "shares_outstanding": 129821455,
+    "split_factor": 1,
+    "classes": []
+  },
+  {
+    "cik": "0001769768",
+    "period_end": "2024-06-30",
+    "shares_outstanding": 1635,
+    "split_factor": 0.0008,
+    "classes": []
+  },
+  {
+    "cik": "0001769768",
+    "period_end": "2025-06-30",
+    "shares_outstanding": 160154,
+    "split_factor": 0.04,
+    "classes": []
+  },
+  {
+    "cik": "0001769768",
+    "period_end": "2026-06-30",
+    "shares_outstanding": 3200210,
+    "split_factor": 1,
+    "classes": []
+  }
+]
