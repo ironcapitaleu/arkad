@@ -56,7 +56,7 @@ xbrl/
       taxonomy/
         mod.rs             <- trait Taxonomy
         family.rs          <- FamilyDeclaration, UriPattern
-        reference.rs       <- ConceptAliases, PartAliases, LineTotal, CalculationTree, ElementReference
+        reference.rs       <- ConceptAliases, ExtensionAlias, PartAliases, LineTotal, CalculationTree, ElementReference
         registry.rs        <- Registry, Plugin, RegistryError
         removed.rs         <- trait RemovedElements, RemovedElement
         segment.rs         <- trait SegmentAxes, SegmentAxis, MemberRole

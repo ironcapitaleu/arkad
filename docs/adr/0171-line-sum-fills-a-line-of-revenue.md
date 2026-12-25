@@ -44,6 +44,20 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 
 `xbrl/DESIGN.md`, "Line Sum", holds the rule in full.
 
+## Amendment 1: Two More Cases Give No Sum
+
+Date: 2026-12-25. Decided by the agent of [STA-1020](https://linear.app/state-machine/issue/STA-1020),
+accessed 2026-12-25. Reason: the lines of a set do not overlap, so a second line of one standard concept holds
+another part of the amount.
+
+1. **Decision 1 has two more cases.** An axis gives no sum if the set of a member holds the line and a relative of
+   it. A relative is another alias, or a concept above or below an alias in the calculation tree. A line gets no
+   value if two axes give two of its aliases different sums.
+2. **An approved extension concept can give a line its value**
+   ([ADR 0174](0174-an-approved-extension-concept-of-one-company.md)).
+
+Consequence: a company can lose a value in the replay. Nobody has counted these values yet.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 10-K and 10-Q filings of the Notes archives `2026_02`, `2026_03`, and

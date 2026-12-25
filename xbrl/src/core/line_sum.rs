@@ -41,8 +41,8 @@ pub const GEOGRAPHY: &str = "core/line-sum/geography@1";
 /// The rule ID of a line sum over the members of an axis of products and services.
 pub const PRODUCT: &str = "core/line-sum/product@1";
 
-/// The axis kinds whose members can add up to the company, with the rule of each. An earlier kind
-/// names the rule if two axes give the same sum.
+/// The axis kinds whose members can add up to the company, with the rule of each. For one
+/// alias, an earlier kind names the rule if two axes give the same sum.
 const AXIS_RULES: [(SegmentAxisKind, &str); 3] = [
     (SegmentAxisKind::BusinessSegment, BUSINESS_SEGMENT),
     (SegmentAxisKind::Geography, GEOGRAPHY),
