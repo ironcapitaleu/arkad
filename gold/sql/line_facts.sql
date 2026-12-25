@@ -1,4 +1,4 @@
--- Table: line_facts. Inputs: gold.statement_lines, gold.mirror_filed_amounts. Tickets: STA-1015, STA-1077.
+-- Table: line_facts. Inputs: gold.statement_lines, gold.mirror_filed_amounts. Tickets: STA-1015, STA-1077, STA-1078.
 -- One row per filed fact behind a value of a line that `statement_lines` gives `sources`: per CIK, block, period end, concept, and fact. A fact counts, or the value leaves it out for a `reason`.
 -- `gold/design/daily_build.md`, "Facts of a Line", gives the rules.
 WITH
@@ -12,8 +12,9 @@ WITH
       ORDER BY source, unit_key DESC
     ) = 1
   ),
-  -- The elements that a value can leave out. A line of the income statement lists each element that can
-  -- give it. `GrossProfit` and `OperatingIncome` have only one element.
+  -- The elements that a value can leave out. The lists of the operating cash flow and the capital expenditures
+  -- leave out the filed total. Each other list holds every element that can give the line. A line without a list,
+  -- such as `GrossProfit` or `Assets`, has only one element.
   left_out_elements AS (
     SELECT 'OperatingCashFlow' AS concept, element
     FROM UNNEST([
@@ -76,11 +77,47 @@ WITH
       'NetIncomeLoss',
       'ProfitLoss'
     ]) AS element
+    UNION ALL
+    SELECT 'CashAndEquivalents' AS concept, element
+    FROM UNNEST([
+      'Cash',
+      'CashAndCashEquivalentsAtCarryingValue',
+      'CashAndDueFromBanks',
+      'InterestBearingDepositsInBanks'
+    ]) AS element
+    UNION ALL
+    SELECT 'ShortTermInvestments' AS concept, element
+    FROM UNNEST([
+      'MarketableSecuritiesCurrent',
+      'ShortTermInvestments'
+    ]) AS element
+    UNION ALL
+    SELECT 'Equity' AS concept, element
+    FROM UNNEST([
+      'StockholdersEquity',
+      'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest'
+    ]) AS element
+    UNION ALL
+    SELECT 'DividendsPaid' AS concept, element
+    FROM UNNEST([
+      'PaymentsOfDividends',
+      'PaymentsOfDividendsCommonStock',
+      'PaymentsOfDividendsPreferredStockAndPreferenceStock',
+      'PaymentsOfOrdinaryDividends'
+    ]) AS element
+    UNION ALL
+    SELECT 'ShareRepurchases' AS concept, element
+    FROM UNNEST([
+      'PaymentsForRepurchaseOfCommonStock',
+      'PaymentsForRepurchaseOfEquity',
+      'TreasuryStockValueAcquiredCostMethod'
+    ]) AS element
   ),
   -- Each input with its sign. A quarter that gold derives subtracts the inputs of its second source. A
   -- fourth quarter that silver derives lists the inputs of the year, then of the nine months. The rule of
   -- the cash roll-up subtracts each flow from the change in cash. The rule of the gross profit gives the
-  -- cost of revenue as the revenue less the gross profit, and it gives the revenue as a sum.
+  -- cost of revenue as the revenue less the gross profit, and it gives the revenue as a sum. The rule of the
+  -- balance sheet gives the liabilities or the equity as the total less the other lines.
   inputs AS (
     SELECT
       line.cik,
@@ -104,6 +141,8 @@ WITH
         WHEN source.rule = 'core/roll-up/gross-profit@1'
           AND source.concept = 'CostOfRevenue'
           AND input.element = 'GrossProfit' THEN -1
+        WHEN source.rule = 'core/roll-up/liabilities-and-equity@1'
+          AND input.element != 'LiabilitiesAndStockholdersEquity' THEN -1
         ELSE 1
       END AS element_sign,
       input.filing_id,

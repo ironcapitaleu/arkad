@@ -9,9 +9,13 @@ use std::collections::BTreeSet;
 use pretty_assertions::assert_eq;
 use xbrl::core::closed_group::roll_up_rule;
 use xbrl::core::concept::ConceptName;
+use xbrl::core::elements::statement::balance_sheet::BalanceSheetGroup;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
 use xbrl::core::elements::statement::income_statement::IncomeStatementGroup;
-use xbrl::core::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
+use xbrl::core::elements::{
+    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
+    StatementConcept,
+};
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
@@ -21,7 +25,7 @@ const FILES: &str = include_str!("../../sql/files.sql");
 const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
 
 /// The lines with a section `provenance`.
-const LINES: [CanonicalElementKind; 9] = [
+const LINES: [CanonicalElementKind; 17] = [
     CashFlowConcept::OperatingCashFlow.element(),
     CashFlowConcept::CapitalExpenditures.element(),
     IncomeStatementConcept::Revenue.element(),
@@ -31,6 +35,23 @@ const LINES: [CanonicalElementKind; 9] = [
     IncomeStatementConcept::OperatingIncome.element(),
     IncomeStatementConcept::PretaxIncome.element(),
     IncomeStatementConcept::NetIncome.element(),
+    CashFlowConcept::ShareRepurchases.element(),
+    CashFlowConcept::DividendsPaid.element(),
+    BalanceSheetConcept::CashAndEquivalents.element(),
+    BalanceSheetConcept::ShortTermInvestments.element(),
+    BalanceSheetConcept::Assets.element(),
+    BalanceSheetConcept::Liabilities.element(),
+    BalanceSheetConcept::Equity.element(),
+    BalanceSheetConcept::LongTermDebt.element(),
+];
+
+/// The element that the part rule and the sum of the dividends share. The script picks one of the two rules.
+const ELEMENT_OF_TWO_RULES: &str = "PaymentsOfDividendsCommonStock";
+
+/// The rules of an earlier version that silver still holds values of.
+const EARLIER_RULES: [&str; 2] = [
+    "us-gaap/part/share-repurchases@2",
+    "us-gaap/narrow-part/share-repurchases@2",
 ];
 
 /// The rule that `gold/sql/statement_lines.sql` applies to two year-to-date values.
@@ -71,6 +92,14 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
         .collect()
 }
 
+/// Returns `true` for a line of the balance sheet. A balance has no fourth quarter from a year and nine months.
+const fn is_balance(line: CanonicalElementKind) -> bool {
+    matches!(
+        line,
+        CanonicalElementKind::Statement(StatementConcept::BalanceSheet(_))
+    )
+}
+
 /// Returns the elements of the list that follows the text `start`.
 fn elements_after(start: &str) -> Vec<&'static str> {
     let (_, after_start) = FILES
@@ -82,6 +111,21 @@ fn elements_after(start: &str) -> Vec<&'static str> {
     list.lines()
         .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
         .filter(|line| !line.is_empty())
+        .collect()
+}
+
+/// Returns the rules of the dividends on common stock in a fourth quarter: the sum, then the part.
+fn rules_of_the_dividends_on_common_stock() -> Vec<&'static str> {
+    let (_, after_start) = FILES
+        .split_once("WHEN 'PaymentsOfDividendsCommonStock' THEN IF(")
+        .expect("Given the script maps the element, the branch should always be in the text");
+    let (branch, _) = after_start
+        .split_once("\n      )")
+        .expect("Given the script is valid SQL, a parenthesis should always close the branch");
+    branch
+        .lines()
+        .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
+        .filter(|line| line.starts_with("us-gaap/"))
         .collect()
 }
 
@@ -130,16 +174,18 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
     let expected_result: BTreeSet<(String, String)> = taxonomy
         .aliases()
         .iter()
-        .filter(|aliases| LINES.contains(&aliases.element))
+        .filter(|aliases| LINES.contains(&aliases.element) && !is_balance(aliases.element))
         .flat_map(|aliases| {
             let totals = aliases
                 .concepts
                 .iter()
-                .map(|concept| (concept, &aliases.rule));
-            let parts = aliases
-                .parts
-                .iter()
-                .flat_map(|parts| parts.parts.iter().map(|concept| (concept, &parts.rule)));
+                .map(|concept| (concept, aliases.rule.clone()));
+            let parts = aliases.parts.iter().flat_map(|parts| {
+                parts
+                    .parts
+                    .iter()
+                    .map(|concept| (concept, parts.rule_of(concept)))
+            });
             // A list of parts gives the rules of the two sums of the capital expenditures.
             let lines = aliases
                 .line_total
@@ -148,14 +194,42 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
                 .flat_map(|total| {
                     total
                         .added_and_subtracted_lines()
-                        .map(|concept| (concept, &total.rule))
+                        .map(|concept| (concept, total.rule.clone()))
                 });
             totals.chain(parts).chain(lines)
         })
+        .filter(|(concept, _)| concept.local_name() != ELEMENT_OF_TWO_RULES)
         .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
         .collect();
 
     let result = rules_of_elements();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_sum_and_the_part_for_dividends_on_common_stock() {
+    let taxonomy = UsGaap::new();
+    let dividends = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::DividendsPaid.element())
+        .expect("Given the mappings of US GAAP, the dividends should always have aliases");
+    let total = dividends
+        .line_total
+        .iter()
+        .map(|total| total.rule.to_string());
+    let part = dividends.parts.iter().flat_map(|parts| {
+        parts
+            .parts
+            .iter()
+            .filter(|concept| concept.local_name() == ELEMENT_OF_TWO_RULES)
+            .map(|concept| parts.rule_of(concept).to_string())
+    });
+
+    let expected_result: Vec<String> = total.chain(part).collect();
+
+    let result = rules_of_the_dividends_on_common_stock();
 
     assert_eq!(result, expected_result);
 }
@@ -200,7 +274,10 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
         .map(ConceptName::local_name)
         .collect();
 
-    let result: BTreeSet<&str> = FILES
+    let (_, branch) = FILES
+        .split_once("WHEN concept != 'CapitalExpenditures'")
+        .expect("Given the script maps the capital expenditures, the branch should always be in the text");
+    let result: BTreeSet<&str> = branch
         .split("COUNTIF(element = '")
         .skip(1)
         .filter_map(|text| text.split('\'').next())
@@ -258,20 +335,27 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
     let rules: BTreeSet<String> = aliases
         .flat_map(|aliases| {
             let alias = (!aliases.concepts.is_empty()).then(|| aliases.rule.to_string());
-            let part = aliases.parts.as_ref().map(|parts| parts.rule.to_string());
+            let parts = aliases.parts.iter().flat_map(|parts| {
+                parts
+                    .parts
+                    .iter()
+                    .map(|concept| parts.rule_of(concept).to_string())
+            });
             let totals = aliases.totals().map(|total| total.rule.to_string());
             alias
                 .into_iter()
-                .chain(part)
+                .chain(parts)
                 .chain(totals)
                 .collect::<Vec<_>>()
         })
         .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE, GROSS_PROFIT_RULE].map(str::to_owned))
+        .chain(EARLIER_RULES.map(str::to_owned))
         .chain(
             [
                 CashFlowGroup::NetChangeInCash.name(),
                 IncomeStatementGroup::GrossProfit.name(),
                 IncomeStatementGroup::NetIncomeAttribution.name(),
+                BalanceSheetGroup::LiabilitiesAndEquity.name(),
             ]
             .map(|group| roll_up_rule(group).to_string()),
         )
