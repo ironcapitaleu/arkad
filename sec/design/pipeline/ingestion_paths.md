@@ -1243,7 +1243,7 @@ same names. The fallback rule is measured on one filing without inline XBRL
 (`0000320193-17-000070`, a 10-K of 2017). Its folder holds `aapl-20170930.xml` and four
 linkbases, so the rule picks `aapl-20170930.xml`.
 
-The SEC also serves the `.xsd` of this folder as `text/xml`, measured on 2026-12-25. This `.xsd` holds no
+The SEC also serves the `.xsd` of `0000003545-26-000047` as `text/xml`, measured on 2026-12-25. This `.xsd` holds no
 linkbase, so a stored calculation file can lack the sums.
 
 The machine fetches the instance, then the label file and the calculation file if they exist. The
@@ -1252,8 +1252,9 @@ The machine holds the files of the filings in flight only, so the run still caps
 
 A failed request for the instance or the label file fails the filing. A calculation file that fails for good, such as
 with a 404 or a content type other than XML, does not: the machine stores the other files. The next run over this date
-finds no calculation file and fetches the filing again. A transient failure, such as a 503, fails the filing after the
-retries, so that a rerun fetches the sums too.
+finds no calculation file and fetches the filing again. Two failures of the calculation file
+fail the filing, so that a rerun fetches the sums too: a transient failure, such as a 503, after the retries, and a
+403. The folder index lists the file, so a 403 means that the SEC refused the request.
 
 For a filing folder that does not exist, the SEC answers 404 or 503 to the request for its
 `index.json`. Measured on 2026-11-01 between 07:25 and 07:41 UTC for
@@ -1472,7 +1473,7 @@ The shape of design 5:
 - The state writes the label file and the calculation file first, then the instance. If one of the
   first two writes fails, the state writes no instance and returns `FailedDocumentWrite` with no
   output. If the instance write fails, the other files stay stored. A new run stores the same bytes,
-  which `persist` skips, and writes the instance. So a stored instance means that every file of the filing was
+  which `persist` skips, and writes the instance. So a stored instance means that every downloaded file of the filing was
   stored, and the `daily_filings` run can skip a filing by its instance key (STA-413). A file can
   still go missing or break later, so the skip also checks the other two files (see
   [One Date](#one-date)).
@@ -1738,7 +1739,9 @@ Each machine ends in one of four outcomes:
   after the deploy hook
   ([`daily_run.md`](../../../deploy/design/daily_run.md), "Failure").
 - A filing comes from the SEC's own daily index, so its folder exists. The binary never treats a
-  404 or a 503 for a filing as absent, and calls no `is_absent_file` on the filing path.
+  404 or a 503 for the folder, the instance, or the label file of a filing as absent, and calls no
+  `is_absent_file` on the filing path. Only a 404 for the calculation file counts as absent (see
+  [Fetch of Each Filing](#fetch-of-each-filing)).
 - A transient SEC failure gets two levels of retry.
   [ADR 0012](../../../docs/adr/0012-request-retry-policy.md) records the policy.
   - **Per request.** `SecClient` retries inside its request cycle, in the default
@@ -2149,7 +2152,7 @@ or a `GcsDocumentRepository`
 ([`document_store.md`](../../../storage/design/data_model/document_store.md)). Each source gets its own
 `RawSource` marker, which holds the document type text as `DOCUMENT_TYPE`
 ([ADR 0008](../../../docs/adr/0008-raw-source-document-type-text.md)). Every marker in this table exists. The XBRL
-instance and the label file arrive as `XmlBody`, and `RawDocument::from_file` builds their
+instance, the label file, and the calculation file arrive as `XmlBody`, and `RawDocument::from_file` builds their
 documents:
 
 | Document | `RawSource` marker | Document type | Key |

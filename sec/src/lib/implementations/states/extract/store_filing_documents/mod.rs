@@ -116,8 +116,8 @@ where
     /// Writes the label file and the calculation file if the filing has them, then the instance, and
     /// stores a reference to the instance and the label file as output.
     ///
-    /// The instance goes last, so a stored instance means that every file of the filing is
-    /// stored. The `daily_filings` run skips a filing whose instance the store holds.
+    /// The instance goes last, so a stored instance means that every downloaded file of the
+    /// filing is stored. The `daily_filings` run skips a filing whose instance the store holds.
     ///
     /// The input gives up its responses once they pass the checks, even if a write fails.
     ///

@@ -16,7 +16,7 @@ use crate::traits::state_machine::state::StateData;
 /// Output data of the [`SelectFilingDocuments`](super::super::SelectFilingDocuments) state.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
 pub struct SelectFilingDocumentsOutput {
-    /// The file names of the XBRL instance the optional label file, and the optional
+    /// The file names of the XBRL instance, the optional label file, and the optional
     /// calculation file.
     pub documents: FilingDocuments,
 }

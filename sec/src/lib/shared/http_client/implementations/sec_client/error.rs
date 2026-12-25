@@ -69,6 +69,16 @@ impl FailedSecRequest {
             .has_status(|status| *status == StatusCode::NotFound)
     }
 
+    /// Returns `true` if the SEC answered 403, also for the file that an
+    /// [`ErrorReason::FailedFilingDocument`] names.
+    ///
+    /// For a file that the folder index of a filing lists, a 403 means that the SEC refused the request.
+    #[must_use]
+    pub fn is_refused(&self) -> bool {
+        self.reason
+            .has_status(|status| *status == StatusCode::Forbidden)
+    }
+
     /// Returns `true` if the SEC answered 503, also for the file that an
     /// [`ErrorReason::FailedFilingDocument`] names.
     ///
@@ -543,6 +553,18 @@ mod tests {
         let expected_result = (false, true);
 
         let result = (forbidden.is_not_found(), not_found.is_not_found());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_tell_a_refused_request_when_the_status_is_403_and_not_404() {
+        let forbidden = invalid_status_code(StatusCode::Forbidden);
+        let not_found = invalid_status_code(StatusCode::NotFound);
+
+        let expected_result = (true, false);
+
+        let result = (forbidden.is_refused(), not_found.is_refused());
 
         assert_eq!(result, expected_result);
     }

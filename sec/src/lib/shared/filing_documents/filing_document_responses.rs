@@ -53,7 +53,8 @@ impl FilingDocumentResponses {
         self.labels.as_ref()
     }
 
-    /// Returns the response for the calculation file, or `None` if the request named none.
+    /// Returns the response for the calculation file, or `None` if the request named none or the
+    /// SEC did not serve the file.
     #[must_use]
     pub const fn calculations(&self) -> Option<&SecResponse<XmlBody>> {
         self.calculations.as_ref()

@@ -23,7 +23,7 @@
 //! [`StoreFilingIndex`] stores the folder index before the selection, so the store also holds the
 //! folder index of a filing whose folder has no XBRL instance. A failed request for the instance or
 //! the label file fails the filing. A failed request for the calculation file fails it only if the failure
-//! is transient. Otherwise the super-state stores the other files. It stores none of these files if the
+//! is transient or the SEC refused the request. Otherwise the super-state stores the other files. It stores none of these files if the
 //! documents request failed.
 //!
 //! ## Usage
