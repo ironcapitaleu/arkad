@@ -158,6 +158,31 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
 }
 
 #[test]
+fn should_name_the_blocking_line_of_the_line_total_for_fourth_quarters() {
+    let taxonomy = UsGaap::new();
+    let line_total = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .and_then(|aliases| aliases.line_total.as_ref())
+        .expect("Given the mappings of US GAAP, the capital expenditures should always have a line total");
+
+    let expected_result: Vec<&str> = line_total
+        .blocking_lines
+        .iter()
+        .map(ConceptName::local_name)
+        .collect();
+
+    let result: Vec<&str> = FILES
+        .split("COUNTIF(reason = 'part_of_counted_fact' AND element = '")
+        .skip(1)
+        .filter_map(|text| text.split('\'').next())
+        .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
 
