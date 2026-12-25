@@ -423,11 +423,11 @@ A false split adds a step. So a script compared the 42 new splits of the 38 comp
 total of each filing. It took the largest fall between two filings in a row near the split:
 
 - At 9, the total falls by the ratio, within 20%.
-- At 29, it falls by a factor from 2 up to the ratio. That agrees with a split and new shares after it,
+- At 30, it falls by a factor from 2 up to the ratio. That agrees with a split and new shares after it,
   but it does not prove the ratio. At CIK 1559754, with 1:1,300, the total goes from 277,439,783 to 1,011,365, and
   then to 484,670,610.
-- At 1, it falls by more than the ratio. CIK 1861622, 1:225, files a total of 225, which is the ratio and
-  not a count. The next filing gives 1,629,861.
+  One of them, CIK 1861622, 1:225, files a total of 225, which is the ratio and not a count. Without it,
+  the total goes from 14,755,144 to 1,629,861.
 - At 3, it falls by less than 2. Condor Hospitality files the ratio, 1:6.5. The other two are open. At CIK
   1586495, 1:3.135, the average goes from 31,350,683 to 10,000,000, which looks like a merger. At CIK
   1447382, the ratio is 1:9,200.
