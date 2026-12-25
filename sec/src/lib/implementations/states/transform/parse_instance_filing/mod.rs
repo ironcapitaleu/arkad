@@ -467,7 +467,7 @@ mod tests {
     }
 
     /// Returns the facts count, the member labels, and the label file findings of the output of
-    /// the fixture instance with the label file `labels`.
+    /// `state`.
     fn label_outcome(state: ParseInstanceFiling) -> (usize, Vec<MemberLabel>, Vec<Finding>) {
         let output = state
             .into_parts()

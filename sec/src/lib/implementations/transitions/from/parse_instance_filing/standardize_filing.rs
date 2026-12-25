@@ -129,7 +129,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_add_the_filed_sum_when_only_the_calculation_file_names_the_purchase_line() {
+    async fn should_add_the_filed_sum_when_no_alias_knows_the_purchase_line() {
         // No alias knows the new name of the purchase line, so only the filed sum gives a value.
         let document = INSTANCE_DOCUMENT.replace(
             "PaymentsToAcquireProductiveAssets",
