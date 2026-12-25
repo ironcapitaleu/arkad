@@ -20,6 +20,8 @@ second group reports nothing. A missing fact is not a zero, unless something pro
 
 - A member that lists every line of its revenue leaves out no line. The rule accepts the list only if the
   lines add up exactly to the revenue of the member.
+- No listed line holds an amount of another line under a wider or narrower concept, such as direct premiums next to net
+  premiums. The rule does not see this, and the sum is then too low.
 - A filing reports few lines per member. The rule reads up to 16.
 
 ## Decision
@@ -28,8 +30,9 @@ second group reports nothing. A missing fact is not a zero, unless something pro
    to the revenue of the company. In each member, exactly one set of two or more lines must add up exactly to its
    revenue. Then a line outside the set is zero, and the sum over the members is the value of the company.
 2. **The rule gives only lines of revenue.** These are the standard concepts in a group below `Revenue`, in any template.
-3. **A subtotal is no line.** The search leaves out each concept with a debit balance, and each alias of a
-   concept at the top of the statement, such as the operating income. An extension concept has no known balance,
+3. **A cost or a profit is no line.** The search leaves out each concept with a debit balance. It also leaves out each
+   concept that the plug-in maps to a standard concept other than a line of revenue, such as the net income.
+   An extension concept has no known balance,
    and it counts as a line. Without it, Berkshire Hathaway gets no value.
 4. **The rule runs per filing**, after the alias lists. So the choice of the newest filing and the derivation of
    the fourth quarter treat the value as any other.
@@ -44,8 +47,8 @@ company. The table counts every line, not only the standard concepts, to test th
 
 | Option | Comparisons | Wrong values | Premiums of Berkshire Hathaway |
 | ------ | ----------- | ------------ | ------------------------------ |
-| **A (chosen):** extension concepts count, top concepts do not | 92 | 0 | 83,403, 88,257, and 88,902 million USD for 2023 to 2025 |
-| B: extension concepts and top concepts count | 96 | 3 | The same |
+| **A (chosen):** extension concepts count, mapped costs and profits do not | 104 | 0 | 83,403, 88,257, and 88,902 million USD for 2023 to 2025 |
+| B: extension concepts and mapped profits count | 96 | 3 | The same |
 | C: only concepts with a known credit balance count | 68 | 0 | None |
 | D: a table with the members of Berkshire Hathaway | None | Not measured | The same |
 
@@ -64,8 +67,9 @@ company. The table counts every line, not only the standard concepts, to test th
 
 ## Open Questions
 
-- The rule can be wrong where a filing uses extension concepts for a cost and a profit that add up to the revenue, and no
-  other set does. No such case is in the three archives. A wrong value reopens part 3.
+- The rule can be wrong where a filing uses concepts of unknown balance for a cost and a profit that add up to the revenue, and no
+  other set does. Extension concepts have no known balance, and neither has a
+  concept that the release of 2026 does not hold, such as `CostOfGoodsSold`. No such case is in the three archives. A wrong value reopens part 3.
 
 ## Sources
 

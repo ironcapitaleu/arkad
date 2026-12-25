@@ -184,14 +184,14 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
-    use xbrl::core::elements::ShareCountConcept;
+    use xbrl::core::elements::{IncomeStatementConcept, ShareCountConcept};
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
-    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant};
+    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, since};
 
     use super::*;
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
@@ -301,6 +301,14 @@ mod tests {
             industry_source: None,
             counts: SourceCounts::default(),
         }
+    }
+
+    /// Returns the value of `member` on the axis of products for the quarter that ends on [`QUARTER_END`].
+    fn member_line(member: &str, concept: &str, value: &str) -> AsIsFact {
+        let mut line = since(7, concept, value);
+        line.context.dimensions = Dimensions::new([("ProductOrService", member)])
+            .expect("Given one hardcoded pair, the creation should always succeed");
+        line
     }
 
     /// Returns the name of the template, the rule, and the reason of the output of `input`.
@@ -455,6 +463,35 @@ mod tests {
             .iter()
             .filter(|candidate| candidate.rule.as_str() == CLASS)
             .map(|candidate| candidate.concept)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_premiums_when_only_one_member_reports_them() {
+        let facts = vec![
+            since(7, "Revenues", "150"),
+            member_line("InsuranceAndOther", "Revenues", "100"),
+            member_line("InsuranceAndOther", "PremiumsEarnedNet", "90"),
+            member_line("InsuranceAndOther", "OtherFees", "10"),
+            member_line("Railroad", "Revenues", "50"),
+            member_line("Railroad", "Freight", "30"),
+            member_line("Railroad", "Services", "20"),
+        ];
+        let input = quarterly_report("6331", facts);
+
+        let expected_result = vec!["core/line-sum/product@1".to_owned()];
+
+        let result: Vec<String> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
+            .filter(|candidate| {
+                candidate.concept == IncomeStatementConcept::PremiumsEarned.element()
+            })
+            .map(|candidate| candidate.rule.to_string())
             .collect();
 
         assert_eq!(result, expected_result);

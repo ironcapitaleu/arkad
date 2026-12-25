@@ -1567,8 +1567,8 @@ segments. No standard concept holds them, so they stay as-is facts.
   the sums along the calculation tree of a plug-in, and the checks of "Checks the Tree Gives". A
   segment value gets no derived or computed value, no check, no other line, and no `MixedStarts`
   finding. A line total is the one exception: it runs with the parts, on each set of dimensions.
-- **The segment sum** reads segment values and gives a consolidated value (see
-  "Segment Sum").
+- **The segment sum** and the **line sum** read segment values and give a consolidated value (see
+  "Segment Sum" and "Line Sum").
 - **Chronology** runs only on values without dimensions. A segment value still gets `restated`.
 - `FactSet` and the statement output types take only values without dimensions. A segment value
   enters no statement.
@@ -1972,23 +1972,31 @@ one entity, one period, and one unit. A value of a member has the pair of this a
 1. At least two members report the revenue, and they add up exactly to the revenue of the company.
 2. In each of them, exactly one set of two or more lines adds up exactly to its revenue.
 
-The second test proves that the member has no other line. So a line that a member does not report is zero, and
+The second test proves that the listed lines fill the revenue of the member. So a line that a member does not report is zero, and
 the sum over the other members is the value of the company. For Berkshire Hathaway in 2025, the lines of the
 second group are freight, energy, and service revenue, so its premiums are zero.
 
-- **A line** is a value of the member above zero and below its revenue. A concept with a debit balance is no
-  line, and neither is an alias of a concept at `Top`, such as the operating income: a cost and a profit also
-  add up to the revenue. An extension concept has no known balance, and it is a line.
+- **A line** is a value of the member above zero and below its revenue. A cost and a profit also
+  add up to the revenue. So a concept with a debit balance is no line, and neither is an alias or a part of a standard
+  concept outside the lines of revenue, such as the net income. A part of `Revenue` is a line. An extension
+  concept has no known balance, and it is a line.
 - **The output** is one candidate per standard concept in a group below `Revenue`, in any template. If the
   concept has a candidate of the company for the period, blocked or not, the rule adds nothing.
-- **A line outside the set** stops the sum of its concept, unless the value is zero.
+- **A line outside the set** stops the sum of its concept, unless the value is zero. A value under another alias
+  of the same standard concept also stops it. If a conflict blocks a line, the member has no set.
 - **Two axes** with different sums give nothing. With the same sum, the first kind names the rule:
   `core/line-sum/business-segment@1`, `core/line-sum/geography@1`, or `core/line-sum/product@1`.
 - The candidate has the confidence `Computed`, and its inputs are the summed facts. It joins the series as
   any other candidate, so `core/period/q4-from-fy@2` can use it.
 
-**Known limits.** A member with more than 16 lines gives no set. The rule gives no cost, because the costs of a
-group hold subtotals.
+**Known limits.**
+
+- A member with more than 16 lines gives no set.
+- The rule gives no cost, because the costs of a group hold subtotals.
+- A line can hold an amount of another line under a wider or narrower concept, such as direct premiums next to
+  net premiums. The rule does not see this, and the sum is then too low.
+- The rule knows the balance only of the concepts of the release in use. A cost under a removed concept, such as
+  `CostOfGoodsSold`, counts as a line. With a profit under an extension concept, it can add up to the revenue.
 
 ### Share Total
 
@@ -3561,6 +3569,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   roles of the segment reconciliation (see "Segment Values").
 - `core/segment-sum/product@1`: the sum of the members of one axis that cover the company, by the kind
   of the axis (see "Segment Sum").
+- `core/line-sum/product@1`: the sum of a line of revenue over the members of one axis, by the kind of the axis
+  (see "Line Sum").
 - `core/segment/product-level@1`: the mark of a product value as a total or a part (see "Product
   Levels").
 
@@ -3593,7 +3603,7 @@ Each element has a tiered resolution chain:
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
 | 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
-| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, or the segment sum (see "Segment Sum") |
+| 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum (see "Segment Sum"), or the line sum (see "Line Sum") |
 
 ```
 Element: "Revenue"
@@ -3781,7 +3791,7 @@ and a length in quarters, as in the value key:
 
 1. `core/dedup/more-precise@1` on the as-is facts of each filing.
 2. Tiers 1 and 2 on each filing: at most one candidate per standard concept, set of dimensions,
-   and filing.
+   and filing. Then the line sum on each filing (see "Line Sum").
 3. `core/dedup/newest-filing@1` across filings, on the standard concept. A newer filing wins over
    the alias order, so a restatement under a renamed concept wins. "Weaker Value of a Newer Filing"
    gives the exception.
