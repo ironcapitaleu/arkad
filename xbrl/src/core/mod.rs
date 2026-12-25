@@ -16,6 +16,7 @@
 //! - [`closed_group`]: The derivation of a member of a closed group of the roll-up tree.
 //! - [`concept`]: Concept names, namespace families, and namespaces.
 //! - [`confidence`]: How a standardized value was resolved.
+//! - [`contradicted_total`]: The filed totals of the costs that hold only some lines.
 //! - [`currency_codes`]: The tables of currency codes.
 //! - [`dedup`]: The dedup rules of the standardized layer.
 //! - [`elements`]: The standard concept set.
@@ -64,6 +65,7 @@ pub mod chronology;
 pub mod closed_group;
 pub mod concept;
 pub mod confidence;
+pub mod contradicted_total;
 pub mod currency_codes;
 pub mod dedup;
 pub mod elements;
