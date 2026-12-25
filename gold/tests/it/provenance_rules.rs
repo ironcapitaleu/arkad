@@ -14,7 +14,9 @@ use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
-use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
+use xbrl::us_gaap::mappings::{
+    CAPITAL_EXPENDITURES_FILED_SUM_RULE, CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
+};
 
 const FILES: &str = include_str!("../../sql/files.sql");
 
@@ -50,7 +52,7 @@ fn explained_rules() -> Vec<String> {
 fn rules_of_elements() -> BTreeSet<(String, String)> {
     FILES
         .lines()
-        .filter_map(|line| line.trim().strip_prefix("WHEN '"))
+        .filter_map(|line| line.trim().strip_prefix("WHEN element = '"))
         .filter_map(|line| line.split_once("' THEN 'us-gaap/"))
         .map(|(element, rule)| {
             let rule = rule.trim_end_matches('\'');
@@ -165,28 +167,6 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
 }
 
 #[test]
-fn should_name_the_blocking_line_of_the_line_total_for_fourth_quarters() {
-    let taxonomy = UsGaap::new();
-    let line_total = capital_expenditures(&taxonomy).line_total.as_ref().expect(
-        "Given the mappings of US GAAP, the capital expenditures should always have a line total",
-    );
-
-    let expected_result: Vec<&str> = line_total
-        .blocking_lines
-        .iter()
-        .map(ConceptName::local_name)
-        .collect();
-
-    let result: Vec<&str> = FILES
-        .split("COUNTIF(reason = 'part_of_counted_fact' AND element = '")
-        .skip(1)
-        .filter_map(|text| text.split('\'').next())
-        .collect();
-
-    assert_eq!(result, expected_result);
-}
-
-#[test]
 fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
 
@@ -195,7 +175,7 @@ fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
         .flat_map(|total| total.lines.iter().map(ConceptName::local_name))
         .collect();
 
-    let result: BTreeSet<&str> = elements_after("OR element NOT IN UNNEST([")
+    let result: BTreeSet<&str> = elements_after("WHEN COUNTIF(element NOT IN UNNEST([")
         .into_iter()
         .collect();
 
@@ -226,6 +206,7 @@ fn should_explain_every_rule_of_the_two_cash_flow_lines_for_files() {
             [
                 Q4_FROM_FY,
                 YEAR_TO_DATE_RULE,
+                CAPITAL_EXPENDITURES_FILED_SUM_RULE,
                 CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
             ]
             .map(str::to_owned),

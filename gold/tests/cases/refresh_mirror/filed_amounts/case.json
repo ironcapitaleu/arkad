@@ -1,5 +1,5 @@
 {
-  "description": "A retry replaced the as_is_facts unit 2026-12-03, and the candidates unit of the same key did not change. The script replaces the filed amounts of the unit and keeps the rows of the three share tables. A fact with dimensions, a fact of an element outside the list, a fact of another taxonomy, a fact without a number, and the file of the replaced version stay out. The as_is_facts unit is the newest, so as_of is its date.",
+  "description": "A retry replaced the as_is_facts unit 2026-12-03, and the candidates unit of the same key did not change. The script replaces the filed amounts of the unit and keeps the rows of the three share tables. A fact with dimensions, a fact of an element outside the list, a fact of another taxonomy, a fact without a number, a balance with a word of a filed sum, an element of the filer with the name of a US GAAP element, and the file of the replaced version stay out. The as_is_facts unit is the newest, so as_of is its date. An amount of a period whose element has a word of a filed sum enters, of US GAAP or of the filer.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

@@ -235,7 +235,7 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 | ---- | ----- |
 | Of the source | The source is the earlier year-to-date value |
 | Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
-| Of the element | The rule is a roll-up, and the element is not the change in cash. The operating cash flow is the change in cash less the other flows |
+| Of the element | The rule is a roll-up, and the element is not the change in cash. The operating cash flow is the change in cash less the other flows. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
@@ -253,6 +253,7 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
+`PaymentsForDelayedTaxExemptExchange` next to a filed sum gets no row either, because it is a line of its own.
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
@@ -480,7 +481,8 @@ Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in
 `cik`, `element`, `period_start`, `period_end`, `quarters`, `unit`, `value`, `copy_rank`, `source`, and
 `unit_key`. A row of `as_is_facts` enters the table if all of these hold:
 
-- Its element is a US GAAP element of the list `amount_elements` in `refresh_mirror.sql`.
+- Its element is a US GAAP element of the list `amount_elements` in `refresh_mirror.sql`. Or its element, of US
+  GAAP or of the filer, has a word of the list `filed_sum_words`, and the fact covers 1 to 4 quarters.
 - It has no dimensions, so it covers the whole company.
 - It has a number.
 
@@ -489,7 +491,10 @@ expenditures. Silver can derive the operating cash flow from the other cash flow
 their elements. It also holds each child of `PaymentsToAcquireProductiveAssets` in the calculation tree,
 the filed total of the capital expenditures. Some children do not count, such as
 `PaymentsToAcquireIntangibleAssets`. The test `gold/tests/it/filed_amount_list.rs` compares the list with the
-crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
+crate `xbrl`. `filed_sum_words` holds the words that count a line of a filed sum
+([ADR 0177](../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Such a line can be any element, so no list
+can name it. Some rows with such a word belong to no value. If an element of the filer has the name of a US GAAP
+element, only the US GAAP element has a row. If a list changes, a run in the mode `full` fills the rows of the old units.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
@@ -894,6 +899,8 @@ one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
 million values. Together they take about 10.1 GB, so about 0.6 GB of the free storage stay.
+The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6 million rows.
+The `DELETE` of step 4 bills them too.
 
 ## Access
 

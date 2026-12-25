@@ -88,6 +88,41 @@ of the files follows `as_is_facts` too. This replaces the consequence that it do
 
 - [ADR 0168](0168-provenance-in-the-company-file.md): the key `provenance` in the company file.
 
+## Amendment 3: The Words of a Filed Sum Join the List
+
+Date: 2026-12-25. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-25.
+
+### Reason
+
+[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) adds up the lines of the cash flow statement of the
+filer. Such a line can be any element of US GAAP or of the filer. The fixed list of decision 3 cannot name it.
+
+### Decision
+
+`mirror_filed_amounts` also holds each fact without dimensions that covers 1 to 4 quarters and whose element, of
+US GAAP or of the filer, has a counted word of ADR 0177. A test compares the words with the crate `xbrl`. This
+extends decision 3.
+
+| Option | Rows of `2024q1` above the 73,438 of the list | Problem |
+| ------ | --------------------------------------------- | ------- |
+| **Chosen: the counted words** | 40,535 | Some rows belong to no value |
+| The counted words without the words that make a line unclear | 21,232 | A second list of words in the SQL |
+| The inputs of the filed sums | At most 2,034 | A new version of an as-is unit alone loses its rows |
+
+### Consequences
+
+- The table grows by about 55%, or about 0.5 GB. The read of `as_is_facts` has the same columns, so it bills the same.
+- The next run needs the mode `full`, because the old units have no such row.
+- Of the 1,186 filed sums of `2024q1`, 1,151 add up from the amounts as filed. The other 35 add up from the
+  amounts without their signs, because the filer files a purchase as a negative amount.
+
+### Sources
+
+- The rows: a count over `num.tsv` of the Notes file `2024q1`, for the forms 10-K, 10-Q, and their variants, on
+  2026-12-25.
+- The filed sums: a local run of the parse and the standardization on the same file, on 2026-12-25.
+
 ## Options Considered
 
 Measured on 2026-12-24 in development. BigQuery refused the read of option A under a low cap and named the

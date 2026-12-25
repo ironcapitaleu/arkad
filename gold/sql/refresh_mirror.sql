@@ -81,6 +81,58 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'PaymentsToAcquireSoftware',
   'PaymentsToDevelopSoftware'
 ];
+-- Each word that can count a line of the filed sum of the capital expenditures. Such a line can be any element of
+-- US GAAP or of the filer, so no list can name it. The same test compares the words with the crate `xbrl`.
+DECLARE filed_sum_words ARRAY<STRING> DEFAULT [
+  'acquireland',
+  'aircraft',
+  'building',
+  'capitaladdition',
+  'capitalasset',
+  'capitalexpenditure',
+  'capitalimprovement',
+  'capitalizedcost',
+  'capitalizedsoftware',
+  'construction',
+  'drillingrig',
+  'drydock',
+  'equipment',
+  'fixedasset',
+  'furniture',
+  'hotel',
+  'landandland',
+  'landcontract',
+  'landheld',
+  'landpurchase',
+  'leasehold',
+  'machinery',
+  'mineral',
+  'mining',
+  'newbuild',
+  'nuclearfuel',
+  'ofland',
+  'oilandgas',
+  'oilandnaturalgas',
+  'plantand',
+  'premises',
+  'productiveasset',
+  'properties',
+  'property',
+  'railcar',
+  'realestate',
+  'rentalasset',
+  'rollingstock',
+  'satellite',
+  'software',
+  'tenantimprovement',
+  'timberland',
+  'tools',
+  'vehicle',
+  'vendingmachine',
+  'vessel',
+  'watersystem',
+  'website'
+];
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
   RAISE USING MESSAGE = FORMAT("[InvalidMode] The mode must be 'daily' or 'full', Reason: '%t'", run_mode);
@@ -359,8 +411,10 @@ LEFT JOIN classes
   AND classes.unit_key = total.unit_key
 WHERE ARRAY_LENGTH(total.dimensions) = 0;
 
--- Each filed amount of the listed elements for the whole company. A fact names its element without the
--- year of the taxonomy. A rank above 0 is another copy of the fact in the same filing.
+-- Each filed amount of the listed elements for the whole company, and each amount of a period whose element
+-- has a word of `filed_sum_words`. A fact names its element without the year of the taxonomy. If an element of
+-- the filer has the name of a US GAAP element, the US GAAP element counts. A rank above 0 is another copy of the
+-- fact in the same filing.
 CREATE OR REPLACE TEMP TABLE refresh_new_amounts AS
 SELECT
   filing_id,
@@ -387,10 +441,21 @@ FROM (
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
-WHERE concept_family = 'us-gaap'
-  AND concept_name IN UNNEST(amount_elements)
-  AND ARRAY_LENGTH(dimensions) = 0
-  AND value_numeric IS NOT NULL;
+WHERE ARRAY_LENGTH(dimensions) = 0
+  AND value_numeric IS NOT NULL
+  AND (
+    (concept_family = 'us-gaap' AND concept_name IN UNNEST(amount_elements))
+    OR (
+      concept_family IN ('us-gaap', filing_id)
+      AND quarters BETWEEN 1 AND 4
+      AND REGEXP_CONTAINS(LOWER(concept_name), ARRAY_TO_STRING(filed_sum_words, '|'))
+    )
+  )
+QUALIFY RANK() OVER (
+  PARTITION BY
+    filing_id, entity_id, concept_name, period_start, period_end, quarters, unit, copy_rank, source, unit_key
+  ORDER BY IF(concept_family = 'us-gaap', 0, 1)
+) = 1;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)

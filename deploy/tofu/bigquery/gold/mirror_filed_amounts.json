@@ -21,7 +21,7 @@
       "name": "element",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The US GAAP element as filed, such as `PaymentsToAcquireIntangibleAssets`"
+      "description": "The element as filed, of US GAAP or of the filer, such as `PaymentsToAcquireIntangibleAssets`"
     },
     {
       "name": "period_start",

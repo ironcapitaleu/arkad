@@ -70,14 +70,20 @@ WITH
     CROSS JOIN UNNEST(line.sources) AS source
     CROSS JOIN UNNEST(source.inputs) AS input
   ),
-  counted AS (
-    -- Each filed fact that counts. If a fact has no amount, or the facts of a value do not add up to it,
-    -- the value gets no row, so the counted facts of a value always add up to it.
+  signed_inputs AS (
+    -- Each input with its amount. `sum_as_filed` adds the amounts up with their signs. A filer can also file a
+    -- purchase as a negative amount. `sum_of_sizes` adds the capital expenditures up without the signs.
     SELECT
       inputs.*,
-      inputs.period_sign * inputs.element_sign AS sign,
       amounts.period_start AS fact_period_start,
-      amounts.value
+      amounts.value,
+      COUNTIF(amounts.value IS NULL) OVER line AS missing_amounts,
+      SUM(inputs.period_sign * inputs.element_sign * amounts.value) OVER line AS sum_as_filed,
+      IF(
+        inputs.concept = 'CapitalExpenditures',
+        SUM(inputs.period_sign * ABS(amounts.value)) OVER line,
+        NULL
+      ) AS sum_of_sizes
     FROM inputs
     LEFT JOIN amounts
       ON amounts.cik = inputs.cik
@@ -87,10 +93,16 @@ WITH
       AND amounts.quarters = inputs.quarters
       AND amounts.copy_rank = inputs.copy_rank
       AND amounts.unit = inputs.currency
-    QUALIFY
-      COUNTIF(amounts.value IS NULL) OVER line = 0
-      AND SUM(inputs.period_sign * inputs.element_sign * amounts.value) OVER line = inputs.line_value
     WINDOW line AS (PARTITION BY inputs.cik, inputs.block, inputs.period_end, inputs.concept)
+  ),
+  counted AS (
+    -- Each filed fact that counts. If a fact has no amount, or the facts of a value do not add up to it,
+    -- the value gets no row, so the counted facts of a value always add up to it.
+    SELECT
+      * EXCEPT (missing_amounts, sum_as_filed, sum_of_sizes),
+      period_sign * IF(sum_as_filed = line_value OR value >= 0, element_sign, -1) AS sign
+    FROM signed_inputs
+    WHERE missing_amounts = 0 AND (sum_as_filed = line_value OR IFNULL(sum_of_sizes = line_value, FALSE))
   ),
   -- The filed periods behind a value, with the elements that count in each.
   counted_periods AS (
@@ -144,6 +156,12 @@ WITH
       ON left_out_elements.concept = period.concept
       AND left_out_elements.element = amounts.element
     WHERE amounts.element NOT IN UNNEST(period.elements)
+      -- An exchange next to a filed sum is a line of its own, so no counted fact holds it.
+      AND (
+        amounts.element != 'PaymentsForDelayedTaxExemptExchange'
+        OR amounts.value = 0
+        OR 'PaymentsToAcquireProductiveAssets' IN UNNEST(period.elements)
+      )
   )
 SELECT
   cik, block, period_end, concept, rule, year_to_date_difference, sign, CAST(NULL AS STRING) AS reason,
