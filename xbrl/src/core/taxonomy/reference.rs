@@ -6,6 +6,7 @@
 //! The types are records. A plug-in fills them from static data compiled into the binary, so every
 //! field is public.
 
+use std::collections::BTreeSet;
 use std::fmt;
 
 use bigdecimal::BigDecimal;
@@ -208,6 +209,23 @@ pub struct CalculationTree {
     pub arcs: Vec<CalculationArc>,
 }
 
+impl CalculationTree {
+    /// Returns each concept below `root`, in every role, in name order.
+    #[must_use]
+    pub fn below(&self, root: &ConceptName) -> BTreeSet<ConceptName> {
+        let mut found = BTreeSet::new();
+        let mut open = vec![root];
+        while let Some(parent) = open.pop() {
+            for arc in self.arcs.iter().filter(|arc| &arc.parent == parent) {
+                if arc.child != *root && found.insert(arc.child.clone()) {
+                    open.push(&arc.child);
+                }
+            }
+        }
+        found
+    }
+}
+
 /// The balance type of a monetary element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub enum Balance {
@@ -353,5 +371,40 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_element_reference() {
         implements_auto_traits::<ElementReference>();
+    }
+
+    #[test]
+    fn should_give_each_concept_of_every_role_once_when_an_arc_leads_back_to_the_root() {
+        let concept = |name: &str| {
+            NamespaceFamily::new("us-gaap")
+                .and_then(|family| ConceptName::new(family, name))
+                .expect("Given a hardcoded concept, the creation should always succeed")
+        };
+        let arc = |role: &str, parent: &str, child: &str| CalculationArc {
+            role: role.to_owned(),
+            parent: concept(parent),
+            child: concept(child),
+            weight: BigDecimal::from(1),
+        };
+        let tree = CalculationTree {
+            arcs: vec![
+                arc("first", "Assets", "AssetsCurrent"),
+                arc("first", "AssetsCurrent", "Cash"),
+                arc("second", "Assets", "Goodwill"),
+                arc("second", "Goodwill", "Assets"),
+                arc("second", "Liabilities", "Deposits"),
+            ],
+        };
+        let root = concept("Assets");
+
+        let expected_result = BTreeSet::from([
+            concept("AssetsCurrent"),
+            concept("Cash"),
+            concept("Goodwill"),
+        ]);
+
+        let result = tree.below(&root);
+
+        assert_eq!(result, expected_result);
     }
 }

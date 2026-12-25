@@ -3,9 +3,9 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs five rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the share total, the share places, and the cadence
-//! filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
+//! The state runs six rules of `xbrl` in order: the dedup of copy ranks, the resolution of
+//! aliases with the registry of the context, the line sum, the share total, the share places, and the
+//! cadence filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
 //! findings of the resolution. From the deduplicated facts it also assigns the industry template of
 //! the filing. It returns no error, since the rules return none.
 //!
@@ -28,6 +28,7 @@ use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::line_sum::add_line_sums;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
@@ -85,7 +86,8 @@ impl State for StandardizeFiling {
         let copies = more_precise(&self.input.facts);
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
-        let totaled = add_share_totals(resolved, &copies, registry);
+        let summed = add_line_sums(resolved, &copies, registry);
+        let totaled = add_share_totals(summed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
         let kept = keep_by_cadence(placed, &self.input.filing);
         self.output = Some(StandardizedFiling {
@@ -182,14 +184,14 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
-    use xbrl::core::elements::ShareCountConcept;
+    use xbrl::core::elements::{IncomeStatementConcept, ShareCountConcept};
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
-    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant};
+    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, since};
 
     use super::*;
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
@@ -299,6 +301,19 @@ mod tests {
             industry_source: None,
             counts: SourceCounts::default(),
         }
+    }
+
+    /// Returns the value of `member` on the axis of products for the quarter that ends on [`QUARTER_END`].
+    /// A concept with a prefix is an extension concept.
+    fn member_line(member: &str, concept: &str, value: &str) -> AsIsFact {
+        let (prefix, name) = concept.split_once(':').unwrap_or(("us-gaap", concept));
+        let mut line = since(7, name, value);
+        line.concept = NamespaceFamily::new(prefix)
+            .and_then(|family| ConceptName::new(family, name))
+            .expect("Given a hardcoded concept, the creation should always succeed");
+        line.context.dimensions = Dimensions::new([("ProductOrService", member)])
+            .expect("Given one hardcoded pair, the creation should always succeed");
+        line
     }
 
     /// Returns the name of the template, the rule, and the reason of the output of `input`.
@@ -453,6 +468,35 @@ mod tests {
             .iter()
             .filter(|candidate| candidate.rule.as_str() == CLASS)
             .map(|candidate| candidate.concept)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_premiums_when_only_one_member_reports_them() {
+        let facts = vec![
+            since(7, "Revenues", "150"),
+            member_line("InsuranceAndOther", "Revenues", "100"),
+            member_line("InsuranceAndOther", "PremiumsEarnedNet", "90"),
+            member_line("InsuranceAndOther", "brka:OtherFees", "10"),
+            member_line("Railroad", "Revenues", "50"),
+            member_line("Railroad", "brka:Freight", "30"),
+            member_line("Railroad", "brka:Services", "20"),
+        ];
+        let input = quarterly_report("6331", facts);
+
+        let expected_result = vec!["core/line-sum/product@1".to_owned()];
+
+        let result: Vec<String> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
+            .filter(|candidate| {
+                candidate.concept == IncomeStatementConcept::PremiumsEarned.element()
+            })
+            .map(|candidate| candidate.rule.to_string())
             .collect();
 
         assert_eq!(result, expected_result);
