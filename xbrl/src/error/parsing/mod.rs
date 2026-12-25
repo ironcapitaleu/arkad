@@ -92,15 +92,15 @@ pub enum ParseErrorKind {
         reason: String,
     },
 
-    /// The calculation file `cal.xml` of a filing is not well-formed XML, or one of its arcs does not
-    /// give a parent, a child, and a weight.
+    /// The calculation file `cal.xml` of a filing is not well-formed XML, or one of its links,
+    /// locators, or arcs breaks a rule.
     #[error(
         "[InvalidCalculationFile] Failed to parse the calculation file of the filing '{filing}', Reason: '{reason}'"
     )]
     InvalidCalculationFile {
         /// The filing.
         filing: FilingId,
-        /// The error of the XML parser, or the rule that the arc breaks.
+        /// The error of the XML parser, or the broken rule.
         reason: String,
     },
 

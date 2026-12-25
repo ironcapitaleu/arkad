@@ -26,6 +26,12 @@ const CALCULATION_LINK: &str = "calculationLink";
 /// The name of an arc from a total to one of its parts.
 const CALCULATION_ARC: &str = "calculationArc";
 
+/// The name of the attribute that says if an arc counts or cancels another one.
+const USE: &str = "use";
+
+/// The value of [`USE`] of an arc that cancels another one.
+const PROHIBITED: &str = "prohibited";
+
 /// The name of the attribute that holds the weight of an arc.
 const WEIGHT: &str = "weight";
 
@@ -37,7 +43,8 @@ const SCHEME_SEPARATOR: &str = "://";
 /// - The role of an arc is the role of its link.
 /// - An element of a schema file with a relative `href` is an extension of the filer. Its family is
 ///   the filing ID, as [`instance::parse`](crate::adapter::edgar::instance::parse) gives it. The
-///   family of any other element is the prefix of its ID, for example `us-gaap`.
+///   family of any other element is the prefix of its ID, for example `us-gaap`. If no plug-in
+///   declares that family, its facts hold the full URI as family, so the two do not match.
 /// - An arc that repeats an earlier arc in role, parent, child, and weight counts once.
 ///
 /// The arcs are complete, or the parse fails. A sum that misses a line can look as if the filer
@@ -46,12 +53,13 @@ const SCHEME_SEPARATOR: &str = "://";
 /// # Errors
 ///
 /// Returns [`ParseErrorKind::InvalidCalculationFile`] if the text is not well-formed XML, or if a
-/// link or an arc breaks one of these rules:
+/// link, a locator, or an arc breaks one of these rules:
 ///
 /// - A link has a role.
 /// - An arc names a label that a locator of its link has, at both ends.
-/// - A locator points to an element ID with a prefix and a local name.
+/// - A locator has a label and an `href` to an element ID with a prefix and a local name.
 /// - An arc has a weight that is a decimal number.
+/// - No arc has the `use` value `prohibited`. Such an arc cancels another one.
 pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, ParseErrorKind> {
     let invalid = |reason: String| ParseErrorKind::InvalidCalculationFile {
         filing: filing.clone(),
@@ -73,7 +81,7 @@ pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, Parse
 /// Returns the arcs of one calculation link in document order, or the rule that the link breaks.
 fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc>, String> {
     let role = xlink(link, name::ROLE).ok_or("a calculation link has no role")?;
-    let elements = elements(link);
+    let elements = elements(link)?;
     let concepts = |arc: Node<'_, '_>, end: &str| {
         let label = xlink(arc, end).ok_or_else(|| format!("an arc has no '{end}'"))?;
         elements
@@ -88,6 +96,9 @@ fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc
         .children()
         .filter(|node| node.has_tag_name((LINK_NAMESPACE, CALCULATION_ARC)))
     {
+        if arc.attribute(USE) == Some(PROHIBITED) {
+            return Err("an arc is prohibited".to_owned());
+        }
         let weight = arc.attribute(WEIGHT).ok_or("an arc has no weight")?;
         let weight = BigDecimal::from_str(weight)
             .map_err(|_| format!("the weight '{weight}' is not a number"))?;
@@ -104,26 +115,27 @@ fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc
     Ok(arcs)
 }
 
-/// Returns the `href` values of the locators of a link, by their label.
-fn elements<'a>(link: Node<'a, '_>) -> HashMap<&'a str, Vec<&'a str>> {
+/// Returns the `href` values of the locators of a link by their label, or the rule that a locator
+/// breaks.
+fn elements<'a>(link: Node<'a, '_>) -> Result<HashMap<&'a str, Vec<&'a str>>, String> {
     let mut elements: HashMap<&str, Vec<&str>> = HashMap::new();
     for locator in link
         .children()
         .filter(|node| node.has_tag_name((LINK_NAMESPACE, name::LOC)))
     {
-        if let (Some(label), Some(href)) = (xlink(locator, name::LABEL), xlink(locator, name::HREF))
-        {
-            elements.entry(label).or_default().push(href);
-        }
+        let label = xlink(locator, name::LABEL).ok_or("a locator has no label")?;
+        let href = xlink(locator, name::HREF).ok_or("a locator has no href")?;
+        elements.entry(label).or_default().push(href);
     }
-    elements
+    Ok(elements)
 }
 
 /// Returns the concept that a locator `href` points to, or the rule that the `href` breaks.
 fn concept(href: &str, filing: &FilingId) -> Result<ConceptName, String> {
-    let (schema, id) = split_href(href);
-    let (prefix, name) =
-        split_id(id).ok_or_else(|| format!("the locator '{href}' names no element"))?;
+    let (schema, prefix, name) = split_href(href)
+        .and_then(|(schema, id)| split_id(id).map(|(prefix, name)| (schema, prefix, name)))
+        .filter(|(_, prefix, name)| !prefix.is_empty() && !name.is_empty())
+        .ok_or_else(|| format!("the locator '{href}' names no element"))?;
     let family = if schema.contains(SCHEME_SEPARATOR) {
         prefix.to_owned()
     } else {
@@ -299,10 +311,10 @@ mod tests {
     }
 
     #[test]
-    fn should_fail_when_the_locator_names_no_element() {
-        let text = link(&(locators("aapl-20250927.xsd") + &arc("total", "part", "-1.0")));
+    fn should_fail_when_the_locator_names_only_a_file() {
+        let text = link(&(locators("aapl_20250927.xsd") + &arc("total", "part", "-1.0")));
 
-        let expected_result = invalid("the locator 'aapl-20250927.xsd' names no element");
+        let expected_result = invalid("the locator 'aapl_20250927.xsd' names no element");
 
         let result = parse(&text, &filing());
 
@@ -315,6 +327,93 @@ mod tests {
         let text = link(&(locators(&part) + &arc("total", "part", "minus one")));
 
         let expected_result = invalid("the weight 'minus one' is not a number");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_element_id_has_no_prefix() {
+        let text = link(&(locators("aapl-20250927.xsd#_Stores") + &arc("total", "part", "-1.0")));
+
+        let expected_result = invalid("the locator 'aapl-20250927.xsd#_Stores' names no element");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_link_has_no_role() {
+        let text = link("").replace(&format!(r#" xlink:role="{ROLE}""#), "");
+
+        let expected_result = invalid("a calculation link has no role");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_locator_has_no_href() {
+        let text = link(r#"<link:loc xlink:type="locator" xlink:label="part"/>"#);
+
+        let expected_result = invalid("a locator has no href");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_locator_has_no_label() {
+        let text = link(&locator("part", EXTENSION).replace(r#" xlink:label="part""#, ""));
+
+        let expected_result = invalid("a locator has no label");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_arc_has_no_weight() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let text = link(
+            &(locators(&part) + &arc("total", "part", "-1.0").replace(r#" weight="-1.0""#, "")),
+        );
+
+        let expected_result = invalid("an arc has no weight");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_arc_has_no_child() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let text = link(
+            &(locators(&part) + &arc("total", "part", "-1.0").replace(r#" xlink:to="part""#, "")),
+        );
+
+        let expected_result = invalid("an arc has no 'to'");
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_arc_is_prohibited() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let text = link(
+            &(locators(&part)
+                + &arc("total", "part", "-1.0").replace(" order", r#" use="prohibited" order"#)),
+        );
+
+        let expected_result = invalid("an arc is prohibited");
 
         let result = parse(&text, &filing());
 

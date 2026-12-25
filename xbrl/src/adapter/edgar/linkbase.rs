@@ -1,7 +1,6 @@
 //! # Linkbase
 //!
-//! What the parsers of the label file and of the calculation file of one SEC filing share: how a
-//! locator names an element, and how to read an `XLink` attribute.
+//! Reads the `XLink` attributes of a linkbase, and splits the `href` of a locator.
 
 use roxmltree::Node;
 
@@ -29,10 +28,10 @@ pub fn xlink<'a>(node: Node<'a, '_>, name: &str) -> Option<&'a str> {
     node.attribute((XLINK_NAMESPACE, name))
 }
 
-/// Splits a locator `href` into the schema file and the element ID after `#`. An `href` without
-/// `#` gives an empty schema file.
-pub fn split_href(href: &str) -> (&str, &str) {
-    href.split_once(FRAGMENT_SEPARATOR).unwrap_or(("", href))
+/// Splits a locator `href` into the schema file and the element ID after `#`, or returns `None` if
+/// the `href` has no `#`.
+pub fn split_href(href: &str) -> Option<(&str, &str)> {
+    href.split_once(FRAGMENT_SEPARATOR)
 }
 
 /// Splits an element ID into the prefix before the first `_` and the local name after it, or

@@ -126,7 +126,7 @@ fn resource<'a>(node: Node<'a, '_>) -> Option<(LabelRole, &'a str)> {
 /// Returns the local name of the element that a locator `href` points to: the ID after `#`,
 /// without the prefix before the first `_`.
 fn local_name(href: &str) -> &str {
-    let (_, id) = split_href(href);
+    let id = split_href(href).map_or(href, |(_, id)| id);
     split_id(id).map_or(id, |(_, name)| name)
 }
 
