@@ -523,7 +523,7 @@ Steps 1 and 2 use the dates of every year. Steps 3 and 4 and the file use the da
 
 **The balance sheet dates.** A company can give a count in a note, such as the counts right before and
 right after a reverse split. Such a count has a date of its own. `shares` keeps a date only if one of
-these facts holds ([ADR 0173](../docs/adr/0173-shares-hold-only-balance-sheet-dates.md)):
+these facts holds ([ADR 0175](../docs/adr/0175-shares-hold-only-balance-sheet-dates.md)):
 
 - The company gives `Assets` or `LiabilitiesAndEquity` for the date.
 - The date is a period end of `statement_periods`.

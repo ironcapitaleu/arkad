@@ -1,4 +1,4 @@
-# ADR 0173: Shares Hold Only Balance Sheet Dates
+# ADR 0175: Shares Hold Only Balance Sheet Dates
 
 | Field | Value |
 | ----- | ----- |
@@ -63,7 +63,7 @@ A fifth option, D, is A with the dates up to 7 days from a balance sheet date. I
 - The query reads 1.15 GB instead of 0.30 GB.
 - A period of report from the financial statement data sets is the nearest month end. 79 dates rest on it alone. For
   2 of them, another date with a count lies within 7 days, so they can be counts from a note. The other 77 have no
-  count that close. The rule keeps all 79, because it loses these 77 without this source.
+  other count within 7 days. The rule keeps all 79, because it loses these 77 without this source.
 
 ## Open Questions
 
