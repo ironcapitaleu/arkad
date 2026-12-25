@@ -1,0 +1,6 @@
+{
+  "description": "Each company gives counts that hold a split of 20 for 1 before the filing that shows the split, so they get no factor. Transit Pro Tech: the count grows by 20 in an earlier filing. Exceed World: the filing of the split restates the count of 2016-09-30, so the counts after it look like counts from before the split. The next filings repeat the average shares of 2016-12-31 and 2017-03-31, so they hold the split.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

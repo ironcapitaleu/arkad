@@ -434,16 +434,16 @@ The common shares outstanding at each balance sheet date, adjusted for stock spl
 
 - **`period_ends`**: the balance sheet dates.
 - **`shares_outstanding`**: the latest filed value for the date, times the product of the stock
-  splits that the company reported after that filing, rounded to a whole share. So every value
-  counts shares on the basis of the latest split.
-- **`split_factor`**: the product of the stock splits that the company reported after the first
-  filing for the date. `1` if none. The value of that first filing is `shares_outstanding` over
+  splits that this value does not hold yet, rounded to a whole share. So every value counts shares
+  on the basis of the latest split. "The splits that a count holds" says which splits these are.
+- **`split_factor`**: the product of the stock splits that the value of the first filing for the date
+  does not hold yet. `1` if none. The value of that first filing is `shares_outstanding` over
   `split_factor`. So `split_factor` changes only where a split lies between two dates: it falls
   at a split and rises at a reverse split.
 - **`classes`**: one entry per class of stock of the company, sorted by `member`. Each entry
   holds `member`, `name`, and `shares_outstanding`, a count for each entry of `period_ends`. A
   count comes from the latest filing that counts classes at the date. It has the split adjustment
-  of that filing. It is `null` where that filing gives no count of the class, and where its total
+  of the total of that filing. It is `null` where that filing gives no count of the class, and where its total
   differs from the total of the date by 1% or more. A company without classes has an empty
   list. The schema lists `classes` as optional
   ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)).
@@ -504,20 +504,46 @@ A total of 0 or less does not count. Three steps run on the totals, in this orde
    counted filing. It counts once. A filing nine or more months later counts as a new split, and the
    next nine months run from it. It does not count if it only shows the older split again ("One
    split that two filings show"). Two dates of one filing can show different ratios ("One filing with
-   two ratios"). The table `split_events` holds one row per counted split. A split adjusts each filing
-   with an earlier filing date. The rule fails in three cases:
+   two ratios"). The table `split_events` holds one row per counted split. A split adjusts the counts
+   that do not hold it ("The splits that a count holds"). The rule fails in three cases:
    - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
    - A filing gives the average shares after a split and the counts from before it. The split belongs
-     to this filing, so gold does not adjust its counts.
+     to this filing, so gold adjusts only the counts that check 2 of "The splits that a count holds"
+     finds.
 3. **Incomplete totals.** After the split adjustment, a value more than 25% below the values at
    the dates before and after it is an incomplete total. It does not count. At the first and the last date, the check compares with the one
    neighboring value.
 
 Steps 1 and 2 use the dates of every year. Step 3 and the file use the dates on or after
 2014-01-01.
+
+**The splits that a count holds.** By default, a count holds each split with a filing on or before
+its own filing date. The filing date can mislead, so two checks can change this
+([ADR 0172](../docs/adr/0172-the-counts-decide-which-splits-they-hold.md)). The checks measure each
+change on a log scale, as a part of the split: 1 is the full split, 0 is no change.
+
+1. **A count that holds a later split.** Gold starts at the newest total of the filing that shows the
+   split, and goes back date by date. It stops at the first change of 0.25 or more. The counts after
+   that change hold the split already, so they get no factor for it. Example: Transit Pro Tech gives
+   20,418,500 shares for 2025-06-30, and a later filing shows a split of 20 for 1. These counts do not
+   hold the split in two cases:
+   - The average shares of one of these dates are restated by the ratio, within 0.2. The first filing
+     since the split counts, because a later one can hold a further split too.
+   - The filing of the split or a later one restates the total at the change, and the next total
+     follows the total from before the split. This case does not count if the first filing
+     since the split that gives the average shares of one of these dates repeats them.
+2. **A count from before an older split.** A later filing can give the count from before the split
+   again. Gold finds this in two ways. An earlier filing from before the split has the same total. Or a
+   filing since the split has the total times the ratio. The count then gets the factor, if this brings it
+   closer to the last count before it that is no such case. Example: DSS gives 7,066,772
+   shares for 2023-12-31 in five filings, and 140,264,240 in the next three.
+
+If one filing shows two splits, a count holds both or none.
+The first count of a company has no count before it, so check 2 does not change it. The per-share
+values use the filing date alone.
 
 The classes come from the column `classes` of `mirror_share_totals`: the count of each class of
 stock that silver gives next to the total
@@ -753,7 +779,8 @@ for 1 in August 2015. Its filing of 2015-11-05 shows the new shares, but no peri
 split. The filing of 2016-05-04 is the first one that does. The split belongs to 2015-11-05.
 
 A recent split can stay on the later filing for some quarters, until a filing repeats the average.
-Until then, gold adjusts the filings between the two once too often.
+Until then, gold adjusts the per-share values of the filings between the two once too often. For most
+counts, check 1 of "The splits that a count holds" prevents this.
 
 **One split that two filings show counts once.** A company shows a split again for each older date that
 it restates. Each split compares two filings. The window of a split starts the day after its
