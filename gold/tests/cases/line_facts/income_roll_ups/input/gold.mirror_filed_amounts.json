@@ -1,0 +1,93 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "GrossProfit",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 600,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "Revenues",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 1000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000020",
+    "cik": "0001640147",
+    "element": "GrossProfit",
+    "period_start": "2024-02-01",
+    "period_end": "2025-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 500,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000020",
+    "cik": "0001640147",
+    "element": "CostOfRevenue",
+    "period_start": "2024-02-01",
+    "period_end": "2025-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 400,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "NetIncomeLoss",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 120,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "NetIncomeLossAttributableToNoncontrollingInterest",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": -10,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "element": "ProfitLoss",
+    "period_start": "2025-02-01",
+    "period_end": "2026-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 111,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

@@ -3,7 +3,7 @@
     "cik",
     "element"
   ],
-  "description": "One row per silver unit and filed amount of the whole company, for the elements behind the operating cash flow and the capital expenditures. A filing in an instance unit and in a Notes unit has each amount twice",
+  "description": "One row per silver unit and filed amount of the whole company, for the elements behind the lines with facts. A filing in an instance unit and in a Notes unit has each amount twice",
   "schema": [
     {
       "name": "filing_id",

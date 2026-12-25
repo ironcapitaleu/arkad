@@ -42,7 +42,9 @@
             "quarters": 3,
             "copy_rank": 0
           }
-        ]
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
       }
     ]
   }

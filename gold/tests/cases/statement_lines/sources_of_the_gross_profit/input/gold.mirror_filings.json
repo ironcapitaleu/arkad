@@ -1,0 +1,38 @@
+[
+  {
+    "filing_id": "sec:0001640147-26-000010",
+    "cik": "0001640147",
+    "accession_number": "0001640147-26-000010",
+    "form": "10-K",
+    "filed": "2026-03-20",
+    "period_of_report": "2026-01-31",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000005",
+    "cik": "0001640147",
+    "accession_number": "0001640147-26-000005",
+    "form": "10-K",
+    "filed": "2025-03-21",
+    "period_of_report": "2025-01-31",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000015",
+    "cik": "0001640147",
+    "accession_number": "0001640147-26-000015",
+    "form": "10-Q",
+    "filed": "2026-05-29",
+    "period_of_report": "2026-04-30",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0001640147-26-000020",
+    "cik": "0001640147",
+    "accession_number": "0001640147-26-000020",
+    "form": "10-Q",
+    "filed": "2026-08-28",
+    "period_of_report": "2026-07-31",
+    "source": "instance"
+  }
+]

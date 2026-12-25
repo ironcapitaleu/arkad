@@ -1,0 +1,107 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "CostOfRevenue",
+    "value": 400,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/roll-up/gross-profit@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "GrossProfit",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "Revenues",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2025-01-31",
+    "concept": "Revenue",
+    "value": 900,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/roll-up/gross-profit@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "GrossProfit",
+            "period_end": "2025-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "CostOfRevenue",
+            "period_end": "2025-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Revenue",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "NetIncome",
+    "value": 110,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/roll-up/net-income-attribution@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "NetIncomeLoss",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-26-000010",
+            "element": "NetIncomeLossAttributableToNoncontrollingInterest",
+            "period_end": "2026-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "NetIncome",
+        "year_to_date_difference": false
+      }
+    ]
+  }
+]
