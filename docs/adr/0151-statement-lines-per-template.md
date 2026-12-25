@@ -287,7 +287,7 @@ Date: 2026-12-25. Decided by the project owner ([STA-1020](https://linear.app/st
 accessed 2026-12-25).
 
 Amendment 5 left the investment income of Berkshire Hathaway in "Other revenue", and rejected a list of its seven
-extension concepts. [ADR 0173](0173-an-approved-extension-concept-of-one-company.md) approves one of the seven, the
+extension concepts. [ADR 0174](0174-an-approved-extension-concept-of-one-company.md) approves one of the seven, the
 investment income. The other six stay without a line of their own, because `CustomerRevenue` holds most of their
 revenue.
 

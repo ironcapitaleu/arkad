@@ -82,9 +82,9 @@ const MAX_LINES: usize = 16;
 /// entity of the filing also stands for its standard concept. It counts as an alias in the tests above,
 /// and its own rule names the candidate.
 ///
-/// The lines of a set do not overlap. So if a set holds the line, and also another alias of it or a concept
-/// above or below one of its aliases in the calculation tree, each holds only a part of the amount. The
-/// line then gets no sum.
+/// The lines of a set do not overlap. A set can hold the line and a relative of it. A relative is another
+/// alias, or a concept above or below an alias in the calculation tree. Each holds only a part of the
+/// amount, so the line gets no sum on this axis.
 ///
 /// The lines of a member are its values above zero and below its revenue. Costs and profits also add up
 /// to the revenue, so these concepts are no lines:
@@ -95,9 +95,9 @@ const MAX_LINES: usize = 16;
 /// An alias of a line of revenue and a part of the revenue always count. An extension concept also counts,
 /// although its balance is unknown. If a conflict blocks a line, the member has no set.
 ///
-/// If two axes give different sums, the line gets no candidate. If they give the same sum, the first
-/// axis names the rule: business segments, then geography, then products. The rule of an approved
-/// extension concept replaces the rule of the axis.
+/// If two axes give different sums, the line gets no candidate. If the sums are equal, the first alias in
+/// the list decides. For one alias, the first axis names the rule: business segments, then geography, then
+/// products. The rule of an approved extension concept replaces the rule of the axis.
 ///
 /// The candidate has the confidence [`Confidence::Computed`]. Its inputs are the summed facts, sorted
 /// by member.
@@ -834,6 +834,52 @@ mod tests {
         let facts = filed_by("0001067983", &rows);
 
         let expected_result = vec!["PremiumsEarned core/line-sum/product@1 88902000000".to_owned()];
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_premiums_when_the_set_also_holds_a_total_above_them() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 60),
+            (INSURANCE, "NoninterestIncome", 40),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "brka:Freight", 30),
+            (RAILROAD, "brka:OtherFees", 20),
+        ];
+        let facts = as_is_facts(&rows);
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = added_candidates(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_axis_of_the_first_alias_when_two_aliases_give_the_same_sum() {
+        let us = Some(("Geographical", "US"));
+        let non_us = Some(("Geographical", "NonUs"));
+        let mut rows = BERKSHIRE.to_vec();
+        rows[4].1 = "NetInvestmentIncome";
+        rows.extend([
+            (us, "Revenues", 300_000),
+            (us, "InvestmentIncomeNet", 23_261),
+            (us, "brka:OtherFees", 276_739),
+            (non_us, "Revenues", 61_410),
+            (non_us, "brka:Freight", 61_000),
+            (non_us, "brka:OtherFees", 410),
+        ]);
+        let facts = as_is_facts(&rows);
+
+        let expected_result = vec![
+            "PremiumsEarned core/line-sum/product@1 88902000000".to_owned(),
+            "NetInvestmentIncome core/line-sum/product@1 23261000000".to_owned(),
+        ];
 
         let result = added_candidates(&facts);
 

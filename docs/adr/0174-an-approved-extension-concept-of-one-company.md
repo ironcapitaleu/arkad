@@ -1,4 +1,4 @@
-# ADR 0173: An Extension Concept Needs the Approval of the Owner
+# ADR 0174: An Extension Concept Needs the Approval of the Owner
 
 | Field | Value |
 | ----- | ----- |
@@ -54,7 +54,7 @@ In the Notes archives `2026_02`, `2026_03`, and `2026_10`, no other filer uses t
 - If the company keeps the name and changes what the line holds, the value is wrong, and no check reports it. The
   exact sum proves that the lines fill the revenue, not what each line means.
 - The segments get no value from an entry.
-- The transform version rises to 35, so the next run reads every company again. The filings of the past need a replay.
+- The transform version rises to 36, so the next run reads every company again. The filings of the past need a replay.
 - For a request to add another company, an agent reports the case to the owner and adds no entry.
 
 ## Sources
