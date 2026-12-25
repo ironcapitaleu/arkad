@@ -17,6 +17,7 @@ use xbrl::core::taxonomy::reference::NeededLines;
 use xbrl::us_gaap::UsGaap;
 
 const FILES: &str = include_str!("../../sql/files.sql");
+const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
 
 /// The lines with a section `provenance`.
 const LINES: [CanonicalElementKind; 9] = [
@@ -81,6 +82,33 @@ fn parts_of_fourth_quarters() -> Vec<&'static str> {
         .map(|line| line.trim().trim_end_matches(',').trim_matches('\''))
         .filter(|line| !line.is_empty())
         .collect()
+}
+
+/// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
+fn concepts_with_inputs() -> Vec<&'static str> {
+    let (_, after_start) = MIRROR_STANDARDIZED_FACTS
+        .split_once("ARRAY_LENGTH(dimensions) = 0 AND concept IN (")
+        .expect("Given the script keeps the inputs, the list should always be in the text");
+    let (list, _) = after_start
+        .split_once(')')
+        .expect("Given the script is valid SQL, a parenthesis should always close the list");
+    let mut concepts: Vec<&str> = list
+        .split(',')
+        .map(|concept| concept.trim().trim_matches('\''))
+        .collect();
+    concepts.sort_unstable();
+    concepts
+}
+
+#[test]
+fn should_keep_the_inputs_of_every_line_with_facts_for_the_mirror() {
+    let lines: BTreeSet<&str> = LINES.into_iter().map(CanonicalElementKind::name).collect();
+
+    let expected_result: Vec<&str> = lines.into_iter().collect();
+
+    let result = concepts_with_inputs();
+
+    assert_eq!(result, expected_result);
 }
 
 #[test]

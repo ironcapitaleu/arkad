@@ -29,8 +29,8 @@ const FLOWS: [CashFlowConcept; 6] = [
     CashFlowConcept::NetChangeInCash,
 ];
 
-/// The lines of the income statement with facts. The net income can also be the sum of two shares, and only
-/// the share of the noncontrolling interest is no element of a line here.
+/// The lines of the income statement with facts, and the net income of the noncontrolling interest. The last
+/// entry is no line with facts. The net income can be the sum of `NetIncomeLoss` and this share.
 const INCOME_LINES: [IncomeStatementConcept; 8] = [
     IncomeStatementConcept::Revenue,
     IncomeStatementConcept::CostOfRevenue,

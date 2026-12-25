@@ -100,7 +100,8 @@ check these values too.
 - The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that
   run, almost all values of the seven lines have no provenance, and no value is wrong.
 - The frontend shows a general text for `other_element_counts` until it has its own text for the reason.
-- The tables grow. The run in the mode `full` gives the measured size and the daily bill
+- The tables and the company files grow. The seven lines add about 3.2 million standardized facts. At the ratio
+  of the estimate above, the files grow by about 1 GB in total, before compression. The run in the mode `full` gives the measured size and the daily bill
   ([STA-1079](https://linear.app/state-machine/issue/STA-1079), accessed 2026-12-25).
 
 ### Sources

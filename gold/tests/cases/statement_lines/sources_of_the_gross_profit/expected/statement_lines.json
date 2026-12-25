@@ -189,5 +189,162 @@
     "filed": "2025-03-21",
     "trailing_value": null,
     "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-04-30",
+    "concept": "CostOfRevenue",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000015",
+    "filed": "2026-05-29",
+    "trailing_value": 100,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000015",
+            "element": "CostOfRevenue",
+            "period_end": "2026-04-30",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-07-31",
+    "concept": "Revenue",
+    "value": 300,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000020",
+    "filed": "2026-08-28",
+    "trailing_value": 300,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "Revenues",
+            "period_end": "2026-07-31",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Revenue",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-07-31",
+    "concept": "CostOfRevenue",
+    "value": 110,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000020",
+    "filed": "2026-08-28",
+    "trailing_value": 110,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "CostOfRevenue",
+            "period_end": "2026-07-31",
+            "quarters": 2,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000015",
+            "element": "CostOfRevenue",
+            "period_end": "2026-04-30",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": true
+      }
+    ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-07-31",
+    "concept": "GrossProfit",
+    "value": 190,
+    "derived": true,
+    "filing_id": "sec:0001640147-26-000020",
+    "filed": "2026-08-28",
+    "trailing_value": 190,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "Revenues",
+            "period_end": "2026-07-31",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "Revenue",
+        "year_to_date_difference": false
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000020",
+            "element": "CostOfRevenue",
+            "period_end": "2026-07-31",
+            "quarters": 2,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/cost-of-revenue@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-26-000015",
+            "element": "CostOfRevenue",
+            "period_end": "2026-04-30",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CostOfRevenue",
+        "year_to_date_difference": true
+      }
+    ]
   }
 ]

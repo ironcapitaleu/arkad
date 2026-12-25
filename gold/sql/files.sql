@@ -499,7 +499,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/part/revenue@2',
       'Revenue from contracts with customers, from goods, from services, or from one industry',
-      'The filing reports no total and no other revenue, so this line is the whole revenue.'
+      'The filing reports no total and no line that adds to this one. If it reports the revenue with and without sales taxes, the revenue without them counts.'
     ),
     STRUCT(
       'us-gaap/total/revenue@1',
@@ -519,7 +519,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/part/pretax-income@2',
       'Income before income taxes and equity method investments, or domestic income before income taxes',
-      'The filing reports no total and no other part, so this line is the whole income before income taxes.'
+      'The filing reports no total and no line that adds to this one. If it reports both lines, the income before equity method investments counts.'
     ),
     STRUCT(
       'us-gaap/part/net-income@1',
@@ -539,7 +539,7 @@ rule_texts AS (
     STRUCT(
       'gold/roll-up/gross-profit@1',
       'Revenue - cost of revenue',
-      'The filing reports no gross profit, and these two lines always give it.'
+      'The filing reports no gross profit, so the value comes from these two lines. The cost of revenue of some companies leaves out depreciation.'
     ),
     STRUCT(
       'core/period/q4-from-fy@2',
@@ -604,7 +604,8 @@ line_rules AS (
       WHEN 'IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic' THEN 'us-gaap/part/pretax-income@2'
       WHEN 'ProfitLoss' THEN 'us-gaap/alias/net-income@1'
       WHEN 'NetIncomeLoss' THEN 'us-gaap/part/net-income@1'
-      -- Any other element of another line than the capital expenditures gives no rule, so its value stays without provenance.
+      -- For every line but the capital expenditures, an unlisted element gives no rule. The value then has no
+      -- provenance.
       -- Only the parts total counts one of the listed elements.
       ELSE IF(
         concept = 'CapitalExpenditures',

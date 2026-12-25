@@ -493,8 +493,8 @@ expenditures. Silver can derive the operating cash flow from the other cash flow
 their elements. It also holds each child of `PaymentsToAcquireProductiveAssets` in the calculation tree,
 the filed total of the capital expenditures. Some children do not count, such as
 `PaymentsToAcquireIntangibleAssets`. For each line of the income statement with facts, the list holds only the
-elements that can give a value, and the net income of the noncontrolling interest. The test `gold/tests/it/filed_amount_list.rs` compares the list with the
-crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
+elements that can give a value, and the net income of the noncontrolling interest. The test
+`gold/tests/it/filed_amount_list.rs` compares the list with the crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
