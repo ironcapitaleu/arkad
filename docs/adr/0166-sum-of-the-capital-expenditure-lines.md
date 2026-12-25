@@ -47,10 +47,10 @@ Date: 2026-12-25. Decided by the agent of
 report elements below property and equipment and not the line itself, and got no free cash flow.
 
 1. **Decision 2 holds for this sum only.** If it gives no value, the parts total of
-   [ADR 0172](0172-capital-expenditures-from-the-parts-of-property-and-equipment.md) can give one.
+   [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md) can give one.
 2. **Software alone still gives no value.**
 
-Consequence: ADR 0172 holds the measurement and the limits.
+Consequence: ADR 0173 holds the measurement and the limits.
 
 ## Options Considered
 

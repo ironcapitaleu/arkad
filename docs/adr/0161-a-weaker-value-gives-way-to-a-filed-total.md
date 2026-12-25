@@ -62,7 +62,7 @@ the parts of a line that the filing does not report, so it knows less than a lin
    line total.
 2. **Decision 7 has three kinds:** a filed total, a narrow part or line total, and a parts total.
 
-Consequence: [ADR 0172](0172-capital-expenditures-from-the-parts-of-property-and-equipment.md) holds the
+Consequence: [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md) holds the
 measurement.
 
 ## Options Considered

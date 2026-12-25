@@ -1,4 +1,4 @@
-# ADR 0172: The Capital Expenditures Can Come From the Parts of Property and Equipment
+# ADR 0173: The Capital Expenditures Can Come From the Parts of Property and Equipment
 
 | Field | Value |
 | ----- | ----- |

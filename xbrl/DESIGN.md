@@ -2389,7 +2389,7 @@ not report it, `us-gaap/total/capital-expenditures@1` adds the lines that the fi
 **Parts total of the capital expenditures.** Some filers report no
 `PaymentsToAcquirePropertyPlantAndEquipment`. They report their whole purchases of property and equipment
 with an element below it in the calculation tree. For these filings,
-`us-gaap/parts-total/capital-expenditures@1` adds the parts ([ADR 0172](../docs/adr/0172-capital-expenditures-from-the-parts-of-property-and-equipment.md)):
+`us-gaap/parts-total/capital-expenditures@1` adds the parts ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md)):
 
 - **The needed parts** are `PaymentsToAcquireOtherPropertyPlantAndEquipment`,
   `PaymentsToAcquireMachineryAndEquipment`, `PaymentsForCapitalImprovements`,

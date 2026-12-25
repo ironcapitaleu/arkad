@@ -431,7 +431,7 @@ pub struct FilingRows {
   equipment has the kind `part`. Silver derives no quarter from the two kinds, until a full replay
   writes the unit again. The project lead starts the replay.
 - If the filing reports only parts of its property and equipment, `CapitalExpenditures` is their sum
-  ([ADR 0172](../../../docs/adr/0172-capital-expenditures-from-the-parts-of-property-and-equipment.md)). A unit
+  ([ADR 0173](../../../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md)). A unit
   of `transform_version` 35 or later holds these values. A unit of an older version has no value there,
   until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
