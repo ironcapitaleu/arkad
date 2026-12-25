@@ -164,8 +164,12 @@ URL lives where its caller reads it
 | `daily-run` | `dev` | `arkadic.dev` | The workflow `daily-run` | The secret `pages-deploy-hook` in Secret Manager |
 | `production-data` | `main` | `arkadic.com` | The GitHub workflow `production-data.yaml` of `ironcapitaleu/frontend` | The secret `PRODUCTION_DEPLOY_HOOK_URL` of that repository |
 
-Never store the URL of `production-data` in `pages-deploy-hook`. `daily-run` reads the latest version
-of that secret. It then builds `main` and not `dev`, and `arkadic.dev` gets no new data.
+GitHub runs the schedule of `production-data.yaml` only from the file on the branch `main` of the
+frontend.
+
+Never store the URL of `production-data` in `pages-deploy-hook`. `daily-run` calls the URL in the
+latest version of that secret. If that URL is the hook of `main`, `daily-run` builds `main`, and
+`arkadic.dev` gets no new data.
 
 **The hook `daily-run`.** OpenTofu creates the secret `pages-deploy-hook` without a value. Store the
 URL as a version of the secret, in the project of development only:
@@ -184,8 +188,11 @@ printf '%s' "$HOOK_URL" | gcloud secrets versions add pages-deploy-hook --projec
 unset HOOK_URL
 ```
 
-**The hook `production-data`.** Add it in the same place, set the branch to `main`, and copy the URL.
-This command asks for the URL and stores it:
+**The hook `production-data`.** Store the URL as a secret of the frontend repository:
+
+1. In the same settings of `arkad-frontend`, select **Add deploy hook**.
+2. Name the hook `production-data`, set the branch to `main`, and copy the URL.
+3. Store the URL. This command asks for it and does not show it:
 
 ```bash
 gh secret set PRODUCTION_DEPLOY_HOOK_URL --repo ironcapitaleu/frontend
