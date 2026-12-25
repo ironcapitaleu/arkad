@@ -346,7 +346,7 @@ mod tests {
             .filter(|candidate| candidate.concept == CashFlowConcept::CapitalExpenditures.element())
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
-                _ => None,
+                CandidateValue::Blocked => None,
             })
             .collect()
     }

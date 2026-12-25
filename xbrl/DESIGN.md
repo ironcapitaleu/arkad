@@ -2429,7 +2429,8 @@ with an element below it in the calculation tree. For these filings,
 
 **Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
-passes its arcs. Without arcs, the rule gives nothing. No pipeline step calls it. A period where the copies of the line disagree has a candidate
+passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it, and only a
+Notes filing has arcs there. A period where the copies of the line disagree has a candidate
 without a value, so it gets no filed sum.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
