@@ -39,7 +39,8 @@ pub struct FiledSumRule {
     pub none_rule: RuleId,
     /// The totals of the section that holds the lines, for example the investing cash flow.
     pub section_totals: Vec<ConceptName>,
-    /// The concepts that mark the sum of the whole statement: a parent with one of them as a child.
+    /// The concepts that mark the sum of the whole statement: a parent that has one of them as a child and is not
+    /// one itself.
     pub statement_marks: Vec<ConceptName>,
     /// The words that sort the lines.
     pub words: LineWords,
@@ -153,54 +154,66 @@ mod tests {
 
     #[test]
     fn should_not_count_the_line_when_a_name_of_cash_in_is_cash_in() {
+        let name = "ProceedsFromTools";
+
         let expected_result = LineSort::NotCounted;
 
-        let result = WORDS.sort("ProceedsFromTools", false);
+        let result = WORDS.sort(name, false);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_count_the_line_when_a_name_of_cash_in_is_cash_out() {
+        let name = "ProceedsUsedInPurchaseOfTools";
+
         let expected_result = LineSort::Counted;
 
-        let result = WORDS.sort("ProceedsUsedInPurchaseOfTools", true);
+        let result = WORDS.sort(name, true);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_count_the_line_when_a_net_line_is_cash_in() {
+        let name = "ProceedsPaymentsForTools";
+
         let expected_result = LineSort::Counted;
 
-        let result = WORDS.sort("ProceedsPaymentsForTools", false);
+        let result = WORDS.sort(name, false);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_the_line_unclear_when_a_counted_word_stands_next_to_another_word() {
+        let name = "LoanForTools";
+
         let expected_result = LineSort::Unclear;
 
-        let result = WORDS.sort("LoanForTools", true);
+        let result = WORDS.sort(name, true);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_the_line_unclear_when_only_an_ignored_word_matches() {
+        let name = "SectionPayments";
+
         let expected_result = LineSort::Unclear;
 
-        let result = WORDS.sort("SectionPayments", true);
+        let result = WORDS.sort(name, true);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_the_other_section_when_the_name_has_its_word_in_another_case() {
+        let name = "CashElsewhere";
+
         let expected_result = true;
 
-        let result = WORDS.is_other_section("CashElsewhere");
+        let result = WORDS.is_other_section(name);
 
         assert_eq!(result, expected_result);
     }

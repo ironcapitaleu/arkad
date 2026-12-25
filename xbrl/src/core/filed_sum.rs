@@ -31,9 +31,9 @@ use super::unit::Unit;
 /// not, gets no filed sum. Only values without dimensions count.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total
-///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one of its lines is
-///    not, because the section is then not proven. A line without a value
-///    counts as zero. The difference can be as large as the rounding of the values. A line with a conflict
+///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one
+///    of its lines is not, because the section is then not proven. A line without a value counts as zero, and at
+///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it.
@@ -44,8 +44,9 @@ use super::unit::Unit;
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the period gets no candidate.
 ///
 /// A counted line that is cash in is a net sale. It adds nothing, and it is unclear, because it can hide a
-/// purchase. If more than one sum proves the total, the one with the most lines counts. A counted line below
-/// any sum of the section or of the whole statement stops the zero, also if that sum proves nothing.
+/// purchase. If more than one sum proves the total, the one with the most lines counts. A counted line that is
+/// cash out or has a conflict stops the zero if it stands below any sum of the section or of the whole statement, also
+/// if that sum proves nothing.
 #[must_use]
 pub fn add_filed_sums(
     resolved: FilingCandidates,
@@ -254,6 +255,8 @@ fn counted_lines<'v>(
                 .any(|arc| rule.statement_marks.contains(&arc.child))
     };
     let mut proven = sums.proven(rule, values, |parent, _| is_section(parent));
+    // A total of zero without a line proves nothing about the rest of the statement.
+    proven.retain(|lines| !lines.is_empty());
     if proven.is_empty() {
         let has_section = rule
             .section_totals
@@ -289,12 +292,15 @@ fn counted_cash_out<'l, 'v>(
         .filter(|line| line.cash.is_negative() && line.sort(rule) == LineSort::Counted)
 }
 
-/// Returns `true` if the filing reports `parent`, and the values of `arcs` give its value within the rounding
-/// of the values.
+/// Returns `true` if the filing reports `parent` and at least one of its lines, and the values of `arcs` give its
+/// value within the rounding of the values.
 fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
     let Some(Some(total)) = values.get(parent) else {
         return false;
     };
+    if !arcs.iter().any(|arc| values.contains_key(&arc.child)) {
+        return false;
+    }
     let mut sum = BigDecimal::zero();
     let mut rounding = half_unit(total.fact.decimals);
     for arc in arcs {
@@ -894,6 +900,66 @@ mod tests {
             ("cash", CHANGE_IN_CASH, OPERATING, 1),
             ("cash", CHANGE_IN_CASH, INVESTING, 1),
             ("cash", INVESTING, OTHER, -1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unclear_line_stands_outside_an_investing_total_of_zero() {
+        let rows = [
+            (CHANGE_IN_CASH, 5),
+            (OPERATING, 12),
+            (INVESTING, 0),
+            (OTHER, 7),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, INVESTING, 1),
+            ("cash", CHANGE_IN_CASH, OTHER, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_a_purchase_that_stands_outside_an_investing_total_of_zero() {
+        let rows = [
+            (CHANGE_IN_CASH, 5),
+            (OPERATING, 12),
+            (INVESTING, 0),
+            (SECURITIES, 0),
+            (REAL_ESTATE, 7),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, INVESTING, 1),
+            ("cash", CHANGE_IN_CASH, REAL_ESTATE, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+        ];
+
+        let expected_result = sum_of(7);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_period_has_only_a_change_in_cash_of_zero() {
+        let rows = [(CHANGE_IN_CASH, 0)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, FINANCING, 1),
         ];
 
         let expected_result = Vec::new();
