@@ -4462,8 +4462,8 @@ standard:
 - An instance names its schema file, but not the namespace that the schema defines. The SEC names
   the schema file `<prefix>-<date>.xsd`. The parser takes the one namespace whose URI ends with that
   date as the extension, because some filers use another prefix
-  ([ADR 0178](../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). If two namespaces end
-  with the date, the prefix decides between them. If none ends with it, the prefix alone decides. A filing without a match
+  ([ADR 0178](../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). If no URI or more than one ends with that
+  date, the parser takes the namespace whose prefix names the file. A filing without a match
   gives its extension facts an undeclared family and a finding.
 
 The instance parser maps the cover facts in the `dei` namespace into the `Filing`:
