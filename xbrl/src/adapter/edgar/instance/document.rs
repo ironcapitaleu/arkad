@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use jiff::civil::Date;
-use roxmltree::Node;
+use roxmltree::{Namespace, Node};
 
 use crate::adapter::edgar::company_facts::CIK_SCHEME;
 use crate::adapter::edgar::notes::row::without_prefix;
@@ -93,6 +93,9 @@ const PATH_SEPARATOR: char = '/';
 
 /// The character before the date in the name of a schema file, as in `fdxf-20260930.xsd`.
 const SCHEMA_NAME_SEPARATOR: char = '-';
+
+/// The end of the name of a schema file.
+const SCHEMA_FILE_SUFFIX: &str = ".xsd";
 
 /// The text between the words of a footnote.
 const WORD_SEPARATOR: &str = " ";
@@ -384,12 +387,27 @@ fn read_footnote_link<'a>(link: Node<'a, '_>, footnotes: &mut HashMap<&'a str, V
     }
 }
 
-/// Returns the namespace whose prefix names the schema file, as `fdxf` names `fdxf-20260930.xsd`.
+/// Returns the namespace that the schema file of the filing defines.
+///
+/// This is the namespace whose prefix names the file, as `fdxf` names `fdxf-20260930.xsd`. If the filer uses
+/// another prefix, such as `FDXF` or `fil`, it is the one namespace whose URI ends with the date of the file. If two
+/// URIs end with the date, none counts.
 fn extension_namespace<'a>(root: Node<'a, '_>, schema_ref: Node<'a, '_>) -> Option<&'a str> {
     let href = schema_ref.attribute((XLINK_NAMESPACE, name::HREF))?;
     let file = href.rsplit(PATH_SEPARATOR).next()?;
-    let (prefix, _) = file.rsplit_once(SCHEMA_NAME_SEPARATOR)?;
+    let (prefix, date) = file.rsplit_once(SCHEMA_NAME_SEPARATOR)?;
     root.lookup_namespace_uri(Some(prefix))
+        .or_else(|| only_namespace_of(root, date.strip_suffix(SCHEMA_FILE_SUFFIX)?))
+}
+
+/// Returns the namespace whose URI has `date` as last part, or `None` if there is none or more than one.
+fn only_namespace_of<'a>(root: Node<'a, '_>, date: &str) -> Option<&'a str> {
+    let mut uris = root
+        .namespaces()
+        .map(Namespace::uri)
+        .filter(|uri| uri.rsplit(PATH_SEPARATOR).next() == Some(date));
+    let uri = uris.next()?;
+    uris.all(|other| other == uri).then_some(uri)
 }
 
 fn child<'a, 'input>(node: Node<'a, 'input>, local_name: &str) -> Option<Node<'a, 'input>> {
@@ -447,6 +465,76 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    /// The answer of [`Document::is_extension`] for `uri` in an instance with the schema file
+    /// `abc-20260930.xsd` and the given namespaces.
+    fn is_extension(namespaces: &str, uri: &str) -> bool {
+        let text = format!(
+            r#"<xbrl xmlns:link="http://www.xbrl.org/2003/linkbase"
+            xmlns:xlink="http://www.w3.org/1999/xlink" {namespaces}>
+            <link:schemaRef xlink:href="abc-20260930.xsd" xlink:type="simple"/></xbrl>"#
+        );
+        let xml = roxmltree::Document::parse(&text)
+            .expect("Given hardcoded well-formed XML, the parse should always succeed");
+        Document::read(xml.root_element()).is_extension(uri)
+    }
+
+    #[test]
+    fn should_find_the_extension_namespace_by_its_date_when_the_prefix_differs_in_case() {
+        let namespaces =
+            r#"xmlns:ABC="http://www.abc.com/20260930" xmlns:dei="http://xbrl.sec.gov/dei/2026""#;
+
+        let expected_result = true;
+
+        let result = is_extension(namespaces, "http://www.abc.com/20260930");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_extension_namespace_by_its_date_when_the_prefix_is_another_word() {
+        let namespaces = r#"xmlns:fil="http://none/20260930""#;
+
+        let expected_result = true;
+
+        let result = is_extension(namespaces, "http://none/20260930");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prefer_the_prefix_when_another_namespace_ends_with_the_date() {
+        let namespaces =
+            r#"xmlns:other="http://other/20260930" xmlns:abc="http://www.abc.com/2026""#;
+
+        let expected_result = true;
+
+        let result = is_extension(namespaces, "http://www.abc.com/2026");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_no_extension_namespace_when_two_namespaces_end_with_the_date() {
+        let namespaces = r#"xmlns:one="http://one/20260930" xmlns:two="http://two/20260930""#;
+
+        let expected_result = false;
+
+        let result = is_extension(namespaces, "http://one/20260930");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_no_extension_namespace_when_no_prefix_and_no_date_matches() {
+        let namespaces = r#"xmlns:xyz="http://xbrl.example.com/xyz/2027""#;
+
+        let expected_result = false;
+
+        let result = is_extension(namespaces, "http://xbrl.example.com/xyz/2027");
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_find_the_extension_namespace_when_the_schema_prefix_holds_a_hyphen() {

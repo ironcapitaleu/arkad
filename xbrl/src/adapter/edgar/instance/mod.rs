@@ -92,8 +92,8 @@ pub struct InstanceFacts {
 /// Parses one instance document into as-is facts, one filing, and findings.
 ///
 /// - The registry splits the namespace URI of each fact into a family and a taxonomy version. The
-///   namespace whose prefix names the schema file of the filing is the extension: its family and
-///   version are the filing ID. Any other URI keeps its fact with the full URI as family and
+///   extension is the namespace whose prefix names the schema file of the filing, or else the one
+///   whose URI ends with the date of that file. Its family and version are the filing ID. Any other URI keeps its fact with the full URI as family and
 ///   version, and gives one [`Finding::UndeclaredFamily`].
 /// - A fact that breaks a rule of a core type, or names a context or a unit that does, gives a
 ///   [`Finding::UnmappedRow`] and no fact. The row names the element and the context ID.
