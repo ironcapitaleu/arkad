@@ -144,6 +144,9 @@ pub struct PartDefinition {
     parts_proven_on_axis: &'static [(&'static str, &'static str)],
     /// Each part that counts only if the filing does not report some concepts, with those concepts.
     parts_only_without: &'static [(&'static str, &'static [&'static str])],
+    /// The axes whose members hold only a detail of the company, each with the members that are no
+    /// detail on any axis.
+    detail_axes: &'static [(&'static str, &'static [&'static str])],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -172,6 +175,7 @@ impl PartDefinition {
             parts_checked_for_segments: &[],
             parts_proven_on_axis: &[],
             parts_only_without: &[],
+            detail_axes: &[],
             narrow_parts: &[],
             part_rule,
             scopes: &[],
@@ -260,6 +264,19 @@ impl PartDefinition {
         }
     }
 
+    /// Returns the definition with `detail_axes`. Each entry names an axis, as written in the dimensions of a
+    /// fact, and the members that are no detail on any axis. A detail stops no part of `parts_only_without`.
+    #[must_use]
+    pub const fn with_detail_axes(
+        self,
+        detail_axes: &'static [(&'static str, &'static [&'static str])],
+    ) -> Self {
+        Self {
+            detail_axes,
+            ..self
+        }
+    }
+
     /// Returns the standard concept the parts stand for.
     #[must_use]
     pub const fn canonical_element(&self) -> CanonicalElementKind {
@@ -322,6 +339,13 @@ impl PartDefinition {
     #[must_use]
     pub const fn parts_only_without(&self) -> &'static [(&'static str, &'static [&'static str])] {
         self.parts_only_without
+    }
+
+    /// Returns the axes whose members hold only a detail of the company, each with the members that are no
+    /// detail on any axis.
+    #[must_use]
+    pub const fn detail_axes(&self) -> &'static [(&'static str, &'static [&'static str])] {
+        self.detail_axes
     }
 
     /// Returns the ID of the part rule, for example `us-gaap/part/equity@1`.
@@ -1658,7 +1682,7 @@ pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation
 /// The ID of the part rule of [`CashFlowConcept::DividendsPaid`].
 pub const DIVIDENDS_PAID_PART_RULE: &str = "us-gaap/part/dividends-paid@2";
 /// The ID of the part rule of [`CashFlowConcept::ShareRepurchases`].
-pub const SHARE_REPURCHASES_PART_RULE: &str = "us-gaap/part/share-repurchases@2";
+pub const SHARE_REPURCHASES_PART_RULE: &str = "us-gaap/part/share-repurchases@3";
 /// The ID of the part rule of [`CashFlowConcept::NetChangeInCash`].
 pub const NET_CHANGE_IN_CASH_PART_RULE: &str = "us-gaap/part/net-change-in-cash@1";
 /// The ID of the part rule of [`CashFlowConcept::ExchangeRateEffect`].
@@ -2269,6 +2293,15 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "StockRepurchasedDuringPeriodValue",
         ],
     )])
+    // Fiserv reports the shares that it bought from one shareholder on such an axis. The member
+    // `NonrelatedParty` holds the ordinary buybacks.
+    .with_detail_axes(&[
+        ("RelatedPartyTransaction", &[]),
+        (
+            "RelatedPartyTransactionsByRelatedParty",
+            &["NonrelatedParty"],
+        ),
+    ])
     // A note can hold the cost since the start of a program. A line of the statement of equity cannot.
     .with_parts_proven_on_axis(&[(
         "TreasuryStockValueAcquiredCostMethod",
