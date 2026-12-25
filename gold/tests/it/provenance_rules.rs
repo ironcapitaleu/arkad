@@ -72,6 +72,17 @@ fn elements_after(start: &str) -> Vec<&'static str> {
         .collect()
 }
 
+/// Returns the aliases of the capital expenditures.
+fn capital_expenditures(taxonomy: &UsGaap) -> &ConceptAliases {
+    taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .expect(
+            "Given the mappings of US GAAP, the capital expenditures should always have aliases",
+        )
+}
+
 #[test]
 fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
@@ -106,12 +117,9 @@ fn should_map_each_filed_total_to_its_rule_for_fourth_quarters() {
 #[test]
 fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
-    let parts_total = taxonomy
-        .aliases()
-        .iter()
-        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
-        .and_then(|aliases| aliases.parts_total.as_ref())
-        .expect("Given the mappings of US GAAP, the capital expenditures should always have a parts total");
+    let parts_total = capital_expenditures(&taxonomy).parts_total.as_ref().expect(
+        "Given the mappings of US GAAP, the capital expenditures should always have a parts total",
+    );
     let NeededLines::OneOfTheFirst(count) = parts_total.needed_lines else {
         panic!(
             "Given the parts total needs one of its first lines, the form should always hold their number"
@@ -133,11 +141,9 @@ fn should_name_the_needed_parts_of_the_parts_total_for_fourth_quarters() {
 #[test]
 fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
-    let line_total = taxonomy
-        .aliases()
-        .iter()
-        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
-        .and_then(|aliases| aliases.line_total.as_ref())
+    let line_total = capital_expenditures(&taxonomy)
+        .line_total
+        .as_ref()
         .filter(|total| total.needed_lines == NeededLines::First)
         .expect("Given the mappings of US GAAP, the line total should always need its first line");
 
@@ -160,12 +166,9 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
 #[test]
 fn should_name_the_blocking_line_of_the_line_total_for_fourth_quarters() {
     let taxonomy = UsGaap::new();
-    let line_total = taxonomy
-        .aliases()
-        .iter()
-        .find(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
-        .and_then(|aliases| aliases.line_total.as_ref())
-        .expect("Given the mappings of US GAAP, the capital expenditures should always have a line total");
+    let line_total = capital_expenditures(&taxonomy).line_total.as_ref().expect(
+        "Given the mappings of US GAAP, the capital expenditures should always have a line total",
+    );
 
     let expected_result: Vec<&str> = line_total
         .blocking_lines
