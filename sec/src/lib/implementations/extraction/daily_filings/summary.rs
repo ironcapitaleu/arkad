@@ -56,7 +56,7 @@ pub(super) enum DateOutcome {
 pub(super) enum Fetch {
     /// The run downloaded and stored the documents.
     Downloaded,
-    /// The store already held an intact instance, so the run sent no request for the filing.
+    /// The store already held every listed file intact, so the run sent no request for the filing.
     AlreadyStored,
     /// The store held a folder index that lists no XBRL instance, so the run sent no request for
     /// the filing. The filing is unextractable, as an earlier run found.

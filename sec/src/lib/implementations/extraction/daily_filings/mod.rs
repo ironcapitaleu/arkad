@@ -8,7 +8,8 @@
 //! each filing, then the `submissions` file of each company, unless [`SubmissionsMode::Skip`] is
 //! set. Before it sends a request for a
 //! filing, the run reads the store. It skips a filing whose stored XBRL instance passes the size
-//! and SHA-256 check, and a filing whose stored folder index lists no XBRL instance.
+//! and SHA-256 check, if its label file and its calculation file each pass it or are not listed.
+//! It also skips a filing whose stored folder index lists no XBRL instance.
 //!
 //! [`run`]: DailyFilingsBuilder::run
 
@@ -773,7 +774,7 @@ impl StoreReaders {
     ///
     /// The run skips a filing if its stored instance passes the size and SHA-256 check. The label file and
     /// the calculation file must each pass it too, or the stored folder index must not list them.
-    /// It also skips a filing whose stored folder index lists no XBRL instance. Both folder rules
+    /// It also skips a filing whose stored folder index lists no XBRL instance. The folder rules
     /// are those of [`FolderIndex::select_documents`]. A read error counts as not stored, so the
     /// run fetches the filing again.
     async fn skip(&self, filing: &FilingRef) -> Option<Fetch> {

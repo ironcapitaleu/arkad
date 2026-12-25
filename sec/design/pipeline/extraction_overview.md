@@ -444,7 +444,7 @@ flowchart TB
     F --> R{"In the store?"}
     R -- "intact instance, label and calculation file<br/>intact or not listed" --> S1["Already stored,<br/>no request"]:::skip
     R -- "folder index without instance" --> S2["Unextractable,<br/>no request"]:::skip
-    R -- "nothing" --> X["Fetch and store index.json,<br/>select files, fetch and store<br/>instance, label file, and calculation file"]:::step
+    R -- "anything else" --> X["Fetch and store index.json,<br/>select files, fetch and store<br/>instance, label file, and calculation file"]:::step
     X -- "transient failure" --> RT["Retry after 60 s"]:::fail
     RT -- "retry" --> X
     RT -- "second attempt fails" --> C

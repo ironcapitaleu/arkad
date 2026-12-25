@@ -1642,8 +1642,8 @@ fail.
 - `MissingDailyIndex` also covers a refused request, such as a rate-limit 403. Such a date is
   pending too, and the next run reads it again.
 - Each run reads up to 3 dates again. A second read of a date sends 1 request for the daily
-  index and 1 per company for `submissions`. It sends none for a filing whose instance the store
-  holds, nor for an unextractable filing whose folder index the store holds (STA-413, see
+  index and 1 per company for `submissions`. It sends none for a filing that counts as
+  already stored (see [One Date](#one-date)), nor for an unextractable filing whose folder index the store holds (STA-413, see
   [Unextractable Record](#unextractable-record)). A peak day of 295 filings takes about 9 minutes
   at the rate limit when new, and under 1 minute when read again. So a window of 4 days fits in
   the task timeout. Every write is idempotent, so a second read writes no duplicate row.
@@ -1713,7 +1713,7 @@ Each machine ends in one of four outcomes:
 | Outcome | When | Log | Exit code |
 | ------- | ---- | --- | --------- |
 | stored | the machine stored its documents | `info` | no effect |
-| already stored | the store held the intact instance before the run, so no machine ran | none | no effect |
+| already stored | the store held every listed file of the filing intact before the run, so no machine ran | none | no effect |
 | skipped unextractable | the store held a folder index without an XBRL instance, so no machine ran | none | no effect |
 | pending | detection fails with `MissingDailyIndex` on a date from `yesterday-2` through yesterday that is not the first date of the run | `warn` | no effect |
 | unextractable | `SelectFilingDocuments` fails with `MissingXbrlInstance`: the folder has no XBRL instance | `warn` | no effect |
@@ -1796,11 +1796,12 @@ state is `StoreFilingIndex`, the `StoreSecResponse` of the kind `FilingIndex`.
 - Before any request for a filing, the run then checks the store in this order:
   1. An intact instance, and a label file and a calculation file that are each intact or not listed: the filing
      counts as already stored.
-  2. A stored `index.json` and no instance: the run reruns the selection on the stored file. If
+  2. An instance, but a listed file that is missing or damaged: the run fetches the filing.
+  3. A stored `index.json` and no instance: the run reruns the selection on the stored file. If
      the selection fails with `MissingXbrlInstance`, the filing counts as unextractable with no
      request. Otherwise an earlier run failed after the folder request, and the run fetches the
      filing.
-  3. Nothing stored: the run fetches the filing.
+  4. Nothing stored: the run fetches the filing.
 - The document keeps the body as the SEC sent it, through `RawDocument::from_filing_response`.
   Its metadata names the filing, as the instance and the label file do (see
   [Raw Store](#raw-store)).
