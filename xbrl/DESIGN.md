@@ -2429,6 +2429,31 @@ with an element below it in the calculation tree. For these filings,
   too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
   an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
+**Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
+the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
+passes its arcs. Without arcs, the rule gives nothing. No pipeline step calls it. A period where the copies of the line disagree has a candidate
+without a value, so it gets no filed sum.
+
+- **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
+  difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
+  and at least one line needs a value. A line with a conflict proves nothing.
+- **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
+  operating cash flow as a line takes the place of the investing total.
+- **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
+  name that starts like cash in decides only for a line that is cash in. A line that is
+  not counted gives way to its own lines if these are proven. A counted line does the same if its own
+  lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted, such as one of
+  intangible assets, also splits it, if every own line is clear. For proceeds, the rule also checks the name, because the
+  lines below a purchase can deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
+  are no lines of the statement here.
+- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
+  line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
+  stops it, also if that sum proves nothing.
+- **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
+- **Weakest kinds.** Both give way like the parts total. They also give way to a parts total, and the zero to a filed sum. In a fourth quarter, nine months with none reported fit
+  every year. A year with none reported fits only nine months with none reported.
+
 #### Lines of the Bank
 
 A filing that reports a concept of this table gets its value, whatever its template.
@@ -3377,8 +3402,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-- A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs last, if
-  no other rule of the concept gives a value. Only `CapitalExpenditures` has one, in
+- A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs if
+  no alias, part, or line total of the concept gives a value. The filed sum runs after it. Only `CapitalExpenditures` has one, in
   `PARTS_TOTAL_CONCEPTS`.
 - Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
@@ -3631,6 +3656,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
   line that the filing does not report.
+- `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
+- `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
 - `us-gaap/member-template/deposits@1`: a rule that assigns an industry template to a segment member
@@ -3970,6 +3997,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
+| Filed sum and none reported | The kinds `filed-sum` and `none-reported` of the rule | Like the parts total |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
@@ -3996,8 +4024,8 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values of one kind: both filed totals, both a narrow part or line total, or both a parts total. If the
-  kinds differ, it takes
+  values whose kinds fit: both filed totals, both a narrow part or line total, both a parts total, or both a filed
+  sum. Nine months with none reported fit every year. If the kinds do not fit, it takes
   the newest nine months of the kind of the year. If there are none, it takes the newest year of the
   kind of the nine months. Without such a year, it derives nothing.
 

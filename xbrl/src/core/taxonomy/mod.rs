@@ -9,6 +9,8 @@
 //! ## Modules
 //!
 //! - [`family`]: How a plug-in declares a namespace family.
+//! - [`filed_sum`]: The [`filed_sum::FiledSumRules`] trait that finds the lines of a standard concept in the
+//!   calculation linkbase of the filer.
 //! - [`reference`](mod@reference): The alias lists, the calculation tree, and the element reference data.
 //! - [`removed`]: The [`removed::RemovedElements`] trait that gives the elements a release removed.
 //! - [`registry`]: Routes a fact to the plug-in that resolves its family, and splits namespaces.
@@ -67,6 +69,7 @@ macro_rules! named_variants {
 pub(super) use named_variants;
 
 pub mod family;
+pub mod filed_sum;
 pub mod reference;
 pub mod registry;
 pub mod removed;

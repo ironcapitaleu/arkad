@@ -22,6 +22,7 @@
 //! - [`entity_name`]: The name of a company.
 //! - [`fact`]: The as-is fact, its value key, and the types of its fields.
 //! - [`fact_set`]: The standardized facts of one entity and one period.
+//! - [`filed_sum`]: The lines that the calculation linkbase of the filer adds up.
 //! - [`filing`]: A filing, its ID, and the entity ID.
 //! - [`finding`]: A fact about the data that a step reports without failing the run.
 //! - [`fiscal_period`]: The fiscal period of a filing as filed.
@@ -69,6 +70,7 @@ pub mod elements;
 pub mod entity_name;
 pub mod fact;
 pub mod fact_set;
+pub mod filed_sum;
 pub mod filing;
 pub mod finding;
 pub mod fiscal_period;
