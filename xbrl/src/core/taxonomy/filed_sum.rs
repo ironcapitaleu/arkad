@@ -96,13 +96,9 @@ impl LineWords {
     /// `ProceedsUsedInPurchaseOf...`.
     #[must_use]
     pub fn sort(&self, name: &str, is_cash_out: bool) -> LineSort {
-        let mut name = name.to_lowercase();
-        for word in self.ignored {
-            name = name.replace(word, "");
-        }
+        let name = self.without_ignored(name);
         let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
-        let starts = |words: &[&str]| words.iter().any(|word| name.starts_with(word));
-        if !is_cash_out && starts(self.cash_in_starts) && !starts(self.net_starts) {
+        if !is_cash_out && self.starts_as_cash_in(&name) {
             LineSort::NotCounted
         } else if holds(self.counted) {
             if holds(self.not_counted) {
@@ -115,6 +111,26 @@ impl LineWords {
         } else {
             LineSort::Unclear
         }
+    }
+
+    /// Returns `true` if `name`, the local name of an element, begins with a word of `cash_in_starts` and with
+    /// none of `net_starts`, for example `ProceedsFromSaleOf...`.
+    #[must_use]
+    pub fn names_cash_in(&self, name: &str) -> bool {
+        self.starts_as_cash_in(&self.without_ignored(name))
+    }
+
+    /// Returns `name` in lowercase, without the words of `ignored`.
+    fn without_ignored(&self, name: &str) -> String {
+        self.ignored
+            .iter()
+            .fold(name.to_lowercase(), |name, word| name.replace(word, ""))
+    }
+
+    /// Returns what [`names_cash_in`](Self::names_cash_in) returns, for a `name` of `without_ignored`.
+    fn starts_as_cash_in(&self, name: &str) -> bool {
+        let starts = |words: &[&str]| words.iter().any(|word| name.starts_with(word));
+        starts(self.cash_in_starts) && !starts(self.net_starts)
     }
 }
 
@@ -150,6 +166,28 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_line_sort() {
         implements_auto_traits::<LineSort>();
+    }
+
+    #[test]
+    fn should_name_cash_in_when_the_name_begins_with_proceeds() {
+        let name = "ProceedsFromTools";
+
+        let expected_result = true;
+
+        let result = WORDS.names_cash_in(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_name_cash_in_when_the_name_begins_as_a_net_line() {
+        let name = "ProceedsPaymentsForTools";
+
+        let expected_result = false;
+
+        let result = WORDS.names_cash_in(name);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
