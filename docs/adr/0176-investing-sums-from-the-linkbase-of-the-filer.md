@@ -21,7 +21,8 @@ of each of the 3,008 shows these causes:
 | A line that the measurement could not sort, such as "other" | 97 |
 
 Of the 1,024, 850 use a standard element or basis that no rule counts, and 174 use only an element that no list
-names, often one of their own. A longer list of elements never ends, because each filer can add its own. The next two causes need proof that the statement is complete.
+names, often one of their own. A longer list of elements never ends, because each filer can add its own.
+The next two causes need proof that the statement is complete.
 
 A **calculation linkbase** says which elements add up to which total, with a weight of 1 or -1. Two kinds
 exist. The one of US GAAP is the same for every filer, and `xbrl` holds it as the calculation tree. The one of
