@@ -589,6 +589,7 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
             definition.blocking_line_trees(),
             tree,
         ),
+        only_without: concepts(definition.only_without()),
         order: definition.order(),
     }
 }
@@ -1622,6 +1623,7 @@ mod tests {
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(&total.only_without)
                         .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
@@ -1754,6 +1756,7 @@ mod tests {
                     total
                         .added_and_subtracted_lines()
                         .chain(&total.blocking_lines)
+                        .chain(&total.only_without)
                         .chain(replaced)
                 });
                 aliases.concepts.iter().chain(parts).chain(lines)
@@ -2059,6 +2062,7 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines: vec![],
+                only_without: vec![],
                 order: LineTotalOrder::AfterParts,
             },
         )];
@@ -2090,6 +2094,7 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
             order: LineTotalOrder::AfterParts,
         };
 
@@ -2203,6 +2208,7 @@ mod tests {
                 vec![concept("us-gaap", "PaymentsOfDividendsCommonStock")],
             )],
             blocking_lines: vec![concept("us-gaap", "PaymentsOfCapitalDistribution")],
+            only_without: vec![],
             order: LineTotalOrder::BeforeAliases,
         };
 
@@ -2785,6 +2791,7 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines: vec![],
+                only_without: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
             parts_total: None,
@@ -2814,6 +2821,7 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
             order: LineTotalOrder::AfterParts,
         });
 
@@ -8123,6 +8131,27 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// A 10-Q of the second quarter. Its cash flow statement covers six months, and a note gives a part
+    /// of the property and equipment for the quarter.
+    #[test]
+    fn should_give_only_the_year_to_date_capital_expenditures_when_a_part_covers_only_the_quarter()
+    {
+        let part = facts_of(&[("PaymentsForCapitalImprovements", "5")]);
+        let year_to_date = facts_of(&[("PaymentsToAcquirePropertyPlantAndEquipment", "100")]);
+        let mut facts = over(date(2024, 4, 1), date(2024, 6, 30), part);
+        facts.extend(over(date(2024, 1, 1), date(2024, 6, 30), year_to_date));
+
+        let expected_result = vec![(
+            rule("us-gaap/total/capital-expenditures@1"),
+            BigDecimal::from(100),
+            Confidence::Computed,
+        )];
+
+        let result = reported_values(&facts, CashFlowConcept::CapitalExpenditures.element());
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_give_no_capital_expenditures_when_a_line_outside_the_sum_is_next_to_a_part() {
         let lines = [
@@ -8135,9 +8164,20 @@ mod tests {
             "PaymentsToAcquireMiningAssets",
             "PaymentsToAcquireTimberlands",
             "PaymentsToAcquireWaterAndWasteWaterSystems",
+            "PaymentsToAcquireAndDevelopRealEstate",
+            "PaymentsToDevelopRealEstateAssets",
             "PaymentsToAcquireRealEstate",
-            "PaymentsToAcquireLand",
+            "PaymentsForDepositsOnRealEstateAcquisitions",
             "PaymentsToAcquireBuildings",
+            "PaymentsToAcquireCommercialRealEstate",
+            "PaymentsToAcquireHeldForSaleRealEstate",
+            "PaymentsToAcquireLand",
+            "PaymentsToAcquireLandHeldForUse",
+            "PaymentsToAcquireOtherRealEstate",
+            "PaymentsToAcquireResidentialRealEstate",
+            "PaymentsToAcquireRealEstateHeldForInvestment",
+            "PaymentsForProceedsFromRealEstateHeldforinvestment",
+            "PaymentsToAcquireRealEstateAndRealEstateJointVentures",
         ];
 
         let expected_result: Vec<&str> = Vec::new();
@@ -9403,6 +9443,7 @@ mod tests {
                 concept("us-gaap", "CashUninsuredAmount"),
                 concept("us-gaap", "DueFromBanks"),
             ],
+            only_without: vec![],
             order: LineTotalOrder::AfterParts,
         };
 

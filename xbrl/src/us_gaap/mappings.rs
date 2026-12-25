@@ -2369,6 +2369,8 @@ pub struct LineTotalDefinition {
     blocking_lines: &'static [&'static str],
     /// The blocking lines that also count with each concept below them in the 2026 calculation tree.
     blocking_line_trees: &'static [&'static str],
+    /// The concepts that stop the sum if the filing reports one of them in any period.
+    only_without: &'static [&'static str],
     /// The place of the sum in the order of the resolution.
     order: LineTotalOrder,
     /// The ID of the line total rule, for example `us-gaap/total/revenue@1`.
@@ -2391,6 +2393,7 @@ impl LineTotalDefinition {
             replaced_parts: &[],
             blocking_lines: &[],
             blocking_line_trees: &[],
+            only_without: &[],
             order: LineTotalOrder::AfterParts,
             total_rule,
         }
@@ -2449,6 +2452,22 @@ impl LineTotalDefinition {
             blocking_line_trees,
             ..self
         }
+    }
+
+    /// Returns the definition with the concepts that stop the sum if the filing reports one of them in
+    /// any period.
+    #[must_use]
+    pub const fn with_only_without(self, only_without: &'static [&'static str]) -> Self {
+        Self {
+            only_without,
+            ..self
+        }
+    }
+
+    /// Returns the concepts that stop the sum if the filing reports one of them in any period.
+    #[must_use]
+    pub const fn only_without(&self) -> &'static [&'static str] {
+        self.only_without
     }
 
     /// Returns the standard concept the lines add up to.
@@ -2708,9 +2727,12 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
     // tree. The first five lines are these children. The others are the lines next to property and
     // equipment, as in the line total.
     //
-    // The blocking lines are the total, property and equipment, and the children that often stand next
-    // to a line that is not in this sum: oil and gas, mines, aircraft, land, buildings, and real estate.
-    // The net of the payments and the proceeds also blocks, because it holds the same payments.
+    // The total or property and equipment in any period of the filing stops the sum. A part next to it is
+    // then a detail, such as an amount of a note for one quarter.
+    //
+    // The blocking lines often stand next to a line that is not in this sum: oil and gas, mines, aircraft,
+    // land, buildings, and real estate. The net of the payments and the proceeds also blocks, because it
+    // holds the same payments.
     LineTotalDefinition::new(
         CashFlowConcept::CapitalExpenditures.element(),
         &[
@@ -2729,15 +2751,17 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE,
     )
     .with_needed_lines(NeededLines::OneOfTheFirst(5))
+    .with_only_without(&[
+        "PaymentsToAcquireProductiveAssets",
+        "PaymentsToAcquirePropertyPlantAndEquipment",
+    ])
     .with_replaced_parts(&[(
         "PaymentsForSoftware",
         &["PaymentsToDevelopSoftware", "PaymentsToAcquireSoftware"],
     )])
     .with_blocking_lines(
         &[
-            "PaymentsToAcquireProductiveAssets",
             "PaymentsForProceedsFromProductiveAssets",
-            "PaymentsToAcquirePropertyPlantAndEquipment",
             "PaymentsForDelayedTaxExemptExchange",
             "PaymentsForFlightEquipment",
             "PaymentsToExploreAndDevelopOilAndGasProperties",
@@ -2755,6 +2779,8 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
             "PaymentsToAcquireOtherRealEstate",
             "PaymentsToAcquireResidentialRealEstate",
             "PaymentsToAcquireRealEstateHeldForInvestment",
+            "PaymentsForProceedsFromRealEstateHeldforinvestment",
+            "PaymentsToAcquireRealEstateAndRealEstateJointVentures",
         ],
         &[
             "PaymentsToAcquireOilAndGasPropertyAndEquipment",

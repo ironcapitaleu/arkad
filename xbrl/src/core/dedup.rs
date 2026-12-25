@@ -243,7 +243,7 @@ fn is_parts_total(candidate: &Candidate) -> bool {
 }
 
 /// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
-/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`has_weaker_rule`] still
+/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`ValueKind`] still
 /// counts it as another kind.
 fn is_weaker(candidate: &Candidate) -> bool {
     let is_standing_line_total = candidate.rule.kind() == RuleId::LINE_TOTAL_KIND
@@ -254,15 +254,32 @@ fn is_weaker(candidate: &Candidate) -> bool {
 }
 
 /// Returns `true` if `rule` picks a narrow part, or adds the lines of a total or the parts of a line.
+fn has_weaker_rule(rule: &RuleId) -> bool {
+    ValueKind::of(rule) != ValueKind::FiledTotal
+}
+
+/// What a value covers, by its rule. The difference of two values of two kinds is no quarter.
 ///
-/// `gold/sql/statement_lines.sql` compares the same kinds. If you add a kind here, add it there too.
-pub(super) fn has_weaker_rule(rule: &RuleId) -> bool {
-    [
-        RuleId::NARROW_PART_KIND,
-        RuleId::LINE_TOTAL_KIND,
-        RuleId::PARTS_TOTAL_KIND,
-    ]
-    .contains(&rule.kind())
+/// `gold/sql/statement_lines.sql` compares the same kinds. If you change a kind here, change it there too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ValueKind {
+    /// A total that the filing reports, or a part that stands for it.
+    FiledTotal,
+    /// A narrow part or a line total.
+    PartOrLines,
+    /// A sum of the parts of a line that the filing does not report.
+    PartsTotal,
+}
+
+impl ValueKind {
+    /// Returns the kind of a value with `rule`.
+    pub(super) fn of(rule: &RuleId) -> Self {
+        match rule.kind() {
+            RuleId::NARROW_PART_KIND | RuleId::LINE_TOTAL_KIND => Self::PartOrLines,
+            RuleId::PARTS_TOTAL_KIND => Self::PartsTotal,
+            _ => Self::FiledTotal,
+        }
+    }
 }
 
 /// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
@@ -846,9 +863,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the values of a filed total of 90, a line total of `line_total`, and a newer parts total of
+    /// Returns a filed total of 90, a line total of `line_total`, and a newer parts total of
     /// `parts_total`. The filing of the filed total is the oldest.
-    fn values_of_three_kinds(line_total: &str, parts_total: &str) -> Vec<BigDecimal> {
+    fn three_kinds(line_total: &str, parts_total: &str) -> Vec<Candidate> {
         let mut candidates = total_and_newer(
             line_total,
             parts_total,
@@ -860,36 +877,65 @@ mod tests {
         let mut oldest = candidate(&source("0000759944-18-000001", date(2018, 2, 21)), "90");
         oldest.concept = candidates[1].concept;
         candidates.push(oldest);
-        newest_filing(&candidates)
-            .facts
-            .into_iter()
-            .map(|fact| fact.value)
-            .collect()
+        candidates
     }
 
     #[test]
     fn should_keep_the_line_total_when_a_newer_filing_gives_a_lower_parts_total() {
+        let candidates = three_kinds("100", "95");
+
         let expected_result = vec![BigDecimal::from(100)];
 
-        let result = values_of_three_kinds("100", "95");
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_take_the_newer_parts_total_when_it_is_higher_than_the_line_total() {
+        let candidates = three_kinds("100", "105");
+
         let expected_result = vec![BigDecimal::from(105)];
 
-        let result = values_of_three_kinds("100", "105");
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_keep_the_filed_total_when_a_parts_total_gives_way_to_a_line_total_below_it() {
+        let candidates = three_kinds("80", "70");
+
         let expected_result = vec![BigDecimal::from(90)];
 
-        let result = values_of_three_kinds("80", "70");
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_newer_parts_total_lies_between_it_and_the_line_total() {
+        let candidates = three_kinds("80", "85");
+
+        let expected_result = vec![BigDecimal::from(90)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
 
         assert_eq!(result, expected_result);
     }

@@ -2345,8 +2345,11 @@ with an element below it in the calculation tree. For these filings,
   `PaymentsToAcquireFurnitureAndFixtures`, and `PaymentsForConstructionInProcess`. At least one needs a
   value.
 - **The other lines** and the replaced parts are those of the sum above.
-- **Blocking lines.** The sum gives no value next to property and equipment, the total, or the net of the
-  payments and the proceeds. It also gives none next to purchases of aircraft, oil and gas properties,
+- **Only without the line.** If the filing reports property and equipment or the total in any period, the
+  sum gives no value. A 10-Q can report property and equipment only for the year to date, and a part in a
+  note for the quarter.
+- **Blocking lines.** The sum gives no value next to the net of the payments and the proceeds. It also
+  gives none next to purchases of aircraft, oil and gas properties,
   mines, timberlands, water systems, land, buildings, or real estate. Such a line shows that the parts are
   not the whole.
 - **Weakest kind.** The sum knows only some of the parts. So a newer sum also gives way to a higher line total of an
@@ -3619,6 +3622,7 @@ defaults, and some also name blocking lines.
 | `needed_lines` | `Each`: every added and every subtracted line needs a value | `AtLeastOne`: one added line needs a value, and the sum leaves out each line without one. `First`: the first added line needs a value, and the sum leaves out each other line without one. `OneOfTheFirst(n)`: one of the first `n` added lines needs a value |
 | `replaced_parts` | None | An upper line is a line that already holds its parts. If the filing reports it with a value other than zero, the sum leaves out the parts |
 | `blocking_lines` | None | If the filing reports a blocking line, the line total gives no value |
+| `only_without` | None | If the filing reports one of these concepts in any period, the line total gives no value |
 | `order` | `AfterParts`: the line total runs if no alias and no part resolves | `BeforeAliases`: the line total runs first |
 
 - A blocking line stops a line total in every form.
@@ -3653,7 +3657,7 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
-- Second, a filed total and a narrow part or line total are of two kinds. The rule then replaces one of
+- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. The rule then replaces one of
   them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
@@ -3899,7 +3903,8 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values of one kind: both filed totals, or both weaker by their rule. If the kinds differ, it takes
+  values of one kind: both filed totals, both a narrow part or line total, or both a parts total. If the
+  kinds differ, it takes
   the newest nine months of the kind of the year. If there are none, it takes the newest year of the
   kind of the nine months. Without such a year, it derives nothing.
 

@@ -89,6 +89,7 @@ pub struct FilingCandidates {
 /// reports the upper line of an entry of [`LineTotal::replaced_parts`] with a value other than zero or
 /// with a conflict, the sum leaves out the parts of the entry.
 /// A line of [`LineTotal::blocking_lines`] blocks the sum in the way that an other part blocks a part.
+/// A concept of [`LineTotal::only_without`] blocks it in every period of the filing.
 ///
 /// [`ConceptAliases::parts_total`] is a second sum of the same form. It runs last, if no other rule of
 /// the list gives a candidate.
@@ -584,6 +585,10 @@ fn add_lines(
         .blocking_lines
         .iter()
         .any(|line| (blockers.present)(line))
+        || total
+            .only_without
+            .iter()
+            .any(|concept| (blockers.reported_anywhere)(concept))
     {
         return None;
     }
@@ -1111,6 +1116,7 @@ mod tests {
                 needed_lines: NeededLines::Each,
                 replaced_parts: vec![],
                 blocking_lines,
+                only_without: vec![],
                 order: LineTotalOrder::AfterParts,
             }),
             parts_total: None,
@@ -2544,6 +2550,7 @@ mod tests {
             needed_lines: NeededLines::Each,
             replaced_parts: vec![],
             blocking_lines: vec![],
+            only_without: vec![],
             order: LineTotalOrder::AfterParts,
         }
     }
@@ -2940,6 +2947,7 @@ mod tests {
     fn should_give_the_alias_when_a_blocking_line_stops_the_line_total_before_the_aliases() {
         let plugin = line_total_plugin(LineTotal {
             blocking_lines: vec![concept_of("us-gaap", "FeeIncome")],
+            only_without: vec![],
             order: LineTotalOrder::BeforeAliases,
             ..provision_total()
         });

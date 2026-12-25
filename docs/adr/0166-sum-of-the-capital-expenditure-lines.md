@@ -43,8 +43,8 @@ value that is weaker by its rule. A fourth quarter needs a year and nine months 
 ## Amendment 1: Without Property and Equipment, Its Parts Can Give the Value
 
 Date: 2026-12-25. Decided by the agent of
-[STA-1043](https://linear.app/state-machine/issue/STA-1043), accessed 2026-12-25. Reason: 116 active companies
-report their whole property and equipment with elements below it, and got no free cash flow.
+[STA-1043](https://linear.app/state-machine/issue/STA-1043), accessed 2026-12-25. Reason: 101 active companies
+report elements below property and equipment and not the line itself, and got no free cash flow.
 
 1. **Decision 2 holds for this sum only.** If it gives no value, the parts total of
    [ADR 0172](0172-capital-expenditures-from-the-parts-of-property-and-equipment.md) can give one.

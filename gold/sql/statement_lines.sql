@@ -33,8 +33,14 @@ WITH
         facts.inputs,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
-        -- A narrow part, a line total, or a parts total can be lower than the total that a filing reports.
-        IFNULL(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)] IN ('narrow-part', 'total', 'parts-total'), FALSE) AS by_weaker_rule,
+        -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
+        -- that a filing reports. The difference of two values of two kinds is no quarter.
+        CASE SPLIT(facts.rule, '/')[SAFE_OFFSET(1)]
+          WHEN 'narrow-part' THEN 'part_or_lines'
+          WHEN 'total' THEN 'part_or_lines'
+          WHEN 'parts-total' THEN 'parts_total'
+          ELSE 'filed_total'
+        END AS value_kind,
         facts.concept IN ('EarningsPerShareBasic', 'EarningsPerShareDiluted') AS per_share,
         facts.unit,
         IFNULL(currencies.currency, 'USD') AS currency
@@ -86,16 +92,15 @@ WITH
   ),
   cumulative AS (
     SELECT
-      cik, concept, period_start, period_end, quarters, value, by_weaker_rule, filing_id, filed, rule, inputs
+      cik, concept, period_start, period_end, quarters, value, value_kind, filing_id, filed, rule, inputs
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
   year_to_date_lines AS (
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
     -- minus the year-to-date value of the same start that ends at the previous quarter end. The
-    -- shortest year-to-date value wins. Both values are filed totals, or both have a weaker rule: the
-    -- difference of a total and a part is no quarter. The quarter takes the filing of the value that ends at the
-    -- quarter end.
+    -- shortest year-to-date value wins. Both values are of one kind. The quarter takes the filing
+    -- of the value that ends at the quarter end.
     SELECT
       quarter_ends.cik,
       'quarterly' AS block,
@@ -121,7 +126,7 @@ WITH
       AND earlier.period_start = later.period_start
       AND earlier.period_end = quarter_ends.previous_end
       AND earlier.quarters = later.quarters - 1
-      AND earlier.by_weaker_rule = later.by_weaker_rule
+      AND earlier.value_kind = later.value_kind
     LEFT JOIN filed_lines
       ON filed_lines.cik = quarter_ends.cik
       AND filed_lines.block = 'quarterly'
@@ -135,15 +140,15 @@ WITH
   ),
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
   -- identity or from a closed group of such quarters.
-  -- Silver can take the year as originally filed, so the value of the quarter can differ. If only one of
-  -- the newest two values has a weaker rule, they are of two kinds. The trailing value is then NULL.
+  -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
+  -- newest two values are of two kinds, the trailing value is NULL.
   newest_fourth_quarters AS (
     SELECT
       fourth.cik,
       fourth.period_end,
       fourth.concept,
       IF(
-        year.by_weaker_rule = nine_months.by_weaker_rule,
+        year.value_kind = nine_months.value_kind,
         year.value - nine_months.value,
         NULL
       ) AS trailing_value
