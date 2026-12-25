@@ -69,6 +69,13 @@ impl FailedSecRequest {
             .has_status(|status| *status == StatusCode::NotFound)
     }
 
+    /// Returns `true` if the content type of the response did not match, also for the file that an
+    /// [`ErrorReason::FailedFilingDocument`] names.
+    #[must_use]
+    pub fn has_invalid_content_type(&self) -> bool {
+        self.reason.has_invalid_content_type()
+    }
+
     /// Returns `true` if the SEC answered 503, also for the file that an
     /// [`ErrorReason::FailedFilingDocument`] names.
     ///
@@ -140,6 +147,21 @@ impl ErrorReason {
                 ResponseErrorReason::InvalidStatusCode { status_code } if is_match(status_code)
             ),
             Self::FailedFilingDocument { source, .. } => source.has_status(is_match),
+            Self::FailedRequestExecution { .. } | Self::TimedOutRequest { .. } => false,
+        }
+    }
+
+    /// Returns `true` if the content type of the response did not match, also under a
+    /// [`FailedFilingDocument`](Self::FailedFilingDocument).
+    fn has_invalid_content_type(&self) -> bool {
+        match self {
+            Self::InvalidResponse { source } => {
+                matches!(
+                    source.reason,
+                    ResponseErrorReason::InvalidContentType { .. }
+                )
+            }
+            Self::FailedFilingDocument { source, .. } => source.has_invalid_content_type(),
             Self::FailedRequestExecution { .. } | Self::TimedOutRequest { .. } => false,
         }
     }
@@ -543,6 +565,33 @@ mod tests {
         let expected_result = (false, true);
 
         let result = (forbidden.is_not_found(), not_found.is_not_found());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_an_invalid_content_type_when_a_filing_document_is_not_xml() {
+        let error = FailedSecRequest::from(InvalidSecResponse::new(
+            SecResponseErrorReason::InvalidContentType {
+                content_type: ContentType::Html,
+            },
+        ))
+        .for_file("alco-20260908_cal.xml");
+
+        let expected_result = true;
+
+        let result = error.has_invalid_content_type();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_invalid_content_type_when_the_sec_answers_404() {
+        let error = invalid_status_code(StatusCode::NotFound).for_file("alco-20260908_cal.xml");
+
+        let expected_result = false;
+
+        let result = error.has_invalid_content_type();
 
         assert_eq!(result, expected_result);
     }

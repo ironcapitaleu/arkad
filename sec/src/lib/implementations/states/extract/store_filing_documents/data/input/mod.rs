@@ -22,7 +22,8 @@ use crate::traits::state_machine::state::StateData;
 ///
 /// The responses sit behind an [`Arc`], because a `Clone` of a body would copy the whole file.
 /// The state takes the responses out of the input, so the field is `None` after a store.
-/// `labels_url` is `Some` exactly when the responses hold a label file.
+/// `labels_url` is `Some` exactly when the responses hold a label file, and `calculations_url`
+/// exactly when they hold a calculation file.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StoreFilingDocumentsInput {
     /// The downloaded files of the filing, or `None` after the state took them.
@@ -33,13 +34,15 @@ pub struct StoreFilingDocumentsInput {
     pub instance_url: Url,
     /// The URL the label file download sent, before any redirects.
     pub labels_url: Option<Url>,
+    /// The URL the calculation file download sent, before any redirects.
+    pub calculations_url: Option<Url>,
     /// The `User-Agent` the downloads sent.
     pub user_agent: UserAgent,
 }
 
 impl StoreFilingDocumentsInput {
     /// Creates a new [`StoreFilingDocumentsInput`] from the downloaded files, their filing, and
-    /// the URLs and the `User-Agent` the downloads sent.
+    /// the URLs and the `User-Agent` the downloads sent, with no calculation file.
     #[must_use]
     pub const fn new(
         responses: Arc<FilingDocumentResponses>,
@@ -53,7 +56,17 @@ impl StoreFilingDocumentsInput {
             filing,
             instance_url,
             labels_url,
+            calculations_url: None,
             user_agent,
+        }
+    }
+
+    /// Returns this input with the URL the calculation file download sent.
+    #[must_use]
+    pub fn with_calculations_url(self, calculations_url: Option<Url>) -> Self {
+        Self {
+            calculations_url,
+            ..self
         }
     }
 }
@@ -72,6 +85,9 @@ impl StateData for StoreFilingDocumentsInput {
         }
         if let Some(labels_url) = updates.labels_url {
             self.labels_url = labels_url;
+        }
+        if let Some(calculations_url) = updates.calculations_url {
+            self.calculations_url = calculations_url;
         }
         if let Some(user_agent) = updates.user_agent {
             self.user_agent = user_agent;
@@ -102,11 +118,12 @@ impl SMStateData for StoreFilingDocumentsInput {
 /// Serializes the responses without their body bytes, or `null` after the state took them.
 impl Serialize for StoreFilingDocumentsInput {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("StoreFilingDocumentsInput", 5)?;
+        let mut state = serializer.serialize_struct("StoreFilingDocumentsInput", 6)?;
         state.serialize_field("responses", &self.responses.as_deref())?;
         state.serialize_field("filing", &self.filing)?;
         state.serialize_field("instance_url", &self.instance_url)?;
         state.serialize_field("labels_url", &self.labels_url)?;
+        state.serialize_field("calculations_url", &self.calculations_url)?;
         state.serialize_field("user_agent", &self.user_agent)?;
         state.end()
     }
@@ -121,6 +138,11 @@ impl fmt::Display for StoreFilingDocumentsInput {
         )?;
         match &self.labels_url {
             Some(labels_url) => write!(f, "{labels_url}")?,
+            None => write!(f, "None")?,
+        }
+        write!(f, "\n\tCalculations URL: ")?;
+        match &self.calculations_url {
+            Some(calculations_url) => write!(f, "{calculations_url}")?,
             None => write!(f, "None")?,
         }
         write!(f, "\n\tResponses: ")?;
@@ -144,6 +166,8 @@ pub struct StoreFilingDocumentsInputUpdater {
     pub instance_url: Option<Url>,
     /// The new label file URL. `Some(None)` marks a filing without a label file.
     pub labels_url: Option<Option<Url>>,
+    /// The new calculation file URL. `Some(None)` marks a filing without a calculation file.
+    pub calculations_url: Option<Option<Url>>,
     /// The new `User-Agent`.
     pub user_agent: Option<UserAgent>,
 }
@@ -172,6 +196,7 @@ impl StoreFilingDocumentsInputUpdaterBuilder {
                 filing: None,
                 instance_url: None,
                 labels_url: None,
+                calculations_url: None,
                 user_agent: None,
             },
         }
@@ -206,6 +231,14 @@ impl StoreFilingDocumentsInputUpdaterBuilder {
     #[allow(clippy::missing_const_for_fn)]
     pub fn labels_url(mut self, labels_url: Option<Url>) -> Self {
         self.updater.labels_url = Some(labels_url);
+        self
+    }
+
+    /// Sets the calculation file URL. `None` marks a filing without a calculation file.
+    #[must_use]
+    #[allow(clippy::missing_const_for_fn)]
+    pub fn calculations_url(mut self, calculations_url: Option<Url>) -> Self {
+        self.updater.calculations_url = Some(calculations_url);
         self
     }
 
@@ -415,6 +448,22 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_calculations_url_when_the_input_has_one() {
+        let calculations_url: Url = INSTANCE_URL
+            .parse()
+            .expect("Given a hardcoded valid URL, parsing should always succeed");
+        let input = sample_input(b"<xbrl/>").with_calculations_url(Some(calculations_url));
+
+        let expected_result = true;
+
+        let result = input
+            .to_string()
+            .contains(&format!("\n\tCalculations URL: {INSTANCE_URL}\n"));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_update_user_agent_when_update_contains_user_agent() {
         let mut input = sample_input(b"<xbrl/>");
         let new_user_agent = UserAgent::new("other contact@example.com")
@@ -449,7 +498,7 @@ mod tests {
         let input = sample_input(b"<xbrl/>");
 
         let expected_result = format!(
-            "\tFiling: 0000003545-26-000047\n\tInstance URL: {INSTANCE_URL}\n\tLabels URL: {LABELS_URL}\n\tResponses: Instance: 200 {INSTANCE_URL}, Label File: 200 {LABELS_URL}"
+            "\tFiling: 0000003545-26-000047\n\tInstance URL: {INSTANCE_URL}\n\tLabels URL: {LABELS_URL}\n\tCalculations URL: None\n\tResponses: Instance: 200 {INSTANCE_URL}, Label File: 200 {LABELS_URL}, Calculation File: None"
         );
 
         let result = input.to_string();
@@ -464,7 +513,7 @@ mod tests {
         input.labels_url = None;
 
         let expected_result = format!(
-            "\tFiling: 0000003545-26-000047\n\tInstance URL: {INSTANCE_URL}\n\tLabels URL: None\n\tResponses: None"
+            "\tFiling: 0000003545-26-000047\n\tInstance URL: {INSTANCE_URL}\n\tLabels URL: None\n\tCalculations URL: None\n\tResponses: None"
         );
 
         let result = input.to_string();

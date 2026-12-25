@@ -21,7 +21,9 @@ use crate::implementations::states::extract::prepare_sec_request::{
 use crate::shared::filing_ref::FilingRef;
 use crate::shared::http_client::{Executes, SecClient as SecClientTrait};
 use crate::shared::raw_repository::RawRepository;
-use crate::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+use crate::shared::raw_source::{
+    RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+};
 use crate::shared::request::implementations::sec_request::{FilingDocumentSet, FilingIndex};
 
 /// Marks a builder that holds no [`FilingRef`] yet.
@@ -109,6 +111,29 @@ impl<L> Default for NoLabelsRepository<L> {
     }
 }
 
+/// Marks a builder that holds no repository of type `K` for the calculation file yet.
+///
+/// The marker carries `K`. The compiler infers `K` from the value passed to
+/// [`calculations_repository`](ExtractFilingSuperStateBuilder::calculations_repository).
+// Deviation: the derives bound `K` on each trait, although the marker holds no `K`. Every
+// `RawRepository<RawXbrlCalculations>` implements these traits, so the bounds cost nothing here.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NoCalculationsRepository<K>(PhantomData<fn() -> K>);
+
+impl<K> NoCalculationsRepository<K> {
+    /// Creates a new [`NoCalculationsRepository`] marker.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<K> Default for NoCalculationsRepository<K> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Builds an [`ExtractFilingSuperState`] at its entry state, the [`PrepareSecRequest`] of the
 /// [`FilingIndex`] kind.
 ///
@@ -116,10 +141,11 @@ impl<L> Default for NoLabelsRepository<L> {
 /// [`sec_client`](Self::sec_client), the run identifier with [`execution_id`](Self::execution_id),
 /// the mode of the run with [`ingestion_mode`](Self::ingestion_mode), and the stores with
 /// [`filing_index_repository`](Self::filing_index_repository),
-/// [`instance_repository`](Self::instance_repository), and
-/// [`labels_repository`](Self::labels_repository), in any order. Then call [`build`](Self::build).
+/// [`instance_repository`](Self::instance_repository),
+/// [`labels_repository`](Self::labels_repository), and
+/// [`calculations_repository`](Self::calculations_repository), in any order. Then call [`build`](Self::build).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
+pub struct ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
     filing_ref: F,
     sec_client: C,
     execution_id: E,
@@ -127,10 +153,25 @@ pub struct ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
     filing_index_repository: X,
     instance_repository: I,
     labels_repository: L,
+    calculations_repository: K,
     inputs: Vec<InputDocument>,
 }
 
-impl<X, I, L>
+/// A builder that holds no filing, no SEC client, and no repository yet.
+///
+/// `E` is the type of the `execution_id` and `M` the type of the ingestion mode, or their markers.
+pub type UnfilledFilingBuilder<E, M, X, I, L, K> = ExtractFilingSuperStateBuilder<
+    NoFilingRef,
+    NoSecClient,
+    E,
+    M,
+    NoFilingIndexRepository<X>,
+    NoInstanceRepository<I>,
+    NoLabelsRepository<L>,
+    NoCalculationsRepository<K>,
+>;
+
+impl<X, I, L, K>
     ExtractFilingSuperStateBuilder<
         NoFilingRef,
         NoSecClient,
@@ -139,6 +180,7 @@ impl<X, I, L>
         NoFilingIndexRepository<X>,
         NoInstanceRepository<I>,
         NoLabelsRepository<L>,
+        NoCalculationsRepository<K>,
     >
 {
     /// Creates a new [`ExtractFilingSuperStateBuilder`] that holds no field.
@@ -151,18 +193,19 @@ impl<X, I, L>
             filing_index_repository: NoFilingIndexRepository::new(),
             instance_repository: NoInstanceRepository::new(),
             labels_repository: NoLabelsRepository::new(),
+            calculations_repository: NoCalculationsRepository::new(),
             inputs: Vec::new(),
         }
     }
 }
 
-impl<C, E, M, X, I, L> ExtractFilingSuperStateBuilder<NoFilingRef, C, E, M, X, I, L> {
+impl<C, E, M, X, I, L, K> ExtractFilingSuperStateBuilder<NoFilingRef, C, E, M, X, I, L, K> {
     /// Sets the filing whose documents the super-state downloads.
     #[must_use]
     pub fn filing_ref(
         self,
         filing_ref: FilingRef,
-    ) -> ExtractFilingSuperStateBuilder<FilingRef, C, E, M, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<FilingRef, C, E, M, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref,
             sec_client: self.sec_client,
@@ -171,15 +214,19 @@ impl<C, E, M, X, I, L> ExtractFilingSuperStateBuilder<NoFilingRef, C, E, M, X, I
             filing_index_repository: self.filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, NoSecClient, E, M, X, I, L> {
+impl<F, E, M, X, I, L, K> ExtractFilingSuperStateBuilder<F, NoSecClient, E, M, X, I, L, K> {
     /// Sets the SEC client that downloads the folder index and the filing documents.
     #[must_use]
-    pub fn sec_client<C>(self, sec_client: C) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L>
+    pub fn sec_client<C>(
+        self,
+        sec_client: C,
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K>
     where
         C: SecClientTrait + Executes<FilingIndex> + Executes<FilingDocumentSet>,
     {
@@ -191,18 +238,19 @@ impl<F, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, NoSecClient, E, M, X, I
             filing_index_repository: self.filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, NoExecutionId, M, X, I, L> {
+impl<F, C, M, X, I, L, K> ExtractFilingSuperStateBuilder<F, C, NoExecutionId, M, X, I, L, K> {
     /// Sets the `execution_id` that tags the stream and the stored documents of the run.
     #[must_use]
     pub fn execution_id(
         self,
         execution_id: Uuid,
-    ) -> ExtractFilingSuperStateBuilder<F, C, Uuid, M, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<F, C, Uuid, M, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref: self.filing_ref,
             sec_client: self.sec_client,
@@ -211,12 +259,13 @@ impl<F, C, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, NoExecutionId, M, X,
             filing_index_repository: self.filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, E, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, NoIngestionMode, X, I, L> {
+impl<F, C, E, X, I, L, K> ExtractFilingSuperStateBuilder<F, C, E, NoIngestionMode, X, I, L, K> {
     /// Sets the ingestion mode of the run. The metadata of the stored documents records it.
     ///
     /// The new-filing path passes [`IngestionMode::Incremental`].
@@ -224,7 +273,7 @@ impl<F, C, E, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, NoIngestionMode, 
     pub fn ingestion_mode(
         self,
         ingestion_mode: IngestionMode,
-    ) -> ExtractFilingSuperStateBuilder<F, C, E, IngestionMode, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, IngestionMode, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref: self.filing_ref,
             sec_client: self.sec_client,
@@ -233,20 +282,21 @@ impl<F, C, E, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, NoIngestionMode, 
             filing_index_repository: self.filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, E, M, X, I, L>
-    ExtractFilingSuperStateBuilder<F, C, E, M, NoFilingIndexRepository<X>, I, L>
+impl<F, C, E, M, X, I, L, K>
+    ExtractFilingSuperStateBuilder<F, C, E, M, NoFilingIndexRepository<X>, I, L, K>
 {
     /// Sets the repository that stores the folder index.
     #[must_use]
     pub fn filing_index_repository(
         self,
         filing_index_repository: X,
-    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref: self.filing_ref,
             sec_client: self.sec_client,
@@ -255,20 +305,21 @@ impl<F, C, E, M, X, I, L>
             filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, E, M, X, I, L>
-    ExtractFilingSuperStateBuilder<F, C, E, M, X, NoInstanceRepository<I>, L>
+impl<F, C, E, M, X, I, L, K>
+    ExtractFilingSuperStateBuilder<F, C, E, M, X, NoInstanceRepository<I>, L, K>
 {
     /// Sets the repository that stores the XBRL instance.
     #[must_use]
     pub fn instance_repository(
         self,
         instance_repository: I,
-    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref: self.filing_ref,
             sec_client: self.sec_client,
@@ -277,18 +328,21 @@ impl<F, C, E, M, X, I, L>
             filing_index_repository: self.filing_index_repository,
             instance_repository,
             labels_repository: self.labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, NoLabelsRepository<L>> {
+impl<F, C, E, M, X, I, L, K>
+    ExtractFilingSuperStateBuilder<F, C, E, M, X, I, NoLabelsRepository<L>, K>
+{
     /// Sets the repository that stores the label file.
     #[must_use]
     pub fn labels_repository(
         self,
         labels_repository: L,
-    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
         ExtractFilingSuperStateBuilder {
             filing_ref: self.filing_ref,
             sec_client: self.sec_client,
@@ -297,12 +351,36 @@ impl<F, C, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, NoLab
             filing_index_repository: self.filing_index_repository,
             instance_repository: self.instance_repository,
             labels_repository,
+            calculations_repository: self.calculations_repository,
             inputs: self.inputs,
         }
     }
 }
 
-impl<F, C, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
+impl<F, C, E, M, X, I, L, K>
+    ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, NoCalculationsRepository<K>>
+{
+    /// Sets the repository that stores the calculation file.
+    #[must_use]
+    pub fn calculations_repository(
+        self,
+        calculations_repository: K,
+    ) -> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
+        ExtractFilingSuperStateBuilder {
+            filing_ref: self.filing_ref,
+            sec_client: self.sec_client,
+            execution_id: self.execution_id,
+            ingestion_mode: self.ingestion_mode,
+            filing_index_repository: self.filing_index_repository,
+            instance_repository: self.instance_repository,
+            labels_repository: self.labels_repository,
+            calculations_repository,
+            inputs: self.inputs,
+        }
+    }
+}
+
+impl<F, C, E, M, X, I, L, K> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L, K> {
     /// Sets the documents that the filing came from, for example the daily index that listed it.
     /// The metadata of each stored file records them as inputs. Without this call, it records
     /// none.
@@ -312,12 +390,13 @@ impl<F, C, E, M, X, I, L> ExtractFilingSuperStateBuilder<F, C, E, M, X, I, L> {
     }
 }
 
-impl<C, X, I, L> ExtractFilingSuperStateBuilder<FilingRef, C, Uuid, IngestionMode, X, I, L>
+impl<C, X, I, L, K> ExtractFilingSuperStateBuilder<FilingRef, C, Uuid, IngestionMode, X, I, L, K>
 where
     C: SecClientTrait,
     X: RawRepository<RawFilingIndex>,
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
     /// Builds an [`ExtractFilingSuperState`] at the [`PrepareSecRequest`] of the [`FilingIndex`]
     /// kind, with the fields this builder holds.
@@ -335,7 +414,9 @@ where
     /// use sec::shared::form::{Form, ParsedForm};
     /// use sec::shared::http_client::implementations::sec_client::SecClient;
     /// use sec::shared::raw_document::RawDocument;
-    /// use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+    /// use sec::shared::raw_source::{
+    ///     RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+    /// };
     /// use storage::implementations::repository::filesystem::FilesystemRepository;
     /// use uuid::Uuid;
     ///
@@ -360,6 +441,11 @@ where
     ///     .document_type::<RawDocument<RawXbrlLabels>>()
     ///     .root("data")
     ///     .build();
+    /// let calculations_repository = FilesystemRepository::builder()
+    ///     .writer()
+    ///     .document_type::<RawDocument<RawXbrlCalculations>>()
+    ///     .root("data")
+    ///     .build();
     ///
     /// let extract_state = ExtractFilingSuperState::builder()
     ///     .filing_ref(filing_ref)
@@ -368,6 +454,7 @@ where
     ///     .filing_index_repository(filing_index_repository)
     ///     .instance_repository(instance_repository)
     ///     .labels_repository(labels_repository)
+    ///     .calculations_repository(calculations_repository)
     ///     .build();
     /// ```
     ///
@@ -383,7 +470,9 @@ where
     /// use sec::shared::form::{Form, ParsedForm};
     /// use sec::shared::http_client::implementations::sec_client::SecClient;
     /// use sec::shared::raw_document::RawDocument;
-    /// use sec::shared::raw_source::{RawFilingIndex, RawXbrlInstance, RawXbrlLabels};
+    /// use sec::shared::raw_source::{
+    ///     RawFilingIndex, RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels,
+    /// };
     /// use storage::implementations::repository::filesystem::{FilesystemRepository, IngestionMode};
     /// use uuid::Uuid;
     ///
@@ -408,6 +497,11 @@ where
     ///     .document_type::<RawDocument<RawXbrlLabels>>()
     ///     .root("data")
     ///     .build();
+    /// let calculations_repository = FilesystemRepository::builder()
+    ///     .writer()
+    ///     .document_type::<RawDocument<RawXbrlCalculations>>()
+    ///     .root("data")
+    ///     .build();
     ///
     /// let extract_state = ExtractFilingSuperState::builder()
     ///     .filing_ref(filing_ref)
@@ -417,10 +511,11 @@ where
     ///     .filing_index_repository(filing_index_repository)
     ///     .instance_repository(labels_repository)
     ///     .labels_repository(instance_repository)
+    ///     .calculations_repository(calculations_repository)
     ///     .build();
     /// ```
     #[must_use]
-    pub fn build(self) -> ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, C> {
+    pub fn build(self) -> ExtractFilingSuperState<PrepareSecRequest<FilingIndex>, X, I, L, K, C> {
         let entry_state = PrepareSecRequest::new(
             PrepareSecRequestInput::new(self.filing_ref.clone()),
             PrepareSecRequestContext::new(self.filing_ref.clone()),
@@ -438,6 +533,7 @@ where
                 self.filing_index_repository,
                 self.instance_repository,
                 self.labels_repository,
+                self.calculations_repository,
             )
             .with_inputs(self.inputs),
         }
@@ -460,7 +556,8 @@ mod tests {
     use crate::tests::fixtures::sample_http_client::sample_sec_client::routing::RoutingSecClient;
     use crate::tests::fixtures::sample_input_document::daily_index_inputs;
     use crate::tests::fixtures::sample_write_repository::{
-        FakeFilingIndexRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeFilingIndexRepository, FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
     };
 
     type EmptyBuilder = ExtractFilingSuperStateBuilder<
@@ -471,6 +568,7 @@ mod tests {
         NoFilingIndexRepository<FakeFilingIndexRepository>,
         NoInstanceRepository<FakeXbrlInstanceRepository>,
         NoLabelsRepository<FakeXbrlLabelsRepository>,
+        NoCalculationsRepository<FakeXbrlCalculationsRepository>,
     >;
 
     type TestSuperState = ExtractFilingSuperState<
@@ -478,6 +576,7 @@ mod tests {
         FakeFilingIndexRepository,
         FakeXbrlInstanceRepository,
         FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository,
         RoutingSecClient,
     >;
 
@@ -522,6 +621,7 @@ mod tests {
                 filing_index_repository(),
                 instance_repository(),
                 FakeXbrlLabelsRepository::new(),
+                FakeXbrlCalculationsRepository::new(),
             ),
         }
     }
@@ -561,6 +661,7 @@ mod tests {
 
         let result = builder
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .build();
 
         assert_eq!(result, expected_result);
@@ -576,7 +677,8 @@ mod tests {
             .ingestion_mode(IngestionMode::Incremental)
             .filing_index_repository(filing_index_repository())
             .instance_repository(instance_repository())
-            .labels_repository(FakeXbrlLabelsRepository::new());
+            .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new());
 
         let expected_result = daily_index_inputs();
 
@@ -589,6 +691,7 @@ mod tests {
     fn should_build_the_same_super_state_when_setting_the_fields_in_reverse_order() {
         let builder = ExtractFilingSuperState::builder()
             .labels_repository(FakeXbrlLabelsRepository::new())
+            .calculations_repository(FakeXbrlCalculationsRepository::new())
             .instance_repository(instance_repository())
             .filing_index_repository(filing_index_repository())
             .ingestion_mode(IngestionMode::Incremental)

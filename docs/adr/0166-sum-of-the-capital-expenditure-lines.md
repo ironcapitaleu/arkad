@@ -52,6 +52,15 @@ report elements below property and equipment and not the line itself, and got no
 
 Consequence: ADR 0173 holds the measurement and the limits.
 
+## Amendment 2: Without a Value, the Filed Sums of the Filer Can Give It
+
+Date: 2026-12-25. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-25. Decision 2 leaves a filing without property and equipment empty. This now holds for the
+rules of this ADR and of ADR 0173 only. If none of them gives a value, the filed sums of the filer can give one, or
+the value 0 ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)).
+Decision 6 still blocks the sum of this ADR, but not the filed sum: `PaymentsForDelayedTaxExemptExchange` is there a
+line with an unclear name, so it stops the zero only.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the SEC frames for the calendar year 2025.

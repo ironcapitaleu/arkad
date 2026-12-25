@@ -9,6 +9,7 @@ use thiserror::Error;
 
 use super::Taxonomy;
 use super::family::FamilyDeclaration;
+use super::filed_sum::FiledSumRules;
 use super::segment::SegmentAxes;
 use super::share_class::ShareClassAxes;
 use super::template::TemplateRules;
@@ -36,6 +37,7 @@ pub struct Registry<'a> {
     families: BTreeMap<NamespaceFamily, Entry>,
     share_class_axes: BTreeMap<usize, &'a dyn ShareClassAxes>,
     template_rules: BTreeMap<usize, &'a dyn TemplateRules>,
+    filed_sum_rules: BTreeMap<usize, &'a dyn FiledSumRules>,
 }
 
 /// One plug-in of a [`Registry`], with or without segment axes.
@@ -96,6 +98,7 @@ impl<'a> Registry<'a> {
             families,
             share_class_axes: BTreeMap::new(),
             template_rules: BTreeMap::new(),
+            filed_sum_rules: BTreeMap::new(),
         })
     }
 
@@ -151,6 +154,32 @@ impl<'a> Registry<'a> {
         Ok(self)
     }
 
+    /// Returns the registry with the filed sum rules of one of its plug-ins.
+    ///
+    /// `rules` must be the same object as a plug-in of the registry, so the rules and the release of
+    /// a candidate always come from one taxonomy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RegistryError::MissingFiledSumPlugin`] if no plug-in of the registry is `rules`,
+    /// and [`RegistryError::DuplicateFiledSumRules`] if the plug-in has filed sum rules already.
+    pub fn with_filed_sum_rules(
+        mut self,
+        rules: &'a dyn FiledSumRules,
+    ) -> Result<Self, RegistryError> {
+        let index = self
+            .index_of(rules)
+            .ok_or_else(|| RegistryError::MissingFiledSumPlugin {
+                release: rules.release().id.clone(),
+            })?;
+        if self.filed_sum_rules.insert(index, rules).is_some() {
+            return Err(RegistryError::DuplicateFiledSumRules {
+                release: rules.release().id.clone(),
+            });
+        }
+        Ok(self)
+    }
+
     /// Returns the index of the plug-in that is the same object as `taxonomy`.
     fn index_of(&self, taxonomy: &dyn Taxonomy) -> Option<usize> {
         self.plugins
@@ -190,6 +219,14 @@ impl<'a> Registry<'a> {
     pub fn template_rules(&self, family: &NamespaceFamily) -> Option<&'a dyn TemplateRules> {
         let index = self.families.get(family)?.resolver?;
         self.template_rules.get(&index).copied()
+    }
+
+    /// Returns the filed sum rules of the plug-in that resolves the family, or `None` if no plug-in
+    /// resolves it or the resolver has no filed sum rules.
+    #[must_use]
+    pub fn filed_sum_rules(&self, family: &NamespaceFamily) -> Option<&'a dyn FiledSumRules> {
+        let index = self.families.get(family)?.resolver?;
+        self.filed_sum_rules.get(&index).copied()
     }
 
     /// Returns the template rules of each plug-in that resolves its own concept of total assets, in
@@ -330,7 +367,8 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
 }
 
 /// The error of [`Registry::new`], [`Registry::with_plugins`],
-/// [`Registry::with_share_class_axes`], and [`Registry::with_template_rules`].
+/// [`Registry::with_share_class_axes`], [`Registry::with_template_rules`], and
+/// [`Registry::with_filed_sum_rules`].
 ///
 /// The declarations of the plug-ins conflict, or an attach fails. An attach fails if the axes or
 /// rules are not a plug-in of the registry, or if the plug-in has them already.
@@ -412,6 +450,24 @@ pub enum RegistryError {
         release: TaxonomyReleaseId,
     },
 
+    /// The filed sum rules are not a plug-in of the registry, so no family routes to them.
+    #[error(
+        "[MissingFiledSumPlugin] The filed sum rules of release '{release}' are not a plug-in of the registry"
+    )]
+    MissingFiledSumPlugin {
+        /// The release of the filed sum rules.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The filed sum rules of one plug-in were attached twice.
+    #[error(
+        "[DuplicateFiledSumRules] The filed sum rules of release '{release}' were attached twice"
+    )]
+    DuplicateFiledSumRules {
+        /// The release of the plug-in.
+        release: TaxonomyReleaseId,
+    },
+
     /// One plug-in declares one family twice.
     #[error("[RepeatedFamilyDeclaration] Plug-in '{release}' declares the family '{family}' twice")]
     RepeatedFamilyDeclaration {
@@ -429,6 +485,7 @@ mod tests {
     use super::*;
     use crate::core::taxonomy::family::UriPattern;
     use crate::tests::fixtures::sample_taxonomy::{FakeTaxonomy, declaration, plugin};
+    use crate::us_gaap::UsGaap;
 
     fn family(text: &str) -> NamespaceFamily {
         NamespaceFamily::new(text).expect(
@@ -1058,6 +1115,71 @@ mod tests {
         let registry =
             Registry::new(plugins).expect("Given one plug-in, the creation should always succeed");
         let result = registry.declaration(&dei);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_filed_sum_rules_when_none_are_attached() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = None;
+
+        let result = registry
+            .filed_sum_rules(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_filed_sum_rules_of_the_resolver_when_attached() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_filed_sum_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+
+        let expected_result = Some(us_gaap.release().id.clone());
+
+        let result = registry
+            .filed_sum_rules(&family("us-gaap"))
+            .map(|plugin| plugin.release().id.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_filed_sum_plugin_when_another_object_has_the_release() {
+        let other_build = UsGaap::new();
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = Err(RegistryError::MissingFiledSumPlugin {
+            release: us_gaap.release().id.clone(),
+        });
+
+        let result = registry.with_filed_sum_rules(&other_build).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_duplicate_filed_sum_rules_when_attached_twice() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_filed_sum_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+
+        let expected_result = Err(RegistryError::DuplicateFiledSumRules {
+            release: us_gaap.release().id.clone(),
+        });
+
+        let result = registry.with_filed_sum_rules(&us_gaap).map(|_| ());
 
         assert_eq!(result, expected_result);
     }

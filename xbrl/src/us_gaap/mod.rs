@@ -24,12 +24,13 @@ use std::str::FromStr;
 use bigdecimal::BigDecimal;
 
 use crate::core::concept::{ConceptName, NamespaceFamily};
-use crate::core::elements::CanonicalElementKind;
+use crate::core::elements::{CanonicalElementKind, CashFlowConcept};
 use crate::core::filing::EntityId;
 use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
+use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
     LineTotal, PartAliases,
@@ -272,6 +273,7 @@ pub struct UsGaap {
     release: TaxonomyRelease,
     families: Vec<FamilyDeclaration>,
     aliases: Vec<ConceptAliases>,
+    filed_sum_rules: Vec<FiledSumRule>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
@@ -312,6 +314,7 @@ impl UsGaap {
                 mappings::PARTS_TOTAL_CONCEPTS,
                 &calculation_tree,
             ),
+            filed_sum_rules: vec![capital_expenditures_filed_sum()],
             calculation_tree,
             elements: taxonomy::ELEMENTS
                 .iter()
@@ -429,6 +432,12 @@ impl ShareClassAxes for UsGaap {
 
     fn component_members(&self) -> &[ComponentMember] {
         COMPONENT_MEMBERS
+    }
+}
+
+impl FiledSumRules for UsGaap {
+    fn filed_sum_rules(&self) -> &[FiledSumRule] {
+        &self.filed_sum_rules
     }
 }
 
@@ -627,6 +636,22 @@ fn line_total(definition: &mappings::LineTotalDefinition, tree: &CalculationTree
     }
 }
 
+/// Returns the rule that finds the capital expenditures in the investing sums of the filer.
+fn capital_expenditures_filed_sum() -> FiledSumRule {
+    let rule = |id: &str| {
+        RuleId::from_str(id)
+            .expect("Given a rule ID of the definitions, the parse should always succeed")
+    };
+    FiledSumRule {
+        element: CashFlowConcept::CapitalExpenditures.element(),
+        sum_rule: rule(mappings::CAPITAL_EXPENDITURES_FILED_SUM_RULE),
+        none_rule: rule(mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE),
+        section_totals: concepts(mappings::INVESTING_CASH_FLOW_TOTALS),
+        statement_marks: concepts(mappings::OPERATING_CASH_FLOW_TOTALS),
+        words: mappings::CAPITAL_EXPENDITURES_WORDS,
+    }
+}
+
 /// Returns the US GAAP concept of each of `names`.
 fn concepts(names: &[&str]) -> Vec<ConceptName> {
     names
@@ -710,6 +735,7 @@ mod tests {
     use crate::core::period::{Duration, Period};
     use crate::core::period_identity::derive_q4;
     use crate::core::scope::Scope;
+    use crate::core::taxonomy::filed_sum::LineSort;
     use crate::core::taxonomy::reference::{Balance, LineTotalOrder, NeededLines, PeriodType};
     use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::unit::Unit;
@@ -10153,6 +10179,110 @@ mod tests {
         };
 
         let result = line_total(&definition, &tree);
+
+        assert_eq!(result, expected_result);
+    }
+
+    fn sorts(names: &[&str]) -> Vec<LineSort> {
+        names
+            .iter()
+            .map(|name| mappings::CAPITAL_EXPENDITURES_WORDS.sort(name, true))
+            .collect()
+    }
+
+    #[test]
+    fn should_count_the_line_when_its_name_is_a_purchase_of_property_or_software() {
+        let names = [
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToExploreAndDevelopOilAndGasProperties",
+            "PaymentsToAcquireRealEstateHeldForInvestment",
+            "PaymentsForNuclearFuel",
+            "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
+            "ProceedsFromPaymentsForRealEstateAcquisitions",
+            "ProceedsPaymentsFromCapitalExpenditures",
+            "ProceedsUsedInPurchaseOfVendingMachines",
+            "InvestmentsInHotels",
+            "PurchaseOfRailcars",
+            "PurchaseOfRollingStock",
+            "PrepaymentsMadeOnFlightEquipment",
+            "ConstructionExpendituresExcludingEquityAllowanceForFundsUsedDuringConstruction",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 13];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_its_name_is_certainly_something_else() {
+        let names = [
+            "PaymentsToAcquireBusinessesNetOfCashAcquired",
+            "PaymentsToAcquireIntangibleAssets",
+            "PaymentsForProceedsFromOtherInvestments",
+            "PaymentsToAcquireRestrictedInvestments",
+        ];
+
+        let expected_result = vec![LineSort::NotCounted; 4];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_its_name_can_hide_a_purchase() {
+        let names = [
+            "PaymentsForProceedsFromOtherInvestingActivities",
+            "PaymentsToAcquireAssetsInvestingActivities",
+            "ExpendituresForLongLivedAssets",
+            "DisposalAcquisitionOfFixedAssets",
+            "AcquisitionOfShips",
+            "InvestmentInShips",
+            "CostsOfSolarEnergySystemsLeased",
+            "RepaymentsOfAdvancesForConstruction",
+            "RepaymentsOfCustomerAdvancesForConstruction",
+            "InvestmentsInUnconsolidatedRealEstateEntities",
+            "InvestmentsInHotelsEquityMethod",
+            "PurchaseOfBreedingStock",
+            "PurchaseOfLivestock",
+            "InvestmentsInRealEstateFunds",
+            "PreferredEquityInvestmentsInRealEstate",
+            "InvestmentInRealEstateInvestmentTrust",
+            "PaymentsForOtherDeposits",
+            "DepositsForLongTermAssets",
+            "PurchaseOfAssetsFromRelatedParty",
+            "PurchasesOfAssetsFromRelatedParty",
+        ];
+
+        let expected_result = vec![LineSort::Unclear; 20];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_every_word_of_the_line_sort_in_lowercase() {
+        let words = &mappings::CAPITAL_EXPENDITURES_WORDS;
+
+        let expected_result: Vec<&str> = Vec::new();
+
+        let result: Vec<&str> = [
+            words.ignored,
+            words.other_sections,
+            words.cash_in_starts,
+            words.net_starts,
+            words.counted,
+            words.not_counted,
+            words.unclear,
+            words.known,
+        ]
+        .concat()
+        .into_iter()
+        .filter(|word| word.to_lowercase() != **word)
+        .collect();
 
         assert_eq!(result, expected_result);
     }

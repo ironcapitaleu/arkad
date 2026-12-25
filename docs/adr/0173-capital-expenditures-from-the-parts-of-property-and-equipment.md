@@ -44,6 +44,16 @@ in [ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md).
 4. **A derived quarter needs two parts totals, or none.** The difference of property and equipment and a sum
    of parts is no quarter.
 
+## Amendment 1: The Filed Sums Replace a Blocked Sum, and Two Kinds Can Give a Quarter
+
+Date: 2026-12-25. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-25.
+
+- Decision 2 still blocks the sum of the parts. If the lines of the filer give its filed total, the filed sum then counts
+  the parts and the blocking purchase together ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)).
+- Decision 4 gets one exception. Nine months with the kind `none-reported` fit a year of every kind, because the
+  value 0 changes nothing in the difference.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the company facts of the 6,139 active companies, with the site data of

@@ -199,7 +199,7 @@ pub enum StoredDocument {
 
 `list_keys` ignores `D`. The document type sits in the metadata file, and `list_keys` reads no
 file. So `list_keys` yields every key under the prefix that has a document file and a metadata file.
-Under `sec/filings/`, it yields the folder index, the instance, and the label file of each filing.
+Under `sec/filings/`, it yields the folder index, the instance, the label file, and the calculation file of each filing.
 The caller knows the key layout and keeps the file names it needs.
 
 ## Filesystem Sketch
@@ -281,7 +281,7 @@ item. The listing deletes nothing.
 | `get` after a listing | Reads the document | Downloads the document |
 
 None of these numbers is measured. The store holds about 30 GB today, but its file count is not
-measured. A filing adds one directory and three documents. The full index of 2026 Q3 held 6,051
+measured. A filing adds one directory and up to four documents. The full index of 2026 Q3 held 6,051
 filings of the selected forms, so the filings add about 6,000 directories per quarter. On the
 mounted bucket, a walk of `sec/filings/` then sends one list request per directory, and its time
 grows with every quarter. A backend that calls the object API lists a prefix flat, at 1,000
@@ -300,12 +300,12 @@ Each limit comes from a constraint of a consumer. Feature 2 applies these rules:
 
    Record the numbers in this section.
 2. **Project two years ahead.** The filings add about 6,000 directories per quarter. Each filing
-   adds three documents and three metadata files, so about 36,000 objects per quarter. Check the
+   adds up to four documents and four metadata files, so about 48,000 objects per quarter. Check the
    objects per filing against the store, because the mount can also store an object per directory.
    - Mount: (directories of today + 48,000) × time per directory.
-   - Object API: (objects of today + 288,000) / 1,000 × time per list request.
+   - Object API: (objects of today + 384,000) / 1,000 × time per list request.
 3. **Daily run.** The projected `list_keys(sec/filings)` takes at most 3 minutes. The run has a
-   timeout of 30 minutes, and up to 2,000 filings take about 11 of them. 3 minutes keeps the rest
+   timeout of 30 minutes, and up to 2,000 filings take about 15 of them. 3 minutes keeps the rest
    free for the full index and for retries.
    - If the mount projection exceeds 3 minutes, build the object API backend before
      `daily_filings` reads the full index.
@@ -454,13 +454,13 @@ See [Bookmark or Full Index](#bookmark-or-full-index) for the choice. Each run:
 2. Reads the full index of the current quarter. In the first 30 days of a quarter, it also reads
    the full index of the previous quarter.
 3. Keeps the rows with a selected form and a `Date Filed` from the cut-over date through yesterday.
-4. Calls `list_keys(sec/filings)` once, and removes each row whose `instance.xml` key and
-   `lab.xml` key are in the result. The key holds the CIK and the accession number, so the row maps
+4. Calls `list_keys(sec/filings)` once, and removes each row whose `instance.xml` key,
+   `lab.xml` key, and `cal.xml` key are in the result. The key holds the CIK and the accession number, so the row maps
    to its keys with no read. The run sorts the rows by the bytes of the key text, the order of the
    stream, and merges them with the stream. So it holds no set of the stored keys, and its memory does not grow with the count of stored filings.
 5. Hands each other row with a stored `index.json` or `instance.xml` key to the store check before
    any request. The check works as today:
-   - An instance without a label file counts as stored if the folder index lists no label file.
+   - An instance without a label file or a calculation file counts as stored if the folder index lists no such file.
    - A folder index without an instance: the check reruns the selection on it. A filing without an
      instance counts as unextractable, with no request.
    - Any other filing failed in an earlier run, and joins the filings of step 6.
@@ -526,7 +526,7 @@ Rules of the run:
 
 - **Cap.** A run hands at most 2,000 filings to the filing machines, oldest `Date Filed` first.
   An unextractable filing of step 5 sends no request, so it does not count against the cap. A
-  new filing takes at least 3 requests at one request each 110 ms, so 2,000 filings take about 11
+  new filing with all its files takes 4 requests at one request each 110 ms, so 2,000 filings take about 15
   minutes at the rate limit alone, inside the timeout of 30 minutes. The next run takes the rest.
   The cap is a configuration value and needs a measurement.
 - **Exact range.** If `ARKAD_FROM` and `ARKAD_TO` are set, the run reads the full index of each
@@ -537,7 +537,7 @@ Rules of the run:
   for these reads. Nothing moves, because no bookmark exists.
 - **Alert.** After the run, a filing with a `Date Filed` older than 7 days logs an `error` and
   sets the error exit code if it reached step 6 and the run did not store it. A filing with a
-  stored instance whose label file fails on each run raises the alert too. This alert replaces the alert "the bookmark has not
+  stored instance whose label file or calculation file fails on each run raises the alert too. This alert replaces the alert "the bookmark has not
   moved in N days".
 - **Quarter boundary.** The previous quarter is final in its full index after its last business
   day. A filing of the previous quarter that is still missing after 30 days goes to the weekly
@@ -601,7 +601,7 @@ Assumptions:
   index. This was measured once, on 2026-11-02.
 - The SEC keeps publishing `full-index/YYYY/QTRn/form.idx`. The file of 2026 Q3 held 47.2 MB.
 - Accession numbers never change and are never reused (A5).
-- The run has a timeout of 30 minutes, and a new filing takes at least 3 requests at one request each 110 ms.
+- The run has a timeout of 30 minutes, and a new filing with all its files takes 4 requests at one request each 110 ms.
 
 Triggers:
 
@@ -634,7 +634,7 @@ Status: proposed, not measured. See [Limits](#limits).
 Assumptions:
 
 - The bucket is mounted through gcsfuse, with one list request per directory.
-- The filings add about 6,000 directories and 36,000 objects per quarter. This comes from the 6,051
+- The filings add about 6,000 directories and up to 48,000 objects per quarter. This comes from the 6,051
   selected filings of 2026 Q3.
 
 Triggers:

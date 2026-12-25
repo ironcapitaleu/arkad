@@ -40,6 +40,7 @@ use crate::core::elements::{
     DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use crate::core::scope::Scope;
+use crate::core::taxonomy::filed_sum::LineWords;
 use crate::core::taxonomy::reference::{LineTotalOrder, NeededLines};
 
 /// A mapping from one or more XBRL concept names to a standard concept.
@@ -2665,6 +2666,11 @@ pub const CAPITAL_EXPENDITURES_TOTAL_RULE: &str = "us-gaap/total/capital-expendi
 /// The ID of the parts total rule of [`CashFlowConcept::CapitalExpenditures`].
 pub const CAPITAL_EXPENDITURES_PARTS_TOTAL_RULE: &str =
     "us-gaap/parts-total/capital-expenditures@1";
+/// The ID of the filed sum rule of [`CashFlowConcept::CapitalExpenditures`].
+pub const CAPITAL_EXPENDITURES_FILED_SUM_RULE: &str = "us-gaap/filed-sum/capital-expenditures@1";
+/// The ID of the rule that gives [`CashFlowConcept::CapitalExpenditures`] the value zero.
+pub const CAPITAL_EXPENDITURES_NONE_REPORTED_RULE: &str =
+    "us-gaap/none-reported/capital-expenditures@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentPurchases`].
 pub const INVESTMENT_PURCHASES_TOTAL_RULE: &str = "us-gaap/total/investment-purchases@1";
 /// The ID of the line total rule of [`CashFlowConcept::InvestmentProceeds`].
@@ -2930,3 +2936,203 @@ pub const PARTS_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
         ],
     ),
 ];
+
+/// The totals of the investing cash flow.
+pub const INVESTING_CASH_FLOW_TOTALS: &[&str] = &[
+    "NetCashProvidedByUsedInInvestingActivities",
+    "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+];
+
+/// The totals of the operating cash flow. The sum of the whole cash flow statement holds one of them.
+pub const OPERATING_CASH_FLOW_TOTALS: &[&str] = &[
+    "NetCashProvidedByUsedInOperatingActivities",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+];
+
+/// The words that sort the lines of the investing cash flow for
+/// [`CashFlowConcept::CapitalExpenditures`].
+///
+/// The counted lines are the purchases of property, plant, equipment, real estate, and software. A purchase of
+/// intangible assets does not count and does not stop the zero.
+///
+/// Source: the lines of the annual reports in the Notes file `2024q1`.
+pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
+    ignored: &["investingactivities", "investingactivity"],
+    other_sections: &[
+        "effectofexchange",
+        "exchangerate",
+        "financingactivities",
+        "operatingactivities",
+    ],
+    cash_in_starts: &["proceeds"],
+    net_starts: &["proceedsfrompayments", "proceedspayments"],
+    counted: &[
+        "acquireland",
+        "aircraft",
+        "building",
+        "capitaladdition",
+        "capitalasset",
+        "capitalexpenditure",
+        "capitalimprovement",
+        "capitalizedcost",
+        "capitalizedsoftware",
+        "construction",
+        "drillingrig",
+        "drydock",
+        "equipment",
+        "fixedasset",
+        "furniture",
+        "hotel",
+        "landandland",
+        "landcontract",
+        "landheld",
+        "landpurchase",
+        "leasehold",
+        "machinery",
+        "mineral",
+        "mining",
+        "newbuild",
+        "nuclearfuel",
+        "ofland",
+        "oilandgas",
+        "oilandnaturalgas",
+        "plantand",
+        "premises",
+        "productiveasset",
+        "properties",
+        "property",
+        "railcar",
+        "realestate",
+        "rentalasset",
+        "rollingstock",
+        "satellite",
+        "software",
+        "tenantimprovement",
+        "timberland",
+        "tools",
+        "vehicle",
+        "vendingmachine",
+        "vessel",
+        "watersystem",
+        "website",
+    ],
+    not_counted: &[
+        "accrued",
+        "affiliate",
+        "business",
+        "contribution",
+        "customeradvance",
+        "debt",
+        "discontinued",
+        "dispos",
+        "distribution",
+        "divest",
+        "equityinvest",
+        "equitymethod",
+        "foreclos",
+        "grant",
+        "insurance",
+        "intellectual",
+        "interest",
+        "investmentvehicle",
+        "loan",
+        "mortgage",
+        "partnership",
+        "payable",
+        "realestatefund",
+        "receivable",
+        "refund",
+        "reimburs",
+        "repaymentofadvance",
+        "repaymentsofadvance",
+        "sale",
+        "securit",
+        "sold",
+        "subsidiar",
+        "trust",
+        "unconsolidated",
+        "venture",
+    ],
+    unclear: &[
+        "acquireassets",
+        "acquisitionofasset",
+        "assetacquisition",
+        "assetsacquired",
+        "assetsnetof",
+        "breedingstock",
+        "livestock",
+        "longlivedasset",
+        "longtermasset",
+        "miscellaneous",
+        "otherasset",
+        "otherdeposit",
+        "projects",
+        "purchaseofassets",
+        "purchasesofassets",
+    ],
+    known: &[
+        "advance",
+        "affiliate",
+        "bitcoin",
+        "bond",
+        "business",
+        "cashacquired",
+        "certificate",
+        "collateral",
+        "companies",
+        "company",
+        "consideration",
+        "contingent",
+        "crypto",
+        "debt",
+        "decommissioning",
+        "deconsolid",
+        "deposit",
+        "derivative",
+        "digital",
+        "discontinued",
+        "distribution",
+        "divest",
+        "dividend",
+        "equity",
+        "escrow",
+        "federalfunds",
+        "fund",
+        "hedg",
+        "insurance",
+        "intangible",
+        "intellectual",
+        "interest",
+        "investedasset",
+        "investments",
+        "licens",
+        "loan",
+        "maturit",
+        "merger",
+        "note",
+        "partnership",
+        "patent",
+        "receivable",
+        "redemption",
+        "relatedpart",
+        "repurchase",
+        "resale",
+        "researchanddev",
+        "resell",
+        "restricted",
+        "royalt",
+        "sale",
+        "securit",
+        "servicing",
+        "settle",
+        "share",
+        "stock",
+        "subsidiar",
+        "swap",
+        "trademark",
+        "treasury",
+        "trust",
+        "venture",
+        "warrant",
+    ],
+};

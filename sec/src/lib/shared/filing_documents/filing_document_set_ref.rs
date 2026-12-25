@@ -1,7 +1,7 @@
 //! # Filing Document Set Reference
 //!
-//! Provides [`FilingDocumentSetRef`], which names the XBRL instance and the optional label file of
-//! one filing.
+//! Provides [`FilingDocumentSetRef`], which names the XBRL instance, the optional label file, and the
+//! optional calculation file of one filing.
 
 use std::fmt::{self, Display, Formatter};
 
@@ -11,7 +11,7 @@ use crate::shared::filing_ref::FilingRef;
 
 use super::FilingDocuments;
 
-/// The XBRL instance and the optional label file of one filing.
+/// The XBRL instance, the optional label file, and the optional calculation file of one filing.
 ///
 /// The input of a [`FilingDocumentSet`](crate::shared::request::implementations::sec_request::FilingDocumentSet)
 /// request.
@@ -35,7 +35,7 @@ impl FilingDocumentSetRef {
         &self.filing
     }
 
-    /// Returns the file names of the instance and the label file.
+    /// Returns the file names of the documents.
     #[must_use]
     pub const fn documents(&self) -> &FilingDocuments {
         &self.documents
@@ -43,15 +43,16 @@ impl FilingDocumentSetRef {
 }
 
 impl Display for FilingDocumentSetRef {
-    /// Writes the accession number and both file names, for example
-    /// `0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None)`.
+    /// Writes the accession number and the file names, for example
+    /// `0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None, Calculation File: None)`.
     fn fmt(&self, f: &mut Formatter) -> fmt::Result {
         write!(
             f,
-            "{} (Instance: {}, Label File: {})",
+            "{} (Instance: {}, Label File: {}, Calculation File: {})",
             self.filing,
             self.documents.instance(),
-            self.documents.label_file().unwrap_or("None")
+            self.documents.label_file().unwrap_or("None"),
+            self.documents.calculation_file().unwrap_or("None")
         )
     }
 }
@@ -88,7 +89,7 @@ mod tests {
         );
         let document_set = FilingDocumentSetRef::new(filing_ref(), documents);
 
-        let expected_result = "0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml)";
+        let expected_result = "0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: alco-20260908_lab.xml, Calculation File: None)";
 
         let result = document_set.to_string();
 
@@ -100,8 +101,7 @@ mod tests {
         let documents = FilingDocuments::new("alco-20260908_htm.xml", None);
         let document_set = FilingDocumentSetRef::new(filing_ref(), documents);
 
-        let expected_result =
-            "0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None)";
+        let expected_result = "0000003545-26-000047 (Instance: alco-20260908_htm.xml, Label File: None, Calculation File: None)";
 
         let result = document_set.to_string();
 

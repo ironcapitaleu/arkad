@@ -1,7 +1,7 @@
 //! # Select Filing Documents State
 //!
-//! Provides the [`SelectFilingDocuments`] state, which picks the file names of the XBRL instance
-//! and the label file of one filing from its folder index. The rules are those of
+//! Provides the [`SelectFilingDocuments`] state, which picks the file names of the XBRL instance,
+//! the label file, and the calculation file of one filing from its folder index. The rules are those of
 //! [`FolderIndex::select_documents`](crate::shared::filing_documents::FolderIndex::select_documents).
 //!
 //! The transition into this state must parse the response to the `FilingIndex` request with
@@ -66,7 +66,7 @@ pub use context::SelectFilingDocumentsContext;
 pub use data::SelectFilingDocumentsInput;
 pub use data::SelectFilingDocumentsOutput;
 
-/// Picks the XBRL instance and the label file of one filing from its folder index.
+/// Picks the XBRL instance, the label file, and the calculation file of one filing from its folder index.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
 pub struct SelectFilingDocuments {
     input: SelectFilingDocumentsInput,
@@ -254,7 +254,8 @@ mod tests {
         let expected_result = FilingDocuments::new(
             "alco-20260908_htm.xml",
             Some("alco-20260908_lab.xml".to_string()),
-        );
+        )
+        .with_calculation_file(Some("alco-20260908.xsd".to_string()));
 
         let result = computed_documents(&mut state).await;
 

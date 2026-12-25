@@ -1,7 +1,7 @@
 //! # Store Filing Documents State
 //!
-//! Provides the [`StoreFilingDocuments`] state, which writes the downloaded XBRL instance and
-//! label file of one filing to the store and outputs a [`FilingDocumentsRef`] to the stored files.
+//! Provides the [`StoreFilingDocuments`] state, which writes the downloaded XBRL instance,
+//! label file, and calculation file of one filing to the store and outputs a [`FilingDocumentsRef`] to the stored files.
 //!
 //! ## Modules
 //!
@@ -26,10 +26,12 @@ use crate::error::State as StateError;
 use crate::error::state_machine::state::FailedDocumentWrite;
 use crate::shared::build_info::producer;
 use crate::shared::document_storage::FailedDocumentStorage;
-use crate::shared::filing_documents_ref::{FilingDocumentsRef, instance_key, labels_key};
+use crate::shared::filing_documents_ref::{
+    FilingDocumentsRef, calculations_key, instance_key, labels_key,
+};
 use crate::shared::raw_document::{FilingFields, RawDocument};
 use crate::shared::raw_repository::RawRepository;
-use crate::shared::raw_source::{RawXbrlInstance, RawXbrlLabels};
+use crate::shared::raw_source::{RawXbrlCalculations, RawXbrlInstance, RawXbrlLabels};
 use crate::shared::run_fields::RunFields;
 use crate::traits::state_machine::state::State;
 
@@ -42,30 +44,32 @@ pub use context::StoreFilingDocumentsContext;
 pub use data::StoreFilingDocumentsInput;
 pub use data::StoreFilingDocumentsOutput;
 
-/// Writes the downloaded XBRL instance and label file of one filing to the store.
+/// Writes the downloaded XBRL instance, label file, and calculation file of one filing to the store.
 ///
-/// Builds a [`RawDocument<RawXbrlInstance>`](crate::shared::raw_source::RawXbrlInstance) and, if
-/// the filing has a label file, a [`RawDocument<RawXbrlLabels>`](crate::shared::raw_source::RawXbrlLabels)
-/// with [`RawDocument::from_filing_file`]. Writes them under the keys of
-/// [`instance_key`] and [`labels_key`] through the repositories of type `I` and `L`, and outputs a
-/// [`FilingDocumentsRef`]. The metadata records the ingestion mode of the context and the filing
-/// as [`FilingFields`].
+/// Builds a [`RawDocument<RawXbrlInstance>`](crate::shared::raw_source::RawXbrlInstance). If the
+/// filing has the files, it also builds a
+/// [`RawDocument<RawXbrlLabels>`](crate::shared::raw_source::RawXbrlLabels) and a
+/// [`RawDocument<RawXbrlCalculations>`](crate::shared::raw_source::RawXbrlCalculations). All come
+/// from [`RawDocument::from_filing_file`]. Writes them under the keys of [`instance_key`],
+/// [`labels_key`], and [`calculations_key`] through the repositories of type `I`, `L`, and `K`, and
+/// outputs a [`FilingDocumentsRef`]. The metadata records the ingestion mode of the context and the
+/// filing as [`FilingFields`].
 ///
-/// The instance is written first. If the label write fails, the instance stays stored and the
-/// state has no output. A new run stores the same instance bytes, which the repository skips.
+/// The instance is written last. If a write fails, the files before it stay stored and the state has
+/// no output. A new run stores the same bytes, which the repository skips.
 #[derive(Debug, Clone, PartialEq, PartialOrd, Hash, Eq, Ord, Serialize)]
-pub struct StoreFilingDocuments<I, L> {
+pub struct StoreFilingDocuments<I, L, K> {
     input: StoreFilingDocumentsInput,
-    context: StoreFilingDocumentsContext<I, L>,
+    context: StoreFilingDocumentsContext<I, L, K>,
     output: Option<StoreFilingDocumentsOutput>,
 }
 
-impl<I, L> StoreFilingDocuments<I, L> {
+impl<I, L, K> StoreFilingDocuments<I, L, K> {
     /// Creates a new [`StoreFilingDocuments`] state with no output computed yet.
     #[must_use]
     pub const fn new(
         input: StoreFilingDocumentsInput,
-        context: StoreFilingDocumentsContext<I, L>,
+        context: StoreFilingDocumentsContext<I, L, K>,
     ) -> Self {
         Self {
             input,
@@ -91,7 +95,7 @@ impl<I, L> StoreFilingDocuments<I, L> {
     ) -> (
         StoreFilingDocumentsInput,
         Option<StoreFilingDocumentsOutput>,
-        StoreFilingDocumentsContext<I, L>,
+        StoreFilingDocumentsContext<I, L, K>,
     ) {
         (self.input, self.output, self.context)
     }
@@ -103,34 +107,36 @@ fn failed_write(error: WriteError) -> StateError {
 }
 
 #[async_trait]
-impl<I, L> State for StoreFilingDocuments<I, L>
+impl<I, L, K> State for StoreFilingDocuments<I, L, K>
 where
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
-    /// Writes the label file if the filing has one, then the instance, and stores a reference to
-    /// the stored files as output.
+    /// Writes the label file and the calculation file if the filing has them, then the instance, and
+    /// stores a reference to the instance and the label file as output.
     ///
-    /// The instance goes last, so a stored instance means that every file of the filing is
-    /// stored. The `daily_filings` run skips a filing whose instance the store holds.
+    /// The instance goes last, so a stored instance means that every downloaded file of the
+    /// filing is stored. The `daily_filings` run skips a filing whose instance the store
+    /// holds and whose other listed files are intact.
     ///
     /// The input gives up its responses once they pass the checks, even if a write fails.
     ///
     /// # Errors
     ///
-    /// - Returns [`StateError::InvalidInput`] if the input holds no responses, or if `labels_url`
-    ///   is `Some` and the responses hold no label file, or the other way round. The state then
+    /// - Returns [`StateError::InvalidInput`] if the input holds no responses, or if a URL is
+    ///   `Some` and the responses do not hold its file, or the other way round. The state then
     ///   writes nothing, and the input keeps its responses.
     /// - Returns [`StateError::FailedDocumentWrite`] if a repository rejects a write.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
-        let has_label_response = self
+        let downloaded = self
             .input
             .responses
             .as_deref()
-            .ok_or(StateError::InvalidInput)?
-            .labels()
-            .is_some();
-        if has_label_response != self.input.labels_url.is_some() {
+            .ok_or(StateError::InvalidInput)?;
+        if downloaded.labels().is_some() != self.input.labels_url.is_some()
+            || downloaded.calculations().is_some() != self.input.calculations_url.is_some()
+        {
             return Err(StateError::InvalidInput);
         }
         let responses = self
@@ -160,6 +166,20 @@ where
                         self.context.inputs.clone(),
                     )
                 });
+        let calculations = responses
+            .calculations()
+            .zip(self.input.calculations_url.as_ref())
+            .map(|(response, calculations_url)| {
+                RawDocument::<RawXbrlCalculations>::from_filing_file(
+                    calculations_key(filing),
+                    response,
+                    calculations_url,
+                    &self.input.user_agent,
+                    run.clone(),
+                    FilingFields::from(filing),
+                    self.context.inputs.clone(),
+                )
+            });
         let instance = RawDocument::<RawXbrlInstance>::from_filing_file(
             instance_key(filing),
             responses.instance(),
@@ -178,6 +198,13 @@ where
                 .await
                 .map_err(failed_write)?;
         }
+        if let Some(calculations) = calculations {
+            self.context
+                .calculations_repository
+                .persist(calculations)
+                .await
+                .map_err(failed_write)?;
+        }
         self.context
             .instance_repository
             .persist(instance)
@@ -188,14 +215,15 @@ where
     }
 }
 
-impl<I, L> SMState for StoreFilingDocuments<I, L>
+impl<I, L, K> SMState for StoreFilingDocuments<I, L, K>
 where
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
     type InputData = StoreFilingDocumentsInput;
     type OutputData = StoreFilingDocumentsOutput;
-    type Context = StoreFilingDocumentsContext<I, L>;
+    type Context = StoreFilingDocumentsContext<I, L, K>;
 
     fn state_name(&self) -> impl ToString {
         STATE_NAME
@@ -235,10 +263,11 @@ where
     }
 }
 
-impl<I, L> fmt::Display for StoreFilingDocuments<I, L>
+impl<I, L, K> fmt::Display for StoreFilingDocuments<I, L, K>
 where
     I: RawRepository<RawXbrlInstance>,
     L: RawRepository<RawXbrlLabels>,
+    K: RawRepository<RawXbrlCalculations>,
 {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(
@@ -289,13 +318,17 @@ mod tests {
     use crate::shared::user_agent::UserAgent;
     use crate::tests::fixtures::sample_input_document::daily_index_inputs;
     use crate::tests::fixtures::sample_write_repository::{
-        FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository, FakeXbrlInstanceRepository, FakeXbrlLabelsRepository,
     };
 
     type InstanceFilesystemRepository =
         FilesystemRepository<ReadWrite, RawDocument<RawXbrlInstance>>;
     type LabelsFilesystemRepository = FilesystemRepository<ReadWrite, RawDocument<RawXbrlLabels>>;
-    type FakeState = StoreFilingDocuments<FakeXbrlInstanceRepository, FakeXbrlLabelsRepository>;
+    type FakeState = StoreFilingDocuments<
+        FakeXbrlInstanceRepository,
+        FakeXbrlLabelsRepository,
+        FakeXbrlCalculationsRepository,
+    >;
 
     const INSTANCE_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_htm.xml";
@@ -305,6 +338,10 @@ mod tests {
         "https://www.sec.gov/Archives/edgar/data/3545/redirected/alco-20260908_htm.xml";
     const REDIRECTED_LABELS_URL: &str =
         "https://www.sec.gov/Archives/edgar/data/3545/redirected/alco-20260908_lab.xml";
+    const CALCULATIONS_URL: &str =
+        "https://www.sec.gov/Archives/edgar/data/3545/000000354526000047/alco-20260908_cal.xml";
+    const CALCULATIONS_KEY: &str = "sec/filings/CIK0000003545/0000003545-26-000047/cal.xml";
+    const CALCULATIONS_BODY: &[u8] = b"<link:linkbase>calculations</link:linkbase>";
     const INSTANCE_KEY: &str = "sec/filings/CIK0000003545/0000003545-26-000047/instance.xml";
     const LABELS_KEY: &str = "sec/filings/CIK0000003545/0000003545-26-000047/lab.xml";
     const INSTANCE_BODY: &[u8] = b"<xbrl>instance</xbrl>";
@@ -388,11 +425,12 @@ mod tests {
         )
     }
 
+    /// Builds a state whose repository of the calculation files is a fake.
     fn state<I, L>(
         input: StoreFilingDocumentsInput,
         instance_repository: I,
         labels_repository: L,
-    ) -> StoreFilingDocuments<I, L> {
+    ) -> StoreFilingDocuments<I, L, FakeXbrlCalculationsRepository> {
         StoreFilingDocuments::new(
             input,
             StoreFilingDocumentsContext::new(
@@ -400,6 +438,7 @@ mod tests {
                 IngestionMode::Incremental,
                 instance_repository,
                 labels_repository,
+                FakeXbrlCalculationsRepository::new(),
             ),
         )
     }
@@ -588,6 +627,7 @@ mod tests {
                 IngestionMode::Backfill,
                 instances.clone(),
                 FakeXbrlLabelsRepository::new(),
+                FakeXbrlCalculationsRepository::new(),
             ),
         );
 
@@ -742,6 +782,132 @@ mod tests {
             .persisted()
             .pop()
             .and_then(|document| document.metadata().context().filing.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Builds an input with an instance and no label file, whose responses hold a calculation file if
+    /// `has_response`, and whose `calculations_url` is set if `has_url`.
+    fn input_with_calculations(has_response: bool, has_url: bool) -> StoreFilingDocumentsInput {
+        let responses =
+            FilingDocumentResponses::new(xml_response(INSTANCE_URL, INSTANCE_BODY), None)
+                .with_calculations(
+                    has_response.then(|| xml_response(CALCULATIONS_URL, CALCULATIONS_BODY)),
+                );
+        let mut input =
+            input(false, false).with_calculations_url(has_url.then(|| url(CALCULATIONS_URL)));
+        input.responses = Some(Arc::new(responses));
+        input
+    }
+
+    /// Runs a state over three fake repositories and returns its result.
+    async fn store_calculations(
+        input: StoreFilingDocumentsInput,
+        instances: FakeXbrlInstanceRepository,
+        calculations: FakeXbrlCalculationsRepository,
+    ) -> Result<(), StateError> {
+        StoreFilingDocuments::new(
+            input,
+            StoreFilingDocumentsContext::new(
+                Uuid::nil(),
+                IngestionMode::Incremental,
+                instances,
+                FakeXbrlLabelsRepository::new(),
+                calculations,
+            ),
+        )
+        .compute_output_data_async()
+        .await
+    }
+
+    #[tokio::test]
+    async fn should_store_the_calculation_file_under_its_key_when_the_filing_has_one() {
+        let calculations = FakeXbrlCalculationsRepository::new();
+        let input = input_with_calculations(true, true);
+
+        let expected_result = vec![(key(CALCULATIONS_KEY), CALCULATIONS_BODY.to_vec())];
+
+        store_calculations(
+            input,
+            FakeXbrlInstanceRepository::new(),
+            calculations.clone(),
+        )
+        .await
+        .expect("Given fake repositories that accept every write, the state should succeed");
+        let result: Vec<_> = calculations
+            .persisted()
+            .into_iter()
+            .map(|document| (document.key().clone(), document.bytes().to_vec()))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_store_no_calculation_file_when_the_filing_has_none() {
+        let calculations = FakeXbrlCalculationsRepository::new();
+        let input = input_with_calculations(false, false);
+
+        let expected_result = 0;
+
+        store_calculations(
+            input,
+            FakeXbrlInstanceRepository::new(),
+            calculations.clone(),
+        )
+        .await
+        .expect("Given fake repositories that accept every write, the state should succeed");
+        let result = calculations.persisted().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_no_instance_when_the_write_of_the_calculation_file_fails() {
+        let instances = FakeXbrlInstanceRepository::new();
+        let input = input_with_calculations(true, true);
+
+        let expected_result = 0;
+
+        let _ = store_calculations(
+            input,
+            instances.clone(),
+            FakeXbrlCalculationsRepository::rejecting(rejecting_write()),
+        )
+        .await;
+        let result = instances.persisted().len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_input_when_the_calculations_url_has_no_response() {
+        let input = input_with_calculations(false, true);
+
+        let expected_result = Err(StateError::InvalidInput);
+
+        let result = store_calculations(
+            input,
+            FakeXbrlInstanceRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
+        )
+        .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_invalid_input_when_the_calculation_response_has_no_url() {
+        let input = input_with_calculations(true, false);
+
+        let expected_result = Err(StateError::InvalidInput);
+
+        let result = store_calculations(
+            input,
+            FakeXbrlInstanceRepository::new(),
+            FakeXbrlCalculationsRepository::new(),
+        )
+        .await;
 
         assert_eq!(result, expected_result);
     }
@@ -958,7 +1124,11 @@ mod tests {
     #[test]
     const fn should_implement_state_for_store_filing_documents_of_filesystem_repositories() {
         implements_state::<
-            StoreFilingDocuments<InstanceFilesystemRepository, LabelsFilesystemRepository>,
+            StoreFilingDocuments<
+                InstanceFilesystemRepository,
+                LabelsFilesystemRepository,
+                FilesystemRepository<ReadWrite, RawDocument<RawXbrlCalculations>>,
+            >,
         >();
     }
 }
