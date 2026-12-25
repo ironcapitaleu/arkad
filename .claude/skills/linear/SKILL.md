@@ -5,7 +5,7 @@ description: >
   "make a linear ticket", "create a SPIKE", "create a FEATURE ticket", "list my issues",
   "search linear", "update a ticket", "comment on a ticket", or needs to interact with Linear in
   any way (creating, reading, updating, searching, or commenting on issues).
-version: 0.5.0
+version: 0.5.1
 argument-hint: "[create|list|search|get|update|comment] [details]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion, mcp__Linear__save_issue, mcp__Linear__get_issue, mcp__Linear__list_issues, mcp__Linear__list_teams, mcp__Linear__list_projects, mcp__Linear__list_issue_labels, mcp__Linear__list_comments, mcp__Linear__save_comment]
 ---
@@ -670,11 +670,24 @@ Before finalizing a Definition of Done, verify:
 
 ## Tool Names
 
-The name of a Linear tool depends on the Linear server of the session. This skill names the tools
-of the claude.ai Linear connector, `mcp__Linear__*`. If a session offers a tool under another name,
-use the tool that does the same job. For example, another server can create an issue with
-`mcp__linear__create_issue` and update it with `mcp__linear__update_issue`, where this skill uses
-`mcp__Linear__save_issue` for both.
+The name of a Linear tool depends on the Linear server of the session. This skill uses the names of
+the first column. The claude.ai Linear connector offers the names of the second column, as of
+2026-12-25. Use the tool that your session has. If neither name exists, use the tool that does the
+same job.
+
+| Name in this skill | Name in the claude.ai Linear connector |
+| --- | --- |
+| `mcp__Linear__save_issue` | `mcp__Linear__CreateIssue`, `mcp__Linear__UpdateIssue` |
+| `mcp__Linear__save_comment` | `mcp__Linear__PostComment`, `mcp__Linear__EditComment` |
+| `mcp__Linear__save_document` | `mcp__Linear__CreateDocument`, `mcp__Linear__UpdateDocument` |
+| `mcp__Linear__save_project` | `mcp__Linear__CreateProject`, `mcp__Linear__UpdateProject` |
+| `mcp__Linear__save_milestone` | `mcp__Linear__CreateProjectMilestone`, `mcp__Linear__UpdateProjectMilestone` |
+| `mcp__Linear__get_issue`, `mcp__Linear__get_project`, `mcp__Linear__list_comments`, `mcp__Linear__list_milestones` | `mcp__Linear__RetrieveEntities` |
+| `mcp__Linear__list_issues` | `mcp__Linear__ListIssues`, or `mcp__Linear__SearchEntities` for keywords |
+| `mcp__Linear__list_teams`, `mcp__Linear__list_projects`, `mcp__Linear__list_issue_labels` | `mcp__Linear__ListTeams`, `mcp__Linear__ListProjects`, `mcp__Linear__ListIssueLabels` |
+| `mcp__Linear__list_documents` | `mcp__Linear__ListDocuments` |
+
+The parameters differ too. Read the schema of a tool before the first call.
 
 ## Workflow: Creating an Issue
 
