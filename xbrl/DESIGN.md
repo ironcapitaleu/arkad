@@ -2439,7 +2439,8 @@ without a value, so it gets no filed sum.
   operating cash flow as a line takes the place of the investing total.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
-  not counted gives way to its own lines if these are proven. The lines of the operating and the financing cash flow
+  not counted gives way to its own lines if these are proven. A counted line does the same if one of its own lines is
+  cash in, because its value is then the net of purchases and sales. The lines of the operating and the financing cash flow
   are no lines of the statement here.
 - **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
 - **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
