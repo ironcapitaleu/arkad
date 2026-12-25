@@ -4538,6 +4538,7 @@ ErrorKind
       ::InvalidDataPoint { concept: String, reason: String }
       ::InvalidDataPointValue { concept: String, source: InvalidValue }
       ::InvalidSubmissionRow { adsh: String, source: InvalidValue }
+      ::InvalidCalculationFile { filing: FilingId, reason: String }
     ::FailedValidation(ValidationErrorKind)
       ::IncompleteData { missing_elements: Vec<CanonicalElementKind> }
       ::InconsistentIdentity { invariant: Invariant, left_value: BigDecimal, right_value: BigDecimal }
@@ -4590,6 +4591,9 @@ pub enum ParseErrorKind {
 
     #[error("[InvalidSubmissionRow] Invalid sub row of the Notes filing '{adsh}', Caused by: {source}")]
     InvalidSubmissionRow { adsh: String, #[source] source: InvalidValue },
+
+    #[error("[InvalidCalculationFile] Failed to parse the calculation file of the filing '{filing}', Reason: '{reason}'")]
+    InvalidCalculationFile { filing: FilingId, reason: String },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, thiserror::Error)]
