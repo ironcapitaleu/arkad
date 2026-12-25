@@ -338,8 +338,9 @@ fn is_present(value: Option<&BigDecimal>) -> bool {
 
 /// Returns `true` if the filing reports a purchase under an element of the filer. No plug-in owns such a
 /// concept, its name starts with `Payment` or contains `Procurement`, and it contains one of `words`. Its
-/// value is other than zero, within `period`, or without dimensions in any period with a length and the
-/// unit of `period`. So a balance or a percentage does not count.
+/// value is other than zero. It lies within `period`, or it has no dimensions, the unit of `period`, and a
+/// length of 1 quarter or more. So a percentage does not count. A balance counts only at the end of a
+/// `period` of 0 quarters.
 fn own_payment(
     reported: &ReportedPeriods<'_>,
     words: &[&str],
