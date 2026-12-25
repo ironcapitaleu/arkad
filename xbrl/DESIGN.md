@@ -2435,15 +2435,18 @@ without a value, so it gets no filed sum.
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0. A
   line with a conflict proves nothing.
-- **Whole statement.** If the filing reports no investing total, or 0, the sum with the operating cash flow as a line
-  takes the place of the investing total.
-- **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A line that is
+- **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
+  operating cash flow as a line takes the place of the investing total.
+- **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
+  name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. The lines of the operating and the financing cash flow
   are no lines of the statement here.
 - **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
 - **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
-  line and no unclear line. A counted line in any other investing sum of the filing stops it.
-- **Weakest kinds.** Both give way like the parts total. In a fourth quarter, nine months with none reported fit
+  line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
+  stops it, also if that sum proves nothing.
+- **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
+- **Weakest kinds.** Both give way like the parts total. They also give way to a parts total, and the zero to a filed sum. In a fourth quarter, nine months with none reported fit
   every year. A year with none reported fits only nine months with none reported.
 
 #### Lines of the Bank
@@ -3394,8 +3397,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
 - A line total, `us-gaap/total/<standard concept>@1`, adds lines that a filing reports in place of
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
-- A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs last, if
-  no other rule of the concept gives a value. Only `CapitalExpenditures` has one, in
+- A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs if
+  no alias, part, or line total of the concept gives a value. The filed sum runs after it. Only `CapitalExpenditures` has one, in
   `PARTS_TOTAL_CONCEPTS`.
 - Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
@@ -4016,8 +4019,8 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values of one kind: both filed totals, both a narrow part or line total, or both a parts total. If the
-  kinds differ, it takes
+  values whose kinds fit: both filed totals, both a narrow part or line total, both a parts total, or both a filed
+  sum. Nine months with none reported fit every year. If the kinds do not fit, it takes
   the newest nine months of the kind of the year. If there are none, it takes the newest year of the
   kind of the nine months. Without such a year, it derives nothing.
 

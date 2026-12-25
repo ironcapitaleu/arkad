@@ -49,9 +49,12 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      total stops the sum. A line total can also subtract a line, need only one line, replace parts, or
      run before the alias list (`xbrl/DESIGN.md`, "Three Layers"). The sum gets `Computed`, and it runs with tiers 1 and 2, so it also runs on a segment and wins over Tier 3
    - If the line total gives no value, add the parts of the parts total,
-     `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is the weakest kind, for a
+     `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is weaker than a line total, for a
      filer that reports only parts of a line. Prove a new part with a filing that reports the same amount
      under the line and under the part
+   - If the parts total gives no value, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
+     lines that the words of `FiledSumRules` count, or gives 0 if the complete statement has none (`xbrl/DESIGN.md`,
+     "Filed sum of the capital expenditures"). Do not add an element to a list if the filed sum already finds it
 3. If no alias resolves, apply an identity the core knows: an accounting identity or a period identity,
    such as Q4 = FY − 9-month year to date (Tier 3: Derived)
 4. If still unresolved, sum the children of the concept along the calculation tree of a plug-in.
