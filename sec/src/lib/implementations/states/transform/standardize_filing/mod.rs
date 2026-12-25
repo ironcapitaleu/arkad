@@ -3,11 +3,19 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs seven rules of `xbrl` in order: the dedup of copy ranks, the resolution of
-//! aliases with the registry of the context, the line sum, the filed sum, the share total, the share
-//! places, and the cadence filter with the filing. It keeps the candidates that a conflict blocks, and the `Conflict`
-//! findings of the resolution. From the deduplicated facts it also assigns the industry template of
-//! the filing. It returns no error, since the rules return none.
+//! The state runs seven rules of `xbrl` in this order:
+//!
+//! 1. The dedup of copy ranks.
+//! 2. The resolution of aliases with the registry of the context.
+//! 3. The line sum.
+//! 4. The filed sum.
+//! 5. The share total.
+//! 6. The share places.
+//! 7. The cadence filter with the filing.
+//!
+//! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
+//! From the deduplicated facts it also assigns the industry template of the filing. It returns no
+//! error, since the rules return none.
 //!
 //! ## Modules
 //!
