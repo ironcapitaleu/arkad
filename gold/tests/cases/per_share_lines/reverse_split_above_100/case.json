@@ -1,0 +1,6 @@
+{
+  "description": "A reverse split above 1 for 100 is 1 for a whole number. Company 1: 1 for 150. Company 2: 1 for 10,065,294, the ratio of VeriTeq. Company 3: 1 for 19,982 and a later split of 1 for 2.",
+  "sql": "per_share_lines.sql",
+  "mode": "select",
+  "args": {}
+}

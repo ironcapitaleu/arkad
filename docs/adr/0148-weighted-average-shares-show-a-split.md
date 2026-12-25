@@ -369,7 +369,7 @@ covers. 943 of them, at 282 companies, have a ratio above 100. Lipocine rounds 1
 5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number. If the
    totals or the classes show a split of the list within 13% of it, the two are one split. It takes the
    ratio of the list and the date of the earlier filing. The largest gap of a filed ratio is 11.5%, at
-   Mustang Bio, and two splits of neighboring ratios can lie 15% apart.
+   Mustang Bio. Two real splits within 13%, such as 1:10 and 1:11 in neighboring filings, count once.
 
 The list still holds for the totals, the classes, and a split that adds shares. This replaces the limit
 of 100 for the averages only.
@@ -406,9 +406,18 @@ the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply t
 | American Airlines | 1:2.68, 2014 | 1, 2015 | No split ratio. The averages change with the merger of 2013 |
 | DZS | 1:3.56, 2017 | 1:5, 2017 to 2019 | The averages hold the split and the merger of 2016 |
 
-For each of the 11, the net income stays the same in two or more periods, and the earnings per share
-fit the ratio within the limit of Amendment 1.
+Gold keeps all 11 rows. American Airlines and DZS show a limit of the rule: if a merger changes the
+shares and leaves the net income of the past periods the same, gold counts it as a split. The company
+restated its past earnings per share by this ratio, so the counts before that date need the ratio too.
 At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
+[STA-1080](https://linear.app/state-machine/issue/STA-1080), accessed 2026-12-25, checks the four rows
+that say "Not checked".
+
+A second measurement compares `gold.shares` under the old and the new rule, on the same day. It counts
+the steps between two dates where the count changes by more than 10 times. They fall from 1,572 to
+1,494. 102 companies have fewer steps, and 38 have more. At many of the 38, the count grows a lot after
+the split, such as from 1,011,365 to 484,670,610 at CIK 1559754. Without the split, the old counts hide
+this growth. No one has checked each of the 38.
 
 Sirius XM and Microvast get no split. Both merged, and the later filings show another income or more
 shares.

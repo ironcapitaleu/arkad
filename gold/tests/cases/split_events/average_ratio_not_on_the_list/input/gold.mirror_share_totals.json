@@ -346,5 +346,53 @@
     "accepted": null,
     "source": "instance",
     "unit_key": "2020-08-01"
+  },
+  {
+    "filing_id": "sec:0000000026-19-000000",
+    "cik": "0000000026",
+    "period_end": "2018-12-31",
+    "value": 30000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01"
+  },
+  {
+    "filing_id": "sec:0000000026-19-000001",
+    "cik": "0000000026",
+    "period_end": "2018-12-31",
+    "value": 2000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2019-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-08-01"
+  },
+  {
+    "filing_id": "sec:0000000027-19-000000",
+    "cik": "0000000027",
+    "period_end": "2018-12-31",
+    "value": 30000000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2019-05-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-05-01"
+  },
+  {
+    "filing_id": "sec:0000000027-19-000001",
+    "cik": "0000000027",
+    "period_end": "2018-12-31",
+    "value": 1500000,
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
+    "filed": "2019-08-01",
+    "accepted": null,
+    "source": "instance",
+    "unit_key": "2019-08-01"
   }
 ]

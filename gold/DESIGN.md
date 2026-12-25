@@ -809,7 +809,9 @@ The totals or the classes can show the same split with a ratio of the list. If t
 of the averages, the two are one split. Gold takes the ratio of the list and the date of the earlier
 filing.
 
-A ratio can hold two splits, if both come between the two filings.
+A ratio can hold two splits, if both come between the two filings. A merger can also look like a split,
+if the company restates its past earnings per share and its past net income stays the same. American
+Airlines shows 1 for 2.68 after its merger of 2013.
 
 **The first filing with the new shares gets the split.** A filing can use the new shares without a
 period from before the split. The first filing that shows an old period again then comes later. So
@@ -846,7 +848,8 @@ and the totals or the classes show the other one:
 - The averages show their split first, and the other one follows less than nine months later.
 
 If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
-For a ratio of the averages that is not on the list, this limit is 13%.
+Between a ratio of the averages that is not on the list and a ratio of the totals or the classes, this
+limit is 13%.
 
 ### `segments`
 
