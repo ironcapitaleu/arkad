@@ -459,10 +459,15 @@ pub struct FilingRows {
   `ShareRepurchases` ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md), Amendment 1).
   A unit of `transform_version` 37 or later holds these values. A unit of an older version has no value
   there, until a full replay writes the unit again.
+- `ParseInstanceFiling` finds the namespace of the filer by the date of its schema file
+  ([ADR 0178](../../../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). An instance unit of
+  `transform_version` 38 or later holds the filing ID as the family of the facts and the members in this
+  namespace. In an older unit, they have an undeclared family if their prefix does not name the schema file. A full
+  replay writes the unit again.
 - If no other rule gives the capital expenditures, the filing gets the sum of the purchase lines of its own
   calculation linkbase. If its complete statement has none, the value is 0
   ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Only a Notes filing gives these
-  sums to the parser. A unit of `transform_version` 38 or later holds these values. A unit of an older version has no
+  sums to the parser. A unit of `transform_version` 39 or later holds these values. A unit of an older version has no
   value there, until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
