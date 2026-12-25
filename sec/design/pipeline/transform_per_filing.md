@@ -144,7 +144,8 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 | `2016q2` | 7,277 | 7,266 |
 | `2024q1` | 5,770 | 5,613 |
 
-No rule reads the `cal` rows of a filing. `xbrl` takes its calculation tree from the taxonomy
+[ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
+needs them. No rule reads the `cal` rows of a filing. `xbrl` takes its calculation tree from the taxonomy
 release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
@@ -158,7 +159,8 @@ bucket split as the fallback.
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
 
 Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 156,890
-`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables (measured on 2026-12-25).
+`cal` rows of 4,784 filings and adds 12 MB to the peak of the small tables,
+and 1.8 s to their read of 4.7 s (measured on 2026-12-25).
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.

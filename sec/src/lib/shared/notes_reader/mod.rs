@@ -47,7 +47,7 @@ use columns::{
 };
 
 /// The start of the name of each US GAAP total of the investing cash flow, with and without the
-/// discontinued operations.
+/// discontinued operations. An element of the filer with this start counts too.
 const INVESTING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInInvestingActivities";
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
@@ -566,6 +566,23 @@ mod tests {
         ]);
 
         let expected_result = vec!["CapitalExpenditures", "InvestingCashFlow"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_group_when_its_total_covers_only_the_continuing_operations() {
+        let maps = maps_with_cal(&[(
+            SELECTED_ADSH,
+            "2",
+            "1",
+            "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+            "CapitalExpenditures",
+        )]);
+
+        let expected_result = vec!["CapitalExpenditures"];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 
