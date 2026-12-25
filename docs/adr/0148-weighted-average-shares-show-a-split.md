@@ -352,6 +352,97 @@ The rule does not cover these cases:
 
 Source: as in Amendment 6.
 
+## Amendment 8: A Reverse Split Can Have Any Ratio
+
+Date: 2026-12-25. Decided by: the agent of [STA-973](https://linear.app/state-machine/issue/STA-973),
+accessed 2026-12-25. Reason: the list of split ratios holds whole numbers up to 100, and 3:2. Restated
+averages with the same net income and fitting earnings show 1,634 changes at 512 companies that no split
+covers. 943 of them, at 282 companies, have a ratio above 100. Lipocine rounds 1:17 to 1:16.91.
+
+1. A pair of averages can show a reverse split of any ratio below 2:3. The net income and the earnings
+   per share must be in both filings and confirm it.
+2. A total of a date that both filings show must fall by the same ratio, within 3%. If there is no such
+   date, a second period of the same two filings must show the ratio within 0.5%.
+3. If only a second period confirms the ratio, the newest total must fall. Above 1:100, both filings
+   must give a total instead, and its change does not count.
+4. A split of the list, the totals, or the classes that overlaps the pair counts, and the pair does not.
+5. The split keeps the ratio of the averages. Above 1:100 it is rounded to a whole number. If the
+   totals or the classes show a split of the list within 13% of it, the two are one split. It takes the
+   ratio of the list and the date of the earlier filing. The largest gap of a filed ratio is 11.5%, at
+   Mustang Bio. Two real splits within 13%, such as 1:10 and 1:11 in neighboring filings, count once.
+
+The list still holds for the totals, the classes, and a split that adds shares. This replaces the limit
+of 100 for the averages only.
+
+| Option | Result on gold | Verdict |
+| ------ | -------------- | ------- |
+| A limit of 3% around a whole number, two periods, up to 1:100 | About 26 companies. Misses 1:2.5 and 1:150 | Rejected |
+| Any ratio, also for shares that grow | Adds Ally Financial, 310:1, and Clarivate, 132:1. These are listings and mergers, not splits | Rejected |
+| Any ratio below 2:3, and it can displace a split of the list | At CERO Therapeutics, 1:1,552 of the merger displaces the real 1:100 | Rejected |
+| Any ratio below 2:3, only where no other split overlaps | 282 new splits at 252 companies | Chosen |
+| Above 1:100, the newest total must move with the ratio | Drops 47 of the 203 new splits that a script can match with their pair. 12 of the 47 have a filed ratio, and it confirms 8 of them, such as Delcath, 1:350 | Rejected |
+| Round to the nearest whole number | Wrong for SOBR Safe, 1:33.26, and for United Community Bancorp, 1:1.52 | Rejected |
+
+Measurement on 2026-12-25, with the query on `gold` in dev: 4,224 splits become 4,505. 282 rows
+are new, and one of them is an old split at another date. 216 of the new
+ones are above 1:100. One old split, 1:100 at HK Battery Technology, moves from 2015-04-07 to 2014-11-19. `data.sec.gov` gives a split ratio that the company files near the date for 65 of
+the 282. For 49, that ratio agrees within 3%. For 2, two filed ratios multiply to it. The other 14 differ:
+
+- At 3, the filed ratio is 7% to 12% larger: AquaBounty, 1:18.55 and 1:20, Mustang Bio, 1:13.45 and 1:15,
+  and Steel Connect, 1:9.33 and 1:10.
+- At 11, the filed ratio does not describe the split that the averages show:
+
+| Company | Averages | Filed ratio, and the years of its filings | Finding |
+| ------- | -------- | ----------------------------------------- | ------- |
+| SAExploration | 1:135, 2016 | 1:20, 2018 to 2020 | Another split, years later |
+| BrewBilt Manufacturing | 1:3,000, 2019 | 1:150, 2016 to 2017 | Another split, years earlier |
+| Tonix | 1:31.6, 2022 | 1:10, 2019 to 2020 | Another split, years earlier |
+| Talis | 1:14.79, 2023 | 1:1.43, 2021 | Another ratio, years earlier |
+| VeriTeq | 1:10,065,294, 2016 | 1:30, 2014 | Another split, years earlier |
+| CIK 1896425 | 1:19,982, 2026 | 1:100, 2026 | Not checked. It can hold two splits |
+| Bio Green Med | 1:240, 2026 | 1:14.93, 2024 to 2025 | Not checked. It can hold two splits |
+| CatchMark | 1:2.5, 2013 | 1:10, 2014 to 2015 | Not checked |
+| Logiq | 1:9,999, 2014 | 1:1,000 and 1:100,000, 2015 to 2017 | Not checked |
+| American Airlines | 1:2.68, 2014 | 1, 2015 | No split ratio. The averages change with the merger of 2013 |
+| DZS | 1:3.56, 2017 | 1:5, 2017 to 2019 | The averages hold the split and the merger of 2016 |
+
+Gold keeps all 11 rows. American Airlines and DZS show a limit of the rule. A merger can change the
+shares and leave the net income of the past periods the same. Gold then counts it as a split. Each
+of the two restated its past earnings per share by its ratio, so the per-share values need it. A share
+count can still be wrong. At DZS, a count from between the merger and the split needs 1:5, so gold shows it 40% too
+large. Without the row, it is 5 times too large.
+At VeriTeq, 1:10,065,294 can hold several splits, and no one has checked it.
+[STA-1080](https://linear.app/state-machine/issue/STA-1080), accessed 2026-12-25, checks the four rows
+that say "Not checked", VeriTeq, and the two open splits below.
+
+A second measurement compares `gold.shares` under the old and the new rule, on the same day. It counts
+the steps between two dates where the count changes by more than 10 times. They fall from 1,572 to
+1,494. 102 companies have fewer steps, and 38 have more.
+
+A false split adds a step. So a script compared the 42 new splits of the 38 companies with the newest
+total of each filing. It took the largest fall between two filings in a row near the split:
+
+- At 9, the total falls by the ratio, within 20%.
+- At 30, it falls by a factor from 2 up to the ratio. That agrees with a split and new shares after it,
+  but it does not prove the ratio. At CIK 1559754, with 1:1,300, the total goes from 277,439,783 to 1,011,365, and
+  then to 484,670,610.
+  One of them, CIK 1861622, 1:225, files a total of 225, which is the ratio and not a count. Without it,
+  the total goes from 14,755,144 to 1,629,861.
+- At 3, it falls by less than 2. Condor Hospitality files the ratio, 1:6.5. The other two are open. At CIK
+  1586495, 1:3.135, the average goes from 31,350,683 to 10,000,000, which looks like a merger. At CIK
+  1447382, the ratio is 1:9,200.
+
+A count after a very large ratio can round to 0. The rows with 0 shares rise from 100 at 6 companies to
+245 at 19. The newest of them is of 2023-06-30.
+
+Sirius XM and Microvast get no split. Both merged, and the later filings show another income or more
+shares.
+
+Sources: the measurement as in Amendment 3. The filed ratios:
+`data.sec.gov/api/xbrl/companyconcept`, with the elements
+`StockholdersEquityNoteStockSplitConversionRatio1` and `StockholdersEquityReverseStockSplit`, read on
+2026-12-25.
+
 ## Options Considered
 
 | Option | Found | Verdict |
