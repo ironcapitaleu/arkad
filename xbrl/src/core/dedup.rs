@@ -134,7 +134,7 @@ pub struct Series {
 /// - A value with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`], [`RuleId::FILED_SUM_KIND`], or
 ///   [`RuleId::NONE_REPORTED_KIND`] gives way to an equal or higher value of any other kind, also to a
 ///   narrow part or line total. These three are the weakest values, because no concept of the taxonomy names the
-///   whole amount.
+///   whole amount. Among them, a parts total is the strongest and a zero without the line is the weakest.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover the line total of two concepts:
@@ -219,9 +219,18 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
 /// Drops the candidates that are newer than a stronger value, if the newest one gives way to it, as
 /// [`newest_filing`] defines it. `group` holds one series, from the oldest filing to the newest.
 ///
-/// A value of the weakest kinds first meets the newest value of another kind. The value that then stands can
-/// give way to a filed total.
+/// A value meets the newest value of a stronger kind, one kind after the other: a zero of a statement without the
+/// line, then a filed sum, then a parts total. The value that then stands can give way to a filed total.
 pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
+    drop_newer_than(group, |candidate| {
+        ValueKind::of(&candidate.rule) == ValueKind::NoneReported
+    });
+    drop_newer_than(group, |candidate| {
+        matches!(
+            ValueKind::of(&candidate.rule),
+            ValueKind::NoneReported | ValueKind::FiledSum
+        )
+    });
     drop_newer_than(group, is_weakest);
     drop_newer_than(group, is_weaker);
 }
@@ -866,6 +875,50 @@ mod tests {
             "621000000",
             "167000000",
             "us-gaap/filed-sum/capital-expenditures@1",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_sum_when_a_newer_filing_reports_none_of_the_line() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "0",
+            "us-gaap/none-reported/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/filed-sum/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_parts_total_when_a_newer_filing_gives_a_lower_filed_sum() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/filed-sum/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/parts-total/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
         );
 
         let expected_result = vec![BigDecimal::from(621_000_000)];

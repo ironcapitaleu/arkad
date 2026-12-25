@@ -1,0 +1,207 @@
+//! # Filed Sum Rules
+//!
+//! Provides the [`FiledSumRules`] trait, which a plug-in implements next to [`Taxonomy`] to find the lines of a
+//! standard concept in the calculation linkbase of the filer.
+//!
+//! The rules are data. The core runs them, so it names no concept of a taxonomy.
+
+use serde::Serialize;
+
+use super::Taxonomy;
+use crate::core::concept::ConceptName;
+use crate::core::elements::CanonicalElementKind;
+use crate::core::rule::RuleId;
+
+/// The rules that find the lines of a standard concept in the calculation linkbase of the filer.
+///
+/// A plug-in without such rules does not implement this trait.
+///
+/// # Required Traits
+///
+/// - [`Taxonomy`]: a candidate carries the release of its plug-in, and the registry routes by the families of
+///   the plug-in.
+pub trait FiledSumRules: Taxonomy {
+    /// Returns the rules, at most one per standard concept.
+    fn filed_sum_rules(&self) -> &[FiledSumRule];
+}
+
+/// The rule that finds the lines of one standard concept in the calculation linkbase of the filer.
+///
+/// [`add_filed_sums`](crate::core::filed_sum::add_filed_sums) applies it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct FiledSumRule {
+    /// The standard concept.
+    pub element: CanonicalElementKind,
+    /// The ID of the rule that adds the counted lines, of the kind [`RuleId::FILED_SUM_KIND`].
+    pub sum_rule: RuleId,
+    /// The ID of the rule for a statement with no counted line, of the kind
+    /// [`RuleId::NONE_REPORTED_KIND`].
+    pub none_rule: RuleId,
+    /// The totals of the section that holds the lines, for example the investing cash flow.
+    pub section_totals: Vec<ConceptName>,
+    /// The concepts that mark the sum of the whole statement: a parent with one of them as a child.
+    pub statement_marks: Vec<ConceptName>,
+    /// The words that sort the lines.
+    pub words: LineWords,
+}
+
+/// The words that sort a line of a filed sum by the name of its element.
+///
+/// Every word is in lowercase and matches any part of the name in lowercase. So the words sort the elements
+/// of the taxonomy and the elements of the filer alike.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct LineWords {
+    /// The words that the sort removes from the name first, because they name the section.
+    pub ignored: &'static [&'static str],
+    /// The words of a line of another section of the statement.
+    pub other_sections: &'static [&'static str],
+    /// The first words of a line that is not counted if it is cash in.
+    pub cash_in_starts: &'static [&'static str],
+    /// The first words of a net line. It begins with a word of `cash_in_starts`, but can hide a purchase.
+    pub net_starts: &'static [&'static str],
+    /// The words of a counted line.
+    pub counted: &'static [&'static str],
+    /// The words that make a line with a counted word unclear.
+    pub not_counted: &'static [&'static str],
+    /// The words that make any other line unclear.
+    pub unclear: &'static [&'static str],
+    /// The words of a line that is certainly not counted.
+    pub known: &'static [&'static str],
+}
+
+/// What the name of a line says about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+pub enum LineSort {
+    /// The line counts for the standard concept.
+    Counted,
+    /// The line is certainly something else.
+    NotCounted,
+    /// The name does not say if the line counts, for example "other".
+    Unclear,
+}
+
+impl LineWords {
+    /// Returns `true` if `name`, the local name of an element, is a line of another section of the statement.
+    #[must_use]
+    pub fn is_other_section(&self, name: &str) -> bool {
+        let name = name.to_lowercase();
+        self.other_sections.iter().any(|word| name.contains(word))
+    }
+
+    /// Returns what `name`, the local name of an element, says about its line. `is_cash_out` tells if the line
+    /// lowers the cash. A name with no word of the lists is unclear.
+    ///
+    /// The first words of cash in decide only for a line that is cash in, because a filer can name a purchase
+    /// `ProceedsUsedInPurchaseOf...`.
+    #[must_use]
+    pub fn sort(&self, name: &str, is_cash_out: bool) -> LineSort {
+        let mut name = name.to_lowercase();
+        for word in self.ignored {
+            name = name.replace(word, "");
+        }
+        let holds = |words: &[&str]| words.iter().any(|word| name.contains(word));
+        let starts = |words: &[&str]| words.iter().any(|word| name.starts_with(word));
+        if !is_cash_out && starts(self.cash_in_starts) && !starts(self.net_starts) {
+            LineSort::NotCounted
+        } else if holds(self.counted) {
+            if holds(self.not_counted) {
+                LineSort::Unclear
+            } else {
+                LineSort::Counted
+            }
+        } else if !holds(self.unclear) && holds(self.known) {
+            LineSort::NotCounted
+        } else {
+            LineSort::Unclear
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    const WORDS: LineWords = LineWords {
+        ignored: &["section"],
+        other_sections: &["elsewhere"],
+        cash_in_starts: &["proceeds"],
+        net_starts: &["proceedspayments"],
+        counted: &["tool"],
+        not_counted: &["loan"],
+        unclear: &["other"],
+        known: &["loan", "share"],
+    };
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+
+    #[test]
+    const fn should_implement_auto_traits_for_filed_sum_rule() {
+        implements_auto_traits::<FiledSumRule>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_line_words() {
+        implements_auto_traits::<LineWords>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_line_sort() {
+        implements_auto_traits::<LineSort>();
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_a_name_of_cash_in_is_cash_in() {
+        let expected_result = LineSort::NotCounted;
+
+        let result = WORDS.sort("ProceedsFromTools", false);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_name_of_cash_in_is_cash_out() {
+        let expected_result = LineSort::Counted;
+
+        let result = WORDS.sort("ProceedsUsedInPurchaseOfTools", true);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_net_line_is_cash_in() {
+        let expected_result = LineSort::Counted;
+
+        let result = WORDS.sort("ProceedsPaymentsForTools", false);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_counted_word_stands_next_to_another_word() {
+        let expected_result = LineSort::Unclear;
+
+        let result = WORDS.sort("LoanForTools", true);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_only_an_ignored_word_matches() {
+        let expected_result = LineSort::Unclear;
+
+        let result = WORDS.sort("SectionPayments", true);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_other_section_when_the_name_has_its_word_in_another_case() {
+        let expected_result = true;
+
+        let result = WORDS.is_other_section("CashElsewhere");
+
+        assert_eq!(result, expected_result);
+    }
+}

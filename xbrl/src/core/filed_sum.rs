@@ -3,7 +3,7 @@
 //! Provides [`add_filed_sums`], which finds the lines of a standard concept in the calculation linkbase of
 //! the filer. The linkbase says which lines the filer adds up to which total, its own elements included.
 //!
-//! The rules come from [`Taxonomy::filed_sum_rules`], so this module names no concept of a taxonomy.
+//! The rules come from [`FiledSumRules::filed_sum_rules`], so this module names no concept of a taxonomy.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,8 +19,8 @@ use super::fact::{AsIsFact, Decimals, Dimensions, FactValue};
 use super::filing::EntityId;
 use super::period::Period;
 use super::rule::RuleId;
-use super::taxonomy::Taxonomy;
-use super::taxonomy::reference::{CalculationArc, FiledSumRule, LineSort};
+use super::taxonomy::filed_sum::{FiledSumRule, FiledSumRules, LineSort};
+use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 use super::unit::Unit;
 
@@ -31,20 +31,21 @@ use super::unit::Unit;
 /// not, gets no filed sum. Only values without dimensions count.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total
-///    of the section, or zero, the sum of the whole statement can take its place. A line without a value
+///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one of its lines is
+///    not, because the section is then not proven. A line without a value
 ///    counts as zero. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it.
-///    [`LineWords::sort`](super::taxonomy::reference::LineWords::sort) then sorts each line that is not
+///    [`LineWords::sort`](super::taxonomy::filed_sum::LineWords::sort) then sorts each line that is not
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
 ///    [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the period gets no candidate.
 ///
 /// A counted line that is cash in is a net sale. It adds nothing, and it is unclear, because it can hide a
-/// purchase. If more than one sum proves the total, the one with the most lines counts. A counted line of
-/// another sum of the section stops the zero, also if that sum proves nothing.
+/// purchase. If more than one sum proves the total, the one with the most lines counts. A counted line below
+/// any sum of the section or of the whole statement stops the zero, also if that sum proves nothing.
 #[must_use]
 pub fn add_filed_sums(
     resolved: FilingCandidates,
@@ -136,6 +137,13 @@ struct Line<'a> {
     cash: BigDecimal,
 }
 
+impl Line<'_> {
+    fn sort(&self, rule: &FiledSumRule) -> LineSort {
+        rule.words
+            .sort(self.concept.local_name(), self.cash.is_negative())
+    }
+}
+
 /// The sums of the linkbase: per role and parent, each child with its weight.
 struct FiledSums<'a> {
     by_role: BTreeMap<&'a str, BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>>,
@@ -172,43 +180,42 @@ impl<'a> FiledSums<'a> {
             .collect()
     }
 
-    /// Returns `true` if a role with a total of the section has a counted line that is cash out, also if its
-    /// lines do not add up.
-    fn name_a_counted_line(&self, rule: &FiledSumRule, values: &Values<'_>) -> bool {
+    /// Returns `true` if a counted line that is cash out or has a conflict stands below a sum that `is_root`
+    /// accepts, also if the sum does not add up.
+    fn name_a_counted_line(
+        &self,
+        rule: &FiledSumRule,
+        values: &Values<'_>,
+        is_root: impl Fn(&ConceptName, &[&CalculationArc]) -> bool,
+    ) -> bool {
         self.by_role
             .values()
-            .filter(|sums| {
-                rule.section_totals
-                    .iter()
-                    .any(|total| sums.contains_key(total))
-            })
-            .flat_map(|sums| sums.values().flatten())
-            .any(|arc| {
-                rule.words.sort(arc.child.local_name()) == LineSort::Counted
-                    && values.get(&arc.child).is_some_and(|line| {
-                        line.is_none_or(|line| (&arc.weight * line.value).is_negative())
-                    })
-            })
+            .flat_map(|sums| sums.iter().map(move |(parent, arcs)| (sums, *parent, arcs)))
+            .filter(|(_, parent, arcs)| is_root(parent, arcs))
+            .any(|(sums, parent, _)| has_counted_line_below(parent, sums, values, rule))
+    }
+
+    /// Returns `true` if a sum whose parent `is_root` accepts has a line that is not zero.
+    fn have_a_line(&self, values: &Values<'_>, is_root: impl Fn(&ConceptName) -> bool) -> bool {
+        self.by_role
+            .values()
+            .flatten()
+            .filter(|(parent, _)| is_root(parent))
+            .flat_map(|(_, arcs)| arcs)
+            .any(|arc| is_not_zero(&arc.child, values))
     }
 }
 
-/// Returns each plug-in that resolves a concept of `sums` and has a rule, once.
-fn plugins_of<'a>(sums: &[CalculationArc], registry: &Registry<'a>) -> Vec<&'a dyn Taxonomy> {
-    let mut seen = BTreeSet::new();
+/// Returns each plug-in that resolves a concept of `sums` and has filed sum rules, once.
+fn plugins_of<'a>(sums: &[CalculationArc], registry: &Registry<'a>) -> Vec<&'a dyn FiledSumRules> {
+    let mut families = BTreeSet::new();
+    let mut releases = BTreeSet::new();
     sums.iter()
         .flat_map(|arc| [arc.parent.family(), arc.child.family()])
-        .filter(|family| seen.insert(*family))
-        .filter_map(|family| registry.resolver(family))
-        .filter(|plugin| !plugin.filed_sum_rules().is_empty())
-        .fold(Vec::new(), |mut plugins: Vec<&dyn Taxonomy>, plugin| {
-            if !plugins
-                .iter()
-                .any(|known| known.release() == plugin.release())
-            {
-                plugins.push(plugin);
-            }
-            plugins
-        })
+        .filter(|family| families.insert(*family))
+        .filter_map(|family| registry.filed_sum_rules(family))
+        .filter(|plugin| releases.insert(&plugin.release().id))
+        .collect()
 }
 
 fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
@@ -239,22 +246,24 @@ fn counted_lines<'v>(
     sums: &FiledSums<'_>,
     values: &Values<'v>,
 ) -> Option<Vec<Line<'v>>> {
-    let mut proven = sums.proven(rule, values, |parent, _| {
-        rule.section_totals.contains(parent)
-    });
+    let is_section = |parent: &ConceptName| rule.section_totals.contains(parent);
+    let is_statement = |parent: &ConceptName, arcs: &[&CalculationArc]| {
+        !rule.statement_marks.contains(parent)
+            && arcs
+                .iter()
+                .any(|arc| rule.statement_marks.contains(&arc.child))
+    };
+    let mut proven = sums.proven(rule, values, |parent, _| is_section(parent));
     if proven.is_empty() {
-        let has_section = rule.section_totals.iter().any(|total| {
-            values
-                .get(total)
-                .is_some_and(|value| value.is_none_or(|reported| !reported.value.is_zero()))
-        });
+        let has_section = rule
+            .section_totals
+            .iter()
+            .any(|total| is_not_zero(total, values))
+            || sums.have_a_line(values, is_section);
         if has_section {
             return None;
         }
-        proven = sums.proven(rule, values, |_, arcs| {
-            arcs.iter()
-                .any(|arc| rule.statement_marks.contains(&arc.child))
-        });
+        proven = sums.proven(rule, values, is_statement);
     }
     let longest = proven.iter().max_by_key(|lines| lines.len())?;
     let counted: Vec<Line<'v>> = counted_cash_out(rule, longest).cloned().collect();
@@ -263,8 +272,11 @@ fn counted_lines<'v>(
     }
     let is_clear = longest
         .iter()
-        .all(|line| rule.words.sort(line.concept.local_name()) == LineSort::NotCounted);
-    (is_clear && !sums.name_a_counted_line(rule, values)).then(Vec::new)
+        .all(|line| line.sort(rule) == LineSort::NotCounted);
+    let names_a_counted_line = sums.name_a_counted_line(rule, values, |parent, arcs| {
+        is_section(parent) || is_statement(parent, arcs)
+    });
+    (is_clear && !names_a_counted_line).then(Vec::new)
 }
 
 /// Returns the counted lines of `lines` that are cash out.
@@ -272,9 +284,9 @@ fn counted_cash_out<'l, 'v>(
     rule: &'l FiledSumRule,
     lines: &'l [Line<'v>],
 ) -> impl Iterator<Item = &'l Line<'v>> {
-    lines.iter().filter(|line| {
-        line.cash.is_negative() && rule.words.sort(line.concept.local_name()) == LineSort::Counted
-    })
+    lines
+        .iter()
+        .filter(|line| line.cash.is_negative() && line.sort(rule) == LineSort::Counted)
 }
 
 /// Returns `true` if the filing reports `parent`, and the values of `arcs` give its value within the rounding
@@ -328,7 +340,9 @@ fn lines_below<'v>(
                 continue;
             }
             let weight = &weight * &arc.weight;
-            let gives_way = rule.words.sort(arc.child.local_name()) != LineSort::Counted
+            let cash = &weight * line.value;
+            let sort = rule.words.sort(arc.child.local_name(), cash.is_negative());
+            let gives_way = sort != LineSort::Counted
                 && sums
                     .get(&arc.child)
                     .is_some_and(|arcs| adds_up(&arc.child, arcs, values));
@@ -338,7 +352,7 @@ fn lines_below<'v>(
                 lines.push(Line {
                     concept: &line.fact.concept,
                     fact: line.fact,
-                    cash: weight * line.value,
+                    cash,
                 });
             }
         }
@@ -346,10 +360,48 @@ fn lines_below<'v>(
     lines
 }
 
+/// Returns `true` if a counted line that is cash out or has a conflict stands below `root`. The lines of the
+/// other sections do not count.
+fn has_counted_line_below(
+    root: &ConceptName,
+    sums: &BTreeMap<&ConceptName, Vec<&CalculationArc>>,
+    values: &Values<'_>,
+    rule: &FiledSumRule,
+) -> bool {
+    let mut seen = BTreeSet::from([root]);
+    let mut open = vec![(root, BigDecimal::from(1))];
+    while let Some((parent, weight)) = open.pop() {
+        for arc in sums.get(parent).into_iter().flatten() {
+            let name = arc.child.local_name();
+            if rule.words.is_other_section(name) || !seen.insert(&arc.child) {
+                continue;
+            }
+            let weight = &weight * &arc.weight;
+            let is_cash_out = match values.get(&arc.child) {
+                None => false,
+                Some(None) => true,
+                Some(Some(line)) => (&weight * line.value).is_negative(),
+            };
+            if is_cash_out && rule.words.sort(name, true) == LineSort::Counted {
+                return true;
+            }
+            open.push((&arc.child, weight));
+        }
+    }
+    false
+}
+
+/// Returns `true` if the filing reports `concept` with a value other than zero or with a conflict.
+fn is_not_zero(concept: &ConceptName, values: &Values<'_>) -> bool {
+    values
+        .get(concept)
+        .is_some_and(|value| value.is_none_or(|reported| !reported.value.is_zero()))
+}
+
 /// Returns the candidate of `lines`: their sum, or zero if there are none.
 fn candidate(
     rule: &FiledSumRule,
-    plugin: &dyn Taxonomy,
+    plugin: &dyn FiledSumRules,
     key: &PeriodKey,
     values: &Values<'_>,
     lines: &[Line<'_>],
@@ -445,7 +497,9 @@ mod tests {
     fn capital_expenditures_of(facts: &[AsIsFact], sums: &[Arc<'_>]) -> Vec<Candidate> {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
-            .expect("Given one plug-in, the creation should always succeed");
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_filed_sum_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
         add_filed_sums(resolved, &copies, &arcs(sums), &registry)
@@ -708,17 +762,16 @@ mod tests {
     }
 
     #[test]
-    fn should_give_nothing_when_the_linkbase_has_no_lines_of_a_filed_investing_total() {
+    fn should_give_nothing_when_no_sum_names_the_filed_investing_total() {
         let rows = [
             (CHANGE_IN_CASH, 5),
             (OPERATING, -10),
-            (FINANCING, 35),
+            (FINANCING, 15),
             (INVESTING, -20),
         ];
         let sums = [
             ("cash", CHANGE_IN_CASH, OPERATING, 1),
             ("cash", CHANGE_IN_CASH, FINANCING, 1),
-            ("cash", CHANGE_IN_CASH, INVESTING, 1),
         ];
 
         let expected_result = Vec::new();
@@ -744,13 +797,121 @@ mod tests {
     }
 
     #[test]
-    fn should_give_nothing_when_a_line_has_a_conflict() {
-        let mut facts = facts(&[(INVESTING, -20), (SECURITIES, 20), (SECURITIES, 30)]);
-        facts[2].copy_rank = 1;
+    fn should_give_nothing_when_only_a_line_with_a_conflict_is_missing_from_the_total() {
+        let mut facts = facts(&[
+            (INVESTING, -20),
+            (SECURITIES, 20),
+            ("PaymentsToAcquireInvestments", 3),
+            ("PaymentsToAcquireInvestments", 5),
+        ]);
+        facts[3].copy_rank = 1;
+        let sums = [
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", INVESTING, "PaymentsToAcquireInvestments", -1),
+        ];
 
         let expected_result: Vec<Candidate> = Vec::new();
 
-        let result = capital_expenditures_of(&facts, &[("cash", INVESTING, SECURITIES, -1)]);
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_the_sum_of_the_operating_cash_flow_adds_up() {
+        let continuing = "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations";
+        let rows = [
+            (CHANGE_IN_CASH, 5),
+            (OPERATING, 10),
+            (continuing, 10),
+            (REAL_ESTATE, 20),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, REAL_ESTATE, -1),
+            ("cash", OPERATING, continuing, 1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_subtotal_of_payments_names_a_purchase_and_does_not_add_up() {
+        let subtotal = "filer:PaymentsForBusinessesAndInvestments";
+        let rows = [
+            (INVESTING, -100),
+            (subtotal, 100),
+            (REAL_ESTATE, 60),
+            (SECURITIES, 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, subtotal, -1),
+            ("cash", subtotal, REAL_ESTATE, 1),
+            ("cash", subtotal, SECURITIES, 1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_only_the_operating_cash_flow_names_real_estate() {
+        let operating_line = "IncreaseDecreaseInRealEstate";
+        let rows = [
+            (INVESTING, -20),
+            (SECURITIES, 20),
+            (OPERATING, -10),
+            (operating_line, 10),
+        ];
+        let sums = [
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", OPERATING, operating_line, -1),
+        ];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_investing_total_is_zero_and_its_lines_do_not_add_up() {
+        let rows = [
+            (CHANGE_IN_CASH, 5),
+            (OPERATING, 5),
+            (INVESTING, 0),
+            (OTHER, 7),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, INVESTING, 1),
+            ("cash", INVESTING, OTHER, -1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_a_purchase_when_the_filer_names_it_as_proceeds() {
+        let purchase = "filer:ProceedsFromAcquisitionOfPropertyAndEquipment";
+        let rows = [(INVESTING, -30), (purchase, -30)];
+        let sums = [("cash", INVESTING, purchase, 1)];
+
+        let expected_result = sum_of(30);
+
+        let result = values(&rows, &sums);
 
         assert_eq!(result, expected_result);
     }

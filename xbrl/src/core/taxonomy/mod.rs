@@ -9,6 +9,8 @@
 //! ## Modules
 //!
 //! - [`family`]: How a plug-in declares a namespace family.
+//! - [`filed_sum`]: The [`filed_sum::FiledSumRules`] trait that finds the lines of a standard concept in the
+//!   calculation linkbase of the filer.
 //! - [`reference`](mod@reference): The alias lists, the calculation tree, and the element reference data.
 //! - [`removed`]: The [`removed::RemovedElements`] trait that gives the elements a release removed.
 //! - [`registry`]: Routes a fact to the plug-in that resolves its family, and splits namespaces.
@@ -18,7 +20,7 @@
 //! - [`template`]: The [`template::TemplateRules`] trait that tells the industry of a filing.
 
 use self::family::FamilyDeclaration;
-use self::reference::{CalculationTree, ConceptAliases, ElementReference, FiledSumRule};
+use self::reference::{CalculationTree, ConceptAliases, ElementReference};
 use super::concept::ConceptName;
 use super::release::TaxonomyRelease;
 
@@ -67,6 +69,7 @@ macro_rules! named_variants {
 pub(super) use named_variants;
 
 pub mod family;
+pub mod filed_sum;
 pub mod reference;
 pub mod registry;
 pub mod removed;
@@ -91,12 +94,6 @@ pub trait Taxonomy: Send + Sync {
 
     /// Returns the arcs of the calculation linkbase.
     fn calculation_tree(&self) -> &CalculationTree;
-
-    /// Returns the rules that find the lines of a standard concept in the calculation linkbase of the filer.
-    /// A plug-in without such rules returns none.
-    fn filed_sum_rules(&self) -> &[FiledSumRule] {
-        &[]
-    }
 
     /// Returns the reference data of one element, or `None` if the plug-in has none, as for an
     /// extension concept.

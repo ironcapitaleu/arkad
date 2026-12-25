@@ -40,7 +40,8 @@ use crate::core::elements::{
     DebtMaturityConcept, IncomeStatementConcept, PerShareConcept, ShareCountConcept,
 };
 use crate::core::scope::Scope;
-use crate::core::taxonomy::reference::{LineTotalOrder, LineWords, NeededLines};
+use crate::core::taxonomy::filed_sum::LineWords;
+use crate::core::taxonomy::reference::{LineTotalOrder, NeededLines};
 
 /// A mapping from one or more XBRL concept names to a standard concept.
 ///
@@ -3007,6 +3008,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "timberland",
         "tools",
         "vehicle",
+        "vendingmachine",
         "vessel",
         "watersystem",
         "website",
@@ -3052,8 +3054,6 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "projects",
     ],
     known: &[
-        "acquired",
-        "acquisition",
         "advance",
         "affiliate",
         "bitcoin",
@@ -3067,6 +3067,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "contingent",
         "crypto",
         "debt",
+        "decommissioning",
         "deconsolid",
         "deposit",
         "derivative",
@@ -3084,9 +3085,9 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "intangible",
         "intellectual",
         "interest",
-        "invest",
-        "lease",
         "licens",
+        "investedasset",
+        "investments",
         "loan",
         "maturit",
         "merger",

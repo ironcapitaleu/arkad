@@ -55,8 +55,9 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// so if the original year has another scope than the nine months, or if no filing reported the nine
 /// months by then. The fourth quarter can then mix two bases.
 ///
-/// The two inputs must also be of one kind: both filed totals, both a narrow part or a line total, or both
-/// a parts total (see [`newest_filing`](super::dedup::newest_filing)). If the kinds differ, the rule takes the
+/// The kinds of the two inputs must fit: both are filed totals, both a narrow part or a line total, both a parts
+/// total, or both a filed sum (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
+/// the line fit every year. If the kinds do not fit, the rule takes the
 /// newest nine months of the kind of the year. If no filing reports them, it takes the newest year of
 /// the kind of the nine months. Without such a year, it derives nothing.
 ///
@@ -150,7 +151,8 @@ fn original_year(
 /// Returns the year and the nine months of kinds that fit, or `None` if no filing gives such a pair.
 ///
 /// [`ValueKind`] gives the kind of a value, and [`ValueKind::can_subtract`] says which kinds fit. If the two do
-/// not fit, the newest nine months of a kind that fits `year` replace `nine_months`. If there are none, the newest
+/// not fit, the newest nine months of the kind of `year` replace `nine_months`. A replacement never reports none of
+/// the line next to a year that has it, because newer nine months have a value. If there are none, the newest
 /// year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
 /// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
 fn of_fitting_kinds(
@@ -167,7 +169,7 @@ fn of_fitting_kinds(
     if kind(year).can_subtract(kind(nine_months)) {
         return Some((year.clone(), nine_months.clone()));
     }
-    newest(nine_months, &|earlier| kind(year).can_subtract(earlier))
+    newest(nine_months, &|earlier| earlier == kind(year))
         .map(|nine_months| (year.clone(), nine_months))
         .or_else(|| {
             newest(year, &|later| later.can_subtract(kind(nine_months)))
@@ -961,12 +963,6 @@ mod tests {
     fn should_derive_nothing_when_the_year_is_a_parts_total_and_the_nine_months_a_line_total() {
         let nine_months = dollar_tree_nine_months(&first_quarterly_report(), "460000000");
         let year = dollar_tree_year(&first_annual_report(), "621000000");
-        let with_rule = |candidate: Candidate, id: &str| Candidate {
-            rule: RuleId::from_str(id).expect(
-                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
-            ),
-            ..candidate
-        };
         let candidates = vec![
             with_rule(nine_months, "us-gaap/total/capital-expenditures@1"),
             with_rule(year, "us-gaap/parts-total/capital-expenditures@1"),
@@ -1129,6 +1125,28 @@ mod tests {
         ];
 
         let expected_result = vec![BigDecimal::from(167_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_only_older_nine_months_report_none_of_the_line() {
+        let newer_nine_months = Candidate {
+            source: first_annual_report(),
+            ..dollar_tree_nine_months(&first_quarterly_report(), "120000000")
+        };
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "0"),
+                "us-gaap/none-reported/capital-expenditures@1",
+            ),
+            with_rule(newer_nine_months, "us-gaap/total/capital-expenditures@1"),
+            dollar_tree_year(&first_annual_report(), "167000000"),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
 
         let result = fourth_quarter_values(&candidates);
 

@@ -30,9 +30,10 @@ use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
+use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
-    FiledSumRule, LineTotal, PartAliases,
+    LineTotal, PartAliases,
 };
 use crate::core::taxonomy::removed::{RemovedElement, RemovedElements};
 use crate::core::taxonomy::segment::{
@@ -370,10 +371,6 @@ impl Taxonomy for UsGaap {
         &self.calculation_tree
     }
 
-    fn filed_sum_rules(&self) -> &[FiledSumRule] {
-        &self.filed_sum_rules
-    }
-
     /// Finds the element by a binary search, because the generator sorts the elements by family
     /// and name.
     fn element(&self, concept: &ConceptName) -> Option<&ElementReference> {
@@ -435,6 +432,12 @@ impl ShareClassAxes for UsGaap {
 
     fn component_members(&self) -> &[ComponentMember] {
         COMPONENT_MEMBERS
+    }
+}
+
+impl FiledSumRules for UsGaap {
+    fn filed_sum_rules(&self) -> &[FiledSumRule] {
+        &self.filed_sum_rules
     }
 }
 
@@ -732,7 +735,7 @@ mod tests {
     use crate::core::period::{Duration, Period};
     use crate::core::period_identity::derive_q4;
     use crate::core::scope::Scope;
-    use crate::core::taxonomy::reference::LineSort;
+    use crate::core::taxonomy::filed_sum::LineSort;
     use crate::core::taxonomy::reference::{Balance, LineTotalOrder, NeededLines, PeriodType};
     use crate::core::taxonomy::registry::{Plugin, Registry};
     use crate::core::unit::Unit;
@@ -10183,7 +10186,7 @@ mod tests {
     fn sorts(names: &[&str]) -> Vec<LineSort> {
         names
             .iter()
-            .map(|name| mappings::CAPITAL_EXPENDITURES_WORDS.sort(name))
+            .map(|name| mappings::CAPITAL_EXPENDITURES_WORDS.sort(name, true))
             .collect()
     }
 
@@ -10197,9 +10200,10 @@ mod tests {
             "PaymentsToAcquirePropertyPlantAndEquipmentAndIntangibleAssets",
             "ProceedsFromPaymentsForRealEstateAcquisitions",
             "ProceedsPaymentsFromCapitalExpenditures",
+            "ProceedsUsedInPurchaseOfVendingMachines",
         ];
 
-        let expected_result = vec![LineSort::Counted; 7];
+        let expected_result = vec![LineSort::Counted; 8];
 
         let result = sorts(&names);
 
@@ -10212,7 +10216,7 @@ mod tests {
             "PaymentsToAcquireBusinessesNetOfCashAcquired",
             "PaymentsToAcquireIntangibleAssets",
             "PaymentsForProceedsFromOtherInvestments",
-            "ProceedsFromSaleOfPropertyPlantAndEquipment",
+            "PaymentsToAcquireRestrictedInvestments",
         ];
 
         let expected_result = vec![LineSort::NotCounted; 4];
@@ -10229,9 +10233,12 @@ mod tests {
             "PaymentsToAcquireAssetsInvestingActivities",
             "ExpendituresForLongLivedAssets",
             "DisposalAcquisitionOfFixedAssets",
+            "AcquisitionOfHotels",
+            "InvestmentInHotels",
+            "CostsOfSolarEnergySystemsLeased",
         ];
 
-        let expected_result = vec![LineSort::Unclear; 4];
+        let expected_result = vec![LineSort::Unclear; 7];
 
         let result = sorts(&names);
 
