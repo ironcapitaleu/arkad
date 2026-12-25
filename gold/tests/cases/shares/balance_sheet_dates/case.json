@@ -1,0 +1,6 @@
+{
+  "description": "A date counts if the company has a balance sheet, a statement period, or a report that ends on it. The same day of an earlier year counts too. Globalstar and Frontier give the counts right before and right after a reverse split in a note. These dates drop out. CIK 0000000001 has a balance sheet at 2021-02-28, so the count of 2020-02-29 stays, and the count of 2020-02-28 drops out. CIK 0000000002 has only a count from a note, so it has no row. CIK 0000000003 makes a reverse split of 1 for 2. Its counts of 2025-02-10 and 2025-02-11 from a note drop out, but they still show that the two earlier counts do not hold the split.",
+  "sql": "shares.sql",
+  "mode": "select",
+  "args": {}
+}

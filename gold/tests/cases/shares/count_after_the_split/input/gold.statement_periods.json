@@ -1,0 +1,57 @@
+[
+  {
+    "cik": "0001634293",
+    "block": "quarterly",
+    "period_end": "2016-09-30"
+  },
+  {
+    "cik": "0001634293",
+    "block": "quarterly",
+    "period_end": "2016-12-31"
+  },
+  {
+    "cik": "0001634293",
+    "block": "quarterly",
+    "period_end": "2017-03-31"
+  },
+  {
+    "cik": "0001634293",
+    "block": "quarterly",
+    "period_end": "2017-06-30"
+  },
+  {
+    "cik": "0001634293",
+    "block": "quarterly",
+    "period_end": "2017-09-30"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2024-09-30"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2024-12-31"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2025-03-31"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2025-06-30"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2025-09-30"
+  },
+  {
+    "cik": "0002016167",
+    "block": "quarterly",
+    "period_end": "2025-12-31"
+  }
+]
