@@ -65,8 +65,9 @@ The 128 gap filings are a random sample of the 850, and the 130 are one of the 1
 on the 130, because it does not hold most of their elements.
 
 - **The linkbase of the filer** also shows if a statement is complete. A second measurement took all
-  533 gap filings that have investing sums and name no property line in them. For 413, the sums give the filed total. In the table of causes, 266
-  of them are in the second row, 59 in the third, 86 in the last, and 2 in the first. Of the other 120, 101 have
+  533 gap filings that have investing sums and name no property line in them. For 413, the sums give the filed
+  total. In the table of causes, 266 of them are in the second row, 59 in the third, 86 in the last, and 2 in
+  the first. Of the other 120, 101 have
   no full year, 10 have no investing total, and 9 do not add up.
 - **The tree of US GAAP** does not hold the elements of the filer, so half of the statements stay incomplete.
 - **More elements** help one group of filers at a time.
@@ -93,9 +94,9 @@ Coverage of `cal.tsv` in the filings of the selected forms:
 - The decision does not fill the 574 companies without four quarters or a usable statement. For the 470 with
   missing periods, it helps only if the other filings name the purchases under another line.
 - Of the 568 companies with an investing cash flow of 0 or none, the investing sums prove a complete statement
-  for 59. The linkbase of 481 others has no investing sums. In a random sample of 130 of them, the operating and
-  the financing cash flow give the filed change in cash for 124. So their cash flow group can give the proof,
-  if the transform keeps it.
+  for 59, and for 12 they do not. 16 filings were not read. The linkbase of the other 481 has no investing sums.
+  In a random sample of 130 of them, the filed operating and financing cash flow give the filed change in cash
+  for 124. So nothing is missing there. The ticket of the rule must test if their cash flow group shows the same.
 - Two rules exist for one concept. The present rules serve almost every filing before `2013q3`, and each later
   filing without investing sums. In `2024q1`, these are 978 of 5,762 filings.
 
