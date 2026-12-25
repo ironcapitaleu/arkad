@@ -172,8 +172,8 @@ hook of `main`. The project lead then asked for both hooks in one place.
    hook only if `arkadic.dev` serves newer data than `arkadic.com`.
 2. **Each URL lives where its caller reads it.** The URL of `main` is the secret
    `PRODUCTION_DEPLOY_HOOK_URL` of the repository `ironcapitaleu/frontend`. The URL of `dev` stays in
-   `pages-deploy-hook`. So one place, the settings of the Pages project in Cloudflare, lists both
-   hooks, and the URLs stay apart, because each caller reads its own store.
+   `pages-deploy-hook`. Cloudflare lists both hooks in one place, the settings of the Pages project.
+   The URLs stay apart.
 
 | Option for the URL of `main` | Change |
 | ---------------------------- | ------ |
@@ -190,8 +190,8 @@ Consequences:
 - GitHub starts the schedule only after a release puts the workflow on `main` of the frontend. Until
   then, `arkadic.com` gets new data only with a release.
 
-Open question: what starts a build of `main` after it reads the bucket of production (Amendment 2,
-decision 2). The comparison with `arkadic.dev` no longer fits then.
+Open question: when `main` reads the bucket of production (Amendment 2, decision 2), what starts its
+builds? The comparison with `arkadic.dev` no longer fits then.
 
 Sources: `production-data.yaml`, `scripts/production-data/`, and ADR 0075 of
 `ironcapitaleu/frontend` at commit `60e955c`, and `deploy/workflows/daily-run.yaml` at commit
