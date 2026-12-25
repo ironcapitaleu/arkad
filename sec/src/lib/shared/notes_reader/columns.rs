@@ -3,7 +3,9 @@
 //! Provides [`Columns`], the position of each column a row type of `xbrl` needs in the header of its
 //! table, and one function per table that builds the row type from a [`TableRow`].
 
-use xbrl::adapter::edgar::notes::row::{DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
+use xbrl::adapter::edgar::notes::row::{
+    CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow,
+};
 
 use super::notes_reader_error::NotesReaderError;
 use crate::shared::notes_archive::{NotesTable, TableRow};
@@ -33,6 +35,11 @@ pub(super) const TAG_COLUMNS: [&str; 3] = ["tag", "version", "datatype"];
 
 /// The columns of `tag.tsv` that [`member_tag_row`] reads, in the order of its fields.
 pub(super) const MEMBER_TAG_COLUMNS: [&str; 4] = ["tag", "version", "custom", "tlabel"];
+
+/// The columns of `cal.tsv` that [`cal_row`] takes, in its order.
+pub(super) const CAL_COLUMNS: [&str; 8] = [
+    "adsh", "grp", "arc", "negative", "ptag", "pversion", "ctag", "cversion",
+];
 
 /// The position in the header of each of `N` columns, in the order of the names they came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,8 +77,12 @@ impl<const N: usize> Columns<N> {
     /// Returns the text of each column of the row. The table reader checks that each row has as
     /// many fields as the header, so every position holds a field.
     fn fields(&self, row: &TableRow) -> [String; N] {
-        self.0
-            .map(|position| row.get(position).unwrap_or_default().to_owned())
+        self.texts(row).map(str::to_owned)
+    }
+
+    /// Borrows the text of each column of the row.
+    pub(super) fn texts<'r>(&self, row: &'r TableRow) -> [&'r str; N] {
+        self.0.map(|position| row.get(position).unwrap_or_default())
     }
 }
 
@@ -206,6 +217,21 @@ pub(super) fn member_tag_row(columns: &Columns<4>, row: &TableRow) -> MemberTagR
     }
 }
 
+/// Builds the [`CalRow`] of the texts of [`CAL_COLUMNS`] in one row of `cal.tsv`.
+pub(super) fn cal_row(
+    [_, grp, arc, negative, ptag, pversion, ctag, cversion]: [&str; 8],
+) -> CalRow {
+    CalRow {
+        grp: grp.to_owned(),
+        arc: arc.to_owned(),
+        negative: negative.to_owned(),
+        ptag: ptag.to_owned(),
+        pversion: pversion.to_owned(),
+        ctag: ctag.to_owned(),
+        cversion: cversion.to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bytes::Bytes;
@@ -214,7 +240,7 @@ mod tests {
     use super::*;
     use crate::shared::notes_archive::NotesArchive;
     use crate::tests::fixtures::sample_notes_archive::{
-        NUM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, TXT_HEADER, sample_tsv,
+        CAL_HEADER, NUM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, TXT_HEADER, sample_tsv,
     };
 
     /// Reads the only row of a sample whose table `table` holds one row with the given fields.
@@ -428,6 +454,27 @@ mod tests {
         let expected_result = Ok(Columns([3, 2, 0]));
 
         let result = Columns::new(NotesTable::Tag, &header, TAG_COLUMNS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_build_the_cal_row_from_the_columns_of_the_header_when_every_column_has_text() {
+        let (header, row) = only_row(NotesTable::Cal, CAL_HEADER, &named_fields(&CAL_COLUMNS));
+        let columns = Columns::new(NotesTable::Cal, &header, CAL_COLUMNS)
+            .expect("Given the header of the sample, every column should always exist");
+
+        let expected_result = CalRow {
+            grp: "grp".to_owned(),
+            arc: "arc".to_owned(),
+            negative: "negative".to_owned(),
+            ptag: "ptag".to_owned(),
+            pversion: "pversion".to_owned(),
+            ctag: "ctag".to_owned(),
+            cversion: "cversion".to_owned(),
+        };
+
+        let result = cal_row(columns.texts(&row));
 
         assert_eq!(result, expected_result);
     }

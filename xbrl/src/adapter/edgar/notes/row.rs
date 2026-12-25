@@ -524,6 +524,27 @@ impl TagRow {
     }
 }
 
+/// The columns of one `cal` row: one arc of the calculation linkbase of the filing.
+///
+/// The parent is the weighted sum of its children within one group.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CalRow {
+    /// The number of the group of arcs in the filing. A group is one statement or one note.
+    pub grp: String,
+    /// The number of the arc in its group.
+    pub arc: String,
+    /// The weight of the child: `1`, or `-1` if the parent subtracts it.
+    pub negative: String,
+    /// The local name of the parent.
+    pub ptag: String,
+    /// The taxonomy version of the parent, or the accession number for an extension.
+    pub pversion: String,
+    /// The local name of the child.
+    pub ctag: String,
+    /// The taxonomy version of the child, or the accession number for an extension.
+    pub cversion: String,
+}
+
 /// A row of `tag.tsv` whose tag is a member: its label.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemberTagRow {
@@ -742,6 +763,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_tag_row() {
         implements_auto_traits::<TagRow>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_cal_row() {
+        implements_auto_traits::<CalRow>();
     }
 
     #[test]
