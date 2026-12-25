@@ -4440,7 +4440,7 @@ Where each field of `AsIsFact` comes from:
 | `filing` | `sub.adsh` | The accession number of the filing |
 | `entity` | `sub.cik` | The entity identifier of the context |
 | `concept` | `tag` with the namespace of `version`, from `num` or `txt` | The element name |
-| `taxonomy_version` | `num.version` or `txt.version` | The registry split of the namespace URI. The namespace of the schema file, as in `fdxf-20260930.xsd`, is the extension: the one with its prefix, or else the one whose URI ends with its date |
+| `taxonomy_version` | `num.version` or `txt.version` | The registry split of the namespace URI. The extension is the namespace whose URI ends with the date of the schema file, as in `fdxf-20260930.xsd`, or else the one whose prefix names the file |
 | `period` | The end is `ddate` minus `datp`. The start is the end minus `round((qtrs − durp) × 91.25)` days, and the length in quarters follows from the start and the end. `qtrs` 0 is an instant only if `durp` is 0, so a duration whose start equals its end becomes an instant | The period of the context |
 | `unit` | `num.uom`, with `/shares` restored if `tag.datatype` is `perShare`. `None` for a `txt` row | The unit of the fact |
 | `dimensions` | `dim.segments` through `dimh`, and `coreg`. A lowercase prefix before a capitalized name is stripped. A typed member such as `abc:Def` loses its prefix too. A row with `segt` 1 is cut and gives a finding | The members of the context, without prefixes. An explicit axis loses a leading `Statement` and a trailing `Axis`, and its member loses a trailing `Member` or `Domain`. A typed axis loses only a trailing `Axis`. A typed member keeps its content, and loses a prefix by the Notes rule |
@@ -4460,12 +4460,11 @@ standard:
   `StatementOfFinancialPositionLocationBalance` are typed, and explicit axes such as
   `StatementBusinessSegmentsAxis` become `BusinessSegments`.
 - An instance names its schema file, but not the namespace that the schema defines. The SEC names
-  the schema file `<prefix>-<date>.xsd`, so the parser takes the namespace of that prefix as the
-  extension. Some filers use another prefix: AgeX Therapeutics uses `AGE` with `age-20231231.xsd`
-  (0001493152-24-011022). Then the parser takes the one namespace whose URI ends with the date of the
-  file. In a sample of 80 filings of `2024q1`, exactly one namespace ends with that date in each filing,
-  and 7 filings have no matching prefix. If no namespace or more than one ends with the date, the extension
-  facts have an undeclared family and give a finding.
+  the schema file `<prefix>-<date>.xsd`. The parser takes the one namespace whose URI ends with that
+  date as the extension, because some filers use another prefix
+  ([ADR 0178](../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). If two namespaces end
+  with the date, the prefix decides between them. If none ends with it, the prefix alone decides. A filing without a match
+  gives its extension facts an undeclared family and a finding.
 
 The instance parser maps the cover facts in the `dei` namespace into the `Filing`:
 `dei:DocumentType` gives the form and, through its context, the entity. `dei:AmendmentFlag`,
