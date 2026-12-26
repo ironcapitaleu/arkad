@@ -146,7 +146,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of its cash flow sums. The
+  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total or the operating income. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -987,6 +987,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
 | Utility with a total | `RegulatedAndUnregulatedOperatingRevenue` | `us-gaap/alias/revenue@1` | `Synonym` |
 | Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 | Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
+| Filer whose calculation proves a part | The proven part | `us-gaap/proven-part/revenue@2` | `Synonym` |
 
 - The `Revenue` of a bank is its net revenue: net interest income plus noninterest income, before
   the provision for credit losses.
@@ -1010,6 +1011,14 @@ Some filers report their own revenue lines and no concept of the alias list or t
   which a contract revenue part leaves out. `Revenues` goes first, because Alliant Energy and Portland
   General Electric report the element for one line of their revenue
   ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
+- **Proven part.** A filer can report its total under a part, such as the contract revenue, and name another
+  revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
+  `resolve_aliases` and before the line sum, on durations without dimensions that have no candidate of `Revenue`. A
+  part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
+  `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
+  with a weight above zero has no value or the value zero, and no conflict. The lines also give the filed value of the
+  sum, within the rounding. A filing without a calculation linkbase gives no proven part
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
@@ -3349,7 +3358,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` that the calculation
+  linkbase of the filer proves is the exception: `us-gaap/proven-part/revenue@2` (see "Revenue of Banks, Utilities,
+  and Producers"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3695,6 +3706,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports no other part.
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
+- `us-gaap/proven-part/revenue@2`: the part that the calculation linkbase of the filer proves to be the whole. It has
+  the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
@@ -3757,7 +3770,7 @@ Each element has a tiered resolution chain:
 | Tier | Confidence | Mechanism |
 | ---- | ---------- | --------- |
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
-| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
+| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, a proven part, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
 | 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum (see "Segment Sum"), or the line sum (see "Line Sum") |
 
@@ -4922,7 +4935,7 @@ Some combined reports give the facts of the main filer only under a member too, 
 - A value without the member wins over a value of the member with the same key.
 - The as-is facts and the `inputs` of a candidate keep the member, so each input names a fact as filed.
 
-[ADR 0183](../docs/adr/0183-the-filer-of-a-combined-report-by-its-cover-page-and-values.md) records the decision.
+[ADR 0185](../docs/adr/0185-the-filer-of-a-combined-report-by-its-cover-page-and-values.md) records the decision.
 
 **Overlapping concept names** — First alias in the priority list wins. Already how `ConceptDefinition` works.
 

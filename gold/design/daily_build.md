@@ -64,7 +64,8 @@ flowchart TD
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
-        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts<br/>out: files"]
+        lf --> cu["Step 21<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, statement_periods, companies<br/>out: customers"]
+        cu --> files["Step 22<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts,<br/>customers<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -115,7 +116,8 @@ is a UUID, so neither can hold a quote.
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
-| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 10 GB |
+| 21 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `statement_periods`, `companies` | `customers` | 10 GB |
+| 22 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts`, `customers` | `files` | 10 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -201,6 +203,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
+| `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed` | `large_customers`, `dependent_companies` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -517,6 +520,41 @@ member outside the list has no row. If a filer states a share in the text only, 
 
 The rows of the old units enter with a run in the mode `full`, because a daily run reads only the changed
 units.
+
+### Customers
+
+`customers` holds the large customers of each company and fiscal year. `files.sql` writes it into the company
+files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
+[`../sql/customers.sql`](../sql/customers.sql) takes the shares from `mirror_customer_shares` by these rules:
+
+- **Report.** A share counts only in the annual report of its own year. Reports repeat the shares of earlier
+  years, but `CustomerA` can be another customer in each report. The latest report of a year with a share wins.
+- **Year end.** `fiscal_year_end` is the nearest annual period end of the company within 7 days of the date of the
+  report. If there is none, it is the date of the report, which a Notes file rounds to the end of a month.
+- **Unit.** The instance unit of a report wins over its Notes unit.
+- **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
+- **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
+  `NoSingleCustomer`. These members name no customer, so they give no row.
+- **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
+  must never add up the shares of a year.
+- **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
+- **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
+  `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
+  A company never links to itself. The list `first_fiscal_years` holds companies that get a link only from a
+  certain fiscal year on, such as GE HealthCare from 2022
+  ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1).
+- **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
+  Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
+  link.
+
+To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
+company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
+out.
+
+A name can stand for something else in older reports: another company, or a part of one. If it does, add a row
+with the year of the first annual report under the name to `first_fiscal_years`. If another company filed under
+the CIK before, add a row too. If a new parent company takes over the reports of a group, add no row
+([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1, point 5).
 
 ### Filed Amounts
 
@@ -912,7 +950,7 @@ The sizes of the gold tables in development, from `bq show` on 2026-12-26. The l
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
 each step in the mode `daily`, from the workflow result of the run `fae0a591` on 2026-12-24. That run
-inserted 1 unit and deleted none, as `build_runs` says. Steps 17, 20, and 21 have their own sources. Each value is
+inserted 1 unit and deleted none, as `build_runs` says. Steps 17, 20, 21, and 22 have their own sources. Each value is
 rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
@@ -938,7 +976,8 @@ rounded.
 | 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 10 GB |
 | 19. `build_share_counts` | 1.16 GB | | 10 GB |
 | 20. `build_line_facts` | 5.46 GB | The bytes that BigQuery named on 2026-12-26, in the run `d1d0a3ef`. `statement_lines` then had 3.00 GB, and `mirror_filed_amounts` had 3.43 GB | 10 GB |
-| 21. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
+| 21. `build_customers` | About 0.2 GB | An estimate from the sizes of its input tables | 10 GB |
+| 22. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
@@ -946,14 +985,14 @@ If its input tables grow by about 83%, step 20 passes its cap, and the run fails
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
 97.4 GB on 2026-12-25, in the run `00219107`, and the other steps billed 36.0 GB. With the growth of
-steps 20 and 21, such a run bills about 139 GB. A full silver replay
+steps 20 and 22, such a run bills about 139 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
 The full run `00219107` of 2026-12-25 billed 36.0 GB without `refresh_mirror`, 2.29 GB of it in step 20.
-On 2026-12-26, step 20 needs 5.46 GB, and step 21 needs an estimate of 2.2 GB more. In the mode `daily`, step 4
+On 2026-12-26, step 20 needs 5.46 GB, and step 22 needs an estimate of 2.2 GB more. In the mode `daily`, step 4
 bills about 3.8 GB, most of it for the `DELETE` of `mirror_filed_amounts`. So a daily run bills about 45 GB, and
 30 daily runs bill about 1,350 GB. That is about 250 GB above the free tier of 1,100 GB. Each 100 GB above the free tier costs about US$0.80. The
 estimate leaves out the growth of the other steps. A run with many changed units bills more in step 4, and the
