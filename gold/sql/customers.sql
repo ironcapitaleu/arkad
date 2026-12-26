@@ -161,6 +161,8 @@ WITH
       ON filing.filing_id = customer_share.filing_id
       AND filing.cik = customer_share.cik
     WHERE STARTS_WITH(filing.form, '10-K')
+      -- Some companies tag the limit of 10% itself, as a share of `NoCustomers`. It names no customer.
+      AND NOT REGEXP_CONTAINS(customer_share.member, r'^No([A-Z]|neOf)')
       AND ABS(DATE_DIFF(customer_share.period_end, filing.period_of_report, DAY)) <= 15
     QUALIFY RANK() OVER (
       PARTITION BY customer_share.cik, customer_share.filing_id

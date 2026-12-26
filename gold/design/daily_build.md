@@ -523,6 +523,8 @@ units.
   years, but `CustomerA` can be another customer in each report. The latest report of a year with a share wins.
 - **Unit.** The instance unit of a report wins over its Notes unit.
 - **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
+- **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
+  `NoSingleCustomer`. These members name no customer, so they give no row.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
