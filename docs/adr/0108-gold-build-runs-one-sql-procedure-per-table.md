@@ -342,7 +342,7 @@ Date: 2026-12-26. The project lead decided item 1. The agent of STA-1079
 
 The company files show the filed facts of 17 lines ([ADR 0168](0168-provenance-in-the-company-file.md)). Two runs in
 the mode `daily` on 2026-12-26 billed 40.58 GB and 40.61 GB, above the bound of 36 GB. Both had no changed unit. On a
-day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is about 45 GB.
+day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is 44 to 46 GB.
 
 ### Decision
 
@@ -364,7 +364,14 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
 ### Consequences
 
 - Each build reads the whole history, so the bytes grow with the stored filings. The history holds about 17 years, so one
-  more year adds an estimate of 6%, or 2 to 3 GB per daily build. The bound then opens the decision again.
+  more year adds an estimate of 6%, or 2 to 3 GB per daily build.
+- A day with new filings has at most about 1 GB of room below the bound, and it can pass the bound at once. The first
+  measured day with new filings shows which one holds. The growth alone uses 1 GB in about 5 months.
+- The daily builds use the whole free tier of a month, so each other query in development costs money. Amendment 5 gives
+  the price of 100 GB above the free tier.
+- [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 1, opens its option B again if runs in the mode `full`
+  make three months in a row pass the free tier. The daily builds alone pass it now, so this condition says nothing about
+  the runs in the mode `full`.
 - A new line or a new fact raises the bytes at once. A daily build billed 25.79 GB on 2026-12-23 and 40.61 GB on
   2026-12-26.
 
@@ -372,7 +379,10 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
 
 - The 40.58 GB, the 40.61 GB, and the 25.79 GB: the workflow results of the runs `f86beaa8`, `aa6af551`, and `a500129f` of
   `gold-daily` in `arkad-dev-516509`, read on 2026-12-26. The run `a500129f` had 24 inserted and 23 deleted units.
-- The 45 GB: the 40.61 GB, plus the estimate of 3.8 GB for step 4 in `gold/design/daily_build.md`, "Cost".
+- The 44 to 46 GB: the 40.46 GB of the other steps in the run `aa6af551`, plus an estimate for `refresh_mirror`. The
+  estimate adds the 3.43 GB of `mirror_filed_amounts`, which its `DELETE` reads, and the bill of the tables of the
+  candidates. That bill was 0.43 GB in the run `fae0a591` with 1 changed unit. It was 1.85 GB in the run `a500129f` with
+  24 inserted units, without the 0.25 GB of `mirror_average_shares`.
 - The 17 years: the Notes files from `2009q1` in `silver.unit_manifests`, on 2026-12-26.
 
 ## Options Considered

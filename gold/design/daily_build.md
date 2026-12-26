@@ -863,7 +863,7 @@ inserted no unit and deleted none, as `build_runs` says. Each value is rounded.
 | 1. Load of the tickers | 0 | | None |
 | 2. `build_mirror_standardized_facts` | 10.06 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.75 GB | | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 0.15 GB | The run had no changed unit. On a day with a changed unit, the estimate is about 3.8 GB, most of it for the `DELETE` of `mirror_filed_amounts` | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.15 GB | The run had no changed unit. With changed units, the estimate is 3.8 to 5.5 GB: 3.43 GB for the `DELETE` of `mirror_filed_amounts`, and 0.4 to 2.1 GB for the three tables of the candidates. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares` and `mirror_filed_amounts` | 20 GB |
 | 5. `build_mirror_member_labels` | 3.44 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
@@ -893,13 +893,13 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The run `aa6af551` billed 40.61 GB in total. On a day with a changed unit, step 4 bills about 3.8 GB, so such a run
-bills about 45 GB. This day has no measurement yet. 30 such runs bill about 1,350 GB, about 250 GB above the free
-tier of 1,100 GB. A run with many changed units bills more in step 4, and the facts grow with each new filing.
+The run `aa6af551` billed 40.61 GB in total. The estimate for a run with changed units is 44 to 46 GB. No run with
+changed units has a measurement yet. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
+1,100 GB. A new monthly Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
-The bound of a daily build is 45 GB
-([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8). A run in the mode
-`full` and each replay of silver add to a month.
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8, holds the bounds of a
+daily build and of a month. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
+count it.
 
 On 2026-12-26, the staging and output tables take 15.5 GB. The free storage is 10 GiB, or 10.7 GB, so the tables take
 about 5 GB more.
