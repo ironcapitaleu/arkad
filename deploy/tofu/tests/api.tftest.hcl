@@ -147,12 +147,12 @@ run "should_read_the_database_url_from_the_latest_version_of_the_secret_for_api"
   }
 }
 
-run "should_probe_health_at_the_start_of_an_instance_for_api" {
+run "should_probe_health_each_second_for_30_seconds_at_the_start_of_an_instance_for_api" {
   command = apply
 
   assert {
-    condition     = google_cloud_run_v2_service.api.template[0].containers[0].startup_probe[0].http_get[0].path == "/health"
-    error_message = "Got '${google_cloud_run_v2_service.api.template[0].containers[0].startup_probe[0].http_get[0].path}'."
+    condition     = jsonencode([for probe in google_cloud_run_v2_service.api.template[0].containers[0].startup_probe : [probe.http_get[0].path, probe.period_seconds, probe.failure_threshold]]) == jsonencode([["/health", 1, 30]])
+    error_message = "Got '${jsonencode(google_cloud_run_v2_service.api.template[0].containers[0].startup_probe)}'."
   }
 }
 

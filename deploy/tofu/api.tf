@@ -102,7 +102,7 @@ resource "google_cloud_run_v2_service" "api" {
   }
 
   # Cloud Run checks both roles when it creates the service. A new role can take some minutes to
-  # hold, so the first apply can still fail. The next apply then succeeds.
+  # take effect, so the first apply can still fail. The next apply then succeeds.
   depends_on = [
     google_secret_manager_secret_iam_member.api_runtime_api_database_url,
     google_service_account_iam_member.deployer_runtime_user,
@@ -115,4 +115,9 @@ resource "google_cloud_run_v2_service_iam_member" "api_public_invoker" {
   location = google_cloud_run_v2_service.api.location
   role     = "roles/run.invoker"
   member   = "allUsers"
+
+  # A replaced service loses its bindings, and only its `uid` shows the replace.
+  lifecycle {
+    replace_triggered_by = [google_cloud_run_v2_service.api.uid]
+  }
 }

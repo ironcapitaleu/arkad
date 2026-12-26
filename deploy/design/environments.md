@@ -150,7 +150,7 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
    `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
    ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
-   the identities, the registry, and the jobs.
+   the identities, the registry, and the jobs, and fails at the service `api` ("The Service `api`").
 4. In development, the first merge to `main` pushes the images and applies their references. In
    production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
    applies by hand.
@@ -482,9 +482,12 @@ output `api_url` holds its address.
   validation allows 20 instances at most ([ADR 0127](../../docs/adr/0127-supabase-free-plan.md)).
   Cloud Run can pass the limit for a short time
   ([Set maximum instances](https://docs.cloud.google.com/run/docs/configuring/max-instances),
-  accessed 2026-12-26).
+  accessed 2026-12-26), so a value below 20 leaves room.
 - **Size.** An instance has 1 CPU and 512 MiB. It gets CPU only while it starts or handles a
-  request.
+  request. The task of `api` that fetches the public keys of Supabase every 10 minutes also runs only
+  then, so with little traffic a fetch can fail or come late. A new key still works, because a token
+  with an unknown key starts a fetch inside its request. But an instance can accept a revoked key
+  until a fetch succeeds or the instance stops.
 - **Start.** An instance gets traffic after `GET /health` answers `200`. The probe asks each second,
   30 times at most. `api` first reads its variables and fetches the public keys of Supabase, so the
   apply fails if a value is wrong or if the project is paused. The old revision then keeps the
@@ -499,18 +502,19 @@ output `api_url` holds its address.
 | `API_KEY_ENVIRONMENT` | `api_key_environment` |
 | `INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` |
 
-The service needs the reference of the Supabase project and a version of the secret
-`api-database-url`. The root of Supabase gives both, and it needs the secret first. So a new
-environment applies in this order:
+The service needs an image `api` that answers `/health`, the reference of the Supabase project, and
+a version of the secret `api-database-url`. The root of Supabase gives the last two, and it needs
+the secret first. So a new environment applies in this order:
 
 1. Apply the root of GCP with 20 letters `a` as `supabase_project_ref`. It creates the secret and
    fails at the service.
 2. Apply `deploy/tofu/supabase/`. It creates the project and writes the version.
-3. Set `SUPABASE_PROJECT_REF` to the output `project_ref`, and apply the root of GCP again. It
-   replaces the failed service.
+3. Set `SUPABASE_PROJECT_REF` to the output `project_ref`, and apply the root of GCP again, with the
+   real image `api`. It replaces the failed service. With the placeholder image of "State", the
+   service fails again, until the first deploy of GitHub Actions passes the real image.
 
 The service has no deletion protection, so step 3 can replace it. A new role can take 7 minutes or
-longer to hold
+longer to take effect
 ([Access change propagation](https://docs.cloud.google.com/iam/docs/access-change-propagation),
 accessed 2026-12-26). If the first apply fails with a missing permission of `deployer` or
 `api-runtime`, apply again.

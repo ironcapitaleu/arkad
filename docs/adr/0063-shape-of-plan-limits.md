@@ -63,6 +63,19 @@ the binary.
    code.
 5. **The parse rejects every unknown key.** A typo, such as `minute_limt`, stops the start.
 
+## Amendment 1: A GitHub Variable Holds the Value
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of [STA-326](https://linear.app/state-machine/issue/STA-326) (accessed 2026-12-26), within its task |
+
+**Reason.** "Context" and "Consequences" say that MVP Operations writes the value into Secret Manager.
+[ADR 0186](0186-plan-limits-as-a-github-variable.md) decides where the value lives.
+
+**Decision.** The variable `PLAN_LIMITS` of the GitHub environment holds the value, in the shape of
+this ADR. No secret holds it. The shape stays as decided.
+
 ## Options Considered
 
 Compared on 2026-11-29 against the Definition of Done of STA-576.
