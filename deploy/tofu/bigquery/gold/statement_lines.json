@@ -80,7 +80,7 @@
           "name": "inputs",
           "type": "RECORD",
           "mode": "REPEATED",
-          "description": "The filed facts behind the standardized fact",
+          "description": "The filed facts behind the standardized fact. Empty for a zero that stands for no reported line",
           "fields": [
             {
               "name": "filing_id",

@@ -2,7 +2,9 @@
 //!
 //! Compares the rules that `gold/sql/files.sql` explains with the rules of the crate `xbrl`. A rule
 //! without a text leaves its values without provenance. It also compares the lines with facts with the
-//! concepts whose inputs `gold/sql/mirror_standardized_facts.sql` keeps. The tests need no service.
+//! concepts whose inputs `gold/sql/mirror_standardized_facts.sql` keeps, and the rules of none reported
+//! and of fourth quarters in `files.sql` and `gold/sql/statement_lines.sql` with the crate. The tests
+//! need no service.
 
 use std::collections::BTreeSet;
 
@@ -20,9 +22,11 @@ use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
+use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
 
 const FILES: &str = include_str!("../../sql/files.sql");
 const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
+const STATEMENT_LINES: &str = include_str!("../../sql/statement_lines.sql");
 
 /// The lines with a section `provenance`.
 const LINES: [CanonicalElementKind; 17] = [
@@ -59,6 +63,14 @@ const YEAR_TO_DATE_RULE: &str = "gold/period/year-to-date-difference@1";
 
 /// The rule that `gold/sql/statement_lines.sql` applies to a revenue and its cost.
 const GROSS_PROFIT_RULE: &str = "gold/roll-up/gross-profit@1";
+
+/// Returns each text in single quotes of `script` that starts with `start`.
+fn quoted_texts<'a>(script: &'a str, start: &str) -> BTreeSet<&'a str> {
+    script
+        .split('\'')
+        .filter(|text| text.starts_with(start))
+        .collect()
+}
 
 /// Returns the first text of each entry of `rule_texts`, the ID of its rule, in sorted order. A rule with
 /// two entries is in the list twice.
@@ -325,6 +337,31 @@ fn should_name_each_line_of_the_two_sums_for_fourth_quarters() {
 }
 
 #[test]
+fn should_name_the_rule_of_none_reported_for_each_script() {
+    let scripts = [FILES, STATEMENT_LINES];
+
+    let expected_result = [
+        BTreeSet::from([CAPITAL_EXPENDITURES_NONE_REPORTED_RULE]),
+        BTreeSet::from([CAPITAL_EXPENDITURES_NONE_REPORTED_RULE]),
+    ];
+
+    let result = scripts.map(|script| quoted_texts(script, "us-gaap/none-reported/"));
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_rule_of_fourth_quarters_for_each_script() {
+    let scripts = [FILES, STATEMENT_LINES];
+
+    let expected_result = [BTreeSet::from([Q4_FROM_FY]), BTreeSet::from([Q4_FROM_FY])];
+
+    let result = scripts.map(|script| quoted_texts(script, "core/period/q4-from-fy@"));
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
     let taxonomy = UsGaap::new();
     let aliases = taxonomy
@@ -348,7 +385,15 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
                 .chain(totals)
                 .collect::<Vec<_>>()
         })
-        .chain([Q4_FROM_FY, YEAR_TO_DATE_RULE, GROSS_PROFIT_RULE].map(str::to_owned))
+        .chain(
+            [
+                Q4_FROM_FY,
+                YEAR_TO_DATE_RULE,
+                GROSS_PROFIT_RULE,
+                CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
+            ]
+            .map(str::to_owned),
+        )
         .chain(EARLIER_RULES.map(str::to_owned))
         .chain(
             [

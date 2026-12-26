@@ -462,6 +462,11 @@ rule_texts AS (
       'The filing reports no total for its property, plant, and equipment, so the parts add up. Purchased intangible assets and crypto assets do not count.'
     ),
     STRUCT(
+      'us-gaap/none-reported/capital-expenditures@1',
+      'None reported',
+      'The cash flow statement of a period is complete and names no purchase of property and equipment. The capital expenditures of that period are 0. For a quarter, that period can be the earlier months of the fiscal year, before the quarter starts.'
+    ),
+    STRUCT(
       'us-gaap/alias/revenue@1',
       'Revenue as filed',
       'The filing reports the total, so the value needs no calculation. If it reports total revenues and revenues net of interest expense, total revenues count.'
@@ -656,6 +661,15 @@ rule_texts AS (
   ])
 ),
 
+-- The values without a filed fact, because the filings report no capital expenditures. Each of them is 0.
+none_reported_lines AS (
+  SELECT cik, block, period_end, concept, sources
+  FROM `${gold}.statement_lines`
+  WHERE concept = 'CapitalExpenditures'
+    AND ARRAY_LENGTH(sources) > 0
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(sources) AS source WHERE ARRAY_LENGTH(source.inputs) > 0)
+),
+
 -- The rules of each value. A quarter from two year-to-date values also has the rule of gold.
 line_rules AS (
   SELECT DISTINCT cik, block, period_end, concept, rule
@@ -768,6 +782,25 @@ line_rules AS (
   WHERE reason IS NULL AND rule LIKE 'core/roll-up/%' AND NOT year_to_date_difference
   GROUP BY cik, block, period_end, concept
   HAVING COUNT(DISTINCT fact_period_end) > 1
+  UNION DISTINCT
+  -- Months with none reported have no fact, so their rule comes from the sources of the value. A fourth
+  -- quarter of silver with inputs of the year alone subtracts nine months with none reported.
+  SELECT line.cik, line.block, line.period_end, line.concept, rule_id AS rule
+  FROM `${gold}.statement_lines` AS line
+  CROSS JOIN UNNEST(line.sources) AS source
+  CROSS JOIN UNNEST([source.rule, 'us-gaap/none-reported/capital-expenditures@1']) AS rule_id
+  WHERE line.concept = 'CapitalExpenditures'
+    AND (
+      ARRAY_LENGTH(source.inputs) = 0
+      OR (
+        source.rule = 'core/period/q4-from-fy@2'
+        AND NOT EXISTS (SELECT 1 FROM UNNEST(source.inputs) AS input WHERE input.quarters = 3)
+      )
+    )
+  UNION DISTINCT
+  SELECT cik, block, period_end, concept, 'gold/period/year-to-date-difference@1' AS rule
+  FROM none_reported_lines
+  WHERE ARRAY_LENGTH(sources) = 2
 ),
 
 -- The values that the file shows, each with a text for each of its rules.
@@ -850,6 +883,21 @@ provenance_values AS (
     AND provenance_facts.element = facts.element
     AND provenance_facts.value = facts.value
   GROUP BY facts.cik, facts.block, facts.period_end, facts.concept
+  UNION ALL
+  SELECT
+    line.cik,
+    line.block,
+    line.period_end,
+    line.concept,
+    CONCAT(
+      '{"concept":', TO_JSON_STRING(line.concept),
+      ',"block":', TO_JSON_STRING(line.block),
+      ',"period_end":', TO_JSON_STRING(line.period_end),
+      ',"rules":[', explained_lines.rules_json,
+      '],"add":[],"subtract":[],"left_out":[]}'
+    ) AS value_json
+  FROM none_reported_lines AS line
+  JOIN explained_lines USING (cik, block, period_end, concept)
 ),
 
 value_lists AS (
@@ -879,13 +927,16 @@ provenance AS (
     cik,
     CONCAT(
       '{"rules":[', rules_json,
-      '],"facts":', facts_json,
+      '],"facts":', IFNULL(
+        facts_json,
+        '{"element":[],"value":[],"period_start":[],"period_end":[],"accession_number":[]}'
+      ),
       ',"values":[', values_json,
       ']}'
     ) AS provenance_json
-  FROM fact_lists
-  JOIN value_lists USING (cik)
+  FROM value_lists
   JOIN rule_lists USING (cik)
+  LEFT JOIN fact_lists USING (cik)
 ),
 
 -- Filings run oldest first.

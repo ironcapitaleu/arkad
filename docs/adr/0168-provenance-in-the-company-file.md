@@ -139,3 +139,42 @@ filings, as for the income statement.
 ### Sources
 
 - The counts: `mirror_standardized_facts` in development, read on 2026-12-25.
+
+## Amendment 3: An Entry Without a Fact
+
+Date: 2026-12-25. Decided by the agent of STA-850
+([STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-25).
+
+### Reason
+
+The capital expenditures are 0 if the complete cash flow statement of a filing names no purchase of property and
+equipment ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)). No filed fact stands behind this 0.
+Decision 5 stops the release at an entry without a fact.
+
+### Decision
+
+1. **A value of 0 with the rule `us-gaap/none-reported/capital-expenditures@1` has an entry without a fact.** This
+   limits decision 5. Each other entry without a fact still stops the release.
+2. The rule has the formula "None reported". The frontend shows it in place of a list of facts.
+3. **`schema_version` stays 4.** The JSON Schema already allows the three empty lists, and the parser of the frontend
+   reads them. A frontend without
+   [frontend#872](https://github.com/ironcapitaleu/frontend/pull/872) (accessed 2026-12-25) shows the heading of the
+   facts with no fact below it. The value, the rule, and the reason are still correct there, so gold does not wait for
+   that change.
+
+### Options
+
+| Option | What a user sees at the 0 |
+| ------ | ------------------------- |
+| **An entry without a fact (chosen)** | "None reported" and the reason |
+| No entry, as decision 6 says for an uncertain origin | "The origin is not known", which is false |
+| The other lines of the statement in `left_out`, such as purchased intangible assets | A short list of lines that do not count. It is incomplete, because gold has the amounts of only some elements |
+
+### Consequences
+
+- A reader of `provenance` must accept an entry whose `add`, `subtract`, and `left_out` are empty.
+
+### Sources
+
+- The frontend, read on 2026-12-25 on `main` at `b6700f2`: `src/lib/company/parseCompanyFile.ts` accepts an empty list,
+  and `src/components/company/ValueFactsSheet.tsx` shows the heading "Facts that count" for each line.

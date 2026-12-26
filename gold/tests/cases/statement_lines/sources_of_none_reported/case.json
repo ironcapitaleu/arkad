@@ -1,0 +1,6 @@
+{
+  "description": "The filings report no capital expenditures. Each value is 0 and keeps its source, without inputs: the year, the first quarter, the second quarter from two year-to-date values, and the fourth quarter of silver. A dividend payment of 0 has no source, because silver names no inputs for dividends.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

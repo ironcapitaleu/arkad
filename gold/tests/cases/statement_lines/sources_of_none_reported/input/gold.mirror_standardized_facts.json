@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-01-01",
+    "period_end": "2014-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 0,
+    "rule": "us-gaap/none-reported/capital-expenditures@1",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-01-01",
+    "period_end": "2014-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 0,
+    "rule": "us-gaap/none-reported/capital-expenditures@1",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-01-01",
+    "period_end": "2014-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 0,
+    "rule": "us-gaap/none-reported/capital-expenditures@1",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2014-10-01",
+    "period_end": "2014-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 0,
+    "rule": "core/period/q4-from-fy@2",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  },
+  {
+    "cik": "0000000001",
+    "concept": "DividendsPaid",
+    "period_start": "2014-01-01",
+    "period_end": "2014-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 0,
+    "rule": "us-gaap/alias/dividends-paid@1",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": []
+  }
+]
