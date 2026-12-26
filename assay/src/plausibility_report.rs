@@ -197,6 +197,7 @@ mod tests {
         let expected_result = json!({"checks": {
             "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
             "missing_buyback": {"version": 1, "count": 0, "companies": {}},
+            "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
         }});
 
         let result = json!(report);
@@ -232,6 +233,7 @@ mod tests {
                 "version": 1, "count": 1, "companies": {"0000320193": "2025-12-31"},
             },
             "missing_buyback": {"version": 1, "count": 0, "companies": {}},
+            "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
         }});
 
         report.add_company("0000320193", &body);
