@@ -34,6 +34,36 @@ decision lets in.
    place, or a product gives no row. The table keeps the type.
 4. **The member stays as filed.** `CustomerA` stays `CustomerA`.
 
+## Amendment 1: A Checked List Links a Filed Name to a Listed Company
+
+Date: 2026-12-26. Decided by: the agent of [STA-1093](https://linear.app/state-machine/issue/STA-1093), accessed
+2026-12-26. Reason: "Open Questions" leaves the link of a member to a later part.
+
+1. **Only an exact name on a checked list gives a link.** The list is in `gold/sql/customers.sql`. The comparison
+   ignores case, punctuation, and a final `Member`. Each other name, such as `CustomerA`, gets no link.
+2. **A name can stand for a subsidiary**, such as `VerizonWireless` for Verizon. A name that can mean two
+   companies stays out.
+3. **A store is not a customer.** Duolingo names Apple and Google, and Koss names Amazon, because their users buy
+   there. These pairs get no link. Checked in the annual reports 0001628280-26-012494 of Duolingo and
+   0000056701-26-000034 of Koss.
+4. **Some companies get a link only from the year of their first own annual report on.**
+   - They were a part of another company before: GE HealthCare from 2022, and Phillips 66 from 2012.
+   - Another company filed under the CIK before: T-Mobile US from 2013 (MetroPCS), Oklo from 2024 (AltC
+     Acquisition), ANI Pharmaceuticals from 2013 (BioSante Pharmaceuticals), TG Therapeutics from 2012 (Manhattan
+     Pharmaceuticals), and Caesars Entertainment from 2020 (Eldorado Resorts).
+   - Another company had the name before: General Motors from 2009 (Motors Liquidation Co, 0000040730).
+5. **If a new parent company takes over the reports of a group, each year links to the new parent.** ExxonMobil
+   Holdings Corp (0002115436) stands for Exxon Mobil Corp (0000034088) in older years too.
+
+A comparison of similar names was rejected. It can link a name to a wrong company with a similar name, and nobody
+sees the error. The cost of the list: a new spelling gets no link until a person adds it.
+
+Measured on 2026-12-26: each CIK of the list has a company in `gold.companies` in dev. The names come from the
+SEC Notes files of November 2025, and of February, March, and August 2026. The registrant names of their file
+`sub.tsv` confirm each CIK. Not every name was read in its report. The years of point 4 come from
+the former names and the annual reports in `data.sec.gov/submissions` (accessed 2026-12-26). That source has one
+record per CIK, and the records of all CIKs of the list were checked for an earlier company.
+
 ## Options Considered
 
 Measured on 2026-12-26 on the SEC Notes file of February 2026, with the shares of four quarters above 0 and at

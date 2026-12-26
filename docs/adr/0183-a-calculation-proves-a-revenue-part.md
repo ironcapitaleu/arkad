@@ -38,6 +38,7 @@ The calculation linkbase of the filer says which lines add up to which total. Si
 2. **The rule only fills a gap.** A period with any candidate of the revenue keeps it, so a filed total goes first.
 3. **The rule has its own ID, `us-gaap/proven-part/revenue@2`.** A reader can tell the value from an unblocked part.
    The value counts as a filed total when gold compares filings and derives a fourth quarter.
+   A derived fourth quarter names the plain part rule, because its filed element does not show the proof.
 4. **The chain ends at the operating income.** The rule covers no other concept than the revenue.
 5. **The Notes reader keeps each group of `cal.tsv` in which the operating income is a sum.** It also keeps the groups
    with a cash flow total. A daily filing gives its whole linkbase.
@@ -79,10 +80,15 @@ labels the proven part as its revenue, for example "Total Operating Revenues" fo
 - The other 102 of the 209 companies get no value from this rule. Their linkbase does not prove the part, or the filing
   has no operating income. An empty value is better than a wrong one.
 - Almost no filing before the third quarter of 2013 has a linkbase in the store, so the rule gives nothing there.
+- One bad row of `cal.tsv` empties the sums of the whole filing. So a bad row in a group of the operating income also
+  removes the filed sum of the capital expenditures. ADR 0041 accepts the same for a daily filing.
+- For `2024q1`, the reader keeps 226,937 rows of `cal.tsv` in place of 165,316.
 - Stored units get the values only after a full replay.
 
 ## Open Questions
 
+- A filer can net a second revenue inside a cost line, or report it as a negative cost. The part then passes the
+  test, because the rule looks for a second revenue only in lines with a weight above zero. No case is known.
 - An addition that a filer leaves out of its linkbase, and that the rounding hides, passes the test. No case is known.
   A wrong value of this rule reopens the decision.
 
