@@ -979,7 +979,7 @@ the bank template (see "Lines of the Bank"). The concepts of filings before 2018
 have no candidate of `CashAndEquivalents`. The calculation linkbase must add the line to `AssetsCurrent` or `Assets`,
 and the lines must give the filed total. The same sum holds no other cash line with a value. The filing reports no
 amount of restricted cash other than zero, at any instant and in any dimensions
-([ADR 0186](../docs/adr/0186-the-cash-line-of-the-balance-sheet.md)).
+([ADR 0187](../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
 
 #### Revenue of Banks, Utilities, and Producers
 

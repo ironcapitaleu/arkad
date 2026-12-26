@@ -502,7 +502,7 @@ pub struct FilingRows {
   `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
-  ([ADR 0186](../../../docs/adr/0186-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
+  ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
