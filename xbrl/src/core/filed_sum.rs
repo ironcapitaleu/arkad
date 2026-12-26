@@ -130,10 +130,10 @@ fn confirm_or_replace(present: &mut Candidate, sum: Candidate) {
 
 /// The entity, the exact period, and the unit of a value. Two values of one filing with one key can be added.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct PeriodKey {
-    entity: EntityId,
-    period: Period,
-    unit: Unit,
+pub(super) struct PeriodKey {
+    pub(super) entity: EntityId,
+    pub(super) period: Period,
+    pub(super) unit: Unit,
 }
 
 impl PeriodKey {
@@ -162,13 +162,13 @@ impl PeriodKey {
 }
 
 /// The values of one period by concept. `None` marks a conflict.
-type Values<'a> = BTreeMap<&'a ConceptName, Option<Reported<'a>>>;
+pub(super) type Values<'a> = BTreeMap<&'a ConceptName, Option<Reported<'a>>>;
 
 /// A numeric fact with its number.
 #[derive(Debug, Clone, Copy)]
-struct Reported<'a> {
-    fact: &'a AsIsFact,
-    value: &'a BigDecimal,
+pub(super) struct Reported<'a> {
+    pub(super) fact: &'a AsIsFact,
+    pub(super) value: &'a BigDecimal,
 }
 
 /// One line of a proven sum that is not zero.
@@ -187,15 +187,17 @@ impl Line<'_> {
     }
 }
 
-/// The sums of the linkbase: per role and parent, each child with its weight.
-struct FiledSums<'a> {
-    by_role: BTreeMap<&'a str, BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>>,
+/// The sums of one role: per parent, each child with its weight.
+pub(super) type SumsOfRole<'a> = BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>;
+
+/// The sums of the linkbase by role.
+pub(super) struct FiledSums<'a> {
+    pub(super) by_role: BTreeMap<&'a str, SumsOfRole<'a>>,
 }
 
 impl<'a> FiledSums<'a> {
-    fn new(arcs: &'a [CalculationArc]) -> Self {
-        let mut by_role: BTreeMap<&str, BTreeMap<&ConceptName, Vec<&CalculationArc>>> =
-            BTreeMap::new();
+    pub(super) fn new(arcs: &'a [CalculationArc]) -> Self {
+        let mut by_role: BTreeMap<&str, SumsOfRole<'_>> = BTreeMap::new();
         for arc in arcs {
             by_role
                 .entry(&arc.role)
@@ -261,7 +263,7 @@ fn plugins_of<'a>(sums: &[CalculationArc], registry: &Registry<'a>) -> Vec<&'a d
         .collect()
 }
 
-fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
+pub(super) fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
     let mut periods: BTreeMap<PeriodKey, Values<'a>> = BTreeMap::new();
     for fact in copies.facts.iter().copied() {
         if let (Some(key), FactValue::Numeric(value)) = (PeriodKey::of(fact), &fact.value) {
@@ -336,7 +338,7 @@ fn counted_cash_out<'l, 'v>(
 
 /// Returns `true` if the filing reports `parent` and at least one of its lines, and the values of `arcs` give its
 /// value within the rounding of the values.
-fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+pub(super) fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
     let Some(Some(total)) = values.get(parent) else {
         return false;
     };
@@ -478,7 +480,7 @@ fn has_counted_line_below(
 }
 
 /// Returns `true` if the filing reports `concept` with a value other than zero or with a conflict.
-fn is_not_zero(concept: &ConceptName, values: &Values<'_>) -> bool {
+pub(super) fn is_not_zero(concept: &ConceptName, values: &Values<'_>) -> bool {
     values
         .get(concept)
         .is_some_and(|value| value.is_none_or(|reported| !reported.value.is_zero()))

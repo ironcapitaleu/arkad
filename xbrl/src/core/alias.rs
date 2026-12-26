@@ -286,7 +286,7 @@ fn has_unit_of(element: CanonicalElementKind, unit: &Unit) -> bool {
     element.unit().is_none_or(|text| unit.has_text(text))
 }
 
-fn plugins<'a>(copies: &Copies<'_>, registry: &Registry<'a>) -> Vec<&'a dyn Taxonomy> {
+pub(super) fn plugins<'a>(copies: &Copies<'_>, registry: &Registry<'a>) -> Vec<&'a dyn Taxonomy> {
     let families: BTreeMap<_, _> = copies
         .facts
         .iter()
