@@ -731,10 +731,19 @@ release. If that write fails, the job logs the `warn` event `plausibility_report
 the release stays valid. For each check, the object holds the `version` of the rule, the `count` of
 companies, and `companies`, the latest date with a hit by CIK.
 
-After the export, the job logs the event `plausibility_check_finished` once per check, with its count
-and its companies.
+Before the export, the job reads `latest.json` and the report of the release that it names. After the
+export, the job logs:
 
-The checks run no query, so BigQuery bills nothing for them
+| Event | Level | When |
+| ----- | ----- | ---- |
+| `plausibility_check_finished` | `info` | Once per check, with its count and its companies |
+| `plausibility_count_rose` | `warn` | A count is above the count of the last release. The event names the new companies |
+| `last_plausibility_report_missing` | `info` | The bucket has no report of a last release, so the job compares no count |
+| `last_plausibility_report_failed` | `warn` | The read of the last report failed, so the job compares no count |
+
+The job does not compare a check whose rule has another version in the last report. The checks run no
+query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
+files, which it needs anyway, and the report of both checks took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 ## Bucket and Paths
