@@ -977,11 +977,15 @@ rounded.
 | 22. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
+BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement. In the run
+`7f169a78` of 2026-12-26, a statement of 3.44 GB failed, because the statements before it had billed 118.75 GB of
+the 120 GB that the step then had.
+
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step needs an
-estimate of 123 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4), and the other
+estimated 123 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4), and the other
 steps billed 36.0 GB in the run `00219107` of 2026-12-25. With the growth of steps 20 and 22, such a run bills about
 165 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
@@ -1032,7 +1036,5 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
-  applies it to the whole script or to each statement.
 - **Production.** The Google Cloud project of production has no release, and its secret
   `pages-deploy-hook` has no version. `main` reads the release of development.

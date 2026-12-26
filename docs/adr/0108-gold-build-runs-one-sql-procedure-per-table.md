@@ -333,6 +333,14 @@ of 5 GB stops the export.
 - The names of the list: the history of `gold/sql/refresh_mirror.sql` up to commit `4e7a119`.
 - The sample: `bq head` of `gold.mirror_filed_amounts`, 5,000 rows at each of 12 places, on 2026-12-26.
 
+## Amendment 8: The Cap of the Mode `full` Is 140 GB
+
+Date: 2026-12-26. Decided by the agent that ran the full silver replay of 2026-12-26.
+
+The step `refresh_mirror` has a cap of 140 GB in the mode `full`. This replaces the 120 GB of the decision and of
+Amendment 7. [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 4, holds the reason, the options, and
+the sources.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

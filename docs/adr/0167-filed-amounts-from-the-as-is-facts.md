@@ -139,7 +139,7 @@ Since then, the list of elements grew, and the step also reads the shares of the
 ([arkad#1077](https://github.com/ironcapitaleu/arkad/pull/1077), accessed 2026-12-26).
 
 The statement that failed is the `INSERT` into `mirror_filed_amounts`. The statements after it read small tables. So
-the step needs an estimate of 123 GB.
+the step needs an estimated 123 GB.
 
 ### Decision
 
@@ -152,7 +152,7 @@ the step needs an estimate of 123 GB.
 | Option | Why |
 | ------ | --- |
 | **A cap of 140 GB (chosen)** | About 17 GB of room for the growth of the history |
-| A second table in silver (option B) | A new dataset needs one more full silver replay, and gold gets no new data until then |
+| Silver writes the amounts next to `inputs` (option B) | A new schema version of `standardized_facts` needs one more full silver replay, and gold gets no new data until then |
 | Fewer bytes in `refresh_mirror.sql` | A rewrite of the query needs its own check of the rows. Gold gets no new data until then |
 
 ### Consequences
@@ -161,6 +161,9 @@ the step needs an estimate of 123 GB.
   passes.
 - The 20 GB of extra room cost at most about US$0.16 per run, at the price of ADR 0108, Amendment 5.
 - The 123 GB are an estimate. The first run that passes gives the number.
+- The bytes of each cause are not measured. The step passed the 112 GB of Amendment 1, and nobody has compared the bill
+  with the size of the current files. If BigQuery bills the replaced files too, the next full replay can use the 17 GB of
+  room.
 
 ### Sources
 
