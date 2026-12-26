@@ -64,7 +64,8 @@ flowchart TD
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
-        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts<br/>out: files"]
+        lf --> cu["Step 21<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, companies<br/>out: customers"]
+        cu --> files["Step 22<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -115,7 +116,8 @@ is a UUID, so neither can hold a quote.
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
 | 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 5 GB |
-| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 5 GB |
+| 21 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `companies` | `customers` | 5 GB |
+| 22 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 5 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -201,6 +203,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
+| `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed` | None |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -509,6 +512,25 @@ member outside the list has no row. If a filer states a share in the text only, 
 
 The rows of the old units enter with a run in the mode `full`, because a daily run reads only the changed
 units.
+
+### Customers
+
+`customers` holds the large customers of each company and fiscal year. No gold file reads the table yet.
+[`../sql/customers.sql`](../sql/customers.sql) takes the shares from `mirror_customer_shares` by these rules:
+
+- **Report.** A share counts only in the annual report of its own year. Reports repeat the shares of earlier
+  years, but `CustomerA` can be another customer in each report. The latest report of a year with a share wins.
+- **Unit.** The instance unit of a report wins over its Notes unit.
+- **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
+- **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
+- **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
+  `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
+- **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
+  Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
+  link.
+
+To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
+company, or for the group that the company leads. Leave a name out if it can mean two companies.
 
 ### Filed Amounts
 
@@ -904,7 +926,8 @@ rounded.
 | 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
 | 20. `build_line_facts` | About 1.9 GB, and about 2.4 GB with the rows of `filed_sum_words` | An estimate from the sizes of its input columns | 5 GB |
-| 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
+| 21. `build_customers` | About 0.2 GB | An estimate from the sizes of its input tables | 5 GB |
+| 22. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, about 1.5 GB.

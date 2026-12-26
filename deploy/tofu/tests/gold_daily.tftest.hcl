@@ -58,7 +58,7 @@ run "should_build_the_output_tables_in_the_daily_order_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables) == jsonencode(["tickers", "companies", "filings", "statement_periods", "statement_lines", "split_events", "shares", "per_share_lines", "metrics", "screener", "segments", "share_counts", "line_facts", "files"])
+    condition     = jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables) == jsonencode(["tickers", "companies", "filings", "statement_periods", "statement_lines", "split_events", "shares", "per_share_lines", "metrics", "screener", "segments", "share_counts", "line_facts", "customers", "files"])
     error_message = "Got '${jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables)}'."
   }
 }

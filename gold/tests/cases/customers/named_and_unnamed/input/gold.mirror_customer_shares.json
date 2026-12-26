@@ -1,0 +1,15 @@
+[
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "WalMart", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.29, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "WalMart", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.28, "source": "notes", "unit_key": "2026_02"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "CustomerA", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.12, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "TargetStoresOfTheEast", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.11, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "KrogerCo", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "TwoCustomers", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "TwoCustomers", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.34, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "CustomerA", "benchmark": "SalesRevenueNet", "period_end": "2024-12-31", "share": 0.5, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-25-000010", "cik": "0001709164", "member": "CustomerA", "benchmark": "SalesRevenueNet", "period_end": "2024-12-30", "share": 0.13, "source": "notes", "unit_key": "2025_02"},
+  {"filing_id": "sec:0001709164-25-000010", "cik": "0001709164", "member": "WalmartInc.Member", "benchmark": "SalesRevenueNet", "period_end": "2024-12-31", "share": 0.27, "source": "notes", "unit_key": "2025_02"},
+  {"filing_id": "sec:0001709164-26-000020", "cik": "0001709164", "member": "WalMart", "benchmark": "SalesRevenueNet", "period_end": "2026-03-31", "share": 0.31, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001562088-26-000010", "cik": "0001562088", "member": "Apple", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.616, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001562088-26-000010", "cik": "0001562088", "member": "Amazon", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"}
+]

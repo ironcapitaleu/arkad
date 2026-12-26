@@ -52,6 +52,7 @@ main:
               - segments
               - share_counts
               - line_facts
+              - customers
               - files
           - results: []
     - default_input:
