@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-26 |
-| Decided by | The agent of STA-290 and STA-984 |
+| Decided by | The agent of STA-290 and STA-984. The project owner chose a crate of its own |
 | Ticket | [STA-290](https://linear.app/state-machine/issue/STA-290) (accessed 2026-12-26) |
 
 ## Context
@@ -14,7 +14,7 @@ its values contradict each other. [STA-984](https://linear.app/state-machine/iss
 format, one runner, and one home for the results.
 
 A **plausibility check** is a rule that finds suspect values in one company file. A **hit** is a
-company with such a value. A hit is a suspect, not a proven fault.
+date of a company file with such a value. A hit is a suspect, not a proven fault.
 
 Gold facts live in BigQuery and in the static files
 ([ADR 0106](0106-gold-in-bigquery-served-as-static-files.md)), not in Postgres.
@@ -28,15 +28,17 @@ Gold facts live in BigQuery and in the static files
 
 ## Decision
 
-1. **A plausibility check is one Rust function over one company file, in the crate `gold`.** It
-   returns the latest period end with a hit, or nothing.
+1. **A plausibility check is one Rust function over one company file, in the crate `assay`.** It
+   returns the latest date with a hit, or nothing. The crate does no I/O, so another job can call
+   it.
 2. **`gold-export` runs every check on every company file of each build.**
-3. **A hit stops no release.** The two checks hit hundreds of companies today, so a stop on a hit
-   stops every release.
-4. **Each release holds the hits in the object `plausibility.json`,** next to its manifest. It names
-   every company, so the next build can name the new ones.
-5. **A build warns if a count rises above that of the last release.** It does not compare a check whose
-   rule has another version. If the read of the last report fails, the build warns and goes on.
+3. **A hit stops no release.** The two checks hit hundreds of companies, so a stop on a hit stops
+   every release.
+4. **Each release holds the companies with a hit in the object `plausibility.json`,** next to its
+   manifest. It names every company, so the next build can name the new ones.
+5. **A build warns if a count rises above that of the last release.** It does not compare a check
+   whose rule has another version. If the read of the last report fails, the build warns and goes
+   on.
 
 ## Options Considered
 
@@ -44,16 +46,32 @@ Measured on 2026-12-26, on the 15,312 company files of the release `00219107` of
 
 | Option | Bytes billed by BigQuery | Tests on a pull request | New parts |
 | ------ | ------------------------ | ----------------------- | --------- |
-| **Rust functions in `gold-export` (chosen)** | 0 | Unit tests | One module |
+| **Rust functions in `gold-export` (chosen)** | 0 | Unit tests | One crate |
 | A SQL procedure per check | At least the read of its tables, on each build | None, because CI runs no BigQuery query | One procedure and one step per check |
 | dbt tests or Soda | As for SQL | None without a query | A new tool next to the procedures of [ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md) |
 
-- Both checks take about 1.6 s for all files on four cores, with the parse of the JSON text. The job
+- Both checks take about 1 s for all files on four cores, with the parse of the JSON text. The job
   parses each file anyway.
+- A module in the crate `gold` needs no new crate. But a job that is not the export then depends on
+  the whole export. A crate named `data_quality` says less about its content.
 - The report of both checks takes about 20 KB.
 - A table in BigQuery or Postgres for the results needs a new role for the job. The job already
   writes to the bucket.
 - The hits stay out of the pointer `latest.json`, because the build of the frontend reads it.
+
+The companies with a hit, with the same rules on two releases:
+
+| Check | Release of 2026-12-23 | Release of 2026-12-25 | Of these, recent |
+| ----- | --------------------- | --------------------- | ---------------- |
+| `issued_shown_as_outstanding` | 736 | 505 | 99 with a hit since December 2025 |
+| `missing_buyback` | 229 | 203 | 35 with a hit since June 2025 |
+
+- No hit is traced to a filing yet. Net income over basic EPS gives the average shares of a year. It
+  allows a test for 297 of the companies that the first check hits in the later release. For 142 of
+  them, such as Toro and Ciena, the average is closer to the count of the file than to the issued
+  shares less the treasury shares. So many hits are probably right values.
+- If `missing_buyback` also hits a filed buyback of 0, it hits 232 companies and not 203. It does
+  not, because the ticket asks for years without a value.
 
 ## Consequences
 
@@ -71,7 +89,9 @@ Measured on 2026-12-26, on the 15,312 company files of the release `00219107` of
 
 ## Sources
 
-- The counts and the times: a run of both checks over the unpacked archive of the release
-  `2026-12-25-00219107-9277-4495-bcb9-eab23a680f8f`, on 2026-12-26.
-- The findings of STA-290
-  ([Check Format, Runner, and Home of the Results](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a), accessed 2026-12-26).
+- The counts and the times: a run of both checks over the unpacked archives of the releases
+  `2026-12-25-00219107-9277-4495-bcb9-eab23a680f8f` and
+  `2026-12-23-a500129f-9859-4d42-ac54-3f9497cdeefa`, on 2026-12-26.
+- The findings of STA-290 ([Check Format, Runner, and Home of the
+  Results](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a),
+  accessed 2026-12-26).

@@ -4,7 +4,7 @@ Arkad is a production-grade financial data engineering framework written in Rust
 
 ## Architecture
 
-Arkad is structured as a Rust workspace with five crates:
+Arkad is structured as a Rust workspace with these main crates:
 
 ### `state_maschine`
 
@@ -17,6 +17,10 @@ Extends `state_maschine` for processing SEC filings — handling data acquisitio
 ### `xbrl`
 
 The XBRL domain vocabulary: parsing EDGAR documents (the Notes data set, instance documents, and the Company Facts API), resolving concepts against the US-GAAP taxonomy, and validating financial statements against the accounting identities of FASB Concepts Statement 8.
+
+### `assay`
+
+The plausibility checks of the company data. Each check finds the values of one company file that contradict each other, such as treasury shares that rise in a year without a buyback. A hit is a suspect, not a proven fault. [`assay/DESIGN.md`](assay/DESIGN.md) describes each check.
 
 ### `storage`
 

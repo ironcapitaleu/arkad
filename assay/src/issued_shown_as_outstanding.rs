@@ -1,12 +1,12 @@
 //! # Issued Shares Shown as Outstanding
 //!
 //! Provides [`latest_hit`] of the check
-//! [`IssuedShownAsOutstanding`](super::PlausibilityCheck::IssuedShownAsOutstanding).
+//! [`IssuedShownAsOutstanding`](crate::PlausibilityCheck::IssuedShownAsOutstanding).
 
 use serde_json::Value;
 
-use super::share_counts::{issued_shares, treasury_shares};
-use super::values::numbers_by_date;
+use crate::share_counts::{issued_shares, treasury_shares};
+use crate::values::numbers_by_date;
 
 /// The largest difference between the two counts, in percent of the issued shares.
 const MAX_DIFFERENCE_PERCENT: f64 = 0.5;
@@ -16,7 +16,7 @@ const MIN_TREASURY_PERCENT: f64 = 2.0;
 
 /// Returns the latest date with shares outstanding that equal the issued shares, although the
 /// company holds treasury shares.
-pub(super) fn latest_hit(body: &Value) -> Option<&str> {
+pub fn latest_hit(body: &Value) -> Option<&str> {
     let issued = issued_shares(body);
     let treasury = treasury_shares(body);
     let shares = &body["shares"];
@@ -68,6 +68,25 @@ mod tests {
     #[test]
     fn should_return_the_date_when_fiserv_shows_its_issued_shares() {
         let body = company(784_000_000, 784_000_000, 250_000_000);
+
+        let expected_result = Some("2025-12-31");
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_latest_date_when_two_dates_have_a_hit() {
+        let dates = json!(["2024-12-31", "2025-12-31"]);
+        let mut body = company(1_000, 1_000, 100);
+        body["shares"] = json!({"period_ends": dates, "shares_outstanding": [1_000, 1_000]});
+        for (index, count) in [1_000, 100].into_iter().enumerate() {
+            let entry = &mut body["share_counts"]["counts"][index];
+            entry["period_ends"] = dates.clone();
+            entry["values"] = json!([count, count]);
+            entry["filed"] = json!(["2025-02-20", "2026-02-19"]);
+        }
 
         let expected_result = Some("2025-12-31");
 

@@ -1,10 +1,11 @@
-//! # Plausibility Checks
+//! # Assay
 //!
-//! Provides the [`PlausibilityCheck`]s that find suspect values in a company file.
+//! Provides the [`PlausibilityCheck`]s that find suspect values in the company data of arkad. An
+//! assay is the test of how pure a metal is, and this crate tests the data of the crate `gold`.
 //!
-//! A [`FileCheck`](crate::contract::FileCheck) tests the form of a file and stops the release. A
-//! plausibility check tests if the values contradict each other. It only reports: a hit is a
-//! suspect, not a proven fault, and stops no release.
+//! A plausibility check tests if the values of a company file contradict each other. A **hit** is a
+//! date of the file with such a value. It is a suspect, not a proven fault, and the check only
+//! reports it.
 //!
 //! To add a check, write its rule in a module of its own, and add a variant to
 //! [`PlausibilityCheck`]. The compiler names each `match` that needs the variant. Then add the
@@ -42,8 +43,8 @@ impl PlausibilityCheck {
     /// Every check, in the order of the variants.
     pub const ALL: [Self; 2] = [Self::IssuedShownAsOutstanding, Self::MissingBuyback];
 
-    /// Returns the version of the rule. Raise it with each change of the rule or of a threshold,
-    /// so that no build compares the counts of two rules.
+    /// Returns the version of the rule. Two counts are comparable only if their versions are equal.
+    /// Raise it with each change of the rule or of a threshold.
     #[must_use]
     pub const fn version(self) -> u32 {
         match self {
@@ -54,7 +55,8 @@ impl PlausibilityCheck {
     /// Returns the latest period end of the company file that the check hits, or `None` if the
     /// check hits none.
     ///
-    /// Run it on a body that passed its schema and the check of the table lengths.
+    /// The body is a company file of the contract in `gold/contract/`. A file of another form can
+    /// give no hit or a wrong one.
     #[must_use]
     pub fn latest_hit(self, body: &Value) -> Option<&str> {
         match self {
@@ -78,7 +80,43 @@ impl Display for PlausibilityCheck {
 mod tests {
     use pretty_assertions::assert_eq;
 
+    use serde_json::json;
+
     use super::*;
+
+    /// Returns a company file that only the check `IssuedShownAsOutstanding` hits.
+    fn company_with_issued_shares_as_outstanding() -> Value {
+        let entry = |concept: &str, value: i64| {
+            json!({
+                "concept": concept,
+                "place": "company",
+                "period_ends": ["2025-12-31"],
+                "values": [value],
+                "filed": ["2026-02-19"],
+            })
+        };
+        json!({
+            "shares": {"period_ends": ["2025-12-31"], "shares_outstanding": [1_000]},
+            "share_counts": {
+                "counts": [
+                    entry("CommonSharesIssued", 1_000),
+                    entry("CommonTreasurySharesHeld", 100),
+                ],
+                "splits": [],
+            },
+        })
+    }
+
+    #[test]
+    fn should_return_the_hits_of_each_check_when_only_the_first_check_hits_the_file() {
+        let body = company_with_issued_shares_as_outstanding();
+
+        let expected_result = [Some("2025-12-31"), None];
+
+        let result = PlausibilityCheck::ALL.map(|check| check.latest_hit(&body));
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_write_the_name_in_snake_case_when_displaying_a_check() {
