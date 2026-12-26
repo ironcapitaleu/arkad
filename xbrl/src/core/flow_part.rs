@@ -80,8 +80,8 @@ pub fn add_flow_parts(
             let by_cash = period
                 .has_separate_flows(rules, &relations)
                 .then_some(Relation::Separate);
-            let contradicts_inside = relations.contains(&Some(Relation::Inside))
-                && period.has_separate_flows(rules, &without_inside);
+            let contradicts_inside =
+                by_cash.is_none() && period.has_separate_flows(rules, &without_inside);
             for (rule, by_linkbase) in rules.iter().zip(&relations) {
                 let relation = match by_linkbase {
                     Some(Relation::Inside) if contradicts_inside => None,
@@ -584,6 +584,25 @@ mod tests {
         let sums = [("cash", CONTINUING, DISCONTINUED, 1)];
 
         let expected_result = Vec::new();
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_continuing_flow_when_the_change_in_cash_also_fits_with_the_flow_inside() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -1),
+            (INVESTING_CONTINUING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 230),
+        ];
+        let sums = [("cash", CONTINUING, DISCONTINUED, 1)];
+
+        let expected_result = one(500, "us-gaap/proven-part/operating-cash-flow@1");
 
         let result = operating(&rows, &sums);
 
