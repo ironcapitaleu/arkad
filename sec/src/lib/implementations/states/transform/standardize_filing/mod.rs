@@ -3,16 +3,17 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs eight rules of `xbrl` in this order:
+//! The state runs nine rules of `xbrl` in this order:
 //!
 //! 1. The dedup of copy ranks.
 //! 2. The resolution of aliases with the registry of the context.
-//! 3. The flow parts.
-//! 4. The line sum.
-//! 5. The filed sum.
-//! 6. The share total.
-//! 7. The share places.
-//! 8. The cadence filter with the filing.
+//! 3. The proven part.
+//! 4. The flow parts.
+//! 5. The line sum.
+//! 6. The filed sum.
+//! 7. The share total.
+//! 8. The share places.
+//! 9. The cadence filter with the filing.
 //!
 //! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
 //! From the deduplicated facts it also assigns the industry template of the filing. It returns no
@@ -40,6 +41,7 @@ use xbrl::core::dedup::more_precise;
 use xbrl::core::filed_sum::add_filed_sums;
 use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
+use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
@@ -87,7 +89,7 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the flow parts, the line sum, the filed sum, the share total,
+    /// Runs the dedup, the resolution of aliases, the proven part, the flow parts, the line sum, the filed sum, the share total,
     /// the share places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -97,7 +99,8 @@ impl State for StandardizeFiling {
         let copies = more_precise(&self.input.facts);
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
-        let flows = add_flow_parts(resolved, &copies, &self.input.filed_sums, registry);
+        let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
+        let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(flows, &copies, registry);
         let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
         let totaled = add_share_totals(filed, &copies, registry);
@@ -197,7 +200,9 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
-    use xbrl::core::elements::{CashFlowConcept, IncomeStatementConcept, ShareCountConcept};
+    use xbrl::core::elements::{
+        CanonicalElementKind, CashFlowConcept, IncomeStatementConcept, ShareCountConcept,
+    };
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
@@ -348,18 +353,16 @@ mod tests {
         }
     }
 
-    /// Returns the rule and the value of each candidate of the capital expenditures of `input`.
-    async fn capital_expenditures_of(input: ParsedFiling) -> Vec<(String, BigDecimal)> {
-        values_of(CashFlowConcept::CapitalExpenditures, input).await
-    }
-
-    /// Returns the rule and the value of each candidate of `concept` of `input`.
-    async fn values_of(concept: CashFlowConcept, input: ParsedFiling) -> Vec<(String, BigDecimal)> {
+    /// Returns the rule and the value of each candidate of `element` for `input`.
+    async fn values_of(
+        input: ParsedFiling,
+        element: CanonicalElementKind,
+    ) -> Vec<(String, BigDecimal)> {
         output_of(input)
             .await
             .candidates
             .into_iter()
-            .filter(|candidate| candidate.concept == concept.element())
+            .filter(|candidate| candidate.concept == element)
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
                 CandidateValue::Blocked => None,
@@ -399,7 +402,7 @@ mod tests {
             BigDecimal::from(100),
         )];
 
-        let result = capital_expenditures_of(input).await;
+        let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;
 
         assert_eq!(result, expected_result);
     }
@@ -413,7 +416,39 @@ mod tests {
             BigDecimal::from(0),
         )];
 
-        let result = capital_expenditures_of(input).await;
+        let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_contract_revenue_when_the_calculation_of_the_filer_proves_it() {
+        // Fiserv, third quarter of 2026. The other revenue is a detail inside the contract revenue.
+        let revenue = since(
+            7,
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "5196",
+        );
+        let other_revenue = since(7, "RevenueNotFromContractWithCustomer", "310");
+        let costs = since(7, "CostsAndExpenses", "10690");
+        let income = since(7, "OperatingIncomeLoss", "-5494");
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: income.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&revenue, 1), arc(&costs, -1)],
+            ..quarterly_report("7374", vec![revenue, other_revenue, costs, income.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/revenue@2".to_owned(),
+            BigDecimal::from(5196),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::Revenue.element()).await;
 
         assert_eq!(result, expected_result);
     }
@@ -449,7 +484,7 @@ mod tests {
             BigDecimal::from(7557),
         )];
 
-        let result = values_of(CashFlowConcept::OperatingCashFlow, input).await;
+        let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
 
         assert_eq!(result, expected_result);
     }

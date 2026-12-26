@@ -90,8 +90,9 @@ pub struct PartAliases {
     pub rule: RuleId,
     /// The parts in priority order.
     pub parts: Vec<ConceptName>,
-    /// The other parts of the standard concept. If a filing reports one of them in the period, no
-    /// part stands for the whole. A part never blocks itself.
+    /// The other parts of the standard concept. If a filing reports one of them in the period, the
+    /// part rule picks no part. A part never blocks itself. For the revenue,
+    /// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) can still pick the part.
     pub other_parts: Vec<ConceptName>,
     /// The other parts of one part only, next to [`PartAliases::other_parts`]. Each entry names the
     /// part and its own other parts.
@@ -156,6 +157,13 @@ impl PartAliases {
         } else {
             self.rule.clone()
         }
+    }
+
+    /// Returns the ID of the rule for a part that the calculation linkbase of the filer proves to be the whole:
+    /// [`PartAliases::rule`] with the kind [`RuleId::PROVEN_PART_KIND`].
+    #[must_use]
+    pub fn proven_rule(&self) -> RuleId {
+        self.rule.with_kind(RuleId::PROVEN_PART_KIND)
     }
 
     /// Returns the other parts of `part`: each concept of [`PartAliases::other_parts`], then the

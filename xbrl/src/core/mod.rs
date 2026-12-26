@@ -40,6 +40,7 @@
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
 //! - [`product_level`]: The level of each product value of one filing: a total or a part.
+//! - [`proven_part`]: The part that the calculation linkbase of the filer proves to be the whole.
 //! - [`release`]: The taxonomy release of a plug-in.
 //! - [`required_check`]: The check for required standard concepts without a value.
 //! - [`roll_up_check`]: The checks of the roll-up tree on a standardized series.
@@ -90,6 +91,7 @@ pub mod period;
 pub mod period_identity;
 pub mod period_template;
 pub mod product_level;
+pub mod proven_part;
 pub mod release;
 pub mod required_check;
 pub mod roll_up_check;

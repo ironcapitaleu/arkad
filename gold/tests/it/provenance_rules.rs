@@ -440,9 +440,15 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
                     .map(|concept| parts.rule_of(concept).to_string())
             });
             let totals = aliases.totals().map(|total| total.rule.to_string());
+            let proven = aliases
+                .parts
+                .iter()
+                .filter(|_| aliases.element == IncomeStatementConcept::Revenue.element())
+                .map(|parts| parts.proven_rule().to_string());
             alias
                 .into_iter()
                 .chain(parts)
+                .chain(proven)
                 .chain(totals)
                 .collect::<Vec<_>>()
         })

@@ -13,7 +13,7 @@ describes the tables, the daily build, and the export.
 | ---- | ----- | ------- | ------ |
 | `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
 | `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
-| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, large customers, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
 | `layouts.json` | The rows of the three statements for each industry template | The company page | [`layouts.schema.json`](contract/layouts.schema.json) |
 
 `{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
@@ -43,11 +43,12 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Four keys are optional: `classes` of
+  a fact in `provenance` that an ADR names. Six keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
-  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), and `full_name` of a segment
-  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)). A reader that finds
+  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), and `large_customers` and
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -862,6 +863,39 @@ and the totals or the classes show the other one:
 If two filings in a row show one split with ratios that differ by 3% or more, gold counts it twice.
 Between a ratio of the averages that is not on the list and a ratio of the totals or the classes, this
 limit is 13%.
+
+### `large_customers`
+
+The shares of large customers in the total revenue of the company, from its annual reports. An entry is one
+member in one fiscal year, by fiscal year end, then with the largest share first. A company without such a share
+does not have the key.
+
+- `member` is the customer as filed. `CustomerA` stays `CustomerA`: gold never guesses who a customer is. `name`
+  is the filed label, else the words of the member.
+- `share` is a fraction of the total revenue. A share of receivables, of purchases, or of one segment never
+  enters.
+- `customer_cik` is the listed company that a checked list gives for the name, or `null`.
+- A company does not have to name its customers. So a missing entry does not mean that the company has no large
+  customer.
+- A member can be a group, such as `TopTenCustomers`. The shares of a year can overlap, so a reader never adds
+  them up.
+
+### `dependent_companies`
+
+The companies that name this company as a large customer. `count` is the number of the companies that gold finds
+by the rules below. `companies` holds the 10 with the largest shares ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). If no company
+names it, the file does not have the key.
+
+- A company counts only if its latest annual report names the customer, and if the company is active, as "Companies
+  the Screener Shows" says. A transition report (10-KT) is not an annual report here, because it mostly covers less
+  than a year and holds no share. So the 10-K before it decides. If a 10-KT covers a full year, `large_customers`
+  of the company holds its share, but this list does not.
+- If a company files two members for one customer, the larger share counts.
+- `count` holds only companies that tag the share and whose name for the customer is on the checked list. So the
+  real number can be higher, and a page must not show `count` as the full number.
+
+[`design/daily_build.md`](design/daily_build.md), "Customers", gives the rules of the table and of the list of
+names.
 
 ### `segments`
 
