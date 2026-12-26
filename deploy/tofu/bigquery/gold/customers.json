@@ -44,7 +44,7 @@
       "name": "customer_cik",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The CIK of the listed company that the checked list gives for the member. Null for every other member"
+      "description": "The CIK of the listed company that the member stands for, from a checked list. Null if the list does not hold the name, or if a rule of `customers.sql` stops the link"
     },
     {
       "name": "accession_number",

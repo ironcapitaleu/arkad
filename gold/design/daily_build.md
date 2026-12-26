@@ -544,8 +544,12 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 
 To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
 company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
-out. If the company was a part of another company before, or if another company filed under the CIK
-or had the name before, add the year of its first own annual report to `first_fiscal_years`.
+out.
+
+A name can stand for something else in older reports: another company, or a part of one. If it does, add a row
+with the year of the first annual report under the name to `first_fiscal_years`. If another company filed under
+the CIK before, add a row too. If a new parent company takes over the reports of a group, add no row
+([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1, point 5).
 
 ### Filed Amounts
 
