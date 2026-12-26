@@ -33,9 +33,12 @@ impl TryFrom<ParseInstanceFiling> for StandardizeFiling {
 
 #[cfg(test)]
 mod tests {
+    use bigdecimal::BigDecimal;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use state_maschine::prelude::State as SMState;
+    use xbrl::core::candidate::CandidateValue;
+    use xbrl::core::elements::CashFlowConcept;
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
@@ -63,6 +66,7 @@ mod tests {
             document: INSTANCE_DOCUMENT.as_bytes().to_vec(),
             source: instance_source(),
             labels: None,
+            calculations: None,
             industry: None,
         };
         ParseInstanceFiling::new(input, us_gaap_context())
@@ -120,6 +124,60 @@ mod tests {
             .expect("Given a computed state, the output should always be present")
             .candidates
             .len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_filed_sum_when_no_alias_knows_the_purchase_line() {
+        // No alias knows the new name of the purchase line, so only the filed sum gives a value.
+        let document = INSTANCE_DOCUMENT.replace(
+            "PaymentsToAcquireProductiveAssets",
+            "PaymentsToAcquireCommercialRealEstate",
+        );
+        let calculations = br#"<link:calculationLink xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink" xlink:role="http://www.fedex.com/role/CashFlows">
+<link:loc xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
+<link:loc xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireCommercialRealEstate" xlink:label="purchase"/>
+<link:loc xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_ProceedsFromSaleOfPropertyPlantAndEquipment" xlink:label="sale"/>
+<link:calculationArc xlink:from="total" xlink:to="purchase" weight="-1.0"/>
+<link:calculationArc xlink:from="total" xlink:to="sale" weight="1.0"/>
+</link:calculationLink>"#;
+        let input = InstanceFilingInput {
+            document: document.into_bytes(),
+            calculations: Some(calculations.to_vec()),
+            ..parse_state().input_data().clone()
+        };
+        let mut state = ParseInstanceFiling::new(input, us_gaap_context());
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given the instance of a real filing, the parse should always succeed");
+        let mut next = StandardizeFiling::try_from(state)
+            .expect("Given a computed parse state, the transition should always succeed");
+
+        let rule = "us-gaap/filed-sum/capital-expenditures@1".to_owned();
+        let expected_result = vec![
+            (rule.clone(), Some(BigDecimal::from(55_000_000))),
+            (rule, Some(BigDecimal::from(151_000_000))),
+        ];
+
+        next.compute_output_data_async()
+            .await
+            .expect("Given any as-is facts, the standardization should always succeed");
+        let result: Vec<(String, Option<BigDecimal>)> = next
+            .output_data()
+            .expect("Given a computed state, the output should always be present")
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.concept == CashFlowConcept::CapitalExpenditures.element())
+            .map(|candidate| {
+                let value = match &candidate.value {
+                    CandidateValue::Reported { value, .. } => Some(value.clone()),
+                    CandidateValue::Blocked => None,
+                };
+                (candidate.rule.to_string(), value)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

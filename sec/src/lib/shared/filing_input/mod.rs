@@ -89,8 +89,8 @@ impl Ord for NotesFilingInput {
     }
 }
 
-/// The main instance of one filing, its label file, its company data, and the raw documents they
-/// came from.
+/// The main instance of one filing, its label file, its calculation file, its company data, and the
+/// raw documents they came from.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InstanceFilingInput {
     /// The filing, from the daily index of the day.
@@ -101,6 +101,8 @@ pub struct InstanceFilingInput {
     pub source: SourceDocument,
     /// The bytes of the stored label file `lab.xml`, or `None` if the store holds none.
     pub labels: Option<Vec<u8>>,
+    /// The bytes of the stored calculation file `cal.xml`, or `None` if the store holds none.
+    pub calculations: Option<Vec<u8>>,
     /// The SIC of the company, or `None` if no stored document gives one.
     pub industry: Option<StoredIndustry>,
 }
