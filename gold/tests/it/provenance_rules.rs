@@ -369,6 +369,9 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
     let (_, branch) = FILES
         .split_once("WHEN concept != 'CapitalExpenditures'")
         .expect("Given the script maps the capital expenditures, the branch should always be in the text");
+    let (branch, _) = branch
+        .split_once("END AS rule")
+        .expect("Given the script is valid SQL, the branch should always end");
     let result: BTreeSet<&str> = branch
         .split("COUNTIF(element = '")
         .skip(1)
