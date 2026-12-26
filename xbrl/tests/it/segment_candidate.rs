@@ -345,3 +345,87 @@ fn should_give_no_segment_candidate_from_the_goods_part_when_the_goods_part_with
 
     assert_eq!(result, expected_result);
 }
+
+#[test]
+fn should_take_the_contract_revenue_of_a_product_when_the_total_of_a_utility_is_one_line_there() {
+    let us_gaap = UsGaap::new();
+    let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+        .expect("Given one plug-in with distinct families, the registry should always start");
+    let transmission = [("ProductOrService", "TransmissionBaseRevenuesTcosRevenues")];
+    // Oncor, fiscal year 2025, 0001193311-26-000007.
+    let facts = vec![
+        fact_with("Revenues", "6778000000", &[]),
+        fact_with(
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "1696000000",
+            &transmission,
+        ),
+        fact_with(
+            "RegulatedAndUnregulatedOperatingRevenue",
+            "3000000",
+            &transmission,
+        ),
+    ];
+
+    let expected_result = vec![
+        (
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/alias/revenue@1"),
+            Dimensions::default(),
+            exact(6_778_000_000),
+        ),
+        (
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/part/revenue@2"),
+            dimensions(&transmission),
+            synonym(1_696_000_000),
+        ),
+    ];
+
+    let result: Vec<_> = resolve(&facts, &registry)
+        .into_iter()
+        .filter(|(element, ..)| *element == IncomeStatementConcept::Revenue.element())
+        .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_take_the_total_of_a_utility_for_a_segment_when_it_is_the_whole_of_the_company() {
+    let us_gaap = UsGaap::new();
+    let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+        .expect("Given one plug-in with distinct families, the registry should always start");
+    let gas = [("BusinessSegments", "GasUtilitiesandInfrastructure")];
+    // Duke Energy, second quarter of 2020, 0001326160-21-000216.
+    let facts = vec![
+        fact_with("RegulatedAndUnregulatedOperatingRevenue", "5421000000", &[]),
+        fact_with("RegulatedAndUnregulatedOperatingRevenue", "265000000", &gas),
+        fact_with(
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "271000000",
+            &gas,
+        ),
+    ];
+
+    let expected_result = vec![
+        (
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/alias/revenue@1"),
+            Dimensions::default(),
+            synonym(5_421_000_000),
+        ),
+        (
+            IncomeStatementConcept::Revenue.element(),
+            rule("us-gaap/alias/revenue@1"),
+            dimensions(&gas),
+            synonym(265_000_000),
+        ),
+    ];
+
+    let result: Vec<_> = resolve(&facts, &registry)
+        .into_iter()
+        .filter(|(element, ..)| *element == IncomeStatementConcept::Revenue.element())
+        .collect();
+
+    assert_eq!(result, expected_result);
+}
