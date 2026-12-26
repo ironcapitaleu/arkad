@@ -896,20 +896,21 @@ silver replay, a person starts a run in the mode `full`, where the cap of step 4
 The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
 `mirror_filed_amounts` adds an estimate of 0.8 GB, the read of `line_facts` for the files adds about
 0.3 GB, and the unit in `build_segments` adds about 0.1 GB. So a daily run bills about 33.7 GB, and 30 daily runs
-bill about 1,012 GB, 92% of the free tier of 1,100 GB. That leaves about 90 GB of each month for the other work in development. Each 100 GB above
+bill about 1,012 GB, 92% of the free tier of 1,100 GB. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 36 GB, or a month more than the free tier. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
 A month with 29 daily runs and one run in the mode `full` bills about 1,107 GB, about 7 GB above the
 free tier. With 30 daily runs, it bills about 1,140 GB, just under 40 GB above the free tier, or about US$0.32.
-Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
 The totals above are estimates, and they are too low. The full run `00219107` of 2026-12-25 billed about 36.0 GB
-without `refresh_mirror`. The rows of `filed_sum_words` add about 1 GB to a daily run: about 0.5 GB for the
-`DELETE` of step 4 and about 0.5 GB for the read of step 20. With step 4, a daily run bills about 38 GB, and 30
-daily runs bill about 1,150 GB. Both numbers pass the bounds, so ADR 0108 is open again.
+without `refresh_mirror`. In the mode `daily`, step 4 adds about 1.2 GB, with the `DELETE` of
+`mirror_filed_amounts`. The rows of `filed_sum_words` add about 0.5 GB to that `DELETE` and about 0.5 GB to the
+read of step 20. So a daily run bills about 38.2 GB, and 30 daily runs bill about 1,146 GB. Both numbers pass the
+bounds, so ADR 0108 is open again.
 [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total and sets the
 new bound.
 
@@ -921,7 +922,7 @@ one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
 million values. The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6
-million rows, and the `DELETE` of step 4 bills them too. Together the tables take about 10.6 GB, so about 0.1 GB of
+million rows. Together the tables take about 10.6 GB, so about 0.1 GB of
 the free storage stays.
 
 ## Access
