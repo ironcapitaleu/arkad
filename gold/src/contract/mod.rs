@@ -484,6 +484,63 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_pass_the_schema_check_when_the_file_holds_customers_in_both_directions() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["large_customers"] = json!([{
+            "fiscal_year": 2025,
+            "fiscal_year_end": "2025-12-31",
+            "member": "CustomerA",
+            "name": "Customer A",
+            "share": 0.12,
+            "customer_cik": null,
+            "accession_number": "0000000011-26-000001"
+        }]);
+        body["dependent_companies"] = json!({"count": 11, "companies": [dependent_company()]});
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_the_file_holds_more_than_ten_dependent_companies() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["dependent_companies"] =
+            json!({"count": 11, "companies": vec![dependent_company(); 11]});
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns an entry of `dependent_companies.companies`.
+    fn dependent_company() -> Value {
+        json!({
+            "cik": "0000000012",
+            "name": "Supplier 12",
+            "fiscal_year": 2025,
+            "fiscal_year_end": "2025-12-31",
+            "share": 0.38,
+            "accession_number": "0000000012-26-000001"
+        })
+    }
+
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
     #[test]
     const fn should_implement_auto_traits_for_contract() {

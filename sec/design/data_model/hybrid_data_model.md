@@ -183,7 +183,7 @@ resulting fact with its `Confidence`:
 | Tier | Confidence | Mechanism |
 | --- | --- | --- |
 | 1 | `Exact` | direct canonical concept match |
-| 2 | `Synonym` | alias list (dialect-specific, e.g. `Revenues`, `SalesRevenueNet`), or a part with no other part reported |
+| 2 | `Synonym` | alias list (dialect-specific, e.g. `Revenues`, `SalesRevenueNet`), a part with no other part reported, or a proven part |
 | 3 | `Derived` | accounting identity / calculation-linkbase children (`parent = Σ childᵢ·weightᵢ`) |
 | 4 | `Computed` | full taxonomy linkbase graph traversal |
 
