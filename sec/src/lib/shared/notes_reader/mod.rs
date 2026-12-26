@@ -180,11 +180,7 @@ impl NotesMaps {
             dim,
             tag,
             members,
-            cal: self
-                .filed_sums
-                .get(&sub.adsh)
-                .cloned()
-                .unwrap_or_default(),
+            cal: self.filed_sums.get(&sub.adsh).cloned().unwrap_or_default(),
         }
     }
 
