@@ -58,6 +58,18 @@ of the amount. If two axes give different sums, nothing shows which one is right
 
 Consequence: a company can lose a value in the replay. Nobody has counted these values yet.
 
+## Amendment 2: An Alias of the Revenue Can Be a Line
+
+Date: 2026-12-26. Decided by the agent of [STA-1112](https://linear.app/state-machine/issue/STA-1112),
+accessed 2026-12-26. Reason: `RegulatedAndUnregulatedOperatingRevenue` is an alias of `Revenue`
+([ADR 0056](0056-revenue-of-banks-utilities-and-producers.md), Amendment 4), but a filer can report it for one line.
+
+**Decision 3 has one exception.** An alias of `Revenue` that needs the segment check of
+[ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) counts as a line of a member. The other aliases of
+`Revenue` are still no lines.
+
+Consequence: the element counts as a line, like a concept without a mapping. No filing with this pattern is known.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 10-K and 10-Q filings of the Notes archives `2026_02`, `2026_03`, and
