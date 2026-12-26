@@ -319,7 +319,7 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
   notes of both label the wide element as charged to other expenses.
 - **Fourth quarters.** The nine months are from the archives `2019q4`, `2023q4`, and `2024q4`. With this order, 1 company
   of 2019 mixes the two elements with two different amounts. No company of 2023 or 2024 does. With the other order, 5
-  companies of 2019 and 1 of 2023 do. The nine months of 2025 were not counted.
+  companies of 2019 and 1 of 2023 do. This amendment does not count the nine months of 2025.
 - **Consequence.** The wide element also blocks the parts of `CostOfRevenue` and `DepreciationAmortization`, as the narrow
   element does. So `Depreciation` alone does not stand for the whole line if the insurer reports a wide element above or
   below zero.

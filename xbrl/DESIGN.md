@@ -2660,7 +2660,8 @@ The groups of the insurer template. All are open:
 - **Known limit.** `PolicyholderBenefitsAndClaims` can be too low. Its second alias holds only the
   claims, and it counts if the filing does not report the first.
 - **`PolicyAcquisitionCostAmortization`** can also hold the amortization of the value of acquired insurance
-  contracts. Its first alias holds both amounts. If an insurer reports both aliases with two amounts, its
+  contracts. Its first alias holds both amounts. No `Scope` shows it, and the value has the confidence
+  `Exact`. If an insurer reports both aliases with two amounts, its
   income statement shows the first or none of them. Amendment 7 of
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) gives the counts.
 - **Known limit.** The two aliases of `PolicyAcquisitionCostAmortization` can differ. If a 10-K reports only one and
@@ -3309,8 +3310,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   later concept that is no part can still be narrower than the first, as for
   `PolicyholderBenefitsAndClaims` (see "Lines of the Insurer"). A concept that is wider than its
   standard concept joins only if its values name a scope, as the debt with finance leases does. The
-  second concepts of `HeldToMaturitySecurities`, `PremiumsReceivable`, and `PolicyholderFunds` are
-  the exceptions. Without a scope, such a concept gives the standard concept a different meaning per
+  second concepts of `HeldToMaturitySecurities`, `PremiumsReceivable`, and `PolicyholderFunds`, and the
+  first concept of `PolicyAcquisitionCostAmortization`, are the exceptions. Without a scope, such a concept gives the standard concept a different meaning per
   filer, and the `Synonym` confidence does not show it. For example, `ReceivablesNetCurrent` also
   holds receivables that are not from customers, so it is not an alias of `AccountsReceivable`. `InterestExpense` in the
   list of `OperatingInterestExpense` is an exception too. It can hold interest outside operations, and
@@ -3367,7 +3368,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     them outside D&A as their own add-back.
   - For `CostOfRevenue` and `DepreciationAmortization`, the 2026 calculation tree has no arc to
     `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`. It is an other part of both,
-    because it holds the amortization of two lines that are.
+    because it holds the amounts of two other parts: `DeferredPolicyAcquisitionCostAmortizationExpense` and
+    `AmortizationOfValueOfBusinessAcquiredVOBA`.
   - A concept can sit in two alias lists, as `EarningsPerShareBasicAndDiluted` does. A conflict
     finding then names the first of the two standard concepts, in the order of `aliases()`.
   - The part rule runs only if no concept of the alias list resolves. Of the parts that the filing
