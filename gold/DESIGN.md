@@ -158,7 +158,9 @@ linkbase of each filing proves the sum of that filing. No rule compares the line
 - every other rule, which is one kind
 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
-quarters. A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+quarters. A pretax income of the kind `alias` can hold the income of equity method investments, and one of the kind
+`proven-part` leaves it out. These two never fit
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
@@ -412,7 +414,8 @@ quarter of silver:
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
    `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
-   `none-reported` is 0 and fits every kind.
+   `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
+   `proven-part`.
 4. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 

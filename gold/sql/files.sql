@@ -563,8 +563,8 @@ rule_texts AS (
     ),
     STRUCT(
       'us-gaap/proven-part/pretax-income@2',
-      'Income before income taxes and equity method investments, or domestic income before income taxes',
-      'The filing reports no total. The calculation of its income statement takes the income tax off this line, so the income of equity method investments stands after the tax.'
+      'Income before income taxes and equity method investments',
+      'The filing reports no total. The calculation of its income statement subtracts the income tax from this line, and has no other income before the tax.'
     ),
     STRUCT(
       'us-gaap/part/net-income@1',
