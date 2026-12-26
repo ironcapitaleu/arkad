@@ -61,6 +61,13 @@ the value 0 ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)).
 Decision 6 still blocks the sum of this ADR, but not the filed sum: `PaymentsForDelayedTaxExemptExchange` is there a
 line with an unclear name, so it stops the zero only.
 
+## Amendment 3: The Filed Sum Also Replaces or Confirms This Sum
+
+Date: 2026-12-26. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-26. Amendment 2 let the filed sum give a value only if no
+other rule gives one. Now the filed sum decides first. It replaces a sum of this ADR that differs from it, and confirms one that
+is equal. Amendment 1 of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) holds the reason and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the SEC frames for the calendar year 2025.

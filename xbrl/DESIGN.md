@@ -3798,8 +3798,8 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
-- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. The rule then replaces one of
-  them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
+- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
+  two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
@@ -4051,10 +4051,10 @@ value is higher, this table decides:
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values whose kinds fit: both filed totals, both a narrow part or line total, both a parts total, or both a filed
-  sum. Nine months with none reported fit every year. If the kinds do not fit, it takes
-  the newest nine months of the kind of the year. If there are none, it takes the newest year of the
-  kind of the nine months. Without such a year, it derives nothing.
+  values that fit: both filed totals, both a narrow part or line total, both a parts total, or both confirmed
+  values, whatever their kinds. Nine months with none reported fit every year. If the two do not fit, it takes
+  the newest nine months that fit the year. If there are none, it takes the newest year that fits the
+  nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
