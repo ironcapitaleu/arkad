@@ -94,6 +94,6 @@ The companies with a hit, with the same rules on two releases:
   `2026-12-23-a500129f-9859-4d42-ac54-3f9497cdeefa`, on 2026-12-26.
 - The test with net income over basic EPS: a script over the same hits of the later release, on
   2026-12-26. It takes the latest fiscal year end with a hit and a basic EPS of at least $0.20.
-- The findings of STA-290 ([Check Format, Runner, and Home of the
-  Results](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a),
+- The findings of STA-290 ([Linear document "Check Format, Runner, and Home
+  of the Results"](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a),
   accessed 2026-12-26).

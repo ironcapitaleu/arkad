@@ -1,13 +1,11 @@
 //! # Assay
 //!
 //! Provides the [`PlausibilityCheck`]s that find suspect values in the company data of arkad. An
-//! assay is the test of how pure a metal is, and this crate tests the data of the crate `gold`.
+//! assay is the test of how pure a metal is, and this crate tests the company files.
 //!
 //! A plausibility check tests if the values of a company file contradict each other. A **hit** is a
 //! date of the file with such a value. It is a suspect, not a proven fault, and the check only
 //! reports it.
-//!
-//! `assay/DESIGN.md` describes the rule of each check and the steps to add one.
 //!
 //! ## Modules
 //!
@@ -38,7 +36,8 @@ pub enum PlausibilityCheck {
 }
 
 impl PlausibilityCheck {
-    /// Every check, in the order of the variants.
+    /// Every check, in the order of the variants. The compiler does not check that the list is
+    /// complete, so add each new variant here.
     pub const ALL: [Self; 2] = [Self::IssuedShownAsOutstanding, Self::MissingBuyback];
 
     /// Returns the version of the rule. Two counts are comparable only if their versions are equal.
@@ -53,8 +52,8 @@ impl PlausibilityCheck {
     /// Returns the latest period end of the company file that the check hits, or `None` if the
     /// check hits none.
     ///
-    /// The body is a company file of the contract in `gold/contract/`. A file of another form can
-    /// give no hit or a wrong one.
+    /// The body is a company file, as the export job writes it. A file of another form can give no
+    /// hit or a wrong one.
     #[must_use]
     pub fn latest_hit(self, body: &Value) -> Option<&str> {
         match self {
