@@ -341,6 +341,9 @@ The step `refresh_mirror` has a cap of 140 GB in the mode `full`. This replaces 
 Amendment 7. [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 4, holds the reason, the options, and
 the sources.
 
+The run `7f169a78` shows that `maximum_bytes_billed` applies to each `CALL` as a whole. This answers the open question on
+that limit. A run in the mode `full` bills an estimated 165 GB, which replaces the 128 GB of Amendment 5.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

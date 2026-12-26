@@ -977,9 +977,8 @@ rounded.
 | 22. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement. In the run
-`7f169a78` of 2026-12-26, a statement of 3.44 GB failed, because the statements before it had billed 118.75 GB of
-the 120 GB that the step then had.
+BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement
+([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4).
 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
