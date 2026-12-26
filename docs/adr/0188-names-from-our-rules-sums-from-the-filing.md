@@ -31,10 +31,13 @@ gives 6,642.2.
    [ADR 0183](0183-a-calculation-proves-a-revenue-part.md), and
    [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md) stay as they are. The limit "only fills a gap" of
    ADR 0183 and ADR 0185, decision 2, ends for a figure when its step of decision 5 merges.
-2. **If the line is a part, the proven total counts.** Without a proven total, the figure stays empty.
+2. **If the linkbase shows that the line is a part, the proven total counts.** Without a proven total, the figure stays
+   empty. The tests of decision 1 prove only that a part is the whole. So each step adds a test that says which sum above
+   the part is the figure, and what happens if two sums can be it. A proven part never replaces a filed total.
 3. **If nothing decides, the value stays and counts as not proven.** The provenance says if the value is proven.
-4. **The benchmark and the checks come first.** A proof replaces a present value only after a run gives the scores of the
-   change before its merge. A proof that only fills a gap can merge without a run. A change that lowers a score, or changes a correct figure, does not merge.
+4. **The benchmark and the checks come first.** A change that replaces or removes a present value merges only after a
+   run gives its scores. This covers proofs and synonym rules. A change that only fills gaps can merge without a run. A
+   change that lowers a score, or changes a correct figure, does not merge.
 5. **One figure at a time, revenue first.** Each step compares the old and the new values of all companies.
 
 ## Options Considered
@@ -48,12 +51,13 @@ gives 6,642.2.
 
 **Measurement.** On 2026-12-26, a local program looked up 452 yearly figures of 50 large companies, read from their 10-Ks,
 in the linkbases of these companies. The linkbase holds the amount of 395 of the 405 figures other than earnings per
-share, and of 11 of the 47 earnings per share. It says that the linkbase holds the amount, not that a rule picks it. The
+share, and of 11 of the 47 earnings per share. The count says that the linkbase holds the amount, not that a rule picks it. The
 program was not committed.
 
 ## Consequences
 
-- Until the benchmark runs on a change, new proofs only fill gaps, as today.
+- Until the benchmark runs on a change, a new proof only fills gaps. The capital expenditures keep their rule.
+- The decision does not cover the values of segments, because the linkbase rules skip them.
 - NiSource keeps the wrong revenue until the revenue step merges.
 - A value without a proof becomes visible. Values from filings without a linkbase are such values.
 
