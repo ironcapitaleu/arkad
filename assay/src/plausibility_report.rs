@@ -79,8 +79,9 @@ impl PlausibilityReport {
         }
     }
 
-    /// Returns each check that hits more companies than in the last report. A check that the last
-    /// report does not hold, or holds with another version of the rule, is not compared.
+    /// Returns each check that hits more companies than in the last report.
+    ///
+    /// Skips a check that the last report does not hold, or holds with another version of the rule.
     #[must_use]
     pub fn rises_since(&self, last: &Self) -> Vec<CountRise> {
         self.checks
@@ -243,5 +244,10 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_plausibility_report() {
         implements_auto_traits::<PlausibilityReport>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_count_rise() {
+        implements_auto_traits::<CountRise>();
     }
 }

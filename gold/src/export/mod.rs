@@ -535,6 +535,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_read_back_the_report_when_the_export_wrote_it() {
+        let source = FakeFileSource::new(fixture_rows(), 100);
+        let store = RecordingReleaseStore::new();
+        let (manifest, report) = export(&source, &store, &build_id())
+            .await
+            .expect("Given files that follow the contract, the export should always succeed");
+        write_plausibility_report(&store, &manifest, &report)
+            .await
+            .expect("Given a recording store, the write should always succeed");
+
+        let expected_result = Ok(Some(report));
+
+        let result = last_report(&store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_name_the_company_in_the_report_when_a_plausibility_check_hits_it() {
         let rows = replace_body(fixture_rows(), APPLE_PATH, |body| {
             body["shares"] = json!({

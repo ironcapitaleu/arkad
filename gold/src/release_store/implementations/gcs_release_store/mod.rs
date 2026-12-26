@@ -142,23 +142,37 @@ impl ReleaseReader for GcsReleaseStore {
     async fn get(&self, name: &str) -> Result<Option<Bytes>, ReleaseStoreError> {
         let full_name = self.full_name(name);
         let token = self.access_token(&full_name).await?;
-        let failed = |reason: String| ReleaseStoreError::FailedObjectRead {
-            object: full_name.clone(),
-            reason,
-        };
-        let failed_request = |error: reqwest::Error| failed(format!("The request failed: {error}"));
         let response = self
             .http
             .get(self.object_url(name))
             .bearer_auth(token)
             .send()
             .await
-            .map_err(failed_request)?;
-        match response.status() {
-            StatusCode::OK => response.bytes().await.map(Some).map_err(failed_request),
-            StatusCode::NOT_FOUND => Ok(None),
-            _ => Err(failed(refusal(response).await)),
-        }
+            .map_err(|error| ReleaseStoreError::FailedObjectRead {
+                object: full_name.clone(),
+                reason: format!("The request failed: {error}"),
+            })?;
+        read_body(response, &full_name).await
+    }
+}
+
+/// Returns the body of the answer to a read, or `None` if the store has no such object.
+async fn read_body(
+    response: Response,
+    full_name: &str,
+) -> Result<Option<Bytes>, ReleaseStoreError> {
+    let failed = |reason: String| ReleaseStoreError::FailedObjectRead {
+        object: full_name.to_owned(),
+        reason,
+    };
+    match response.status() {
+        StatusCode::OK => response
+            .bytes()
+            .await
+            .map(Some)
+            .map_err(|error| failed(format!("The request failed: {error}"))),
+        StatusCode::NOT_FOUND => Ok(None),
+        _ => Err(failed(refusal(response).await)),
     }
 }
 
@@ -219,6 +233,48 @@ mod tests {
             .get(header)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned)
+    }
+
+    fn answer(status: StatusCode, body: &'static str) -> Response {
+        let mut answer = http::Response::new(body);
+        *answer.status_mut() = status;
+        Response::from(answer)
+    }
+
+    #[tokio::test]
+    async fn should_return_the_body_when_the_store_answers_a_read_with_status_200() {
+        let response = answer(StatusCode::OK, "{}");
+
+        let expected_result = Ok(Some(Bytes::from_static(b"{}")));
+
+        let result = read_body(response, "bucket/latest.json").await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_store_answers_a_read_with_status_404() {
+        let response = answer(StatusCode::NOT_FOUND, "NoSuchKey");
+
+        let expected_result = Ok(None);
+
+        let result = read_body(response, "bucket/latest.json").await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_when_the_store_answers_a_read_with_status_403() {
+        let response = answer(StatusCode::FORBIDDEN, "AccessDenied");
+
+        let expected_result = Err(ReleaseStoreError::FailedObjectRead {
+            object: "bucket/latest.json".to_owned(),
+            reason: "GCS answered status 403 with the body AccessDenied".to_owned(),
+        });
+
+        let result = read_body(response, "bucket/latest.json").await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

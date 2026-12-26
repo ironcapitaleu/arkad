@@ -64,7 +64,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::release_store::{ReleaseObject, ReleaseStore};
+    use crate::release_store::{ReleaseObject, ReleaseStore, ReleaseStoreError};
     use crate::tests::fixtures::RecordingReleaseStore;
 
     async fn store_with(objects: &[(&str, &str)]) -> RecordingReleaseStore {
@@ -115,6 +115,56 @@ mod tests {
         let expected_result = Ok(None);
 
         let result = last_report(&store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_return_none_when_the_store_has_no_pointer() {
+        let store = RecordingReleaseStore::new();
+
+        let expected_result = Ok(None);
+
+        let result = last_report(&store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_when_the_store_cannot_read_the_pointer() {
+        let store = RecordingReleaseStore::failing_on("latest.json");
+
+        let expected_result = Err(LastReportError::FailedObjectRead(
+            ReleaseStoreError::FailedObjectRead {
+                object: "latest.json".to_owned(),
+                reason: "Simulated read error".to_owned(),
+            },
+        ));
+
+        let result = last_report(&store).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_report_when_it_is_not_json() {
+        let name = "releases/2026-12-04-run_1/plausibility.json";
+        let store = store_with(&[
+            (
+                "latest.json",
+                r#"{"as_of": "2026-12-04", "build_id": "run_1"}"#,
+            ),
+            (name, "{"),
+        ])
+        .await;
+
+        let expected_result = Some(name.to_owned());
+
+        // The reason holds the text of the JSON parser, so the test leaves it out.
+        let result = match last_report(&store).await {
+            Err(LastReportError::InvalidReleaseObject { object, .. }) => Some(object),
+            _ => None,
+        };
 
         assert_eq!(result, expected_result);
     }

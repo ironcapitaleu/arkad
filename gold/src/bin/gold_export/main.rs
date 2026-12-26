@@ -4,7 +4,8 @@
 //! frontend.
 //!
 //! The job reads the files table through the `BigQuery` API, checks each file, and writes one
-//! release to the bucket of the files. It reads its settings from the environment:
+//! release to the bucket of the files. It also reads the plausibility report of the last release,
+//! and warns if a count rose. It reads its settings from the environment:
 //!
 //! - `ARKAD_FILES_TABLE`: the files table, as `project.dataset.table`.
 //! - `ARKAD_FILES_BUCKET`: the bucket of the releases.
@@ -133,11 +134,11 @@ fn log_plausibility(release: &Release) {
         }
         Ok(None) => tracing::info!(
             event = "last_plausibility_report_missing",
-            message = "The last release has no plausibility report, so no count is compared",
+            message = "The last release has no plausibility report, so the job compares no count",
         ),
         Err(error) => tracing::warn!(
             event = "last_plausibility_report_failed",
-            message = "The export job did not read the last plausibility report, so no count is compared",
+            message = "The export job did not read the last plausibility report, so the job compares no count",
             error = %error,
         ),
     }
