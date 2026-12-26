@@ -46,6 +46,12 @@ resource "google_service_account" "gold_export" {
   description  = "Runs the job `gold-export`, which writes the gold files to their bucket in ${var.environment}"
 }
 
+resource "google_service_account" "api_runtime" {
+  account_id   = "api-runtime"
+  display_name = "api-runtime"
+  description  = "Runs the service `api` in ${var.environment}"
+}
+
 resource "google_service_account_iam_member" "planner_workload_identity_user" {
   service_account_id = google_service_account.planner.name
   role               = "roles/iam.workloadIdentityUser"
@@ -111,7 +117,8 @@ resource "google_project_iam_member" "deployer" {
   member  = google_service_account.deployer.member
 }
 
-# `deployer` sets each runtime account on the job, workflow, or scheduler job that runs as it.
+# `deployer` sets each runtime account on the job, service, workflow, or scheduler job that
+# runs as it.
 resource "google_service_account_iam_member" "deployer_runtime_user" {
   for_each = {
     extract-runtime   = google_service_account.extract_runtime.name
@@ -120,6 +127,7 @@ resource "google_service_account_iam_member" "deployer_runtime_user" {
     scheduler-runtime = google_service_account.scheduler_runtime.name
     gold-build        = google_service_account.gold_build.name
     gold-export       = google_service_account.gold_export.name
+    api-runtime       = google_service_account.api_runtime.name
   }
 
   service_account_id = each.value

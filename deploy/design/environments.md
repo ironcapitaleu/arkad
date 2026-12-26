@@ -2,8 +2,8 @@
 
 This document describes the two cloud environments of Arkad, `development` and `production`, and
 the path from a merge to a running job. It covers the data path from the raw store (bronze) to the
-datasets (silver), the domains of the frontend on Cloudflare, and the Supabase projects. The `api`
-service follows in its own ticket and extends this document.
+datasets (silver), the service `api`, the domains of the frontend on Cloudflare, and the Supabase
+projects.
 
 ## Overview
 
@@ -22,6 +22,7 @@ flowchart LR
         dsil[("Datasets")]
         dctl[("Control store")]
         djobs["Cloud Run jobs"]
+        dapi["Cloud Run service api"]
         dwf["Workflows"]
         dsch["Cloud Scheduler"]
     end
@@ -35,6 +36,7 @@ flowchart LR
     pr -- "tofu plan, planner account" --> dstate
     main -- "build and push images" --> dreg
     main -- "tofu apply, deployer account" --> djobs
+    main -- "tofu apply, deployer account" --> dapi
     tag -- "copy the same digests" --> preg
     tag -- "tofu apply after approval" --> prest
     dsch --> dwf --> djobs
@@ -114,6 +116,11 @@ The root configuration takes these variables:
 | `images` | `{ transform = "europe-west6-docker.pkg.dev/<project>/arkad/transform@sha256:…" }` | The full image reference of each binary, pinned by digest |
 | `sec_user_agent` | `Arkad contact@…` | The user agent of the SEC requests |
 | `job_sizes` | `{ transform-daily-work = { memory = "4Gi", … } }` | The memory, task timeout, parallel tasks, and retries of each job |
+| `supabase_project_ref` | `abcdefghijklmnopqrst` | The reference of the Supabase project that `api` uses |
+| `plan_limits` | `{"login":{…},"plans":{…}}` | The limits and the depth of each plan of `api` |
+| `api_key_environment` | `test` | The environment of the API keys of `api` |
+| `api_internal_docs_enabled` | `true` | Whether `api` serves the Swagger UI |
+| `api_max_instances` | `2` | The most instances of the service `api` |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:arkad-dev-agent@…"]`, or `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in "Identities" |
@@ -121,9 +128,9 @@ The root configuration takes these variables:
 
 None of these variables has a default, and each `string` variable has a validation that rejects
 an empty value. A workflow passes a missing GitHub variable as an empty string, so the validation
-fails the plan with the name of the variable. A value that is empty on purpose is an empty list,
-such as `agent_members = []`. The values of `job_sizes` start as `deploy/README.md`, "Job
-Kinds", lists them.
+fails the plan with the name of the variable. An empty string is no `bool` and no `number`, so it
+fails the plan too. A value that is empty on purpose is an empty list, such as `agent_members = []`.
+The values of `job_sizes` start as `deploy/README.md`, "Job Kinds", lists them.
 
 ## State
 
@@ -143,10 +150,11 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
    public placeholder image for every binary, because the registry does not exist yet. Then the owner runs
    `tofu init -reconfigure -backend-config=bucket=<project_id>-tofu-state` and `tofu apply`
    ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
-   the identities, the registry, and the jobs.
+   the identities, the registry, and the jobs, and fails at the service `api` ("The Service `api`").
 4. In development, the first merge to `main` pushes the images and applies their references. In
-   production, the first tag does the same. From then on, GitHub Actions plans and applies. Nobody
-   applies by hand.
+   production, the first tag does the same. From then on, GitHub Actions plans and applies the root
+   of GCP. A person applies this root by hand only to replace the service `api` after a new database
+   password ([`supabase/README.md`](../tofu/supabase/README.md), "Database Password").
 
 ## Identities
 
@@ -155,12 +163,13 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, and `gold-export`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, `gold-export`, and `api-runtime`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | Every workflow but `gold-daily` | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `gold-export` included, the custom role `jobReader`, with `run.jobs.get`, `run.executions.get`, and `run.tasks.list` only, to read the jobs, wait for each execution, and read the exit code of `daily-filings`, `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store, and `roles/secretmanager.secretAccessor` on the secret `pages-deploy-hook`, so `daily-run` calls the deploy hook |
 | `gold-build` | The workflow `gold-daily` and its BigQuery procedures | `roles/bigquery.dataEditor` on the dataset `gold`, `roles/bigquery.dataViewer` on the dataset `silver`, `roles/storage.objectViewer` on the datasets and on `sec/company_tickers/` of the raw store, and on the project `roles/bigquery.jobUser` to run the procedures and `roles/workflows.viewer` to list the executions of `gold-daily` and `daily-run` |
 | `gold-export` | The job `gold-export` | `roles/bigquery.dataViewer` on the dataset `gold`, `roles/storage.objectAdmin` on the bucket of the gold files |
+| `api-runtime` | The service `api` | `roles/secretmanager.secretAccessor` on the secret `api-database-url`, and no role on the project |
 | `scheduler-runtime` | Cloud Scheduler | `roles/workflows.invoker` to start `daily-run` |
 | `arkad-dev-agent` | Agent sessions, development only, through `agent_members` | `roles/storage.objectAdmin` on the raw store, the datasets, and the control store, and no role on the state bucket. On the project: `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `roles/run.viewer` to list and read the jobs and their executions, `roles/workflows.invoker` to run the workflows, `roles/workflows.viewer` to list and read the workflows and their executions, `roles/logging.viewer` to read the logs, `roles/bigquery.jobUser` to run queries, the custom role `bucketLister`, with `storage.buckets.list` only, to list the buckets, and the custom role `metricReader`, with `monitoring.timeSeries.list` and `monitoring.metricDescriptors.list` only, to read the metrics of the project. On the BigQuery datasets `silver` and `gold`: `roles/bigquery.dataViewer` to read their tables and views ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 
@@ -200,8 +209,8 @@ variable names. The configuration adds the prefix of the pool to the claim
 
 - **The GitHub environments `development` and `production`** hold the settings of "Parity", none
   of them secret. [`README.md`](../tofu/README.md), "GitHub Environments", lists the variables. `production` requires an approval.
-- **Secret Manager** holds each secret that a job or a workflow reads at runtime. The secret
-  `pages-deploy-hook` holds the URL of the deploy hook of the branch `dev`. OpenTofu creates it
+- **Secret Manager** holds each secret that a job, a service, or a workflow reads at runtime. The
+  secret `pages-deploy-hook` holds the URL of the deploy hook of the branch `dev`. OpenTofu creates it
   without a value, in `region`, with deletion protection. The secret `api-database-url` holds the
   connection string of `api` to the Supabase project of the environment. OpenTofu creates it the
   same way, and `deploy/tofu/supabase/` writes its versions.
@@ -241,7 +250,7 @@ release combines it with the config
 `registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
 names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
 its stage of the `Dockerfile`: `backfill`, `daily-filings`, `transform`, `series`, `gold-export`,
-and `api`. No resource of the configuration runs the image `api`.
+and `api`. The service `api` runs the image `api`, and the jobs run the others.
 
 On a push to `main` or a manual run, `cd.yaml` runs with the GitHub environment `development` and
 reads three of its variables:
@@ -461,6 +470,56 @@ sets `concurrency` to one group per environment, `deploy-development` or `deploy
 environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
 cancels the waiting one, and applies every change. Every merge still leaves `<image>:<sha>` in development.
 
+## The Service `api`
+
+`api.tf` creates the Cloud Run service `api` in `region`, from the image `api` of `images`. The
+output `api_url` holds its address.
+
+- **Access.** Anyone can call the `run.app` address: `allUsers` has `roles/run.invoker`. `api`
+  itself checks the login token or the API key of each call that needs one.
+- **Instances.** The service scales to 0 without traffic, and to `api_max_instances` at most. The
+  limit holds over all revisions, so a deploy does not double the database connections. One instance
+  holds at most 10 connections, and the pooler of a `nano` project takes 200 clients. So the
+  validation allows 20 instances at most ([ADR 0127](../../docs/adr/0127-supabase-free-plan.md)).
+  Cloud Run can pass the limit for a short time
+  ([Set maximum instances](https://docs.cloud.google.com/run/docs/configuring/max-instances),
+  accessed 2026-12-26), so a value below 20 leaves room.
+- **Size.** An instance has 1 CPU and 512 MiB. It gets CPU only while it starts or handles a
+  request. The task of `api` that fetches the public keys of Supabase every 10 minutes also runs only
+  then, so with little traffic a fetch can fail or come late. A new key still works, because a token
+  with an unknown key starts a fetch inside its request. But an instance can accept a revoked key
+  until a fetch succeeds or the instance stops.
+- **Start.** An instance gets traffic after `GET /health` answers `200`. The probe asks each second,
+  30 times at most. `api` first reads its variables and fetches the public keys of Supabase, so the
+  apply fails if a value is wrong or if the project is paused. The old revision then keeps the
+  traffic. `/health` does not check the database.
+
+| Variable of `api` | Source |
+| ----------------- | ------ |
+| `PORT` | Cloud Run sets it |
+| `SUPABASE_URL` | `https://<supabase_project_ref>.supabase.co` |
+| `DATABASE_URL` | The latest version of the secret `api-database-url`. An instance reads it at its start |
+| `PLAN_LIMITS` | `plan_limits` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
+| `API_KEY_ENVIRONMENT` | `api_key_environment` |
+| `INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` |
+
+The service needs an image `api` that answers `/health`, the reference of the Supabase project, and
+a version of the secret `api-database-url`. The root of Supabase gives the last two, and it needs
+the secret first. So a new environment applies in this order:
+
+1. Apply the root of GCP with 20 letters `a` as `supabase_project_ref`. It creates the secret and
+   fails at the service.
+2. Apply `deploy/tofu/supabase/`. It creates the project and writes the version.
+3. Set `SUPABASE_PROJECT_REF` to the output `project_ref`, and apply the root of GCP again, with the
+   real image `api`. It replaces the failed service. With the placeholder image of "State", the
+   service fails again, until the first deploy of GitHub Actions passes the real image.
+
+The service has no deletion protection, so step 3 can replace it. A new role can take 7 minutes or
+longer to take effect
+([Access change propagation](https://docs.cloud.google.com/iam/docs/access-change-propagation),
+accessed 2026-12-26). If the first apply fails with a missing permission of `deployer` or
+`api-runtime`, apply again.
+
 ## Domains of the Frontend
 
 Cloudflare Pages serves the frontend. Both environments share the Pages project `arkad-frontend`,
@@ -527,7 +586,8 @@ lists the values.
   project and writes the connection string as a version of the secret `api-database-url`. The
   root of GCP owns the secret, and this root writes only its versions, in the same apply as the
   password ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md),
-  Amendment 3). No state and no plan holds the password. No account has access to the secret yet.
+  Amendment 3). No state and no plan holds the password. Only `api-runtime` has a role on the secret
+  itself.
 - **Write-only values need OpenTofu 1.11.0 or later**, so this root requires that version.
 - **The connection string uses the shared pooler** in transaction mode, port 6543, with
   `sslmode=require` ([ADR 0123](../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
