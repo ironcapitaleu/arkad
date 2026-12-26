@@ -13,12 +13,16 @@ use xbrl::core::elements::{
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use xbrl::us_gaap::UsGaap;
+use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_WORDS;
 
 const LINE_FACTS: &str = include_str!("../../sql/line_facts.sql");
 const REFRESH_MIRROR: &str = include_str!("../../sql/refresh_mirror.sql");
 
 /// The text before the first entry of the list in the script.
 const LIST_START: &str = "amount_elements ARRAY<STRING> DEFAULT [";
+
+/// The text before the first word of a filed sum in the script.
+const WORDS_START: &str = "filed_sum_words ARRAY<STRING> DEFAULT [";
 
 /// The free cash flow reads the operating cash flow and the capital expenditures. Silver can derive
 /// the operating cash flow from the other four flows.
@@ -76,6 +80,10 @@ const LEFT_OUT_CAPITAL_EXPENDITURES: &str =
 
 /// The text before the first child of the filed total that is no capital expenditure.
 const NOT_CAPITAL_EXPENDITURES: &str = "WHEN amounts.element IN UNNEST([";
+
+/// The text before the first line of software that the payments for software already hold.
+const PARTS_OF_SOFTWARE: &str =
+    "WHEN 'PaymentsForSoftware' IN UNNEST(period.elements) AND amounts.element IN UNNEST([";
 
 /// Returns the entries of the list that starts after `start` in the script, in their order.
 fn listed_elements(script: &'static str, start: &str) -> Vec<&'static str> {
@@ -169,6 +177,15 @@ fn with_parts_total_lines(taxonomy: &UsGaap, elements: Vec<String>) -> Vec<Strin
         .map(|line| line.local_name().to_owned());
     let all: BTreeSet<String> = elements.into_iter().chain(lines).collect();
     all.into_iter().collect()
+}
+
+#[test]
+fn should_list_every_counted_word_of_the_filed_sum_for_refresh_mirror() {
+    let expected_result = CAPITAL_EXPENDITURES_WORDS.counted.to_vec();
+
+    let result = listed_elements(REFRESH_MIRROR, WORDS_START);
+
+    assert_eq!(result, expected_result);
 }
 
 #[test]
@@ -282,6 +299,29 @@ fn should_list_every_child_without_a_mapping_for_not_capital_expenditure() {
         .collect();
 
     let result = listed_elements(LINE_FACTS, NOT_CAPITAL_EXPENDITURES);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_the_replaced_parts_of_each_total_for_the_parts_of_software() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result: Vec<(&str, Vec<&str>)> = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .flat_map(ConceptAliases::totals)
+        .flat_map(|total| &total.replaced_parts)
+        .map(|(upper, parts)| {
+            let parts = parts.iter().map(ConceptName::local_name).collect();
+            (upper.local_name(), parts)
+        })
+        .collect();
+
+    // The line total and the parts total each replace the same parts.
+    let parts = listed_elements(LINE_FACTS, PARTS_OF_SOFTWARE);
+    let result = vec![("PaymentsForSoftware", parts); 2];
 
     assert_eq!(result, expected_result);
 }

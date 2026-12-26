@@ -133,9 +133,9 @@
           "additionalProperties": false,
           "properties": {
             "element": {
-              "description": "The US GAAP element as filed.",
+              "description": "The element as filed, of US GAAP or of the filer. An element of the filer can hold any character but a space.",
               "type": "array",
-              "items": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" }
+              "items": { "type": "string", "pattern": "^\\S+$" }
             },
             "value": {
               "description": "The amount as filed.",

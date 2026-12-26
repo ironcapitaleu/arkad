@@ -459,7 +459,12 @@ rule_texts AS (
     STRUCT(
       'us-gaap/parts-total/capital-expenditures@1',
       'Payments for machinery and equipment + furniture and fixtures + capital improvements + construction in process + other property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
-      'The filing reports no total for its property, plant, and equipment, so the parts add up. Purchased intangible assets and crypto assets do not count.'
+      'The filing reports no total for its property, plant, and equipment of the period, so the parts add up. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
+      'us-gaap/filed-sum/capital-expenditures@1',
+      'Each line of the cash flow statement that is a purchase of property, plant, or equipment, added up',
+      'No standard element gives the value, so the lines of the cash flow statement of the filing do. The lines of the statement add up to its filed total.'
     ),
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
@@ -730,12 +735,15 @@ line_rules AS (
         'us-gaap/total/dividends-paid@1',
         'us-gaap/narrow-part/dividends-paid@2'
       )
-      -- An element without a rule leaves its value without provenance. The line total needs property and
-      -- equipment. The parts total needs one of its parts and never counts property and equipment. Any other
-      -- sum is a filed sum, which has no text. The first list has each line of the two totals. It guards
-      -- against a new element in the list of `refresh_mirror.sql`.
+      -- An element without a rule leaves its value without provenance.
       ELSE CASE
-        WHEN concept != 'CapitalExpenditures' OR element NOT IN UNNEST([
+        WHEN concept != 'CapitalExpenditures' THEN NULL
+        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums. The year and
+        -- the nine months are of one kind, so one left-out line decides for both.
+        WHEN leaves_out_a_line THEN 'us-gaap/filed-sum/capital-expenditures@1'
+        -- The line total needs property and equipment. The parts total needs one of its parts and never counts
+        -- property and equipment. Any other sum is a filed sum. The first list has each line of the two totals.
+        WHEN COUNTIF(element NOT IN UNNEST([
           'PaymentsForCapitalImprovements',
           'PaymentsForConstructionInProcess',
           'PaymentsForSoftware',
@@ -748,7 +756,7 @@ line_rules AS (
           'PaymentsToAcquirePropertyPlantAndEquipment',
           'PaymentsToAcquireSoftware',
           'PaymentsToDevelopSoftware'
-        ]) THEN NULL
+        ])) OVER filed_period > 0 THEN 'us-gaap/filed-sum/capital-expenditures@1'
         WHEN COUNTIF(element IN UNNEST([
           'PaymentsToAcquireOtherPropertyPlantAndEquipment',
           'PaymentsToAcquireMachineryAndEquipment',
@@ -757,24 +765,23 @@ line_rules AS (
           'PaymentsForConstructionInProcess'
         ])) OVER filed_period > 0 THEN IF(
           COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0,
-          NULL,
+          'us-gaap/filed-sum/capital-expenditures@1',
           'us-gaap/parts-total/capital-expenditures@1'
         )
         WHEN COUNTIF(element = 'PaymentsToAcquirePropertyPlantAndEquipment') OVER filed_period > 0
           THEN 'us-gaap/total/capital-expenditures@1'
+        ELSE 'us-gaap/filed-sum/capital-expenditures@1'
       END
     END AS rule
-  FROM `${gold}.line_facts`
-  WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
+  FROM (
+    SELECT
+      *,
+      COUNTIF(reason = 'other_element_counts') OVER (PARTITION BY cik, block, period_end, concept) > 0 AS leaves_out_a_line
+    FROM `${gold}.line_facts`
+    WHERE rule = 'core/period/q4-from-fy@2'
+  )
+  WHERE reason IS NULL
   WINDOW filed_period AS (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end)
-  UNION DISTINCT
-  -- An exchange stops the line total and the parts total, so a fourth quarter next to one is a filed sum.
-  SELECT cik, block, period_end, concept, CAST(NULL AS STRING) AS rule
-  FROM `${gold}.line_facts`
-  WHERE concept = 'CapitalExpenditures' AND rule = 'core/period/q4-from-fy@2'
-  GROUP BY cik, block, period_end, concept
-  HAVING COUNTIF(reason = 'part_of_counted_fact' AND element = 'PaymentsForDelayedTaxExemptExchange') > 0
-    AND COUNTIF(reason IS NULL AND element = 'PaymentsToAcquireProductiveAssets') = 0
   UNION DISTINCT
   -- A roll-up of fourth quarters names only the roll-up. Its facts end at the year and at the nine months.
   SELECT cik, block, period_end, concept, 'core/period/q4-from-fy@2' AS rule

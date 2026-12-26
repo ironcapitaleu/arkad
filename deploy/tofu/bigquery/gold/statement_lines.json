@@ -92,7 +92,7 @@
               "name": "element",
               "type": "STRING",
               "mode": "NULLABLE",
-              "description": "The US GAAP element as filed"
+              "description": "The element as filed, of US GAAP or of the filer"
             },
             {
               "name": "period_end",

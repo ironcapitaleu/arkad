@@ -1,5 +1,5 @@
 {
-  "description": "The capital expenditures add two lines of one filing. The purchased intangible assets do not count, and a line of zero does not change the sum. A Notes copy of an amount gives no second row.",
+  "description": "The capital expenditures add two lines of one filing. The purchased intangible assets do not count, and a line of zero does not change the sum. In the year before, the payments for software already hold the developed software. A Notes copy of an amount gives no second row.",
   "sql": "line_facts.sql",
   "mode": "select",
   "args": {}

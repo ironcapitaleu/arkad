@@ -1033,7 +1033,7 @@ section holds two lists and one table:
 
 - **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and one sentence
   for the `reason` of the rule.
-- **`facts`** has one row per filed fact: the US GAAP `element`, the `value` as filed, `period_start`,
+- **`facts`** has one row per filed fact: the `element`, of US GAAP or of the filer, the `value` as filed, `period_start`,
   `period_end`, and the `accession_number` of the filing. A fact is in the currency of the company.
 - **`values`** has one entry per value, sorted by concept, block, and period end:
 

@@ -238,7 +238,7 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 | ---- | ----- |
 | Of the source | The source is the earlier year-to-date value, or a source of the cost in a derived gross profit. If both hold, the sign is 1 |
 | Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
-| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Liabilities or equity from a roll-up are the total of the balance sheet less the other lines |
+| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Liabilities or equity from a roll-up are the total of the balance sheet less the other lines. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
@@ -261,6 +261,10 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
+Next to a filed sum, a line of the line total or an exchange that does not count has the reason
+`other_element_counts`, because the amounts do not prove that a counted fact holds it. The two parts of
+`PaymentsForSoftware` have the reason `part_of_counted_fact` if that element counts. An element outside the list
+`left_out_elements`, such as `PaymentsToAcquireRealEstate`, gets no row.
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
@@ -488,7 +492,8 @@ Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in
 `cik`, `element`, `period_start`, `period_end`, `quarters`, `unit`, `value`, `copy_rank`, `source`, and
 `unit_key`. A row of `as_is_facts` enters the table if all of these hold:
 
-- Its element is a US GAAP element of the list `amount_elements` in `refresh_mirror.sql`.
+- Its element is a US GAAP element of the list `amount_elements` in `refresh_mirror.sql`. Or its element, of US
+  GAAP or of the filer, has a word of the list `filed_sum_words`, and the fact covers 1 to 4 quarters.
 - It has no dimensions, so it covers the whole company.
 - It has a number.
 
@@ -499,7 +504,12 @@ the filed total of the capital expenditures. Some children do not count, such as
 `PaymentsToAcquireIntangibleAssets`. For each other line with facts, the list holds only the elements that
 can give a value. It also holds the other lines of the roll-ups: the net income of the noncontrolling interest,
 the temporary equity, and the total of the liabilities and equity. The test
-`gold/tests/it/filed_amount_list.rs` compares the list with the crate `xbrl`. If the list changes, a run in the mode `full` fills the rows of the old units.
+`gold/tests/it/filed_amount_list.rs` compares the list with the crate `xbrl`. If a list changes, a run in the mode `full` fills the rows of the old units.
+
+`filed_sum_words` holds the words that count a line of a filed sum
+([ADR 0177](../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Such a line can be any element, so no list
+can name it. Some rows with such a word belong to no value. If an element of the filer has the name of a US GAAP
+element, only the US GAAP element has a row.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
@@ -868,7 +878,7 @@ rounded.
 | 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
 | 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
-| 20. `build_line_facts` | About 1.9 GB | An estimate from the sizes of its input columns | 5 GB |
+| 20. `build_line_facts` | About 1.9 GB, and about 2.4 GB with the rows of `filed_sum_words` | An estimate from the sizes of its input columns | 5 GB |
 | 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
@@ -886,16 +896,23 @@ silver replay, a person starts a run in the mode `full`, where the cap of step 4
 The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
 `mirror_filed_amounts` adds an estimate of 0.8 GB, the read of `line_facts` for the files adds about
 0.3 GB, and the unit in `build_segments` adds about 0.1 GB. So a daily run bills about 33.7 GB, and 30 daily runs
-bill about 1,012 GB, 92% of the free tier of 1,100 GB. That leaves about 90 GB of each month for the other work in development. Each 100 GB above
+bill about 1,012 GB, 92% of the free tier of 1,100 GB. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 36 GB, or a month more than the free tier. The numbers of a month
-without a full run are under these bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
+daily build bills more than about 36 GB, or a month more than the free tier. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
 A month with 29 daily runs and one run in the mode `full` bills about 1,107 GB, about 7 GB above the
 free tier. With 30 daily runs, it bills about 1,140 GB, just under 40 GB above the free tier, or about US$0.32.
-Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
+Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
+
+The totals above are estimates, and they are too low. The full run `00219107` of 2026-12-25 billed about 36.0 GB
+without `refresh_mirror`. In the mode `daily`, step 4 adds about 1.2 GB, with the `DELETE` of
+`mirror_filed_amounts`. The rows of `filed_sum_words` add about 0.5 GB to that `DELETE` and about 0.5 GB to the
+read of step 20. So a daily run bills about 38.2 GB, and 30 daily runs bill about 1,146 GB. Both numbers pass the
+bounds, so ADR 0108 is open again.
+[STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total and sets the
+new bound.
 
 On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
 10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
@@ -904,7 +921,9 @@ On 2026-12-24, without the column `trailing_value`, the staging and output table
 one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
-million values. Together they take about 10.1 GB, so about 0.6 GB of the free storage stay.
+million values. The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6
+million rows. Together the tables take about 10.6 GB, so about 0.1 GB of
+the free storage stays.
 
 ## Access
 
