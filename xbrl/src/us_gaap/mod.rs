@@ -3365,6 +3365,10 @@ mod tests {
                     "us-gaap",
                     "DeferredPolicyAcquisitionCostAmortizationExpense",
                 ),
+                concept(
+                    "us-gaap",
+                    "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+                ),
                 concept("us-gaap", "DeferredSalesInducementsAmortizationExpense"),
                 concept("us-gaap", "FinanceLeaseRightOfUseAssetAmortization"),
                 concept("us-gaap", "OtherAmortizationOfDeferredCharges"),
@@ -4671,6 +4675,10 @@ mod tests {
                         concept(
                             "us-gaap",
                             "DeferredPolicyAcquisitionCostAmortizationExpense",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
                         ),
                         concept("us-gaap", "DeferredSalesInducementsAmortizationExpense"),
                         concept("us-gaap", "FinancingInterestExpense"),
@@ -9528,8 +9536,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_amount_of_the_wide_element_when_metlife_reports_two_amortizations_for_2023()
-    {
+    fn should_give_the_amount_of_the_first_alias_when_metlife_reports_two_amortizations_for_2023() {
         let facts = facts_of(&[
             (
                 "DeferredPolicyAcquisitionCostAmortizationExpense",
@@ -9556,8 +9563,8 @@ mod tests {
     }
 
     #[test]
-    fn should_give_the_acquisition_cost_amortization_when_the_filing_reports_only_the_narrow_element()
-     {
+    fn should_give_the_acquisition_cost_amortization_when_the_filing_reports_only_the_second_alias()
+    {
         let facts = facts_of(&[(
             "DeferredPolicyAcquisitionCostAmortizationExpense",
             "1000000",
@@ -9573,6 +9580,41 @@ mod tests {
             &facts,
             IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_depreciation_and_amortization_when_an_insurer_also_amortizes_its_acquisition_costs()
+     {
+        let facts = facts_of(&[
+            ("Depreciation", "20000000"),
+            (
+                "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+                "102000000",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, CashFlowConcept::DepreciationAmortization.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cost_of_revenue_when_an_insurer_also_amortizes_its_acquisition_costs() {
+        let facts = facts_of(&[
+            ("CostOfGoodsAndServicesSold", "20000000"),
+            (
+                "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+                "102000000",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, IncomeStatementConcept::CostOfRevenue.element());
 
         assert_eq!(result, expected_result);
     }

@@ -302,21 +302,27 @@ Retirement Insurance and Annuity. There is no ticket.
    amortization of the value of acquired insurance contracts.
 2. `DeferredPolicyAcquisitionCostAmortizationExpense`, the **narrow element**.
 
-The counts are from the Notes archives of the SEC, read on 2026-12-25. They hold the values of the company for the
-fiscal year, without dimensions:
+The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, and `2026_03` of the SEC, read on
+2026-12-25 and 2026-12-26. They hold the values of the company for the fiscal year, without dimensions:
 
-| Fiscal year | Filings with one of the two | Only the wide element | Both, with two amounts |
-| ----------- | --------------------------- | --------------------- | ---------------------- |
-| 2019 | 107 | 4 | 7 of 12 |
-| 2023 | 91 | 7 | 4 of 6 |
-| 2024 | 98 | 8 | 3 of 6 |
+| Fiscal year | Filings with at least one element | Only the wide element | Both elements | Both, with different amounts |
+| ----------- | --------------------------------- | --------------------- | ------------- | --------------------------- |
+| 2019 | 107 | 4 | 12 | 7 |
+| 2023 | 91 | 7 | 6 | 4 |
+| 2024 | 98 | 8 | 6 | 3 |
+| 2025 | 89 | 8 | 6 | 3 |
 
-- **Why the wide element comes first.** In the 14 filings with two amounts, 7 show the wide element on the income
-  statement, and none shows the narrow one. For 2023, American International Group and MetLife file the narrow
-  element with a negative sign.
-- **Fourth quarters.** With this order, the year and the nine months have two different elements and two different
-  amounts for 1 company of 2019, and for none of 2023 and 2024. With the other order, 5 companies of 2019 and 1 of 2023
-  mix the two.
+- **Why the wide element comes first.** In the 14 filings of 2019, 2023, and 2024 with different amounts, 7 show the
+  wide element on the income statement, and none shows the narrow one. For 2023, American International Group and MetLife
+  file the narrow element with a negative sign.
+- **The other 7 filings.** Their income statements show neither element. Six are from MetLife and Metropolitan Life. The
+  notes of both label the wide element as charged to other expenses.
+- **Fourth quarters.** The nine months are from the archives `2019q4`, `2023q4`, and `2024q4`. With this order, 1 company
+  of 2019 mixes the two elements with two different amounts. No company of 2023 or 2024 does. With the other order, 5
+  companies of 2019 and 1 of 2023 do.
+- **Consequence.** The wide element also blocks the parts of `CostOfRevenue` and `DepreciationAmortization`, as the narrow
+  element does. So `Depreciation` alone never stands for the whole line of such an insurer.
+- **Consequence.** The transform version rises to 41, so the next run reads every company again.
 - **Consequence.** Athene, Brighthouse Financial, Corebridge, SiriusPoint, and Voya Financial also get the line.
 - **Consequence.** A company that reports only the narrow element gets the confidence `Synonym` in place of `Exact`.
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other

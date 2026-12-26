@@ -2660,7 +2660,8 @@ The groups of the insurer template. All are open:
 - **Known limit.** `PolicyholderBenefitsAndClaims` can be too low. Its second alias holds only the
   claims, and it counts if the filing does not report the first.
 - **`PolicyAcquisitionCostAmortization`** can also hold the amortization of the value of acquired insurance
-  contracts. Its first alias holds both amounts, and it is the line of the income statement. Amendment 7 of
+  contracts. Its first alias holds both amounts. If an insurer reports both aliases with two amounts, its
+  income statement shows the first or none of them. Amendment 7 of
   [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) gives the counts.
 - **Known limit.** The two aliases of `PolicyAcquisitionCostAmortization` can differ. If a 10-K reports only one and
   its 10-Qs only the other, the derived fourth quarter mixes the two.
