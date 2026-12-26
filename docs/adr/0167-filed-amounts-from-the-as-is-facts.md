@@ -134,7 +134,7 @@ Date: 2026-12-26. Decided by the agent that ran the full silver replay of 2026-1
 ### Reason
 
 The run `7f169a78` in the mode `full` failed in `refresh_mirror`. The step had billed 118.75 GB, and its next statement
-needed 3.44 GB more than its cap of 120 GB allowed. The last run in this mode billed 97.4 GB for the step.
+needed 3.44 GB. The cap of 120 GB left 1.25 GB. The last run in this mode billed 97.4 GB for the step.
 Since then, the list of elements grew, and the step also reads the shares of the large customers
 ([arkad#1077](https://github.com/ironcapitaleu/arkad/pull/1077), accessed 2026-12-26).
 
@@ -164,7 +164,7 @@ the step needs an estimate of 123 GB.
 
 ### Sources
 
-- The 118.75 GB and the 3.44 GB: the error of the execution `7f169a78-77b7-4fb5-ab37-0638f7af32b7` of `gold-daily` in
+- The 118.75 GB, the 3.44 GB, and the 1.25 GB: the error of the execution `7f169a78-77b7-4fb5-ab37-0638f7af32b7` of `gold-daily` in
   `arkad-dev-516509`, on 2026-12-26.
 - The 97.4 GB: the workflow result of the run `00219107`, on 2026-12-25.
 
