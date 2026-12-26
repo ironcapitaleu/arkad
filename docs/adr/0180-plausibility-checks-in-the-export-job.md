@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-26 |
-| Decided by | The agent of STA-290 and STA-984. The project owner chose a crate of its own |
+| Decided by | The agent of STA-290 and STA-984. The project owner chose a crate of its own, and the agent its name |
 | Ticket | [STA-290](https://linear.app/state-machine/issue/STA-290) (accessed 2026-12-26) |
 
 ## Context
@@ -67,8 +67,8 @@ The companies with a hit, with the same rules on two releases:
 | `missing_buyback` | 229 | 203 | 35 with a hit since June 2025 |
 
 - No hit is traced to a filing yet. Net income over basic EPS gives the average shares of a year. It
-  allows a test for 297 of the companies that the first check hits in the later release. For 142 of
-  them, such as Toro and Ciena, the average is closer to the count of the file than to the issued
+  allows a test for 297 of the 505 companies that the first check hits in the later release. For 142
+  of them, such as Toro and Ciena, the average is closer to the count of the file than to the issued
   shares less the treasury shares. So many hits are probably right values.
 - If `missing_buyback` also hits a filed buyback of 0, it hits 232 companies and not 203. It does
   not, because the ticket asks for years without a value.
@@ -92,6 +92,8 @@ The companies with a hit, with the same rules on two releases:
 - The counts and the times: a run of both checks over the unpacked archives of the releases
   `2026-12-25-00219107-9277-4495-bcb9-eab23a680f8f` and
   `2026-12-23-a500129f-9859-4d42-ac54-3f9497cdeefa`, on 2026-12-26.
+- The test with net income over basic EPS: a script over the same hits of the later release, on
+  2026-12-26. It takes the latest fiscal year end with a hit and a basic EPS of at least $0.20.
 - The findings of STA-290 ([Check Format, Runner, and Home of the
   Results](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a),
   accessed 2026-12-26).

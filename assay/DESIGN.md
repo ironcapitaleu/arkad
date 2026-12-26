@@ -26,8 +26,8 @@ the basis of the latest split.
 A value at a threshold is a hit. The thresholds are a first choice, not calibrated. ADR 0180 gives
 the counts of companies.
 
-`missing_buyback` tests no year whose year before is absent from the file. A buyback of 0 is a
-value, so it gives no hit.
+`missing_buyback` tests a year only if the fiscal year end before it is at most 380 days earlier. So
+it skips the year after an absent year. A buyback of 0 is a value, so it gives no hit.
 
 ## Known False Hits
 

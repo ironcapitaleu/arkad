@@ -115,6 +115,22 @@ mod tests {
     }
 
     #[test]
+    fn should_return_the_year_when_the_year_has_53_weeks() {
+        let mut body = company(None, 1_000, [100, 200]);
+        let dates = json!(["2019-12-28", "2021-01-02"]);
+        body["financials"]["annual"]["period_ends"] = dates.clone();
+        for index in 0..2 {
+            body["share_counts"]["counts"][index]["period_ends"] = dates.clone();
+        }
+
+        let expected_result = Some("2021-01-02");
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_none_when_the_year_before_is_absent() {
         let mut body = company(None, 1_000, [100, 200]);
         let dates = json!(["2023-12-31", "2025-12-31"]);
