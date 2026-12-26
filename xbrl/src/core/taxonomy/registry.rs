@@ -268,9 +268,7 @@ impl<'a> Registry<'a> {
 
     /// Returns the template rules of each plug-in that resolves its own concept of total assets, in
     /// the order the registry received the plug-ins.
-    pub(in crate::core) fn routed_template_rules(
-        &self,
-    ) -> impl Iterator<Item = &'a dyn TemplateRules> {
+    pub(crate) fn routed_template_rules(&self) -> impl Iterator<Item = &'a dyn TemplateRules> {
         self.template_rules
             .iter()
             .filter(|(index, rules)| {

@@ -1,0 +1,58 @@
+# ADR 0183: The Filer of a Combined Report by Its Cover Page and Values
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of STA-1114 |
+| Ticket | [STA-1114](https://linear.app/state-machine/issue/STA-1114), accessed 2026-12-26 |
+
+## Context
+
+Two or more registrants can file one **combined report**, such as a holding and its subsidiary. Some of these reports give
+every statement under a member of the legal entity axis, and none without a member. Silver reads only values without this
+axis, so the filer gets no statement.
+
+The 10-Q of Cinemark Holdings 0001193125-26-199037 gives its statements under `Cnk` and those of its subsidiary under `Cusa`.
+The 10-K of Tanger 0001628280-26-012252 does the same with `TangerInc` and `TangerPropertiesLimitedPartnership`.
+
+The filer chooses the names of the members, and no element says which member is the filer. The choice binds the crates `xbrl`
+and `sec`, silver, and gold.
+
+## Assumptions
+
+- The facts of the cover page without a member describe the filer.
+- If a value stands both without a member and under members, the value without a member is the value of the filer.
+
+## Decision
+
+1. **The filing must prove which member is the filer.** Otherwise no fact changes, and the values stay empty.
+2. **Two proofs count: the cover page and the values.** `xbrl/DESIGN.md`, "Coregistrants", gives the conditions. One proof
+   is enough. If they name different members, there is no proof.
+3. **The rule runs only if the filing reports total assets under members alone.** Every other filing keeps its facts.
+4. **The as-is layer and the inputs of a candidate keep the member.** So each input names a fact as filed.
+
+## Options Considered
+
+Measured on 2026-12-26 on the 46 combined reports without total assets in 7 Notes files, from `2011q3` to `2026_05`.
+
+| Option | Result |
+| ------ | ------ |
+| **Cover page or values (chosen)** | 34 filings of 15 companies gain 3,226 values. 6 change, 0 are lost |
+| Cover page only | Misses the 10-K of Cinemark 0001193125-26-056015. Its cover page names `Cusa`, its statements `CinemarkUsaInc` |
+| Values only | Misses filings with no value outside the members, such as 0000910606-11-000018 |
+| Name of the member, such as `ParentCompany` | A guess. `Cnk` and `TangerInc` are names of the filer |
+| The member with the highest total assets | A guess. A subsidiary can have more assets. `CinemarkUsaInc` has 4,472.0 million USD, `Cnk` 4,433.9 million |
+
+In each of the 12 filings with such values, every value that names a member names the filer.
+
+## Consequences
+
+- Cinemark and Tanger get statements again. The operating cash flow of Tanger for 2025 is 295.4 million USD.
+- 12 of the 46 filings give no proof and stay empty, such as the funds and the filings of Tanger in 2011 and 2012.
+- Gold shows such a value without its filed lines, because `mirror_filed_amounts` holds only facts without dimensions.
+- The 10-Q of MGE Energy 0001161728-11-000034 gives one issue of debt under two elements, one of them under its member. The line
+  total of `DebtIssued` adds both, so the value goes from 30 to 60 million USD.
+
+## Sources
+
+- Notes data sets in the raw bucket, read on 2026-12-26.
