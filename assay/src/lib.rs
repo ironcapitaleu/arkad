@@ -27,7 +27,7 @@ pub mod plausibility_report;
 mod share_counts;
 mod values;
 
-pub use plausibility_report::{CheckHits, PlausibilityReport};
+pub use plausibility_report::{CheckHits, CountRise, PlausibilityReport};
 
 /// A check that finds suspect values in a company file.
 #[non_exhaustive]
