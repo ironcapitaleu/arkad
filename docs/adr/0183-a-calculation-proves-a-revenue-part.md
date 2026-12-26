@@ -92,3 +92,10 @@ labels the proven part as its revenue, for example "Total Operating Revenues" fo
   `cal.tsv` and `pre.tsv`, read on 2026-12-26.
 - The filings that this ADR names by accession number.
 - The release of the gold files of 2026-12-26.
+
+## Amendment 1 (2026-12-26): The Pretax Income
+
+Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-26.
+
+A calculation can also prove a part of `PretaxIncome`, with its own test and its own rule ID
+([ADR 0184](0184-the-tax-line-proves-a-pretax-income-part.md)). Decision 4 holds for the revenue.

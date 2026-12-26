@@ -105,3 +105,11 @@ The options for part 2:
   accessed 2026-12-23).
 - The Notes fixtures in `xbrl/src/tests/fixtures/data/notes/` at commit `08cfd967`: the consolidated
   values of four quarters in each `num.tsv.gz`.
+
+## Amendment 1 (2026-12-26): A Calculation Can Prove the Wider Part
+
+Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-26.
+
+Equity method income still blocks the wider part. If the calculation linkbase of the filer takes the income tax off the wider
+part, the part counts ([ADR 0184](0184-the-tax-line-proves-a-pretax-income-part.md)). Decisions 1 and 2 hold for every
+filing without this proof.

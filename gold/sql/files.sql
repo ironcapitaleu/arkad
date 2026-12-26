@@ -552,6 +552,11 @@ rule_texts AS (
       'The filing reports no total and no line that adds to this one. If it reports both lines, the income before equity method investments counts.'
     ),
     STRUCT(
+      'us-gaap/proven-part/pretax-income@2',
+      'Income before income taxes and equity method investments, or domestic income before income taxes',
+      'The filing reports no total. The calculation of its income statement takes the income tax off this line, so the income of equity method investments stands after the tax.'
+    ),
+    STRUCT(
       'us-gaap/part/net-income@1',
       'Net income of the parent company',
       'The filing reports no total and no noncontrolling interest, so this line is the whole net income.'

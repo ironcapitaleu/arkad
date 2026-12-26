@@ -490,6 +490,10 @@ pub struct FilingRows {
   gives it ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md)). A unit of
   `transform_version` 44 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again.
+- The same linkbase can prove a part of the pretax income
+  ([ADR 0184](../../../docs/adr/0184-the-tax-line-proves-a-pretax-income-part.md)). A unit of
+  `transform_version` 45 or later holds these values. A unit of an older version has no value there, until a full
+  replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

@@ -2161,8 +2161,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         PRETAX_INCOME_PART_RULE,
     )
     // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
-    // below it, although some filers report this income after income tax. Such a filer gets no value
-    // from the first part. Without it, a filer that reports the income of equity method investments
+    // below it, although some filers report this income after income tax. Such a filer gets a value
+    // from the first part only if its calculation proves the part. Without this block, a filer that reports the income of equity method investments
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
     // domestic amount usually includes the income, so the income does not block the domestic part.
