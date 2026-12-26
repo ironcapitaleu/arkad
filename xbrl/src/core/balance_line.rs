@@ -309,6 +309,26 @@ mod tests {
     }
 
     #[test]
+    fn should_give_nothing_when_an_element_of_the_filer_reports_restricted_cash() {
+        let mut facts = rows(&[
+            (WIDER_CASH, 1263),
+            (RECEIVABLES, 1000),
+            (TOTAL, 2263),
+            ("RestrictedCashHeldInEscrow", 63),
+        ]);
+        let filer = NamespaceFamily::new("celanese")
+            .expect("Given a hardcoded prefix, the creation should always succeed");
+        facts[3].concept = ConceptName::new(filer, "RestrictedCashHeldInEscrow")
+            .expect("Given a hardcoded local name, the creation should always succeed");
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_take_the_line_when_the_element_with_disposal_groups_also_has_a_value() {
         let facts = rows(&[
             (WIDER_CASH, 1263),

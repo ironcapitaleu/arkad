@@ -55,8 +55,8 @@ sheet shows no label for the element.
 - Four dates of three companies change, because a newer filing now replaces a narrow part of an older one. Bank of Marin
   goes from 35.2 to 225.3 million USD for 2025-12-31 (0001403475-26-000028). Birchtech goes from 2.2 to 2.245 for
   2025-12-31 (0001477932-26-003054) and from 3.5 to 3.456 for 2024-12-31 (0001477932-26-001835). Advanced Biomed goes
-  from 2.867 to 0.031 for 2025-06-30. Its newest 10-K (0001213900-26-109029) moves the other 2.873 to discontinued
-  operations.
+  from 2.867 to 0.031 for 2025-06-30. The old value is a narrow part of the full cash of 2.904. The newest 10-K
+  (0001213900-26-109029) moves 2.873 of the full cash to discontinued operations, and 0.031 stays.
 - A narrow part of the same filing keeps its place, also if the balance sheet has a larger cash line. CF Industries is an
   example, with 629 instead of 1,982 million USD for 2025-12-31 (0001324404-26-000007).
 - For the 26 companies whose label names restricted cash, the cash can hold an unknown amount of it. The scope says so, and the
