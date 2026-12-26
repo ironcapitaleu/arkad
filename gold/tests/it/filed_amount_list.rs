@@ -81,6 +81,10 @@ const LEFT_OUT_CAPITAL_EXPENDITURES: &str =
 /// The text before the first child of the filed total that is no capital expenditure.
 const NOT_CAPITAL_EXPENDITURES: &str = "WHEN amounts.element IN UNNEST([";
 
+/// The text before the first line of software that the payments for software already hold.
+const PARTS_OF_SOFTWARE: &str =
+    "WHEN 'PaymentsForSoftware' IN UNNEST(period.elements) AND amounts.element IN UNNEST([";
+
 /// Returns the entries of the list that starts after `start` in the script, in their order.
 fn listed_elements(script: &'static str, start: &str) -> Vec<&'static str> {
     let (_, after_start) = script
@@ -295,6 +299,29 @@ fn should_list_every_child_without_a_mapping_for_not_capital_expenditure() {
         .collect();
 
     let result = listed_elements(LINE_FACTS, NOT_CAPITAL_EXPENDITURES);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_list_the_replaced_parts_of_each_total_for_the_parts_of_software() {
+    let taxonomy = UsGaap::new();
+
+    let expected_result: Vec<(&str, Vec<&str>)> = taxonomy
+        .aliases()
+        .iter()
+        .filter(|aliases| aliases.element == CashFlowConcept::CapitalExpenditures.element())
+        .flat_map(ConceptAliases::totals)
+        .flat_map(|total| &total.replaced_parts)
+        .map(|(upper, parts)| {
+            let parts = parts.iter().map(ConceptName::local_name).collect();
+            (upper.local_name(), parts)
+        })
+        .collect();
+
+    // The line total and the parts total each replace the same parts.
+    let parts = listed_elements(LINE_FACTS, PARTS_OF_SOFTWARE);
+    let result = vec![("PaymentsForSoftware", parts); 2];
 
     assert_eq!(result, expected_result);
 }

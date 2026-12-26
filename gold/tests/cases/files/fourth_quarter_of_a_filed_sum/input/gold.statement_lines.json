@@ -34,5 +34,17 @@
     "filed": null,
     "trailing_value": null,
     "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2028-01-31",
+    "concept": "CapitalExpenditures",
+    "value": 30000000,
+    "derived": true,
+    "filing_id": "sec:0001640147-28-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
   }
 ]

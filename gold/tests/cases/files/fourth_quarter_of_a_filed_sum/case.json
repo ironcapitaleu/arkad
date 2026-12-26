@@ -1,5 +1,5 @@
 {
-  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. The first quarter counts only software, without property and equipment. The second counts property and equipment next to one of its parts. The third counts an element that is no line of the other two sums. So each quarter names the rule of the filed sum.",
+  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. The first quarter counts only software, without property and equipment. The second counts property and equipment next to one of its parts. The third counts an element that is no line of the other two sums. The fourth counts property and equipment, and leaves an exchange out. So each quarter names the rule of the filed sum.",
   "sql": "files.sql",
   "mode": "select",
   "args": {}

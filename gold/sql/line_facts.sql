@@ -225,7 +225,13 @@ WITH
           'PaymentForAcquisitionCryptoAsset',
           'PaymentsToAcquireIntangibleAssets'
         ]) THEN 'not_capital_expenditure'
-        WHEN period.concept = 'CapitalExpenditures' THEN 'part_of_counted_fact'
+        -- The payments for software already hold these two.
+        WHEN 'PaymentsForSoftware' IN UNNEST(period.elements) AND amounts.element IN UNNEST([
+          'PaymentsToDevelopSoftware',
+          'PaymentsToAcquireSoftware'
+        ]) THEN 'part_of_counted_fact'
+        -- Only a filed sum leaves out any other line. The amounts do not prove that a counted fact holds it.
+        WHEN period.concept = 'CapitalExpenditures' THEN 'other_element_counts'
         ELSE 'part_of_operating_cash_flow'
       END AS reason,
       amounts.element,
@@ -245,12 +251,6 @@ WITH
       ON left_out_elements.concept = period.source_concept
       AND left_out_elements.element = amounts.element
     WHERE amounts.element NOT IN UNNEST(period.elements)
-      -- An exchange next to a filed sum is a line of its own, so no counted fact holds it.
-      AND (
-        amounts.element != 'PaymentsForDelayedTaxExemptExchange'
-        OR amounts.value = 0
-        OR 'PaymentsToAcquireProductiveAssets' IN UNNEST(period.elements)
-      )
   )
 SELECT
   cik, block, period_end, concept, rule, year_to_date_difference, sign, CAST(NULL AS STRING) AS reason,

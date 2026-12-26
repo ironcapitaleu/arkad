@@ -738,6 +738,8 @@ line_rules AS (
       -- An element without a rule leaves its value without provenance.
       ELSE CASE
         WHEN concept != 'CapitalExpenditures' THEN NULL
+        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums.
+        WHEN leaves_out_a_line THEN 'us-gaap/filed-sum/capital-expenditures@1'
         -- The line total needs property and equipment. The parts total needs one of its parts and never counts
         -- property and equipment. Any other sum is a filed sum. The first list has each line of the two totals.
         WHEN COUNTIF(element NOT IN UNNEST([
@@ -770,8 +772,16 @@ line_rules AS (
         ELSE 'us-gaap/filed-sum/capital-expenditures@1'
       END
     END AS rule
-  FROM `${gold}.line_facts`
-  WHERE reason IS NULL AND rule = 'core/period/q4-from-fy@2'
+  FROM (
+    SELECT
+      *,
+      COUNTIF(reason = 'other_element_counts') OVER (
+        PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end
+      ) > 0 AS leaves_out_a_line
+    FROM `${gold}.line_facts`
+    WHERE rule = 'core/period/q4-from-fy@2'
+  )
+  WHERE reason IS NULL
   WINDOW filed_period AS (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end)
   UNION DISTINCT
   -- A roll-up of fourth quarters names only the roll-up. Its facts end at the year and at the nine months.

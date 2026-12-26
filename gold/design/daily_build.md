@@ -261,7 +261,8 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
-`PaymentsForDelayedTaxExemptExchange` next to a filed sum gets no row either, because it is a line of its own.
+Next to a filed sum, any other line that does not count, such as `PaymentsForDelayedTaxExemptExchange`, has the
+reason `other_element_counts`, because the amounts do not prove that a counted fact holds it.
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.

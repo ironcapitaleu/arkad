@@ -1,5 +1,5 @@
 {
-  "description": "The capital expenditures are filed sums. The first year adds an element of US GAAP and one of the filer, and leaves the purchased intangible assets out. The exchange is a line of its own, so it has no row. In the second year, the filer files one purchase as a negative amount, so its sign is -1. In the third year, the facts give another amount, so the value has no row.",
+  "description": "The capital expenditures are filed sums. The first year adds an element of US GAAP and one of the filer, and leaves the purchased intangible assets out. It also leaves the exchange and the mineral rights out, because the statement of the filer does not add them. In the second year, the filer files one purchase as a negative amount, so its sign is -1. In the third year, the facts give another amount, so the value has no row.",
   "sql": "line_facts.sql",
   "mode": "select",
   "args": {}
