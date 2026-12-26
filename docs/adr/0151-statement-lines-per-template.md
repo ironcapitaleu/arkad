@@ -291,6 +291,44 @@ extension concepts. [ADR 0174](0174-an-approved-extension-concept-of-one-company
 investment income. The other six stay without a line of their own, because `CustomerRevenue` holds most of their
 revenue.
 
+## Amendment 7: The Amortization of Policy Acquisition Costs Has a Second Element
+
+Date: 2026-12-25. Decided by the agent of the session. The project lead asked for the missing cost lines of Voya
+Retirement Insurance and Annuity. There is no ticket.
+
+`PolicyAcquisitionCostAmortization` gets a second standard element of US GAAP, and it comes first:
+
+1. `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`, the **wide element**. It also holds the
+   amortization of the value of acquired insurance contracts.
+2. `DeferredPolicyAcquisitionCostAmortizationExpense`, the **narrow element**.
+
+The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, and `2026_03` of the SEC, read on
+2026-12-25 and 2026-12-26. They hold the values of the company for the fiscal year, without dimensions:
+
+| Fiscal year | Filings with at least one element | Only the wide element | Both elements | Both, with different amounts |
+| ----------- | --------------------------------- | --------------------- | ------------- | --------------------------- |
+| 2019 | 107 | 4 | 12 | 7 |
+| 2023 | 91 | 7 | 6 | 4 |
+| 2024 | 98 | 8 | 6 | 3 |
+| 2025 | 89 | 8 | 6 | 3 |
+
+- **Why the wide element comes first.** In the 17 filings with different amounts, 8 show the wide element on the income
+  statement, and none shows the narrow one. For 2023, American International Group and MetLife
+  file the narrow element with a negative sign.
+- **The other 9 filings.** Their income statements show neither element. Eight are from MetLife and Metropolitan Life. The
+  notes of both label the wide element as charged to other expenses.
+- **Fourth quarters.** The nine months are from the archives `2019q4`, `2023q4`, and `2024q4`. With this order, 1 company
+  of 2019 mixes the two elements with two different amounts. No company of 2023 or 2024 does. With the other order, 5
+  companies of 2019 and 1 of 2023 do. This amendment does not count the nine months of 2025.
+- **Consequence.** The wide element also blocks the parts of `CostOfRevenue` and `DepreciationAmortization`, as the narrow
+  element does. So `Depreciation` alone does not stand for the whole line if the insurer reports a wide element above or
+  below zero.
+- **Consequence.** The transform version rises to 41, so the next run reads every company again.
+- **Consequence.** Athene, Brighthouse Financial, Corebridge, SiriusPoint, and Voya Financial also get the line.
+- **Consequence.** A company that reports only the narrow element gets the confidence `Synonym` in place of `Exact`.
+- **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
+  line.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

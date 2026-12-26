@@ -1554,7 +1554,12 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     ),
     ConceptDefinition::new(
         IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
-        &["DeferredPolicyAcquisitionCostAmortizationExpense"],
+        // An insurer can report both with two amounts. If its income statement shows one of them, it is the
+        // first. The first also holds the amortization of the value of acquired insurance contracts.
+        &[
+            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
+            "DeferredPolicyAcquisitionCostAmortizationExpense",
+        ],
         POLICY_ACQUISITION_COST_AMORTIZATION_RULE,
         false,
     ),
@@ -2048,10 +2053,13 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["CostOfGoodsAndServicesSold"],
         // The cost lines below `CostOfRevenue` of insurers, lenders, and servicers. Left out:
         // `ProvisionForLoanLeaseAndOtherLosses`, because banks report it outside cost of revenue.
+        // No calculation arc places `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`
+        // below `CostOfRevenue`. It counts, because it holds the amortization of two lines that are below it.
         &[
             "AmortizationOfMortgageServicingRightsMSRs",
             "AmortizationOfValueOfBusinessAcquiredVOBA",
             "DeferredPolicyAcquisitionCostAmortizationExpense",
+            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
             "DeferredSalesInducementsAmortizationExpense",
             "FinancingInterestExpense",
             "InterestCreditedToPolicyholdersAccountBalances",
@@ -2211,6 +2219,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         // `AccretionAmortizationOfDiscountsAndPremiumsInvestments`,
         // `AmortizationOfDeferredHedgeGains`, `AmortizationOfDeferredLoanOriginationFeesNet`, and
         // `AmortizationOfFinancingCostsAndDiscounts`.
+        // No calculation arc places `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`
+        // below `AdjustmentForAmortization`. It counts, because it holds the amortization of two lines that are below it.
         &[
             "AdjustmentForAmortization",
             "AmortizationAndDepreciationOfDecontaminatingAndDecommissioningAssets",
@@ -2227,6 +2237,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "AmortizationOfValueOfBusinessAcquiredVOBA",
             "CostOfGoodsAndServicesSoldAmortization",
             "DeferredPolicyAcquisitionCostAmortizationExpense",
+            "DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1",
             "DeferredSalesInducementsAmortizationExpense",
             "FinanceLeaseRightOfUseAssetAmortization",
             "OtherAmortizationOfDeferredCharges",
