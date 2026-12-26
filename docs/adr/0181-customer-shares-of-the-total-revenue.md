@@ -26,7 +26,9 @@ decision lets in.
 1. **A checked list names each benchmark of the total revenue.** `total_revenue_benchmarks` in
    `gold/sql/refresh_mirror.sql` holds two US GAAP members and ten members of filers. For each of the ten, a
    report of one filer states the tagged share as a share of its total revenue. "Sources" names the reports. The
-   name decides, not the filer. A benchmark outside the list gives no row.
+   labels of the two US GAAP members name a benchmark of revenue: "Revenue Benchmark" and "Revenue from Contract
+   with Customer Benchmark". Their filers were not checked one by one. The name decides, not
+   the filer. A benchmark outside the list gives no row.
 2. **A share has exactly the three axes.** A fourth axis, such as a segment, stops the row.
 3. **The type is the risk of customers or of government contracts.** A share with the type of a supplier, a
    place, or a product gives no row. The table keeps the type.
@@ -48,16 +50,16 @@ most 1. The numbers cover all forms.
 - C lets in shares of one product line, of one segment, of payables, and of premiums. A new member of a filer
   enters without a check. Incyte shows the risk: its member `SalesRevenueGoodsServicesNet` stands for the net
   product revenue only.
-
 - The US GAAP member `Sales` is not on the list. Of the 14 filers that use it in this file, Arcutis uses it for
   gross product sales, and Chord Energy for product sales. Its label does not say which sales it means.
+  Without it, the list loses 81 shares and 12 companies.
 
 ## Consequences
 
 - The list comes from filings of February 2026 only. Older filings can use other names, and their shares give no
   row.
-- In this file, no customer has two types or two benchmarks in one filing and year. A filing that has them gives
-  one row for each.
+- In the Notes file of February 2026, no customer has two types or two benchmarks in one filing and year. A
+  filing that has them gives one row for each.
 - `RevenueFromContractWithCustomer` leaves out revenue from leases and interest. For a company with such revenue,
   the filed share can be above its share of the total revenue. The column `benchmark` shows these rows.
 - Another filer can use a name of the list for a part of its revenue. No rule finds this case.
