@@ -52,8 +52,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is weaker than a line total, for a
      filer that reports only parts of a line. Prove a new part with a filing that reports the same amount
      under the line and under the part
-   - If the parts total gives no value, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
-     lines that the words of `FiledSumRules` count, or gives 0 if the complete statement has none (`xbrl/DESIGN.md`,
+   - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
+     lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
+     that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
      "Filed sum of the capital expenditures"). A Notes filing and a daily filing give
      these sums to the parser. Add an element to a list if a filing before `2013q3`, or a filing without a
      calculation file, needs it. Do not add it if only filings with a filed sum need it
@@ -83,7 +84,7 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
 2. A period identity, for example `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date.
    It applies only to duration concepts in one currency, with no per-share unit. If a later
    annual report changed the year and the nine months did not change, it takes the original year.
-   A filed total and a narrow part or line total never give a quarter together
+   A filed total and a narrow part or line total give a quarter together only if a filed sum confirms both
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never

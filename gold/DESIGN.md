@@ -146,7 +146,7 @@ the newest year less the newest nine months, not the value of the quarterly bloc
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
 two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
-linkbase of the filer proves that both hold the same lines
+linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
 

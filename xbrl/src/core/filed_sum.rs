@@ -31,7 +31,8 @@ use super::unit::Unit;
 /// filed sum decides what happens to it:
 ///
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
-/// - They disagree, or the candidate is blocked: the filed sum replaces the candidate.
+/// - They disagree, or the candidate is blocked: the filed sum replaces the candidate, also if the candidate is higher and
+///   a line is unclear. Such a line is mostly "other", and the higher value mostly holds an amount outside the statement.
 /// - The filed sum has no counted line, or the filing proves none: the candidate stays as it is.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total
@@ -708,6 +709,26 @@ mod tests {
             (PROPERTY, 60),
         ];
         let sums = [("cash", INVESTING, REAL_ESTATE, -1)];
+
+        let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_higher_value_when_a_line_of_cash_out_is_unclear() {
+        let rows = [
+            (INVESTING, -120),
+            (PROPERTY, 150),
+            (REAL_ESTATE, 100),
+            (OTHER, 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, REAL_ESTATE, -1),
+            ("cash", INVESTING, OTHER, -1),
+        ];
 
         let expected_result = sum_of(100);
 

@@ -57,7 +57,7 @@ the highest revenue. Two causes stay:
 - **A filing can name its line another way than the next one.** The 10-K reports one element for the total, and the 10-Qs report
   lines that a rule adds up. The two values are of two kinds, so the fourth quarter stays empty, although both hold the same lines.
 - **An element can hold something else than its name says.** American Electric Power files its purchases of power plants, 3,453
-  million USD, as payments for productive assets. The line total gave that amount and left out the construction of 8,453 million
+  million USD, as payments for productive assets. The alias gave that amount and left out the construction of 8,453 million
   (0000004904-26-000013). Williams has 5,424 million against 4,893 million in its cash flow statement
   (0000107263-26-000006). Starwood Property has a merger of 878 million as its capital expenditures of 2025
   (0001465128-26-000009).
@@ -65,7 +65,7 @@ the highest revenue. Two causes stay:
 **Decision.**
 
 1. **If the filing proves a filed sum with a counted line, that sum gives the value.** It replaces a value of the other rules
-   that differs from it, and a conflict.
+   that differs from it, and a conflict. A higher value gives way too, also if a line of the statement is unclear.
 2. **If another rule gives the same value, that value stays and is a confirmed value.** Its rule ID gets a kind that starts
    with `confirmed-`, such as `us-gaap/confirmed-total/capital-expenditures@1`. The schema of `candidates` stays as it is.
 3. **Two confirmed values fit in a derived quarter, whatever their kinds.** A filed sum is a confirmed value.
@@ -80,10 +80,15 @@ cash flow in the release of 2026-12-26 or in the simulation:
 | ------ | ------------------------------------- | ------------ | ------------------------------- |
 | The filed sum fills a gap | 886 | 4,799 | 0 |
 | The filed sum replaces every value | 926 | 4,971 | 113 |
+| The filed sum replaces or confirms, but a higher value stays next to an unclear line of cash out | 924 | 4,970 | 3 |
 | **The filed sum replaces or confirms (chosen)** | 926 | 4,976 | 3 |
 
 The first row is above the release, mainly because the release lacks the calculation files of October 2026. The second option loses
 the companies that prove the sum in only some of their filings, such as Vistra and Crown Castle.
+The third option keeps 60 values at 25 companies. In the four that were compared with the cash flow statement, the sum is right: Williams,
+General Dynamics (1,161 million USD, not 1,651 million, 0000040533-26-000006), Cimpress (167.3 million, not 192.7 million,
+0001262976-26-000027), and Charles Schwab in 2023 (700 million, not 804 million, 0000316709-26-000009). The unclear line there is mostly "other". The risk that stays:
+a name that the words do not know can hide a purchase, and the value is then too low.
 
 **Consequences.**
 

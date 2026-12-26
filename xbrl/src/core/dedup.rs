@@ -122,15 +122,17 @@ pub struct Series {
 /// can hold the restatement. A fact has `restated` if an older filing reports a value that
 /// disagrees with it.
 ///
+/// **Confirmed value.** A filed sum, [`RuleId::FILED_SUM_KIND`], and a value of a rule that
+/// [`RuleId::confirmed`] marks are confirmed, because the lines of the statement prove them. If the newest candidate is
+/// not confirmed, the rule first compares it with the newest candidate that is. It gives way to an equal or higher
+/// confirmed value, also if it is a filed total.
+///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
-/// weaker if it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
+/// weaker if it is not confirmed and it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
 /// [`RuleId::LINE_TOTAL_KIND`], [`RuleId::PARTS_TOTAL_KIND`], or
 /// [`RuleId::NONE_REPORTED_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
 ///
-/// - A **confirmed value** is a filed sum, [`RuleId::FILED_SUM_KIND`], or a value of a rule that
-///   [`RuleId::confirmed`] marks. It is never weaker, because the lines of the statement prove it. Every other
-///   value, a filed total included, gives way to an equal or higher confirmed value.
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
