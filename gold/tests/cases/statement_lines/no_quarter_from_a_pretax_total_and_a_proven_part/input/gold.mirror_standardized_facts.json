@@ -1,0 +1,38 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "PretaxIncome",
+    "period_start": "2014-01-01",
+    "period_end": "2014-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 300,
+    "rule": "us-gaap/alias/pretax-income@1",
+    "filing_id": "sec:0000000001-14-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "PretaxIncome",
+    "period_start": "2014-01-01",
+    "period_end": "2014-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 375,
+    "rule": "us-gaap/proven-part/pretax-income@2",
+    "filing_id": "sec:0000000001-14-000003",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "PretaxIncome",
+    "period_start": "2014-01-01",
+    "period_end": "2014-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/proven-part/pretax-income@2",
+    "filing_id": "sec:0000000001-14-000004",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

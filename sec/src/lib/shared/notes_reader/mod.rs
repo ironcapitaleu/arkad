@@ -57,6 +57,9 @@ const OPERATING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInOperatingActivities
 /// The US GAAP element of the operating income. The sums of the income statement lead to it.
 const OPERATING_INCOME: &str = "OperatingIncomeLoss";
 
+/// The US GAAP element of the income tax. The sum of the net income has it as a line.
+const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
+
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
@@ -73,14 +76,14 @@ pub struct NotesMaps {
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an investing
-    /// total or the operating income as a parent, or an operating total as a child.
+    /// total or the operating income as a parent, or an operating total or the income tax as a child.
     filed_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
     /// `cal.tsv`, it keeps the groups of these filings with an investing total or the operating income as a
-    /// parent, or an operating total as a child.
+    /// parent, or an operating total or the income tax as a child.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -245,8 +248,8 @@ impl NotesMaps {
 }
 
 /// Returns the `cal` rows of each selected filing by `adsh`, of the groups that hold an investing
-/// total or the operating income as a parent, or an operating total as a child. The rows of a filing follow the
-/// order of `grp` and `arc`.
+/// total or the operating income as a parent, or an operating total or the income tax as a child. The rows of a
+/// filing follow the order of `grp` and `arc`.
 ///
 /// Reads `cal.tsv` twice, because the row with the total can follow the other rows of its group.
 ///
@@ -262,7 +265,8 @@ fn filed_sums(
     for_each_cal_row(archive, |[adsh, grp, _, _, ptag, _, ctag, _]| {
         let has_total = ptag.starts_with(INVESTING_TOTAL_PREFIX)
             || ptag == OPERATING_INCOME
-            || ctag.starts_with(OPERATING_TOTAL_PREFIX);
+            || ctag.starts_with(OPERATING_TOTAL_PREFIX)
+            || ctag == INCOME_TAX;
         if has_total && selected.contains_key(adsh) {
             groups
                 .entry(adsh.to_owned())
@@ -648,6 +652,20 @@ mod tests {
         ]);
 
         let expected_result = vec!["Revenues", "RevenuesNet"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_group_when_the_income_tax_is_one_of_its_lines() {
+        let maps = maps_with_cal(&[
+            (SELECTED_ADSH, "4", "1", "ProfitLoss", "IncomeBeforeTax"),
+            (SELECTED_ADSH, "4", "2", "ProfitLoss", INCOME_TAX),
+        ]);
+
+        let expected_result = vec!["IncomeBeforeTax", INCOME_TAX];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 

@@ -32,19 +32,28 @@ const USE: &str = "use";
 /// The value of [`USE`] of an arc that cancels another one.
 const PROHIBITED: &str = "prohibited";
 
+/// The name of the attribute that holds the place of an arc among the arcs of its parent.
+const ORDER: &str = "order";
+
+/// The value of [`ORDER`] of an arc without the attribute.
+const DEFAULT_ORDER: &str = "1";
+
 /// The name of the attribute that holds the weight of an arc.
 const WEIGHT: &str = "weight";
 
 /// The text that an absolute `href` holds, as in `https://xbrl.fasb.org/us-gaap/2026/elts/...`.
 const SCHEME_SEPARATOR: &str = "://";
 
-/// Returns the arcs of the calculation file `text` of the filing `filing`, in document order.
+/// Returns the arcs of the calculation file `text` of the filing `filing`.
 ///
 /// - The role of an arc is the role of its link.
 /// - An element of a schema file with a relative `href` is an extension of the filer. Its family is
 ///   the filing ID, as [`instance::parse`](crate::adapter::edgar::instance::parse) gives it. The
 ///   family of any other element is the prefix of its ID, for example `us-gaap`. If no plug-in
 ///   declares that family, its facts hold the full URI as family, so the two do not match.
+/// - The links stand in document order. The arcs of a link stand in the order of their `order` attribute, and arcs
+///   with the same `order` in document order.
+///   [`add_proven_parts`](crate::core::proven_part::add_proven_parts) reads this order.
 /// - An arc that repeats an earlier arc in role, parent, child, and weight counts once.
 ///
 /// The arcs are complete, or the parse fails. A sum that misses a line can look as if the filer
@@ -59,7 +68,7 @@ const SCHEME_SEPARATOR: &str = "://";
 /// - An arc names a label that a locator of its link has, at both ends.
 /// - A locator has a label and an `href`. If an arc names the locator, the `href` points to an
 ///   element ID with a prefix and a local name.
-/// - An arc has a weight that is a decimal number.
+/// - An arc has a weight that is a decimal number. Its `order`, if it has one, is a decimal number.
 /// - No arc has the `use` value `prohibited`. Such an arc cancels another one.
 pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, ParseErrorKind> {
     let invalid = |reason: String| ParseErrorKind::InvalidCalculationFile {
@@ -79,7 +88,7 @@ pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, Parse
     Ok(arcs)
 }
 
-/// Returns the arcs of one calculation link in document order, or the rule that the link breaks.
+/// Returns the arcs of one calculation link in the order of their `order` attribute, or the rule that the link breaks.
 fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc>, String> {
     let role = xlink(link, name::ROLE).ok_or("a calculation link has no role")?;
     let elements = elements(link)?;
@@ -103,17 +112,24 @@ fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc
         let weight = arc.attribute(WEIGHT).ok_or("an arc has no weight")?;
         let weight = BigDecimal::from_str(weight)
             .map_err(|_| format!("the weight '{weight}' is not a number"))?;
+        let order = arc.attribute(ORDER).unwrap_or(DEFAULT_ORDER);
+        let order = BigDecimal::from_str(order)
+            .map_err(|_| format!("the order '{order}' is not a number"))?;
         let children = concepts(arc, name::TO)?;
         for parent in concepts(arc, name::FROM)? {
-            arcs.extend(children.iter().map(|child| CalculationArc {
-                role: role.to_owned(),
-                parent: parent.clone(),
-                child: child.clone(),
-                weight: weight.clone(),
+            arcs.extend(children.iter().map(|child| {
+                let arc = CalculationArc {
+                    role: role.to_owned(),
+                    parent: parent.clone(),
+                    child: child.clone(),
+                    weight: weight.clone(),
+                };
+                (order.clone(), arc)
             }));
         }
     }
-    Ok(arcs)
+    arcs.sort_by(|(left, _), (right, _)| left.cmp(right));
+    Ok(arcs.into_iter().map(|(_, arc)| arc).collect())
 }
 
 /// Returns the `href` values of the locators of a link by their label, or the rule that a locator
@@ -271,6 +287,39 @@ mod tests {
             FILING,
             "PaymentsForStores",
         ))]);
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_arcs_by_their_order_when_the_document_order_differs() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let other = format!("{EXTENSION}PaymentsForShips");
+        let last = arc("total", "part", "-1.0").replace("order=\"1\"", "order=\"10\"");
+        let first = arc("total", "other", "-1.0").replace("order=\"1\"", "order=\"9\"");
+        let text = link(&(locators(&part) + &locator("other", &other) + &last + &first));
+
+        let expected_result = Ok(vec![
+            investing_arc(concept_name(FILING, "PaymentsForShips")),
+            investing_arc(concept_name(FILING, "PaymentsForStores")),
+        ]);
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_order_is_not_a_number() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let text = link(
+            &(locators(&part)
+                + &arc("total", "part", "-1.0").replace("order=\"1\"", "order=\"first\"")),
+        );
+
+        let expected_result = invalid("the order 'first' is not a number");
 
         let result = parse(&text, &filing());
 

@@ -55,7 +55,8 @@ const SHORT_YEAR_DAYS: i64 = 357;
 ///
 /// The two inputs must cover the same: both are filed totals, both a narrow part or a line total, both a parts
 /// total, or both confirmed values (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
-/// the line fit every year, but they never replace newer nine months. If the two do not fit, the rule takes the
+/// the line fit every year, but they never replace newer nine months. A pretax income of the alias rule and one of a
+/// proven part do not fit, because only the first can hold the income of equity method investments. If the two do not fit, the rule takes the
 /// newest other nine months that fit the year. If no filing reports them, it takes the newest year that
 /// fits the nine months. Without such a year, it derives nothing.
 ///
@@ -1112,6 +1113,26 @@ mod tests {
             ),
             ..candidate
         }
+    }
+
+    #[test]
+    fn should_derive_no_pretax_income_when_only_the_nine_months_leave_the_equity_income_out() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/proven-part/pretax-income@2",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/alias/pretax-income@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

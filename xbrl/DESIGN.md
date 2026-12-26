@@ -146,7 +146,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total or the operating income. The
+  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, or the income tax. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -2607,6 +2607,14 @@ Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 `IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone
 ([ADR 0162](../docs/adr/0162-domestic-pretax-income-next-to-equity-method-income.md)).
 
+**A calculation can prove a blocked part of `PretaxIncome`.** The filer taxes the existing
+part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
+whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
+must be the only line with a value before the tax. The part then counts with the rule
+`us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
+tax". `core::proven_part::add_proven_parts` holds the rule
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
@@ -3358,9 +3366,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` that the calculation
-  linkbase of the filer proves is the exception: `us-gaap/proven-part/revenue@2` (see "Revenue of Banks, Utilities,
-  and Producers"). `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
+  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
+  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3446,8 +3454,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   - The other parts leave out a sibling that filers also report outside the total, such as
     `GainsLossesOnSalesOfAssets` below `Revenues`. Its fact does not show a second part of the
     total, so it blocks the part with no cause. `IncomeLossFromEquityMethodInvestments` is the
-    exception for `PretaxIncome`. Some filers report it after income tax, and then the part gives
-    no value. Without it, a filer that reports this income before income tax gets a pretax value
+    exception for `PretaxIncome`. Some filers report it after income tax. Then the part gives a value
+    only if the calculation of the filer proves it (see "Lines of the Bank"). Without this block, a filer that reports this income before income tax gets a pretax value
     that leaves the income out.
   - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
     parts. So the filing reports no other part, and the check passes with the wrong value. The part
@@ -3706,7 +3714,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports no other part.
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
-- `us-gaap/proven-part/revenue@2`: the part that the calculation linkbase of the filer proves to be the whole. It has
+- `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
+  linkbase of the filer proves to be the whole. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
@@ -3842,6 +3851,8 @@ year-to-date only. The result has confidence `Derived`.
   nine months. The Q4 can then mix two bases.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
+  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
+  income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

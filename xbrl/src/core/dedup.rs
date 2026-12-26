@@ -290,6 +290,32 @@ pub(super) struct Coverage {
     kind: ValueKind,
     /// `true` if the calculation linkbase of the filer proves the sum of the counted lines.
     is_confirmed: bool,
+    /// How a pretax income treats the income of equity method investments. `None` if the rule does not say it, or
+    /// if the value is no pretax income.
+    equity_income: Option<EquityIncome>,
+}
+
+/// How a pretax income treats the income of equity method investments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EquityIncome {
+    /// The filed total can hold the income.
+    Possible,
+    /// The proven part leaves the income out.
+    LeftOut,
+}
+
+impl EquityIncome {
+    /// Returns how a value with `rule` treats the income.
+    fn of(rule: &RuleId) -> Option<Self> {
+        if !rule.as_str().contains("/pretax-income@") {
+            return None;
+        }
+        match rule.kind() {
+            RuleId::ALIAS_KIND => Some(Self::Possible),
+            RuleId::PROVEN_PART_KIND => Some(Self::LeftOut),
+            _ => None,
+        }
+    }
 }
 
 /// How a rule finds its value.
@@ -321,6 +347,7 @@ impl Coverage {
         Self {
             kind,
             is_confirmed: confirmed_kind.is_some() || kind == ValueKind::FiledSum,
+            equity_income: EquityIncome::of(rule),
         }
     }
 
@@ -331,11 +358,17 @@ impl Coverage {
 
     /// Returns `true` if a value with this coverage less an `earlier` value is a quarter: both are of one kind, or
     /// both are confirmed. An earlier zero of a statement without the line fits every value, because it subtracts
-    /// nothing. The other way around, a year without such a line contradicts earlier months that have one.
+    /// nothing. The other way around, a year without such a line contradicts earlier months that have one. A pretax
+    /// income that can hold the income of equity method investments does not fit one that leaves it out.
     pub(super) fn can_subtract(self, earlier: Self) -> bool {
-        self.kind == earlier.kind
-            || (self.is_confirmed && earlier.is_confirmed)
-            || earlier.is_none_reported()
+        let is_one_basis = match (self.equity_income, earlier.equity_income) {
+            (Some(own), Some(other)) => own == other,
+            _ => true,
+        };
+        is_one_basis
+            && (self.kind == earlier.kind
+                || (self.is_confirmed && earlier.is_confirmed)
+                || earlier.is_none_reported())
     }
 }
 
