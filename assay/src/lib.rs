@@ -7,9 +7,7 @@
 //! date of the file with such a value. It is a suspect, not a proven fault, and the check only
 //! reports it.
 //!
-//! To add a check, write its rule in a module of its own, and add a variant to
-//! [`PlausibilityCheck`]. The compiler names each `match` that needs the variant. Then add the
-//! variant to [`PlausibilityCheck::ALL`], which the compiler does not check.
+//! `assay/DESIGN.md` describes the rule of each check and the steps to add one.
 //!
 //! ## Modules
 //!

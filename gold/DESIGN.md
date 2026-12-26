@@ -145,7 +145,10 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. The kind follows from the rule of the value:
+two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
+([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
+`filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
 
 - `none-reported`
 - `filed-sum`
@@ -406,7 +409,7 @@ quarter of silver:
 2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
    period end of the company.
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
-   `parts-total`, a `filed-sum`, or `none-reported`. The difference of a filed total and a part is no quarter
+   `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
    `none-reported` is 0 and fits every kind.
 4. The quarter is the first value minus the second. If several pairs exist, the shortest first
@@ -1069,12 +1072,6 @@ Example: the capital expenditures of Snowflake add up two facts of its 10-K. The
 are in `left_out` with the reason `not_capital_expenditure`.
 
 [`sql/files.sql`](sql/files.sql) holds the formulas and the reasons of the rules.
-
-## Plausibility Checks
-
-`FileCheck` tests the form of a file. The crate `assay` tests if the values of a company file
-contradict each other. [`assay/DESIGN.md`](../assay/DESIGN.md) describes each check, its thresholds,
-and its known false hits.
 
 ## US GAAP Names
 
