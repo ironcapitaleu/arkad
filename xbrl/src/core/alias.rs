@@ -46,7 +46,7 @@ pub struct FilingCandidates {
 /// candidate, but it still counts in the part rule and still gives its [`Finding::Conflict`].
 ///
 /// For each period and each alias list, the first concept of the list that the filing reports
-/// wins. The first concept gives confidence [`Confidence::Exact`], a later one
+/// wins, unless the segment check below rejects it. The first concept gives confidence [`Confidence::Exact`], a later one
 /// [`Confidence::Synonym`]. A fact counts only if the registry routes its family to the plug-in of
 /// the list, and only if it has a unit and a numeric value. If the standard concept has a unit,
 /// from [`CanonicalElementKind::unit`], a fact in another unit gives no candidate of it.
@@ -70,11 +70,12 @@ pub struct FilingCandidates {
 /// filing reports none of the other parts in the period, in any dimension, with any value, zero
 /// included.
 ///
-/// A part of [`PartAliases::parts_checked_for_segments`] gives a segment value only if the filing
-/// shows that the part is the whole. The filing must report the part without dimensions in the
-/// span of the segment, and its absolute value must lie within 0.5% of the consolidated value.
-/// Without a consolidated value, such a part gives no segment value. The check reads the facts of
-/// this filing only.
+/// A concept of [`PartAliases::parts_checked_for_segments`], a part or an alias, gives a segment
+/// value only if the filing shows that the concept is the whole. The filing must report the concept
+/// without dimensions in the span of the segment, and its absolute value must lie within 0.5% of the
+/// consolidated value. Without a consolidated value, such a concept gives no segment value. If the
+/// check rejects an alias, the next alias or the parts can win. The check reads the facts of this
+/// filing only.
 ///
 /// A part of [`PartAliases::parts_proven_on_axis`] counts only if it is above zero and the filing
 /// reports the same value for one member of the named axis in the same span. It gives no segment
