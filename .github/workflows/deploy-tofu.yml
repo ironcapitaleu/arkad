@@ -218,18 +218,20 @@ jobs:
         gcloud storage cp "${PLAN_OBJECT}" tfplan
         tofu apply tfplan > /dev/null
 
-    # A new public role can take some minutes to take effect, so the step asks for 2 minutes.
+    # A new public role can take 7 minutes or longer to take effect. Until then, the address answers
+    # 403.
     - name: Check the Health of api
       run: |
         url="$(tofu output -raw api_url)"
-        for attempt in $(seq 12); do
+        deadline=$((SECONDS + 600))
+        while [ "${SECONDS}" -lt "${deadline}" ]; do
           status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "${url}/health" || true)"
           if [ "${status}" = 200 ]; then
             echo "${url}/health answered 200" | tee --append "${GITHUB_STEP_SUMMARY}"
             exit 0
           fi
-          echo "Attempt ${attempt}: ${url}/health answered ${status}"
+          echo "${url}/health answered ${status}"
           sleep 10
         done
-        echo "::error::${url}/health did not answer 200 within 2 minutes"
+        echo "::error::${url}/health did not answer 200 within 10 minutes"
         exit 1

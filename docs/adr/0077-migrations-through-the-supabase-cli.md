@@ -45,7 +45,7 @@ databases. A switch later moves every migration and its history to another tool.
 | Decided by | The owner, in the chat: CD reads the password from Secret Manager. The agent of [STA-327](https://linear.app/state-machine/issue/STA-327) (accessed 2026-12-26), within its task: the place of the job and the connection |
 
 **Reason.** "Open Questions" leaves open which ticket adds `supabase db push` to CD, and when it runs.
-STA-327 adds it. The service `api` runs in development since 2026-12-26 and needs the tables.
+STA-327 adds it. The service `api` started in development on 2026-12-26 and needs the tables.
 
 **Decision.**
 
@@ -75,6 +75,8 @@ STA-327 adds it. The service `api` runs in development since 2026-12-26 and need
   The push ended with exit code 1.
 - If the history holds a version that the folder lacks, the push applies nothing and ends with exit
   code 1.
+- A new file that sorts before the last applied migration made the push fail with exit code 1. After
+  a rename with a newer timestamp, the push applied it.
 - With `sslmode=verify-full`, the CLI reached the shared pooler of Zürich with
   `supabase_root_2021_ca.pem`, and failed with another root certificate.
 - The pooler serves IPv4 on every plan. The direct connection of the Free plan has IPv6 only
@@ -87,6 +89,9 @@ STA-327 adds it. The service `api` runs in development since 2026-12-26 and need
   merge stops the use, and the second one changes the table.
 - A migration that ran stays in the folder, also after a revert. Without the file, each later deploy
   fails at the job `migrate`.
+- Two pull requests can merge their migrations out of order. The older file then fails each deploy
+  until a merge renames it. The flag `--include-all` applies it, but then the order in the database
+  differs from the order of the files, which CI and a laptop use.
 - If Supabase paused the project, each deploy fails at the job `migrate`, also a deploy that changes no
   table.
 - A deploy of an older tag fails if the database holds a newer migration. No deploy of tags exists

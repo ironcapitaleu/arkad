@@ -163,7 +163,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
 | `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
-| `deployer` | `tofu plan` and `tofu apply` in each environment, and the image push | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, `gold-export`, and `api-runtime`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
+| `deployer` | `tofu plan` and `tofu apply` in each environment, the image push, and the database migrations | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, `gold-export`, and `api-runtime`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
 | `workflow-runtime` | Every workflow but `gold-daily` | `roles/run.jobsExecutorWithOverrides` to run the jobs and set their overrides, `gold-export` included, the custom role `jobReader`, with `run.jobs.get`, `run.executions.get`, and `run.tasks.list` only, to read the jobs, wait for each execution, and read the exit code of `daily-filings`, `roles/workflows.invoker` to start `leased-job`, `silver-daily`, and `gold-daily`, `roles/logging.logWriter`, `roles/storage.objectViewer` on the control store, the custom role `leaseDeleter`, with `storage.objects.delete` only, on `leases/` of the control store, and `roles/secretmanager.secretAccessor` on the secret `pages-deploy-hook`, so `daily-run` calls the deploy hook |
@@ -429,15 +429,14 @@ jobs keep the mount path until the planned value is set.
    merge.
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, migrates the database of `api`,
-   runs `tofu apply` with the plan, and calls `/health` of `api`. [`README.md`](../README.md),
-   "Database Migrations" and "Roll Back `api`", describes the last steps.
-   So a change that reached `main` after the plan of its pull request cannot delete data. Before
+   runs `tofu apply` with the plan, and calls `/health` of `api`. So a change that reached `main` after the plan of its pull request cannot delete data. Before
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
-   with success, and sets an output that skips the migrate job and the apply job. The deploy of the newer merge applies both changes, or the next
-   merge that passes does. The plan job copies the plan to
+   with success, and sets an output that skips the migrate job and the apply job. The deploy of the
+   newer merge applies both changes, or the next merge that passes does. The plan job copies the plan to
    `gs://<project_id>-tofu-state/plans/<run_id>-<run_attempt>`, and the apply job reads it from
-   there. The log lists only the address and the action of each change.
+   there. The log lists only the address and the action of each change. [`README.md`](../README.md),
+   "Database Migrations" and "Roll Back `api`", describes the migrations and the check of `/health`.
 3. On a tag `vX.Y.Z`, job 1, with the GitHub environment `production`, waits for approval 1. Then,
    as the `deployer` of production, it copies the digests of the tagged commit, as "Images" says.
    It runs `tofu plan -out=tfplan > /dev/null`. It fails if any change of a
@@ -456,7 +455,8 @@ jobs keep the mount path until the planned value is set.
    tag. It applies the OpenTofu code and the images of that tag, and it deletes the resources that
    later tags added. Every bucket has `force_destroy = false`, and the check of step 3 stops a
    rollback that deletes a bucket or a registry repository. Some tags block a rollback: a tag that
-   added or forgot a bucket or a registry repository, and a tag that upgraded a provider. To roll
+   added a migration, a tag that added or forgot a bucket or a registry repository, and a tag that
+   upgraded a provider. To roll
    back past such a tag, roll forward with a new tag. Each repository has the same three
    cleanup policies. A keep policy wins over the delete policy. They keep every image with a tag
    `v*`, keep the 10 most recent versions of each binary, and delete other versions after 30 days.
@@ -605,6 +605,11 @@ lists the values.
 
 ## Open Points
 
+- **The migrations in production.** Steps 3 and 4 of "Deploy Path" describe two jobs and two
+  approvals. `deploy-tofu.yml` has the job `migrate` between them, so with one approval per job,
+  approval 2 starts the migrations and the apply needs a third one. No deploy to production exists
+  yet. The ticket that adds it, [STA-680](https://linear.app/state-machine/issue/STA-680) (accessed
+  2026-12-26), decides what each approval releases, and how a rollback passes the job.
 - **The deploy of Supabase.** CD does not plan or apply `deploy/tofu/supabase/`. The owner applies
   it by hand, as its `README.md` says, until a workflow does.
 - **The deploy of Cloudflare in production.** CD applies `deploy/tofu/cloudflare/` only in

@@ -431,6 +431,9 @@ Follow these rules for a new migration:
 1. Write each migration so that the running revision of `api` still works with it. To drop a column or a
    table, first merge the code that no longer uses it. Drop it in a later merge.
 2. Never edit or delete a migration that ran. To change its result, add a new migration.
+3. Before you merge, compare your migration with the newest file in `supabase/migrations/` on `main`.
+   If your timestamp is older, rename your file with a newer one. Otherwise the push rejects it, and
+   each later deploy fails until a merge renames the file.
 
 ## Roll Back `api`
 
@@ -460,8 +463,9 @@ A rollback does not undo these changes in the database:
   changes the list of migrations.
 - **Data.** Each row that the faulty revision wrote stays, such as an API key or a count of calls.
 
-After each deploy, the job `apply` calls `/health` of the service for 2 minutes at most, and fails on
-any answer but `200`. It does not roll back. `/health` does not check the database.
+After each deploy, the job `apply` calls `/health` of the service for about 10 minutes at
+most, and fails if it never answers `200`. It does not roll back. `/health` does not check the
+database.
 
 ## Supabase Settings
 
