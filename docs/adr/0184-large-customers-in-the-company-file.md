@@ -64,6 +64,6 @@ companies.
 
 ## Sources
 
-- `gold/sql/customers.sql` at commit `0e64777d`, on the SEC Notes files of November 2025, and of February, March,
+- `gold/sql/customers.sql` at commit `4527f4fd`, on the SEC Notes files of November 2025, and of February, March,
   and August 2026, run in DuckDB on 2026-12-26.
 - Two answers of the project lead in the chat of STA-1093 on 2026-12-26: what is public, and the public bucket.

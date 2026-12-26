@@ -888,7 +888,8 @@ names it, the file does not have the key.
 
 - A company counts only if its latest annual report names the customer, and if the company is active, as "Companies
   the Screener Shows" says. A transition report (10-KT) is not an annual report here, because it mostly covers less
-  than a year and holds no share. So the 10-K before it decides.
+  than a year and holds no share. So the 10-K before it decides. If a 10-KT covers a full year, `large_customers`
+  of the company holds its share, but this list does not.
 - If a company files two members for one customer, the larger share counts.
 - `count` holds only companies that tag the share and whose name for the customer is on the checked list. So the
   real number can be higher, and a page must not show `count` as the full number.
