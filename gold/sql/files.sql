@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -992,6 +992,83 @@ filings AS (
   GROUP BY cik
 ),
 
+-- One entry per share of a large customer, over all fiscal years. The name stays as filed.
+large_customers AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      CONCAT(
+        '{"fiscal_year":', TO_JSON_STRING(fiscal_year),
+        ',"fiscal_year_end":', TO_JSON_STRING(fiscal_year_end),
+        ',"member":', TO_JSON_STRING(member),
+        ',"name":', TO_JSON_STRING(name),
+        ',"share":', CAST(share AS STRING),
+        ',"customer_cik":', TO_JSON_STRING(customer_cik),
+        ',"accession_number":', TO_JSON_STRING(accession_number),
+        '}'
+      ),
+      ',' ORDER BY fiscal_year_end, share DESC, member
+    ) AS entries_json
+  FROM `${gold}.customers`
+  GROUP BY cik
+),
+
+-- The companies that name a listed company as a customer in their latest annual report. A company
+-- that files no more, or that names the customer in an older report only, does not count. The two
+-- dates of one fiscal year end can differ by some days, as in customers.sql. If a company files two
+-- members for one customer, the larger share counts, because one can hold the other.
+dependent_companies AS (
+  SELECT
+    customers.customer_cik AS cik,
+    companies.cik AS dependent_cik,
+    companies.name,
+    customers.fiscal_year,
+    customers.fiscal_year_end,
+    customers.share,
+    customers.accession_number
+  FROM `${gold}.customers` AS customers
+  JOIN `${gold}.companies` AS companies USING (cik)
+  CROSS JOIN header
+  JOIN (
+    SELECT cik, MAX(period_of_report) AS period_of_report
+    FROM `${gold}.filings`
+    -- A 10-KT mostly covers less than a year, so it holds no share and is not the latest report here.
+    WHERE form IN ('10-K', '10-K/A')
+    GROUP BY cik
+  ) AS latest_report USING (cik)
+  WHERE customers.customer_cik IS NOT NULL
+    AND companies.latest_filed >= DATE_SUB(header.as_of, INTERVAL 15 MONTH)
+    AND ABS(DATE_DIFF(customers.fiscal_year_end, latest_report.period_of_report, DAY)) <= 15
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY customers.customer_cik, companies.cik
+    ORDER BY customers.share DESC, customers.member
+  ) = 1
+),
+
+-- Only the 10 largest shares go into the public file, with the count of all companies (ADR 0184).
+dependent_company_lists AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"count":', CAST(COUNT(*) AS STRING),
+      ',"companies":[', STRING_AGG(
+        CONCAT(
+          '{"cik":', TO_JSON_STRING(dependent_cik),
+          ',"name":', TO_JSON_STRING(name),
+          ',"fiscal_year":', TO_JSON_STRING(fiscal_year),
+          ',"fiscal_year_end":', TO_JSON_STRING(fiscal_year_end),
+          ',"share":', CAST(share AS STRING),
+          ',"accession_number":', TO_JSON_STRING(accession_number),
+          '}'
+        ),
+        ',' ORDER BY share DESC, dependent_cik LIMIT 10
+      ),
+      ']}'
+    ) AS list_json
+  FROM dependent_companies
+  GROUP BY cik
+),
+
 -- The three kinds of file ----------------------------------------------------------------------
 
 company_files AS (
@@ -1014,7 +1091,11 @@ company_files AS (
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),
       '],"splits":[', IFNULL(split_lists.splits_json, ''),
-      ']},"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
+      ']}',
+      -- A company without a customer, or that no company names, does not have the key.
+      IFNULL(CONCAT(',"large_customers":[', large_customers.entries_json, ']'), ''),
+      IFNULL(CONCAT(',"dependent_companies":', dependent_company_lists.list_json), ''),
+      ',"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
       ',"filings":', IFNULL(
         filings.filings_json,
         '{"accession_number":[],"form":[],"filed":[],"period_of_report":[],"fiscal_year":[],"fiscal_period":[]}'
@@ -1031,6 +1112,8 @@ company_files AS (
   LEFT JOIN shares USING (cik)
   LEFT JOIN share_count_lists USING (cik)
   LEFT JOIN split_lists USING (cik)
+  LEFT JOIN large_customers USING (cik)
+  LEFT JOIN dependent_company_lists USING (cik)
   LEFT JOIN segments USING (cik)
   LEFT JOIN filings USING (cik)
   LEFT JOIN provenance USING (cik)
