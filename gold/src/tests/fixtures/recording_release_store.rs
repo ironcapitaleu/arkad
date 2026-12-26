@@ -5,13 +5,15 @@
 use std::sync::Mutex;
 
 use async_trait::async_trait;
+use bytes::Bytes;
 
-use crate::release_store::{ReleaseObject, ReleaseStore, ReleaseStoreError};
+use crate::release_store::{ReleaseObject, ReleaseReader, ReleaseStore, ReleaseStoreError};
 
-/// A [`ReleaseStore`] that keeps each written object in memory, in the order of the writes.
+/// A [`ReleaseStore`] that keeps each written object in memory, in the order of the writes. As a
+/// [`ReleaseReader`], it returns the last written object of a name.
 ///
-/// A store created with [`RecordingReleaseStore::failing_on`] fails the write of one object, and
-/// records nothing for it.
+/// A store created with [`RecordingReleaseStore::failing_on`] fails the write and the read of one
+/// object, and records nothing for it.
 #[derive(Debug, Default)]
 pub struct RecordingReleaseStore {
     objects: Mutex<Vec<ReleaseObject>>,
@@ -25,7 +27,7 @@ impl RecordingReleaseStore {
         Self::default()
     }
 
-    /// Creates a store that fails the write of the object of the name.
+    /// Creates a store that fails the write and the read of the object of the name.
     #[must_use]
     pub fn failing_on(name: &str) -> Self {
         Self {
@@ -73,5 +75,23 @@ impl ReleaseStore for RecordingReleaseStore {
             .expect("Given a lock that no test holds while it panics, the lock should never be poisoned")
             .push(object);
         Ok(())
+    }
+}
+
+#[async_trait]
+impl ReleaseReader for RecordingReleaseStore {
+    async fn get(&self, name: &str) -> Result<Option<Bytes>, ReleaseStoreError> {
+        if self.failing_object.as_deref() == Some(name) {
+            return Err(ReleaseStoreError::FailedObjectRead {
+                object: name.to_owned(),
+                reason: "Simulated read error".to_owned(),
+            });
+        }
+        let object = self
+            .objects()
+            .into_iter()
+            .rev()
+            .find(|object| object.name == name);
+        Ok(object.map(|object| object.bytes))
     }
 }

@@ -4,7 +4,8 @@
 //! frontend.
 //!
 //! The job reads the files table through the `BigQuery` API, checks each file, and writes one
-//! release to the bucket of the files. It reads its settings from the environment:
+//! release to the bucket of the files. It also reads the plausibility report of the last release,
+//! and warns if a count rose. It reads its settings from the environment:
 //!
 //! - `ARKAD_FILES_TABLE`: the files table, as `project.dataset.table`.
 //! - `ARKAD_FILES_BUCKET`: the bucket of the releases.
@@ -19,7 +20,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use assay::PlausibilityReport;
-use gold::export::{Manifest, export, write_plausibility_report};
+use gold::export::{LastReportError, Manifest, export, last_report, write_plausibility_report};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
 use gold::release_store::GcsReleaseStore;
@@ -72,7 +73,8 @@ async fn main() -> ExitCode {
         build_id = %settings.build_id,
     );
     match run(&settings, env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some()).await {
-        Ok((manifest, report)) => {
+        Ok(release) => {
+            let manifest = &release.manifest;
             tracing::info!(
                 event = "export_finished",
                 message = "The export job wrote the release and the pointer",
@@ -84,7 +86,7 @@ async fn main() -> ExitCode {
                 }),
                 sha256 = %manifest.sha256,
             );
-            log_plausibility(&report);
+            log_plausibility(&release);
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -98,9 +100,17 @@ async fn main() -> ExitCode {
     }
 }
 
-/// Logs the count and the companies of each plausibility check.
-fn log_plausibility(report: &PlausibilityReport) {
-    for (check, hits) in &report.checks {
+/// The written release, and the report of the release before it.
+struct Release {
+    manifest: Manifest,
+    report: PlausibilityReport,
+    last_report: Result<Option<PlausibilityReport>, LastReportError>,
+}
+
+/// Logs the companies of each plausibility check, and warns about each check that hits more
+/// companies than in the last release.
+fn log_plausibility(release: &Release) {
+    for (check, hits) in &release.report.checks {
         tracing::info!(
             event = "plausibility_check_finished",
             message = "A plausibility check counted the companies with a suspect value",
@@ -109,13 +119,37 @@ fn log_plausibility(report: &PlausibilityReport) {
             context = %serde_json::json!({ "companies": hits.companies }),
         );
     }
+    match &release.last_report {
+        Ok(Some(last_report)) => {
+            for rise in release.report.rises_since(last_report) {
+                tracing::warn!(
+                    event = "plausibility_count_rose",
+                    message = "A plausibility check hits more companies than in the last release",
+                    check = %rise.check,
+                    count = rise.count,
+                    last_count = rise.last_count,
+                    context = %serde_json::json!({ "new_companies": rise.new_companies }),
+                );
+            }
+        }
+        Ok(None) => tracing::info!(
+            event = "last_plausibility_report_missing",
+            message = "The store has no plausibility report of a last release, so the job compares no count",
+        ),
+        Err(error) => tracing::warn!(
+            event = "last_plausibility_report_failed",
+            message = "The export job did not read the last plausibility report, so the job compares no count",
+            error = %error,
+        ),
+    }
 }
 
-/// Builds the source and the store of the run, and exports the release.
+/// Builds the source and the store of the run, reads the last plausibility report, and exports the
+/// release.
 async fn run(
     settings: &Settings,
     on_cloud_run: bool,
-) -> Result<(Manifest, PlausibilityReport), Box<dyn std::error::Error>> {
+) -> Result<Release, Box<dyn std::error::Error>> {
     let token_source: Arc<dyn AccessTokenSource> = if on_cloud_run {
         let metadata_url = Url::parse(METADATA_SERVER_URL)
             .expect("Given the hardcoded metadata server URL, the parse should always succeed");
@@ -129,6 +163,8 @@ async fn run(
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
+    // The export replaces the pointer, so the read of the last release comes first.
+    let last_report = last_report(&store).await;
     let (manifest, report) = export(&source, &store, &settings.build_id).await?;
     // The release is complete without the report, so a failed write only warns.
     if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
@@ -138,5 +174,9 @@ async fn run(
             error = %error,
         );
     }
-    Ok((manifest, report))
+    Ok(Release {
+        manifest,
+        report,
+        last_report,
+    })
 }

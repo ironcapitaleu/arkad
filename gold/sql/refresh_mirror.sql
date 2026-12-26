@@ -1,8 +1,8 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
--- `as_is_facts` in `mirror_filed_amounts`. It writes one row of `build_runs`.
+-- `as_is_facts` in `mirror_filed_amounts` and `mirror_customer_shares`. It writes one row of `build_runs`.
 -- `gold/design/daily_build.md`, "Staging", describes each step.
 
 -- The tables have columns named `mode` and `build_id`. In a query, a column name wins over a
@@ -184,6 +184,25 @@ DECLARE filed_sum_words ARRAY<STRING> DEFAULT [
   'vessel',
   'watersystem',
   'website'
+];
+-- Each benchmark that stands for the total revenue of the company: two members of US GAAP, then members that
+-- filers define. For each member of a filer, one annual report states the tagged share as a share of the total
+-- revenue. A member for one product, one segment, leases, gross sales, or receivables is not on the list. The US
+-- GAAP member `SalesRevenueGoodsNet` leaves out services. Some filers use the member `Sales` for product sales
+-- only. So these two are not on the list either.
+DECLARE total_revenue_benchmarks ARRAY<STRING> DEFAULT [
+  'SalesRevenueNet',
+  'RevenueFromContractWithCustomer',
+  'ConsolidatedSalesRevenue',
+  'NetSalesBenchmark',
+  'Revenue',
+  'RevenueBenchmark',
+  'RevenueNet',
+  'RevenuesNet',
+  'SalesNet',
+  'SalesRevenuesGoodsNet',
+  'TotalRevenue',
+  'TotalRevenues'
 ];
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
@@ -463,20 +482,22 @@ LEFT JOIN classes
   AND classes.unit_key = total.unit_key
 WHERE ARRAY_LENGTH(total.dimensions) = 0;
 
--- Each filed amount of the listed elements for the whole company, and each amount of a period whose element
--- has a word of `filed_sum_words`. A fact names its element without the year of the taxonomy. If an element of
--- the filer has the name of a US GAAP element, the US GAAP element counts. A rank above 0 is another copy of the
--- fact in the same filing.
-CREATE OR REPLACE TEMP TABLE refresh_new_amounts AS
+-- The filed facts of the two tables that come from `as_is_facts`. One statement reads all of them, because each
+-- read of silver bills. A fact without dimensions is a filed amount of the whole company: of a listed element, or
+-- of a period and an element with a word of `filed_sum_words`. A fact with three dimensions is a share of a
+-- concentration risk for one year.
+CREATE OR REPLACE TEMP TABLE refresh_filed_facts AS
 SELECT
   filing_id,
   LPAD(entity_id, 10, '0') AS cik,
-  concept_name AS element,
+  concept_family,
+  concept_name,
   period_start,
   period_end,
   quarters,
   unit,
-  value_numeric AS value,
+  dimensions,
+  value_numeric,
   copy_rank,
   source,
   unit_key
@@ -493,21 +514,75 @@ FROM (
     AND unit_key IN UNNEST(notes_keys)
     AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(insert_paths)
 )
-WHERE ARRAY_LENGTH(dimensions) = 0
-  AND value_numeric IS NOT NULL
+WHERE value_numeric IS NOT NULL
   AND (
-    (concept_family = 'us-gaap' AND concept_name IN UNNEST(amount_elements))
-    OR (
-      concept_family IN ('us-gaap', filing_id)
-      AND quarters BETWEEN 1 AND 4
-      AND REGEXP_CONTAINS(LOWER(concept_name), ARRAY_TO_STRING(filed_sum_words, '|'))
+    (
+      ARRAY_LENGTH(dimensions) = 0
+      AND (
+        (concept_family = 'us-gaap' AND concept_name IN UNNEST(amount_elements))
+        OR (
+          concept_family IN ('us-gaap', filing_id)
+          AND quarters BETWEEN 1 AND 4
+          AND REGEXP_CONTAINS(LOWER(concept_name), ARRAY_TO_STRING(filed_sum_words, '|'))
+        )
+      )
     )
-  )
+    OR (
+      ARRAY_LENGTH(dimensions) = 3
+      AND concept_family = 'us-gaap'
+      AND concept_name = 'ConcentrationRiskPercentage1'
+      AND quarters = 4
+    )
+  );
+
+-- Each filed amount of the whole company. A fact names its element without the year of the taxonomy. If an
+-- element of the filer has the name of a US GAAP element, the US GAAP element counts. A rank above 0 is another
+-- copy of the fact in the same filing.
+CREATE OR REPLACE TEMP TABLE refresh_new_amounts AS
+SELECT
+  filing_id,
+  cik,
+  concept_name AS element,
+  period_start,
+  period_end,
+  quarters,
+  unit,
+  value_numeric AS value,
+  copy_rank,
+  source,
+  unit_key
+FROM refresh_filed_facts
+WHERE ARRAY_LENGTH(dimensions) = 0
 QUALIFY RANK() OVER (
-  PARTITION BY
-    filing_id, entity_id, concept_name, period_start, period_end, quarters, unit, copy_rank, source, unit_key
+  PARTITION BY filing_id, cik, concept_name, period_start, period_end, quarters, unit, copy_rank, source, unit_key
   ORDER BY IF(concept_family = 'us-gaap', 0, 1)
 ) = 1;
+
+-- Each share of a customer in the total revenue of the company for one year. Silver sorts the dimensions of a
+-- fact by axis, so the three axes have fixed places. A fourth axis, such as a segment, makes the share a share
+-- of a part, so such a fact stays out.
+CREATE OR REPLACE TEMP TABLE refresh_new_customers AS
+SELECT
+  filing_id,
+  cik,
+  dimensions[SAFE_OFFSET(2)].item.member AS member,
+  dimensions[SAFE_OFFSET(0)].item.member AS benchmark,
+  dimensions[SAFE_OFFSET(1)].item.member AS risk_type,
+  period_start,
+  period_end,
+  value_numeric AS share,
+  source,
+  unit_key
+FROM refresh_filed_facts
+WHERE ARRAY_LENGTH(dimensions) = 3
+  AND copy_rank = 0
+  AND value_numeric > 0
+  AND value_numeric <= 1
+  AND dimensions[SAFE_OFFSET(0)].item.axis = 'ConcentrationRiskByBenchmark'
+  AND dimensions[SAFE_OFFSET(0)].item.member IN UNNEST(total_revenue_benchmarks)
+  AND dimensions[SAFE_OFFSET(1)].item.axis = 'ConcentrationRiskByType'
+  AND dimensions[SAFE_OFFSET(1)].item.member IN ('CustomerConcentrationRisk', 'GovernmentContractsConcentrationRisk')
+  AND dimensions[SAFE_OFFSET(2)].item.axis = 'MajorCustomers';
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)
@@ -630,6 +705,23 @@ BEGIN
       filing_id, cik, element, period_start, period_end, quarters, unit, value, copy_rank, source,
       unit_key
     FROM refresh_new_amounts;
+
+    DELETE FROM `${gold}.mirror_customer_shares` AS fact
+    WHERE run_mode = 'full'
+      OR EXISTS (
+        SELECT 1
+        FROM refresh_changed_units AS changed
+        WHERE changed.dataset = 'as_is_facts'
+          AND changed.source = fact.source
+          AND changed.unit_key = fact.unit_key
+      );
+
+    INSERT INTO `${gold}.mirror_customer_shares` (
+      filing_id, cik, member, benchmark, risk_type, period_start, period_end, share, source, unit_key
+    )
+    SELECT
+      filing_id, cik, member, benchmark, risk_type, period_start, period_end, share, source, unit_key
+    FROM refresh_new_customers;
   END IF;
 
   DELETE FROM `${gold}.built_units` AS ledger
