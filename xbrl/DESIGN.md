@@ -4053,7 +4053,7 @@ value is higher, this table decides:
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
   values that fit: both filed totals, both a narrow part or line total, both a parts total, or both confirmed
   values, whatever their kinds. Nine months with none reported fit every year. If the two do not fit, it takes
-  the newest nine months that fit the year. If there are none, it takes the newest year that fits the
+  the newest nine months that have a value of the line and fit the year. If there are none, it takes the newest year that fits the
   nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
