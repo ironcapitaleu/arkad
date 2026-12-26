@@ -19,6 +19,7 @@
 //!
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
 //! - [`export_error`]: The [`ExportError`] of a failed export.
+//! - [`last_report`](mod@last_report): The read of the plausibility report of the last release.
 //! - [`release_archive`]: The [`ReleaseArchive`] that holds the files.
 //! - `segment_excess`: The report on companies whose segments exceed their revenue.
 
@@ -44,10 +45,12 @@ use segment_excess::axes_with_excess;
 
 pub mod constants;
 pub mod export_error;
+pub mod last_report;
 pub mod release_archive;
 mod segment_excess;
 
 pub use export_error::ExportError;
+pub use last_report::{LastReportError, last_report};
 pub use release_archive::ReleaseArchive;
 
 /// The description of one release. The manifest of the release and the pointer hold it as JSON.
@@ -516,6 +519,7 @@ mod tests {
             json!({"checks": {
                 "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
                 "missing_buyback": {"version": 1, "count": 0, "companies": {}},
+                "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
             }}),
         ));
 
@@ -527,6 +531,24 @@ mod tests {
                 .expect("Given a report that the store wrote, the object should always be JSON");
             (object.name, body)
         });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_back_the_report_when_the_export_wrote_it() {
+        let source = FakeFileSource::new(fixture_rows(), 100);
+        let store = RecordingReleaseStore::new();
+        let (manifest, report) = export(&source, &store, &build_id())
+            .await
+            .expect("Given files that follow the contract, the export should always succeed");
+        write_plausibility_report(&store, &manifest, &report)
+            .await
+            .expect("Given a recording store, the write should always succeed");
+
+        let expected_result = Ok(Some(report));
+
+        let result = last_report(&store).await;
 
         assert_eq!(result, expected_result);
     }
