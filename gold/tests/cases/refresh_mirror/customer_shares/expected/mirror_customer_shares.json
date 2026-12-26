@@ -1,0 +1,5 @@
+[
+  {"filing_id": "sec:0001640147-26-000040", "cik": "0001640147", "member": "WalmartInc", "benchmark": "SalesRevenueNet", "risk_type": "CustomerConcentrationRisk", "period_start": "2025-11-01", "period_end": "2026-10-31", "share": 0.23, "source": "instance", "unit_key": "2026-12-03"},
+  {"filing_id": "sec:0001640147-26-000040", "cik": "0001640147", "member": "CustomerA", "benchmark": "RevenueFromContractWithCustomer", "risk_type": "CustomerConcentrationRisk", "period_start": "2025-11-01", "period_end": "2026-10-31", "share": 0.12, "source": "instance", "unit_key": "2026-12-03"},
+  {"filing_id": "sec:0001640147-26-000040", "cik": "0001640147", "member": "USGovernment", "benchmark": "TotalRevenues", "risk_type": "GovernmentContractsConcentrationRisk", "period_start": "2025-11-01", "period_end": "2026-10-31", "share": 0.4, "source": "instance", "unit_key": "2026-12-03"}
+]
