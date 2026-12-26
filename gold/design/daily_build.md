@@ -738,7 +738,7 @@ export, the job logs:
 | ----- | ----- | ---- |
 | `plausibility_check_finished` | `info` | Once per check, with its count and its companies |
 | `plausibility_count_rose` | `warn` | A count is above the count of the last release. The event names the new companies |
-| `last_plausibility_report_missing` | `info` | The last release has no report, so the job compares no count |
+| `last_plausibility_report_missing` | `info` | The bucket has no report of a last release, so the job compares no count |
 | `last_plausibility_report_failed` | `warn` | The read of the last report failed, so the job compares no count |
 
 The job does not compare a check whose rule has another version in the last report. The checks run no

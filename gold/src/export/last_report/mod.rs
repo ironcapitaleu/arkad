@@ -84,7 +84,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_return_the_report_of_the_release_that_the_pointer_names() {
+    async fn should_return_the_report_when_the_pointer_names_its_release() {
         let store = store_with(&[
             (
                 "latest.json",

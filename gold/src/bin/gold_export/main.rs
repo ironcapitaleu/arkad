@@ -134,7 +134,7 @@ fn log_plausibility(release: &Release) {
         }
         Ok(None) => tracing::info!(
             event = "last_plausibility_report_missing",
-            message = "The last release has no plausibility report, so the job compares no count",
+            message = "The store has no plausibility report of a last release, so the job compares no count",
         ),
         Err(error) => tracing::warn!(
             event = "last_plausibility_report_failed",

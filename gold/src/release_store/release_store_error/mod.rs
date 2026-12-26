@@ -30,8 +30,8 @@ pub enum ReleaseStoreError {
         /// The cause, such as the status and the body of the answer.
         reason: String,
     },
-    /// The read failed before an answer arrived, or the store answered with a status other than
-    /// 200 and 404.
+    /// The read failed before the whole answer arrived, or the store answered with a status other
+    /// than 200 and 404.
     #[error("[FailedObjectRead] Failed to read object '{object}', Reason: '{reason}'")]
     FailedObjectRead {
         /// The name of the object.
