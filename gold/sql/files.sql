@@ -464,7 +464,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
       'None reported',
-      'The cash flow statement of a period is complete and names no purchase of property and equipment. The capital expenditures of that period are 0. That period can be the earlier months of a quarter.'
+      'The cash flow statement of a period is complete and names no purchase of property and equipment. The capital expenditures of that period are 0. For a quarter, that period can be the earlier months of the fiscal year, before the quarter starts.'
     ),
     STRUCT(
       'us-gaap/alias/revenue@1',
