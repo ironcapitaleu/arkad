@@ -154,6 +154,16 @@ fn capital_expenditures(taxonomy: &UsGaap) -> &ConceptAliases {
         )
 }
 
+/// Returns the rules of the capital expenditures whose value a filed sum confirms.
+fn confirmed_rules(taxonomy: &UsGaap) -> Vec<String> {
+    let aliases = capital_expenditures(taxonomy);
+    let totals = aliases.totals().map(|total| &total.rule);
+    std::iter::once(&aliases.rule)
+        .chain(totals)
+        .map(|rule| rule.confirmed().to_string())
+        .collect()
+}
+
 /// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
 fn concepts_with_inputs() -> Vec<&'static str> {
     let (_, after_start) = MIRROR_STANDARDIZED_FACTS
@@ -375,6 +385,7 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             ]
             .map(str::to_owned),
         )
+        .chain(confirmed_rules(&taxonomy))
         .chain(EARLIER_RULES.map(str::to_owned))
         .chain(
             [

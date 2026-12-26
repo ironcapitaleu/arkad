@@ -54,6 +54,13 @@ Date: 2026-12-25. Decided by the agent of
 - Decision 4 gets one exception. Nine months with the kind `none-reported` fit a year of every kind, because the
   value 0 changes nothing in the difference.
 
+## Amendment 2: Two Confirmed Values Give a Quarter
+
+Date: 2026-12-26. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-26. Decision 4 gets a second exception. If the
+filed sums confirm the year and the nine months, the two give a quarter, whatever their kinds. Amendment 1 of
+[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) holds the reason and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the company facts of the 6,139 active companies, with the site data of
