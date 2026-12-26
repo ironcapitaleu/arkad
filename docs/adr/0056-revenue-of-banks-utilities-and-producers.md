@@ -118,50 +118,7 @@ The review of [ironcapitaleu/arkad#709](https://github.com/ironcapitaleu/arkad/p
 2. **The concepts below a sibling that is no new part do not count.** The gap above needs only the
    lines of the other new parts.
 
-### Amendment 4: The Filed Total of a Utility
-
-Date: 2026-12-26. Decided by the agent of
-[STA-1112](https://linear.app/state-machine/issue/STA-1112), accessed 2026-12-26. It adds one concept to the alias list
-of decision 4. The other decisions stay.
-
-**Reason.** Some utilities file their total revenue as `RegulatedAndUnregulatedOperatingRevenue`. The mapping did not
-hold the element, so a contract revenue part gave the value, or no concept did. NextEra Energy files 24,753 million USD
-for 2024, and its contract revenue, rounded and without derivatives, is 23,500 million (0000753308-26-000015). Since the
-same filing, a line of lease income stops that part. NextEra then has no revenue, and gold shows no period after
-2025-09-30.
-
-**Decision.** `RegulatedAndUnregulatedOperatingRevenue` joins the alias list of `Revenue`, after
-`RevenuesNetOfInterestExpense`.
-
-**Options.** Measured on 2026-12-26 on the as-is facts of 15 Notes units: 2012q1, 2014q1, 2016q1, 2018q1, 2019q3, 2021q3,
-2023q1, 2025q1, and 7 months of 2026.
-
-| Option | Periods without a filed total that get the element | Wrong values found |
-| ------ | -------------------------------------------------- | ------------------ |
-| **Last alias (chosen)** | 830, at 37 companies | 0 |
-| First alias, before `Revenues` | 830, and each period that has both | 61 of 164 periods with both differ from `Revenues` |
-| Part of `Revenue` | Fewer: the lease line of NextEra stops a part | Not measured |
-
-- **The proof of the 830 periods.** In 489, the element less the operating costs gives the operating income. In 49, it
-  does not. They belong to 8 companies. NextEra, Duke Energy, and Middlesex Water have a gain between the
-  costs and the operating income. The costs that the other 5 file under a US GAAP element are lower than the difference.
-  The other periods lack one of the three values.
-- **The income statement names it a total.** In the Notes files of 2026-02, 04, 05, 07, and 10, 18 companies show the
-  element on the income statement, with a label such as "Total operating revenues".
-- **Next to `Revenues`, the element can be one line.** Alliant Energy files 25 million USD of 1,184 million
-  (0000352541-26-000033).
-
-**Consequences.**
-
-- The revenue of 36 companies changes. In 30 of them, the newest measured period has no revenue in
-  the release of 2026-12-26. Among
-  them are Duke Energy, Xcel Energy, DTE Energy, and Sempra.
-- A filer that reports the element for one line, and no `Revenues`, gets that line as its `Revenue`. The measurement
-  found no such filing.
-- A segment that a filer reports under the element gets its revenue from it.
-- `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay.
-
-## Options Considered
+### Options Considered
 
 Measured on 2026-11-28 on the branch of ironcapitaleu/arkad#709, from `00f8edb`, with each option
 in `mappings.rs`.
@@ -258,6 +215,49 @@ the template of each filing.
 - [ADR 0152](0152-bank-income-groups-are-closed.md) adds the closed group for filings with the bank
   template only. It also adds the two standard concepts that option B needs.
 - The alias list, the parts, and the line total of `Revenue` stay. A filed total still wins.
+
+## Amendment 4: The Filed Total of a Utility
+
+Date: 2026-12-26. Decided by the agent of
+[STA-1112](https://linear.app/state-machine/issue/STA-1112), accessed 2026-12-26. It adds one concept to the alias list
+of decision 4. The other decisions stay.
+
+**Reason.** Some utilities file their total revenue as `RegulatedAndUnregulatedOperatingRevenue`. The mapping did not
+hold the element, so a contract revenue part gave the value, or no concept did. NextEra Energy files 24,753 million USD
+for 2024, and its contract revenue, rounded and without derivatives, is 23,500 million (0000753308-26-000015). Since the
+same filing, a line of lease income stops that part. NextEra then has no revenue, and gold shows no period after
+2025-09-30.
+
+**Decision.** `RegulatedAndUnregulatedOperatingRevenue` joins the alias list of `Revenue`, after
+`RevenuesNetOfInterestExpense`.
+
+**Options.** Measured on 2026-12-26 on the as-is facts of 15 Notes units: 2012q1, 2014q1, 2016q1, 2018q1, 2019q3, 2021q3,
+2023q1, 2025q1, and 7 months of 2026.
+
+| Option | Periods without a filed total that get the element | Wrong values found |
+| ------ | -------------------------------------------------- | ------------------ |
+| **Last alias (chosen)** | 830, at 37 companies | 0 |
+| First alias, before `Revenues` | 830, and each period that has both | 61 of 164 periods with both differ from `Revenues` |
+| Part of `Revenue` | Fewer: the lease line of NextEra stops a part | Not measured |
+
+- **The proof of the 830 periods.** In 489, the element less the operating costs gives the operating income. In 49, it
+  does not. They belong to 8 companies. NextEra, Duke Energy, and Middlesex Water have a gain between the
+  costs and the operating income. The costs that the other 5 file under a US GAAP element are lower than the difference.
+  The other periods lack one of the three values.
+- **The income statement names it a total.** In the Notes files of 2026-02, 04, 05, 07, and 10, 18 companies show the
+  element on the income statement, with a label such as "Total operating revenues".
+- **Next to `Revenues`, the element can be one line.** Alliant Energy files 25 million USD of 1,184 million
+  (0000352541-26-000033).
+
+**Consequences.**
+
+- The revenue of 36 companies changes. In 30 of them, the newest measured period has no revenue in
+  the release of 2026-12-26. Among
+  them are Duke Energy, Xcel Energy, DTE Energy, and Sempra.
+- A filer that reports the element for one line, and no `Revenues`, gets that line as its `Revenue`. The measurement
+  found no such filing.
+- A segment that a filer reports under the element gets its revenue from it.
+- `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay.
 
 ## Options Considered
 
