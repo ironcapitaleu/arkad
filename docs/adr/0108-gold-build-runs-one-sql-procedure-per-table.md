@@ -294,10 +294,11 @@ Date: 2026-12-26. Decided by the agent that repaired the gold run `d1d0a3ef`.
 The run `d1d0a3ef` failed at `build_line_facts`. BigQuery named 5,459,935,232 bytes for the step, above its cap of
 5 GB. The run `00219107` of 2026-12-25 billed 2.29 GB for this step.
 
-The table `mirror_filed_amounts` grew from 0.83 GB on 2026-12-24 to 3.43 GB. Its list of elements in
-`refresh_mirror.sql` grew from 31 to 86 names, 50 of them after the run `00219107`. In a sample of 60,000 rows,
-about 14% have a word of ADR 0167, Amendment 3, and under 0.4% are another copy of a fact. So the growth is data
-that the company files show, and it stays.
+The table `mirror_filed_amounts` grew from 0.83 GB on 2026-12-24 to 3.43 GB. After the run `00219107`, its list of
+elements in `refresh_mirror.sql` grew from 36 to 86 names. In a sample of 60,000 rows, about 14% have a word of
+ADR 0167, Amendment 3. So most of the growth comes from the new names. The company files do not show every row:
+most rows of the words belong to no value. In the sample, under 0.4% have a `copy_rank` above 0, and about 0.1%
+repeat a fact of the sample. The second number can miss a filing that is in an instance unit and in a Notes unit.
 
 ### Decision
 
@@ -312,7 +313,7 @@ of 5 GB stops the export.
 - A step that reaches the cap costs about US$0.08.
 - `build_line_facts` has about 4.5 GB of room under its cap.
 - The bounds of 36 GB for a daily build and of the free tier for a month stay. A daily build passes both: it
-  bills an estimated 43 GB, and 30 of them bill about 1,290 GB.
+  bills an estimated 45 GB, and 30 of them bill about 1,350 GB.
   [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total.
 
 ### Options Considered
