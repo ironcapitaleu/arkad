@@ -68,7 +68,8 @@ accessed 2026-12-26. Reason: `RegulatedAndUnregulatedOperatingRevenue` is an ali
 [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) counts as a line of a member. The other aliases of
 `Revenue` are still no lines.
 
-Consequence: the element counts as a line, like a concept without a mapping. No filing with this pattern is known.
+Consequence: the element counts as a line, like a concept without a mapping. Oncor reports it for one line of a product
+(0001193311-26-000007). No filing is known where the exception changes a line sum.
 
 ## Options Considered
 
