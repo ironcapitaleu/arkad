@@ -23,7 +23,8 @@ a file in which the company lists its own sums.
 
 1. **Name.** The synonym rules find the line for a figure, for example `Revenues` for revenue.
 2. **Prove.** The linkbase of the same filing decides if the line is the total or only a part. If it is only a part, the
-   proven total counts. If the linkbase does not decide, the filed values can, as the change in cash does for a cash flow.
+   proven total counts. If the linkbase does not decide, the filed values can, as the change in cash does for a cash flow
+   without a filed total.
 3. **Keep or leave empty.** If nothing decides, the value of the synonym rules stays and counts as not proven. If the
    line is only a part and no total is proven, the figure stays empty. An empty figure is better than a wrong one.
 4. **Show the source.** Each figure names its filing, its lines, its rule, and if it is proven.
@@ -55,6 +56,7 @@ lowers one, or changes a correct figure, it does not merge.
 | ----------------- | ----- |
 | Prove: revenue, pretax income | The linkbase proves a part as the whole, only if the synonym rules give no value. It never corrects a value |
 | Prove: operating, investing, and financing cash flow | The linkbase or the change in cash relates the two filed parts, if the filing has no total |
+| Prove: cash | The linkbase shows that an element with restricted cash is the cash line of the balance sheet, only if the synonym rules give no value |
 | Prove: capital expenditures | The linkbase adds the lines. It confirms or replaces the value of another rule. It gives zero if the proven statement has no such line and no unclear line |
 | Prove: all others | The linkbase has no part in the value |
 | Show the source | The company file names the facts and the rule for 17 lines. For revenue, pretax income, operating cash flow, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |

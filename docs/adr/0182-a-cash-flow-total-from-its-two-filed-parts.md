@@ -80,6 +80,9 @@ decision.
 
 ## Amendment 1 (2026-12-26): The Linkbase Can Replace a Filed Total Later
 
-Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a filed total
+Decided by the owner for the linkbase, and by the agent of STA-1107 for the change in cash. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a filed total
 that the linkbase shows to be only a part. The rule covers only filings without a total until the step of ADR 0188 for a
-cash flow merges. The change in cash never replaces a filed total.
+cash flow merges.
+
+Inside one filing, the change in cash never replaces a filed total. It is a difference of balances, so it does not say what
+the filed total holds. A newer filing can still replace the total of an older one, as "Consequences" says.
