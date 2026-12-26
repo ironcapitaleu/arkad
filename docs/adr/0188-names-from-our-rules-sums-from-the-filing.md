@@ -11,26 +11,30 @@
 Our rules do two jobs. They say which element means which figure, and they say how lines add up. The calculation linkbase
 of a filing already states the second part for its own company.
 
-Most rules use the linkbase only to fill a gap. If a synonym rule finds a value, nothing checks it, except for the capital
-expenditures. So a part can count as the total. The 10-K of NiSource (0001111711-26-000027) reports 6,522.8 million USD
+Most rules use the linkbase only to fill a gap. If a synonym rule finds a value, the linkbase does not check it, except
+for the capital expenditures. So a part can count as the total. The 10-K of NiSource (0001111711-26-000027) reports 6,522.8 million USD
 of revenue from customers, and we show it as the revenue of 2025. Its linkbase adds 119.4 million of other revenue, which
 gives 6,642.2.
 
 ## Assumptions
 
 - The linkbase of a filer describes its own statements.
-- Almost every filing has one. In the Notes files of 2026, 17,013 of 17,044 reports do.
+- Almost every filing of 2026 has one: 17,013 of 17,044 reports in the Notes files. Almost no filing before the third
+  quarter of 2013 has one in the store ([ADR 0183](0183-a-calculation-proves-a-revenue-part.md)).
+- The answer key is correct. If a correct change fails because of a wrong entry, the entry is fixed first, from the report.
 
 ## Decision
 
 1. **Synonym rules find the line. The filing decides if the line is the total or a part.** The calculation linkbase decides
-   first. The proofs of [ADR 0182](0182-a-cash-flow-total-from-its-two-filed-parts.md),
+   first. The tests of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md),
+   [ADR 0182](0182-a-cash-flow-total-from-its-two-filed-parts.md),
    [ADR 0183](0183-a-calculation-proves-a-revenue-part.md), and
-   [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md) stay as they are.
+   [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md) stay as they are. The limit "only fills a gap" of
+   ADR 0183 and ADR 0185, decision 2, ends for a figure when its step of decision 5 merges.
 2. **If the line is a part, the proven total counts.** Without a proven total, the figure stays empty.
-3. **If nothing decides, the value stays and counts as not proven.** The provenance says which of the two it is.
-4. **The benchmark and the checks come first.** The rules change only after a run gives the scores of a change before its
-   merge. A change that lowers a score, or changes a correct figure, does not merge.
+3. **If nothing decides, the value stays and counts as not proven.** The provenance says if the value is proven.
+4. **The benchmark and the checks come first.** A proof replaces a present value only after a run gives the scores of the
+   change before its merge. A proof that only fills a gap can merge without a run. A change that lowers a score, or changes a correct figure, does not merge.
 5. **One figure at a time, revenue first.** Each step compares the old and the new values of all companies.
 
 ## Options Considered
@@ -42,16 +46,18 @@ gives 6,642.2.
 | Linkbase for everything | It names no meaning, so it cannot say which sum is the revenue. It holds no division, so most earnings per share are lost |
 | Change all figures in one step | One error reaches every company, and no comparison shows its cause |
 
-**Measurement.** For the figures of large companies that we compared with their 10-Ks, the linkbase of the company holds
-the correct value of 98% of the figures other than earnings per share. For earnings per share, it is 23%.
+**Measurement.** On 2026-12-26, a local program looked up 452 yearly figures of 50 large companies, read from their 10-Ks,
+in the linkbases of these companies. The linkbase holds the amount of 395 of the 405 figures other than earnings per
+share, and of 11 of the 47 earnings per share. It says that the linkbase holds the amount, not that a rule picks it. The
+program was not committed.
 
 ## Consequences
 
-- [`how_a_figure_is_made.md`](../design/how_a_figure_is_made.md) describes the approach on one page.
 - Until the benchmark runs on a change, new proofs only fill gaps, as today.
-- A value without a proof becomes visible. Many small filers can have such values.
+- NiSource keeps the wrong revenue until the revenue step merges.
+- A value without a proof becomes visible. Values from filings without a linkbase are such values.
 
 ## Sources
 
-- The Notes files of the SEC of 2026 with their file `cal.tsv`, read on 2026-12-26.
+- The Notes files `2026_02` to `2026_08` and `2026_10` of the SEC with their file `cal.tsv`, read on 2026-12-26.
 - The 10-K 0001111711-26-000027 of NiSource.

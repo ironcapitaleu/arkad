@@ -105,3 +105,8 @@ Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-11
 
 A calculation can also prove a part of `PretaxIncome`, with its own test and its own rule ID
 ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md)). Decision 4 holds for the revenue.
+
+## Amendment 2 (2026-12-26): The Limit "Only Fills a Gap" Ends Later
+
+Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a value that is
+only a part. Decision 2 holds for the revenue until the step of ADR 0188 for this figure merges.

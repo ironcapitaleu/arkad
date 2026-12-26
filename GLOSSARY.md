@@ -414,7 +414,8 @@ The figures that a person or an agent read from the original reports, without re
 
 A comparison of the figures of a few companies with the answer key.
 
-- **Not to confuse with:** a plausibility check, which finds suspects in all companies and knows no true value.
+- **Not to confuse with:** a plausibility check, which finds suspects in all companies and knows no true value. Also
+  not a performance benchmark, which measures the speed or the memory of a program.
 - **Related:** Answer Key.
 
 ### Figure
@@ -429,5 +430,5 @@ One amount of one line of a company for one period or date, as a reader of the c
 A figure for which the filing itself shows that the amount is the whole line, not a part. The proof is a sum of
 the filing that gives the amount, or that contains it.
 
-- **Example:** a revenue that the calculation linkbase of the filing adds from all its lines.
+- **Example:** the capital expenditures that the lines of a proven investing cash flow give.
 - **Related:** Figure.
