@@ -978,7 +978,7 @@ rounded.
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement
-([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4).
+([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8).
 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.

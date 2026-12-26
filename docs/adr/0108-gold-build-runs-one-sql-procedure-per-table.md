@@ -338,11 +338,18 @@ of 5 GB stops the export.
 Date: 2026-12-26. Decided by the agent that ran the full silver replay of 2026-12-26.
 
 The step `refresh_mirror` has a cap of 140 GB in the mode `full`. This replaces the 120 GB of the decision and of
-Amendment 7. [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 4, holds the reason, the options, and
-the sources.
+Amendment 7. [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 4, holds the reason and the options for
+the cap.
 
 The run `7f169a78` shows that `maximum_bytes_billed` applies to each `CALL` as a whole. This answers the open question on
 that limit. A run in the mode `full` bills an estimated 165 GB, which replaces the 128 GB of Amendment 5.
+
+### Sources
+
+- The 165 GB is a sum, rounded up: 123 GB for `refresh_mirror` (ADR 0167, Amendment 4), 36.0 GB for the other steps,
+  3.2 GB for the growth of `build_line_facts` (Amendment 7), and 2.2 GB for the growth of `build_files`.
+- The 36.0 GB: the workflow result of the run `00219107` in `arkad-dev-516509`, on 2026-12-25.
+- The 2.2 GB: an estimate of 2026-12-26 from the size of the table `line_facts`.
 
 ## Options Considered
 
