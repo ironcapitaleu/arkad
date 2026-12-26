@@ -1,0 +1,94 @@
+# ADR 0181: Only a Share of the Total Revenue Counts as a Customer Share
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of STA-1093 |
+| Ticket | [STA-1093](https://linear.app/state-machine/issue/STA-1093) (accessed 2026-12-26) |
+
+## Context
+
+A company tags the share of a large customer as `ConcentrationRiskPercentage1`. The same element holds shares of
+receivables, of purchases, of one segment, and of one product. Three axes tell them apart: the benchmark, the
+type of the risk, and the customer. A **benchmark** is the total that the share refers to. Filers can define
+benchmarks of their own, such as `TotalRevenue`. Each later file or page with customers reads the shares that this
+decision lets in.
+
+## Assumptions
+
+- A benchmark on the list stands for the total revenue of the company, except for the gap of
+  `RevenueFromContractWithCustomer` in "Consequences". A report that uses one of them for a part
+  of the revenue shows this to be false.
+- Silver sorts the dimensions of a fact by axis. A change of this order leaves the table empty.
+
+## Decision
+
+1. **A checked list names each benchmark of the total revenue.** `total_revenue_benchmarks` in
+   `gold/sql/refresh_mirror.sql` holds two US GAAP members and ten members of filers. For each of the ten, a
+   report of one filer states the tagged share as a share of its total revenue. "Sources" names the reports. The
+   labels of the two US GAAP members name a benchmark of revenue: "Revenue Benchmark" and "Revenue from Contract
+   with Customer Benchmark". Their filers were not checked one by one. The name decides, not
+   the filer. A benchmark outside the list gives no row.
+2. **A share has exactly the three axes.** A fourth axis, such as a segment, stops the row.
+3. **The type is the risk of customers or of government contracts.** A share with the type of a supplier, a
+   place, or a product gives no row. The table keeps the type.
+4. **The member stays as filed.** `CustomerA` stays `CustomerA`.
+
+## Options Considered
+
+Measured on 2026-12-26 on the SEC Notes file of February 2026, with the shares of four quarters above 0 and at
+most 1. The numbers cover all forms.
+
+| Option | Shares | Companies |
+| ------ | ------ | --------- |
+| **A (chosen): the checked list** | 2,630 | 495 |
+| B: only the two US GAAP members | 2,575 | 485 |
+| C: every benchmark without the word `Receivable` | 3,086 | 560 |
+
+- A keeps 10 companies that B loses. One is Church & Dwight, whose own member `SalesRevenuesGoodsNet` stands for
+  its consolidated net sales.
+- C lets in shares of one product line, of one segment, of payables, and of premiums. A new member of a filer
+  enters without a check. Incyte shows the risk: its member `SalesRevenueGoodsServicesNet` stands for the net
+  product revenue only.
+- The US GAAP member `Sales` is not on the list. Of the 14 filers that use it in this file, Arcutis uses it for
+  gross product sales, and Chord Energy for product sales. Its label does not say which sales it means.
+  Without it, the list loses 81 shares and 12 companies.
+
+## Consequences
+
+- The list comes from filings of February 2026 only. Older filings can use other names, and their shares give no
+  row.
+- In the Notes file of February 2026, no customer has two types or two benchmarks in one filing and year. A
+  filing that has them gives one row for each.
+- `RevenueFromContractWithCustomer` leaves out revenue from leases and interest. For a company with such revenue,
+  the filed share can be above its share of the total revenue. The column `benchmark` shows these rows.
+- Another filer can use a name of the list for a part of its revenue. No rule finds this case.
+- 351 shares of 72 companies have the right type and benchmark, but other axes. They give no row.
+- A filer that tags a customer with the type of a place gives no row, such as Fresh Del Monte for Walmart.
+- A share that a report states in the text only gives no row. Kraft Heinz states about 21% for Walmart in 2025,
+  but the Notes file holds only its shares of 2023 and 2024.
+- So a count of the companies that name a customer is a count of tagged shares, not of all reports.
+- The list does not grow by itself. A new member of a filer needs a check against its report.
+
+## Open Questions
+
+- Which listed company a member stands for. The next part of STA-1093 answers it with a checked list of names.
+
+## Sources
+
+- [SEC Notes file of February 2026](https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2026_02_notes.zip)
+  (accessed 2026-12-26), files `num.tsv`, `dim.tsv`, and `sub.tsv`.
+- The annual reports on SEC EDGAR that state the shares, by accession number, read on 2026-12-26:
+  - `ConsolidatedSalesRevenue`: Devon Energy, 0001193125-26-056485
+  - `NetSalesBenchmark`: nVent Electric, 0001628280-26-008608
+  - `Revenue`: Excelerate Energy, 0001193125-26-078407
+  - `RevenueBenchmark`: Coda Octopus, 0001493152-26-008174
+  - `RevenueNet`: PepsiCo, 0000077476-26-000007
+  - `RevenuesNet`: Bausch Health, 0000885590-26-000023
+  - `SalesNet`: Rambus, 0001193125-26-057101
+  - `SalesRevenuesGoodsNet`: Church & Dwight, 0001193125-26-048139
+  - `TotalRevenue`: Clipper Realty, 0001437749-26-005856
+  - `TotalRevenues`: Koil Energy Solutions, 0001683168-26-002462
+- The reports behind the other examples, read on 2026-12-26: Incyte, 0000879169-26-000010. Arcutis,
+  0001787306-26-000018. Chord Energy, 0001486159-26-000005. Fresh Del Monte, 0001047340-26-000015. Kraft Heinz,
+  0001637459-26-000009.
