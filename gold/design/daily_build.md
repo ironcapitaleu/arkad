@@ -878,7 +878,7 @@ rounded.
 | 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
 | 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 5 GB |
 | 19. `build_share_counts` | 1.16 GB | | 5 GB |
-| 20. `build_line_facts` | About 1.9 GB | An estimate from the sizes of its input columns | 5 GB |
+| 20. `build_line_facts` | About 2.4 GB | An estimate from the sizes of its input columns | 5 GB |
 | 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
@@ -886,24 +886,24 @@ Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the 
 If its input tables grow by about 44%, step 12 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
-95.0 GB on 2026-12-24, in the run `31018254`, and the whole run billed 124.0 GB. With the 4.1 GB of
-`line_facts` and its inputs, such a run bills about 128 GB. A full silver replay
+95.0 GB on 2026-12-24, in the run `31018254`, and the whole run billed 124.0 GB. With the 4.6 GB of
+`line_facts` and its inputs, and the `DELETE` of the rows of `filed_sum_words`, such a run bills about 129 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
 The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
-`mirror_filed_amounts` adds an estimate of 0.8 GB, the read of `line_facts` for the files adds about
-0.3 GB, and the unit in `build_segments` adds about 0.1 GB. So a daily run bills about 33.7 GB, and 30 daily runs
-bill about 1,012 GB, 92% of the free tier of 1,100 GB. That leaves about 90 GB of each month for the other work in development. Each 100 GB above
+`mirror_filed_amounts` adds an estimate of 1.3 GB, the rows of `filed_sum_words` add about 0.5 GB to step 20, the read of `line_facts` for the files adds about
+0.3 GB, and the unit in `build_segments` adds about 0.1 GB. So a daily run bills about 34.7 GB, and 30 daily runs
+bill about 1,041 GB, 95% of the free tier of 1,100 GB. That leaves about 60 GB of each month for the other work in development. Each 100 GB above
 the free tier costs about US$0.80.
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
 daily build bills more than about 36 GB, or a month more than the free tier. The numbers of a month
 without a full run are under these bounds. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,107 GB, about 7 GB above the
-free tier. With 30 daily runs, it bills about 1,140 GB, just under 40 GB above the free tier, or about US$0.32.
+A month with 29 daily runs and one run in the mode `full` bills about 1,135 GB, about 35 GB above the
+free tier. With 30 daily runs, it bills about 1,170 GB, about 70 GB above the free tier.
 Such a month alone does not open ADR 0108 again. Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
 of December 2026 up to 2026-12-23.
 
