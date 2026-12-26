@@ -333,6 +333,48 @@ of 5 GB stops the export.
 - The names of the list: the history of `gold/sql/refresh_mirror.sql` up to commit `4e7a119`.
 - The sample: `bq head` of `gold.mirror_filed_amounts`, 5,000 rows at each of 12 places, on 2026-12-26.
 
+## Amendment 8: The Bound Is 45 GB per Daily Build
+
+Date: 2026-12-26. The project lead decided item 1. The agent of STA-1079
+([STA-1079](https://linear.app/state-machine/issue/STA-1079), accessed 2026-12-26) derived the other items from it.
+
+### Reason
+
+The company files show the filed facts of 17 lines ([ADR 0168](0168-provenance-in-the-company-file.md)). Two runs in
+the mode `daily` on 2026-12-26 billed 40.58 GB and 40.61 GB, above the bound of 36 GB. Both had no changed unit. On a
+day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is about 45 GB.
+
+### Decision
+
+1. **The bound of a daily build is 45 GB.** It replaces the 36 GB of Amendment 5.
+2. **The bound of a month is 1,400 GB**, 31 daily builds of 45 GB, rounded up. It replaces the free tier in Amendment 5
+   and the exception in Amendment 6.
+3. **A run in the mode `full` does not count toward the bound of a month.** The project lead approves each one.
+4. **If a daily build bills more than 45 GB, this decision is open again.** A feature that raises the bytes above
+   the bound needs a new decision of the project lead before the merge.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **Accept 45 GB (chosen)** | A month of 30 days passes the free tier by about 250 GB |
+| Read fewer bytes first | A rework of the queries, with its own check of the rows. The lead accepted the bytes instead |
+| Build only the companies with a changed unit | The bytes then follow the filings of the day, not the whole history. Each step needs a new design |
+
+### Consequences
+
+- Each build reads the whole history, so the bytes grow with the stored filings. The history holds about 17 years, so one
+  more year adds an estimate of 6%, or 2 to 3 GB per daily build. The bound then opens the decision again.
+- A new line or a new fact raises the bytes at once. A daily build billed 25.79 GB on 2026-12-23 and 40.61 GB on
+  2026-12-26.
+
+### Sources
+
+- The 40.58 GB, the 40.61 GB, and the 25.79 GB: the workflow results of the runs `f86beaa8`, `aa6af551`, and `a500129f` of
+  `gold-daily` in `arkad-dev-516509`, read on 2026-12-26. The run `a500129f` had 24 inserted and 23 deleted units.
+- The 45 GB: the 40.61 GB, plus the estimate of 3.8 GB for step 4 in `gold/design/daily_build.md`, "Cost".
+- The 17 years: the Notes files from `2009q1` in `silver.unit_manifests`, on 2026-12-26.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

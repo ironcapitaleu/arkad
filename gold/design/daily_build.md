@@ -834,16 +834,16 @@ reads a table bills at least 10 MB. `TRUNCATE TABLE` is a metadata operation and
 ([TRUNCATE TABLE statement](https://cloud.google.com/bigquery/docs/reference/standard-sql/dml-syntax#truncate_table_statement),
 accessed 2026-12-04). A `DELETE` can bill the size of the whole table.
 
-The sizes of the gold tables in development, from `bq show` on 2026-12-26. The list leaves out
-`line_facts`. That table is empty, because the run `d1d0a3ef` failed at its step:
+The sizes of the gold tables in development, from `bq show` on 2026-12-26:
 
 | Table | Rows | Size |
 | ----- | ---- | ---- |
 | `mirror_standardized_facts` | 20,881,921 | 3.89 GB |
 | `mirror_filed_amounts` | 21,888,517 | 3.43 GB |
 | `statement_lines` | 16,118,310 | 3.00 GB |
+| `files` | 15,314 | 1.61 GB |
 | `mirror_share_counts` | 6,365,907 | 1.34 GB |
-| `files` | 15,314 | 0.66 GB |
+| `line_facts` | 5,846,913 | 1.11 GB |
 | `share_counts` | 2,393,288 | 0.31 GB |
 | `mirror_average_shares` | 1,156,708 | 0.25 GB |
 | `metrics` | 2,282,797 | 0.15 GB |
@@ -854,65 +854,55 @@ The sizes of the gold tables in development, from `bq show` on 2026-12-26. The l
 | Each other table | Less than 420,000 | At most 0.04 GB |
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
-each step in the mode `daily`, from the workflow result of the run `fae0a591` on 2026-12-24. That run
-inserted 1 unit and deleted none, as `build_runs` says. Steps 17, 20, and 21 have their own sources. Each value is
-rounded.
+each step in the mode `daily`, from the workflow result of the run `aa6af551` on 2026-12-26. That run
+inserted no unit and deleted none, as `build_runs` says. Each value is rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | | None |
-| 2. `build_mirror_standardized_facts` | 7.04 GB, and about 9.1 GB with `inputs` | The four columns of `inputs` that `line_facts` needs add about 2.1 GB, the difference that BigQuery named on 2026-12-24. The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
-| 3. `build_mirror_filings` | 0.52 GB | | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 0.43 GB | The step billed less than the 1.71 GB of the three tables that its `DELETE` statements read. The cause is unknown. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares`. A run without a changed unit billed 0.15 GB up to 2026-12-20 | 20 GB |
-| 5. `build_mirror_member_labels` | 3.43 GB | | 20 GB |
+| 2. `build_mirror_standardized_facts` | 10.06 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 3. `build_mirror_filings` | 0.75 GB | | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.15 GB | The run had no changed unit. On a day with a changed unit, the estimate is about 3.8 GB, most of it for the `DELETE` of `mirror_filed_amounts` | 20 GB |
+| 5. `build_mirror_member_labels` | 3.44 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
 | 8. `build_tickers` | 0.02 GB | | 10 GB |
-| 9. `build_companies` | 1.69 GB | | 10 GB |
+| 9. `build_companies` | 1.72 GB | | 10 GB |
 | 10. `build_filings` | 0.05 GB | | 10 GB |
-| 11. `build_statement_periods` | 1.79 GB | | 10 GB |
-| 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 10 GB |
-| 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 10 GB |
+| 11. `build_statement_periods` | 1.82 GB | | 10 GB |
+| 12. `build_statement_lines` | 3.90 GB | | 10 GB |
+| 13. `build_split_events` | 0.57 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 10 GB |
 | 14. `build_shares` | 1.15 GB | | 10 GB |
-| 15. `build_per_share_lines` | 1.40 GB | | 10 GB |
-| 16. `build_metrics` | 1.29 GB | | 10 GB |
-| 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 10 GB |
-| 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 10 GB |
+| 15. `build_per_share_lines` | 1.45 GB | | 10 GB |
+| 16. `build_metrics` | 1.33 GB | | 10 GB |
+| 17. `build_screener` | 1.24 GB | | 10 GB |
+| 18. `build_segments` | 2.50 GB | | 10 GB |
 | 19. `build_share_counts` | 1.16 GB | | 10 GB |
-| 20. `build_line_facts` | 5.46 GB | The bytes that BigQuery named on 2026-12-26, in the run `d1d0a3ef`. `statement_lines` then had 3.00 GB, and `mirror_filed_amounts` had 3.43 GB | 10 GB |
-| 21. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
+| 20. `build_line_facts` | 5.46 GB | | 10 GB |
+| 21. `build_files` | 3.76 GB | | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
-97.4 GB on 2026-12-25, in the run `00219107`, and the other steps billed 36.0 GB. With the growth of
-steps 20 and 21, such a run bills about 139 GB. A full silver replay
+97.4 GB on 2026-12-25, in the run `00219107`. The other steps bill about 40.5 GB, so such a run bills about 138 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The full run `00219107` of 2026-12-25 billed 36.0 GB without `refresh_mirror`, 2.29 GB of it in step 20.
-On 2026-12-26, step 20 needs 5.46 GB, and step 21 needs an estimate of 2.2 GB more. In the mode `daily`, step 4
-bills about 3.8 GB, most of it for the `DELETE` of `mirror_filed_amounts`. So a daily run bills about 45 GB, and
-30 daily runs bill about 1,350 GB. That is about 250 GB above the free tier of 1,100 GB. Each 100 GB above the free tier costs about US$0.80. The
-estimate leaves out the growth of the other steps. A run with many changed units bills more in step 4, and the
-facts grow with each new filing.
+The run `aa6af551` billed 40.61 GB in total. On a day with a changed unit, step 4 bills about 3.8 GB, so such a run
+bills about 45 GB. This day has no measurement yet. 30 such runs bill about 1,350 GB, about 250 GB above the free
+tier of 1,100 GB. A run with many changed units bills more in step 4, and the facts grow with each new filing.
 
-[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again, because both numbers
-pass its bounds: 36 GB for a daily build, and the free tier for a month.
-[STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total and sets the
-new bound. A run in the mode `full` and each replay of silver add to a month. Amendment 2 of ADR 0108 gives the
-numbers of December 2026 up to 2026-12-23.
+The bound of a daily build is 45 GB
+([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8). A run in the mode
+`full` and each replay of silver add to a month.
 
-On 2026-12-26, the staging and output tables take 13.5 GB, without the rows of `line_facts`. The free storage is
-10 GiB, or 10.7 GB. `line_facts` adds an estimate of 2.5 GB. This is the first estimate of 0.3 GB for the 668,000
-standardized facts of 2 lines, scaled to the 5.6 million of its 17 lines
-([ADR 0168](../../docs/adr/0168-provenance-in-the-company-file.md)). `files` still has the provenance of 2 lines. The
-15 other lines add an estimate of 1.5 GB (ADR 0168, Amendments 1 and 2). Together the tables take about 17.5 GB, about 7 GB above the free storage.
+On 2026-12-26, the staging and output tables take 15.5 GB. The free storage is 10 GiB, or 10.7 GB, so the tables take
+about 5 GB more.
 The `DELETE` of step 4 can bill the size of
 `mirror_filed_amounts` on a day with a changed as-is unit. The read of the 45,226 facts of one filing day adds
 about 0.01 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)).
