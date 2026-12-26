@@ -39,11 +39,14 @@ The calculation linkbase of the filer says which lines add up to which total. Si
 3. **The rule has its own ID, `us-gaap/proven-part/revenue@2`.** A reader can tell the value from an unblocked part.
    The value counts as a filed total when gold compares filings and derives a fourth quarter.
 4. **The chain ends at the operating income.** The rule covers no other concept than the revenue.
+5. **The Notes reader keeps each group of `cal.tsv` in which the operating income is a sum.** It also keeps the groups
+   with a cash flow total. A daily filing gives its whole linkbase.
 
 ## Options Considered
 
 Measured on 2026-12-26 over the Notes files of 2026-02, 04, 05, 07, 08, and 10, on periods that the part rule leaves
-without a revenue: 1,240 periods of 209 companies.
+without a revenue: 1,240 periods of 209 companies. A query models each option. The code of option A gives 109
+companies, the 107 of the query and two more.
 
 | Option | Companies with a value | Fiserv | Intercontinental Exchange |
 | ------ | ---------------------: | ------ | ------------------------- |
@@ -68,8 +71,11 @@ labels the proven part as its revenue, for example "Total Operating Revenues" fo
 
 ## Consequences
 
-- 102 companies get a revenue for 398 quarters or years that the release of 2026-12-26 lacks. No value of that release
-  changes in the measured files.
+- In the measured files, 52 companies get a revenue for 198 quarters or years that the release of 2026-12-26 lacks.
+  For 179 other quarters or years, the release has the same value from another filing.
+- For four quarters or years, the release has another value from another filing. Two of them are too low: 2024 of
+  TETRA Technologies with 563 of 599 million USD (0000844965-26-000015), and 2024 of Clean Energy Fuels with 104 of 416
+  million USD (0001104659-26-019215).
 - The other 102 of the 209 companies get no value from this rule. Their linkbase does not prove the part, or the filing
   has no operating income. An empty value is better than a wrong one.
 - Almost no filing before the third quarter of 2013 has a linkbase in the store, so the rule gives nothing there.

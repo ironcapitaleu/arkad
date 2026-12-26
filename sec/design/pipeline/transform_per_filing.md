@@ -127,7 +127,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the cash flow sums. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total or the operating income. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
