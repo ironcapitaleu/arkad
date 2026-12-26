@@ -1,6 +1,7 @@
 name: Deploy OpenTofu
 
-# Plans and applies `deploy/tofu/` in one GitHub environment, as `deployer` of that environment.
+# Plans `deploy/tofu/` in one GitHub environment, migrates the database of `api`, and applies the
+# plan, as `deployer` of that environment.
 # The caller sets the concurrency group of the environment, so one deploy runs at a time.
 on:
   workflow_call:
@@ -127,9 +128,60 @@ jobs:
         gcloud storage cp tfplan "${object}"
         echo "plan_object=${object}" >> "${GITHUB_OUTPUT}"
 
+  # The migrations run before the apply, so the new revision of `api` finds its tables. If one fails,
+  # the apply does not run, and the old revision keeps the traffic (ADR 0077, Amendment 1).
+  migrate:
+    name: Migrate the Database
+    needs: plan
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Authenticate to GCP
+      uses: google-github-actions/auth@v3
+      with:
+        workload_identity_provider: ${{ vars.WORKLOAD_IDENTITY_PROVIDER }}
+        service_account: ${{ vars.DEPLOYER_EMAIL }}
+
+    # The same version as the local stack of `ci.yaml`.
+    - uses: supabase/setup-cli@v3
+      with:
+        version: 3.2.0
+
+    # The CLI reads `supabase/config.toml` before each command, and fails if an `env()` value or the
+    # file of signing keys is missing. `db push` writes no setting, so the example values are enough.
+    - name: Create the Files of config.toml
+      run: |
+        cp supabase/.env.example supabase/.env
+        echo '[]' > supabase/signing_keys.json
+
+    # The log is public, so the step masks the password before it uses it. `api` connects in
+    # transaction mode on port 6543. A migration needs session mode, which the same host serves on
+    # port 5432.
+    - name: Push the Migrations
+      env:
+        PROJECT_ID: ${{ vars.PROJECT_ID }}
+      run: |
+        url="$(gcloud secrets versions access latest --secret=api-database-url --project="${PROJECT_ID}")"
+        echo "::add-mask::${url}"
+        password="${url#*://*:}"
+        password="${password%%@*}"
+        echo "::add-mask::${password}"
+        base="${url%%\?*}"
+        session="${base/:6543\//:5432/}"
+        if [ -z "${password}" ] || [ "${session}" = "${base}" ]; then
+          echo "::error::The secret api-database-url holds no URL of the pooler on port 6543"
+          exit 1
+        fi
+        certificate="${GITHUB_WORKSPACE}/api/src/config/supabase_root_2021_ca.pem"
+        supabase db push --yes --remote="${session}?sslmode=verify-full&sslrootcert=${certificate}"
+
   apply:
     name: Apply
-    needs: plan
+    needs: [plan, migrate]
     if: needs.plan.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     environment: ${{ inputs.environment }}
@@ -165,3 +217,21 @@ jobs:
       run: |
         gcloud storage cp "${PLAN_OBJECT}" tfplan
         tofu apply tfplan > /dev/null
+
+    # A new public role can take 7 minutes or longer to take effect. Until then, the address answers
+    # 403.
+    - name: Check the Health of api
+      run: |
+        url="$(tofu output -raw api_url)"
+        deadline=$((SECONDS + 600))
+        while [ "${SECONDS}" -lt "${deadline}" ]; do
+          status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' "${url}/health" || true)"
+          if [ "${status}" = 200 ]; then
+            echo "${url}/health answered 200" | tee --append "${GITHUB_STEP_SUMMARY}"
+            exit 0
+          fi
+          echo "${url}/health answered ${status}"
+          sleep 10
+        done
+        echo "::error::${url}/health did not answer 200 within 10 minutes"
+        exit 1

@@ -168,8 +168,8 @@ Run the commands in `deploy/tofu/`.
    ```
 
 From then on, each push to `main` runs `.github/workflows/cd.yaml`. It pushes the images and calls
-`.github/workflows/deploy-tofu.yml`, which plans and applies as `deployer` with the values of
-"GitHub Environments".
+`.github/workflows/deploy-tofu.yml`, which plans, migrates the database of `api`, and applies, as
+`deployer` with the values of "GitHub Environments".
 
 ## GitHub Environments
 
