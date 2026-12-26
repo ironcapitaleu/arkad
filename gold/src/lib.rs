@@ -17,10 +17,9 @@
 //! - [`file_source`]: The [`FileSource`](file_source::FileSource) port that gives the rows of the
 //!   files table, and its `BigQuery` adapter.
 //! - [`layouts`]: The file of the statement rows of each industry template, which no table holds.
-//! - [`plausibility`]: The checks that find suspect values in a company file, and their report.
+//! - [`plausibility`]: The checks that find suspect values in a company file.
 //! - [`release_store`]: The [`ReleaseStore`](release_store::ReleaseStore) port that writes the
-//!   objects of a release, the [`ReleaseReader`](release_store::ReleaseReader) port that reads
-//!   them, and their GCS adapter.
+//!   objects of a release, and its GCS adapter.
 //! - [`shared`]: The value types that more than one module uses, such as
 //!   [`BuildId`](shared::BuildId).
 

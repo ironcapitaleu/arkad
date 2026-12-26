@@ -688,7 +688,7 @@ service account `gold-export`.
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 changes no value of a file. It computes only fields of the manifest, such as `sha256` and
-`companies_with_segment_excess`, and the plausibility report. Each row holds the path and the JSON text of one file. The job adds one file that
+`companies_with_segment_excess`. Each row holds the path and the JSON text of one file. The job adds one file that
 no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
@@ -721,28 +721,6 @@ error names the file and the check:
 After the last page, the check `company_listing` runs: each company of `companies.json` has a
 company file, and `companies.json` lists each company file once.
 
-### Plausibility Report
-
-The job runs the checks of [`../DESIGN.md`, "Plausibility Checks"](../DESIGN.md#plausibility-checks)
-on each company file, after the ten checks above. It writes the hits to `plausibility.json` in the
-folder of the release. For each check, the object holds the `version` of the rule, the `count` of
-companies, and `companies`, the latest period end with a hit by CIK.
-
-Before the export, the job reads `latest.json` and the report of the release that it names. After the
-export, the job logs:
-
-| Event | Level | When |
-| ----- | ----- | ---- |
-| `plausibility_check_finished` | `info` | Once per check, with its count and its companies |
-| `plausibility_count_rose` | `warn` | A count is above the count of the last release. The event names the new companies |
-| `last_plausibility_report_missing` | `info` | The last release has no report, so the job compares no count |
-| `last_plausibility_report_failed` | `warn` | The read of the last report failed, so the job compares no count |
-
-The job does not compare a check whose rule has another version in the last report. The checks run no
-query, so BigQuery bills nothing for them. On 2026-12-26, they read the text of 15,312 company files, which
-the job reads anyway, and the report of both checks takes about 20 KB
-([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
-
 ## Bucket and Paths
 
 The job writes the release to the bucket `<project>-gold-files`, `arkad-dev-516509-gold-files` in
@@ -752,7 +730,6 @@ development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so an
 | ---- | ------- |
 | `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
 | `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, its count of `files`, and `companies_with_segment_excess` |
-| `releases/<as_of>-<build_id>/plausibility.json` | The companies with a hit of each plausibility check ("Plausibility Report") |
 | `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
 
 `companies_with_segment_excess` is a data-quality report. Per segment axis, it counts the companies whose

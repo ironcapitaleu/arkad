@@ -3,13 +3,11 @@
 //! Provides [`export()`], which reads every file of the files table, adds the statement layouts,
 //! checks each file, and writes one release, and the [`Manifest`] of a release.
 //!
-//! A release is four objects, written in this order:
+//! A release is three objects, written in this order:
 //!
 //! 1. `releases/<as_of>-<build_id>/gold.tar.gz`: the archive of all files.
 //! 2. `releases/<as_of>-<build_id>/manifest.json`: the [`Manifest`].
-//! 3. `releases/<as_of>-<build_id>/plausibility.json`: the [`PlausibilityReport`], the companies with
-//!    suspect values. A hit stops no release.
-//! 4. `latest.json`: the pointer, with the fields of the manifest, read with no cache.
+//! 3. `latest.json`: the pointer, with the fields of the manifest, read with no cache.
 //!
 //! The export writes nothing until every file has passed every check. If a check or a write fails,
 //! the export writes no pointer, so `latest.json` keeps naming the last good release.
@@ -18,7 +16,6 @@
 //!
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
 //! - [`export_error`]: The [`ExportError`] of a failed export.
-//! - [`last_report`](mod@last_report): The read of the plausibility report of the last release.
 //! - [`release_archive`]: The [`ReleaseArchive`] that holds the files.
 //! - `segment_excess`: The report on companies whose segments exceed their revenue.
 
@@ -32,24 +29,20 @@ use storage::shared::Sha256Digest;
 use crate::contract::{CheckFailure, Contract, FileCheck, FileKind};
 use crate::file_source::{FileRow, FileSource};
 use crate::layouts::layouts_row;
-use crate::plausibility::PlausibilityReport;
 use crate::release_store::{ReleaseObject, ReleaseStore};
 use crate::shared::BuildId;
 use constants::{
     ARCHIVE_CONTENT_TYPE, ARCHIVE_NAME, COMPANIES_PATH, JSON_CONTENT_TYPE, LAYOUTS_PATH,
-    MANIFEST_NAME, PLAUSIBILITY_NAME, POINTER_CACHE_CONTROL, POINTER_NAME, RELEASES_FOLDER,
-    SCREENER_PATH,
+    MANIFEST_NAME, POINTER_CACHE_CONTROL, POINTER_NAME, RELEASES_FOLDER, SCREENER_PATH,
 };
 use segment_excess::axes_with_excess;
 
 pub mod constants;
 pub mod export_error;
-pub mod last_report;
 pub mod release_archive;
 mod segment_excess;
 
 pub use export_error::ExportError;
-pub use last_report::{LastReportError, last_report};
 pub use release_archive::ReleaseArchive;
 
 /// The description of one release. The manifest of the release and the pointer hold it as JSON.
@@ -83,10 +76,7 @@ pub struct Manifest {
 /// last page, `companies.json` and `screener.json` must exist, and `companies.json` must list each
 /// company file and no other company.
 ///
-/// It also runs the plausibility checks on each company file. Their hits go into the report and fail
-/// no file.
-///
-/// Returns the [`Manifest`] and the [`PlausibilityReport`] of the written release.
+/// Returns the [`Manifest`] of the written release.
 ///
 /// # Errors
 ///
@@ -101,13 +91,13 @@ pub struct Manifest {
 ///
 /// # Panics
 ///
-/// Panics if [`layouts_row`] panics. The serialization of the manifest and of the report never
-/// panics, because both hold only strings, numbers, and maps with string keys.
+/// Panics if [`layouts_row`] panics. The serialization of the manifest never panics, because the
+/// manifest holds only strings, numbers, and maps with string keys.
 pub async fn export<S, R>(
     source: &S,
     store: &R,
     build_id: &BuildId,
-) -> Result<(Manifest, PlausibilityReport), ExportError>
+) -> Result<Manifest, ExportError>
 where
     S: FileSource + ?Sized,
     R: ReleaseStore + ?Sized,
@@ -125,12 +115,9 @@ where
             None => break,
         }
     }
-    let (manifest, report, archive) = files.finish(build_id)?;
+    let (manifest, archive) = files.finish(build_id)?;
     let manifest_bytes = Bytes::from(serde_json::to_vec_pretty(&manifest).expect(
         "Given a manifest of strings, numbers, and maps with string keys, the serialization should always succeed",
-    ));
-    let report_bytes = Bytes::from(serde_json::to_vec_pretty(&report).expect(
-        "Given a report of strings, numbers, and maps with string keys, the serialization should always succeed",
     ));
     store
         .put(ReleaseObject {
@@ -142,16 +129,8 @@ where
         .await?;
     store
         .put(ReleaseObject {
-            name: release_object_name(&manifest.as_of, &manifest.build_id, MANIFEST_NAME),
+            name: release_object_name(&manifest.as_of, build_id, MANIFEST_NAME),
             bytes: manifest_bytes.clone(),
-            content_type: JSON_CONTENT_TYPE,
-            cache_control: None,
-        })
-        .await?;
-    store
-        .put(ReleaseObject {
-            name: release_object_name(&manifest.as_of, &manifest.build_id, PLAUSIBILITY_NAME),
-            bytes: report_bytes,
             content_type: JSON_CONTENT_TYPE,
             cache_control: None,
         })
@@ -164,7 +143,7 @@ where
             cache_control: Some(POINTER_CACHE_CONTROL),
         })
         .await?;
-    Ok((manifest, report))
+    Ok(manifest)
 }
 
 /// The files of a release while the export reads them: the archive, and what the checks across
@@ -179,7 +158,6 @@ struct ReleaseFiles {
     has_screener: bool,
     schema_versions: BTreeMap<String, i64>,
     companies_with_segment_excess: BTreeMap<String, usize>,
-    report: PlausibilityReport,
 }
 
 impl ReleaseFiles {
@@ -194,7 +172,6 @@ impl ReleaseFiles {
             has_screener: false,
             schema_versions: BTreeMap::new(),
             companies_with_segment_excess: BTreeMap::new(),
-            report: PlausibilityReport::new(),
         }
     }
 
@@ -273,8 +250,8 @@ impl ReleaseFiles {
         Ok(())
     }
 
-    /// Keeps the CIK of a company file, counts its segment excess, and runs the plausibility checks,
-    /// after a check that the body names the CIK of the row.
+    /// Keeps the CIK of a company file and counts its segment excess, after a check that the body
+    /// names the CIK of the row.
     fn keep_company(&mut self, row: &FileRow, body: &Value) -> Result<(), CheckFailure> {
         let body_cik = body["company"]["cik"].as_str();
         if body_cik != row.cik.as_deref() {
@@ -286,21 +263,16 @@ impl ReleaseFiles {
                 ),
             ));
         }
-        let cik = body_cik.unwrap_or_default();
-        self.company_ciks.insert(cik.to_owned());
-        self.report.add_company(cik, body);
+        self.company_ciks
+            .insert(body_cik.unwrap_or_default().to_owned());
         for (axis, has_excess) in axes_with_excess(body) {
             *self.companies_with_segment_excess.entry(axis).or_default() += usize::from(has_excess);
         }
         Ok(())
     }
 
-    /// Runs the checks across files, ends the archive, and returns the manifest, the plausibility
-    /// report, and the archive.
-    fn finish(
-        self,
-        build_id: &BuildId,
-    ) -> Result<(Manifest, PlausibilityReport, Bytes), ExportError> {
+    /// Runs the checks across files, ends the archive, and returns the manifest and the archive.
+    fn finish(self, build_id: &BuildId) -> Result<(Manifest, Bytes), ExportError> {
         let (Some(listed), Some(as_of)) = (self.listed_ciks, self.as_of) else {
             return Err(ExportError::MissingFile {
                 path: COMPANIES_PATH.to_owned(),
@@ -329,19 +301,19 @@ impl ReleaseFiles {
         let archive = self.archive.finish()?;
         let manifest = Manifest {
             schema_versions: self.schema_versions,
-            archive: release_object_name(&as_of, &build_id.to_string(), ARCHIVE_NAME),
+            archive: release_object_name(&as_of, build_id, ARCHIVE_NAME),
             as_of,
             build_id: build_id.to_string(),
             sha256: Sha256Digest::of(&archive),
             files,
             companies_with_segment_excess: self.companies_with_segment_excess,
         };
-        Ok((manifest, self.report, archive))
+        Ok((manifest, archive))
     }
 }
 
 /// Returns the name of an object in the folder of the release, `releases/<as_of>-<build_id>/`.
-fn release_object_name(as_of: &str, build_id: &str, object: &str) -> String {
+fn release_object_name(as_of: &str, build_id: &BuildId, object: &str) -> String {
     format!("{RELEASES_FOLDER}/{as_of}-{build_id}/{object}")
 }
 
@@ -402,7 +374,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_pointer_after_the_other_objects_when_every_check_passes() {
+    async fn should_write_the_archive_then_the_manifest_then_the_pointer_when_every_check_passes() {
         let source = FakeFileSource::new(fixture_rows(), 3);
         let store = RecordingReleaseStore::new();
         export(&source, &store, &build_id()).await.expect(
@@ -412,7 +384,6 @@ mod tests {
         let expected_result = vec![
             "releases/2026-12-04-run_1/gold.tar.gz".to_owned(),
             "releases/2026-12-04-run_1/manifest.json".to_owned(),
-            "releases/2026-12-04-run_1/plausibility.json".to_owned(),
             "latest.json".to_owned(),
         ];
 
@@ -439,7 +410,7 @@ mod tests {
             9,
         );
 
-        let (manifest, _) = export(&source, &store, &build_id()).await.expect(
+        let manifest = export(&source, &store, &build_id()).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
         let result = (
@@ -473,63 +444,13 @@ mod tests {
 
         let expected_result = Some(1);
 
-        let (manifest, _) = export(&source, &store, &build_id()).await.expect(
+        let manifest = export(&source, &store, &build_id()).await.expect(
             "Given a company file that follows the contract, the export should always succeed",
         );
         let result = manifest
             .companies_with_segment_excess
             .get("business")
             .copied();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[tokio::test]
-    async fn should_write_the_company_into_the_report_when_a_plausibility_check_hits_it() {
-        let rows = replace_body(fixture_rows(), APPLE_PATH, |body| {
-            body["shares"] = json!({
-                "period_ends": ["2026-09-26"],
-                "shares_outstanding": [1_000],
-                "split_factor": [1],
-                "classes": [],
-            });
-            let entry = |concept: &str, kind: &str, measure: &str, value: i64| {
-                json!({
-                    "concept": concept,
-                    "kind": kind,
-                    "measure": measure,
-                    "place": "company",
-                    "member": null,
-                    "name": null,
-                    "period_starts": null,
-                    "period_ends": ["2026-09-26"],
-                    "values": [value],
-                    "filed": ["2026-10-30"],
-                })
-            };
-            body["share_counts"] = json!({
-                "counts": [
-                    entry("CommonSharesIssued", "common", "issued", 1_000),
-                    entry("CommonTreasurySharesHeld", "treasury", "held", 300),
-                ],
-                "splits": [],
-            });
-        });
-        let source = FakeFileSource::new(rows, 100);
-        let store = RecordingReleaseStore::new();
-        export(&source, &store, &build_id()).await.expect(
-            "Given a company file that follows the contract, the export should always succeed",
-        );
-
-        let expected_result = BTreeMap::from([("0000320193".to_owned(), "2026-09-26".to_owned())]);
-
-        let report = last_report(&store)
-            .await
-            .expect("Given a release that the export wrote, the read should always succeed")
-            .expect("Given a release that the export wrote, it should always have a report");
-        let result = report.checks["issued_shown_as_outstanding"]
-            .companies
-            .clone();
 
         assert_eq!(result, expected_result);
     }
@@ -545,7 +466,7 @@ mod tests {
 
         let expected_result = Sha256Digest::of(&objects[0].bytes);
 
-        let pointer: Manifest = serde_json::from_slice(&objects[3].bytes).expect(
+        let pointer: Manifest = serde_json::from_slice(&objects[2].bytes).expect(
             "Given a pointer that the export wrote, the pointer should always be a manifest",
         );
         let result = pointer.sha256;
@@ -560,7 +481,7 @@ mod tests {
         export(&source, &store, &build_id()).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
-        let pointer = &store.objects()[3];
+        let pointer = &store.objects()[2];
 
         let expected_result = (Some("no-store"), "application/json");
 

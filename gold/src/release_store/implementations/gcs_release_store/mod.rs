@@ -1,7 +1,6 @@
 //! # GCS Release Store
 //!
-//! Provides the [`GcsReleaseStore`], which writes the objects of a release to a GCS bucket and reads
-//! them.
+//! Provides the [`GcsReleaseStore`], which writes each object of a release to a GCS bucket.
 //!
 //! The store sends one `PUT` of the XML API of GCS per object. A `PUT` sets the bytes, the media
 //! type, and the `Cache-Control` of the object in one request.
@@ -10,20 +9,19 @@ use std::fmt;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use bytes::Bytes;
 use reqwest::header::{CACHE_CONTROL, CONTENT_TYPE};
-use reqwest::{Client, RequestBuilder, Response, StatusCode, Url};
+use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use storage::implementations::repository::gcs::AccessTokenSource;
 use storage::implementations::repository::gcs::constants::{
     CONNECT_TIMEOUT, MAX_ERROR_BODY_CHARACTERS, READ_TIMEOUT,
 };
 
-use crate::release_store::{ReleaseObject, ReleaseReader, ReleaseStore, ReleaseStoreError};
+use crate::release_store::{ReleaseObject, ReleaseStore, ReleaseStoreError};
 
-/// Writes the objects of a release to one GCS bucket, and reads them.
+/// Writes the objects of a release to one GCS bucket.
 ///
 /// Each request carries a token of the [`AccessTokenSource`]. The account of the token needs
-/// read and write access to the bucket, such as `roles/storage.objectAdmin`.
+/// write access to the bucket, such as `roles/storage.objectAdmin`.
 #[derive(Clone)]
 pub struct GcsReleaseStore {
     http: Client,
@@ -85,21 +83,6 @@ impl GcsReleaseStore {
         url
     }
 
-    /// Returns the name of the object with its bucket, as the errors give it.
-    fn full_name(&self, name: &str) -> String {
-        format!("{}/{name}", self.bucket)
-    }
-
-    /// Returns a token for a request on the object of the full name.
-    async fn access_token(&self, full_name: &str) -> Result<String, ReleaseStoreError> {
-        self.token_source.access_token().await.map_err(|source| {
-            ReleaseStoreError::FailedAccessToken {
-                object: full_name.to_owned(),
-                source,
-            }
-        })
-    }
-
     /// Builds the `PUT` of the object: the token, the media type, the `Cache-Control` if the
     /// object has one, and the bytes.
     fn put_request(&self, object: ReleaseObject, token: &str) -> RequestBuilder {
@@ -119,8 +102,13 @@ impl GcsReleaseStore {
 #[async_trait]
 impl ReleaseStore for GcsReleaseStore {
     async fn put(&self, object: ReleaseObject) -> Result<(), ReleaseStoreError> {
-        let name = self.full_name(&object.name);
-        let token = self.access_token(&name).await?;
+        let name = format!("{}/{}", self.bucket, object.name);
+        let token = self.token_source.access_token().await.map_err(|source| {
+            ReleaseStoreError::FailedAccessToken {
+                object: name.clone(),
+                source,
+            }
+        })?;
         let failed = |reason: String| ReleaseStoreError::FailedObjectWrite {
             object: name.clone(),
             reason,
@@ -130,44 +118,17 @@ impl ReleaseStore for GcsReleaseStore {
             .send()
             .await
             .map_err(|error| failed(format!("The request failed: {error}")))?;
-        if response.status() == StatusCode::OK {
+        let status = response.status();
+        if status == StatusCode::OK {
             return Ok(());
         }
-        Err(failed(refusal(response).await))
+        let body = response.text().await.unwrap_or_default();
+        let body: String = body.chars().take(MAX_ERROR_BODY_CHARACTERS).collect();
+        Err(failed(format!(
+            "GCS answered status {} with the body {body}",
+            status.as_u16()
+        )))
     }
-}
-
-#[async_trait]
-impl ReleaseReader for GcsReleaseStore {
-    async fn get(&self, name: &str) -> Result<Option<Bytes>, ReleaseStoreError> {
-        let full_name = self.full_name(name);
-        let token = self.access_token(&full_name).await?;
-        let failed = |reason: String| ReleaseStoreError::FailedObjectRead {
-            object: full_name.clone(),
-            reason,
-        };
-        let failed_request = |error: reqwest::Error| failed(format!("The request failed: {error}"));
-        let response = self
-            .http
-            .get(self.object_url(name))
-            .bearer_auth(token)
-            .send()
-            .await
-            .map_err(failed_request)?;
-        match response.status() {
-            StatusCode::OK => response.bytes().await.map(Some).map_err(failed_request),
-            StatusCode::NOT_FOUND => Ok(None),
-            _ => Err(failed(refusal(response).await)),
-        }
-    }
-}
-
-/// Describes an answer that refuses the request: its status and the start of its body.
-async fn refusal(response: Response) -> String {
-    let status = response.status().as_u16();
-    let body = response.text().await.unwrap_or_default();
-    let body: String = body.chars().take(MAX_ERROR_BODY_CHARACTERS).collect();
-    format!("GCS answered status {status} with the body {body}")
 }
 
 impl fmt::Debug for GcsReleaseStore {
@@ -182,6 +143,7 @@ impl fmt::Debug for GcsReleaseStore {
 
 #[cfg(test)]
 mod tests {
+    use bytes::Bytes;
     use pretty_assertions::assert_eq;
     use reqwest::header::HeaderName;
     use storage::implementations::repository::gcs::GcloudToken;

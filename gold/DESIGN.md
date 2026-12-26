@@ -1072,10 +1072,10 @@ are in `left_out` with the reason `not_capital_expenditure`.
 
 ## Plausibility Checks
 
-The export runs plausibility checks on each company file. Each one finds values that contradict each
-other. A hit is a suspect, not a proven fault. It stops no release and changes no value
-([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
-[`design/daily_build.md`](design/daily_build.md), "Plausibility Report", says where the hits go.
+A plausibility check finds the values of a company file that contradict each other. A hit is a
+suspect, not a proven fault. It stops no release and changes no value
+([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)). The export does not run the
+checks yet ([STA-984](https://linear.app/state-machine/issue/STA-984), accessed 2026-12-26).
 
 Both checks read the counts of the place `company` in `share_counts`. The issued shares are
 `CommonSharesIssued`. The treasury shares are `CommonTreasurySharesHeld`, or `TreasurySharesHeld` for

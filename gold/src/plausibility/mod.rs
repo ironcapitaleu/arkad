@@ -1,7 +1,6 @@
 //! # Plausibility Checks
 //!
-//! Provides the [`PlausibilityCheck`]s that find suspect values in a company file, and the
-//! [`PlausibilityReport`] that holds the companies with a hit.
+//! Provides the [`PlausibilityCheck`]s that find suspect values in a company file.
 //!
 //! A [`FileCheck`](crate::contract::FileCheck) tests the form of a file and stops the release. A
 //! plausibility check tests if the values contradict each other. It only reports: a hit is a
@@ -15,7 +14,6 @@
 //!
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
-//! - [`plausibility_report`]: The [`PlausibilityReport`] and its comparison with the last release.
 //! - `share_counts`: The counts of issued shares and of treasury shares.
 //! - `values`: The readers of the arrays of a company file.
 
@@ -25,11 +23,8 @@ use serde_json::Value;
 
 mod issued_shown_as_outstanding;
 mod missing_buyback;
-pub mod plausibility_report;
 mod share_counts;
 mod values;
-
-pub use plausibility_report::{CheckHits, CountRise, PlausibilityReport};
 
 /// A check that finds suspect values in a company file.
 #[non_exhaustive]

@@ -1,13 +1,12 @@
 //! # Release Store Error
 //!
-//! Provides the [`ReleaseStoreError`] of a [`ReleaseStore`](super::ReleaseStore) that cannot write
-//! an object, or of a [`ReleaseReader`](super::ReleaseReader) that cannot read one.
+//! Provides the [`ReleaseStoreError`] that a [`ReleaseStore`](super::ReleaseStore) returns when it
+//! cannot write an object.
 
 use storage::BackendError;
 use thiserror::Error;
 
-/// The error of a [`ReleaseStore`](super::ReleaseStore) that cannot write an object, or of a
-/// [`ReleaseReader`](super::ReleaseReader) that cannot read one.
+/// The error of a [`ReleaseStore`](super::ReleaseStore) that cannot write an object.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReleaseStoreError {
@@ -30,18 +29,9 @@ pub enum ReleaseStoreError {
         /// The cause, such as the status and the body of the answer.
         reason: String,
     },
-    /// The read failed before an answer arrived, or the store answered with a status other than
-    /// 200 and 404.
-    #[error("[FailedObjectRead] Failed to read object '{object}', Reason: '{reason}'")]
-    FailedObjectRead {
-        /// The name of the object.
-        object: String,
-        /// The cause, such as the status and the body of the answer.
-        reason: String,
-    },
-    /// The access token source gave no token for the request.
+    /// The access token source gave no token for the write.
     #[error(
-        "[FailedAccessToken] Failed to get an access token for object '{object}', Caused by: {source}"
+        "[FailedAccessToken] Failed to get an access token to write object '{object}', Caused by: {source}"
     )]
     FailedAccessToken {
         /// The name of the object.

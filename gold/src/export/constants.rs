@@ -22,9 +22,6 @@ pub const ARCHIVE_NAME: &str = "gold.tar.gz";
 /// The name of the manifest in the folder of a release.
 pub const MANIFEST_NAME: &str = "manifest.json";
 
-/// The name of the plausibility report in the folder of a release.
-pub const PLAUSIBILITY_NAME: &str = "plausibility.json";
-
 /// The name of the pointer to the current release, at the root of the store.
 pub const POINTER_NAME: &str = "latest.json";
 
