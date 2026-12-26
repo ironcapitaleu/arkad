@@ -527,6 +527,11 @@ rule_texts AS (
       'The filing reports no total. If it reports the revenue with and without sales taxes, the revenue without them counts. Net interest income does not count, because most companies report it outside revenue.'
     ),
     STRUCT(
+      'us-gaap/proven-part/revenue@2',
+      'Revenue from contracts with customers, from goods, from services, or from one industry',
+      'The filing reports no total and also names another revenue. The calculation of its income statement shows that the other revenue does not add to this value.'
+    ),
+    STRUCT(
       'us-gaap/total/revenue@1',
       'Net interest income + noninterest income',
       'The filing reports no total. The net revenue of a bank is the sum of these two lines.'

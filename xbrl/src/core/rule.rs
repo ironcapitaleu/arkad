@@ -51,6 +51,10 @@ impl RuleId {
     /// `us-gaap/narrow-part/interest-expense@2`.
     pub const NARROW_PART_KIND: &'static str = "narrow-part";
 
+    /// The kind of a rule that picks a part that the calculation linkbase of the filer proves to be the whole,
+    /// as in `us-gaap/proven-part/revenue@2`. Its value counts as a filed total.
+    pub const PROVEN_PART_KIND: &'static str = "proven-part";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 

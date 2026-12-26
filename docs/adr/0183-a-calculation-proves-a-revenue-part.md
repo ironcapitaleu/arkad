@@ -1,0 +1,88 @@
+# ADR 0183: The Calculation of the Filer Proves a Revenue Part
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of STA-1113 |
+| Ticket | [STA-1113](https://linear.app/state-machine/issue/STA-1113), accessed 2026-12-26 |
+
+## Context
+
+Many filers report their total revenue as `RevenueFromContractWithCustomerExcludingAssessedTax`. This element is a
+**part** of `Revenue`. The **part rule** takes a part only if the filing reports no other part with a value in the same
+period.
+
+Since the first quarter of 2026, Fiserv and Intercontinental Exchange also report `RevenueNotFromContractWithCustomer`.
+In both filings, this value is a detail inside the total, not an addition to it. The part rule cannot tell the two
+cases apart, so it gives no value. Gold shows a period only if it has a revenue, so the whole period is missing.
+
+| Filing | Contract revenue on the income statement | Other revenue in a note |
+| ------ | ---------------------------------------: | ----------------------: |
+| Fiserv, 0000798354-26-000018, first quarter of 2026 | 5,027 million USD | 324 million USD |
+| Intercontinental Exchange, 0001571949-26-000015, third quarter of 2026 | 3,630 million USD | 38 and 28 million USD, for two segments |
+
+The calculation linkbase of the filer says which lines add up to which total. Silver reads it since
+[ADR 0176](0176-investing-sums-from-the-linkbase-of-the-filer.md).
+
+## Assumptions
+
+- A filer that has a second revenue outside the part adds it on the way to the operating income. A filing that
+  leaves it out, and whose lines still add up, shows that this is false.
+- The filings of 2026 stand for the filings of other years.
+
+## Decision
+
+1. **A part counts as the whole revenue if the calculation linkbase proves it.** One role must hold a chain of sums
+   from the part to the operating income. In each sum, the part or the sum below is the only line that adds, and the
+   lines give the filed value of the sum.
+2. **The rule only fills a gap.** A period with any candidate of the revenue keeps it, so a filed total goes first.
+3. **The rule has its own ID, `us-gaap/proven-part/revenue@2`.** A reader can tell the value from an unblocked part.
+   The value counts as a filed total when gold compares filings and derives a fourth quarter.
+4. **The chain ends at the operating income.** The rule covers no other concept than the revenue.
+
+## Options Considered
+
+Measured on 2026-12-26 over the Notes files of 2026-02, 04, 05, 07, 08, and 10, on periods that the part rule leaves
+without a revenue: 1,240 periods of 209 companies.
+
+| Option | Companies with a value | Fiserv | Intercontinental Exchange |
+| ------ | ---------------------: | ------ | ------------------------- |
+| **A (chosen): the linkbase, up to the operating income** | 107 | yes | yes |
+| B: the linkbase, up to any income | 111 | yes | yes |
+| C: the values alone, part less costs is the operating income | about 118, over five of the six files | yes | no |
+| D: option C with one cost element of the filer as the difference | not counted | yes | yes |
+| E: no other part blocks the contract revenue | 209 | yes | yes |
+
+- Option B adds four companies and trusts more totals.
+- Option C misses a filer that shows a net revenue between the two lines.
+- Option D is unsafe: any value of the filer that fits by chance proves the part.
+- Option E takes a part as the total for a filer that really has a second revenue.
+
+**Check of option A.** 100 periods of 23 companies have a proven part, another part, and a filed `Revenues`. In 82
+periods, the two values are equal. The other 18 belong to four companies. The income statement of each of the four
+labels the proven part as its revenue, for example "Total Operating Revenues" for Otter Tail in
+0001466593-26-000015.
+
+**Labels.** Of the 107 companies, 106 show the proven part as a line of the income statement, such as "Total revenue",
+"Revenue", or "Net sales".
+
+## Consequences
+
+- 102 companies get a revenue for 398 quarters or years that the release of 2026-12-26 lacks. No value of that release
+  changes in the measured files.
+- The other 102 of the 209 companies get no value from this rule. Their linkbase does not prove the part, or the filing
+  has no operating income. An empty value is better than a wrong one.
+- Almost no filing before the third quarter of 2013 has a linkbase in the store, so the rule gives nothing there.
+- Stored units get the values only after a full replay.
+
+## Open Questions
+
+- An addition that a filer leaves out of its linkbase, and that the rounding hides, passes the test. No case is known.
+  A wrong value of this rule reopens the decision.
+
+## Sources
+
+- The Notes files `2026_02`, `2026_04`, `2026_05`, `2026_07`, `2026_08`, and `2026_10` of the SEC, with their files
+  `cal.tsv` and `pre.tsv`, read on 2026-12-26.
+- The filings that this ADR names by accession number.
+- The release of the gold files of 2026-12-26.

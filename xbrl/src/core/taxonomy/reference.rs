@@ -155,6 +155,13 @@ impl PartAliases {
         }
     }
 
+    /// Returns the ID of the rule for a part that the calculation linkbase of the filer proves to be the whole:
+    /// [`PartAliases::rule`] with the kind [`RuleId::PROVEN_PART_KIND`].
+    #[must_use]
+    pub fn proven_rule(&self) -> RuleId {
+        self.rule.with_kind(RuleId::PROVEN_PART_KIND)
+    }
+
     /// Returns the other parts of `part`: each concept of [`PartAliases::other_parts`], then the
     /// own other parts of `part`. The list leaves out `part` itself.
     pub fn other_parts_of<'a>(

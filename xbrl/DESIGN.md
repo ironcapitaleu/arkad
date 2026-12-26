@@ -987,6 +987,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
 | Utility with a total | `RegulatedAndUnregulatedOperatingRevenue` | `us-gaap/alias/revenue@1` | `Synonym` |
 | Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 | Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
+| Filer whose calculation proves a part | The proven part | `us-gaap/proven-part/revenue@2` | `Synonym` |
 
 - The `Revenue` of a bank is its net revenue: net interest income plus noninterest income, before
   the provision for credit losses.
@@ -1010,6 +1011,14 @@ Some filers report their own revenue lines and no concept of the alias list or t
   contract revenue part leaves this revenue out. `Revenues` goes first, because Alliant Energy and Portland
   General Electric report the element for one line of their revenue
   ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
+- **Proven part.** A filer can report its total under a part, such as the contract revenue, and name another
+  revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
+  `resolve_aliases` and before the line sum, on durations without dimensions that have no candidate of `Revenue`. A
+  part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
+  `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. No other line with a
+  weight above zero has a value other than zero, or a conflict. The lines also give the filed value of the sum, within the rounding. A
+  filing without a calculation linkbase gives no proven part
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
@@ -3676,6 +3685,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports no other part.
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
+- `us-gaap/proven-part/revenue@2`: the part that the calculation linkbase of the filer proves to be the whole. It has
+  the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
