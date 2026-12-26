@@ -893,39 +893,25 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The steps of the table add up to 30.3 GB. The columns of `inputs` add about 2.2 GB,
-`mirror_filed_amounts` adds an estimate of 0.8 GB, the read of `line_facts` for the files adds about
-0.3 GB, and the unit in `build_segments` adds about 0.1 GB. So a daily run bills about 33.7 GB, and 30 daily runs
-bill about 1,012 GB, 92% of the free tier of 1,100 GB. Each 100 GB above
-the free tier costs about US$0.80.
-[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again if a
-daily build bills more than about 36 GB, or a month more than the free tier. A run with many changed units bills more in step 4, and the facts grow with each new filing.
+The full run `00219107` of 2026-12-25 billed 36.0 GB without `refresh_mirror`, 2.29 GB of it in step 20.
+On 2026-12-26, step 20 needs 5.46 GB. In the mode `daily`, step 4 bills at most about 3.8 GB, most of it
+for the `DELETE` of `mirror_filed_amounts`. So a daily run bills about 43 GB, and 30 daily runs bill about 1,290 GB.
+That is about 190 GB above the free tier of 1,100 GB. Each 100 GB above the free tier costs about US$0.80. The
+estimate leaves out the growth of the other steps. A run with many changed units bills more in step 4, and the
+facts grow with each new filing.
 
-A month with 29 daily runs and one run in the mode `full` bills about 1,107 GB, about 7 GB above the
-free tier. With 30 daily runs, it bills about 1,140 GB, just under 40 GB above the free tier, or about US$0.32.
-Replays of silver add to a month. Amendment 2 of ADR 0108 gives the numbers
-of December 2026 up to 2026-12-23.
-
-The totals above are estimates, and they are too low. The full run `00219107` of 2026-12-25 billed about 36.0 GB
-without `refresh_mirror`. In the mode `daily`, step 4 adds about 1.2 GB, with the `DELETE` of
-`mirror_filed_amounts`. The rows of `filed_sum_words` add about 0.5 GB to that `DELETE` and about 0.5 GB to the
-read of step 20. So a daily run bills about 38.2 GB, and 30 daily runs bill about 1,146 GB. Both numbers pass the
-bounds, so ADR 0108 is open again.
-This total holds an older amount of step 20. With 5.46 GB for that step, a daily run bills at most about 5.5 GB
-more.
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md) is open again, because both numbers
+pass its bounds: 36 GB for a daily build, and the free tier for a month.
 [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total and sets the
-new bound.
+new bound. A run in the mode `full` and each replay of silver add to a month. Amendment 2 of ADR 0108 gives the
+numbers of December 2026 up to 2026-12-23.
 
-On 2026-12-24, without the column `trailing_value`, the staging and output tables take 8.1 GB of the
-10 GiB of free storage. A `BIGNUMERIC` takes at most 32 bytes, so they take at most about 8.6 GB with it.
-`mirror_filed_amounts` adds 0.83 GB, for 4,730,888 rows. The
-`DELETE` of step 4 can bill that size on a day with a changed as-is unit. The read of the 45,226 facts of
-one filing day adds about 0.01 GB
-([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
-from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
-million values. The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6
-million rows. Together the tables take about 10.6 GB, so about 0.1 GB of
-the free storage stays.
+On 2026-12-26, the staging and output tables take 13.5 GB, without the rows of `line_facts`. The free storage is
+10 GiB, or 10.7 GB. The largest tables are `mirror_standardized_facts` with 3.89 GB,
+`mirror_filed_amounts` with 3.43 GB for 21,888,517 rows, and `statement_lines` with 3.00 GB. `line_facts` adds an
+estimate of 0.3 GB, from about 1.5 million rows. The `DELETE` of step 4 can bill the size of
+`mirror_filed_amounts` on a day with a changed as-is unit. The read of the 45,226 facts of one filing day adds
+about 0.01 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)).
 
 ## Access
 
