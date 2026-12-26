@@ -31,6 +31,22 @@ The choice binds each later job that deletes or changes rows of the database on 
 2. **The job calls a SQL function, `access.delete_expired_api_usage`.** The function holds the
    delete, so a test calls it and needs no scheduler.
 
+## Amendment 1: CD Creates the Job on the Hosted Project
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of [STA-327](https://linear.app/state-machine/issue/STA-327) (accessed 2026-12-26), within its task |
+
+**Reason.** This ADR says that no CD step runs `supabase db push`, so the hosted project has no job.
+[ADR 0077](0077-migrations-through-the-supabase-cli.md), Amendment 1, adds that step.
+
+**Decision.** The migration of this ADR reaches the project of development with the first deploy that
+has the job `migrate`. The decision of this ADR stays.
+
+**Consequences.** From that deploy on, the project of development deletes its expired usage rows each
+day. Production has no such job until a deploy migrates it.
+
 ## Options Considered
 
 | Option | New service or secret | Schedule in a migration | Runs on the local stack |

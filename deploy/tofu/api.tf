@@ -40,6 +40,13 @@ resource "google_cloud_run_v2_service" "api" {
     max_instance_count = var.api_max_instances
   }
 
+  # A person can send the traffic to an older revision by hand. Without this block, each later deploy
+  # keeps that choice, and its new revision gets no traffic.
+  traffic {
+    type    = "TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST"
+    percent = 100
+  }
+
   template {
     service_account = google_service_account.api_runtime.email
 

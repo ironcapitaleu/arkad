@@ -120,6 +120,15 @@ run "should_scale_from_zero_to_the_maximum_of_the_variable_for_api" {
   }
 }
 
+run "should_send_all_traffic_to_the_latest_revision_for_api" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for traffic in google_cloud_run_v2_service.api.traffic : [traffic.type, traffic.percent]]) == jsonencode([["TRAFFIC_TARGET_ALLOCATION_TYPE_LATEST", 100]])
+    error_message = "Got '${jsonencode(google_cloud_run_v2_service.api.traffic)}'."
+  }
+}
+
 run "should_allocate_cpu_only_during_requests_for_api" {
   command = apply
 
