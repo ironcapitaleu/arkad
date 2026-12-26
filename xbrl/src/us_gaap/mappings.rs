@@ -2705,6 +2705,7 @@ pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
     "us-gaap/balance-line/cash-and-equivalents@1";
 
 /// The elements that hold cash with restricted cash and that a filer uses for the cash line of its balance sheet.
+///
 /// The element with the cash of disposal groups is not in the list, because it holds two extra amounts.
 pub const CASH_WITH_RESTRICTED_CASH: &[&str] = &[
     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",

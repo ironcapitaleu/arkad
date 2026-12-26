@@ -440,10 +440,8 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
     plugins[index].taxonomy().release().id.clone()
 }
 
-/// The error of [`Registry::new`], [`Registry::with_plugins`],
-/// [`Registry::with_share_class_axes`], [`Registry::with_template_rules`],
-/// [`Registry::with_filed_sum_rules`], [`Registry::with_flow_part_rules`], and
-/// [`Registry::with_balance_line_rules`].
+/// The error of [`Registry::new`] and of the functions that attach the axes or the rules of a plug-in, such as
+/// [`Registry::with_plugins`] and [`Registry::with_template_rules`].
 ///
 /// The declarations of the plug-ins conflict, or an attach fails. An attach fails if the axes or
 /// rules are not a plug-in of the registry, or if the plug-in has them already.

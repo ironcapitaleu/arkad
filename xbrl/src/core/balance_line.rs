@@ -133,14 +133,14 @@ fn balance_line(
     })
 }
 
-/// Returns `true` if a sum of `role` passes tests 1 and 2 of [`add_balance_lines`] for `line`.
+/// Returns `true` if a sum of `sums`, one role of the linkbase, passes tests 1 and 2 of [`add_balance_lines`] for `line`.
 fn is_line_of_a_total(
     line: &ConceptName,
     rule: &BalanceLineRule,
-    role: &SumsOfRole<'_>,
+    sums: &SumsOfRole<'_>,
     values: &Values<'_>,
 ) -> bool {
-    role.iter()
+    sums.iter()
         .filter(|(total, _)| rule.totals.contains(total))
         .any(|(total, arcs)| {
             arcs.iter()
