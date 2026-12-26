@@ -23,9 +23,10 @@ others to copy the collected data, and wants search engines to see the same fact
 ## Decision
 
 1. **The file of a company holds all its large customers.** The optional key `large_customers` has one entry per
-   customer and fiscal year.
+   filed member and fiscal year.
 2. **The backward direction holds 10 companies at most.** The optional key `dependent_companies` has the 10
-   companies with the largest shares, and the count of all companies.
+   companies with the largest shares, and the count of all companies that gold finds. The real number can be
+   higher, because a report can state a share without a tag.
 3. **Only the latest annual report of an active company counts for the backward direction.**
 4. **The keys ship while the bucket of the releases is public.** The project lead chose this on 2026-12-26 and knew
    that the bucket weakens the limit. Each forward entry comes from a public report.
@@ -42,7 +43,7 @@ companies.
 | B: both directions in full | All | One file gives the full list |
 | C: only the customers of a company | 0 | The same as A for the forward list |
 
-- A shows the reader why the page is useful, and one file does not give the full list.
+- A shows the reader why the page is useful, and one company file does not give the full list.
 - B gives away the list of a customer in one file.
 - C drops the question "who depends on Walmart", which the ticket asks for.
 
@@ -63,6 +64,6 @@ companies.
 
 ## Sources
 
-- `gold/sql/customers.sql` on the SEC Notes files of November 2025, and of February, March, and August 2026, run in
-  DuckDB on 2026-12-26.
+- `gold/sql/customers.sql` at commit `0e64777d`, on the SEC Notes files of November 2025, and of February, March,
+  and August 2026, run in DuckDB on 2026-12-26.
 - Two answers of the project lead in the chat of STA-1093 on 2026-12-26: what is public, and the public bucket.

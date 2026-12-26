@@ -1026,7 +1026,8 @@ dependent_companies AS (
   JOIN (
     SELECT cik, MAX(period_of_report) AS period_of_report
     FROM `${gold}.filings`
-    WHERE STARTS_WITH(form, '10-K')
+    -- A 10-KT mostly covers less than a year, so it holds no share and is not the latest report here.
+    WHERE form IN ('10-K', '10-K/A')
     GROUP BY cik
   ) AS latest_report USING (cik)
   WHERE customers.customer_cik IS NOT NULL

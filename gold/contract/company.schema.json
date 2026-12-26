@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Company file",
-  "description": "One company: its financial statements, metrics, shares outstanding, share counts as filed, segments, and filings. Served at companies/{cik}.json. gold/DESIGN.md explains the fields.",
+  "description": "One company: its financial statements, metrics, shares outstanding, share counts as filed, large customers, segments, and filings. Served at companies/{cik}.json. gold/DESIGN.md explains the fields.",
   "type": "object",
   "required": ["schema_version", "as_of", "company", "financials", "shares", "segments", "filings"],
   "additionalProperties": false,
@@ -131,7 +131,7 @@
       "required": ["count", "companies"],
       "additionalProperties": false,
       "properties": {
-        "count": { "description": "The number of all such companies, also of those that `companies` leaves out.", "type": "integer", "minimum": 1 },
+        "count": { "description": "The number of such companies that gold finds. It includes the companies that `companies` leaves out. The real number can be higher.", "type": "integer", "minimum": 1 },
         "companies": {
           "description": "The companies with the largest shares, largest first.",
           "type": "array",

@@ -867,7 +867,7 @@ limit is 13%.
 ### `large_customers`
 
 The shares of large customers in the total revenue of the company, from its annual reports. An entry is one
-customer in one fiscal year, by fiscal year end, then with the largest share first. A company without such a share
+member in one fiscal year, by fiscal year end, then with the largest share first. A company without such a share
 does not have the key.
 
 - `member` is the customer as filed. `CustomerA` stays `CustomerA`: gold never guesses who a customer is. `name`
@@ -882,13 +882,16 @@ does not have the key.
 
 ### `dependent_companies`
 
-The companies that name this company as a large customer. `count` is the number of all of them. `companies` holds
-the 10 with the largest shares ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). If no company
+The companies that name this company as a large customer. `count` is the number of the companies that gold finds
+by the rules below. `companies` holds the 10 with the largest shares ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). If no company
 names it, the file does not have the key.
 
 - A company counts only if its latest annual report names the customer, and if the company is active, as "Companies
-  the Screener Shows" says.
+  the Screener Shows" says. A transition report (10-KT) is not an annual report here, because it mostly covers less
+  than a year and holds no share. So the 10-K before it decides.
 - If a company files two members for one customer, the larger share counts.
+- `count` holds only companies that tag the share and whose name for the customer is on the checked list. So the
+  real number can be higher, and a page must not show `count` as the full number.
 
 [`design/daily_build.md`](design/daily_build.md), "Customers", gives the rules of the table and of the list of
 names.

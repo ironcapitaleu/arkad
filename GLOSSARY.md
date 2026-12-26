@@ -363,6 +363,14 @@ Every fact and header of one filing, gathered in one place before any step reads
 
 ## Gold Data
 
+### Dependent Company
+
+A company that names a listed company as a large customer in its latest annual report.
+
+- **Example:** a supplier that makes 30% of its revenue with Walmart is a dependent company of Walmart.
+- **Not to confuse with:** a subsidiary, which another company owns.
+- **Related:** Company, Filing.
+
 ### Derived Quarter
 
 A quarterly value that no filing reports. Gold computes it as the difference of two cumulative

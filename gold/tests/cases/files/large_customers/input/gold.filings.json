@@ -14,5 +14,7 @@
   {"cik": "0000000022", "accession_number": "0000000022-25-000001", "form": "10-K", "filed": "2025-02-01", "period_of_report": "2024-12-31", "fiscal_year": 2024, "fiscal_period": "FY"},
   {"cik": "0000000023", "accession_number": "0000000023-25-000001", "form": "10-K", "filed": "2025-02-01", "period_of_report": "2024-12-31", "fiscal_year": 2024, "fiscal_period": "FY"},
   {"cik": "0000000023", "accession_number": "0000000023-26-000001", "form": "10-K", "filed": "2026-02-01", "period_of_report": "2025-12-31", "fiscal_year": 2025, "fiscal_period": "FY"},
-  {"cik": "0000000001", "accession_number": "0000000001-26-000001", "form": "10-K", "filed": "2026-02-01", "period_of_report": "2025-12-31", "fiscal_year": 2025, "fiscal_period": "FY"}
+  {"cik": "0000000001", "accession_number": "0000000001-26-000001", "form": "10-K", "filed": "2026-02-01", "period_of_report": "2025-12-31", "fiscal_year": 2025, "fiscal_period": "FY"},
+  {"cik": "0000000012", "accession_number": "0000000012-26-000002", "form": "10-Q", "filed": "2026-05-01", "period_of_report": "2026-03-31", "fiscal_year": 2026, "fiscal_period": "Q1"},
+  {"cik": "0000000013", "accession_number": "0000000013-26-000002", "form": "10-KT", "filed": "2026-08-01", "period_of_report": "2026-06-30", "fiscal_year": 2026, "fiscal_period": "FY"}
 ]
