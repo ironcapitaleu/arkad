@@ -141,14 +141,6 @@ component of equity.
 - **Example:** class A of Berkshire Hathaway.
 - **Related:** Kind of a Share Count.
 
-### Unit of Measure
-
-What the number of a fact counts.
-
-- **Example:** USD, shares, USD per share.
-- **Not to confuse with:** Write Unit.
-- **Related:** Fact.
-
 ### Registrant
 
 An entity that submits a report under its own CIK. The filer of a combined report is the registrant whose CIK the cover
@@ -156,6 +148,14 @@ page gives without a member.
 
 - **Example:** Cinemark USA, Inc., a second registrant in the report of Cinemark Holdings, Inc.
 - **Related:** Combined Report, Entity, Filing.
+
+### Unit of Measure
+
+What the number of a fact counts.
+
+- **Example:** USD, shares, USD per share.
+- **Not to confuse with:** Write Unit.
+- **Related:** Fact.
 
 ## Storage Layers
 

@@ -63,7 +63,7 @@ impl<'a> FilerFacts<'a> {
     ///
     /// # Examples
     ///
-    /// A filing without a combined report keeps its facts:
+    /// A filing without facts gives none:
     ///
     /// ```rust
     /// use xbrl::adapter::edgar::registrant::FilerFacts;
@@ -76,7 +76,9 @@ impl<'a> FilerFacts<'a> {
     /// let filer = EntityId::new("http://www.sec.gov/CIK", "0000320193")?;
     /// let facts = [];
     ///
-    /// let _facts_of_the_filer = FilerFacts::new(&facts, &filer, &registry);
+    /// let filer_facts = FilerFacts::new(&facts, &filer, &registry);
+    ///
+    /// assert_eq!(filer_facts.facts(), facts);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
@@ -588,13 +590,63 @@ mod tests {
     fn should_change_nothing_when_the_cover_and_the_values_name_different_members() {
         let mut facts = combined_report();
         facts.push(cover(REGISTRANT_CIK, "Parent", OTHER_CIK));
+        facts.push(cover(REGISTRANT_CIK, "Fund", "0000000003"));
+        facts.push(amount("Assets", "Fund", "100"));
         for name in ["Goodwill", "Liabilities"] {
             facts.push(amount(name, "", "50"));
             facts.push(amount(name, "Parent", "50"));
-            facts.push(amount(name, "Sub", "40"));
+            facts.push(amount(name, "Fund", "40"));
         }
 
         let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "50")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_one_member_alone_gives_total_assets() {
+        let facts = [
+            cover(REGISTRANT_CIK, "", FILER_CIK),
+            cover(REGISTRANT_CIK, "Usa", OTHER_CIK),
+            amount("Assets", "Predecessor", "500"),
+        ];
+
+        let expected_result = values(&[]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_values_of_the_member_when_most_values_agree_only_within_the_rounding() {
+        let mut rounded = note(&[
+            ("Cash", ["8000000", "8100000", "7000000"]),
+            ("Land", ["5000000", "5200000", "4000000"]),
+            ("Inventory", ["3000000", "2900000", "1000000"]),
+        ]);
+        for fact in &mut rounded {
+            if fact.context.dimensions.is_empty() {
+                fact.decimals = Some(Decimals::Finite(-6));
+            }
+        }
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("Goodwill", ["50", "50", "40"]),
+            ("Liabilities", ["300", "300", "200"]),
+        ]));
+        facts.extend(rounded);
+
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("Goodwill", "50"),
+            ("Liabilities", "300"),
+            ("Cash", "8000000"),
+            ("Land", "5000000"),
+            ("Inventory", "3000000"),
+        ]);
 
         let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
