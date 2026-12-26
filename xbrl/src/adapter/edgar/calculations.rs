@@ -51,8 +51,8 @@ const SCHEME_SEPARATOR: &str = "://";
 ///   the filing ID, as [`instance::parse`](crate::adapter::edgar::instance::parse) gives it. The
 ///   family of any other element is the prefix of its ID, for example `us-gaap`. If no plug-in
 ///   declares that family, its facts hold the full URI as family, so the two do not match.
-/// - The links stand in document order. The arcs of a link stand in the order of their `order` attribute, and arcs
-///   with the same `order` in document order.
+/// - The arcs stand in the order of their `order` attribute, also across links, because two links can have one role.
+///   Arcs with the same `order` stand in document order.
 ///   [`add_proven_parts`](crate::core::proven_part::add_proven_parts) reads this order.
 /// - An arc that repeats an earlier arc in role, parent, child, and weight counts once.
 ///
@@ -83,13 +83,21 @@ pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<CalculationArc>, Parse
     for link in links {
         arcs.extend(link_arcs(link, filing).map_err(invalid)?);
     }
+    arcs.sort_by(|(left, _), (right, _)| left.cmp(right));
     let mut seen = HashSet::new();
-    arcs.retain(|arc| seen.insert(arc.clone()));
-    Ok(arcs)
+    Ok(arcs
+        .into_iter()
+        .map(|(_, arc)| arc)
+        .filter(|arc| seen.insert(arc.clone()))
+        .collect())
 }
 
-/// Returns the arcs of one calculation link in the order of their `order` attribute, or the rule that the link breaks.
-fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc>, String> {
+/// Returns the arcs of one calculation link, each with the number of its `order` attribute, or the rule that the link
+/// breaks.
+fn link_arcs(
+    link: Node<'_, '_>,
+    filing: &FilingId,
+) -> Result<Vec<(BigDecimal, CalculationArc)>, String> {
     let role = xlink(link, name::ROLE).ok_or("a calculation link has no role")?;
     let elements = elements(link)?;
     let concepts = |arc: Node<'_, '_>, end: &str| {
@@ -128,8 +136,7 @@ fn link_arcs(link: Node<'_, '_>, filing: &FilingId) -> Result<Vec<CalculationArc
             }));
         }
     }
-    arcs.sort_by(|(left, _), (right, _)| left.cmp(right));
-    Ok(arcs.into_iter().map(|(_, arc)| arc).collect())
+    Ok(arcs)
 }
 
 /// Returns the `href` values of the locators of a link by their label, or the rule that a locator
@@ -300,6 +307,26 @@ mod tests {
         let last = arc("total", "part", "-1.0").replace("order=\"1\"", "order=\"10\"");
         let first = arc("total", "other", "-1.0").replace("order=\"1\"", "order=\"9\"");
         let text = link(&(locators(&part) + &locator("other", &other) + &last + &first));
+
+        let expected_result = Ok(vec![
+            investing_arc(concept_name(FILING, "PaymentsForShips")),
+            investing_arc(concept_name(FILING, "PaymentsForStores")),
+        ]);
+
+        let result = parse(&text, &filing());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_arcs_by_their_order_when_two_links_have_one_role() {
+        let part = format!("{EXTENSION}PaymentsForStores");
+        let other = format!("{EXTENSION}PaymentsForShips");
+        let last = arc("total", "part", "-1.0").replace("order=\"1\"", "order=\"2\"");
+        let first = arc("total", "other", "-1.0");
+        let links = link(&(locators(&part) + &last))
+            + &link(&(locators(&part) + &locator("other", &other) + &first));
+        let text = format!("<linkbase>{links}</linkbase>");
 
         let expected_result = Ok(vec![
             investing_arc(concept_name(FILING, "PaymentsForShips")),

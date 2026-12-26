@@ -77,8 +77,9 @@ the Notes files. For 68 sums with the part and the tax in raw filings of 2026, t
   the element. Decision 5 then leaves a derived quarter empty.
 - A filer can use the alias in the tax note of its 10-K only. Its year is then an alias value, and its nine months are a
   proven part. Decision 5 then leaves the fourth quarter empty, also if the two amounts are equal. In the measured files
-  and the 10-K files of 2026-06, this affects 10 fourth quarters of 9 companies. In 8 of them, the two amounts are
-  equal. Post Holdings is one more case (0001530950-26-000101).
+  and the 10-K filings of the Notes file `2026_06`, this affects 10 fourth quarters of 9 companies. In 8 of the 10
+  quarters, the two amounts are equal. Post Holdings is one more case (0001530950-26-000101). Its 10-K is in none of
+  these files.
 - A filer that shows its pretax income with an element of its own, such as Oracle, still gets no value.
 - Stored units get the values only after a full replay.
 
@@ -91,5 +92,6 @@ the Notes files. For 68 sums with the part and the tax in raw filings of 2026, t
 
 - The Notes files `2026_02`, `2026_03`, `2026_04`, `2026_05`, `2026_07`, `2026_08`, and `2026_10` of the SEC, with their
   files `cal.tsv` and `pre.tsv`, read on 2026-12-26.
+- The Notes file `2026_06`, read on 2026-12-26, only for the count of the empty fourth quarters.
 - The filings that this ADR names by accession number.
 - The release of the gold files of 2026-12-26.
