@@ -3728,7 +3728,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   linkbase of the filer proves to be the whole. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
-  element. Its value counts as a filed total.
+  element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a

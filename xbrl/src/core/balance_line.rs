@@ -332,6 +332,29 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_line_when_an_element_of_the_filer_also_holds_cash_with_restricted_cash() {
+        let facts = rows(&[
+            (WIDER_CASH, 1263),
+            (RECEIVABLES, 1000),
+            (TOTAL, 2263),
+            (
+                "CashAndCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                1300,
+            ),
+        ]);
+
+        let expected_result = vec![(
+            BigDecimal::from(1263),
+            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
+        )];
+
+        let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_nothing_when_no_total_of_the_balance_sheet_has_the_line() {
         // The wider element is then only the end of the cash flow statement, and the other lines give the total.
         let facts = rows(&[(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 1000)]);
