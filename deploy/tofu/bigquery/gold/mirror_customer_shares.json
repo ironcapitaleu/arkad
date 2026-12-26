@@ -1,0 +1,62 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per silver unit and filed share of a customer in the total revenue of the company for one year. A filing in an instance unit and in a Notes unit has each share twice",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing of the fact"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company that files the share, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "member",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the customer as filed, such as `WalmartInc` or `CustomerA`. It can be a group of customers"
+    },
+    {
+      "name": "benchmark",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The member of the total revenue that the share refers to, such as `SalesRevenueNet`"
+    },
+    {
+      "name": "period_start",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The first day of the year of the share. Null if the source does not give it"
+    },
+    {
+      "name": "period_end",
+      "type": "DATE",
+      "mode": "NULLABLE",
+      "description": "The last day of the year of the share"
+    },
+    {
+      "name": "share",
+      "type": "BIGNUMERIC",
+      "mode": "NULLABLE",
+      "description": "The share as filed, above 0 and at most 1, such as 0.23 for 23%"
+    },
+    {
+      "name": "source",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The source of the silver unit, such as `instance`"
+    },
+    {
+      "name": "unit_key",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The key of the silver unit that holds the fact"
+    }
+  ]
+}
