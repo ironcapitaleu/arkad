@@ -333,6 +333,65 @@ of 5 GB stops the export.
 - The names of the list: the history of `gold/sql/refresh_mirror.sql` up to commit `4e7a119`.
 - The sample: `bq head` of `gold.mirror_filed_amounts`, 5,000 rows at each of 12 places, on 2026-12-26.
 
+## Amendment 8: The Bound Is 45 GB per Daily Build
+
+Date: 2026-12-26. The project lead decided item 1. The agent of STA-1079
+([STA-1079](https://linear.app/state-machine/issue/STA-1079), accessed 2026-12-26) derived the other items from it.
+
+### Reason
+
+The company files show the filed facts of 17 lines ([ADR 0168](0168-provenance-in-the-company-file.md)). Two runs in
+the mode `daily` on 2026-12-26 billed 40.58 GB and 40.61 GB, above the bound of 36 GB. Both had no changed unit. On a
+day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is 44 to 46 GB.
+
+### Decision
+
+1. **The bound of a daily build is 45 GB.** It replaces the 36 GB of Amendment 5.
+2. **The bound of a month is 1,400 GB**, 31 daily builds of 45 GB, rounded up. It replaces the free tier in Amendment 5
+   and the exception in Amendment 6.
+3. **A run in the mode `full` does not count toward the bound of a month.** The project lead approves each one.
+4. **If a daily build bills more than 45 GB, this decision is open again.** A feature that raises the bytes above
+   the bound needs a new decision of the project lead before the merge.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **Accept 45 GB (chosen)** | A month of 30 days passes the free tier by about 250 GB |
+| Read fewer bytes first | A rework of the queries, with its own check of the rows. The lead accepted the bytes instead |
+| Build only the companies with a changed unit | The bytes then follow the filings of the day, not the whole history. Each step needs a new design |
+
+### Consequences
+
+- Each build reads the whole history, so the bytes grow with the stored filings. The history holds about 17 years, so one
+  more year adds an estimate of 6%, or 2 to 3 GB per daily build.
+- A day with new filings has at most about 0.7 GB of room below the bound, and it can pass the bound at once. The first
+  measured day with new filings shows which one holds. The growth alone uses 0.7 GB in 3 to 4 months.
+- The day of a new monthly Notes unit adds 1.1 GB for the read of its as-is facts
+  ([ADR 0128](0128-share-total-as-a-standardized-fact.md)). The read of its candidates adds an estimate of 0.7 GB, at the
+  ratio of 29.7 GB to 48.6 GB in [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md). The estimate for that day is
+  46 to 48 GB, above the bound. The project lead accepted on 2026-12-26 that this day passes the bound once a month, at
+  an estimate of 45 to 47 GB.
+- About once per quarter, the SEC merges three monthly Notes files into one quarterly file. The day of such a unit bills
+  more than the day of a monthly unit. It has no measurement.
+- The daily builds use the whole free tier of a month, so each other query in development costs money. Amendment 5 gives
+  the price of 100 GB above the free tier.
+- [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 1, opens its option B again if runs in the mode `full`
+  make three months in a row pass the free tier. The daily builds alone pass it now, so this condition says nothing about
+  the runs in the mode `full`.
+- A new line or a new fact raises the bytes at once. A daily build billed 25.79 GB on 2026-12-23 and 40.61 GB on
+  2026-12-26.
+
+### Sources
+
+- The 40.58 GB, the 40.61 GB, and the 25.79 GB: the workflow results of the runs `f86beaa8`, `aa6af551`, and `a500129f` of
+  `gold-daily` in `arkad-dev-516509`, read on 2026-12-26. The run `a500129f` had 24 inserted and 23 deleted units.
+- The 44 to 46 GB: the 40.46 GB of the other steps in the run `aa6af551`, plus an estimate for `refresh_mirror`. The
+  estimate adds the 3.43 GB of `mirror_filed_amounts`, which its `DELETE` reads, and the bill of the tables of the
+  candidates. That bill was 0.43 GB in the run `fae0a591` with 1 changed unit. It was 1.85 GB in the run `a500129f` with
+  24 inserted units, without the 0.25 GB of `mirror_average_shares`.
+- The 17 years: the Notes files from `2009q1` in `silver.unit_manifests`, on 2026-12-26.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
