@@ -11,10 +11,13 @@ use std::fmt;
 pub enum Confidence {
     /// Tier 1: Resolved from the first concept of the alias list of a plug-in.
     Exact,
-    /// Tier 2: Resolved from a later concept of the alias list, from a part that the filing reports
-    /// with no other part, from a part that the calculation linkbase of the filer proves to be the whole,
-    /// from the operating expenses that replace a contradicted total, or, in a planned `ifrs` plug-in,
-    /// from an ESEF anchor.
+    /// Tier 2: Resolved from one of these:
+    ///
+    /// - A later concept of the alias list.
+    /// - A part that the filing reports with no other part.
+    /// - A part that the calculation linkbase of the filer proves to be the whole.
+    /// - The operating expenses that replace a contradicted total.
+    /// - An ESEF anchor, in a planned `ifrs` plug-in.
     Synonym,
     /// Tier 3: Derived from other standardized values by an accounting identity or a period identity.
     Derived,

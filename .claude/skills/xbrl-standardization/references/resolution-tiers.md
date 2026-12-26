@@ -16,8 +16,12 @@ Example: `Assets` → `BalanceSheetConcept::Assets`
 
 ## Tier 2: Synonym/Alias (Confidence::Synonym)
 
-The concept is a later concept of the alias list, a part that the filing reports with no other
-part (the part rule, `PartAliases`), a part that the calculation linkbase of the filer proves to be the whole, or an ESEF anchor (planned `ifrs` plug-in).
+The value comes from one of these:
+
+- A later concept of the alias list.
+- A part that the filing reports with no other part (the part rule, `PartAliases`).
+- A part that the calculation linkbase of the filer proves to be the whole.
+- An ESEF anchor (planned `ifrs` plug-in).
 
 Example: `RevenueFromContractWithCustomerExcludingAssessedTax` → `IncomeStatementConcept::Revenue` (alias defined in REQUIRED_CONCEPTS for Revenue)
 

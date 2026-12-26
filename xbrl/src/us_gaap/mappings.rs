@@ -120,11 +120,11 @@ impl ConceptDefinition {
 
 /// The parts of a standard concept that stand for the whole when a filing reports no other part.
 ///
-/// A part counts only if no concept of the alias list resolves, and only if the filing reports
+/// The part rule picks a part only if no concept of the alias list resolves, and only if the filing reports
 /// none of its other parts in the period. The other parts of a part are the other parts of all
 /// parts and its own other parts. A part never blocks itself, so two parts can each be an other
-/// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the
-/// full rule.
+/// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
+/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exception for the revenue.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PartDefinition {
     /// The standard concept the parts stand for.
