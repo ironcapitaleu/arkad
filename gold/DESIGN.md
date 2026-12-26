@@ -1070,6 +1070,41 @@ are in `left_out` with the reason `not_capital_expenditure`.
 
 [`sql/files.sql`](sql/files.sql) holds the formulas and the reasons of the rules.
 
+## Plausibility Checks
+
+The export runs plausibility checks on each company file. Each one finds values that contradict each
+other. A hit is a suspect, not a proven fault. It stops no release and changes no value
+([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
+[`design/daily_build.md`](design/daily_build.md), "Plausibility Report", says where the hits go.
+
+Both checks read the counts of the place `company` in `share_counts`. The issued shares are
+`CommonSharesIssued`. The treasury shares are `CommonTreasurySharesHeld`, or `TreasurySharesHeld` for
+a date without it. The checks bring each count to the basis of the latest split, as
+"`share_counts`" describes. A date without one of the counts is not tested.
+
+| Check | Hits a company if |
+| ----- | ----------------- |
+| `issued_shown_as_outstanding` | For a date of `shares`, `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
+| `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the annual period end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
+
+A value at a threshold is a hit. The thresholds are a first choice, not calibrated. The hits of two
+releases, with the same rules:
+
+| Check | Release of 2026-12-23 | Release of 2026-12-25 | Of these, recent |
+| ----- | --------------------- | --------------------- | ---------------- |
+| `issued_shown_as_outstanding` | 735 | 504 | 99 with a hit since December 2025 |
+| `missing_buyback` | 235 | 205 | 35 with a hit since June 2025 |
+
+**Known false hits:**
+
+- `issued_shown_as_outstanding`: the count of the file can be right although it equals the issued
+  shares. The likely cause is a company that leaves its treasury shares out of its issued shares.
+  Net income over basic EPS gives the average shares of a year. It allows a test for 297 of the 504
+  companies. For 142 of them, such as Toro and Ciena, the average is closer to the count of the file
+  than to the issued shares less the treasury shares.
+- `missing_buyback`: treasury shares also rise without a buyback for cash, for example if a company
+  keeps shares for the tax of its employees. No hit is traced to a filing yet.
+
 ## US GAAP Names
 
 Three files of `sql/` name US GAAP elements: `refresh_mirror.sql`, `line_facts.sql`, and `files.sql`. They
