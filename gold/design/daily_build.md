@@ -78,8 +78,9 @@ flowchart TD
 STA-717 builds the workflow `gold-daily` in `deploy/workflows/gold-daily.yaml`. Its argument is an
 optional map with two keys:
 
-- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it. If it is
-  unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
+- `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it, after the
+  project lead approves the run ([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md),
+  Amendment 8). If it is unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
 - `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
   sets it. Step 0 skips that execution.
 
@@ -863,7 +864,7 @@ inserted no unit and deleted none, as `build_runs` says. Each value is rounded.
 | 1. Load of the tickers | 0 | | None |
 | 2. `build_mirror_standardized_facts` | 10.06 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
 | 3. `build_mirror_filings` | 0.75 GB | | 20 GB |
-| 4. `refresh_mirror`, mode `daily` | 0.15 GB | The run had no changed unit. With changed units, the estimate is 3.8 to 5.5 GB: 3.43 GB for the `DELETE` of `mirror_filed_amounts`, and 0.4 to 2.1 GB for the three tables of the candidates. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares` and `mirror_filed_amounts` | 20 GB |
+| 4. `refresh_mirror`, mode `daily` | 0.15 GB | The run had no changed unit. With changed units, the estimate is 3.9 to 5.5 GB: 3.43 GB for the `DELETE` of `mirror_filed_amounts`, and 0.4 to 2.1 GB for the three tables of the candidates. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares` and `mirror_filed_amounts` | 20 GB |
 | 5. `build_mirror_member_labels` | 3.44 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
@@ -894,7 +895,7 @@ cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
 The run `aa6af551` billed 40.61 GB in total. The estimate for a run with changed units is 44 to 46 GB. No run with
-changed units has a measurement yet. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
+changed units has a measurement since `line_facts` holds 17 lines. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
 1,100 GB. A new monthly Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8, holds the bounds of a

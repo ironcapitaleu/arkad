@@ -365,8 +365,10 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
 
 - Each build reads the whole history, so the bytes grow with the stored filings. The history holds about 17 years, so one
   more year adds an estimate of 6%, or 2 to 3 GB per daily build.
-- A day with new filings has at most about 1 GB of room below the bound, and it can pass the bound at once. The first
-  measured day with new filings shows which one holds. The growth alone uses 1 GB in about 5 months.
+- A day with new filings has at most about 0.7 GB of room below the bound, and it can pass the bound at once. The first
+  measured day with new filings shows which one holds. The growth alone uses 0.7 GB in 3 to 4 months.
+- The day of a new monthly Notes unit adds 1.1 GB for the read of the unit
+  ([ADR 0128](0128-share-total-as-a-standardized-fact.md)). The estimate for that day is 45 to 47 GB, above the bound.
 - The daily builds use the whole free tier of a month, so each other query in development costs money. Amendment 5 gives
   the price of 100 GB above the free tier.
 - [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 1, opens its option B again if runs in the mode `full`
