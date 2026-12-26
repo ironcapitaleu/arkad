@@ -91,9 +91,8 @@ pub struct PartAliases {
     /// The parts in priority order.
     pub parts: Vec<ConceptName>,
     /// The other parts of the standard concept. If a filing reports one of them in the period, the
-    /// part rule picks no part. A part never blocks itself. A part that the calculation linkbase of the
-    /// filer proves still counts, as [`add_proven_parts`](crate::core::proven_part::add_proven_parts)
-    /// defines it.
+    /// part rule picks no part. A part never blocks itself. For the revenue,
+    /// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) can still pick the part.
     pub other_parts: Vec<ConceptName>,
     /// The other parts of one part only, next to [`PartAliases::other_parts`]. Each entry names the
     /// part and its own other parts.
