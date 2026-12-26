@@ -40,6 +40,14 @@ A filing that corrects or adds to an earlier filing of the same entity. Its form
 - **Example:** a 10-K/A that restates the revenue of a 10-K.
 - **Related:** Filing, Form.
 
+### Combined Report
+
+One filing that two or more registrants submit together, such as a holding and its subsidiary.
+
+- **Example:** the quarterly report of Cinemark Holdings, Inc. and Cinemark USA, Inc.
+- **Not to confuse with:** combined financial statements, which add companies under common control.
+- **Related:** Filing, Registrant.
+
 ### Company
 
 A business that the product shows to its users. One company can have several entities over time,
@@ -140,6 +148,14 @@ What the number of a fact counts.
 - **Example:** USD, shares, USD per share.
 - **Not to confuse with:** Write Unit.
 - **Related:** Fact.
+
+### Registrant
+
+An entity that submits a report under its own CIK. The filer of a combined report is the registrant whose CIK the cover
+page gives without a member.
+
+- **Example:** Cinemark USA, Inc., a second registrant in the report of Cinemark Holdings, Inc.
+- **Related:** Combined Report, Entity, Filing.
 
 ## Storage Layers
 

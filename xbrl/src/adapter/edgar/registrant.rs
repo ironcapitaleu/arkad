@@ -1,9 +1,9 @@
 //! # Registrant
 //!
-//! Provides [`FilerFacts`], which reads the values of the filer from a combined report of two or more
-//! registrants, if the report gives them only under the member of the filer on the legal entity axis.
+//! Provides [`FilerFacts`], the facts of the filer of a combined report. Some of these reports give the values of
+//! the filer only under its member on the legal entity axis.
 //!
-//! A registrant is a company that files the report under its own CIK.
+//! A registrant is an entity that files the report under its own CIK.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -11,7 +11,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use bigdecimal::{BigDecimal, Zero};
 
 use super::notes::row::LEGAL_ENTITY_AXIS;
-use crate::core::fact::{AsIsFact, Dimensions, FactKey, FactValue};
+use crate::core::dedup::numbers_agree;
+use crate::core::fact::{AsIsFact, Dimensions, FactKey, FactValue, MemberFamilies};
 use crate::core::filing::EntityId;
 use crate::core::finding::Finding;
 use crate::core::taxonomy::registry::Registry;
@@ -37,21 +38,47 @@ pub struct FilerFacts<'a> {
 }
 
 impl<'a> FilerFacts<'a> {
-    /// Reads the facts of `filer` from the as-is facts of one filing.
+    /// Creates new [`FilerFacts`] from the as-is facts of one filing of `filer`.
     ///
     /// The filing must report total assets only under members. The template rules of `registry` name the concept.
-    /// The CIK without dimensions must be the CIK of `filer`. Then the filing must prove which of the members with
-    /// total assets is the filer:
+    /// The CIK without dimensions must be the CIK of `filer`, and the cover page must name at least one other
+    /// registrant under a member. A member is another registrant if its CIK is not the CIK of `filer`. If the cover
+    /// page gives no CIK for the member, its name must differ from the name without dimensions in more than case
+    /// and punctuation. If there is no name without dimensions, a name proves nothing.
     ///
-    /// 1. **Cover page.** A member is another registrant if its CIK is not the CIK of `filer`. If the cover page gives no
-    ///    CIK for the member, its name must differ from the name without dimensions. At least one member must
-    ///    be another registrant, and exactly one other member must remain.
+    /// Then the filing must prove which of the members with total assets is the filer:
+    ///
+    /// 1. **Cover page.** At least one of these members is another registrant, and exactly one other member remains.
     /// 2. **Values.** Some values stand in the filing without the axis and under two or more members. At least
-    ///    two of these values must equal the value of one member alone, and all of them must name the same member.
+    ///    two of these values must equal the value of one member alone. All of them must name the same member, and this
+    ///    member must not be another registrant.
     ///
-    /// One proof is enough. If the filing has no proof, or if the two proofs name different members, no fact changes.
+    /// One proof is enough. No fact changes in these cases:
+    ///
+    /// - The filing has no proof, or the two proofs name different members.
+    /// - More values of the member differ from the values without the axis than agree with them.
+    ///
     /// A value of the member also stays as filed if the filing gives a value without the member for the same
     /// concept, period, unit, and other dimensions.
+    ///
+    /// # Examples
+    ///
+    /// A filing without a combined report keeps its facts:
+    ///
+    /// ```rust
+    /// use xbrl::adapter::edgar::registrant::FilerFacts;
+    /// use xbrl::core::filing::EntityId;
+    /// use xbrl::core::taxonomy::registry::Registry;
+    /// use xbrl::us_gaap::UsGaap;
+    ///
+    /// let us_gaap = UsGaap::new();
+    /// let registry = Registry::new(vec![&us_gaap])?.with_template_rules(&us_gaap)?;
+    /// let filer = EntityId::new("http://www.sec.gov/CIK", "0000320193")?;
+    /// let facts = [];
+    ///
+    /// let _facts_of_the_filer = FilerFacts::new(&facts, &filer, &registry);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     #[must_use]
     pub fn new(facts: &'a [AsIsFact], filer: &EntityId, registry: &Registry<'_>) -> Self {
         filer_member(facts, filer, registry).map_or_else(
@@ -73,6 +100,13 @@ impl<'a> FilerFacts<'a> {
                 let mut own = fact.clone();
                 if legal_entity(&fact.context.dimensions) == Some(member) {
                     own.context.dimensions = without_legal_entity(&fact.context.dimensions);
+                    own.context.member_families = MemberFamilies::new(
+                        fact.context
+                            .member_families
+                            .iter()
+                            .filter(|(axis, _)| *axis != LEGAL_ENTITY_AXIS)
+                            .map(|(axis, family)| (axis, family.clone())),
+                    );
                     if !filed.contains(&first_rank(&own)) {
                         filed_keys.insert(own.key(), fact.key());
                         return own;
@@ -119,48 +153,59 @@ fn filer_member<'a>(
     registry: &Registry<'_>,
 ) -> Option<&'a str> {
     let members = members_with_assets(facts, registry)?;
-    let covers = covers_by_member(facts);
-    let cik = significant_digits(filer.id());
-    if covers.get(&Subject::Company)?.ciks != BTreeSet::from([cik]) {
-        return None;
-    }
-    let by_cover = member_by_cover(&members, &covers, cik);
-    let by_values = member_by_values(facts, &members);
-    match (by_cover, by_values) {
+    let others = other_registrants(facts, significant_digits(filer.id()))?;
+    let values = values_by_subject(facts, &members);
+    let by_cover = member_by_cover(&members, &others);
+    let by_values = member_by_values(&values);
+    let member = match (by_cover, by_values) {
         (Some(cover), Some(values)) if cover != values => None,
         (cover, values) => cover.or(values),
-    }
+    }?;
+    (!others.contains(member) && mostly_agrees(member, &values)).then_some(member)
 }
 
-/// Returns the one member that the cover page leaves for the filer, next to at least one other registrant.
-fn member_by_cover<'a>(
-    members: &BTreeSet<&'a str>,
-    covers: &BTreeMap<Subject<'_>, Cover<'_>>,
-    cik: &str,
-) -> Option<&'a str> {
-    let names = &covers.get(&Subject::Company)?.names;
-    let (others, remaining): (Vec<&str>, Vec<&str>) = members.iter().partition(|member| {
-        covers
-            .get(&Subject::Member(member))
-            .is_some_and(|cover| !cover.is_of(cik, names))
-    });
-    match remaining[..] {
-        [member] if !others.is_empty() => Some(member),
+/// Returns the members that the cover page shows to be other registrants.
+///
+/// Returns `None` if there is no such member, or if the CIK without dimensions is not `cik`.
+fn other_registrants<'a>(facts: &'a [AsIsFact], cik: &str) -> Option<BTreeSet<&'a str>> {
+    let covers = covers_by_subject(facts);
+    let filer = covers.get(&Subject::Filer)?;
+    if filer.ciks != BTreeSet::from([cik]) {
+        return None;
+    }
+    let others: BTreeSet<&str> = covers
+        .iter()
+        .filter_map(|(subject, cover)| match subject {
+            Subject::Member(member) if !cover.can_be_of(cik, &filer.names) => Some(*member),
+            _ => None,
+        })
+        .collect();
+    (!others.is_empty()).then_some(others)
+}
+
+/// Returns the one of `members` that `others` leaves for the filer, if `others` holds at least one of them.
+fn member_by_cover<'a>(members: &BTreeSet<&'a str>, others: &BTreeSet<&str>) -> Option<&'a str> {
+    let mut remaining = members.iter().filter(|member| !others.contains(*member));
+    match (remaining.next(), remaining.next()) {
+        (Some(member), None) if members.len() > 1 => Some(member),
         _ => None,
     }
 }
 
-/// Returns the one member that the values without dimensions name.
-///
-/// A value names a member if two or more members give the same concept, period, and unit, and only this member gives
-/// the same number. A zero names no member, because two companies often share it.
-fn member_by_values<'a>(facts: &'a [AsIsFact], members: &BTreeSet<&'a str>) -> Option<&'a str> {
-    let mut values: BTreeMap<FactKey, BTreeMap<Subject<'_>, &BigDecimal>> = BTreeMap::new();
+/// The numeric facts of one concept, period, and unit, by their subject.
+type Subjects<'a> = BTreeMap<Subject<'a>, &'a AsIsFact>;
+
+/// Returns the numeric facts of the filer and of `members`, by concept, period, and unit.
+fn values_by_subject<'a>(
+    facts: &'a [AsIsFact],
+    members: &BTreeSet<&str>,
+) -> BTreeMap<FactKey, Subjects<'a>> {
+    let mut values: BTreeMap<FactKey, Subjects<'a>> = BTreeMap::new();
     for fact in facts.iter().filter(|fact| fact.copy_rank == 0) {
-        if let FactValue::Numeric(value) = &fact.value
+        if number(fact).is_some()
             && let Some(subject) = subject(fact)
             && match subject {
-                Subject::Company => true,
+                Subject::Filer => true,
                 Subject::Member(member) => members.contains(member),
             }
         {
@@ -168,24 +213,30 @@ fn member_by_values<'a>(facts: &'a [AsIsFact], members: &BTreeSet<&'a str>) -> O
                 dimensions: Dimensions::default(),
                 ..fact.key()
             };
-            values.entry(key).or_default().insert(subject, value);
+            values.entry(key).or_default().insert(subject, fact);
         }
     }
+    values
+}
+
+/// Returns the one member that the values without dimensions name.
+///
+/// A value names a member if two or more members give the same concept, period, and unit, and only this member gives
+/// the same number. A zero names no member, because two companies often share it.
+fn member_by_values<'a>(values: &BTreeMap<FactKey, Subjects<'a>>) -> Option<&'a str> {
     let named: Vec<&str> = values.values().filter_map(member_with_the_value).collect();
     let first = *named.first()?;
     (named.len() >= MIN_VALUES && named.iter().all(|member| *member == first)).then_some(first)
 }
 
-/// Returns the only member whose value equals the value of the company, if two or more members have a value.
-fn member_with_the_value<'a>(values: &BTreeMap<Subject<'a>, &BigDecimal>) -> Option<&'a str> {
-    let company = values
-        .get(&Subject::Company)
-        .filter(|value| !value.is_zero())?;
-    let members: Vec<(&str, bool)> = values
+/// Returns the only member whose value equals the value of the filer, if two or more members have a value.
+fn member_with_the_value<'a>(subjects: &Subjects<'a>) -> Option<&'a str> {
+    let filer = number(subjects.get(&Subject::Filer)?).filter(|value| !value.is_zero())?;
+    let members: Vec<(&str, bool)> = subjects
         .iter()
-        .filter_map(|(subject, value)| match subject {
-            Subject::Company => None,
-            Subject::Member(member) => Some((*member, value == company)),
+        .filter_map(|(subject, fact)| match subject {
+            Subject::Filer => None,
+            Subject::Member(member) => Some((*member, number(fact) == Some(filer))),
         })
         .collect();
     let mut equal = members.iter().filter(|(_, equal)| *equal);
@@ -195,25 +246,58 @@ fn member_with_the_value<'a>(values: &BTreeMap<Subject<'a>, &BigDecimal>) -> Opt
     }
 }
 
-/// What the cover page says about one registrant.
+/// Returns `true` if at least half of the values of `member` agree with the values without dimensions, within the
+/// rounding.
+///
+/// A few values of the filer itself can differ, for example a note that gives an amount with the opposite sign. The
+/// column of a parent alone next to consolidated statements differs in most values. A zero without dimensions does not
+/// count.
+fn mostly_agrees(member: &str, values: &BTreeMap<FactKey, Subjects<'_>>) -> bool {
+    let (agree, differ): (Vec<bool>, Vec<bool>) = values
+        .values()
+        .filter_map(|subjects| {
+            let filer = subjects.get(&Subject::Filer)?;
+            let own = subjects.get(&Subject::Member(member))?;
+            let value = number(filer).filter(|value| !value.is_zero())?;
+            Some(numbers_agree(
+                value,
+                filer.decimals,
+                number(own)?,
+                own.decimals,
+            ))
+        })
+        .partition(|agrees| *agrees);
+    agree.len() >= differ.len()
+}
+
+/// Returns the number of a numeric fact.
+const fn number(fact: &AsIsFact) -> Option<&BigDecimal> {
+    match &fact.value {
+        FactValue::Numeric(value) => Some(value),
+        _ => None,
+    }
+}
+
+/// What the cover page says about one registrant. A name holds only its letters and digits, in lower case.
 #[derive(Debug, Default)]
 struct Cover<'a> {
     ciks: BTreeSet<&'a str>,
-    names: BTreeSet<&'a str>,
+    names: BTreeSet<String>,
 }
 
 impl Cover<'_> {
-    /// Returns `true` if the cover gives `cik`, or if it gives no CIK and one of `names`.
-    fn is_of(&self, cik: &str, names: &BTreeSet<&str>) -> bool {
+    /// Returns `false` if the cover shows another registrant than the one with `cik` and `names`.
+    fn can_be_of(&self, cik: &str, names: &BTreeSet<String>) -> bool {
         if self.ciks.is_empty() {
-            !self.names.is_disjoint(names)
+            names.is_empty() || !self.names.is_disjoint(names)
         } else {
             self.ciks.contains(cik)
         }
     }
 }
 
-/// Returns each member that alone gives total assets, or `None` if a fact without dimensions gives them.
+/// Returns each member with total assets on the legal entity axis alone, or `None` if a fact without dimensions gives
+/// them.
 fn members_with_assets<'a>(
     facts: &'a [AsIsFact],
     registry: &Registry<'_>,
@@ -228,14 +312,14 @@ fn members_with_assets<'a>(
         })
         .filter_map(subject)
         .map(|subject| match subject {
-            Subject::Company => None,
+            Subject::Filer => None,
             Subject::Member(member) => Some(member),
         })
         .collect()
 }
 
-/// Returns the cover of each member with a CIK or a name, and the cover of the company.
-fn covers_by_member(facts: &[AsIsFact]) -> BTreeMap<Subject<'_>, Cover<'_>> {
+/// Returns the cover of the filer and of each member with a CIK or a name.
+fn covers_by_subject(facts: &[AsIsFact]) -> BTreeMap<Subject<'_>, Cover<'_>> {
     let mut covers: BTreeMap<Subject<'_>, Cover<'_>> = BTreeMap::new();
     for fact in facts {
         if fact.concept.family().as_str() != COVER_FAMILY {
@@ -250,7 +334,8 @@ fn covers_by_member(facts: &[AsIsFact]) -> BTreeMap<Subject<'_>, Cover<'_>> {
                 cover.ciks.insert(significant_digits(text));
             }
             REGISTRANT_NAME => {
-                covers.entry(subject).or_default().names.insert(text.trim());
+                let cover = covers.entry(subject).or_default();
+                cover.names.insert(comparable(text));
             }
             _ => {}
         }
@@ -262,7 +347,7 @@ fn covers_by_member(facts: &[AsIsFact]) -> BTreeMap<Subject<'_>, Cover<'_>> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Subject<'a> {
     /// The fact has no dimensions.
-    Company,
+    Filer,
     /// The fact has the legal entity axis alone, with this member.
     Member(&'a str),
 }
@@ -271,7 +356,7 @@ enum Subject<'a> {
 fn subject(fact: &AsIsFact) -> Option<Subject<'_>> {
     let dimensions = &fact.context.dimensions;
     match dimensions.iter().count() {
-        0 => Some(Subject::Company),
+        0 => Some(Subject::Filer),
         1 => legal_entity(dimensions).map(Subject::Member),
         _ => None,
     }
@@ -280,6 +365,14 @@ fn subject(fact: &AsIsFact) -> Option<Subject<'_>> {
 /// Returns the CIK without its leading zeros. One source writes 10 digits, another can leave the zeros out.
 fn significant_digits(cik: &str) -> &str {
     cik.trim().trim_start_matches('0')
+}
+
+/// Returns the letters and digits of `name` in lower case.
+fn comparable(name: &str) -> String {
+    name.chars()
+        .filter(|character| character.is_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Returns the member on the legal entity axis.
@@ -313,6 +406,7 @@ mod tests {
 
     use super::*;
     use crate::core::concept::{ConceptName, NamespaceFamily};
+    use crate::core::fact::Decimals;
     use crate::tests::fixtures::sample_fact::apple;
     use crate::tests::fixtures::sample_template::{instant, us_gaap_registry};
 
@@ -333,9 +427,11 @@ mod tests {
         fact
     }
 
-    /// Returns a value in USD, under `member` if it is not empty.
+    /// Returns a value in whole USD, under `member` if it is not empty.
     fn amount(name: &str, member: &str, value: &str) -> AsIsFact {
-        under(instant(name, value), member)
+        let mut fact = under(instant(name, value), member);
+        fact.decimals = Some(Decimals::Finite(0));
+        fact
     }
 
     /// Returns a text fact of the cover page, under `member` if it is not empty.
@@ -369,9 +465,30 @@ mod tests {
         ]
     }
 
-    /// Returns the numbers without dimensions that the filer reports, with the name of their concept.
-    fn company_values(facts: &[AsIsFact]) -> Vec<(String, String)> {
-        FilerFacts::new(facts, &apple(), &us_gaap_registry())
+    /// Returns a combined report whose cover page names another registrant that no other fact names, so only the
+    /// values can prove the member of the filer.
+    fn report_with_unknown_members() -> Vec<AsIsFact> {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Usa", OTHER_CIK));
+        facts
+    }
+
+    /// Returns a note that gives each value without dimensions, under `Parent`, and under `Sub`.
+    fn note(rows: &[(&str, [&str; 3])]) -> Vec<AsIsFact> {
+        rows.iter()
+            .flat_map(|(name, [filer, parent, sub])| {
+                [
+                    amount(name, "", filer),
+                    amount(name, "Parent", parent),
+                    amount(name, "Sub", sub),
+                ]
+            })
+            .collect()
+    }
+
+    /// Returns the numbers without dimensions of `filer`, with the name of their concept.
+    fn numbers(filer: &FilerFacts<'_>) -> Vec<(String, String)> {
+        filer
             .facts()
             .iter()
             .filter(|fact| fact.context.dimensions.is_empty())
@@ -398,7 +515,7 @@ mod tests {
 
         let expected_result = values(&[("Assets", "500")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -412,14 +529,14 @@ mod tests {
 
         let expected_result = values(&[("Assets", "500")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_the_values_of_the_member_when_two_values_without_dimensions_name_it() {
-        let mut facts = combined_report();
+        let mut facts = report_with_unknown_members();
         for (name, parent, sub) in [("Goodwill", "50", "40"), ("Liabilities", "300", "200")] {
             facts.push(amount(name, "", parent));
             facts.push(amount(name, "Parent", parent));
@@ -432,28 +549,28 @@ mod tests {
             ("Liabilities", "300"),
         ]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_change_nothing_when_one_value_alone_names_a_member() {
-        let mut facts = combined_report();
+        let mut facts = report_with_unknown_members();
         facts.push(amount("Goodwill", "", "50"));
         facts.push(amount("Goodwill", "Parent", "50"));
         facts.push(amount("Goodwill", "Sub", "40"));
 
         let expected_result = values(&[("Goodwill", "50")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_change_nothing_when_the_values_name_two_members() {
-        let mut facts = combined_report();
+        let mut facts = report_with_unknown_members();
         for (name, company) in [("Goodwill", "50"), ("Liabilities", "50"), ("Cash", "40")] {
             facts.push(amount(name, "", company));
             facts.push(amount(name, "Parent", "50"));
@@ -462,7 +579,7 @@ mod tests {
 
         let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "50"), ("Cash", "40")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -479,7 +596,7 @@ mod tests {
 
         let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "50")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -488,11 +605,12 @@ mod tests {
     fn should_change_nothing_when_the_filing_reports_total_assets_without_dimensions() {
         let mut facts = combined_report();
         facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
-        facts.push(amount("Assets", "", "700"));
+        facts.push(amount("Assets", "", "500"));
+        facts.push(amount("Goodwill", "Parent", "60"));
 
-        let expected_result = values(&[("Assets", "700")]);
+        let expected_result = values(&[("Assets", "500")]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -505,7 +623,7 @@ mod tests {
 
         let expected_result = values(&[]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -519,7 +637,7 @@ mod tests {
 
         let expected_result = values(&[]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -535,7 +653,7 @@ mod tests {
 
         let expected_result = values(&[]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }
@@ -546,10 +664,199 @@ mod tests {
         facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
         facts.push(amount("Goodwill", "", "50"));
         facts.push(amount("Goodwill", "Parent", "60"));
+        facts.push(amount("Liabilities", "", "300"));
+        facts.push(amount("Liabilities", "Parent", "300"));
 
-        let expected_result = values(&[("Assets", "500"), ("Goodwill", "50")]);
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("Goodwill", "50"),
+            ("Liabilities", "300"),
+        ]);
 
-        let result = company_values(&facts);
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_column_of_the_parent_alone_differs_in_most_values() {
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("StockholdersEquity", ["300", "300", "250"]),
+            ("ProfitLoss", ["50", "50", "40"]),
+            ("Liabilities", ["1000", "600", "150"]),
+            ("Goodwill", ["90", "0", "30"]),
+            ("Cash", ["80", "10", "20"]),
+        ]));
+
+        let expected_result = values(&[
+            ("StockholdersEquity", "300"),
+            ("ProfitLoss", "50"),
+            ("Liabilities", "1000"),
+            ("Goodwill", "90"),
+            ("Cash", "80"),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_values_of_the_member_when_one_value_differs_and_two_agree() {
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("Goodwill", ["50", "50", "40"]),
+            ("Liabilities", ["300", "300", "200"]),
+            ("Cash", ["-8", "8", "7"]),
+        ]));
+
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("Goodwill", "50"),
+            ("Liabilities", "300"),
+            ("Cash", "-8"),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_cover_names_no_other_registrant() {
+        let mut facts = combined_report();
+        facts.extend(note(&[
+            ("Goodwill", ["50", "50", "40"]),
+            ("Liabilities", ["300", "300", "200"]),
+        ]));
+
+        let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "300")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_values_name_another_registrant() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        facts.push(amount("Assets", "Fund", "100"));
+        facts.extend(note(&[
+            ("Goodwill", ["40", "50", "40"]),
+            ("Liabilities", ["200", "300", "200"]),
+        ]));
+
+        let expected_result = values(&[("Goodwill", "40"), ("Liabilities", "200")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_equal_values_are_zero() {
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("Goodwill", ["0", "0", "40"]),
+            ("Liabilities", ["0", "0", "200"]),
+        ]));
+
+        let expected_result = values(&[("Goodwill", "0"), ("Liabilities", "0")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_two_members_share_each_value() {
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("Goodwill", ["50", "50", "50"]),
+            ("Liabilities", ["300", "300", "300"]),
+        ]));
+
+        let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "300")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_equal_values_stand_under_one_member() {
+        let mut facts = report_with_unknown_members();
+        for (name, value) in [("Goodwill", "50"), ("Liabilities", "300")] {
+            facts.push(amount(name, "", value));
+            facts.push(amount(name, "Parent", value));
+        }
+
+        let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "300")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_only_a_second_copy_equals_the_value() {
+        let mut facts = report_with_unknown_members();
+        let mut copies = note(&[
+            ("Goodwill", ["50", "50", "40"]),
+            ("Liabilities", ["300", "300", "200"]),
+        ]);
+        for copy in &mut copies {
+            copy.copy_rank = 1;
+        }
+        facts.extend(copies);
+
+        let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "300")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_cover_gives_no_name_without_dimensions() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_NAME, "Parent", "Cinemark Holdings, Inc."));
+
+        let expected_result = values(&[]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_names_differ_only_in_case_and_punctuation() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_NAME, "", "Cinemark Holdings, Inc."));
+        facts.push(cover(REGISTRANT_NAME, "Parent", "CINEMARK HOLDINGS INC"));
+
+        let expected_result = values(&[]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_values_of_the_other_member_when_the_cover_writes_a_cik_without_leading_zeros()
+     {
+        let facts = [
+            cover(REGISTRANT_CIK, "", "320193"),
+            amount("Assets", "Parent", "500"),
+            amount("Assets", "Sub", "400"),
+            cover(REGISTRANT_CIK, "Sub", "2"),
+        ];
+
+        let expected_result = values(&[("Assets", "500")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
         assert_eq!(result, expected_result);
     }

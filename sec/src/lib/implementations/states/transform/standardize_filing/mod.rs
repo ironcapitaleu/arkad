@@ -19,7 +19,7 @@
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
 //!
-//! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
+//! The state keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
 //! From the deduplicated facts it also assigns the industry template of the filing. It returns no
 //! error, since the rules return none.
 //!
@@ -224,6 +224,7 @@ mod tests {
     };
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
+    use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::taxonomy::reference::CalculationArc;
@@ -530,6 +531,29 @@ mod tests {
             ..cover
         };
         quarterly_report("7830", vec![cover, cover_of_subsidiary, parent, subsidiary])
+    }
+
+    #[tokio::test]
+    async fn should_name_the_fact_as_filed_in_the_conflict_when_two_copies_of_the_filer_disagree() {
+        let mut input = combined_report();
+        let mut copy = input.facts[2].clone();
+        copy.copy_rank = 1;
+        copy.value = FactValue::Numeric(BigDecimal::from(900_000_000));
+        input.facts.push(copy);
+
+        let expected_result = vec![input.facts[2].key()];
+
+        let result: Vec<_> = output_of(input)
+            .await
+            .conflicts
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::Conflict { key, .. } => Some(key),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
