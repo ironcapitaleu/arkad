@@ -26,7 +26,7 @@
       "name": "member",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The member of the customer as filed, such as `WalmartInc` or `CustomerA`"
+      "description": "The member of the customer as filed, such as `WalmartInc` or `CustomerA`. It can be a group of customers, such as `TopTenCustomers`"
     },
     {
       "name": "name",

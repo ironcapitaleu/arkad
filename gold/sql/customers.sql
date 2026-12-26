@@ -1,11 +1,12 @@
--- Table: customers. Inputs: gold.mirror_customer_shares, gold.mirror_filings, gold.mirror_member_labels, gold.companies. Tickets: STA-1093.
+-- Table: customers. Inputs: gold.mirror_customer_shares, gold.mirror_filings, gold.mirror_member_labels, gold.statement_periods, gold.companies. Tickets: STA-1093.
 -- One row per company, fiscal year, and customer with a share of the total revenue of the company.
 -- gold/design/daily_build.md, "Customers", holds the rules. No step guesses who a customer is: `customer_cik` comes from the
 -- checked list `listed_companies` only.
 WITH
   -- The names of each listed company, as `name_key` below writes them: lower case, with letters and digits only.
-  -- A name enters after a check that it stands for the company or a group that the company leads. A name that can
-  -- mean two companies, such as `United` or `Enterprise`, stays out. So does a name of a part of the customer.
+  -- A name enters after a check that it stands for the company, a group that the company leads, or a subsidiary. A
+  -- name that can mean two companies, such as `United` or `Enterprise`, stays out. So does the old name
+  -- `CaesarsEntertainmentCorporation`, because another company filed under it until 2020.
   listed_companies AS (
     SELECT customer_cik, name_key
     FROM UNNEST([
@@ -35,7 +36,7 @@ WITH
       STRUCT('0001075531' AS customer_cik, ['booking', 'bookingholdings', 'bookingholdingsinc'] AS names),
       STRUCT('0000014272' AS customer_cik, ['bristolmyerssquibb', 'bristolmyerssquibbcompany'] AS names),
       STRUCT('0001332349' AS customer_cik, ['brookdaleseniorliving'] AS names),
-      STRUCT('0001590895' AS customer_cik, ['caesarsentertainmentcorporation', 'caesarsentertainmentinc'] AS names),
+      STRUCT('0001590895' AS customer_cik, ['caesarsentertainmentinc'] AS names),
       STRUCT('0000721371' AS customer_cik, ['cardinalhealth', 'cardinalhealthinc'] AS names),
       STRUCT('0001071739' AS customer_cik, ['centene', 'centenecorporation'] AS names),
       STRUCT('0001091667' AS customer_cik, ['chartercommunications', 'chartercommunicationsinc'] AS names),
@@ -44,7 +45,6 @@ WITH
       STRUCT('0000021344' AS customer_cik, ['cocacolacompany', 'thecocacolacompany'] AS names),
       STRUCT('0001166691' AS customer_cik, ['comcast', 'comcastcorporation'] AS names),
       STRUCT('0001163165' AS customer_cik, ['conocophillips'] AS names),
-      STRUCT('0000201533' AS customer_cik, ['consumersenergy'] AS names),
       STRUCT('0001320461' AS customer_cik, ['cooperstandardholdingsinc'] AS names),
       STRUCT('0000909832' AS customer_cik, ['costco', 'costcowholesalecorporation'] AS names),
       STRUCT('0000026172' AS customer_cik, ['cummins', 'cumminsinc'] AS names),
@@ -60,6 +60,8 @@ WITH
       STRUCT('0000033185' AS customer_cik, ['equifax', 'equifaxinc'] AS names),
       STRUCT('0000895126' AS customer_cik, ['expandenergy', 'expandenergycorporation'] AS names),
       STRUCT('0001324424' AS customer_cik, ['expedia', 'expediagroupinc', 'expediainc'] AS names),
+      -- ExxonMobil Holdings Corp files the reports of the group since November 2026, after Exxon Mobil Corp
+      -- (0000034088).
       STRUCT('0002115436' AS customer_cik, [
         'exxonmobil', 'exxonmobilcorporate', 'exxonmobilcorporation', 'exxonmobile'
       ] AS names),
@@ -91,7 +93,6 @@ WITH
       STRUCT('0001341439' AS customer_cik, ['oracle', 'oraclecorporation'] AS names),
       STRUCT('0001518621' AS customer_cik, ['orchidislandcapital'] AS names),
       STRUCT('0000075362' AS customer_cik, ['paccar', 'paccarinc'] AS names),
-      STRUCT('0000075488' AS customer_cik, ['pacificgasandelectriccompany', 'pacificgaselectric'] AS names),
       STRUCT('0001464423' AS customer_cik, ['pennymacmortgageinvestmenttrust'] AS names),
       STRUCT('0000077476' AS customer_cik, ['pepsico', 'pepsicoinc'] AS names),
       STRUCT('0000078003' AS customer_cik, ['pfizer', 'pfizerinc'] AS names),
@@ -134,12 +135,17 @@ WITH
   -- not the company of the store, so these names get no link. Checked in the annual reports of Duolingo for 2025
   -- and of Koss for 2026.
   sales_platforms AS (
-    SELECT cik, name_key
+    SELECT cik, customer_cik
     FROM UNNEST([
-      STRUCT('0001562088' AS cik, 'apple' AS name_key),
-      STRUCT('0001562088', 'google'),
-      STRUCT('0000056701', 'amazon')
+      STRUCT('0001562088' AS cik, '0000320193' AS customer_cik),
+      STRUCT('0001562088', '0001652044'),
+      STRUCT('0000056701', '0001018724')
     ])
+  ),
+  -- The companies that were a part of another company before. A report of an earlier fiscal year gets no link.
+  -- GE HealthCare left General Electric in January 2023.
+  former_parts AS (
+    SELECT '0001932393' AS customer_cik, 2022 AS first_fiscal_year
   ),
   -- The shares of the fiscal year that an annual report is for, from one silver unit: the instance unit, else the
   -- latest unit. `CustomerA` of one report can be another customer than `CustomerA` of the next report. So a report
@@ -169,12 +175,37 @@ WITH
       ORDER BY IF(customer_share.source = 'instance', 0, 1), customer_share.unit_key DESC
     ) = 1
   ),
+  -- The Notes files round the date of a report to the end of a month, so two reports of one fiscal year can have
+  -- two dates. The nearest annual period end of the company within 7 days counts, as in `segments.sql`.
+  fiscal_year_ends AS (
+    SELECT
+      reports.cik,
+      reports.period_of_report,
+      periods.period_end AS fiscal_year_end
+    FROM (SELECT DISTINCT cik, period_of_report FROM report_shares) AS reports
+    JOIN `${gold}.statement_periods` AS periods
+      ON periods.cik = reports.cik
+      AND periods.block = 'annual'
+      AND ABS(DATE_DIFF(periods.period_end, reports.period_of_report, DAY)) <= 7
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY reports.cik, reports.period_of_report
+      ORDER BY ABS(DATE_DIFF(periods.period_end, reports.period_of_report, DAY)), periods.period_end DESC
+    ) = 1
+  ),
+  -- A report without an annual period end keeps its own date.
+  dated_shares AS (
+    SELECT
+      report_shares.*,
+      IFNULL(fiscal_year_ends.fiscal_year_end, report_shares.period_of_report) AS fiscal_year_end
+    FROM report_shares
+    LEFT JOIN fiscal_year_ends USING (cik, period_of_report)
+  ),
   -- The latest report of each fiscal year with a share. An amendment without a share changes nothing.
   latest_shares AS (
     SELECT *
-    FROM report_shares
+    FROM dated_shares
     QUALIFY RANK() OVER (
-      PARTITION BY cik, period_of_report
+      PARTITION BY cik, fiscal_year_end
       ORDER BY filed DESC, accepted DESC, filing_id DESC
     ) = 1
   ),
@@ -186,13 +217,13 @@ WITH
       filing_id,
       accession_number,
       fiscal_year,
-      period_of_report,
+      fiscal_year_end,
       filed,
       member,
       REGEXP_REPLACE(REGEXP_REPLACE(LOWER(member), r'[^a-z0-9]', ''), r'member$', '') AS name_key,
       MIN(share) AS share
     FROM latest_shares
-    GROUP BY cik, filing_id, accession_number, fiscal_year, period_of_report, filed, member
+    GROUP BY cik, filing_id, accession_number, fiscal_year, fiscal_year_end, filed, member
     HAVING COUNT(DISTINCT latest_shares.share) = 1
   ),
   -- The label of each member in its report. `terseLabel` wins over `label`. A final ` [Member]` or ` [Domain]` is
@@ -213,14 +244,14 @@ WITH
 SELECT
   customer_shares.cik,
   customer_shares.fiscal_year,
-  customer_shares.period_of_report AS fiscal_year_end,
+  customer_shares.fiscal_year_end,
   customer_shares.member,
-  -- The filed label, else the words of the member, split as in `share_counts.sql`.
+  -- The filed label, else the words of the member without a final `Member`, split as in `share_counts.sql`.
   COALESCE(
     filed_labels.label,
     REGEXP_REPLACE(
       REGEXP_REPLACE(
-        REGEXP_REPLACE(customer_shares.member, r'([a-z])([A-Z])', r'\1 \2'),
+        REGEXP_REPLACE(REGEXP_REPLACE(customer_shares.member, r'\.?Member$', ''), r'([a-z])([A-Z])', r'\1 \2'),
         r'([A-Z])([A-Z][a-z])',
         r'\1 \2'
       ),
@@ -235,12 +266,16 @@ SELECT
   customer_shares.filed
 FROM customer_shares
 LEFT JOIN filed_labels USING (filing_id, member)
-LEFT JOIN sales_platforms
-  ON sales_platforms.cik = customer_shares.cik
-  AND sales_platforms.name_key = customer_shares.name_key
+-- A company never links to itself.
 LEFT JOIN listed_companies
   ON listed_companies.name_key = customer_shares.name_key
   AND listed_companies.customer_cik != customer_shares.cik
-  AND sales_platforms.cik IS NULL
+LEFT JOIN sales_platforms
+  ON sales_platforms.cik = customer_shares.cik
+  AND sales_platforms.customer_cik = listed_companies.customer_cik
+LEFT JOIN former_parts
+  ON former_parts.customer_cik = listed_companies.customer_cik
 LEFT JOIN `${gold}.companies` AS companies
   ON companies.cik = listed_companies.customer_cik
+  AND sales_platforms.cik IS NULL
+  AND customer_shares.fiscal_year >= IFNULL(former_parts.first_fiscal_year, 0)

@@ -64,7 +64,7 @@ flowchart TD
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
-        lf --> cu["Step 21<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, companies<br/>out: customers"]
+        lf --> cu["Step 21<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, statement_periods, companies<br/>out: customers"]
         cu --> files["Step 22<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts,<br/>customers<br/>out: files"]
     end
 
@@ -116,7 +116,7 @@ is a UUID, so neither can hold a quote.
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
-| 21 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `companies` | `customers` | 10 GB |
+| 21 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `statement_periods`, `companies` | `customers` | 10 GB |
 | 22 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts`, `customers` | `files` | 10 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
@@ -528,15 +528,21 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
 - **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
   `NoSingleCustomer`. These members name no customer, so they give no row.
+- **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
+  must never add up the shares of a year.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
+  A company never links to itself. GE HealthCare gets a link from the fiscal year 2022 on, because it was a part
+  of General Electric before
+  ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1).
 - **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
   Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
   link.
 
 To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
-company, or for the group that the company leads. Leave a name out if it can mean two companies.
+company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
+out.
 
 ### Filed Amounts
 
@@ -782,10 +788,19 @@ release. If that write fails, the job logs the `warn` event `plausibility_report
 the release stays valid. For each check, the object holds the `version` of the rule, the `count` of
 companies, and `companies`, the latest date with a hit by CIK.
 
-After the export, the job logs the event `plausibility_check_finished` once per check, with its count
-and its companies.
+Before the export, the job reads `latest.json` and the report of the release that it names. After the
+export, the job logs:
 
-The checks run no query, so BigQuery bills nothing for them
+| Event | Level | When |
+| ----- | ----- | ---- |
+| `plausibility_check_finished` | `info` | Once per check, with its count and its companies |
+| `plausibility_count_rose` | `warn` | A count is above the count of the last release. The event names the new companies |
+| `last_plausibility_report_missing` | `info` | The bucket has no report of a last release, so the job compares no count |
+| `last_plausibility_report_failed` | `warn` | The read of the last report failed, so the job compares no count |
+
+The job does not compare a check whose rule has another version in the last report. The checks run no
+query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
+files, which it needs anyway, and the report of both checks took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 ## Bucket and Paths
