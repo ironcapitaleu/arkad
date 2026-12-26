@@ -191,7 +191,7 @@ WITH
       MIN(share) AS share
     FROM latest_shares
     GROUP BY cik, filing_id, accession_number, fiscal_year, period_of_report, filed, member
-    HAVING COUNT(DISTINCT share) = 1
+    HAVING COUNT(DISTINCT latest_shares.share) = 1
   ),
   -- The label of each member in its report. `terseLabel` wins over `label`. A final ` [Member]` or ` [Domain]` is
   -- dropped.
