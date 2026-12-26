@@ -20,7 +20,7 @@
 #   3. CALL `gold.build_<table>()` for each table of `output_tables`, in the order of the list.
 #
 # Each CALL is one BigQuery job with `maximumBytesBilled`: 20 GB for each staging step, 120 GB for
-# `refresh_mirror` in mode `full`, and 5 GB for each `build_<table>`. A GB is 10^9 bytes. A failed
+# `refresh_mirror` in mode `full`, and 10 GB for each `build_<table>`. A GB is 10^9 bytes. A failed
 # job fails the workflow, and no later step runs. No step catches an error.
 #
 # Result: a map with `build_id` (the execution ID of this run), `mode`, and `steps`: one entry per
@@ -37,7 +37,7 @@ main:
           - tickers_uri: ${"gs://" + project + "-raw/sec/company_tickers/latest.json"}
           - staging_max_bytes_billed: "20000000000"
           - full_max_bytes_billed: "120000000000"
-          - table_max_bytes_billed: "5000000000"
+          - table_max_bytes_billed: "10000000000"
           - output_tables:
               - tickers
               - companies
