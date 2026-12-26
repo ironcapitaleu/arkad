@@ -37,3 +37,8 @@ output "images" {
   description = "The image of each binary, by image name, as the last apply stored it."
   value       = var.images
 }
+
+output "api_url" {
+  description = "The `run.app` address of the service `api`."
+  value       = google_cloud_run_v2_service.api.uri
+}

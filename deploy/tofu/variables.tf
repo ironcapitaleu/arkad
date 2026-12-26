@@ -109,3 +109,52 @@ variable "sec_user_agent" {
     error_message = "The variable `sec_user_agent` must name a real contact, not the placeholder of the binaries."
   }
 }
+
+variable "supabase_project_ref" {
+  description = "The reference of the Supabase project of the environment, the output `project_ref` of `deploy/tofu/supabase/`. `api` reads the public keys for login tokens from `https://<reference>.supabase.co`."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z]{20}$", var.supabase_project_ref))
+    error_message = "The variable `supabase_project_ref` must be 20 lowercase letters. Got '${var.supabase_project_ref}'."
+  }
+}
+
+variable "plan_limits" {
+  description = "The limits and the depth of each plan, as the JSON value `PLAN_LIMITS` of `api`. The rustdoc of `api::config::plan_limits` describes the shape."
+  type        = string
+
+  # `api` checks the full shape at its start, and a revision that does not start gets no traffic.
+  validation {
+    condition     = try(length(setsubtract(["free", "screener_pro", "api_developer", "api_business"], keys(jsondecode(var.plan_limits).plans))) == 0 && can(jsondecode(var.plan_limits).login), false)
+    error_message = "The variable `plan_limits` must be a JSON object with the key `login`, and the key `plans` with `free`, `screener_pro`, `api_developer`, and `api_business`."
+  }
+}
+
+variable "api_key_environment" {
+  description = "The environment of the API keys that `api` creates and accepts: `live` in production, `test` elsewhere."
+  type        = string
+
+  validation {
+    condition     = contains(["live", "test"], var.api_key_environment)
+    error_message = "The variable `api_key_environment` must be `live` or `test`. Got '${var.api_key_environment}'."
+  }
+}
+
+variable "api_internal_docs_enabled" {
+  description = "Whether `api` serves the Swagger UI at `/internal/docs`."
+  type        = bool
+  nullable    = false
+}
+
+variable "api_max_instances" {
+  description = "The most instances of the service `api`, over all its revisions."
+  type        = number
+  nullable    = false
+
+  # One instance holds at most 10 connections, and the pooler of a `nano` project takes 200 clients.
+  validation {
+    condition     = var.api_max_instances >= 1 && var.api_max_instances <= 20 && floor(var.api_max_instances) == var.api_max_instances
+    error_message = "The variable `api_max_instances` must be a whole number from 1 to 20. Got '${var.api_max_instances}'."
+  }
+}

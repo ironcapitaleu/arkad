@@ -46,6 +46,11 @@ jobs:
       TF_VAR_deployer_principal_set: ${{ vars.DEPLOYER_PRINCIPAL_SET }}
       TF_VAR_agent_members: ${{ vars.AGENT_MEMBERS }}
       TF_VAR_sec_user_agent: ${{ vars.SEC_USER_AGENT }}
+      TF_VAR_supabase_project_ref: ${{ vars.SUPABASE_PROJECT_REF }}
+      TF_VAR_plan_limits: ${{ vars.PLAN_LIMITS }}
+      TF_VAR_api_key_environment: ${{ vars.API_KEY_ENVIRONMENT }}
+      TF_VAR_api_internal_docs_enabled: ${{ vars.API_INTERNAL_DOCS_ENABLED }}
+      TF_VAR_api_max_instances: ${{ vars.API_MAX_INSTANCES }}
       TF_VAR_images: ${{ inputs.images }}
 
     steps:
