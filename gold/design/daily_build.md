@@ -912,7 +912,7 @@ On 2026-12-26, the staging and output tables take 13.5 GB, without the rows of `
 10 GiB, or 10.7 GB. `line_facts` adds an estimate of 2.5 GB. This is the first estimate of 0.3 GB for the 668,000
 standardized facts of 2 lines, scaled to the 5.6 million of its 17 lines
 ([ADR 0168](../../docs/adr/0168-provenance-in-the-company-file.md)). `files` still has the provenance of 2 lines. The
-15 other lines add an estimate of 1.5 GB. Together the tables take about 17.5 GB, about 7 GB above the free storage.
+15 other lines add an estimate of 1.5 GB (ADR 0168, Amendments 1 and 2). Together the tables take about 17.5 GB, about 7 GB above the free storage.
 The `DELETE` of step 4 can bill the size of
 `mirror_filed_amounts` on a day with a changed as-is unit. The read of the 45,226 facts of one filing day adds
 about 0.01 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)).
