@@ -8,6 +8,10 @@ value. It is a suspect, not a proven fault. A check stops no release and changes
 A company file follows the contract of
 [`gold/DESIGN.md`](../gold/DESIGN.md). The crate reads its JSON value and does no I/O.
 
+`PlausibilityReport` holds the hits of each check over many company files.
+[`gold/design/daily_build.md`](../gold/design/daily_build.md), "Plausibility Report", says where the
+export job writes it.
+
 ## Checks
 
 Both checks read the counts of the place `company` in `share_counts`. The issued shares are

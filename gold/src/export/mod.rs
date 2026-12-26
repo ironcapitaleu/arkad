@@ -3,13 +3,11 @@
 //! Provides [`export()`], which reads every file of the files table, adds the statement layouts,
 //! checks each file, and writes one release, and the [`Manifest`] of a release.
 //!
-//! A release is four objects, written in this order:
+//! A release is three objects, written in this order:
 //!
 //! 1. `releases/<as_of>-<build_id>/gold.tar.gz`: the archive of all files.
 //! 2. `releases/<as_of>-<build_id>/manifest.json`: the [`Manifest`].
-//! 3. `releases/<as_of>-<build_id>/plausibility.json`: the [`PlausibilityReport`], the companies with
-//!    suspect values. A hit stops no release.
-//! 4. `latest.json`: the pointer, with the fields of the manifest, read with no cache.
+//! 3. `latest.json`: the pointer, with the fields of the manifest, read with no cache.
 //!
 //! The export writes nothing until every file has passed every check. If a check or a write fails,
 //! the export writes no pointer, so `latest.json` keeps naming the last good release.
@@ -32,7 +30,7 @@ use storage::shared::Sha256Digest;
 use crate::contract::{CheckFailure, Contract, FileCheck, FileKind};
 use crate::file_source::{FileRow, FileSource};
 use crate::layouts::layouts_row;
-use crate::release_store::{ReleaseObject, ReleaseStore};
+use crate::release_store::{ReleaseObject, ReleaseStore, ReleaseStoreError};
 use crate::shared::BuildId;
 use constants::{
     ARCHIVE_CONTENT_TYPE, ARCHIVE_NAME, COMPANIES_PATH, JSON_CONTENT_TYPE, LAYOUTS_PATH,
@@ -81,7 +79,7 @@ pub struct Manifest {
 /// company file and no other company.
 ///
 /// It also runs the plausibility checks on each company file. Their hits go into the report and fail
-/// no file.
+/// no file. [`write_plausibility_report`] writes the report.
 ///
 /// Returns the [`Manifest`] and the [`PlausibilityReport`] of the written release.
 ///
@@ -98,8 +96,8 @@ pub struct Manifest {
 ///
 /// # Panics
 ///
-/// Panics if [`layouts_row`] panics. The serialization of the manifest and of the report never
-/// panics, because both hold only strings, numbers, and maps with string keys.
+/// Panics if [`layouts_row`] panics. The serialization of the manifest never panics, because the
+/// manifest holds only strings, numbers, and maps with string keys.
 pub async fn export<S, R>(
     source: &S,
     store: &R,
@@ -126,9 +124,6 @@ where
     let manifest_bytes = Bytes::from(serde_json::to_vec_pretty(&manifest).expect(
         "Given a manifest of strings, numbers, and maps with string keys, the serialization should always succeed",
     ));
-    let report_bytes = Bytes::from(serde_json::to_vec_pretty(&report).expect(
-        "Given a report of strings, numbers, and maps with string keys, the serialization should always succeed",
-    ));
     store
         .put(ReleaseObject {
             name: manifest.archive.clone(),
@@ -139,16 +134,8 @@ where
         .await?;
     store
         .put(ReleaseObject {
-            name: release_object_name(&manifest.as_of, build_id, MANIFEST_NAME),
+            name: release_object_name(&manifest.as_of, &manifest.build_id, MANIFEST_NAME),
             bytes: manifest_bytes.clone(),
-            content_type: JSON_CONTENT_TYPE,
-            cache_control: None,
-        })
-        .await?;
-    store
-        .put(ReleaseObject {
-            name: release_object_name(&manifest.as_of, build_id, PLAUSIBILITY_NAME),
-            bytes: report_bytes,
             content_type: JSON_CONTENT_TYPE,
             cache_control: None,
         })
@@ -162,6 +149,40 @@ where
         })
         .await?;
     Ok((manifest, report))
+}
+
+/// Writes the plausibility report into the folder of the release, as
+/// `releases/<as_of>-<build_id>/plausibility.json`.
+///
+/// The report is no part of [`export`], so a failed write stops no release.
+///
+/// # Errors
+///
+/// Returns a [`ReleaseStoreError`] if the store cannot write the object.
+///
+/// # Panics
+///
+/// The serialization of the report never panics, because the report holds only strings, numbers,
+/// and maps with string keys.
+pub async fn write_plausibility_report<R>(
+    store: &R,
+    manifest: &Manifest,
+    report: &PlausibilityReport,
+) -> Result<(), ReleaseStoreError>
+where
+    R: ReleaseStore + ?Sized,
+{
+    let bytes = Bytes::from(serde_json::to_vec_pretty(report).expect(
+        "Given a report of strings, numbers, and maps with string keys, the serialization should always succeed",
+    ));
+    store
+        .put(ReleaseObject {
+            name: release_object_name(&manifest.as_of, &manifest.build_id, PLAUSIBILITY_NAME),
+            bytes,
+            content_type: JSON_CONTENT_TYPE,
+            cache_control: None,
+        })
+        .await
 }
 
 /// The files of a release while the export reads them: the archive, and what the checks across
@@ -326,7 +347,7 @@ impl ReleaseFiles {
         let archive = self.archive.finish()?;
         let manifest = Manifest {
             schema_versions: self.schema_versions,
-            archive: release_object_name(&as_of, build_id, ARCHIVE_NAME),
+            archive: release_object_name(&as_of, &build_id.to_string(), ARCHIVE_NAME),
             as_of,
             build_id: build_id.to_string(),
             sha256: Sha256Digest::of(&archive),
@@ -338,7 +359,7 @@ impl ReleaseFiles {
 }
 
 /// Returns the name of an object in the folder of the release, `releases/<as_of>-<build_id>/`.
-fn release_object_name(as_of: &str, build_id: &BuildId, object: &str) -> String {
+fn release_object_name(as_of: &str, build_id: &str, object: &str) -> String {
     format!("{RELEASES_FOLDER}/{as_of}-{build_id}/{object}")
 }
 
@@ -399,7 +420,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_pointer_after_the_other_objects_when_every_check_passes() {
+    async fn should_write_the_archive_then_the_manifest_then_the_pointer_when_every_check_passes() {
         let source = FakeFileSource::new(fixture_rows(), 3);
         let store = RecordingReleaseStore::new();
         export(&source, &store, &build_id()).await.expect(
@@ -409,7 +430,6 @@ mod tests {
         let expected_result = vec![
             "releases/2026-12-04-run_1/gold.tar.gz".to_owned(),
             "releases/2026-12-04-run_1/manifest.json".to_owned(),
-            "releases/2026-12-04-run_1/plausibility.json".to_owned(),
             "latest.json".to_owned(),
         ];
 
@@ -482,7 +502,32 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_company_into_the_report_when_a_plausibility_check_hits_it() {
+    async fn should_write_the_report_into_the_folder_of_the_release() {
+        let source = FakeFileSource::new(fixture_rows(), 100);
+        let store = RecordingReleaseStore::new();
+        let (manifest, report) = export(&source, &store, &build_id())
+            .await
+            .expect("Given files that follow the contract, the export should always succeed");
+
+        let expected_result = Some((
+            "releases/2026-12-04-run_1/plausibility.json".to_owned(),
+            json!(report),
+        ));
+
+        write_plausibility_report(&store, &manifest, &report)
+            .await
+            .expect("Given a recording store, the write should always succeed");
+        let result = store.objects().pop().map(|object| {
+            let body: Value = serde_json::from_slice(&object.bytes)
+                .expect("Given a report that the store wrote, the object should always be JSON");
+            (object.name, body)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_company_in_the_report_when_a_plausibility_check_hits_it() {
         let rows = replace_body(fixture_rows(), APPLE_PATH, |body| {
             body["shares"] = json!({
                 "period_ends": ["2026-09-26"],
@@ -517,11 +562,9 @@ mod tests {
 
         let expected_result = BTreeMap::from([("0000320193".to_owned(), "2026-09-26".to_owned())]);
 
-        export(&source, &store, &build_id()).await.expect(
+        let (_, report) = export(&source, &store, &build_id()).await.expect(
             "Given a company file that follows the contract, the export should always succeed",
         );
-        let report: PlausibilityReport = serde_json::from_slice(&store.objects()[2].bytes)
-            .expect("Given a report that the export wrote, the object should always be a report");
         let result = report.checks["issued_shown_as_outstanding"]
             .companies
             .clone();
@@ -540,7 +583,7 @@ mod tests {
 
         let expected_result = Sha256Digest::of(&objects[0].bytes);
 
-        let pointer: Manifest = serde_json::from_slice(&objects[3].bytes).expect(
+        let pointer: Manifest = serde_json::from_slice(&objects[2].bytes).expect(
             "Given a pointer that the export wrote, the pointer should always be a manifest",
         );
         let result = pointer.sha256;
@@ -555,7 +598,7 @@ mod tests {
         export(&source, &store, &build_id()).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
-        let pointer = &store.objects()[3];
+        let pointer = &store.objects()[2];
 
         let expected_result = (Some("no-store"), "application/json");
 

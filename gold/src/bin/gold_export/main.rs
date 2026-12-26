@@ -19,7 +19,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use assay::PlausibilityReport;
-use gold::export::{Manifest, export};
+use gold::export::{Manifest, export, write_plausibility_report};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
 use gold::release_store::GcsReleaseStore;
@@ -129,5 +129,14 @@ async fn run(
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
-    Ok(export(&source, &store, &settings.build_id).await?)
+    let (manifest, report) = export(&source, &store, &settings.build_id).await?;
+    // The release is complete without the report, so a failed write only warns.
+    if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
+        tracing::warn!(
+            event = "plausibility_report_write_failed",
+            message = "The export job wrote the release without its plausibility report",
+            error = %error,
+        );
+    }
+    Ok((manifest, report))
 }

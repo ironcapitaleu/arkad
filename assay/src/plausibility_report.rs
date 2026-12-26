@@ -9,8 +9,7 @@ use serde_json::Value;
 
 use crate::PlausibilityCheck;
 
-/// The hits of each plausibility check in one release. The object `plausibility.json` of the
-/// release holds it as JSON.
+/// The hits of each plausibility check in one release.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlausibilityReport {
     /// The hits by the name of the check. A check without a hit has an entry too.
@@ -28,20 +27,24 @@ pub struct CheckHits {
     pub companies: BTreeMap<String, String>,
 }
 
+impl CheckHits {
+    /// Creates the [`CheckHits`] of a check without a hit.
+    const fn new(check: PlausibilityCheck) -> Self {
+        Self {
+            version: check.version(),
+            count: 0,
+            companies: BTreeMap::new(),
+        }
+    }
+}
+
 impl PlausibilityReport {
-    /// Creates a report with every check and no hit.
+    /// Creates a new [`PlausibilityReport`] with every check and no hit.
     #[must_use]
     pub fn new() -> Self {
         let checks = PlausibilityCheck::ALL
             .iter()
-            .map(|check| {
-                let hits = CheckHits {
-                    version: check.version(),
-                    count: 0,
-                    companies: BTreeMap::new(),
-                };
-                (check.to_string(), hits)
-            })
+            .map(|check| (check.to_string(), CheckHits::new(*check)))
             .collect();
         Self { checks }
     }
@@ -53,10 +56,12 @@ impl PlausibilityReport {
             let Some(date) = check.latest_hit(body) else {
                 continue;
             };
-            if let Some(hits) = self.checks.get_mut(&check.to_string()) {
-                hits.companies.insert(cik.to_owned(), date.to_owned());
-                hits.count = hits.companies.len();
-            }
+            let hits = self
+                .checks
+                .entry(check.to_string())
+                .or_insert_with(|| CheckHits::new(check));
+            hits.companies.insert(cik.to_owned(), date.to_owned());
+            hits.count = hits.companies.len();
         }
     }
 }
@@ -84,6 +89,42 @@ mod tests {
             "missing_buyback": {"version": 1, "count": 0, "companies": {}},
         }});
 
+        let result = json!(report);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_company_when_a_check_hits_it() {
+        let entry = |concept: &str, value: i64| {
+            json!({
+                "concept": concept,
+                "place": "company",
+                "period_ends": ["2025-12-31"],
+                "values": [value],
+                "filed": ["2026-02-19"],
+            })
+        };
+        let body = json!({
+            "shares": {"period_ends": ["2025-12-31"], "shares_outstanding": [1_000]},
+            "share_counts": {
+                "counts": [
+                    entry("CommonSharesIssued", 1_000),
+                    entry("CommonTreasurySharesHeld", 100),
+                ],
+                "splits": [],
+            },
+        });
+        let mut report = PlausibilityReport::new();
+
+        let expected_result = json!({"checks": {
+            "issued_shown_as_outstanding": {
+                "version": 1, "count": 1, "companies": {"0000320193": "2025-12-31"},
+            },
+            "missing_buyback": {"version": 1, "count": 0, "companies": {}},
+        }});
+
+        report.add_company("0000320193", &body);
         let result = json!(report);
 
         assert_eq!(result, expected_result);

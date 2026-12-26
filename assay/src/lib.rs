@@ -7,7 +7,7 @@
 //! date of the file with such a value. It is a suspect, not a proven fault, and the check only
 //! reports it.
 //!
-//! [`PlausibilityReport`] collects the companies with a hit of all company files.
+//! [`PlausibilityReport`] holds the companies with a hit, by check.
 //!
 //! ## Modules
 //!
