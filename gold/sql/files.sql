@@ -632,6 +632,11 @@ rule_texts AS (
       'The filing reports no total and no line that adds to this one. If it reports both lines, cash and due from banks counts.'
     ),
     STRUCT(
+      'us-gaap/balance-line/cash-and-equivalents@1',
+      'The cash line of the balance sheet, from an element that can also hold restricted cash',
+      'The filing reports no other cash line and no amount of restricted cash. So this line counts as the cash and cash equivalents.'
+    ),
+    STRUCT(
       'us-gaap/total/cash-and-equivalents@1',
       'Cash and due from banks + interest-bearing deposits in banks',
       'The filing of a bank reports no total, so its two lines add up.'

@@ -11,6 +11,7 @@ use xbrl::core::elements::{
     BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
 };
 use xbrl::core::taxonomy::Taxonomy;
+use xbrl::core::taxonomy::balance_line::BalanceLineRules;
 use xbrl::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use xbrl::us_gaap::UsGaap;
 use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_WORDS;
@@ -147,8 +148,8 @@ fn mapped_elements(
     elements.into_iter().map(str::to_owned).collect()
 }
 
-/// Returns each element that can give a value of the line: its aliases, its parts, and the lines of its
-/// totals, in alphabetical order.
+/// Returns each element that can give a value of the line: its aliases, its parts, the lines of its totals, and
+/// the lines of its balance line rule, in alphabetical order.
 fn counting_elements(taxonomy: &UsGaap, line: CanonicalElementKind) -> Vec<String> {
     let elements: BTreeSet<&str> = taxonomy
         .aliases()
@@ -161,6 +162,13 @@ fn counting_elements(taxonomy: &UsGaap, line: CanonicalElementKind) -> Vec<Strin
                 .flat_map(LineTotal::added_and_subtracted_lines);
             aliases.concepts.iter().chain(parts).chain(lines)
         })
+        .chain(
+            taxonomy
+                .balance_line_rules()
+                .iter()
+                .filter(|rule| rule.element == line)
+                .flat_map(|rule| &rule.lines),
+        )
         .map(ConceptName::local_name)
         .collect();
     elements.into_iter().map(str::to_owned).collect()

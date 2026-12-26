@@ -20,6 +20,7 @@ use xbrl::core::elements::{
 };
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
+use xbrl::core::taxonomy::balance_line::BalanceLineRules;
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
 use xbrl::us_gaap::mappings::{
@@ -398,6 +399,12 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             .map(str::to_owned),
         )
         .chain(confirmed_rules(&taxonomy))
+        .chain(
+            taxonomy
+                .balance_line_rules()
+                .iter()
+                .map(|rule| rule.rule.to_string()),
+        )
         .chain(EARLIER_RULES.map(str::to_owned))
         .chain(
             [

@@ -8,6 +8,7 @@ use std::collections::BTreeMap;
 use thiserror::Error;
 
 use super::Taxonomy;
+use super::balance_line::BalanceLineRules;
 use super::family::FamilyDeclaration;
 use super::filed_sum::FiledSumRules;
 use super::segment::SegmentAxes;
@@ -38,6 +39,7 @@ pub struct Registry<'a> {
     share_class_axes: BTreeMap<usize, &'a dyn ShareClassAxes>,
     template_rules: BTreeMap<usize, &'a dyn TemplateRules>,
     filed_sum_rules: BTreeMap<usize, &'a dyn FiledSumRules>,
+    balance_line_rules: BTreeMap<usize, &'a dyn BalanceLineRules>,
 }
 
 /// One plug-in of a [`Registry`], with or without segment axes.
@@ -99,6 +101,7 @@ impl<'a> Registry<'a> {
             share_class_axes: BTreeMap::new(),
             template_rules: BTreeMap::new(),
             filed_sum_rules: BTreeMap::new(),
+            balance_line_rules: BTreeMap::new(),
         })
     }
 
@@ -180,6 +183,32 @@ impl<'a> Registry<'a> {
         Ok(self)
     }
 
+    /// Returns the registry with the balance line rules of one of its plug-ins.
+    ///
+    /// `rules` must be the same object as a plug-in of the registry, so the rules and the release of
+    /// a candidate always come from one taxonomy.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`RegistryError::MissingBalanceLinePlugin`] if no plug-in of the registry is `rules`,
+    /// and [`RegistryError::DuplicateBalanceLineRules`] if the plug-in has balance line rules already.
+    pub fn with_balance_line_rules(
+        mut self,
+        rules: &'a dyn BalanceLineRules,
+    ) -> Result<Self, RegistryError> {
+        let index =
+            self.index_of(rules)
+                .ok_or_else(|| RegistryError::MissingBalanceLinePlugin {
+                    release: rules.release().id.clone(),
+                })?;
+        if self.balance_line_rules.insert(index, rules).is_some() {
+            return Err(RegistryError::DuplicateBalanceLineRules {
+                release: rules.release().id.clone(),
+            });
+        }
+        Ok(self)
+    }
+
     /// Returns the index of the plug-in that is the same object as `taxonomy`.
     fn index_of(&self, taxonomy: &dyn Taxonomy) -> Option<usize> {
         self.plugins
@@ -227,6 +256,14 @@ impl<'a> Registry<'a> {
     pub fn filed_sum_rules(&self, family: &NamespaceFamily) -> Option<&'a dyn FiledSumRules> {
         let index = self.families.get(family)?.resolver?;
         self.filed_sum_rules.get(&index).copied()
+    }
+
+    /// Returns the balance line rules of each plug-in that has them, in the order the registry received the
+    /// plug-ins.
+    pub(in crate::core) fn attached_balance_line_rules(
+        &self,
+    ) -> impl Iterator<Item = &'a dyn BalanceLineRules> {
+        self.balance_line_rules.values().copied()
     }
 
     /// Returns the template rules of each plug-in that resolves its own concept of total assets, in
@@ -367,8 +404,8 @@ fn release_id(plugins: &[Plugin<'_>], index: usize) -> TaxonomyReleaseId {
 }
 
 /// The error of [`Registry::new`], [`Registry::with_plugins`],
-/// [`Registry::with_share_class_axes`], [`Registry::with_template_rules`], and
-/// [`Registry::with_filed_sum_rules`].
+/// [`Registry::with_share_class_axes`], [`Registry::with_template_rules`],
+/// [`Registry::with_filed_sum_rules`], and [`Registry::with_balance_line_rules`].
 ///
 /// The declarations of the plug-ins conflict, or an attach fails. An attach fails if the axes or
 /// rules are not a plug-in of the registry, or if the plug-in has them already.
@@ -464,6 +501,24 @@ pub enum RegistryError {
         "[DuplicateFiledSumRules] The filed sum rules of release '{release}' were attached twice"
     )]
     DuplicateFiledSumRules {
+        /// The release of the plug-in.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The balance line rules are not a plug-in of the registry.
+    #[error(
+        "[MissingBalanceLinePlugin] The balance line rules of release '{release}' are not a plug-in of the registry"
+    )]
+    MissingBalanceLinePlugin {
+        /// The release of the balance line rules.
+        release: TaxonomyReleaseId,
+    },
+
+    /// The balance line rules of one plug-in were attached twice.
+    #[error(
+        "[DuplicateBalanceLineRules] The balance line rules of release '{release}' were attached twice"
+    )]
+    DuplicateBalanceLineRules {
         /// The release of the plug-in.
         release: TaxonomyReleaseId,
     },
@@ -1180,6 +1235,39 @@ mod tests {
         });
 
         let result = registry.with_filed_sum_rules(&us_gaap).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_missing_balance_line_plugin_when_another_object_has_the_release() {
+        let other_build = UsGaap::new();
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+
+        let expected_result = Err(RegistryError::MissingBalanceLinePlugin {
+            release: us_gaap.release().id.clone(),
+        });
+
+        let result = registry.with_balance_line_rules(&other_build).map(|_| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_duplicate_balance_line_rules_when_attached_twice() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_balance_line_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+
+        let expected_result = Err(RegistryError::DuplicateBalanceLineRules {
+            release: us_gaap.release().id.clone(),
+        });
+
+        let result = registry.with_balance_line_rules(&us_gaap).map(|_| ());
 
         assert_eq!(result, expected_result);
     }

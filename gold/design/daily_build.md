@@ -307,7 +307,7 @@ measured bills with and without the variables.
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
-- It has no `scope`, or one of three scopes:
+- It has no `scope`, or one of four scopes:
   - `IncludesFinanceLeases`. Some banks report no other debt value. Where the filing reports the
     leases, their median share is 1.1%, but a few values hold only leases
     ([ADR 0157](../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
@@ -317,6 +317,8 @@ measured bills with and without the variables.
   - `IncludesUnpaidClaims`. Some insurers report one line for the future policy benefits and the unpaid
     claims, and no line for the benefits alone
     ([ADR 0151](../../docs/adr/0151-statement-lines-per-template.md), Amendment 4).
+  - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with an element that
+    also holds restricted cash ([ADR 0185](../../docs/adr/0185-the-cash-line-of-the-balance-sheet.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.
 - It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, `unit`, and

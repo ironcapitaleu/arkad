@@ -1,0 +1,65 @@
+# ADR 0185: The Cash Line of the Balance Sheet
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of STA-1107 |
+| Ticket | [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-26 |
+
+## Context
+
+Some filers report the cash line of their balance sheet with
+`CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`. This **wider element** holds the restricted cash too, and
+it belongs to the end of the cash flow statement. So `CashAndEquivalents` has no value for these filers. Celanese,
+Lincoln National, BorgWarner, and Restaurant Brands are examples.
+
+An alias would be wrong. Many filers use the wider element only in the cash flow statement, where it adds restricted
+cash from other lines of the balance sheet.
+
+## Assumptions
+
+- A filer with a material amount of restricted cash reports that amount.
+- The filings of 2026 stand for the filings of other years.
+
+## Decision
+
+1. **The wider element counts as the cash if it is the cash line of the balance sheet.** The calculation linkbase of the
+   filer must add it to `AssetsCurrent` or `Assets`, and the lines must give the filed total. The same sum holds no
+   other cash line with a value.
+2. **An amount of restricted cash blocks the rule.** It counts at any instant and in any dimensions of the filing.
+3. **The value has the scope `CanIncludeRestrictedCash`.** So a value without a scope of an older filing goes first,
+   and a reader of silver can tell the two apart. Gold takes the value.
+4. **The rule only fills a gap.** An instant with a candidate of `CashAndEquivalents` keeps it.
+5. **The rule has its own ID, `us-gaap/balance-line/cash-and-equivalents@1`.**
+6. **The Notes reader also keeps each group of `cal.tsv` in which such an element is a line.**
+
+The element with the cash of disposal groups does not count, because it holds two extra amounts.
+
+## Options Considered
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the linkbase shows the line on the balance sheet** | Gives a value for the four companies above |
+| B: the wider element as an alias | Wrong for each filer that uses it only in the cash flow statement |
+| C: the label of the line in `pre.tsv` | Labels are free text, and the daily path has no labels |
+
+**Check of option A.** The code of option A ran on the Notes files of 2026-02, 03, 04, 05, 07, 08, and 10. It gives
+1,593 values of 372 companies. For 1,488 of them, the label on the balance sheet names no restricted cash. For 100
+values of 26 companies, such as BorgWarner, it does, but the filing reports no amount of it. For five, the balance
+sheet shows no label for the element.
+
+## Consequences
+
+- 302 companies get a cash value for 1,220 quarters or years that the release of 2026-12-26 lacks.
+- For these 26 companies, the cash can hold an unknown amount of restricted cash. The scope says so, and the
+  explanation of the rule in the public files says so too.
+- A filer that reports an amount of restricted cash and uses the wider element for its cash line still gets no value.
+- Stored units get the values only after a full replay.
+
+## Sources
+
+- The Notes files `2026_02`, `2026_03`, `2026_04`, `2026_05`, `2026_07`, `2026_08`, and `2026_10` of the SEC, with their
+  files `cal.tsv` and `pre.tsv`, read on 2026-12-26.
+- The filings 0001306830-26-000031 of Celanese, 0000059558-26-000016 of Lincoln National, 0000908255-26-000011 of
+  BorgWarner, and 0001618755-26-000009 of Restaurant Brands.
+- The release of the gold files of 2026-12-26.

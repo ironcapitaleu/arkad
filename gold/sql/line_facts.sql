@@ -84,6 +84,8 @@ WITH
       'Cash',
       'CashAndCashEquivalentsAtCarryingValue',
       'CashAndDueFromBanks',
+      'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+      'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations',
       'InterestBearingDepositsInBanks'
     ]) AS element
     UNION ALL

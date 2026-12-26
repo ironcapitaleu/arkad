@@ -2699,6 +2699,35 @@ pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
 pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
     "us-gaap/total/provision-for-credit-losses@1";
 
+/// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
+    "us-gaap/balance-line/cash-and-equivalents@1";
+
+/// The elements that hold cash with restricted cash and that a filer uses for the cash line of its balance sheet.
+/// The element with the cash of disposal groups is not in the list, because it holds two extra amounts.
+pub const CASH_WITH_RESTRICTED_CASH: &[&str] = &[
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations",
+];
+
+/// The totals of the balance sheet that can hold the cash line.
+pub const TOTALS_WITH_CASH: &[&str] = &["AssetsCurrent", "Assets"];
+
+/// The elements that hold a share of the cash next to another line of cash.
+pub const SHARES_OF_CASH: &[&str] = &[
+    "Cash",
+    "CashAndDueFromBanks",
+    "CashEquivalentsAtCarryingValue",
+    "InterestBearingDepositsInBanks",
+    "FederalFundsSold",
+];
+
+/// The starts of the names of elements that hold cash with restricted cash, so they report no restricted cash alone.
+pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
+    "CashCashEquivalentsRestrictedCash",
+    "CashAndCashEquivalentsRestricted",
+];
+
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
 pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
