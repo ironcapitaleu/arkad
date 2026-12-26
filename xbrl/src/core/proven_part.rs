@@ -40,8 +40,8 @@ const PROVEN_BY_INCOME: [(CanonicalElementKind, CanonicalElementKind); 1] = [(
 /// chain of sums from the part to the operating income, and each sum of the chain passes three tests:
 ///
 /// 1. The weight of the part, or of the sum below, is 1.
-/// 2. No other line with a weight above zero has a value other than zero or a conflict. So no other
-///    line adds to the income. The rule does not see a second revenue that a cost line nets.
+/// 2. No other line with a weight above zero has a value other than zero or a conflict. The rule does
+///    not see a second revenue that a cost line nets, or that a cost line holds as a negative value.
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
 ///
