@@ -1,5 +1,5 @@
 {
-  "description": "`WalMart` and `WalmartInc.Member` map to the CIK of Walmart. `CustomerA` stays as filed. A name outside the list gets no link, even if it starts with a listed name. A listed name without a company in gold gets no link. Apple gets no link from Duolingo, because Duolingo sells through the store of Apple. The instance unit wins over the Notes unit. A share of an earlier year, a share of a 10-Q, a customer with two shares, and the member `NoOtherCustomer` stay out. An amendment without shares changes nothing.",
+  "description": "`WalMart` and `WalmartInc.Member` map to the CIK of Walmart. `CustomerA` stays as filed. A name outside the list gets no link, even if it starts with a listed name. A listed name without a company in gold gets no link. Apple gets no link from Duolingo, because Duolingo sells through the store of Apple. The instance unit wins over the Notes unit. A share of an earlier year, a share of a 10-Q, a customer with two shares, and the member `NoOtherCustomer` stay out. An amendment without shares changes nothing. An amendment with shares replaces its report, also if the two dates differ by three days, and the annual period end gives the date. The latest Notes unit counts. A company gets no link to itself. GE HealthCare gets a link from 2022 on.",
   "sql": "customers.sql",
   "mode": "select",
   "args": {}
