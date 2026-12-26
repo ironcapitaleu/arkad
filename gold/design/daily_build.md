@@ -695,8 +695,8 @@ service account `gold-export`.
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 changes no value of a file. It computes only fields of the manifest, such as `sha256` and
-`companies_with_segment_excess`. Each row holds the path and the JSON text of one file. The job adds one file that
-no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
+`companies_with_segment_excess`, and the plausibility report. Each row holds the path and the JSON
+text of one file. The job adds one file that no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
 
@@ -728,6 +728,20 @@ error names the file and the check:
 After the last page, the check `company_listing` runs: each company of `companies.json` has a
 company file, and `companies.json` lists each company file once.
 
+### Plausibility Report
+
+The job runs the checks of [`assay/DESIGN.md`](../../assay/DESIGN.md) on each company file, after the
+ten checks above. After the pointer, it writes the hits to `plausibility.json` in the folder of the
+release. If that write fails, the job logs the `warn` event `plausibility_report_write_failed`, and
+the release stays valid. For each check, the object holds the `version` of the rule, the `count` of
+companies, and `companies`, the latest date with a hit by CIK.
+
+After the export, the job logs the event `plausibility_check_finished` once per check, with its count
+and its companies.
+
+The checks run no query, so BigQuery bills nothing for them
+([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
+
 ## Bucket and Paths
 
 The job writes the release to the bucket `<project>-gold-files`, `arkad-dev-516509-gold-files` in
@@ -737,6 +751,7 @@ development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so an
 | ---- | ------- |
 | `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
 | `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, its count of `files`, and `companies_with_segment_excess` |
+| `releases/<as_of>-<build_id>/plausibility.json` | For each plausibility check, the companies with a hit ("Plausibility Report") |
 | `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
 
 `companies_with_segment_excess` is a data-quality report. Per segment axis, it counts the companies whose
@@ -746,7 +761,7 @@ always an error. The count stops no release. If it rises from one release to the
 `gold/DESIGN.md`, "`segments`", step 6.
 [ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
 
-The job writes `latest.json` last. If a check fails, the job writes no pointer, so `latest.json`
+The job writes `latest.json` after the archive and the manifest. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after
 90 days.
 

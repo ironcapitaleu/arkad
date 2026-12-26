@@ -18,7 +18,8 @@ use std::env;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use gold::export::export;
+use assay::PlausibilityReport;
+use gold::export::{Manifest, export, write_plausibility_report};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
 use gold::release_store::GcsReleaseStore;
@@ -71,7 +72,7 @@ async fn main() -> ExitCode {
         build_id = %settings.build_id,
     );
     match run(&settings, env::var_os(CLOUD_RUN_JOB_ENV_VAR).is_some()).await {
-        Ok(manifest) => {
+        Ok((manifest, report)) => {
             tracing::info!(
                 event = "export_finished",
                 message = "The export job wrote the release and the pointer",
@@ -83,6 +84,7 @@ async fn main() -> ExitCode {
                 }),
                 sha256 = %manifest.sha256,
             );
+            log_plausibility(&report);
             ExitCode::SUCCESS
         }
         Err(error) => {
@@ -96,11 +98,24 @@ async fn main() -> ExitCode {
     }
 }
 
+/// Logs the count and the companies of each plausibility check.
+fn log_plausibility(report: &PlausibilityReport) {
+    for (check, hits) in &report.checks {
+        tracing::info!(
+            event = "plausibility_check_finished",
+            message = "A plausibility check counted the companies with a suspect value",
+            check = %check,
+            count = hits.count,
+            context = %serde_json::json!({ "companies": hits.companies }),
+        );
+    }
+}
+
 /// Builds the source and the store of the run, and exports the release.
 async fn run(
     settings: &Settings,
     on_cloud_run: bool,
-) -> Result<gold::export::Manifest, Box<dyn std::error::Error>> {
+) -> Result<(Manifest, PlausibilityReport), Box<dyn std::error::Error>> {
     let token_source: Arc<dyn AccessTokenSource> = if on_cloud_run {
         let metadata_url = Url::parse(METADATA_SERVER_URL)
             .expect("Given the hardcoded metadata server URL, the parse should always succeed");
@@ -114,5 +129,14 @@ async fn run(
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
-    Ok(export(&source, &store, &settings.build_id).await?)
+    let (manifest, report) = export(&source, &store, &settings.build_id).await?;
+    // The release is complete without the report, so a failed write only warns.
+    if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
+        tracing::warn!(
+            event = "plausibility_report_write_failed",
+            message = "The export job wrote the release without its plausibility report",
+            error = %error,
+        );
+    }
+    Ok((manifest, report))
 }
