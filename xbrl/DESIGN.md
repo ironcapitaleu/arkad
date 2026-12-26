@@ -939,7 +939,7 @@ The changes are to comments and to the new lists.
 | ---- | ------- |
 | `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts. Their siblings are their own other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendments 2 and 4). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
 | `OperatingIncome`, `Assets`, `Liabilities` | stays |
-| `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1) |
+| `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1). If the discontinued flow is not zero, the flow parts decide ([ADR 0182](../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)) |
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashAndCashEquivalents` joins the list with the scope `ExcludesRestrictedCash`. `EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations` joins the parts with the same scope, and its other part is `EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations` |
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
@@ -2447,6 +2447,23 @@ with an element below it in the calculation tree. For these filings,
   too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
   an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
+**Flow parts.** Some filers report no cash flow total, only the flow of the continuing and the flow of the discontinued
+operations. `core::flow_part` gives such a filing the total of the operating, the investing, or the financing cash flow
+([ADR 0182](../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). It runs after tiers 1 and 2, before the line sum. A total with a
+candidate, blocked or not, stays as it is.
+
+- **Linkbase.** If the calculation linkbase of the filer adds both flows up to one parent, `us-gaap/proven-sum/<flow>@1` gives
+  their sum with the confidence `Computed`. If it places the discontinued flow below the continuing flow,
+  `us-gaap/proven-part/<flow>@1` gives the continuing flow with the confidence `Synonym`. If two roles differ, it proves
+  nothing.
+- **Change in cash.** If the linkbase proves nothing, the flows and the effect of exchange rates must give the net change in
+  cash, within the rounding. If they match it only with the discontinued flows, the total is the sum. If they match it only
+  without them, this proves nothing, because a filer can reconcile only the continuing cash.
+- **Contradiction.** If the linkbase places the discontinued flow below the continuing flow, but the flows match the change in
+  cash only with both, the total stays empty.
+- **No proof.** The total stays empty.
+- **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
+
 **Filed sum of the capital expenditures.** After the rules above, `core::filed_sum` reads
 the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Its sum
 decides before the elements. The caller
@@ -3698,6 +3715,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
 - `us-gaap/confirmed-total/capital-expenditures@1`: a value of the rule `us-gaap/total/capital-expenditures@1` that the
   filed sum confirms. The start `confirmed-` can stand before `alias`, `total`, and `parts-total`.
+- `us-gaap/proven-sum/operating-cash-flow@1`: the sum of the continuing and the discontinued flow, which the filing proves
+  to be separate. It counts as a filed total.
+- `us-gaap/proven-part/operating-cash-flow@1`: the continuing flow, which the filing proves to hold the discontinued
+  flow. It counts as a filed total.
 - `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").

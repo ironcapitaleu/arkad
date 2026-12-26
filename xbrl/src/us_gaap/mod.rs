@@ -31,6 +31,7 @@ use crate::core::rule::RuleId;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
+use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
     LineTotal, PartAliases,
@@ -274,6 +275,7 @@ pub struct UsGaap {
     families: Vec<FamilyDeclaration>,
     aliases: Vec<ConceptAliases>,
     filed_sum_rules: Vec<FiledSumRule>,
+    flow_part_rules: Vec<FlowPartRule>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
@@ -315,6 +317,7 @@ impl UsGaap {
                 &calculation_tree,
             ),
             filed_sum_rules: vec![capital_expenditures_filed_sum()],
+            flow_part_rules: mappings::FLOW_PARTS.iter().map(flow_part_rule).collect(),
             calculation_tree,
             elements: taxonomy::ELEMENTS
                 .iter()
@@ -438,6 +441,12 @@ impl ShareClassAxes for UsGaap {
 impl FiledSumRules for UsGaap {
     fn filed_sum_rules(&self) -> &[FiledSumRule] {
         &self.filed_sum_rules
+    }
+}
+
+impl FlowPartRules for UsGaap {
+    fn flow_part_rules(&self) -> &[FlowPartRule] {
+        &self.flow_part_rules
     }
 }
 
@@ -649,6 +658,21 @@ fn capital_expenditures_filed_sum() -> FiledSumRule {
         section_totals: concepts(mappings::INVESTING_CASH_FLOW_TOTALS),
         statement_marks: concepts(mappings::OPERATING_CASH_FLOW_TOTALS),
         words: mappings::CAPITAL_EXPENDITURES_WORDS,
+    }
+}
+
+/// Returns the flow part rule of one definition.
+fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
+    let rule = |id: &str| {
+        RuleId::from_str(id)
+            .expect("Given a rule ID of the definitions, the parse should always succeed")
+    };
+    FlowPartRule {
+        total: definition.total.element(),
+        continuing: concept(US_GAAP_FAMILY, definition.continuing),
+        discontinued: concept(US_GAAP_FAMILY, definition.discontinued),
+        sum_rule: rule(definition.sum_rule),
+        part_rule: rule(definition.part_rule),
     }
 }
 
@@ -2273,6 +2297,35 @@ mod tests {
         };
 
         let result = line_total(&definition, &CalculationTree::default());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_flows_of_the_part_rule_for_each_flow_part_rule() {
+        let us_gaap = UsGaap::new();
+
+        let expected_result = vec![
+            "us-gaap/part/operating-cash-flow@1",
+            "us-gaap/part/investing-cash-flow@1",
+            "us-gaap/part/financing-cash-flow@1",
+        ];
+
+        let result: Vec<String> = us_gaap
+            .flow_part_rules()
+            .iter()
+            .filter_map(|flow| {
+                let aliases = us_gaap
+                    .aliases()
+                    .iter()
+                    .find(|aliases| aliases.element == flow.total)?;
+                aliases.parts.as_ref().filter(|parts| {
+                    parts.parts.contains(&flow.continuing)
+                        && parts.other_parts.contains(&flow.discontinued)
+                })
+            })
+            .map(|parts| parts.rule.to_string())
+            .collect();
 
         assert_eq!(result, expected_result);
     }

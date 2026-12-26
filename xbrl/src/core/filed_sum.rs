@@ -152,7 +152,7 @@ impl PeriodKey {
         })
     }
 
-    fn of_candidate(candidate: &Candidate) -> Self {
+    pub(super) fn of_candidate(candidate: &Candidate) -> Self {
         Self {
             entity: candidate.entity.clone(),
             period: candidate.period,
@@ -361,7 +361,7 @@ pub(super) fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &V
 }
 
 /// Returns half of the last place that `decimals` gives, or zero if the value is exact or states no precision.
-fn half_unit(decimals: Option<Decimals>) -> BigDecimal {
+pub(super) fn half_unit(decimals: Option<Decimals>) -> BigDecimal {
     match decimals {
         Some(Decimals::Finite(places)) => BigDecimal::new(5.into(), i64::from(places) + 1),
         Some(Decimals::Infinite) | None => BigDecimal::zero(),

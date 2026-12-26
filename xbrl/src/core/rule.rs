@@ -52,7 +52,8 @@ impl RuleId {
     pub const NARROW_PART_KIND: &'static str = "narrow-part";
 
     /// The kind of a rule that picks a part that the calculation linkbase of the filer proves to be the whole,
-    /// as in `us-gaap/proven-part/revenue@2`. Its value counts as a filed total.
+    /// as in `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/operating-cash-flow@1`. Its value counts as
+    /// a filed total.
     pub const PROVEN_PART_KIND: &'static str = "proven-part";
 
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
@@ -69,6 +70,10 @@ impl RuleId {
     /// The kind of a rule that gives zero, because a complete statement has no such line, as in
     /// `us-gaap/none-reported/capital-expenditures@1`.
     pub const NONE_REPORTED_KIND: &'static str = "none-reported";
+
+    /// The kind of a rule that adds the two flows of a cash flow total, because the filing proves that they are its
+    /// parts, as in `us-gaap/proven-sum/operating-cash-flow@1`.
+    pub const PROVEN_SUM_KIND: &'static str = "proven-sum";
 
     /// The start of the kind of a rule whose value the calculation linkbase of the filer confirms, as in
     /// `us-gaap/confirmed-alias/capital-expenditures@1`. The rest of the kind names the rule that gave the value.

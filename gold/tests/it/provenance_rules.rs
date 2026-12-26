@@ -20,6 +20,7 @@ use xbrl::core::elements::{
 };
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
+use xbrl::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
 use xbrl::us_gaap::mappings::{
@@ -53,6 +54,12 @@ const LINES: [CanonicalElementKind; 17] = [
 
 /// The element that the part rule and the sum of the dividends share. The script picks one of the two rules.
 const ELEMENT_OF_TWO_RULES: &str = "PaymentsOfDividendsCommonStock";
+
+/// The parts of the operating cash flow. The script picks the rule of a fourth quarter from both.
+const OPERATING_CASH_FLOW_PARTS: [&str; 2] = [
+    "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+    "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+];
 
 /// The rules of an earlier version that silver still holds values of.
 const EARLIER_RULES: [&str; 2] = [
@@ -154,6 +161,32 @@ fn capital_expenditures(taxonomy: &UsGaap) -> &ConceptAliases {
         )
 }
 
+/// Returns the flow part rule of the operating cash flow.
+fn operating_cash_flow_parts(taxonomy: &UsGaap) -> &FlowPartRule {
+    taxonomy
+        .flow_part_rules()
+        .iter()
+        .find(|rule| rule.total == CashFlowConcept::OperatingCashFlow.element())
+        .expect(
+            "Given the mappings of US GAAP, the operating cash flow should always have two parts",
+        )
+}
+
+/// Returns the rules that the script can give the continuing flow in a fourth quarter, in the order of its
+/// branches.
+fn rules_of_the_continuing_flow() -> Vec<&'static str> {
+    let (_, after_start) = FILES
+        .split_once("ContinuingOperations' THEN CASE")
+        .expect("Given the script maps the element, the branch should always be in the text");
+    let (branch, _) = after_start
+        .split_once("\n      END")
+        .expect("Given the script is valid SQL, the branch should always end");
+    branch
+        .split('\'')
+        .filter(|text| text.starts_with("us-gaap/"))
+        .collect()
+}
+
 /// Returns the rules of the capital expenditures whose value a filed sum confirms.
 fn confirmed_rules(taxonomy: &UsGaap) -> Vec<String> {
     let aliases = capital_expenditures(taxonomy);
@@ -222,8 +255,18 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
                 });
             totals.chain(parts).chain(lines)
         })
-        .filter(|(concept, _)| concept.local_name() != ELEMENT_OF_TWO_RULES)
+        .filter(|(concept, _)| {
+            concept.local_name() != ELEMENT_OF_TWO_RULES
+                && !OPERATING_CASH_FLOW_PARTS.contains(&concept.local_name())
+        })
         .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
+        .chain([(
+            operating_cash_flow_parts(&taxonomy)
+                .discontinued
+                .local_name()
+                .to_owned(),
+            operating_cash_flow_parts(&taxonomy).sum_rule.to_string(),
+        )])
         .collect();
 
     let result = rules_of_elements();
@@ -254,6 +297,31 @@ fn should_name_the_sum_and_the_part_for_dividends_on_common_stock() {
     let expected_result: Vec<String> = total.chain(part).collect();
 
     let result = rules_of_the_dividends_on_common_stock();
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_sum_the_proven_part_and_the_part_for_the_continuing_flow() {
+    let taxonomy = UsGaap::new();
+    let flows = operating_cash_flow_parts(&taxonomy);
+    let part = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == flows.total)
+        .and_then(|aliases| aliases.parts.as_ref())
+        .expect(
+            "Given the mappings of US GAAP, the operating cash flow should always have a part rule",
+        )
+        .rule_of(&flows.continuing);
+
+    let expected_result = vec![
+        flows.sum_rule.to_string(),
+        flows.part_rule.to_string(),
+        part.to_string(),
+    ];
+
+    let result = rules_of_the_continuing_flow();
 
     assert_eq!(result, expected_result);
 }
@@ -301,6 +369,9 @@ fn should_name_the_needed_line_of_the_line_total_for_fourth_quarters() {
     let (_, branch) = FILES
         .split_once("WHEN concept != 'CapitalExpenditures'")
         .expect("Given the script maps the capital expenditures, the branch should always be in the text");
+    let (branch, _) = branch
+        .split_once("END AS rule")
+        .expect("Given the script is valid SQL, the branch should always end");
     let result: BTreeSet<&str> = branch
         .split("COUNTIF(element = '")
         .skip(1)
@@ -392,6 +463,10 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             .map(str::to_owned),
         )
         .chain(confirmed_rules(&taxonomy))
+        .chain([
+            operating_cash_flow_parts(&taxonomy).sum_rule.to_string(),
+            operating_cash_flow_parts(&taxonomy).part_rule.to_string(),
+        ])
         .chain(EARLIER_RULES.map(str::to_owned))
         .chain(
             [
