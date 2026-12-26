@@ -229,35 +229,39 @@ same filing, a line of lease income stops that part. NextEra then has no revenue
 2025-09-30.
 
 **Decision.** `RegulatedAndUnregulatedOperatingRevenue` joins the alias list of `Revenue`, after
-`RevenuesNetOfInterestExpense`.
+`RevenuesNetOfInterestExpense`. It gives a segment value only if the filing shows that it is the whole: the filing
+reports it without dimensions, within 0.5% of the revenue of the company. Oncor reports it for one line of a product, 3
+million USD next to a contract revenue of 1,696 million (0001193311-26-000007).
 
 **Options.** Measured on 2026-12-26 on the as-is facts of 15 Notes units: 2012q1, 2014q1, 2016q1, 2018q1, 2019q3, 2021q3,
 2023q1, 2025q1, and 7 months of 2026.
 
 | Option | Periods without a filed total that get the element | Wrong values found |
 | ------ | -------------------------------------------------- | ------------------ |
-| **Last alias (chosen)** | 830, at 37 companies | 0 |
+| **Last alias (chosen)** | 830, at 37 companies | 0 in the 402 periods that a check can test |
 | First alias, before `Revenues` | 830, and each period that has both | 61 of 164 periods with both differ from `Revenues` |
 | Part of `Revenue` | Fewer: the lease line of NextEra stops a part | Not measured |
 
-- **The proof of the 830 periods.** In 489, the element less the operating costs gives the operating income. In 49, it
-  does not. They belong to 8 companies. NextEra, Duke Energy, and Middlesex Water have a gain between the
-  costs and the operating income. The costs that the other 5 file under a US GAAP element are lower than the difference.
-  The other periods lack one of the three values.
+- **The check of the 830 periods.** It subtracts `CostsAndExpenses`, `OperatingExpenses`, or `CostOfRevenue` from the
+  element and compares the result with `OperatingIncomeLoss`. In 368 periods, the two are equal. In 34 periods of 5
+  companies, they differ. NextEra, Duke Energy, and Middlesex Water have a gain between the costs and the operating
+  income. Piedmont Natural Gas and Atmos Energy file operating expenses that leave out the purchased gas. The other
+  428 periods lack one of the values, so this check does not test them.
 - **The income statement names it a total.** In the Notes files of 2026-02, 04, 05, 07, and 10, 18 companies show the
   element on the income statement, with a label such as "Total operating revenues".
 - **Next to `Revenues`, the element can be one line.** Alliant Energy files 25 million USD of 1,184 million
-  (0000352541-26-000033).
+  (0000352541-26-000033), and Portland General Electric 19 million of 971 million (0001193125-26-436451).
 
 **Consequences.**
 
-- The revenue of 36 companies changes. In 30 of them, the newest measured period has no revenue in
-  the release of 2026-12-26. Among
-  them are Duke Energy, Xcel Energy, DTE Energy, and Sempra.
+- The revenue of 36 of the 37 companies changes. The element of Alliant Energy equals the value it has already. For 30
+  of the 36, the newest measured period has no revenue in the release of 2026-12-26. Among them are Duke Energy, Xcel
+  Energy, DTE Energy, and Sempra.
 - A filer that reports the element for one line, and no `Revenues`, gets that line as its `Revenue`. The measurement
   found no such filing.
-- A segment that a filer reports under the element gets its revenue from it.
-- `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay. Until then, a year of version 43
+  less nine months of version 42 can mix the filed total and a contract part. The derived fourth quarter is then
+  wrong. So the replay must run before the first 10-K for 2026.
 
 ## Options Considered
 

@@ -102,7 +102,8 @@ pub struct PartAliases {
     pub other_part_totals: Vec<ConceptName>,
     /// The parts that give a segment value only if the filing shows that the part is the whole:
     /// the filing reports the part without dimensions in the same span, within 0.5% of the value
-    /// of the standard concept without dimensions.
+    /// of the standard concept without dimensions. The list can also name a concept of
+    /// [`ConceptAliases::concepts`], with the same effect.
     pub parts_checked_for_segments: Vec<ConceptName>,
     /// The parts that count only with a proof on an axis. Each entry names the part and the axis, as
     /// written in the dimensions of a fact. Such a part must be above zero, and the filing must

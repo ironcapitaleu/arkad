@@ -2801,6 +2801,7 @@ mod tests {
                 ],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![
+                    concept("us-gaap", "RegulatedAndUnregulatedOperatingRevenue"),
                     concept("us-gaap", "SalesRevenueGoodsNet"),
                     concept("us-gaap", "SalesRevenueServicesNet"),
                     concept("us-gaap", "UtilityRevenue"),
