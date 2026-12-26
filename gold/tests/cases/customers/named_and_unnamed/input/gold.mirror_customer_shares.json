@@ -16,7 +16,7 @@
   {"filing_id": "sec:0001709164-25-000015", "cik": "0001709164", "member": "WalmartInc.Member", "benchmark": "SalesRevenueNet", "period_end": "2024-12-28", "share": 0.27, "source": "instance", "unit_key": "2026-02-25"},
   {"filing_id": "sec:0001562088-26-000010", "cik": "0001562088", "member": "AppleInc", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.616, "source": "instance", "unit_key": "2026-02-25"},
   {"filing_id": "sec:0001562088-26-000010", "cik": "0001562088", "member": "Amazon", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"},
-  {"filing_id": "sec:0000320193-25-000079", "cik": "0000320193", "member": "AppleInc", "benchmark": "SalesRevenueNet", "period_end": "2025-09-27", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0000320193-25-000079", "cik": "0000320193", "member": "AppleInc", "benchmark": "SalesRevenueNet", "period_end": "2025-09-30", "share": 0.1, "source": "notes", "unit_key": "2025_10"},
   {"filing_id": "sec:0000056701-26-000034", "cik": "0000056701", "member": "Walmart", "benchmark": "SalesRevenueNet", "period_end": "2026-06-30", "share": 0.2, "source": "notes", "unit_key": "2026_08"},
   {"filing_id": "sec:0000056701-26-000034", "cik": "0000056701", "member": "Walmart", "benchmark": "SalesRevenueNet", "period_end": "2026-06-30", "share": 0.21, "source": "notes", "unit_key": "2026_09"},
   {"filing_id": "sec:0000040545-22-000010", "cik": "0000040545", "member": "GEHealthcare", "benchmark": "SalesRevenueNet", "period_end": "2021-12-31", "share": 0.1, "source": "instance", "unit_key": "2026-02-25"},
