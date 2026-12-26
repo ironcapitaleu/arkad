@@ -102,20 +102,20 @@ is a UUID, so neither can hold a quote.
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
-| 8 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 5 GB |
-| 9 | `CALL gold.build_companies()` | `mirror_filings`, `tickers`, `mirror_standardized_facts`, `mirror_filing_templates` | `companies` | 5 GB |
-| 10 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 5 GB |
-| 11 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 5 GB |
-| 12 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 5 GB |
-| 13 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filings` | `split_events` | 5 GB |
-| 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `mirror_standardized_facts`, `statement_periods`, `split_events` | `shares` | 5 GB |
-| 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 5 GB |
-| 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 5 GB |
-| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 5 GB |
-| 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 5 GB |
-| 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 5 GB |
-| 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 5 GB |
-| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 5 GB |
+| 8 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 10 GB |
+| 9 | `CALL gold.build_companies()` | `mirror_filings`, `tickers`, `mirror_standardized_facts`, `mirror_filing_templates` | `companies` | 10 GB |
+| 10 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 10 GB |
+| 11 | `CALL gold.build_statement_periods()` | `mirror_standardized_facts`, `mirror_filings` | `statement_periods` | 10 GB |
+| 12 | `CALL gold.build_statement_lines()` | `mirror_standardized_facts`, `mirror_filings`, `statement_periods` | `statement_lines` | 10 GB |
+| 13 | `CALL gold.build_split_events()` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filings` | `split_events` | 10 GB |
+| 14 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `mirror_standardized_facts`, `statement_periods`, `split_events` | `shares` | 10 GB |
+| 15 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 10 GB |
+| 16 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies` | `metrics` | 10 GB |
+| 17 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 10 GB |
+| 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
+| 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
+| 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
+| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 10 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -866,24 +866,24 @@ rounded.
 | 5. `build_mirror_member_labels` | 3.43 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_tickers` | 0.02 GB | | 5 GB |
-| 9. `build_companies` | 1.69 GB | | 5 GB |
-| 10. `build_filings` | 0.05 GB | | 5 GB |
-| 11. `build_statement_periods` | 1.79 GB | | 5 GB |
-| 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 5 GB |
-| 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 5 GB |
-| 14. `build_shares` | 1.15 GB | | 5 GB |
-| 15. `build_per_share_lines` | 1.40 GB | | 5 GB |
-| 16. `build_metrics` | 1.29 GB | | 5 GB |
-| 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 5 GB |
-| 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 5 GB |
-| 19. `build_share_counts` | 1.16 GB | | 5 GB |
-| 20. `build_line_facts` | About 1.9 GB, and about 2.4 GB with the rows of `filed_sum_words` | An estimate from the sizes of its input columns | 5 GB |
-| 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 5 GB |
+| 8. `build_tickers` | 0.02 GB | | 10 GB |
+| 9. `build_companies` | 1.69 GB | | 10 GB |
+| 10. `build_filings` | 0.05 GB | | 10 GB |
+| 11. `build_statement_periods` | 1.79 GB | | 10 GB |
+| 12. `build_statement_lines` | 3.36 GB, and about 3.5 GB with `inputs` | | 10 GB |
+| 13. `build_split_events` | 0.60 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 10 GB |
+| 14. `build_shares` | 1.15 GB | | 10 GB |
+| 15. `build_per_share_lines` | 1.40 GB | | 10 GB |
+| 16. `build_metrics` | 1.29 GB | | 10 GB |
+| 17. `build_screener` | 1.19 GB | Measured in a read-only test on 2026-12-24, on the tables of that run | 10 GB |
+| 18. `build_segments` | 2.34 GB, and about 2.5 GB with the unit | Step 6 of the query reads the column `unit`. A dry run on 2026-12-24 gives 0.12 GB for it | 10 GB |
+| 19. `build_share_counts` | 1.16 GB | | 10 GB |
+| 20. `build_line_facts` | 5.46 GB | The bytes that BigQuery named on 2026-12-26, in the run `d1d0a3ef`. `statement_lines` then had 3.00 GB, and `mirror_filed_amounts` had 3.43 GB | 10 GB |
+| 21. `build_files` | 1.87 GB, and about 2.2 GB with `line_facts` | An estimate from the size of the table | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
-Each step stays under its cap. Of the steps with a cap of 5 GB, step 12 has the least room, about 1.5 GB.
-If its input tables grow by about 44%, step 12 passes its cap, and the run fails before the export.
+Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
+If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
 In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
 95.0 GB on 2026-12-24, in the run `31018254`, and the whole run billed 124.0 GB. With the 4.1 GB of
@@ -911,6 +911,8 @@ without `refresh_mirror`. In the mode `daily`, step 4 adds about 1.2 GB, with th
 `mirror_filed_amounts`. The rows of `filed_sum_words` add about 0.5 GB to that `DELETE` and about 0.5 GB to the
 read of step 20. So a daily run bills about 38.2 GB, and 30 daily runs bill about 1,146 GB. Both numbers pass the
 bounds, so ADR 0108 is open again.
+This total holds an older amount of step 20. With 5.46 GB for that step, a daily run bills at most about 5.5 GB
+more.
 [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total and sets the
 new bound.
 
