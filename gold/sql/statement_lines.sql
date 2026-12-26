@@ -48,6 +48,12 @@ WITH
         -- The calculation linkbase of the filer proves the sum of the counted lines. Two such values fit, also if
         -- they are of two kinds.
         IFNULL(REGEXP_CONTAINS(facts.rule, r'^[^/]+/(confirmed-|filed-sum/)'), FALSE) AS is_confirmed,
+        -- How a pretax income treats the income of equity method investments. The filed total can hold it. The part
+        -- that the calculation of the filer proves leaves it out. Two such values do not fit.
+        CASE
+          WHEN facts.rule LIKE '%/alias/pretax-income@%' THEN 'possible'
+          WHEN facts.rule LIKE '%/proven-part/pretax-income@%' THEN 'left_out'
+        END AS equity_income,
         -- A zero without inputs that stands for no reported line. A fourth quarter is one if the year and the
         -- nine months are.
         facts.concept = 'CapitalExpenditures'
@@ -112,7 +118,7 @@ WITH
   ),
   cumulative AS (
     SELECT
-      cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, filing_id, filed, rule, inputs,
+      cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
       zero_without_facts
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
@@ -121,7 +127,8 @@ WITH
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
     -- minus the year-to-date value of the same start that ends at the previous quarter end. The
     -- shortest year-to-date value wins. Both values are of one kind, or both are
-    -- confirmed, or the earlier one is `none_reported`. The quarter takes the filing of the value that ends at the quarter end.
+    -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
+    -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
     SELECT
       quarter_ends.cik,
       'quarterly' AS block,
@@ -154,6 +161,7 @@ WITH
         earlier.value_kind IN (later.value_kind, 'none_reported')
         OR (earlier.is_confirmed AND later.is_confirmed)
       )
+      AND IFNULL(earlier.equity_income = later.equity_income, TRUE)
     LEFT JOIN filed_lines
       ON filed_lines.cik = quarter_ends.cik
       AND filed_lines.block = 'quarterly'
@@ -168,15 +176,19 @@ WITH
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
-  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL.
+  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
+  -- for a pretax income of the alias rule and one of a proven part.
   newest_fourth_quarters AS (
     SELECT
       fourth.cik,
       fourth.period_end,
       fourth.concept,
       IF(
-        nine_months.value_kind IN (year.value_kind, 'none_reported')
-        OR (nine_months.is_confirmed AND year.is_confirmed),
+        (
+          nine_months.value_kind IN (year.value_kind, 'none_reported')
+          OR (nine_months.is_confirmed AND year.is_confirmed)
+        )
+        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE),
         year.value - nine_months.value,
         NULL
       ) AS trailing_value

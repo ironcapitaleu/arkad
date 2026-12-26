@@ -443,7 +443,13 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             let proven = aliases
                 .parts
                 .iter()
-                .filter(|_| aliases.element == IncomeStatementConcept::Revenue.element())
+                .filter(|_| {
+                    [
+                        IncomeStatementConcept::Revenue.element(),
+                        IncomeStatementConcept::PretaxIncome.element(),
+                    ]
+                    .contains(&aliases.element)
+                })
                 .map(|parts| parts.proven_rule().to_string());
             alias
                 .into_iter()

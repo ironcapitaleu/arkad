@@ -454,6 +454,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_take_the_pretax_income_when_the_calculation_of_the_filer_taxes_it() {
+        let pretax = since(
+            7,
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            "100",
+        );
+        let tax = since(7, "IncomeTaxExpenseBenefit", "20");
+        let equity_income = since(7, "IncomeLossFromEquityMethodInvestments", "5");
+        let net_income = since(7, "ProfitLoss", "85");
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: net_income.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&pretax, 1), arc(&tax, -1), arc(&equity_income, 1)],
+            ..quarterly_report("7374", vec![pretax, tax, equity_income, net_income.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/pretax-income@2".to_owned(),
+            BigDecimal::from(100),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_add_the_two_operating_cash_flows_when_the_linkbase_adds_them_up() {
         let total = since(7, "NetCashProvidedByUsedInOperatingActivities", "0").concept;
         let continuing = since(

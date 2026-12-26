@@ -47,6 +47,9 @@ impl RuleId {
     /// The number of parts of the path: owner, kind, and name.
     pub const PATH_PARTS: usize = 3;
 
+    /// The kind of a rule that picks a concept of an alias list, as in `us-gaap/alias/revenue@1`.
+    pub const ALIAS_KIND: &'static str = "alias";
+
     /// The kind of a rule that picks a narrow part, as in
     /// `us-gaap/narrow-part/interest-expense@2`.
     pub const NARROW_PART_KIND: &'static str = "narrow-part";

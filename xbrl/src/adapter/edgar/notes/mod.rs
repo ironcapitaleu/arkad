@@ -55,8 +55,8 @@ pub struct NotesFiling {
     /// The `tag` rows of the members that the `dim` rows name, at most one per member.
     pub members: Vec<MemberTagRow>,
     /// The `cal` rows of each group with a US GAAP total of the investing cash flow or the operating income as a
-    /// parent, or with a total of the operating cash flow as a child, in the order of `grp` and `arc`. Empty if the filing has no such
-    /// group, as in an IFRS filing.
+    /// parent, or with a total of the operating cash flow or the income tax as a child, in the order of `grp` and
+    /// `arc`. Empty if the filing has no such group, as in an IFRS filing.
     pub cal: Vec<CalRow>,
 }
 
