@@ -3,17 +3,18 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs nine rules of `xbrl` in this order:
+//! The state runs ten rules of `xbrl` in this order:
 //!
 //! 1. The dedup of copy ranks.
 //! 2. The resolution of aliases with the registry of the context.
 //! 3. The proven part.
 //! 4. The flow parts.
-//! 5. The line sum.
-//! 6. The filed sum.
-//! 7. The share total.
-//! 8. The share places.
-//! 9. The cadence filter with the filing.
+//! 5. The balance line.
+//! 6. The line sum.
+//! 7. The filed sum.
+//! 8. The share total.
+//! 9. The share places.
+//! 10. The cadence filter with the filing.
 //!
 //! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
 //! From the deduplicated facts it also assigns the industry template of the filing. It returns no
@@ -36,6 +37,7 @@ use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
+use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::filed_sum::add_filed_sums;
@@ -89,8 +91,9 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the proven part, the flow parts, the line sum, the filed sum, the share total,
-    /// the share places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
+    /// Runs the dedup, the resolution of aliases, the proven part, the flow parts, the balance line, the line sum,
+    /// the filed sum, the share total, the share places, and the cadence filter. Then assigns the industry template
+    /// and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -101,7 +104,8 @@ impl State for StandardizeFiling {
         let resolved = resolve_aliases(&copies, registry);
         let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
         let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
-        let summed = add_line_sums(flows, &copies, registry);
+        let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
+        let summed = add_line_sums(lined, &copies, registry);
         let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
         let totaled = add_share_totals(filed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
@@ -201,7 +205,8 @@ mod tests {
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::{
-        CanonicalElementKind, CashFlowConcept, IncomeStatementConcept, ShareCountConcept,
+        BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
+        ShareCountConcept,
     };
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
@@ -480,6 +485,35 @@ mod tests {
         )];
 
         let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_cash_line_when_the_balance_sheet_reports_it_with_restricted_cash() {
+        let cash = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "30",
+        );
+        let receivables = instant("AccountsReceivableNetCurrent", "20");
+        let current_assets = instant("AssetsCurrent", "50");
+        let arc = |child: &AsIsFact| CalculationArc {
+            role: "2".to_owned(),
+            parent: current_assets.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(1),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&cash), arc(&receivables)],
+            ..quarterly_report("2820", vec![cash, receivables, current_assets.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/balance-line/cash-and-equivalents@1".to_owned(),
+            BigDecimal::from(30),
+        )];
+
+        let result = values_of(input, BalanceSheetConcept::CashAndEquivalents.element()).await;
 
         assert_eq!(result, expected_result);
     }

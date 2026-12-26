@@ -50,6 +50,8 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'CashAndCashEquivalentsAtCarryingValue',
   'CashAndCashEquivalentsPeriodIncreaseDecrease',
   'CashAndDueFromBanks',
+  'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents',
+  'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations',
   'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect',
   'CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect',
   'CashPeriodIncreaseDecrease',
