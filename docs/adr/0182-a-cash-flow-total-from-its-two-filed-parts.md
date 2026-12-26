@@ -77,3 +77,9 @@ decision.
 - The cash flow facts and the calculation rows of the Notes archives of the SEC in the raw store, read on 2026-12-26. The
   scripts were not committed.
 - The filings that this document names, by accession number.
+
+## Amendment 1 (2026-12-26): The Linkbase Can Replace a Filed Total Later
+
+Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a filed total
+that the linkbase shows to be only a part. The rule covers only filings without a total until the step of ADR 0188 for a
+cash flow merges. The change in cash never replaces a filed total.

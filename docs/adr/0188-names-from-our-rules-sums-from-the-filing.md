@@ -31,9 +31,11 @@ gives 6,642.2.
    [ADR 0183](0183-a-calculation-proves-a-revenue-part.md), and
    [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md) stay as they are. The limit "only fills a gap" of
    ADR 0183 and ADR 0185, decision 2, ends for a figure when its step of decision 5 merges. The step for a cash flow
-   also ends the limit of ADR 0182 to filings without a total.
+   also ends the limit of ADR 0182 to filings without a total, but only for the linkbase. The change in cash still only
+   fills a gap.
 2. **If the linkbase shows that the line is a part, the proven total counts.** A line is a part only if a sum above it is
-   the same figure. If no sum above it is the figure, decision 3 holds. The rule covers a filed total too, which is the
+   the same figure. If no sum above it is the figure, the line is not a part, and its value stays. The
+   tests of decision 1 say if the value is proven. The rule covers a filed total too, which is the
    value of an alias. If the sum is the figure but the filing does not prove its amount, the figure stays empty. A proven
    part never replaces a filed total.
 3. **If nothing decides, the value stays and counts as not proven.** The provenance says if the value is proven.
