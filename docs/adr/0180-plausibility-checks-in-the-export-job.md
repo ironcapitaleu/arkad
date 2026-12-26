@@ -97,3 +97,16 @@ The companies with a hit, with the same rules on two releases:
 - The findings of STA-290 ([Linear document "Check Format, Runner, and Home
   of the Results"](https://linear.app/state-machine/document/check-format-runner-and-home-of-the-results-findings-9fb4d2153c6a),
   accessed 2026-12-26).
+
+## Amendment 1: A Release Can Lack Its Report
+
+Date: 2026-12-26. Decided by the agent of STA-984
+([STA-984](https://linear.app/state-machine/issue/STA-984), accessed 2026-12-26).
+
+The job writes `plausibility.json` after the pointer `latest.json`. If that write fails, the job logs a
+warning, and the release stays valid. This amends Decision 4.
+
+**Reason:** a hit stops no release (Decision 3), so a failed write of the hits must not stop one either.
+
+**Consequence:** the build after such a release has no counts to compare. A count that rises between
+them gives no warning. The log still holds both counts.

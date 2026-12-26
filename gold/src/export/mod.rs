@@ -12,6 +12,9 @@
 //! The export writes nothing until every file has passed every check. If a check or a write fails,
 //! the export writes no pointer, so `latest.json` keeps naming the last good release.
 //!
+//! After the export, [`write_plausibility_report`] writes the [`PlausibilityReport`] next to the
+//! manifest, as `plausibility.json`.
+//!
 //! ## Modules
 //!
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
@@ -154,7 +157,7 @@ where
 /// Writes the plausibility report into the folder of the release, as
 /// `releases/<as_of>-<build_id>/plausibility.json`.
 ///
-/// The report is no part of [`export`], so a failed write stops no release.
+/// [`export`] does not write the report, so a failed write stops no release.
 ///
 /// # Errors
 ///
@@ -401,7 +404,6 @@ mod tests {
 
     use super::*;
     use crate::file_source::FileSourceError;
-    use crate::release_store::ReleaseStoreError;
     use crate::tests::fixtures::{
         AlwaysFailingFileSource, FakeFileSource, RecordingReleaseStore, fixture_rows, replace_body,
     };
@@ -502,7 +504,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_write_the_report_into_the_folder_of_the_release() {
+    async fn should_write_the_report_into_the_folder_of_the_release_when_the_store_takes_it() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::new();
         let (manifest, report) = export(&source, &store, &build_id())
@@ -511,7 +513,10 @@ mod tests {
 
         let expected_result = Some((
             "releases/2026-12-04-run_1/plausibility.json".to_owned(),
-            json!(report),
+            json!({"checks": {
+                "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
+                "missing_buyback": {"version": 1, "count": 0, "companies": {}},
+            }}),
         ));
 
         write_plausibility_report(&store, &manifest, &report)
