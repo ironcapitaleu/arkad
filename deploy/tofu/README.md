@@ -104,7 +104,8 @@ The bucket has these settings:
 ## First Apply
 
 The owner applies by hand once per project, after the bootstrap. It needs OpenTofu 1.10.0 or
-later. From then on, GitHub Actions plans and applies, and nobody applies by hand
+later. From then on, GitHub Actions plans and applies. A person applies by hand only to
+replace the service `api` after a new database password
 ([`environments.md`](../design/environments.md), "State").
 
 Run the commands in `deploy/tofu/`.
