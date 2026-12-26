@@ -410,6 +410,59 @@ level `warn` or `error`:
 gcloud logging read 'resource.type="cloud_run_job" AND (jsonPayload.event=("unit_written" OR "unit_skipped" OR "unit_failed" OR "series_task_finished" OR "series_task_failed") OR jsonPayload.level=("warn" OR "error"))' --freshness=1h --format=json
 ```
 
+## Database Migrations
+
+On a merge to `main`, `cd.yaml` calls `deploy-tofu.yml`. Its job `migrate` runs `supabase db push`
+against the Supabase project of `development`, after the plan and before the apply
+([ADR 0077](../docs/adr/0077-migrations-through-the-supabase-cli.md), Amendment 1).
+
+- **New migrations only.** The database lists each migration that ran in
+  `supabase_migrations.schema_migrations`, and the push skips it.
+- **A failed migration changes nothing.** The database undoes the whole file, the job fails, and the
+  apply does not run. The old revision of `api` keeps the traffic. Migrations before the failed one in
+  the same run stay.
+- **The password** comes from the secret `api-database-url` in Secret Manager. The job reads it as
+  `deployer` and masks it in the log.
+- **A paused project** fails the job. Restore the project in the dashboard of Supabase, and run the
+  job again.
+
+Follow these rules for a new migration:
+
+1. Write each migration so that the running revision of `api` still works with it. To drop a column or a
+   table, first merge the code that no longer uses it. Drop it in a later merge.
+2. Never edit or delete a migration that ran. To change its result, add a new migration.
+
+## Roll Back `api`
+
+If a new revision of `api` is faulty, send the traffic back to the previous revision. This takes
+seconds and holds only until the next deploy:
+
+1. List the revisions. The newest one is first:
+
+   ```bash
+   gcloud run revisions list --service=api --region=<region> --project=<project_id>
+   ```
+
+2. Send all traffic to the previous one:
+
+   ```bash
+   gcloud run services update-traffic api --to-revisions=<revision>=100 --region=<region> --project=<project_id>
+   ```
+
+3. Revert the faulty commit on `main` before the next merge. Each deploy sends the traffic to the
+   latest revision again. If the commit added a migration, keep its file in the revert.
+
+A rollback does not undo these changes in the database:
+
+- **Migrations.** The tables stay as the newest migration left them. To undo one, add a new migration.
+  If the push fails with "Remote migration versions not found in local migrations directory", put the
+  missing file back. Do not run the `migration repair` command that the CLI suggests, because it only
+  changes the list of migrations.
+- **Data.** Each row that the faulty revision wrote stays, such as an API key or a count of calls.
+
+After each deploy, the job `apply` calls `/health` of the service for 2 minutes at most, and fails on
+any answer but `200`. It does not roll back. `/health` does not check the database.
+
 ## Supabase Settings
 
 `.github/workflows/supabase-config.yml` pushes `supabase/config.toml` and the mail templates of
@@ -424,7 +477,7 @@ OpenTofu creates the project and sets none of its settings
   runs only `supabase config diff` against `development`. Its log shows each setting that the merge
   would change, except a secret.
 - **`production`** has no push yet. It follows with the deploy path of `production`
-  ([STA-327](https://linear.app/state-machine/issue/STA-327), accessed 2026-12-21).
+  ([STA-1116](https://linear.app/state-machine/issue/STA-1116), accessed 2026-12-26).
 
 The push writes the sections that `config push` can write: `[api]`, `[db.settings]`,
 `[db.network_restrictions]`, `[db.ssl_enforcement]`, `[auth]` with the mail templates, and

@@ -37,6 +37,62 @@ databases. A switch later moves every migration and its history to another tool.
 4. **No binary runs a migration.** A service starts against a database that the CLI already
    migrated.
 
+## Amendment 1: CD Runs the Migrations Before the Deploy
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The owner, in the chat: CD reads the password from Secret Manager. The agent of [STA-327](https://linear.app/state-machine/issue/STA-327) (accessed 2026-12-26), within its task: the place of the job and the connection |
+
+**Reason.** "Open Questions" leaves open which ticket adds `supabase db push` to CD, and when it runs.
+STA-327 adds it. The service `api` runs in development since 2026-12-26 and needs the tables.
+
+**Decision.**
+
+1. **The migrations run before the apply,** as the job `migrate` of `deploy-tofu.yml`, between the plan
+   and the apply. A failed migration stops the apply, and the old revision keeps the traffic.
+2. **Each migration works with the revision that runs before it.** That revision serves requests until
+   the apply ends, and after a rollback.
+3. **CD reads the password from the secret `api-database-url`,** as `deployer`. No GitHub secret holds
+   it.
+4. **The job connects in session mode,** on port 5432 of the shared pooler, and checks the certificate
+   against the root certificate of `api`.
+
+**Options.** Compared on 2026-12-26.
+
+| Option | The new revision finds its tables | Two merges in a row | Copies of the password |
+| ------ | --------------------------------- | ------------------- | ---------------------- |
+| **A (chosen): a job between plan and apply, password from Secret Manager** | Yes | One at a time. The check of the plan job skips an older commit | One |
+| B: a job after the apply | No, until the migration ends | As A | One |
+| C: a job of `cd.yaml` next to the build | Yes | An older commit can run after a newer one, and its push fails | One |
+| D: as A, with the password in a GitHub secret | Yes | As A | Two. A new password must reach both |
+
+**Facts.** Checked on 2026-12-26 with Supabase CLI 3.2.0:
+
+- On an empty `supabase/postgres:17.12.0.000`, the first push applied the 4 migrations of the commit
+  `b7dc84bd`. The second push applied none and ended with exit code 0.
+- A migration with a `CREATE TABLE` and a failing statement left no table and no row in the history.
+  The push ended with exit code 1.
+- If the history holds a version that the folder lacks, the push applies nothing and ends with exit
+  code 1.
+- With `sslmode=verify-full`, the CLI reached the shared pooler of Zürich with
+  `supabase_root_2021_ca.pem`, and failed with another root certificate.
+- The pooler serves IPv4 on every plan. The direct connection of the Free plan has IPv6 only
+  ([Connect to your database](https://supabase.com/docs/guides/database/connecting-to-postgres),
+  accessed 2026-12-26).
+
+**Consequences.**
+
+- A change that breaks the running revision, such as a dropped column, takes two merges. The first
+  merge stops the use, and the second one changes the table.
+- A migration that ran stays in the folder, also after a revert. Without the file, each later deploy
+  fails at the job `migrate`.
+- If Supabase paused the project, each deploy fails at the job `migrate`, also a deploy that changes no
+  table.
+- A deploy of an older tag fails if the database holds a newer migration. No deploy of tags exists
+  yet. The ticket that adds it, [STA-680](https://linear.app/state-machine/issue/STA-680) (accessed
+  2026-12-26), must decide how a rollback passes this job.
+
 ## Options Considered
 
 Measured on 2026-12-01 with Supabase CLI 3.4.0 on the local stack:

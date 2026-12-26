@@ -428,11 +428,13 @@ jobs keep the mount path until the planned value is set.
    on a delete of a resource that holds data, with the check of step 3, so such a change cannot
    merge.
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
-   `tofu plan -out=tfplan`, runs the check of step 3 on that plan, and runs `tofu apply` with it.
+   `tofu plan -out=tfplan`, runs the check of step 3 on that plan, migrates the database of `api`,
+   runs `tofu apply` with the plan, and calls `/health` of `api`. [`README.md`](../README.md),
+   "Database Migrations" and "Roll Back `api`", describes the last steps.
    So a change that reached `main` after the plan of its pull request cannot delete data. Before
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
-   with success, and sets an output that skips the apply job. The deploy of the newer merge applies both changes, or the next
+   with success, and sets an output that skips the migrate job and the apply job. The deploy of the newer merge applies both changes, or the next
    merge that passes does. The plan job copies the plan to
    `gs://<project_id>-tofu-state/plans/<run_id>-<run_attempt>`, and the apply job reads it from
    there. The log lists only the address and the action of each change.
@@ -464,9 +466,9 @@ jobs keep the mount path until the planned value is set.
    the rollback can start.
 
 Each deploy workflow builds and pushes its images outside any group. Then one job calls the
-reusable workflow `deploy-tofu.yml`, which holds the plan job and the apply job. That calling job
+reusable workflow `deploy-tofu.yml`, which holds the plan, migrate, and apply jobs. That calling job
 sets `concurrency` to one group per environment, `deploy-development` or `deploy-production`, with
-`cancel-in-progress: false`. So the plan and the apply of one run hold one slot, and one deploy of an
+`cancel-in-progress: false`. So the three jobs of one run hold one slot, and one deploy of an
 environment runs at a time. A group holds one running and one waiting deploy. A newer deploy
 cancels the waiting one, and applies every change. Every merge still leaves `<image>:<sha>` in development.
 
@@ -493,6 +495,8 @@ output `api_url` holds its address.
   30 times at most. `api` first reads its variables and fetches the public keys of Supabase, so the
   apply fails if a value is wrong or if the project is paused. The old revision then keeps the
   traffic. `/health` does not check the database.
+- **Traffic.** Each deploy sends all traffic to the latest revision, also after a person sent it to an
+  older one by hand ([`README.md`](../README.md), "Roll Back `api`").
 
 | Variable of `api` | Source |
 | ----------------- | ------ |
@@ -587,7 +591,7 @@ lists the values.
   root of GCP owns the secret, and this root writes only its versions, in the same apply as the
   password ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md),
   Amendment 3). No state and no plan holds the password. Only `api-runtime` has a role on the secret
-  itself.
+  itself. `deployer` reads it with `roles/secretmanager.admin`, to migrate the database.
 - **Write-only values need OpenTofu 1.11.0 or later**, so this root requires that version.
 - **The connection string uses the shared pooler** in transaction mode, port 6543, with
   `sslmode=require` ([ADR 0123](../../docs/adr/0123-supabase-root-certificate-compiled-into-api.md)).
