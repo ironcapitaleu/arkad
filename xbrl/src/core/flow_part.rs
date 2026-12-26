@@ -16,7 +16,7 @@ use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::elements::{CanonicalElementKind, CashFlowConcept};
 use super::fact::Dimensions;
-use super::filed_sum::{PeriodKey, Reported, Values, half_unit, values_by_period};
+use super::filed_sum::{FiledSums, PeriodKey, Reported, Values, half_unit, values_by_period};
 use super::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
@@ -33,15 +33,18 @@ use super::taxonomy::registry::Registry;
 ///
 /// 1. **Linkbase.** If `sums`, the calculation linkbase of the filer, places the discontinued flow below
 ///    the continuing flow, the continuing flow is the total. If it adds both flows up to one parent, their sum
-///    is the total. If two roles say different things, the linkbase proves nothing.
+///    is the total. Each flow must have the weight 1 in that sum. If two roles say different things, the linkbase
+///    proves nothing.
 /// 2. **Change in cash.** For each total that the linkbase leaves open, the flows and the effect of exchange rates must
-///    give the net change in cash, within the rounding of the values. If they do only with the
-///    discontinued flows, the sum is the total. A flow or an effect that the filing does not report counts as zero.
+///    give the net change in cash, within the rounding of the values. If they match it only with the
+///    discontinued flows, the sum is the total. A total or an effect without a candidate counts as zero.
 ///
 /// If the flows give the net change in cash only without the discontinued flows, this proves nothing. The
 /// filer can reconcile only the cash of the continuing operations, and list the discontinued flows apart from it.
 ///
-/// Otherwise the total gets no candidate.
+/// If the linkbase places the discontinued flow below the continuing flow, but the flows match the net change in cash
+/// only with both, the two proofs contradict each other. The total then gets no candidate, as for a filing
+/// without a proof.
 #[must_use]
 pub fn add_flow_parts(
     resolved: FilingCandidates,
@@ -53,12 +56,17 @@ pub fn add_flow_parts(
         mut candidates,
         findings,
     } = resolved;
+    let filed_sums = FiledSums::new(sums);
     let mut added = Vec::new();
     for plugin in plugins_of(copies, registry) {
         let rules = plugin.flow_part_rules();
         let relations: Vec<Option<Relation>> = rules
             .iter()
-            .map(|rule| relation_in_linkbase(rule, sums))
+            .map(|rule| relation_in_linkbase(rule, &filed_sums))
+            .collect();
+        let without_inside: Vec<Option<Relation>> = relations
+            .iter()
+            .map(|relation| relation.filter(|relation| *relation == Relation::Separate))
             .collect();
         let totals = totals_by_period(&candidates);
         for (key, values) in &values_by_period(copies) {
@@ -72,10 +80,14 @@ pub fn add_flow_parts(
             let by_cash = period
                 .has_separate_flows(rules, &relations)
                 .then_some(Relation::Separate);
+            let contradicts_inside = relations.contains(&Some(Relation::Inside))
+                && period.has_separate_flows(rules, &without_inside);
             for (rule, by_linkbase) in rules.iter().zip(&relations) {
-                if let (Some(parts), Some(relation)) =
-                    (period.open_parts(rule), by_linkbase.or(by_cash))
-                {
+                let relation = match by_linkbase {
+                    Some(Relation::Inside) if contradicts_inside => None,
+                    _ => by_linkbase.or(by_cash),
+                };
+                if let (Some(parts), Some(relation)) = (period.open_parts(rule), relation) {
                     added.push(candidate(rule, plugin, key, &parts, relation));
                 }
             }
@@ -214,7 +226,7 @@ impl<'v> PeriodFlows<'_, 'v> {
                 None => open.add(&discontinued),
             }
         }
-        // Both sides take the rounding of the open flows, so a flow within the rounding proves nothing.
+        // Both sides take the rounding of the open flows. If their sum is within the rounding, it proves nothing.
         rest.rounding += &open.rounding;
         let mut with_open = rest.clone();
         with_open.value -= &open.value;
@@ -252,17 +264,9 @@ fn totals_by_period(
 
 /// Returns the relation that each role of `sums` with both flows gives, or `None` if no role gives one or two
 /// roles differ.
-fn relation_in_linkbase(rule: &FlowPartRule, sums: &[CalculationArc]) -> Option<Relation> {
-    let mut roles: BTreeMap<&str, BTreeMap<&ConceptName, Vec<&CalculationArc>>> = BTreeMap::new();
-    for arc in sums {
-        roles
-            .entry(&arc.role)
-            .or_default()
-            .entry(&arc.parent)
-            .or_default()
-            .push(arc);
-    }
-    let mut relations = roles
+fn relation_in_linkbase(rule: &FlowPartRule, sums: &FiledSums<'_>) -> Option<Relation> {
+    let mut relations = sums
+        .by_role
         .values()
         .filter_map(|children| relation_in_role(rule, children));
     let first = relations.next()?;
@@ -548,6 +552,40 @@ mod tests {
         let expected_result = Vec::new();
 
         let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_discontinued_flow_is_within_the_rounding() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -2),
+            (INVESTING, -200),
+            (CHANGE_IN_CASH, 298),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_change_in_cash_contradicts_a_flow_below_the_continuing_flow() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING, -200),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 160),
+        ];
+        let sums = [("cash", CONTINUING, DISCONTINUED, 1)];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &sums);
 
         assert_eq!(result, expected_result);
     }

@@ -188,12 +188,12 @@ impl Line<'_> {
 }
 
 /// The sums of the linkbase: per role and parent, each child with its weight.
-struct FiledSums<'a> {
-    by_role: BTreeMap<&'a str, BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>>,
+pub(super) struct FiledSums<'a> {
+    pub(super) by_role: BTreeMap<&'a str, BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>>,
 }
 
 impl<'a> FiledSums<'a> {
-    fn new(arcs: &'a [CalculationArc]) -> Self {
+    pub(super) fn new(arcs: &'a [CalculationArc]) -> Self {
         let mut by_role: BTreeMap<&str, BTreeMap<&ConceptName, Vec<&CalculationArc>>> =
             BTreeMap::new();
         for arc in arcs {

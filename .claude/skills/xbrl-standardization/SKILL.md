@@ -48,13 +48,13 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the
      total stops the sum. A line total can also subtract a line, need only one line, replace parts, or
      run before the alias list (`xbrl/DESIGN.md`, "Three Layers"). The sum gets `Computed`, and it runs with tiers 1 and 2, so it also runs on a segment and wins over Tier 3
-   - If a cash flow total has no value, `core::flow_part` reads the flows of the continuing and the discontinued
-     operations. It gives a total only if the linkbase or the change in cash of the filing proves how the two relate
-     (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof
    - If the line total gives no value, add the parts of the parts total,
      `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is weaker than a line total, for a
      filer that reports only parts of a line. Prove a new part with a filing that reports the same amount
      under the line and under the part
+   - If a cash flow total has no value, `core::flow_part` reads the flows of the continuing and the discontinued
+     operations. It gives a total only if the linkbase or the change in cash of the filing proves how the two relate
+     (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,

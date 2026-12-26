@@ -2440,8 +2440,10 @@ candidate, blocked or not, stays as it is.
   `us-gaap/proven-part/<flow>@1` gives the continuing flow with the confidence `Synonym`. If two roles differ, it proves
   nothing.
 - **Change in cash.** If the linkbase proves nothing, the flows and the effect of exchange rates must give the net change in
-  cash, within the rounding. If they do only with the discontinued flows, the total is the sum. If they do only
+  cash, within the rounding. If they match it only with the discontinued flows, the total is the sum. If they match it only
   without them, this proves nothing, because a filer can reconcile only the continuing cash.
+- **Contradiction.** If the linkbase places the discontinued flow below the continuing flow, but the flows match the change in
+  cash only with both, the total stays empty.
 - **No proof.** The total stays empty.
 - **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
 

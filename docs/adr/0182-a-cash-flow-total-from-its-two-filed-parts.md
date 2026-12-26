@@ -39,7 +39,9 @@ The element names are the same in both cases. The choice binds the crate `xbrl`,
    `us-gaap/proven-part/<flow>@1`. If two roles differ, the linkbase proves nothing.
 3. **The change in cash can prove only the sum.** The flows must give the change in cash with the discontinued flows,
    and must not give it without them.
-4. **Both rules count as a filed total** in the comparison of kinds, because the filing proves the whole.
+4. **If the two proofs contradict each other, the total stays empty.** This is so if the linkbase says "inside", but the flows
+   match the change in cash only with the discontinued flows.
+5. **Both rules count as a filed total** in the comparison of kinds, because the filing proves the whole.
 
 ## Options Considered
 
@@ -53,10 +55,11 @@ decision.
 | Linkbase only | Loses the filings without a calculation linkbase |
 | Change in cash also proves "inside" | Wrong for filers that reconcile only the continuing cash |
 
-- **Always add.** 27 of the 30 "inside" periods with an earlier filed total have a total equal to the continuing flow.
+- **Always add.** 29 "inside" periods have an earlier filed total. In 27, it equals the continuing flow. In 1, it equals both
+  the flow and the sum within the rounding, and in 1 neither.
 - **Change in cash for "inside".** In 0000041719-23-000048 and 0000075208-17-000024, the flows match the change in cash only
   without the discontinued flows. The linkbases of both add the two flows up.
-- **The two proofs agree.** They give the same relation in 9,875 periods. They differ in 4, all of one company.
+- **The two proofs agree.** They give the same relation in 9,875 periods. Decision 4 stops no value in this data.
 
 ## Consequences
 
