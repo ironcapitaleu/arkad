@@ -45,7 +45,7 @@ WITH
           WHEN 'none-reported' THEN 'none_reported'
           ELSE 'filed_total'
         END AS value_kind,
-        -- The calculation linkbase of the filer proves that the value holds each line. Two such values fit, also if
+        -- The calculation linkbase of the filer proves the sum of the counted lines. Two such values fit, also if
         -- they are of two kinds.
         IFNULL(REGEXP_CONTAINS(facts.rule, r'^[^/]+/(confirmed-|filed-sum/)'), FALSE) AS is_confirmed,
         -- A zero without inputs that stands for no reported line. A fourth quarter is one if the year and the

@@ -128,7 +128,7 @@ pub struct Series {
 /// confirmed value, also if it is a filed total.
 ///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
-/// weaker if it is not confirmed and it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
+/// weaker if it has a [`Scope`], or if it is not confirmed and the kind of its rule is [`RuleId::NARROW_PART_KIND`],
 /// [`RuleId::LINE_TOTAL_KIND`], [`RuleId::PARTS_TOTAL_KIND`], or
 /// [`RuleId::NONE_REPORTED_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
@@ -288,7 +288,7 @@ fn has_weaker_rule(rule: &RuleId) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Coverage {
     kind: ValueKind,
-    /// `true` if the calculation linkbase of the filer proves that the value holds each counted line.
+    /// `true` if the calculation linkbase of the filer proves the sum of the counted lines.
     is_confirmed: bool,
 }
 

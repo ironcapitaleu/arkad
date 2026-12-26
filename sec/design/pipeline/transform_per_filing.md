@@ -145,8 +145,8 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 | `2024q1` | 5,762 | 5,605 |
 
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
-needs them. `StandardizeFiling` passes them to `add_filed_sums`, which finds the capital expenditures that no other
-rule gives. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
+confirms the value of another rule. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 

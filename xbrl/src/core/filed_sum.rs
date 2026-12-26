@@ -31,8 +31,8 @@ use super::unit::Unit;
 /// filed sum decides what happens to it:
 ///
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
-/// - They disagree, or the candidate is blocked: the filed sum replaces the candidate, also if the candidate is higher and
-///   a line is unclear. Such a line is mostly "other", and the higher value mostly holds an amount outside the statement.
+/// - They disagree, or the candidate is blocked: the filed sum replaces the candidate. A higher candidate also gives
+///   way, even if a line is unclear.
 /// - The filed sum has no counted line, or the filing proves none: the candidate stays as it is.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total

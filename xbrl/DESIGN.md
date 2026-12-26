@@ -2449,7 +2449,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   lines below a purchase can deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
   are no lines of the statement here.
 - **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out. It replaces a candidate of the
-  rules above with another value or with a conflict. It also replaces a higher value if a line of the
+  rules above with another value or with a conflict. It replaces a higher value even if a line of the
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.

@@ -65,7 +65,7 @@ the highest revenue. Two causes stay:
 **Decision.**
 
 1. **If the filing proves a filed sum with a counted line, that sum gives the value.** It replaces a value of the other rules
-   that differs from it, and a conflict. A higher value gives way too, also if a line of the statement is unclear.
+   that differs from it, and a conflict. A higher value also gives way, even if a line of the statement is unclear.
 2. **If another rule gives the same value, that value stays and is a confirmed value.** Its rule ID gets a kind that starts
    with `confirmed-`, such as `us-gaap/confirmed-total/capital-expenditures@1`. The schema of `candidates` stays as it is.
 3. **Two confirmed values fit in a derived quarter, whatever their kinds.** A filed sum is a confirmed value.
