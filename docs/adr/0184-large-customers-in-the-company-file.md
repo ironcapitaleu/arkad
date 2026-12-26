@@ -1,4 +1,4 @@
-# ADR 0183: Large Customers in the Company File, With 10 Dependent Companies at Most
+# ADR 0184: Large Customers in the Company File, With 10 Dependent Companies at Most
 
 | Field | Value |
 | ----- | ----- |
@@ -27,7 +27,9 @@ others to copy the collected data, and wants search engines to see the same fact
 2. **The backward direction holds 10 companies at most.** The optional key `dependent_companies` has the 10
    companies with the largest shares, and the count of all companies.
 3. **Only the latest annual report of an active company counts for the backward direction.**
-4. **`schema_version` stays 4.** A reader that does not know the keys still reads the file.
+4. **The keys ship while the bucket of the releases is public.** The project lead chose this on 2026-12-26 and knew
+   that the bucket weakens the limit. Each forward entry comes from a public report.
+5. **`schema_version` stays 4.** A reader that does not know the keys still reads the file.
 
 ## Options Considered
 
@@ -54,13 +56,13 @@ companies.
 
 ## Open Questions
 
-- Must the bucket of the releases stay public? The build of the site reads it without a sign-in today. The project
-  lead answers this.
+- Does the bucket of the releases stay public in the long run? The build of the site reads it without a sign-in
+  today.
 - Does the project offer the full backward list to registered users? That needs a path other than the public
   file.
 
 ## Sources
 
-- `gold/sql/customers.sql` on the SEC Notes files of November 2025 and of February, March, and August 2026, run in DuckDB on
-  2026-12-26.
-- The answer of the project lead in the chat of STA-1093 on 2026-12-26.
+- `gold/sql/customers.sql` on the SEC Notes files of November 2025, and of February, March, and August 2026, run in
+  DuckDB on 2026-12-26.
+- Two answers of the project lead in the chat of STA-1093 on 2026-12-26: what is public, and the public bucket.

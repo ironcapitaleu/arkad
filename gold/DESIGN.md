@@ -48,7 +48,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
   ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), and `large_customers` and
-  `dependent_companies` ([ADR 0183](../docs/adr/0183-large-customers-in-the-company-file.md)). A reader that finds
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -883,7 +883,7 @@ does not have the key.
 ### `dependent_companies`
 
 The companies that name this company as a large customer. `count` is the number of all of them. `companies` holds
-the 10 with the largest shares ([ADR 0183](../docs/adr/0183-large-customers-in-the-company-file.md)). If no company
+the 10 with the largest shares ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). If no company
 names it, the file does not have the key.
 
 - A company counts only if its latest annual report names the customer, and if the company is active, as "Companies

@@ -1038,7 +1038,7 @@ dependent_companies AS (
   ) = 1
 ),
 
--- Only the 10 largest shares go into the public file, with the count of all companies (ADR 0183).
+-- Only the 10 largest shares go into the public file, with the count of all companies (ADR 0184).
 dependent_company_lists AS (
   SELECT
     cik,
