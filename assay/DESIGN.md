@@ -14,7 +14,7 @@ export job writes it.
 
 ## Checks
 
-Both checks read the counts of the place `company` in `share_counts`. The issued shares are
+`issued_shown_as_outstanding` and `missing_buyback` read the counts of the place `company` in `share_counts`. The issued shares are
 `CommonSharesIssued`. The treasury shares are the absolute value of `CommonTreasurySharesHeld`, or
 of `TreasurySharesHeld` for a date without it, because some companies file them with a minus sign.
 A date without one of the counts is not tested.
@@ -26,12 +26,22 @@ the basis of the latest split.
 | ----- | -------------- |
 | `issued_shown_as_outstanding` | `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
+| `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
 
-A value at a threshold is a hit. The thresholds are a first choice, not calibrated. ADR 0180 gives
-the counts of companies.
+A value at a threshold of the two checks of share counts is a hit. Their thresholds are a first choice,
+not calibrated, and ADR 0180 gives their counts of companies. For `missing_newest_period`, a gap of
+exactly 20 days is no hit.
 
 `missing_buyback` tests a year only if the fiscal year end before it is at most 380 days earlier. So
 it skips the year after an absent year. A buyback of 0 is a value, so it gives no hit.
+
+`missing_newest_period` allows 20 days, because `period_of_report` of a filing from the financial statement
+data sets is the nearest month end. It compares only the last period end of the annual and the quarterly
+figures together. So if quarters stop but the year has figures, the company is a hit only from the next
+10-Q on. An absent period before the last one gives no hit.
+
+`missing_newest_period` has no rule on age. The date of a hit is the period end of the newest report, so
+it shows if the company still files. It does not show when the figures stopped.
 
 ## Known False Hits
 
@@ -39,11 +49,17 @@ it skips the year after an absent year. A buyback of 0 is a value, so it gives n
   shares. The likely cause is a company that leaves its treasury shares out of its issued shares.
 - `missing_buyback`: treasury shares also rise without a buyback for cash, for example if a company
   keeps shares for the tax of its employees.
-- Both checks: the filing date alone decides which splits a count holds. If a filing after a split
+- The two checks of share counts: the filing date alone decides which splits a count holds. If a filing after a split
   repeats a count from before it, `missing_buyback` can give a false hit, and
   `issued_shown_as_outstanding` can miss one.
 - `missing_buyback`: `TreasurySharesHeld` can include preferred shares. If two years use different
   concepts, the change can look like a rise.
+- `missing_newest_period`: a trust or a funding company, such as Duke Energy Florida Project Finance
+  (0001669374-26-000009), can file reports without the figures that gold needs.
+- `missing_newest_period`: a report can name a wrong period. The 10-Q of PowerSchool in
+  0001835681-24-000069 is of May 2024 and names 2024-12-31.
+- `missing_newest_period`: a `10-KT` or a `10-QT` can cover a period that is neither a quarter nor a year.
+  Gold has no figures for it, so the company can be a hit until its next report.
 
 ## Adding a Check
 
