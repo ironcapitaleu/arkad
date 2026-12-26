@@ -99,7 +99,7 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, `silver.findings_all_units_of_series` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `mirror_customer_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `mirror_customer_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 140 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts`, `mirror_customer_shares` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
@@ -312,7 +312,7 @@ measured bills with and without the variables.
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
-- It has no `scope`, or one of three scopes:
+- It has no `scope`, or one of four scopes:
   - `IncludesFinanceLeases`. Some banks report no other debt value. Where the filing reports the
     leases, their median share is 1.1%, but a few values hold only leases
     ([ADR 0157](../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
@@ -322,6 +322,8 @@ measured bills with and without the variables.
   - `IncludesUnpaidClaims`. Some insurers report one line for the future policy benefits and the unpaid
     claims, and no line for the benefits alone
     ([ADR 0151](../../docs/adr/0151-statement-lines-per-template.md), Amendment 4).
+  - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with an element that
+    also holds restricted cash ([ADR 0187](../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.
 - It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, `unit`, and
@@ -977,16 +979,20 @@ rounded.
 | 22. `build_files` | 2.17 GB, and about 4.4 GB with the 17 lines of `line_facts` | The run `00219107` billed 2.17 GB, with the 2 lines that the table held then. The 4.4 GB is an estimate from the size of the table | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
+BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement
+([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8).
+
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
-In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
-97.4 GB on 2026-12-25, in the run `00219107`, and the other steps billed 36.0 GB. With the growth of
-steps 20 and 22, such a run bills about 139 GB. A full silver replay
+In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step needs an
+estimated 123 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4), and the other
+steps billed 36.0 GB in the run `00219107` of 2026-12-25. With the growth of steps 20 and 22, such a run bills about
+165 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
-silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
+silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
 The full run `00219107` of 2026-12-25 billed 36.0 GB without `refresh_mirror`, 2.29 GB of it in step 20.
 On 2026-12-26, step 20 needs 5.46 GB, and step 22 needs an estimate of 2.2 GB more. In the mode `daily`, step 4
@@ -1031,7 +1037,5 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
-  applies it to the whole script or to each statement.
 - **Production.** The Google Cloud project of production has no release, and its secret
   `pages-deploy-hook` has no version. `main` reads the release of development.

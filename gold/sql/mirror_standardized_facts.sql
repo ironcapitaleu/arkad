@@ -88,7 +88,9 @@ FROM (
     )
     AND (
       scope IS NULL
-      OR scope IN ('IncludesFinanceLeases', 'CostOfTreasuryShares', 'IncludesUnpaidClaims')
+      OR scope IN (
+        'IncludesFinanceLeases', 'CostOfTreasuryShares', 'IncludesUnpaidClaims', 'CanIncludeRestrictedCash'
+      )
     )
     AND period_end >= DATE '2014-01-01'
   QUALIFY ROW_NUMBER() OVER (

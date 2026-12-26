@@ -59,6 +59,10 @@ impl RuleId {
     /// a filed total.
     pub const PROVEN_PART_KIND: &'static str = "proven-part";
 
+    /// The kind of a rule that takes a line of the balance sheet with a wider element, as in
+    /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
+    pub const BALANCE_LINE_KIND: &'static str = "balance-line";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 
