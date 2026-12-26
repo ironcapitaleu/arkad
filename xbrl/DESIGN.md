@@ -3348,9 +3348,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` that the calculation
-  linkbase of the filer proves is the exception: `us-gaap/proven-part/revenue@2` (see "Revenue of Banks, Utilities,
-  and Producers"). `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
+  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
+  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
