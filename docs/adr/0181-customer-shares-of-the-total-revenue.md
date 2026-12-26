@@ -1,4 +1,4 @@
-# ADR 0180: Only a Share of the Total Revenue Counts as a Customer Share
+# ADR 0181: Only a Share of the Total Revenue Counts as a Customer Share
 
 | Field | Value |
 | ----- | ----- |
@@ -11,7 +11,7 @@
 A company tags the share of a large customer as `ConcentrationRiskPercentage1`. The same element holds shares of
 receivables, of purchases, of one segment, and of one product. Three axes tell them apart: the benchmark, the
 type of the risk, and the customer. A **benchmark** is the total that the share refers to. Filers can define
-benchmarks of their own, such as `Revenues`. Each later file or page with customers reads the shares that this
+benchmarks of their own, such as `TotalRevenue`. Each later file or page with customers reads the shares that this
 decision lets in.
 
 ## Assumptions
@@ -23,11 +23,12 @@ decision lets in.
 ## Decision
 
 1. **A checked list names each benchmark of the total revenue.** `total_revenue_benchmarks` in
-   `gold/sql/refresh_mirror.sql` holds three US GAAP members and the members of filers that state the total
-   revenue without a qualifier. A benchmark outside the list gives no row.
+   `gold/sql/refresh_mirror.sql` holds three US GAAP members and ten members of filers. For each of the ten, a
+   report of one filer states the tagged share as a share of its total revenue. "Sources" names the reports. The
+   name decides, not the filer. A benchmark outside the list gives no row.
 2. **A share has exactly the three axes.** A fourth axis, such as a segment, stops the row.
 3. **The type is the risk of customers or of government contracts.** A share with the type of a supplier, a
-   place, or a product gives no row.
+   place, or a product gives no row. The table keeps the type.
 4. **The member stays as filed.** `CustomerA` stays `CustomerA`.
 
 ## Options Considered
@@ -37,17 +38,21 @@ most 1. The numbers cover all forms.
 
 | Option | Shares | Companies |
 | ------ | ------ | --------- |
-| **A (chosen): the checked list** | 2,726 | 508 |
+| **A (chosen): the checked list** | 2,711 | 507 |
 | B: only the three US GAAP members | 2,656 | 497 |
-| C: every benchmark but receivables | Not counted | Not counted |
+| C: every benchmark without the word `Receivable` | 3,086 | 560 |
 
-- A keeps 11 companies that B loses. One is Church & Dwight, whose own member `SalesRevenuesGoodsNet` stands for
+- A keeps 10 companies that B loses. One is Church & Dwight, whose own member `SalesRevenuesGoodsNet` stands for
   its consolidated net sales.
 - C lets in shares of one product line, of one segment, of payables, and of premiums. A new member of a filer
-  enters without a check.
+  enters without a check. Incyte shows the risk: its member `SalesRevenueGoodsServicesNet` stands for the net
+  product revenue only.
 
 ## Consequences
 
+- `RevenueFromContractWithCustomer` leaves out revenue from leases and interest. For a company with such revenue,
+  the filed share can be above its share of the total revenue. The column `benchmark` shows these rows.
+- Another filer can use a name of the list for a part of its revenue. No rule finds this case.
 - 351 shares of 72 companies have the right type and benchmark, but other axes. They give no row.
 - A filer that tags a customer with the type of a place gives no row, such as Fresh Del Monte for Walmart.
 - A share that a report states in the text only gives no row. Kraft Heinz states about 21% for Walmart in 2025,
@@ -63,5 +68,16 @@ most 1. The numbers cover all forms.
 
 - [SEC Notes file of February 2026](https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2026_02_notes.zip)
   (accessed 2026-12-26), files `num.tsv`, `dim.tsv`, and `sub.tsv`.
-- The annual reports for 2025 of Church & Dwight, Fresh Del Monte, and Kraft Heinz on SEC EDGAR, read on
-  2026-12-26.
+- The annual reports on SEC EDGAR that state the shares, by accession number, read on 2026-12-26:
+  - `ConsolidatedSalesRevenue`: Devon Energy, 0001193125-26-056485
+  - `NetSalesBenchmark`: nVent Electric, 0001628280-26-008608
+  - `Revenue`: Excelerate Energy, 0001193125-26-078407
+  - `RevenueBenchmark`: Coda Octopus, 0001493152-26-008174
+  - `RevenueNet`: PepsiCo, 0000077476-26-000007
+  - `RevenuesNet`: Bausch Health, 0000885590-26-000023
+  - `SalesNet`: Rambus, 0001193125-26-057101
+  - `SalesRevenuesGoodsNet`: Church & Dwight, 0001193125-26-048139
+  - `TotalRevenue`: Clipper Realty, 0001437749-26-005856
+  - `TotalRevenues`: Koil Energy Solutions, 0001683168-26-002462
+- The reports behind the other examples, read on 2026-12-26: Incyte, 0000879169-26-000010. Fresh Del Monte,
+  0001047340-26-000015. Kraft Heinz, 0001637459-26-000009.

@@ -29,6 +29,12 @@
       "description": "The member of the total revenue that the share refers to, such as `SalesRevenueNet`"
     },
     {
+      "name": "risk_type",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The type of the risk as filed: `CustomerConcentrationRisk` or `GovernmentContractsConcentrationRisk`"
+    },
+    {
       "name": "period_start",
       "type": "DATE",
       "mode": "NULLABLE",
