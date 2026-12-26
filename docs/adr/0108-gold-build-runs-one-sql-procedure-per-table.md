@@ -285,6 +285,42 @@ stays.
 - The 0.3 GB: the estimated size of `line_facts` in ADR 0167, Amendment 1. The step reads almost all columns.
 - The 33.3 GB and the 128 GB: Amendment 5.
 
+## Amendment 7: The Cap of an Output Table Is 10 GB
+
+Date: 2026-12-26. Decided by the agent that repaired the gold run `d1d0a3ef`.
+
+### Reason
+
+The run `d1d0a3ef` failed at `build_line_facts`. BigQuery named 5,459,935,232 bytes for the step, above its cap of
+5 GB. Amendment 5 estimated 1.9 GB for this step and left the caps as they were. The input tables have grown since then:
+`statement_lines` has 3.00 GB, and `mirror_filed_amounts` has 3.43 GB.
+
+### Decision
+
+Each output table has a cap of 10 GB. This replaces the 5 GB of the decision and item 3 of Amendment 5 for the
+output tables. The caps of 20 GB for a staging step and 120 GB for the mode `full` stay.
+
+### Consequences
+
+- A step that reaches the cap costs at most about US$0.09.
+- `build_line_facts` has about 4.5 GB of room under its cap.
+- The bounds of a daily build and of a month stay as they are. The larger read of `build_line_facts` adds to both.
+  [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total.
+
+### Options Considered
+
+| Option | Why |
+| ------ | --- |
+| **10 GB for each output table (chosen)** | Five output tables read `statement_lines`, so their steps grow with it. One cap keeps the workflow simple |
+| 10 GB for `line_facts` only | The workflow needs a second cap and a condition in its loop. The next step that grows fails in the same way |
+| Fewer bytes in `line_facts.sql` | A rewrite of the query needs its own check of the rows. The daily run fails until then |
+
+### Sources
+
+- The bytes of the step: the error of the execution `d1d0a3ef-95c7-44d8-8208-40f51f7e2e83` of `gold-daily` in
+  `arkad-dev-516509`, on 2026-12-26.
+- The sizes of the tables: `bq show` in `arkad-dev-516509`, on 2026-12-26.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
