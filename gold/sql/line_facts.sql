@@ -217,11 +217,11 @@ WITH
         WHEN period.source_concept NOT IN ('OperatingCashFlow', 'CapitalExpenditures')
           THEN 'other_element_counts'
         WHEN amounts.element = 'NetCashProvidedByUsedInDiscontinuedOperations' THEN 'covers_other_flows'
-        WHEN EXISTS (
-          SELECT 1
-          FROM UNNEST(period.elements) AS element
-          WHERE element IN ('NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquireProductiveAssets')
-        ) THEN 'part_of_counted_fact'
+        WHEN 'NetCashProvidedByUsedInOperatingActivities' IN UNNEST(period.elements)
+          THEN 'part_of_counted_fact'
+        -- Next to another counted element, this element is one line of a filed sum, not the filed total.
+        WHEN 'PaymentsToAcquireProductiveAssets' IN UNNEST(period.elements)
+          AND ARRAY_LENGTH(period.elements) = 1 THEN 'part_of_counted_fact'
         WHEN amounts.element IN UNNEST([
           'PaymentForAcquisitionCryptoAsset',
           'PaymentsToAcquireIntangibleAssets'

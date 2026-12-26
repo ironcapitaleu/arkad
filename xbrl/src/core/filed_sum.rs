@@ -13,7 +13,7 @@ use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
 use super::concept::ConceptName;
 use super::confidence::Confidence;
-use super::dedup::Copies;
+use super::dedup::{Copies, numbers_agree};
 use super::elements::CanonicalElementKind;
 use super::fact::{AsIsFact, Decimals, Dimensions, FactValue};
 use super::filing::EntityId;
@@ -24,11 +24,16 @@ use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 use super::unit::Unit;
 
-/// Adds one candidate for each duration where `sums`, the calculation linkbase of the filer, gives a value
-/// that `resolved` lacks.
+/// Gives each duration the value of `sums`, the calculation linkbase of the filer, before the value of an
+/// element.
 ///
-/// The candidates of `resolved` stay as they are. A period with a candidate without dimensions, blocked or
-/// not, gets no filed sum. Only values without dimensions count.
+/// Only values without dimensions count. If `resolved` already holds a candidate of the concept and the period, the
+/// filed sum decides what happens to it:
+///
+/// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
+/// - They disagree, or the candidate is blocked: the filed sum replaces the candidate. A higher candidate also gives
+///   way, even if a line is unclear.
+/// - The filed sum has no counted line, or the filing proves none: the candidate stays as it is.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total
 ///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one
@@ -43,7 +48,7 @@ use super::unit::Unit;
 ///    zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
 ///    [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
-///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the period gets no candidate.
+///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
 /// A counted line that is cash in is a net sale. It adds nothing, and it is unclear, because it can hide a
 /// purchase. If more than one sum proves the total, the one with the most lines counts. A counted line that is
@@ -63,20 +68,33 @@ pub fn add_filed_sums(
     let plugins = plugins_of(sums, registry);
     if !plugins.is_empty() {
         let sums = FiledSums::new(sums);
-        let mut taken: BTreeSet<(PeriodKey, CanonicalElementKind)> = candidates
+        let mut places: BTreeMap<(PeriodKey, CanonicalElementKind), usize> = candidates
             .iter()
-            .filter(|candidate| candidate.dimensions.is_empty())
-            .map(|candidate| (PeriodKey::of_candidate(candidate), candidate.concept))
+            .enumerate()
+            .filter(|(_, candidate)| candidate.dimensions.is_empty())
+            .map(|(place, candidate)| {
+                (
+                    (PeriodKey::of_candidate(candidate), candidate.concept),
+                    place,
+                )
+            })
             .collect();
         for (key, values) in &values_by_period(copies) {
             for plugin in &plugins {
                 for rule in plugin.filed_sum_rules() {
-                    if taken.contains(&(key.clone(), rule.element)) {
+                    let Some(lines) = counted_lines(rule, &sums, values) else {
                         continue;
-                    }
-                    if let Some(lines) = counted_lines(rule, &sums, values) {
-                        candidates.push(candidate(rule, *plugin, key, values, &lines));
-                        taken.insert((key.clone(), rule.element));
+                    };
+                    let sum = candidate(rule, *plugin, key, values, &lines);
+                    match places.get(&(key.clone(), rule.element)) {
+                        Some(&place) if !lines.is_empty() => {
+                            confirm_or_replace(&mut candidates[place], sum);
+                        }
+                        Some(_) => {}
+                        None => {
+                            places.insert((key.clone(), rule.element), candidates.len());
+                            candidates.push(sum);
+                        }
                     }
                 }
             }
@@ -85,6 +103,28 @@ pub fn add_filed_sums(
     FilingCandidates {
         candidates,
         findings,
+    }
+}
+
+/// Marks the rule of `present` as confirmed if its value agrees with the value of `sum`. Otherwise `sum` replaces it.
+fn confirm_or_replace(present: &mut Candidate, sum: Candidate) {
+    let is_confirmed = match (&present.value, &sum.value) {
+        (
+            CandidateValue::Reported {
+                value, decimals, ..
+            },
+            CandidateValue::Reported {
+                value: sum,
+                decimals: sum_decimals,
+                ..
+            },
+        ) => numbers_agree(value, *decimals, sum, *sum_decimals),
+        _ => false,
+    };
+    if is_confirmed {
+        present.rule = present.rule.confirmed();
+    } else {
+        *present = sum;
     }
 }
 
@@ -628,8 +668,93 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_filed_sum_when_an_alias_rule_already_gives_the_value() {
+    fn should_replace_the_line_total_when_the_statement_has_another_purchase() {
         let rows = [(INVESTING, -150), (PROPERTY, 50), (REAL_ESTATE, 100)];
+        let sums = [
+            ("cash", INVESTING, PROPERTY, -1),
+            ("cash", INVESTING, REAL_ESTATE, -1),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_confirm_the_line_total_when_the_filed_sum_gives_the_same_value() {
+        let rows = [(INVESTING, -70), (PROPERTY, 50), (SECURITIES, 20)];
+        let sums = [
+            ("cash", INVESTING, PROPERTY, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(50),
+            "us-gaap/confirmed-total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_blocked_line_total_when_its_line_stands_outside_the_statement() {
+        let rows = [
+            (INVESTING, -100),
+            (REAL_ESTATE, 100),
+            (PROPERTY, 50),
+            (PROPERTY, 60),
+        ];
+        let sums = [("cash", INVESTING, REAL_ESTATE, -1)];
+
+        let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_higher_value_when_a_line_of_cash_out_is_unclear() {
+        let rows = [
+            (INVESTING, -120),
+            (PROPERTY, 150),
+            (REAL_ESTATE, 100),
+            (OTHER, 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, REAL_ESTATE, -1),
+            ("cash", INVESTING, OTHER, -1),
+        ];
+
+        let expected_result = sum_of(100);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_line_total_when_the_statement_names_no_purchase() {
+        let rows = [(INVESTING, -20), (PROPERTY, 50), (SECURITIES, 20)];
+        let sums = [("cash", INVESTING, SECURITIES, -1)];
+
+        let expected_result = vec![(
+            BigDecimal::from(50),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_line_total_when_the_lines_do_not_give_the_filed_total() {
+        let rows = [(INVESTING, -160), (PROPERTY, 50), (REAL_ESTATE, 100)];
         let sums = [
             ("cash", INVESTING, PROPERTY, -1),
             ("cash", INVESTING, REAL_ESTATE, -1),

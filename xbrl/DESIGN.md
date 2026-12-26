@@ -2430,11 +2430,11 @@ with an element below it in the calculation tree. For these filings,
   too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
   an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
-**Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
-the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
+**Filed sum of the capital expenditures.** After the rules above, `core::filed_sum` reads
+the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Its sum
+decides before the elements. The caller
 passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it. The arcs come
-from the `cal` rows of a Notes filing or from the calculation file of an instance filing. A period where the copies of the line disagree has a candidate
-without a value, so it gets no filed sum.
+from the `cal` rows of a Notes filing or from the calculation file of an instance filing.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
@@ -2448,13 +2448,18 @@ without a value, so it gets no filed sum.
   intangible assets, also splits it, if every own line is clear. For proceeds, the rule also checks the name, because the
   lines below a purchase can deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
   are no lines of the statement here.
-- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
+- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out. It replaces a candidate of the
+  rules above with another value or with a conflict. It replaces a higher value even if a line of the
+  statement is unclear.
+- **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
+  stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It never replaces a candidate. It needs a proven sum with no counted
   line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
   stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
-- **Weakest kinds.** Both give way like the parts total. They also give way to a parts total, and the zero to a filed sum. In a fourth quarter, nine months with none reported fit
-  every year. A year with none reported fits only nine months with none reported.
+- **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
+  zero is the weakest value. In a fourth quarter, two confirmed values fit, whatever their kinds. Nine months with none
+  reported fit every year. A year with none reported fits only nine months with none reported.
 
 #### Lines of the Bank
 
@@ -3416,7 +3421,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
 - A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs if
-  no alias, part, or line total of the concept gives a value. The filed sum runs after it. Only `CapitalExpenditures` has one, in
+  no alias, part, or line total of the concept gives a value. The filed sum runs after it, and confirms or replaces its value. Only `CapitalExpenditures` has one, in
   `PARTS_TOTAL_CONCEPTS`.
 - Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
@@ -3670,6 +3675,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
   line that the filing does not report.
 - `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
+- `us-gaap/confirmed-total/capital-expenditures@1`: a value of the rule `us-gaap/total/capital-expenditures@1` that the
+  filed sum confirms. The start `confirmed-` can stand before `alias`, `total`, and `parts-total`.
 - `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
@@ -3791,8 +3798,8 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
-- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. The rule then replaces one of
-  them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
+- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
+  two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
@@ -4004,7 +4011,12 @@ restatement, it sets `restated`, and chronology reports it.
 ### Weaker Value of a Newer Filing
 
 A newer filing can leave out a total and report only a part of it. Such a value is usually no
-restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
+restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series.
+
+A **confirmed value** comes first: a filed sum, or a value that the filed sum of its filing confirms. The calculation linkbase
+of the filer proves it, so a newer confirmed value always wins. A newer value that is not confirmed, a filed total
+included, gives way to it if its absolute value is lower, or if the two agree after rounding. Without a confirmed value, or if the newer
+value is higher, this table decides:
 
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
@@ -4012,7 +4024,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
-| Filed sum and none reported | The kinds `filed-sum` and `none-reported` of the rule | Like the parts total |
+| None reported | The kind `none-reported` of the rule | Like the parts total. It also gives way to a parts total |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
@@ -4039,10 +4051,10 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values whose kinds fit: both filed totals, both a narrow part or line total, both a parts total, or both a filed
-  sum. Nine months with none reported fit every year. If the kinds do not fit, it takes
-  the newest nine months of the kind of the year. If there are none, it takes the newest year of the
-  kind of the nine months. Without such a year, it derives nothing.
+  values that fit: both filed totals, both a narrow part or line total, both a parts total, or both confirmed
+  values, whatever their kinds. Nine months with none reported fit every year. If the two do not fit, it takes
+  the newest nine months that have a value of the line and fit the year. If there are none, it takes the newest year that fits the
+  nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 
