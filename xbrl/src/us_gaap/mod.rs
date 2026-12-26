@@ -2449,6 +2449,7 @@ mod tests {
                 concept("us-gaap", "Revenues"),
                 concept("us-gaap", "SalesRevenueNet"),
                 concept("us-gaap", "RevenuesNetOfInterestExpense"),
+                concept("us-gaap", "RegulatedAndUnregulatedOperatingRevenue"),
             ],
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/revenue@2"),
@@ -2800,6 +2801,7 @@ mod tests {
                 ],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![
+                    concept("us-gaap", "RegulatedAndUnregulatedOperatingRevenue"),
                     concept("us-gaap", "SalesRevenueGoodsNet"),
                     concept("us-gaap", "SalesRevenueServicesNet"),
                     concept("us-gaap", "UtilityRevenue"),
@@ -4012,6 +4014,69 @@ mod tests {
         )];
 
         let result = resolve(&facts, &registry);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_filed_total_of_a_utility_when_a_lease_line_stops_its_contract_revenue() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        // NextEra Energy, fiscal year 2025.
+        let filing = source("0000753308-26-000015", date(2026, 2, 13));
+        let facts = vec![
+            fact(
+                &filing,
+                "RegulatedAndUnregulatedOperatingRevenue",
+                "27412000000",
+            ),
+            fact(
+                &filing,
+                "RevenueFromContractWithCustomerIncludingAssessedTax",
+                "25800000000",
+            ),
+            fact(
+                &filing,
+                "OperatingLeaseLeaseIncomeLeasePayments",
+                "286000000",
+            ),
+        ];
+
+        let expected_result = vec![CandidateValue::Reported {
+            value: BigDecimal::from(27_412_000_000_i64),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Synonym,
+        }];
+
+        let result = concept_values(&facts, &registry, IncomeStatementConcept::Revenue.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_revenues_when_the_filing_also_reports_one_line_as_the_total_of_a_utility() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in with distinct families, the registry should always start");
+        // Alliant Energy, first quarter of 2026. The small line is its other utility revenue.
+        let filing = source("0000352541-26-000033", date(2026, 5, 8));
+        let facts = vec![
+            fact(&filing, "Revenues", "1184000000"),
+            fact(
+                &filing,
+                "RegulatedAndUnregulatedOperatingRevenue",
+                "25000000",
+            ),
+        ];
+
+        let expected_result = vec![CandidateValue::Reported {
+            value: BigDecimal::from(1_184_000_000_i64),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Exact,
+        }];
+
+        let result = concept_values(&facts, &registry, IncomeStatementConcept::Revenue.element());
 
         assert_eq!(result, expected_result);
     }

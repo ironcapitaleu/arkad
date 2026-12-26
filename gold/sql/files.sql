@@ -722,6 +722,7 @@ line_rules AS (
       WHEN 'Revenues' THEN 'us-gaap/alias/revenue@1'
       WHEN 'SalesRevenueNet' THEN 'us-gaap/alias/revenue@1'
       WHEN 'RevenuesNetOfInterestExpense' THEN 'us-gaap/alias/revenue@1'
+      WHEN 'RegulatedAndUnregulatedOperatingRevenue' THEN 'us-gaap/alias/revenue@1'
       WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'RevenueFromContractWithCustomerIncludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'SalesRevenueGoodsNet' THEN 'us-gaap/part/revenue@2'
