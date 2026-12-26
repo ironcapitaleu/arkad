@@ -391,10 +391,13 @@ pub const REQUIRED_CONCEPTS: &[ConceptDefinition] = &[
         // `RevenueNotFromContractWithCustomer`. `PART_CONCEPTS` holds them.
         // `RevenuesNetOfInterestExpense` is the net revenue of a bank. A bank reports it in place
         // of `Revenues`, for example in its 10-Qs.
+        // `RegulatedAndUnregulatedOperatingRevenue` is the total of a utility. It comes last, because
+        // some filers report it next to `Revenues` for one line only.
         &[
             "Revenues",
             "SalesRevenueNet",
             "RevenuesNetOfInterestExpense",
+            "RegulatedAndUnregulatedOperatingRevenue",
         ],
         REVENUE_RULE,
         true,

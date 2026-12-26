@@ -984,6 +984,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
 | ----- | -------- | ---- | ---------- |
 | Bank with a total | `Revenues`, then `RevenuesNetOfInterestExpense` | `us-gaap/alias/revenue@1` | `Exact`, or `Synonym` for `RevenuesNetOfInterestExpense` |
 | Bank with no total | `InterestIncomeExpenseNet` + `NoninterestIncome` | `us-gaap/total/revenue@1`, the line total | `Computed` |
+| Utility with a total | `RegulatedAndUnregulatedOperatingRevenue` | `us-gaap/alias/revenue@1` | `Synonym` |
 | Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 | Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 
@@ -1004,6 +1005,11 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter is right only if the
   `Revenues` of the year is net revenue. The rule never subtracts a line total from a `Revenues`
   (see "Weaker Value of a Newer Filing").
+- **Total of a utility.** `RegulatedAndUnregulatedOperatingRevenue` is the last concept of the alias
+  list. It holds the revenue that does not come from contracts, such as leases and derivatives, and a
+  contract revenue part leaves this revenue out. `Revenues` goes first, because Alliant Energy and Portland
+  General Electric report the element for one line of their revenue
+  ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
