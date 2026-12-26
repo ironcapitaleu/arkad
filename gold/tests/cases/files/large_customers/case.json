@@ -1,0 +1,6 @@
+{
+  "description": "A company file holds each share of a large customer by fiscal year, then the largest share first, and keeps CustomerA without a CIK. The file of the customer holds the 10 dependent companies with the largest shares and the count of all 11. A company with two members of the customer counts once, with the larger share. A company that files no more, and one whose latest annual report does not name the customer, stay out. A later 10-Q or 10-KT does not remove a company. A company without customers has neither key.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}
