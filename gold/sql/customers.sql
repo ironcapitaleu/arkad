@@ -142,14 +142,20 @@ WITH
       STRUCT('0000056701', '0001018724')
     ])
   ),
-  -- The companies that were a part of another company before, with the year of their first annual report. A report of
-  -- an earlier fiscal year gets no link.
-  former_parts AS (
+  -- The first fiscal year in which a listed company files the annual report under its name. Before that year, the
+  -- company was a part of another company, or another company filed under the CIK or had the name. A report of an
+  -- earlier fiscal year gets no link.
+  first_fiscal_years AS (
     SELECT customer_cik, first_fiscal_year
     FROM UNNEST([
       STRUCT('0001932393' AS customer_cik, 2022 AS first_fiscal_year), -- GE HealthCare, from General Electric
       STRUCT('0001534701', 2012), -- Phillips 66, from ConocoPhillips
-      STRUCT('0001283699', 2013) -- T-Mobile US. MetroPCS filed under this CIK until April 2013.
+      STRUCT('0001283699', 2013), -- T-Mobile US, after MetroPCS
+      STRUCT('0001849056', 2024), -- Oklo, after AltC Acquisition
+      STRUCT('0001023024', 2013), -- ANI Pharmaceuticals, after BioSante Pharmaceuticals
+      STRUCT('0001001316', 2012), -- TG Therapeutics, after Manhattan Pharmaceuticals
+      STRUCT('0001590895', 2020), -- Caesars Entertainment, after Eldorado Resorts
+      STRUCT('0001467858', 2009) -- General Motors, after General Motors Corporation
     ])
   ),
   -- The shares of the fiscal year that an annual report is for, from one silver unit: the instance unit, else the
@@ -278,9 +284,12 @@ LEFT JOIN listed_companies
 LEFT JOIN sales_platforms
   ON sales_platforms.cik = customer_shares.cik
   AND sales_platforms.customer_cik = listed_companies.customer_cik
-LEFT JOIN former_parts
-  ON former_parts.customer_cik = listed_companies.customer_cik
+LEFT JOIN first_fiscal_years
+  ON first_fiscal_years.customer_cik = listed_companies.customer_cik
 LEFT JOIN `${gold}.companies` AS companies
   ON companies.cik = listed_companies.customer_cik
   AND sales_platforms.cik IS NULL
-  AND customer_shares.fiscal_year >= IFNULL(former_parts.first_fiscal_year, 0)
+  AND (
+    first_fiscal_years.customer_cik IS NULL
+    OR customer_shares.fiscal_year >= first_fiscal_years.first_fiscal_year
+  )

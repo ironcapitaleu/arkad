@@ -46,9 +46,12 @@ Date: 2026-12-26. Decided by: the agent of [STA-1093](https://linear.app/state-m
 3. **A store is not a customer.** Duolingo names Apple and Google, and Koss names Amazon, because their users buy
    there. These pairs get no link. Checked in the annual reports 0001628280-26-012494 of Duolingo and
    0000056701-26-000034 of Koss.
-4. **A company that was a part of another one gets a link from the year of its first own annual report on.** These
-   are GE HealthCare from 2022, Phillips 66 from 2012, and T-Mobile US from 2013. MetroPCS filed under the CIK of
-   T-Mobile US until April 2013.
+4. **Some companies get a link only from the year of their first own annual report on.**
+   - They were a part of another company before: GE HealthCare from 2022, and Phillips 66 from 2012.
+   - Another company filed under the CIK before: T-Mobile US from 2013 (MetroPCS), Oklo from 2024 (AltC
+     Acquisition), ANI Pharmaceuticals from 2013 (BioSante Pharmaceuticals), TG Therapeutics from 2012 (Manhattan
+     Pharmaceuticals), and Caesars Entertainment from 2020 (Eldorado Resorts).
+   - Another company had the name before: General Motors from 2009 (Motors Liquidation Co, 0000040730).
 5. **If a new parent company takes over the reports of a group, each year links to the new parent.** ExxonMobil
    Holdings Corp (0002115436) stands for Exxon Mobil Corp (0000034088) in older years too.
 
@@ -57,8 +60,9 @@ sees the error. The cost of the list: a new spelling gets no link until a person
 
 Measured on 2026-12-26: each CIK of the list has a company in `gold.companies` in dev. The names come from the
 SEC Notes files of November 2025, and of February, March, and August 2026. The registrant names of their file
-`sub.tsv` confirm each CIK. Not every name was read in its report. The years of point 4 for
-Phillips 66 and T-Mobile US come from `data.sec.gov/submissions` (accessed 2026-12-26).
+`sub.tsv` confirm each CIK. Not every name was read in its report. The years of point 4 come from
+the former names and the annual reports in `data.sec.gov/submissions` (accessed 2026-12-26). That source has one
+record per CIK, and the records of all CIKs of the list were checked for an earlier company.
 
 ## Options Considered
 
