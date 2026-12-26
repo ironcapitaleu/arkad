@@ -46,15 +46,19 @@ Date: 2026-12-26. Decided by: the agent of [STA-1093](https://linear.app/state-m
 3. **A store is not a customer.** Duolingo names Apple and Google, and Koss names Amazon, because their users buy
    there. These pairs get no link. Checked in the annual reports 0001628280-26-012494 of Duolingo and
    0000056701-26-000034 of Koss.
-4. **A company that was a part of another one gets a link from its first own fiscal year on.** Today this is GE
-   HealthCare, from 2022.
+4. **A company that was a part of another one gets a link from the year of its first own annual report on.** These
+   are GE HealthCare from 2022, Phillips 66 from 2012, and T-Mobile US from 2013. MetroPCS filed under the CIK of
+   T-Mobile US until April 2013.
+5. **If a new parent company takes over the reports of a group, each year links to the new parent.** ExxonMobil
+   Holdings Corp (0002115436) stands for Exxon Mobil Corp (0000034088) in older years too.
 
 A comparison of similar names was rejected. It can link a name to a wrong company with a similar name, and nobody
 sees the error. The cost of the list: a new spelling gets no link until a person adds it.
 
 Measured on 2026-12-26: each CIK of the list has a company in `gold.companies` in dev. The names come from the
 SEC Notes files of November 2025, and of February, March, and August 2026. The registrant names of their file
-`sub.tsv` confirm each CIK. Not every name was read in its report.
+`sub.tsv` confirm each CIK. Not every name was read in its report. The years of point 4 for
+Phillips 66 and T-Mobile US come from `data.sec.gov/submissions` (accessed 2026-12-26).
 
 ## Options Considered
 

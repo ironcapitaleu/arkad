@@ -524,6 +524,8 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 
 - **Report.** A share counts only in the annual report of its own year. Reports repeat the shares of earlier
   years, but `CustomerA` can be another customer in each report. The latest report of a year with a share wins.
+- **Year end.** `fiscal_year_end` is the nearest annual period end of the company within 7 days of the date of the
+  report. If there is none, it is the date of the report, which a Notes file rounds to the end of a month.
 - **Unit.** The instance unit of a report wins over its Notes unit.
 - **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
 - **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
@@ -533,8 +535,8 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
-  A company never links to itself. GE HealthCare gets a link from the fiscal year 2022 on, because it was a part
-  of General Electric before
+  A company never links to itself. A company that was a part of another one, such as GE HealthCare, gets a link
+  from the year of its first own annual report on. The list `former_parts` holds these years
   ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1).
 - **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
   Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
@@ -542,7 +544,8 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 
 To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
 company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
-out.
+out. If the company was a part of another company before, add the year of its first annual report to
+`former_parts`.
 
 ### Filed Amounts
 
@@ -800,7 +803,7 @@ export, the job logs:
 
 The job does not compare a check whose rule has another version in the last report. The checks run no
 query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
-files, which it needs anyway, and the report of both checks took about 20 KB
+files, which it needs anyway, and the report of the two checks of share counts took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 ## Bucket and Paths

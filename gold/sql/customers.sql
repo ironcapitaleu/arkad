@@ -61,7 +61,7 @@ WITH
       STRUCT('0000895126' AS customer_cik, ['expandenergy', 'expandenergycorporation'] AS names),
       STRUCT('0001324424' AS customer_cik, ['expedia', 'expediagroupinc', 'expediainc'] AS names),
       -- ExxonMobil Holdings Corp files the reports of the group since November 2026, after Exxon Mobil Corp
-      -- (0000034088).
+      -- (0000034088). Older years link to it too.
       STRUCT('0002115436' AS customer_cik, [
         'exxonmobil', 'exxonmobilcorporate', 'exxonmobilcorporation', 'exxonmobile'
       ] AS names),
@@ -142,10 +142,15 @@ WITH
       STRUCT('0000056701', '0001018724')
     ])
   ),
-  -- The companies that were a part of another company before. A report of an earlier fiscal year gets no link.
-  -- GE HealthCare left General Electric in January 2023.
+  -- The companies that were a part of another company before, with the year of their first annual report. A report of
+  -- an earlier fiscal year gets no link.
   former_parts AS (
-    SELECT '0001932393' AS customer_cik, 2022 AS first_fiscal_year
+    SELECT customer_cik, first_fiscal_year
+    FROM UNNEST([
+      STRUCT('0001932393' AS customer_cik, 2022 AS first_fiscal_year), -- GE HealthCare, from General Electric
+      STRUCT('0001534701', 2012), -- Phillips 66, from ConocoPhillips
+      STRUCT('0001283699', 2013) -- T-Mobile US. MetroPCS filed under this CIK until April 2013.
+    ])
   ),
   -- The shares of the fiscal year that an annual report is for, from one silver unit: the instance unit, else the
   -- latest unit. `CustomerA` of one report can be another customer than `CustomerA` of the next report. So a report
