@@ -1,0 +1,28 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "Example One Inc.",
+    "tickers": [
+      "ONE"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": null,
+    "latest_filed": "2026-12-03",
+    "template": null,
+    "template_rule": null
+  },
+  {
+    "cik": "0000000002",
+    "name": "Example Two Inc.",
+    "tickers": [
+      "TWO"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": null,
+    "latest_filed": "2026-12-03",
+    "template": null,
+    "template_rule": null
+  }
+]

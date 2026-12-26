@@ -228,6 +228,7 @@ The path of a fact has three steps:
    value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and the
    earlier one has the sign -1. A gross profit that gold derives has the sources of the revenue, and those of
    the cost with the opposite sign. If one of the two lines has no source, the gross profit has none.
+   A zero that stands for no reported line keeps its source without inputs.
 3. `line_facts` joins each input with its amount in `mirror_filed_amounts`. `year_to_date_difference` is true
    for a quarter from two year-to-date values.
 
@@ -263,6 +264,8 @@ not count. A filing can report it inside property and equipment or next to it, a
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
+A zero that stands for no reported line has no row either, because it has no fact. `files.sql` reads its rule from
+`statement_lines.sources`.
 
 ## Staging
 
@@ -699,7 +702,8 @@ error names the file and the check:
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
 8. `provenance`: the facts of each entry of `provenance.values` give the value of its line, and the file
-   holds each fact and each rule that an entry names. An entry names at least one fact, and each fact once. A
+   holds each fact and each rule that an entry names. An entry names each fact once. It names at least
+   one fact, unless it has the rule `us-gaap/none-reported/capital-expenditures@1` and its value is 0. A
    value has at most one entry, and a rule has one text.
 9. `schema_version`: the schema version of the row is the `schema_version` of the body.
 10. `body_cik`: the body of a company file names the CIK of its path.

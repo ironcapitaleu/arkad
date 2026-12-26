@@ -9,6 +9,7 @@
 use std::collections::BTreeSet;
 
 use serde_json::Value;
+use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
 
 use super::{CheckFailure, FileCheck};
 
@@ -25,8 +26,9 @@ const MAX_DIFFERENCE: f64 = 0.001;
 ///
 /// Returns a [`CheckFailure`] of [`FileCheck::Provenance`] that names the first entry whose facts do
 /// not add up to the value, whose line has no value, or that names a fact or a rule that the
-/// section does not hold. It also fails if an entry names no fact or one fact twice, if a value has two
-/// entries, or if a rule has two texts.
+/// section does not hold. It also fails if an entry names one fact twice, if a value has two entries, or if a rule
+/// has two texts. An entry without a fact fails too, unless it names the rule
+/// [`CAPITAL_EXPENDITURES_NONE_REPORTED_RULE`] and its value is zero.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -83,7 +85,10 @@ fn check_entry(entry: &Value, body: &Value, provenance: &Value) -> Result<(), Ch
         .chain(array(&entry["subtract"]))
         .chain(array(&entry["left_out"]).iter().map(|fact| &fact["fact"]))
         .collect();
-    if positions.is_empty() {
+    let none_reported = array(&entry["rules"])
+        .iter()
+        .any(|rule| *rule == CAPITAL_EXPENDITURES_NONE_REPORTED_RULE);
+    if positions.is_empty() && !none_reported {
         return Err(failure(entry, "names no fact"));
     }
     if positions.iter().any(|position| amount(position).is_none()) {
@@ -96,7 +101,7 @@ fn check_entry(entry: &Value, body: &Value, provenance: &Value) -> Result<(), Ch
     let sum = |key: &str| -> f64 { array(&entry[key]).iter().filter_map(amount).sum() };
     let (added, subtracted) = (sum("add"), sum("subtract"));
     let Some(value) = line_value(entry, body) else {
-        return Err(failure(entry, "has facts, but the line has no value"));
+        return Err(failure(entry, "has an entry, but the line has no value"));
     };
     if (added - subtracted - value).abs() > MAX_DIFFERENCE {
         return Err(failure(
@@ -221,7 +226,7 @@ mod tests {
         let mut body = body();
         body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = Value::Null;
 
-        let expected_result = failed("has facts, but the line has no value");
+        let expected_result = failed("has an entry, but the line has no value");
 
         let result = check_provenance(&body);
 
@@ -295,6 +300,41 @@ mod tests {
         body["provenance"]["values"][0]["left_out"] = json!([]);
 
         let expected_result = failed("names no fact");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns [`body`] with an entry that names the rule of a value with none reported, and no fact.
+    fn body_with_none_reported() -> Value {
+        let mut body = body();
+        let rule = CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
+        body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = json!(0);
+        body["provenance"]["rules"] = json!([{"rule": rule}]);
+        body["provenance"]["values"][0]["rules"] = json!([rule]);
+        body["provenance"]["values"][0]["add"] = json!([]);
+        body["provenance"]["values"][0]["left_out"] = json!([]);
+        body
+    }
+
+    #[test]
+    fn should_pass_when_a_zero_with_none_reported_names_no_fact() {
+        let body = body_with_none_reported();
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_value_with_none_reported_is_not_zero() {
+        let mut body = body_with_none_reported();
+        body["financials"]["annual"]["lines"]["CapitalExpenditures"][1] = json!(5);
+
+        let expected_result = failed("is 5, but its facts give 0");
 
         let result = check_provenance(&body);
 
