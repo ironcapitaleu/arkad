@@ -198,8 +198,8 @@ variable names. The configuration adds the prefix of the pool to the claim
 - `planner` reads the state but cannot write it, so the code of a pull request cannot change the
   state or a resource. A pull request from a fork gets no token, because GitHub gives no OIDC token
   to such a run.
-- In production, both jobs of a tag run as `deployer`, because the plan job writes the plan to the
-  state bucket. `planner` of production exists by parity and serves no job. The two approvals of
+- In production, each job of a tag runs as `deployer`, because the plan job writes the plan to the
+  state bucket. `planner` of production exists by parity and serves no job. The approvals of
   the GitHub environment `production` are the only guard there.
 - The GitHub environment `production` requires an approval and allows only tags `v*` as deployment
   refs. So a workflow on another branch cannot get the claim, and a pushed tag alone cannot apply
@@ -605,7 +605,7 @@ lists the values.
 
 ## Open Points
 
-- **The migrations in production.** Steps 3 and 4 of "Deploy Path" describe two jobs and two
+- **The migrations in production.** Step 3 of "Deploy Path" describes two jobs and two
   approvals. `deploy-tofu.yml` has the job `migrate` between them, so with one approval per job,
   approval 2 starts the migrations and the apply needs a third one. No deploy to production exists
   yet. The ticket that adds it, [STA-680](https://linear.app/state-machine/issue/STA-680) (accessed
