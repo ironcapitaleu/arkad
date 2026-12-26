@@ -2003,7 +2003,8 @@ second group are freight, energy, and service revenue, so its premiums are zero.
   - a concept that the release in use does not hold
   - an alias or a part of a standard concept outside the lines of revenue, such as the net income
 
-  An alias of a line of revenue and a part of `Revenue` always count. So does an extension concept, although its
+  An alias of a line of revenue and a part of `Revenue` always count. So does
+  `RegulatedAndUnregulatedOperatingRevenue`, because a filer can report it for one line. So does an extension concept, although its
   balance is unknown.
 - **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
   group, such as `bank-revenue`, derives its one missing line instead. If the

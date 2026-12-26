@@ -259,9 +259,12 @@ million USD next to a contract revenue of 1,696 million (0001193311-26-000007).
   Energy, DTE Energy, and Sempra.
 - A filer that reports the element for one line, and no `Revenues`, gets that line as its `Revenue`. The measurement
   found no such filing.
-- If the element is also the revenue of the company, the segment check always passes. In none of the 1,089 values with
-  dimensions that also have a contract revenue is the element less than half of it, compared as absolute values. The
-  lowest is Duke Energy with 87 of 133 million USD for other gas revenue of 2021 (0001326160-23-000073).
+- If the element is also the revenue of the company, the segment check always passes. In these filings, 1,089 values
+  with dimensions also have a contract revenue. In none of them is the element less than half of it, compared as
+  absolute values. The lowest is Duke Energy with 87 of 133 million USD for other gas revenue of 2021
+  (0001326160-23-000073). Oncor is not in this count, because its element is far below its `Revenues`.
+- A member of an axis can report the element for one line. The line sum
+  ([ADR 0171](0171-line-sum-fills-a-line-of-revenue.md)) counts it as a line, as it does for a part.
 - `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay. Until then, a year of version 43
   less nine months of version 42 can mix the filed total and a contract part. The derived fourth quarter is then
   wrong. So the replay must run before the first 10-K for a fiscal
