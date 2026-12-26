@@ -285,43 +285,6 @@ stays.
 - The 0.3 GB: the estimated size of `line_facts` in ADR 0167, Amendment 1. The step reads almost all columns.
 - The 33.3 GB and the 128 GB: Amendment 5.
 
-## Amendment 7: A Month with One Full Run Can Pass the Free Tier by 75 GB
-
-Date: 2026-12-26. Decided by the agent of STA-850
-([STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-26).
-
-### Reason
-
-The rows of the filed sums add about 0.5 GB to `mirror_filed_amounts`
-([ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 3). The `DELETE` of `refresh_mirror` and the
-read of `build_line_facts` each bill them. A daily build then bills about 34.7 GB, and a run in the mode `full`
-about 129 GB. A month of 31 days with one such run bills about 1,170 GB, above the bound of Amendment 6.
-
-### Decision
-
-A month with one run in the mode `full` does not open the decision again if it passes the free tier by at most
-75 GB. This replaces the 40 GB of Amendment 6. The bound of 36 GB for a daily build stays.
-
-### Options
-
-| Option | Bytes of a daily build | Why |
-| ------ | ---------------------- | --- |
-| **The rows of the words (chosen)** | About 34.7 GB | A row does not depend on the version of another dataset |
-| The names from `mirror_standardized_facts` | About 34.2 GB | If only a standardized unit changes, the amount of a new input is missing until a run in the mode `full`. A month of 31 days passes the 40 GB too |
-| The names from the candidate units | About 33.7 GB | A candidate unit can change without its as-is unit. The script then needs a second read and a new guard |
-
-### Consequences
-
-- A month of 31 days with one run in the mode `full` passes the free tier by about 70 GB. A month of
-  30 days passes it by about 35 GB.
-- A month without such a run bills about 1,041 GB in 30 days, so about 60 GB stay for other work.
-- A daily build has about 1.3 GB left under its bound.
-
-### Sources
-
-- The 0.5 GB: ADR 0167, Amendment 3. The other numbers add it to the 33.7 GB of a daily build and
-  the 128 GB of a run in the mode `full`, the estimates before this change.
-
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
