@@ -3365,6 +3365,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     an operating asset also count, and `Depletion` counts with each concept below it. The accretion of investment discounts, the amortization of
     financing costs, deferred hedge gains, and loan origination fees do not count. Filers report
     them outside D&A as their own add-back.
+  - For `CostOfRevenue` and `DepreciationAmortization`, the 2026 calculation tree has no arc to
+    `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`. It is an other part of both,
+    because it holds the amortization of two lines that are.
   - A concept can sit in two alias lists, as `EarningsPerShareBasicAndDiluted` does. A conflict
     finding then names the first of the two standard concepts, in the order of `aliases()`.
   - The part rule runs only if no concept of the alias list resolves. Of the parts that the filing

@@ -2053,6 +2053,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["CostOfGoodsAndServicesSold"],
         // The cost lines below `CostOfRevenue` of insurers, lenders, and servicers. Left out:
         // `ProvisionForLoanLeaseAndOtherLosses`, because banks report it outside cost of revenue.
+        // No calculation arc places `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`
+        // below `CostOfRevenue`. It counts, because it holds the amortization of two lines that are below it.
         &[
             "AmortizationOfMortgageServicingRightsMSRs",
             "AmortizationOfValueOfBusinessAcquiredVOBA",
@@ -2217,6 +2219,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         // `AccretionAmortizationOfDiscountsAndPremiumsInvestments`,
         // `AmortizationOfDeferredHedgeGains`, `AmortizationOfDeferredLoanOriginationFeesNet`, and
         // `AmortizationOfFinancingCostsAndDiscounts`.
+        // No calculation arc places `DeferredPolicyAcquisitionCostsAndPresentValueOfFutureProfitsAmortization1`
+        // below `AdjustmentForAmortization`. It counts, because it holds the amortization of two lines that are below it.
         &[
             "AdjustmentForAmortization",
             "AmortizationAndDepreciationOfDecontaminatingAndDecommissioningAssets",
