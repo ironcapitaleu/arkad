@@ -42,7 +42,8 @@ A rule covers all companies, never one. Two kinds of figures need no proof from 
 - **Complete:** the share of the figures in the key that we show correctly.
 - **Report:** each run lists every figure with the key value, our value, the source, and the cause of each miss.
 
-We fix the cause of a miss for all companies, and then measure again.
+We fix the cause of a miss for all companies, and then measure again. **A change of the rules never lowers a score.** If it
+lowers one, or changes a correct figure, it does not merge.
 
 ## What the Code Does Today
 
