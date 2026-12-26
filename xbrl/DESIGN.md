@@ -1512,7 +1512,7 @@ Transform Design"):
 | `SubsegmentsConsolidationItems` | `us-gaap:SubsegmentsConsolidationItemsAxis` | `SubsegmentConsolidationItems` |
 
 - A fact with any other axis, such as `LegalEntity` or `DebtInstrument`, is no segment fact. It
-  stays an as-is fact.
+  stays an as-is fact. The one exception is the `LegalEntity` member of the filer (see "Coregistrants").
 - Members stay as filed, with no mapping. `US` from the `country` namespace and a company member
   such as `AmazonWebServices` both keep their names.
 - A company that reports its segments only on an axis of its own gets no segment values.
@@ -4480,7 +4480,7 @@ The order of "Dedup Rules" splits the work at the filing boundary:
 
 | Steps | Needs | Runs in |
 | ----- | ----- | ------- |
-| 1. `core/dedup/more-precise@1`, 2. tiers 1 and 2 | One filing | The standardize filing state |
+| The facts of the filer in a combined report (see "Coregistrants"), 1. `core/dedup/more-precise@1`, 2. tiers 1 and 2 | One filing | The standardize filing state |
 | 3. `core/dedup/newest-filing@1`, 4. tiers 3 and 4, chronology | Every filing of one entity | A series step over the stored candidates |
 
 So the standardize filing state outputs candidates, not final standardized facts.
@@ -4924,7 +4924,20 @@ concept keeps the tiered resolution: exact, synonym, derived, computed.
 
 **Member aggregations / segments** — The SEC JSON APIs serve only consolidated, undimensioned facts of standard taxonomies. The Notes data set and the instance XML carry dimensions and extension concepts. `AsIsFact` holds both, so one fact model covers every source. The as-is layer keeps every fact with its dimensions. In tiers 1 and 2, a fact with dimensions gives a candidate only if every axis is a segment axis. "Segment Values" gives the rules.
 
-**Coregistrants** — A coregistrant is a second registrant, with its own CIK, that files the same report as the main filer. An example is a subsidiary in the combined report of a utility group. Its facts carry a member of the legal entity axis, which the instance XML gives as `dei:LegalEntityAxis` and Notes as `coreg`. A filer can also tag other entities on that axis, such as its parent. Both parsers write the member into `dimensions` on the `LegalEntity` axis. So tiers 1 and 2 give a coregistrant fact no candidate, and the standardized layer holds only facts of the main filer.
+**Coregistrants** — A coregistrant is a second registrant, with its own CIK, that files the same report as the filer. An example is a subsidiary in the combined report of a utility group. Its facts carry a member of the legal entity axis, which the instance XML gives as `dei:LegalEntityAxis` and Notes as `coreg`. A filer can also tag other entities on that axis, such as its parent. Both parsers write the member into `dimensions` on the `LegalEntity` axis. So tiers 1 and 2 give a coregistrant fact no candidate, and the standardized layer holds only facts of the filer.
+
+Some combined reports give the facts of the filer only under a member too, as Cinemark Holdings does with the member `Cnk`. `adapter::edgar::registrant::FilerFacts` runs before step 1 of "Dedup Rules". If the filing proves which member is the filer, it takes the axis off the facts of that member:
+
+- The filing reports total assets only under members, and its CIK without dimensions is the CIK of the filer.
+- The cover page names at least one other registrant under a member, by its CIK. If it gives no CIK, the name counts. Case and punctuation of a name do not count. If the cover page gives no name without dimensions, a name proves nothing.
+- **Cover page.** At least one member with total assets is another registrant. Exactly one other member with total assets remains.
+- **Values.** At least two values other than zero stand without dimensions and under two or more members with total assets, and equal the value of one member alone. All of them name the same member, which is no other registrant.
+- One proof is enough. If the proofs name different members, or if there is none, no fact changes.
+- If more values of the member differ from the values without dimensions than agree with them, no fact changes. Two zeros do not count. So the column of a parent alone, next to consolidated statements, does not become the filer.
+- A value without the member wins over a value of the member with the same key.
+- The as-is facts and the `inputs` of a candidate keep the member, so each input names a fact as filed.
+
+[ADR 0185](../docs/adr/0185-the-filer-of-a-combined-report-by-its-cover-page-and-values.md) records the decision.
 
 **Overlapping concept names** — First alias in the priority list wins. Already how `ConceptDefinition` works.
 

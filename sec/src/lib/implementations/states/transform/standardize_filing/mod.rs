@@ -3,19 +3,23 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs nine rules of `xbrl` in this order:
+//! The state runs ten rules of `xbrl` in this order:
 //!
-//! 1. The dedup of copy ranks.
-//! 2. The resolution of aliases with the registry of the context.
-//! 3. The proven part.
-//! 4. The flow parts.
-//! 5. The line sum.
-//! 6. The filed sum.
-//! 7. The share total.
-//! 8. The share places.
-//! 9. The cadence filter with the filing.
+//! 1. The facts of the filer in a combined report.
+//! 2. The dedup of copy ranks.
+//! 3. The resolution of aliases with the registry of the context.
+//! 4. The proven part.
+//! 5. The flow parts.
+//! 6. The line sum.
+//! 7. The filed sum.
+//! 8. The share total.
+//! 9. The share places.
+//! 10. The cadence filter with the filing.
 //!
-//! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
+//! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
+//! filed, with the member.
+//!
+//! The state keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
 //! From the deduplicated facts it also assigns the industry template of the filing. It returns no
 //! error, since the rules return none.
 //!
@@ -35,6 +39,7 @@ use async_trait::async_trait;
 use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
+use xbrl::adapter::edgar::registrant::FilerFacts;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
@@ -89,15 +94,17 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the proven part, the flow parts, the line sum, the filed sum, the share total,
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the flow parts, the
+    /// line sum, the filed sum, the share total,
     /// the share places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
     /// Never returns an error.
     async fn compute_output_data_async(&mut self) -> Result<(), StateError> {
-        let copies = more_precise(&self.input.facts);
         let registry = self.context.registry.registry();
+        let registrant = FilerFacts::new(&self.input.facts, &self.input.filing.entity, registry);
+        let copies = more_precise(registrant.facts());
         let resolved = resolve_aliases(&copies, registry);
         let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
         let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
@@ -105,12 +112,24 @@ impl State for StandardizeFiling {
         let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
         let totaled = add_share_totals(filed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
-        let kept = keep_by_cadence(placed, &self.input.filing);
+        let mut kept = keep_by_cadence(placed, &self.input.filing);
+        let mut template = assign_template(&copies, &self.input.filing, registry);
+        registrant.restore_keys(
+            kept.candidates
+                .iter_mut()
+                .flat_map(|candidate| &mut candidate.inputs),
+        );
+        registrant.restore_keys(
+            template
+                .iter_mut()
+                .flat_map(|template| &mut template.inputs),
+        );
+        registrant.restore_conflicts(&mut kept.findings);
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
             conflicts: kept.findings,
-            template: assign_template(&copies, &self.input.filing, registry),
+            template,
         });
         Ok(())
     }
@@ -205,6 +224,7 @@ mod tests {
     };
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
+    use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::taxonomy::reference::CalculationArc;
@@ -485,6 +505,84 @@ mod tests {
         )];
 
         let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a combined report of the filer and its subsidiary. Each gives its total assets under its member.
+    fn combined_report() -> ParsedFiling {
+        let [parent, subsidiary] = [("Parent", "500"), ("Sub", "400")].map(|(member, value)| {
+            let mut assets = instant("Assets", value);
+            assets.context.dimensions = Dimensions::new([("LegalEntity", member)])
+                .expect("Given one hardcoded pair, the creation should always succeed");
+            assets
+        });
+        let [cover, cover_of_subsidiary] = [(&parent, "0000320193"), (&subsidiary, "0000000002")]
+            .map(|(assets, cik)| {
+                let mut cover = assets.clone();
+                cover.concept = NamespaceFamily::new("dei")
+                    .and_then(|family| ConceptName::new(family, "EntityCentralIndexKey"))
+                    .expect("Given a hardcoded concept, the creation should always succeed");
+                cover.value = FactValue::Text(cik.to_owned());
+                cover
+            });
+        let cover = AsIsFact {
+            context: instant("Assets", "0").context,
+            ..cover
+        };
+        quarterly_report("7830", vec![cover, cover_of_subsidiary, parent, subsidiary])
+    }
+
+    #[tokio::test]
+    async fn should_name_the_fact_as_filed_in_the_conflict_when_two_copies_of_the_filer_disagree() {
+        let mut input = combined_report();
+        let mut copy = input.facts[2].clone();
+        copy.copy_rank = 1;
+        copy.value = FactValue::Numeric(BigDecimal::from(900_000_000));
+        input.facts.push(copy);
+
+        let expected_result = vec![input.facts[2].key()];
+
+        let result: Vec<_> = output_of(input)
+            .await
+            .conflicts
+            .into_iter()
+            .filter_map(|finding| match finding {
+                Finding::Conflict { key, .. } => Some(key),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_total_assets_of_the_filer_when_a_combined_report_gives_them_under_its_member()
+     {
+        let input = combined_report();
+
+        let expected_result = vec![(Dimensions::default(), vec![input.facts[2].key()])];
+
+        let result: Vec<_> = output_of(input)
+            .await
+            .candidates
+            .into_iter()
+            .map(|candidate| (candidate.dimensions, candidate.inputs))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_name_the_fact_as_filed_in_the_template_when_the_filing_is_a_combined_report() {
+        let input = combined_report();
+
+        let expected_result = Some(vec![input.facts[2].key()]);
+
+        let result = output_of(input)
+            .await
+            .template
+            .map(|template| template.inputs);
 
         assert_eq!(result, expected_result);
     }

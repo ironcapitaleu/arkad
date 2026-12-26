@@ -448,7 +448,7 @@ fn facts_agree(first: &AsIsFact, copy: &AsIsFact) -> bool {
 
 /// Returns `true` if the two values are equal after rounding both to the precision of the less
 /// precise one, or if they are equal and one has no `decimals`.
-pub(super) fn numbers_agree(
+pub(crate) fn numbers_agree(
     left: &BigDecimal,
     left_decimals: Option<Decimals>,
     right: &BigDecimal,
