@@ -1,5 +1,5 @@
 {
-  "description": "A retry replaced the as_is_facts unit 2026-12-03. The script replaces the customer shares of the unit. A share of the total revenue enters with its member as filed, for a named customer, for `CustomerA`, and for a government contract. A share of receivables, of purchases, of one segment, of one product line, of a supplier, or of one quarter stays out. So do a second copy, a zero, a value above 1, and an element of the filer.",
+  "description": "A retry replaced the as_is_facts unit 2026-12-03. The script replaces the customer shares of the unit. A share of the total revenue enters with its member as filed, for a named customer, for `CustomerA`, and for a government contract. A share of receivables, of purchases, of one segment, of one product line, of a supplier, of a region, or of one quarter stays out. So do a second copy, a zero, a value above 1, and an element of the filer.",
   "sql": "refresh_mirror.sql",
   "mode": "script",
   "args": {

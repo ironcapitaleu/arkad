@@ -185,25 +185,20 @@ DECLARE filed_sum_words ARRAY<STRING> DEFAULT [
   'website'
 ];
 -- Each benchmark that stands for the total revenue of the company: three members of US GAAP, then members that
--- filers define. A member for one product, one segment, leases, gross sales, or receivables is not on the list.
--- `SalesRevenuesGoodsNet` is the total of Church & Dwight, checked in its annual report for 2025. The US GAAP
--- member `SalesRevenueGoodsNet` leaves out services, so it is not on the list.
+-- filers define. A report of a filer of each such member states its share as a share of the total revenue. A
+-- member for one product, one segment, leases, gross sales, or receivables is not on the list. The US GAAP member
+-- `SalesRevenueGoodsNet` leaves out services, so it is not on the list either.
 DECLARE total_revenue_benchmarks ARRAY<STRING> DEFAULT [
   'SalesRevenueNet',
   'RevenueFromContractWithCustomer',
   'Sales',
   'ConsolidatedSalesRevenue',
-  'NetRevenue',
-  'NetRevenues',
-  'NetSales',
   'NetSalesBenchmark',
   'Revenue',
   'RevenueBenchmark',
   'RevenueNet',
-  'Revenues',
   'RevenuesNet',
   'SalesNet',
-  'SalesRevenueGoodsServicesNet',
   'SalesRevenuesGoodsNet',
   'TotalRevenue',
   'TotalRevenues'
@@ -571,6 +566,7 @@ SELECT
   cik,
   dimensions[SAFE_OFFSET(2)].item.member AS member,
   dimensions[SAFE_OFFSET(0)].item.member AS benchmark,
+  dimensions[SAFE_OFFSET(1)].item.member AS risk_type,
   period_start,
   period_end,
   value_numeric AS share,
@@ -720,10 +716,10 @@ BEGIN
       );
 
     INSERT INTO `${gold}.mirror_customer_shares` (
-      filing_id, cik, member, benchmark, period_start, period_end, share, source, unit_key
+      filing_id, cik, member, benchmark, risk_type, period_start, period_end, share, source, unit_key
     )
     SELECT
-      filing_id, cik, member, benchmark, period_start, period_end, share, source, unit_key
+      filing_id, cik, member, benchmark, risk_type, period_start, period_end, share, source, unit_key
     FROM refresh_new_customers;
   END IF;
 

@@ -48,7 +48,7 @@ flowchart TD
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: silver.unit_manifests, silver.standardized_facts_all_units,<br/>silver.findings_all_units_of_series<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
         mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units,<br/>silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares,<br/>mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs"]
-        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
+        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts, mirror_customer_shares<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> mft["Step 7<br/>build_mirror_filing_templates<br/>in: silver.unit_manifests, silver.filing_templates_all_units<br/>out: mirror_filing_templates"]
         mft --> tick["Step 8<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
@@ -336,8 +336,8 @@ as "Tickers" says.
 `build_mirror_member_labels` reads every current unit of `member_labels` each day, after
 `refresh_mirror`. It keeps the rows with the role `label` or `terseLabel` whose filing and member a
 fact of `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of
-`mirror_share_counts` names. So the table holds the labels of the segment members, of the classes of
-stock, and of the components of equity.
+`mirror_share_counts` or `mirror_customer_shares` names. So the table holds the labels of the segment
+members, of the classes of stock, of the components of equity, and of the customers.
 It picks one row per filing, member, and role, as
 [`../DESIGN.md`, "Current Rows"](../DESIGN.md#current-rows) says.
 
@@ -489,10 +489,11 @@ Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in
 
 ### Customer Shares
 
-A company must tell if one customer brings 10% or more of its revenue. `mirror_customer_shares` holds these
-shares as filed ([ADR 0180](../../docs/adr/0180-customer-shares-of-the-total-revenue.md)). It has the columns
-`filing_id`, `cik`, `member`, `benchmark`, `period_start`, `period_end`, `share`, `source`, and `unit_key`. A row
-of `as_is_facts` enters the table if all of these hold:
+US GAAP requires a company to disclose each customer with 10% or more of its revenue (ASC 280-10-50-42).
+`mirror_customer_shares` holds these shares as filed
+([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md)). It has the columns
+`filing_id`, `cik`, `member`, `benchmark`, `risk_type`, `period_start`, `period_end`, `share`, `source`, and
+`unit_key`. A row of `as_is_facts` enters the table if all of these hold:
 
 - Its element is `ConcentrationRiskPercentage1` of US GAAP, it covers four quarters, and it is the first copy
   of its fact in the filing.
@@ -947,7 +948,7 @@ one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
 million values. The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6
-million rows. `mirror_customer_shares` adds an estimate of 0.05 GB, from about 300,000 rows. Together the tables take about 10.6 GB, so about 0.1 GB of
+million rows. `mirror_customer_shares` adds an estimate of 0.05 GB, from about 300,000 rows. Together the tables take about 10.7 GB, so about 0.1 GB of
 the free storage stays.
 
 ## Access
