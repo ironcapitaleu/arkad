@@ -106,6 +106,53 @@
         }
       }
     },
+    "large_customers": {
+      "description": "The shares of large customers in the total revenue, as the company filed them. The key is optional. A company without such a share does not have it. gold/DESIGN.md, `large_customers`, gives the rules.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["fiscal_year", "fiscal_year_end", "member", "name", "share", "customer_cik", "accession_number"],
+        "additionalProperties": false,
+        "properties": {
+          "fiscal_year": { "type": ["integer", "null"] },
+          "fiscal_year_end": { "$ref": "#/$defs/date" },
+          "member": { "description": "The customer as filed, such as `WalmartInc` or `CustomerA`.", "type": "string", "minLength": 1 },
+          "name": { "description": "The label that the company filed for the member, else a name built from the member.", "type": "string", "minLength": 1 },
+          "share": { "description": "The share of the total revenue of the fiscal year.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+          "customer_cik": { "description": "The listed company that the member names. Null if the checked list does not hold the name.", "anyOf": [{ "$ref": "#/$defs/cik" }, { "type": "null" }] },
+          "accession_number": { "description": "The annual report that holds the share.", "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
+        }
+      }
+    },
+    "dependent_companies": {
+      "description": "The companies that name this company as a large customer in their latest annual report. The key is optional. gold/DESIGN.md, `dependent_companies`, gives the rules.",
+      "type": "object",
+      "required": ["count", "companies"],
+      "additionalProperties": false,
+      "properties": {
+        "count": { "description": "The number of all such companies, also of those that `companies` leaves out.", "type": "integer", "minimum": 1 },
+        "companies": {
+          "description": "The companies with the largest shares, largest first.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["cik", "name", "fiscal_year", "fiscal_year_end", "share", "accession_number"],
+            "additionalProperties": false,
+            "properties": {
+              "cik": { "$ref": "#/$defs/cik" },
+              "name": { "type": "string", "minLength": 1 },
+              "fiscal_year": { "type": ["integer", "null"] },
+              "fiscal_year_end": { "$ref": "#/$defs/date" },
+              "share": { "description": "The share of this customer in the total revenue of the company.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+              "accession_number": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
+            }
+          }
+        }
+      }
+    },
     "provenance": {
       "description": "The filed facts behind each value of 17 lines, such as `Revenue` and `CapitalExpenditures`. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
       "type": "object",

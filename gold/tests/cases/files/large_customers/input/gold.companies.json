@@ -1,0 +1,16 @@
+[
+  {"cik": "0000000001", "name": "Store Corp", "tickers": ["T1"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000011", "name": "Supplier 11", "tickers": ["T11"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000012", "name": "Supplier 12", "tickers": ["T12"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000013", "name": "Supplier 13", "tickers": ["T13"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000014", "name": "Supplier 14", "tickers": ["T14"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000015", "name": "Supplier 15", "tickers": ["T15"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000016", "name": "Supplier 16", "tickers": ["T16"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000017", "name": "Supplier 17", "tickers": ["T17"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000018", "name": "Supplier 18", "tickers": ["T18"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000019", "name": "Supplier 19", "tickers": ["T19"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000020", "name": "Supplier 20", "tickers": ["T20"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000021", "name": "Supplier 21", "tickers": ["T21"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000022", "name": "Supplier 22", "tickers": ["T22"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2025-09-03"},
+  {"cik": "0000000023", "name": "Supplier 23", "tickers": ["T23"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"}
+]
