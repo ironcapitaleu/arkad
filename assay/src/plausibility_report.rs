@@ -1,6 +1,7 @@
 //! # Plausibility Report
 //!
-//! Provides the [`PlausibilityReport`] of a release.
+//! Provides the [`PlausibilityReport`] of a release, and the [`CountRise`] of a check that hits
+//! more companies than in the last release.
 
 use std::collections::BTreeMap;
 
@@ -25,6 +26,19 @@ pub struct CheckHits {
     pub count: usize,
     /// The latest date with a hit, by the CIK of the company.
     pub companies: BTreeMap<String, String>,
+}
+
+/// A check that hits more companies than in the last release.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CountRise {
+    /// The name of the check.
+    pub check: String,
+    /// The number of companies in this release.
+    pub count: usize,
+    /// The number of companies in the last release.
+    pub last_count: usize,
+    /// The CIKs of the companies that the check did not hit in the last release.
+    pub new_companies: Vec<String>,
 }
 
 impl CheckHits {
@@ -64,6 +78,30 @@ impl PlausibilityReport {
             hits.count = hits.companies.len();
         }
     }
+
+    /// Returns each check that hits more companies than in the last report. A check that the last
+    /// report does not hold, or holds with another version of the rule, is not compared.
+    #[must_use]
+    pub fn rises_since(&self, last: &Self) -> Vec<CountRise> {
+        self.checks
+            .iter()
+            .filter_map(|(check, hits)| {
+                let last_hits = last.checks.get(check)?;
+                let is_rise = hits.version == last_hits.version && hits.count > last_hits.count;
+                is_rise.then(|| CountRise {
+                    check: check.clone(),
+                    count: hits.count,
+                    last_count: last_hits.count,
+                    new_companies: hits
+                        .companies
+                        .keys()
+                        .filter(|cik| !last_hits.companies.contains_key(*cik))
+                        .cloned()
+                        .collect(),
+                })
+            })
+            .collect()
+    }
 }
 
 impl Default for PlausibilityReport {
@@ -78,6 +116,77 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// Returns a report of the check `missing_buyback` with the companies.
+    fn report(version: u32, ciks: &[&str]) -> PlausibilityReport {
+        let companies: BTreeMap<String, String> = ciks
+            .iter()
+            .map(|cik| ((*cik).to_owned(), "2025-12-31".to_owned()))
+            .collect();
+        let hits = CheckHits {
+            version,
+            count: companies.len(),
+            companies,
+        };
+        PlausibilityReport {
+            checks: BTreeMap::from([("missing_buyback".to_owned(), hits)]),
+        }
+    }
+
+    #[test]
+    fn should_name_the_new_companies_when_the_count_rises() {
+        let last = report(1, &["0000000001", "0000000002"]);
+        let current = report(1, &["0000000002", "0000000003", "0000000004"]);
+
+        let expected_result = vec![CountRise {
+            check: "missing_buyback".to_owned(),
+            count: 3,
+            last_count: 2,
+            new_companies: vec!["0000000003".to_owned(), "0000000004".to_owned()],
+        }];
+
+        let result = current.rises_since(&last);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_rise_when_the_count_stays_the_same() {
+        let last = report(1, &["0000000001"]);
+        let current = report(1, &["0000000002"]);
+
+        let expected_result: Vec<CountRise> = vec![];
+
+        let result = current.rises_since(&last);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_rise_when_the_version_of_the_rule_changed() {
+        let last = report(1, &[]);
+        let current = report(2, &["0000000001"]);
+
+        let expected_result: Vec<CountRise> = vec![];
+
+        let result = current.rises_since(&last);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_rise_when_the_last_report_does_not_hold_the_check() {
+        let last = PlausibilityReport {
+            checks: BTreeMap::new(),
+        };
+        let current = report(1, &["0000000001"]);
+
+        let expected_result: Vec<CountRise> = vec![];
+
+        let result = current.rises_since(&last);
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_keep_an_entry_with_no_company_when_a_check_has_no_hit() {

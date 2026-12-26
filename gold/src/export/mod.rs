@@ -19,6 +19,7 @@
 //!
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
 //! - [`export_error`]: The [`ExportError`] of a failed export.
+//! - [`last_report`](mod@last_report): The read of the plausibility report of the last release.
 //! - [`release_archive`]: The [`ReleaseArchive`] that holds the files.
 //! - `segment_excess`: The report on companies whose segments exceed their revenue.
 
@@ -44,10 +45,12 @@ use segment_excess::axes_with_excess;
 
 pub mod constants;
 pub mod export_error;
+pub mod last_report;
 pub mod release_archive;
 mod segment_excess;
 
 pub use export_error::ExportError;
+pub use last_report::{LastReportError, last_report};
 pub use release_archive::ReleaseArchive;
 
 /// The description of one release. The manifest of the release and the pointer hold it as JSON.
