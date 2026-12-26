@@ -29,13 +29,17 @@ of the revenue.
 
 ## Decision
 
-1. **A part counts as the whole pretax income if the linkbase takes the income tax off it.** One sum must hold the part
-   with the weight 1 and the income tax with the weight −1. The lines must give the filed value of the sum. The income
-   of equity method investments can be another line of the sum.
+1. **The wider part counts as the whole pretax income if the linkbase subtracts the income tax from it.** One sum must
+   hold the part with the weight 1 and the income tax with the weight −1. The lines must give the filed value of the sum.
+   In the order of the linkbase, the part must be the only line with a value before the tax. The income of equity method
+   investments can stand after the tax. The domestic part never counts with this proof, because the foreign income can
+   stand next to it.
 2. **The rule only fills a gap,** as ADR 0183, decision 2, says. A filed alias goes first, also if it holds the
    income of equity method investments.
 3. **The rule has its own ID, `us-gaap/proven-part/pretax-income@2`.**
 4. **The Notes reader also keeps each group of `cal.tsv` in which the income tax is a line.**
+5. **A derived quarter has one basis.** The alias can hold the income of equity method investments, and the proven part
+   leaves it out. Silver and gold never subtract one from the other.
 
 ADR 0162 stays in force for a filing without this proof.
 
@@ -43,26 +47,35 @@ ADR 0162 stays in force for a filing without this proof.
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the linkbase takes the tax off the part** | Proves all five companies above, and 1,439 of the 1,518 blocked periods of a query |
+| **A (chosen): the linkbase subtracts the tax from the part, and the part is the only line before the tax** | Proves all five companies above, and 1,076 values of 180 companies |
+| A without the order | Gives 508 values more, for 76 more companies. At about ten of them, such as First Industrial and Sabra, the income stands before the tax on the income statement, so the value leaves income out |
 | B: remove the block | Gives a value that leaves income out if a filer adds the income before the tax |
 | C: the values alone, part less tax plus the income is the net income | Does not show if the income stands before or after the tax, because both give the same sum |
 
-- Option C cannot tell the two cases apart. The linkbase can, because it names the line that bears the tax.
-
 **Check of option A.** The code of option A ran on the Notes files of 2026-02, 03, 04, 05, 07, 08, and 10. It gives
-1,584 values of 256 companies. On the income statement, 255 of them show the element. In 334 periods of 77 companies,
-a filing reports both the alias and a part that passes the test. In 248, the two are equal. In 67 of the other 86, the
-alias is the part plus the income of equity method investments. The filer then uses the alias in its tax note. The
-rule does not change these periods.
+1,076 values of 180 companies. Each of them shows the element on an income statement, and none shows another income
+between the element and the tax. In 233 periods of 58 companies, a filing reports both the alias and a part that passes
+the test. In 186, the two are equal. In 28 of the other 47, the alias is the part plus the income of equity method
+investments. The filer then uses the alias in its tax note. The other 19 periods belong to seven companies. In four of
+them, the alias has the wrong sign, and in two it is zero. No check explains the other 13. The rule does not change these 233 periods.
+
+**Check of the order.** The order of the lines comes from the position in `cal.xml`, or from the column `arc` of the
+Notes files. For 68 sums with the part and the tax in raw filings of 2026, both agree with the attribute `order` of the
+linkbase.
 
 ## Consequences
 
-- 187 companies get a pretax income for 943 quarters or years that the release of 2026-12-26 lacks.
-- For 51 quarters or years, the release has the same value from another filing. For 16, it has another one, and the
-  newest filing decides. Ten of the 16 are quarters of Post Holdings and years of Kimberly-Clark and of RH.
+- 141 companies get a pretax income for 648 quarters or years that the release of 2026-12-26 lacks.
+- For 37 quarters or years, the release has the same value from another filing. For 14, it has another one, and the
+  newest filing decides. Eight of the 14 are quarters of Post Holdings and years of Kimberly-Clark.
+- The order of the linkbase is not always the order of the income statement. A filer that lists the income or the tax
+  first gets no value, also if its statement shows the income after the tax. Dole has no value for its quarters for this
+  reason (0001857475-26-000076). An empty value is better than a wrong one.
+- The Notes reader drops all sums of a filing if a kept row of `cal.tsv` is broken. Decision 4 keeps more rows, so a
+  broken row in a tax group also stops the proof of the revenue and of the capital expenditures.
 - The income of equity method investments lands in the line "Other items after tax".
 - The pretax income of one company can hold this income in one year and leave it out in another, if the filer changes
-  the element. RH does so for fiscal year 2024: 77.2 and 88.6 million USD (0001104659-26-037992).
+  the element. Decision 5 then leaves a derived quarter empty.
 - A filer that shows its pretax income with an element of its own, such as Oracle, still gets no value.
 - Stored units get the values only after a full replay.
 

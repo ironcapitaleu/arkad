@@ -2607,9 +2607,10 @@ Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 `IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone
 ([ADR 0162](../docs/adr/0162-domestic-pretax-income-next-to-equity-method-income.md)).
 
-**A calculation can prove a blocked part of `PretaxIncome`.** If one sum of the calculation linkbase adds the
-part and takes the income tax off, both with their whole value, the filer taxes the part itself. The lines must give
-the filed value of the sum, within the rounding. The part then counts with the rule
+**A calculation can prove a blocked part of `PretaxIncome`.** The filer taxes the existing
+part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
+whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
+must be the only line with a value before the tax. The part then counts with the rule
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
@@ -3850,6 +3851,8 @@ year-to-date only. The result has confidence `Derived`.
   nine months. The Q4 can then mix two bases.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
+  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
+  income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

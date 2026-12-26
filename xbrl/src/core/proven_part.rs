@@ -43,7 +43,7 @@ const PROOFS: [(CanonicalElementKind, Proof); 2] = [
 enum Proof {
     /// The part leads to this income, and nothing else adds to it on the way.
     LeadsTo(CanonicalElementKind),
-    /// The filer takes this expense off the part itself.
+    /// The filer subtracts this expense from the part itself.
     Bears(CanonicalElementKind),
 }
 
@@ -71,9 +71,10 @@ impl Proof {
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
 ///
-/// A part of the pretax income is proven if one sum adds the part with the weight 1, takes the income tax off
-/// with the weight -1, and passes test 3. The filer then taxes the part itself. The income of equity method
-/// investments can be another line of the sum, because it stands after the tax.
+/// The first part of the pretax income is proven if one sum adds it with the weight 1, subtracts the income tax
+/// with the weight -1, and passes test 3. The filer then taxes the part itself. In each such sum, no other line with
+/// a value stands before the tax, in the order of the linkbase. So a filer that adds the income of equity method
+/// investments before the tax gets no value.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -102,13 +103,13 @@ pub fn add_proven_parts(
                 };
                 let targets = &target.concepts;
                 let proven = periods.iter().filter_map(|(key, values)| {
-                    proven_part(plugin, whole, key, values, |part| {
-                        sums.by_role.values().any(|role| match proof {
-                            Proof::LeadsTo(_) => {
-                                leads_to(part, targets, role, values, &mut BTreeSet::new())
-                            }
-                            Proof::Bears(_) => bears(part, targets, role, values),
-                        })
+                    proven_part(plugin, whole, key, values, |part| match proof {
+                        Proof::LeadsTo(_) => sums.by_role.values().any(|role| {
+                            leads_to(part, targets, role, values, &mut BTreeSet::new())
+                        }),
+                        Proof::Bears(_) => {
+                            is_first_part(part, whole) && bears(part, targets, &sums, values)
+                        }
                     })
                 });
                 candidates.extend(proven.filter(|candidate| taken.insert(candidate.series_key())));
@@ -162,6 +163,15 @@ fn proven_part(
     })
 }
 
+/// Returns `true` if `part` is the first part of `whole`. The first part of the pretax income leaves out only the
+/// income of equity method investments. The second one also leaves out the foreign income.
+fn is_first_part(part: &ConceptName, whole: &ConceptAliases) -> bool {
+    whole
+        .parts
+        .as_ref()
+        .is_some_and(|parts| parts.parts.first() == Some(part))
+}
+
 /// Returns `true` if a chain of sums of `role` leads from `line` to one of `incomes`, and `line` is the only
 /// line that adds to each of them. `seen` holds the lines of the chain, so a circle in the linkbase ends.
 fn leads_to<'a>(
@@ -179,22 +189,48 @@ fn leads_to<'a>(
         .any(|(sum, _)| incomes.contains(sum) || leads_to(sum, incomes, role, values, seen))
 }
 
-/// Returns `true` if a sum of `role` adds `line` and takes off one of `expenses`, both with their whole value, and
-/// the lines give the filed value of the sum.
+/// Returns `true` if a sum of `sums` subtracts one of `expenses` from `line`, and no such sum has another line with a
+/// value before the expense.
 fn bears(
     line: &ConceptName,
     expenses: &[ConceptName],
-    role: &SumsOfRole<'_>,
+    sums: &FiledSums<'_>,
     values: &Values<'_>,
 ) -> bool {
-    role.iter().any(|(sum, arcs)| {
-        arcs.iter()
-            .any(|arc| arc.child == *line && arc.weight.is_one())
-            && arcs
-                .iter()
-                .any(|arc| expenses.contains(&arc.child) && (-&arc.weight).is_one())
-            && adds_up(sum, arcs, values)
-    })
+    let taxed: Vec<_> = sums
+        .by_role
+        .values()
+        .flatten()
+        .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
+        .collect();
+    taxed.iter().any(|(sum, arcs)| adds_up(sum, arcs, values))
+        && taxed
+            .iter()
+            .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
+}
+
+/// Returns `true` if `arcs` add `line` and subtract one of `expenses`, both with their whole value.
+fn subtracts_from(line: &ConceptName, expenses: &[ConceptName], arcs: &[&CalculationArc]) -> bool {
+    arcs.iter()
+        .any(|arc| arc.child == *line && arc.weight.is_one())
+        && arcs
+            .iter()
+            .any(|arc| expenses.contains(&arc.child) && (-&arc.weight).is_one())
+}
+
+/// Returns `true` if `line` is the only line of `arcs` with a value before the first of `expenses`.
+fn is_alone_before(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    arcs: &[&CalculationArc],
+    values: &Values<'_>,
+) -> bool {
+    let mut earlier = arcs
+        .iter()
+        .map(|arc| &arc.child)
+        .take_while(|child| !expenses.contains(child))
+        .filter(|child| *child == line || is_not_zero(child, values));
+    earlier.next() == Some(line) && earlier.next().is_none()
 }
 
 /// Returns `true` if `line` counts with the weight 1 in `arcs`, and no other line with a weight above zero has a
@@ -229,6 +265,8 @@ mod tests {
 
     const BEFORE_EQUITY_INCOME: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments";
     const EQUITY_INCOME: &str = "IncomeLossFromEquityMethodInvestments";
+    const DOMESTIC: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic";
+    const FOREIGN: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign";
     const TAX: &str = "IncomeTaxExpenseBenefit";
 
     /// The parent, the child, and the weight of one arc. A concept with a prefix is an element of the filer.
@@ -556,6 +594,85 @@ mod tests {
         let sums = [
             ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
             ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_equity_income_stands_before_the_tax() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_calculation_names_the_tax_first() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filer_taxes_the_domestic_and_the_foreign_part() {
+        let facts = [(DOMESTIC, 60), (FOREIGN, 40), (TAX, 25), ("ProfitLoss", 75)];
+        let sums = [
+            ("ProfitLoss", DOMESTIC, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", FOREIGN, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_sum_adds_the_tax() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 125),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, 1),
             ("ProfitLoss", EQUITY_INCOME, 1),
         ];
 

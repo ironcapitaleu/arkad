@@ -1115,6 +1115,26 @@ mod tests {
     }
 
     #[test]
+    fn should_derive_no_pretax_income_when_only_the_nine_months_leave_the_equity_income_out() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/proven-part/pretax-income@2",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/alias/pretax-income@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_derive_the_quarter_when_the_nine_months_report_none_of_the_line() {
         let candidates = vec![
             with_rule(
