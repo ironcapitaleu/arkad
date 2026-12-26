@@ -7,11 +7,14 @@
 //! date of the file with such a value. It is a suspect, not a proven fault, and the check only
 //! reports it.
 //!
+//! [`PlausibilityReport`] holds the companies with a hit, by check.
+//!
 //! ## Modules
 //!
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
 //! - `missing_newest_period`: The rule on a report that is newer than the figures of its company.
+//! - [`plausibility_report`]: The [`PlausibilityReport`] of a release.
 //! - `share_counts`: The counts of issued shares and of treasury shares.
 //! - `values`: The readers of the arrays of a company file.
 
@@ -22,8 +25,11 @@ use serde_json::Value;
 mod issued_shown_as_outstanding;
 mod missing_buyback;
 mod missing_newest_period;
+pub mod plausibility_report;
 mod share_counts;
 mod values;
+
+pub use plausibility_report::{CheckHits, PlausibilityReport};
 
 /// A check that finds suspect values in a company file.
 #[non_exhaustive]

@@ -8,6 +8,10 @@ value. It is a suspect, not a proven fault. A check stops no release and changes
 A company file follows the contract of
 [`gold/DESIGN.md`](../gold/DESIGN.md). The crate reads its JSON value and does no I/O.
 
+`PlausibilityReport` holds the hits of each check over many company files.
+[`gold/design/daily_build.md`](../gold/design/daily_build.md), "Plausibility Report", says where the
+export job writes it.
+
 ## Checks
 
 `issued_shown_as_outstanding` and `missing_buyback` read the counts of the place `company` in `share_counts`. The issued shares are
@@ -22,18 +26,20 @@ the basis of the latest split.
 | ----- | -------------- |
 | `issued_shown_as_outstanding` | `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
-| `missing_newest_period` | It is the latest `period_of_report` in `filings`, and it is more than 20 days after the last period end of `financials`, or the company has no figures |
+| `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
 
-A value at a threshold of the two checks of share counts is a hit. For `missing_newest_period`, a gap of exactly 20 days is no hit. The thresholds are a first choice, not calibrated. ADR 0180 gives
-the counts of companies.
+A value at a threshold of the two checks of share counts is a hit. Their thresholds are a first choice,
+not calibrated, and ADR 0180 gives their counts of companies. For `missing_newest_period`, a gap of
+exactly 20 days is no hit.
 
 `missing_buyback` tests a year only if the fiscal year end before it is at most 380 days earlier. So
 it skips the year after an absent year. A buyback of 0 is a value, so it gives no hit.
 
 `missing_newest_period` allows 20 days, because `period_of_report` of a filing from the financial statement
-data sets is the nearest month end. It tests the annual and the quarterly figures together, so it misses
-quarters that stop while the year goes on. It has no rule on age: the date of a hit tells a
-company that stopped lately from one that filed its last report years ago.
+data sets is the nearest month end. It compares only the last period end of the annual and the quarterly
+figures together. So if quarters stop but the year has figures, the company is a hit only from the next
+10-Q on. An absent period before the last one gives no hit. The check has no rule on age: the date of a
+hit tells a company that stopped lately from one that filed its last report years ago.
 
 ## Known False Hits
 
