@@ -1,6 +1,6 @@
 ---
 source: xbrl/DESIGN.md (section "3) Resolution", "Three Layers")
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 update-frequency: on-design-change
 ---
 
@@ -41,7 +41,7 @@ Examples:
 - `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date. It applies only to duration
   concepts in one currency, with no per-share unit. If a later annual report changed the
   year and the nine months did not change, the rule takes the original year. A filed total
-  and a narrow part or line total never give a quarter together.
+  and a narrow part or line total give a quarter together only if a filed sum confirms both.
 
 ## Tier 4: Computed (Confidence::Computed)
 

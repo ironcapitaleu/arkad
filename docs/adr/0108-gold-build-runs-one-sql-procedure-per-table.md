@@ -285,6 +285,54 @@ stays.
 - The 0.3 GB: the estimated size of `line_facts` in ADR 0167, Amendment 1. The step reads almost all columns.
 - The 33.3 GB and the 128 GB: Amendment 5.
 
+## Amendment 7: The Cap of an Output Table Is 10 GB
+
+Date: 2026-12-26. Decided by the agent that repaired the gold run `d1d0a3ef`.
+
+### Reason
+
+The run `d1d0a3ef` failed at `build_line_facts`. BigQuery named 5,459,935,232 bytes for the step, above its cap of
+5 GB. The run `00219107` of 2026-12-25 billed 2.29 GB for this step.
+
+The table `mirror_filed_amounts` grew from 0.83 GB on 2026-12-24 to 3.43 GB. After the run `00219107`, its list of
+elements in `refresh_mirror.sql` grew from 36 to 86 names. In a sample of 60,000 rows, about 14% have a word of
+ADR 0167, Amendment 3. So most of the growth comes from the new names. The company files do not show every row:
+most rows of the words belong to no value. In the sample, under 0.4% have a `copy_rank` above 0, and about 0.1%
+repeat a fact of the sample. The second number can miss a filing that is in an instance unit and in a Notes unit.
+
+### Decision
+
+Each output table has a cap of 10 GB. This replaces the 5 GB of the decision. For the output tables, it also
+replaces item 3 of Amendments 1, 3, and 5. The caps of 20 GB for a staging step and 120 GB for the mode `full` stay.
+
+A higher cap hides the growth up to 10 GB, as Amendments 1 and 3 say. This amendment accepts that, because the cap
+of 5 GB stops the export.
+
+### Consequences
+
+- A step that reaches the cap costs about US$0.08.
+- `build_line_facts` has about 4.5 GB of room under its cap.
+- The bounds of 36 GB for a daily build and of the free tier for a month stay. A daily build passes both: it
+  bills an estimated 45 GB, and 30 of them bill about 1,350 GB.
+  [STA-1079](https://linear.app/state-machine/issue/STA-1079) (accessed 2026-12-26) measures the total.
+
+### Options Considered
+
+| Option | Why |
+| ------ | --- |
+| **10 GB for each output table (chosen)** | Five output tables read `statement_lines`, so their steps grow with it. One cap keeps the workflow simple |
+| 10 GB for `line_facts` only | The workflow needs a second cap and a condition in its loop. The next step that grows fails in the same way |
+| Fewer bytes in `line_facts.sql` | A rewrite of the query needs its own check of the rows. The daily run fails until then |
+
+### Sources
+
+- The bytes of the step: the error of the execution `d1d0a3ef-95c7-44d8-8208-40f51f7e2e83` of `gold-daily` in
+  `arkad-dev-516509`, on 2026-12-26.
+- The 2.29 GB: the workflow result of the run `00219107` in `arkad-dev-516509`, on 2026-12-25.
+- The sizes of the tables: `bq show` in `arkad-dev-516509`, on 2026-12-26. The 0.83 GB: ADR 0167, Amendment 1.
+- The names of the list: the history of `gold/sql/refresh_mirror.sql` up to commit `4e7a119`.
+- The sample: `bq head` of `gold.mirror_filed_amounts`, 5,000 rows at each of 12 places, on 2026-12-26.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

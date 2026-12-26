@@ -280,6 +280,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "assay"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "async-compression"
 version = "0.4.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1192,6 +1202,7 @@ checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 name = "gold"
 version = "0.1.0"
 dependencies = [
+ "assay",
  "async-trait",
  "bytes",
  "flate2",

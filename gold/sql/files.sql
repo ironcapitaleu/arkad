@@ -462,9 +462,24 @@ rule_texts AS (
       'The filing reports no total for its property, plant, and equipment of the period, so the parts add up. Purchased intangible assets and crypto assets do not count.'
     ),
     STRUCT(
+      'us-gaap/confirmed-alias/capital-expenditures@1',
+      'Payments for productive assets as filed',
+      'The filing reports one total, and the lines of its cash flow statement give the same value. The total can include purchased intangible assets.'
+    ),
+    STRUCT(
+      'us-gaap/confirmed-total/capital-expenditures@1',
+      'Payments for property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total, so its lines add up. The lines of its cash flow statement give the same value. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
+      'us-gaap/confirmed-parts-total/capital-expenditures@1',
+      'Payments for machinery and equipment + furniture and fixtures + capital improvements + construction in process + other property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total for its property, plant, and equipment of the period, so the parts add up. The lines of its cash flow statement give the same value. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
       'us-gaap/filed-sum/capital-expenditures@1',
       'Each line of the cash flow statement that is a purchase of property, plant, or equipment, added up',
-      'No standard element gives the value, so the lines of the cash flow statement of the filing do. The lines of the statement add up to its filed total.'
+      'The lines of the cash flow statement give the value, because no standard element gives the same one. The lines of the statement add up to its filed total.'
     ),
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
@@ -693,7 +708,14 @@ line_rules AS (
   -- and the nine months.
   SELECT
     cik, block, period_end, concept,
-    CASE element
+    -- The alias of the capital expenditures counts one element alone. Next to another line, that element is a line of
+    -- a filed sum, so the last branch names its rule.
+    CASE IF(
+        element = 'PaymentsToAcquireProductiveAssets'
+          AND COUNTIF(element != 'PaymentsToAcquireProductiveAssets') OVER filed_period > 0,
+        NULL,
+        element
+      )
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
@@ -738,8 +760,8 @@ line_rules AS (
       -- An element without a rule leaves its value without provenance.
       ELSE CASE
         WHEN concept != 'CapitalExpenditures' THEN NULL
-        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums. The year and
-        -- the nine months are of one kind, so one left-out line decides for both.
+        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums. If only
+        -- the year or the nine months are a filed sum, the lines of the filed statement also give the other value.
         WHEN leaves_out_a_line THEN 'us-gaap/filed-sum/capital-expenditures@1'
         -- The line total needs property and equipment. The parts total needs one of its parts and never counts
         -- property and equipment. Any other sum is a filed sum. The first list has each line of the two totals.

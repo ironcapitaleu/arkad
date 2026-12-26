@@ -10,9 +10,7 @@ use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::confidence::Confidence;
-use super::dedup::{
-    Series, ValueKind, drop_weaker_newer, filing_order, numbers_agree, standardize,
-};
+use super::dedup::{Coverage, Series, drop_weaker_newer, filing_order, numbers_agree, standardize};
 use super::fact::FilingSource;
 use super::period::{Duration, Period};
 use super::rule::RuleId;
@@ -55,11 +53,11 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// so if the original year has another scope than the nine months, or if no filing reported the nine
 /// months by then. The fourth quarter can then mix two bases.
 ///
-/// The kinds of the two inputs must fit: both are filed totals, both a narrow part or a line total, both a parts
-/// total, or both a filed sum (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
-/// the line fit every year. If the kinds do not fit, the rule takes the
-/// newest nine months of the kind of the year. If no filing reports them, it takes the newest year of
-/// the kind of the nine months. Without such a year, it derives nothing.
+/// The two inputs must cover the same: both are filed totals, both a narrow part or a line total, both a parts
+/// total, or both confirmed values (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
+/// the line fit every year, but they never replace newer nine months. If the two do not fit, the rule takes the
+/// newest other nine months that fit the year. If no filing reports them, it takes the newest year that
+/// fits the nine months. Without such a year, it derives nothing.
 ///
 /// The rule reads only fiscal year values without dimensions, in one currency, such as `USD`.
 /// Per-share values, share counts, and ratios do not add over periods. The rule derives nothing for a fourth quarter that the
@@ -106,7 +104,7 @@ pub fn derive_q4(series: &Series, candidates: &[Candidate]) -> Vec<StandardizedF
                 .and_then(|(quarter, nine_months)| {
                     let original = original_year(year, nine_months, candidates);
                     let year = original.as_ref().unwrap_or(year);
-                    let (year, nine_months) = of_fitting_kinds(year, nine_months, candidates)?;
+                    let (year, nine_months) = fitting_pair(year, nine_months, candidates)?;
                     (nine_months.scope == year.scope)
                         .then(|| subtract(&year, &nine_months, quarter))
                 })
@@ -148,33 +146,33 @@ fn original_year(
     standardize(&[original]).filter(|original| original.scope == nine_months.scope)
 }
 
-/// Returns the year and the nine months of kinds that fit, or `None` if no filing gives such a pair.
+/// Returns a year and nine months that fit, or `None` if no filing gives such a pair.
 ///
-/// [`ValueKind`] gives the kind of a value, and [`ValueKind::can_subtract`] says which kinds fit. If the two do
-/// not fit, the newest nine months of the kind of `year` replace `nine_months`. Nine months of the kind
-/// [`ValueKind::NoneReported`] never replace newer nine months, because these have a value. If no filing gives such nine
-/// months, the newest year of the kind of `nine_months` replaces `year`. The new value has `restated` if an older value
-/// of that kind differs. If a conflict blocks the newest value of that kind, no older value counts.
-fn of_fitting_kinds(
+/// [`Coverage::can_subtract`] says which values fit. If the two do not fit, the newest nine months that fit `year`
+/// replace `nine_months`. A zero of a statement without the line never replaces newer nine months, because these have a
+/// value. If no filing gives such nine months, the newest year that fits `nine_months` replaces `year`. The new value
+/// has `restated` if an older value that fits differs. If a conflict blocks the newest value that fits, no older value
+/// counts.
+fn fitting_pair(
     year: &StandardizedFact,
     nine_months: &StandardizedFact,
     candidates: &[Candidate],
 ) -> Option<(StandardizedFact, StandardizedFact)> {
-    let kind = |fact: &StandardizedFact| ValueKind::of(&fact.rule);
-    let newest = |fact: &StandardizedFact, is_match: &dyn Fn(ValueKind) -> bool| {
+    let coverage = |fact: &StandardizedFact| Coverage::of(&fact.rule);
+    let newest = |fact: &StandardizedFact, is_match: &dyn Fn(Coverage) -> bool| {
         let mut reports = candidates_of(fact, candidates);
-        reports.retain(|report| is_match(ValueKind::of(&report.rule)));
+        reports.retain(|report| is_match(Coverage::of(&report.rule)));
         standardize(&reports)
     };
-    if kind(year).can_subtract(kind(nine_months)) {
+    if coverage(year).can_subtract(coverage(nine_months)) {
         return Some((year.clone(), nine_months.clone()));
     }
     newest(nine_months, &|earlier| {
-        earlier == kind(year) && earlier != ValueKind::NoneReported
+        coverage(year).can_subtract(earlier) && !earlier.is_none_reported()
     })
     .map(|nine_months| (year.clone(), nine_months))
     .or_else(|| {
-        newest(year, &|later| later.can_subtract(kind(nine_months)))
+        newest(year, &|later| later.can_subtract(coverage(nine_months)))
             .map(|year| (year, nine_months.clone()))
     })
 }
@@ -1127,6 +1125,46 @@ mod tests {
         ];
 
         let expected_result = vec![BigDecimal::from(167_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_quarter_when_filed_sums_confirm_values_of_two_kinds() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "120000000"),
+                "us-gaap/confirmed-total/capital-expenditures@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "167000000"),
+                "us-gaap/filed-sum/capital-expenditures@1",
+            ),
+        ];
+
+        let expected_result = vec![BigDecimal::from(47_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_quarter_when_a_filed_sum_confirms_only_one_value_of_a_kind() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "120000000"),
+                "us-gaap/confirmed-total/capital-expenditures@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "167000000"),
+                "us-gaap/total/capital-expenditures@1",
+            ),
+        ];
+
+        let expected_result = vec![BigDecimal::from(47_000_000)];
 
         let result = fourth_quarter_values(&candidates);
 
