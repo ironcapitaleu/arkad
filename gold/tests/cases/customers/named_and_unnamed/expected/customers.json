@@ -1,0 +1,15 @@
+[
+  {"cik": "0001709164", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "WalMart", "name": "Walmart", "share": 0.29, "customer_cik": "0000104169", "accession_number": "0001709164-26-000010", "filed": "2026-02-25"},
+  {"cik": "0001709164", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "CustomerA", "name": "Customer A", "share": 0.12, "accession_number": "0001709164-26-000010", "filed": "2026-02-25"},
+  {"cik": "0001709164", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "TargetStoresOfTheEast", "name": "Target Stores Of The East", "share": 0.11, "accession_number": "0001709164-26-000010", "filed": "2026-02-25"},
+  {"cik": "0001709164", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "KrogerCo", "name": "Kroger Co", "share": 0.1, "accession_number": "0001709164-26-000010", "filed": "2026-02-25"},
+  {"cik": "0001709164", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "NonprofitClinics", "name": "Nonprofit Clinics", "share": 0.1, "accession_number": "0001709164-26-000010", "filed": "2026-02-25"},
+  {"cik": "0001709164", "fiscal_year": 2024, "fiscal_year_end": "2024-12-28", "member": "CustomerA", "name": "Customer A", "share": 0.14, "accession_number": "0001709164-25-000015", "filed": "2025-03-10"},
+  {"cik": "0001709164", "fiscal_year": 2024, "fiscal_year_end": "2024-12-28", "member": "WalmartInc.Member", "name": "Walmart Inc", "share": 0.27, "customer_cik": "0000104169", "accession_number": "0001709164-25-000015", "filed": "2025-03-10"},
+  {"cik": "0000320193", "fiscal_year": 2025, "fiscal_year_end": "2025-09-27", "member": "AppleInc", "name": "Apple Inc", "share": 0.1, "accession_number": "0000320193-25-000079", "filed": "2025-10-31"},
+  {"cik": "0000056701", "fiscal_year_end": "2026-06-30", "member": "Walmart", "name": "Walmart", "share": 0.21, "customer_cik": "0000104169", "accession_number": "0000056701-26-000034", "filed": "2026-08-28"},
+  {"cik": "0000040545", "fiscal_year": 2021, "fiscal_year_end": "2021-12-31", "member": "GEHealthcare", "name": "GE Healthcare", "share": 0.1, "accession_number": "0000040545-22-000010", "filed": "2022-02-11"},
+  {"cik": "0000040545", "fiscal_year": 2022, "fiscal_year_end": "2022-12-31", "member": "GEHealthcare", "name": "GE Healthcare", "share": 0.12, "customer_cik": "0001932393", "accession_number": "0000040545-23-000010", "filed": "2023-02-10"},
+  {"cik": "0001562088", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "AppleInc", "name": "Apple Inc", "share": 0.616, "accession_number": "0001562088-26-000010", "filed": "2026-02-26"},
+  {"cik": "0001562088", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "Amazon", "name": "Amazon", "share": 0.1, "customer_cik": "0001018724", "accession_number": "0001562088-26-000010", "filed": "2026-02-26"}
+]
