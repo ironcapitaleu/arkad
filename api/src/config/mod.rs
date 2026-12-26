@@ -44,7 +44,7 @@ pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 /// The environment variable that holds the limits and the depth of each plan, as JSON.
 ///
 /// The variable is required. [`plan_limits`] describes the shape of the value. The repository
-/// holds no limit, so a deployment sets the value from a secret.
+/// holds no real limit, so a deployment sets the value from a variable of its GitHub environment.
 pub const PLAN_LIMITS_ENV_VAR: &str = "PLAN_LIMITS";
 
 /// The environment variable that holds the URL of the Postgres database of the Supabase project.
