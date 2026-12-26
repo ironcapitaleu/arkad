@@ -27,8 +27,9 @@ cash from other lines of the balance sheet.
    filer must add it to `AssetsCurrent` or `Assets`, and the lines must give the filed total. The same sum holds no
    other cash line with a value.
 2. **An amount of restricted cash blocks the rule.** It counts at any instant and in any dimensions of the filing.
-3. **The value has the scope `CanIncludeRestrictedCash`.** So a value without a scope of an older filing goes first,
-   and a reader of silver can tell the two apart. Gold takes the value.
+3. **The value has the scope `CanIncludeRestrictedCash`.** So a filed total of an older filing goes first, and a
+   reader of silver can tell the two apart. A narrow part or a line total of an older filing gives way to the new value.
+   Gold takes the value.
 4. **The rule only fills a gap.** An instant with a candidate of `CashAndEquivalents` keeps it.
 5. **The rule has its own ID, `us-gaap/balance-line/cash-and-equivalents@1`.**
 6. **The Notes reader also keeps each group of `cal.tsv` in which such an element is a line.**
@@ -41,7 +42,7 @@ The element with the cash of disposal groups does not count, because it holds tw
 | ------ | ------ |
 | **A (chosen): the linkbase shows the line on the balance sheet** | Gives a value for the four companies above |
 | B: the wider element as an alias | Wrong for each filer that uses it only in the cash flow statement |
-| C: the label of the line in `pre.tsv` | Labels are free text, and the daily path has no labels |
+| C: the label of the line in `pre.tsv` | Labels are free text. The daily path reads no presentation file and keeps only the labels of members |
 
 **Check of option A.** The code of option A ran on the Notes files of 2026-02, 03, 04, 05, 07, 08, and 10. It gives
 1,593 values of 372 companies. For 1,488 of them, the label on the balance sheet names no restricted cash. For 100
@@ -51,6 +52,12 @@ sheet shows no label for the element.
 ## Consequences
 
 - 302 companies get a cash value for 1,220 quarters or years that the release of 2026-12-26 lacks.
+- Four dates of three companies change, because a newer filing now replaces a narrow part of an older one. Bank of Marin
+  goes from 35.2 to 225.3 million USD for 2025-12-31 (0001403475-26-000028). Birchtech goes from 2.2 to 2.245 for
+  2025-12-31 (0001477932-26-003054) and from 3.5 to 3.456 for 2024-12-31 (0001477932-26-001835). Advanced Biomed goes
+  from 2.867 to 0.031 for 2025-06-30, the amount of its newest 10-K (0001213900-26-109029).
+- A narrow part of the same filing keeps its place, also if the balance sheet has a larger cash line. CF Industries is an
+  example, with 629 instead of 1,982 million USD for 2025-12-31 (0001324404-26-000007).
 - For these 26 companies, the cash can hold an unknown amount of restricted cash. The scope says so, and the
   explanation of the rule in the public files says so too.
 - A filer that reports an amount of restricted cash and uses the wider element for its cash line still gets no value.

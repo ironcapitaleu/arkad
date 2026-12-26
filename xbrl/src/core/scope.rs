@@ -9,8 +9,8 @@ use super::invalid_value::{InvalidValue, InvalidValueReason};
 
 /// How the coverage of a value differs from its standard concept.
 ///
-/// A value with no scope covers the full scope of its standard concept. An alias or a part of a
-/// plug-in names the scope of each as-is concept that covers less or more.
+/// A value with no scope covers the full scope of its standard concept. An alias, a part, or a
+/// balance line rule of a plug-in names the scope of each as-is concept that covers less or more.
 ///
 /// # Examples
 ///

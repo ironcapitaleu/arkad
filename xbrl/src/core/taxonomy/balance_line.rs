@@ -38,8 +38,8 @@ pub struct BalanceLineRule {
     /// The wider elements in priority order. Each holds the standard concept and an extra amount, for example
     /// cash with restricted cash.
     pub lines: Vec<ConceptName>,
-    /// The scope of the value: it can hold the extra amount. So the value gives way to a value without a scope of an
-    /// older filing.
+    /// The scope of the value: it can hold the extra amount. So the value gives way to a filed total without a
+    /// scope of an older filing.
     pub scope: Scope,
     /// The totals of the balance sheet that can hold the line.
     pub totals: Vec<ConceptName>,

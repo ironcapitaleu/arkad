@@ -16,6 +16,7 @@ pub enum Confidence {
     /// - A later concept of the alias list.
     /// - A part that the filing reports with no other part.
     /// - A part that the calculation linkbase of the filer proves to be the whole.
+    /// - A line of the balance sheet that the filer reports with a wider element.
     /// - The operating expenses that replace a contradicted total.
     /// - An ESEF anchor, in a planned `ifrs` plug-in.
     Synonym,

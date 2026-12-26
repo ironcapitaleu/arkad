@@ -38,8 +38,8 @@ use super::taxonomy::registry::Registry;
 ///    filer gives no sign that the line holds more than the standard concept.
 ///
 /// The candidate has the confidence [`Confidence::Synonym`], the rule [`BalanceLineRule::rule`], and the scope
-/// [`BalanceLineRule::scope`]. So [`newest_filing`](super::dedup::newest_filing) prefers a value without a scope of an
-/// older filing.
+/// [`BalanceLineRule::scope`]. So [`newest_filing`](super::dedup::newest_filing) prefers a filed total without a scope
+/// of an older filing. A narrow part or a line total of an older filing gives way to the candidate.
 #[must_use]
 pub fn add_balance_lines(
     resolved: FilingCandidates,
@@ -165,6 +165,7 @@ mod tests {
     use crate::core::dedup::more_precise;
     use crate::core::elements::BalanceSheetConcept;
     use crate::core::fact::AsIsFact;
+    use crate::core::scope::Scope;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -193,11 +194,13 @@ mod tests {
             .collect()
     }
 
-    /// Returns the value in million USD and the rule of each candidate of the cash. The facts are pairs of a concept
-    /// and a value in million USD, all at one instant.
-    fn cash(facts: &[(&str, i64)], sums: &[(&str, &str)]) -> Vec<(BigDecimal, String)> {
+    /// A cash value in million USD, its rule, and its scope.
+    type Cash = (BigDecimal, String, Option<Scope>);
+
+    /// Returns one fact for each pair of a concept and a value in million USD, all at the end of 2025.
+    fn rows(facts: &[(&str, i64)]) -> Vec<AsIsFact> {
         let filing = source("0001306830-26-000031", date(2026, 2, 20));
-        let facts: Vec<AsIsFact> = facts
+        facts
             .iter()
             .map(|(name, value)| {
                 let mut row = fact(&filing, "Assets", &format!("{value}000000"));
@@ -207,13 +210,17 @@ mod tests {
                 };
                 row
             })
-            .collect();
+            .collect()
+    }
+
+    /// Returns each candidate of the cash that `facts` and `sums` give.
+    fn cash(facts: &[AsIsFact], sums: &[(&str, &str)]) -> Vec<Cash> {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
             .with_balance_line_rules(&us_gaap)
             .expect("Given the rules of the one plug-in, the registry should always take them");
-        let copies = more_precise(&facts);
+        let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
         add_balance_lines(resolved, &copies, &arcs(sums), &registry)
             .candidates
@@ -222,9 +229,11 @@ mod tests {
                 candidate.concept == BalanceSheetConcept::CashAndEquivalents.element()
             })
             .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => {
-                    Some((value / 1_000_000, candidate.rule.to_string()))
-                }
+                CandidateValue::Reported { value, .. } => Some((
+                    value / 1_000_000,
+                    candidate.rule.to_string(),
+                    candidate.scope,
+                )),
                 CandidateValue::Blocked => None,
             })
             .collect()
@@ -233,11 +242,12 @@ mod tests {
     #[test]
     fn should_take_the_wider_element_when_it_is_a_line_of_the_current_assets() {
         // Celanese, 2025, 0001306830-26-000031. The receivables of the test stand for the other current assets.
-        let facts = [(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 2263)];
+        let facts = rows(&[(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 2263)]);
 
         let expected_result = vec![(
             BigDecimal::from(1263),
             "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
         )];
 
         let result = cash(&facts, &SUMS);
@@ -247,14 +257,74 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_the_filing_reports_restricted_cash() {
-        let facts = [
+        let facts = rows(&[
             (WIDER_CASH, 1263),
             (RECEIVABLES, 1000),
             (TOTAL, 2263),
             ("RestrictedCashCurrent", 63),
-        ];
+        ]);
 
-        let expected_result: Vec<(BigDecimal, String)> = vec![];
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_reports_restricted_cash_at_another_instant() {
+        let mut facts = rows(&[
+            (WIDER_CASH, 1263),
+            (RECEIVABLES, 1000),
+            (TOTAL, 2263),
+            ("RestrictedCashCurrent", 63),
+        ]);
+        facts[3].context.period = Period::Instant {
+            end: date(2024, 12, 31),
+        };
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_member_reports_restricted_cash() {
+        let mut facts = rows(&[
+            (WIDER_CASH, 1263),
+            (RECEIVABLES, 1000),
+            (TOTAL, 2263),
+            ("RestrictedCashCurrent", 63),
+        ]);
+        facts[3].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_line_when_the_element_with_disposal_groups_also_has_a_value() {
+        let facts = rows(&[
+            (WIDER_CASH, 1263),
+            (RECEIVABLES, 1000),
+            (TOTAL, 2263),
+            (
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+                1300,
+            ),
+        ]);
+
+        let expected_result = vec![(
+            BigDecimal::from(1263),
+            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
+        )];
 
         let result = cash(&facts, &SUMS);
 
@@ -263,11 +333,11 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_no_total_of_the_balance_sheet_has_the_line() {
-        // The wider element is then only the end of the cash flow statement.
-        let facts = [(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 2263)];
+        // The wider element is then only the end of the cash flow statement, and the other lines give the total.
+        let facts = rows(&[(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 1000)]);
         let sums = [(TOTAL, RECEIVABLES)];
 
-        let expected_result: Vec<(BigDecimal, String)> = vec![];
+        let expected_result: Vec<Cash> = vec![];
 
         let result = cash(&facts, &sums);
 
@@ -276,9 +346,9 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_the_lines_do_not_give_the_total() {
-        let facts = [(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 3000)];
+        let facts = rows(&[(WIDER_CASH, 1263), (RECEIVABLES, 1000), (TOTAL, 3000)]);
 
-        let expected_result: Vec<(BigDecimal, String)> = vec![];
+        let expected_result: Vec<Cash> = vec![];
 
         let result = cash(&facts, &SUMS);
 
@@ -287,17 +357,17 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_the_total_has_another_line_of_cash() {
-        let facts = [
+        let facts = rows(&[
             (WIDER_CASH, 1263),
             ("InterestBearingDepositsInBanks", 1000),
             ("Assets", 2263),
-        ];
+        ]);
         let sums = [
             ("Assets", WIDER_CASH),
             ("Assets", "InterestBearingDepositsInBanks"),
         ];
 
-        let expected_result: Vec<(BigDecimal, String)> = vec![];
+        let expected_result: Vec<Cash> = vec![];
 
         let result = cash(&facts, &sums);
 
@@ -306,16 +376,17 @@ mod tests {
 
     #[test]
     fn should_keep_the_filed_cash_when_the_filing_reports_it() {
-        let facts = [
+        let facts = rows(&[
             ("CashAndCashEquivalentsAtCarryingValue", 1200),
             (WIDER_CASH, 1263),
             (RECEIVABLES, 1000),
             (TOTAL, 2263),
-        ];
+        ]);
 
         let expected_result = vec![(
             BigDecimal::from(1200),
             "us-gaap/alias/cash-and-equivalents@1".to_string(),
+            None,
         )];
 
         let result = cash(&facts, &SUMS);

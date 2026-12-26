@@ -69,6 +69,11 @@ const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCas
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
+///
+/// The filed sums hold a group of `cal.tsv` if one of these is true:
+///
+/// - A parent is an investing total or the operating income.
+/// - A child is an operating total, the income tax, or cash with restricted cash.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
     selected: BTreeMap<String, SubRow>,
@@ -79,15 +84,13 @@ pub struct NotesMaps {
     custom_members: HashMap<(String, String), MemberTagRow>,
     /// The standard member row of the latest taxonomy year by member name.
     standard_members: HashMap<String, MemberTagRow>,
-    /// The `cal` rows by `adsh`. Each row belongs to a selected filing and to a group with an investing
-    /// total or the operating income as a parent, or an operating total, the income tax, or cash with restricted cash as a child.
+    /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups of these filings with an investing total or the operating income as a
-    /// parent, or an operating total, the income tax, or cash with restricted cash as a child.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -251,9 +254,8 @@ impl NotesMaps {
     }
 }
 
-/// Returns the `cal` rows of each selected filing by `adsh`, of the groups that hold an investing
-/// total or the operating income as a parent, or an operating total, the income tax, or cash with restricted cash as a child.
-/// The rows of a filing follow the order of `grp` and `arc`.
+/// Returns the `cal` rows of each selected filing by `adsh`, of the groups that
+/// [`NotesMaps`] names. The rows of a filing follow the order of `grp` and `arc`.
 ///
 /// Reads `cal.tsv` twice, because the row with the total can follow the other rows of its group.
 ///

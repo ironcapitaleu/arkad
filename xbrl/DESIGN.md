@@ -3687,8 +3687,8 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum with five variants. An alias or a part sets the scope, and a
-  derived value takes it from the inputs that carry one ("Cash Flow Statement"):
+- `Scope` is a `#[non_exhaustive]` enum with five variants. An alias, a part, or a balance line rule
+  sets the scope, and a derived value takes it from the inputs that carry one ("Cash Flow Statement"):
   - `ExcludesRestrictedCash` marks a cash value that leaves out restricted cash, from a concept before
     ASU 2016-18.
   - `IncludesFinanceLeases` marks a debt value that also holds finance leases.

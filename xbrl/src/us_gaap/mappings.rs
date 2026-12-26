@@ -2725,9 +2725,12 @@ pub const SHARES_OF_CASH: &[&str] = &[
 ];
 
 /// The starts of the names of elements that hold cash with restricted cash, so they report no restricted cash alone.
+///
+/// The second start covers elements of filers, for example
+/// `CashAndCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`.
 pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
     "CashCashEquivalentsRestrictedCash",
-    "CashAndCashEquivalentsRestricted",
+    "CashAndCashEquivalentsRestrictedCashAnd",
 ];
 
 /// The line totals of the standard concepts. Each element has an alias list in
