@@ -728,6 +728,7 @@ line_rules AS (
       WHEN 'SalesRevenueNet' THEN 'us-gaap/alias/revenue@1'
       WHEN 'RevenuesNetOfInterestExpense' THEN 'us-gaap/alias/revenue@1'
       WHEN 'RegulatedAndUnregulatedOperatingRevenue' THEN 'us-gaap/alias/revenue@1'
+      -- The filed element does not say if the calculation of the filer proved the part. So a part gives the part rule.
       WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'RevenueFromContractWithCustomerIncludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'SalesRevenueGoodsNet' THEN 'us-gaap/part/revenue@2'

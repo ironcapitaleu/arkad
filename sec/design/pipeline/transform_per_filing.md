@@ -116,7 +116,7 @@ SHA-256 against the metadata on each read.
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
    of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
-   group sums up the investing cash flow, or has the operating cash flow as a line. `sec::shared::notes_reader` holds this step and
+   group sums up the investing cash flow or the operating income, or has the operating cash flow as a line. `sec::shared::notes_reader` holds this step and
    steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
@@ -158,10 +158,11 @@ bucket split as the fallback.
 | Stream | Always first, unless the current unit of the key has `split = buckets` | 463 MB, 45.6 s for the whole unit |
 | Buckets of 256 MB | On the first row of `num.tsv` or `txt.tsv` whose `adsh` is smaller than the `adsh` before it | 714 MB, 97.3 s with K = 11 |
 
-Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 165,316
-`cal` rows of 5,267 filings. After the read, the process holds 88 MB more than without these rows. The peak
-of the read stays the same, and the time grows from 4.3 s to 5.8 s (measured on 2026-12-25).
-The rows stay in memory for the whole unit, so they can add up to 88 MB to the peaks in the table.
+Both peaks and times leave out the read of `cal.tsv`. For `2024q1`, `NotesMaps::read` keeps 226,937
+`cal` rows of 5,271 filings (measured on 2026-12-26). The 165,316 rows with a cash flow total take 88 MB after the read.
+With them, the peak of the read stays the same, and its time grows from 4.3 s to 5.8 s (measured on 2026-12-25). At the
+same size per row, all rows take about 121 MB. They stay in memory for the whole unit, so they add to the peaks in the
+table.
 
 - **Stream.** A merge of two sorted lists. The reader holds the rows of the current `adsh` of each
   table. When both tables move past an `adsh`, it hands that filing on.

@@ -40,8 +40,8 @@ const PROVEN_BY_INCOME: [(CanonicalElementKind, CanonicalElementKind); 1] = [(
 /// chain of sums from the part to the operating income, and each sum of the chain passes three tests:
 ///
 /// 1. The weight of the part, or of the sum below, is 1.
-/// 2. No other line with a weight above zero has a value other than zero or a conflict. So no second
-///    revenue adds to the income.
+/// 2. No other line with a weight above zero has a value other than zero or a conflict. So no other
+///    line adds to the income. The rule does not see a second revenue that a cost line nets.
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
 ///
@@ -208,9 +208,14 @@ mod tests {
             .collect()
     }
 
+    /// Returns the value in million USD and the rule of each candidate of the revenue, with all `sums` in one role.
+    fn revenue(facts: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+        revenue_from(facts, &arcs(sums))
+    }
+
     /// Returns the value in million USD and the rule of each candidate of the revenue. The facts are pairs of a
     /// concept and a value in million USD, all for one period. A blocked candidate has the value -1.
-    fn revenue(facts: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+    fn revenue_from(facts: &[(&str, i64)], sums: &[CalculationArc]) -> Vec<(BigDecimal, String)> {
         let filing = source("0000798354-26-000018", date(2026, 5, 5));
         let facts: Vec<AsIsFact> = facts
             .iter()
@@ -225,7 +230,7 @@ mod tests {
             .expect("Given one plug-in, the creation should always succeed");
         let copies = more_precise(&facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_proven_parts(resolved, &copies, &arcs(sums), &registry)
+        add_proven_parts(resolved, &copies, sums, &registry)
             .candidates
             .into_iter()
             .filter(|candidate| candidate.concept == IncomeStatementConcept::Revenue.element())
@@ -365,21 +370,34 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_the_linkbase_holds_a_circle() {
-        let facts = [
-            (CONTRACT, 900),
-            (OTHER_REVENUE, 100),
-            ("abc:First", 900),
-            ("abc:Second", 900),
-        ];
-        let sums = [
-            ("abc:First", CONTRACT, 1),
-            ("abc:Second", "abc:First", 1),
-            ("abc:First", "abc:Second", 1),
-        ];
+        let facts = [(CONTRACT, 900), (OTHER_REVENUE, 100), ("abc:First", 900)];
+        let sums = [("abc:First", CONTRACT, 1), (CONTRACT, "abc:First", 1)];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
         let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_chain_needs_two_roles() {
+        let facts = [
+            (CONTRACT, 3630),
+            (OTHER_REVENUE, 66),
+            (TRANSACTION_COSTS, 865),
+            (NET_REVENUE, 2765),
+            ("OperatingExpenses", 1355),
+            (INCOME, 1410),
+        ];
+        let mut sums = arcs(&EXCHANGE);
+        for arc in sums.iter_mut().take(2) {
+            arc.role = "Note".to_string();
+        }
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue_from(&facts, &sums);
 
         assert_eq!(result, expected_result);
     }

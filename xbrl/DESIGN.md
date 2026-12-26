@@ -1015,9 +1015,9 @@ Some filers report their own revenue lines and no concept of the alias list or t
   revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
   `resolve_aliases` and before the line sum, on durations without dimensions that have no candidate of `Revenue`. A
   part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
-  `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. No other line with a
-  weight above zero has a value other than zero, or a conflict. The lines also give the filed value of the sum, within the rounding. A
-  filing without a calculation linkbase gives no proven part
+  `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
+  with a weight above zero has no value or the value zero, and no conflict. The lines also give the filed value of the
+  sum, within the rounding. A filing without a calculation linkbase gives no proven part
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
