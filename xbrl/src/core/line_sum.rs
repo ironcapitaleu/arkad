@@ -92,8 +92,9 @@ const MAX_LINES: usize = 16;
 /// - A concept of the taxonomy with a debit balance, or one that the release in use does not hold.
 /// - An alias or a part of a standard concept that is no line of revenue, such as the net income.
 ///
-/// An alias of a line of revenue and a part of the revenue always count. An extension concept also counts,
-/// although its balance is unknown. If a conflict blocks a line, the member has no set.
+/// An alias of a line of revenue and a part of the revenue always count. So does an alias of the revenue in
+/// [`PartAliases::parts_checked_for_segments`](super::taxonomy::reference::PartAliases::parts_checked_for_segments),
+/// because a filer can report it for one line. An extension concept also counts, although its balance is unknown. If a conflict blocks a line, the member has no set.
 ///
 /// If two axes give different sums, the line gets no candidate. If the sums are equal, the first alias in
 /// the list decides. For one alias, the first axis names the rule: business segments, then geography, then
@@ -524,7 +525,7 @@ struct MappedConcepts<'a> {
     plugin: &'a dyn Taxonomy,
     /// The approved extension concepts of each line of revenue that the rule can give.
     extensions: Vec<Extension<'a>>,
-    /// The aliases of each line of revenue, and the parts of the revenue.
+    /// The aliases of each line of revenue, the parts of the revenue, and its aliases that need the segment check.
     lines: BTreeSet<&'a ConceptName>,
     /// The aliases of each line of revenue that the rule can give.
     given: BTreeSet<&'a ConceptName>,
@@ -551,6 +552,12 @@ impl<'a> MappedConcepts<'a> {
             let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
             if aliases.element == TOTAL {
                 lines.extend(parts);
+                // A filer can report an alias that needs the segment check for one line only.
+                let checked = aliases
+                    .parts
+                    .iter()
+                    .flat_map(|parts| &parts.parts_checked_for_segments);
+                lines.extend(checked);
                 others.extend(&aliases.concepts);
             } else if revenue_lines.contains(&aliases.element) {
                 lines.extend(&aliases.concepts);
@@ -1377,6 +1384,25 @@ mod tests {
             (RAILROAD, "Revenues", 50),
             (RAILROAD, "SalesRevenueGoodsNet", 30),
             (RAILROAD, "SalesRevenueServicesNet", 20),
+        ];
+
+        let expected_result = vec!["PremiumsEarned core/line-sum/product@1 90000000".to_owned()];
+
+        let result = added_candidates(&as_is_facts(&rows));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_premiums_when_a_member_reports_the_total_of_a_utility_for_one_line() {
+        let rows = [
+            (None, "Revenues", 150),
+            (INSURANCE, "Revenues", 100),
+            (INSURANCE, "PremiumsEarnedNet", 90),
+            (INSURANCE, "brka:OtherFees", 10),
+            (RAILROAD, "Revenues", 50),
+            (RAILROAD, "RegulatedAndUnregulatedOperatingRevenue", 30),
+            (RAILROAD, "brka:Freight", 20),
         ];
 
         let expected_result = vec!["PremiumsEarned core/line-sum/product@1 90000000".to_owned()];

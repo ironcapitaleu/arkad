@@ -487,6 +487,10 @@ pub struct FilingRows {
 - The filed sum also replaces a value of the other rules that differs from it, and confirms a value that is equal
   (Amendment 1 of the same ADR). A unit of `transform_version` 42 or later holds the replaced and the confirmed values. A
   unit of an older version has the value of the other rules, until a full replay writes the unit again.
+- `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
+  ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
+  `transform_version` 43 or later holds these values. A unit of an older version has a contract revenue or no value
+  there, until a full replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

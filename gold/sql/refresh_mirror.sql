@@ -115,6 +115,7 @@ DECLARE amount_elements ARRAY<STRING> DEFAULT [
   'RedeemableNoncontrollingInterestEquityOtherCarryingAmount',
   'RedeemableNoncontrollingInterestEquityOtherFairValue',
   'RedeemableNoncontrollingInterestEquityPreferredCarryingAmount',
+  'RegulatedAndUnregulatedOperatingRevenue',
   'ResearchAndDevelopmentExpense',
   'ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost',
   'RevenueFromContractWithCustomerExcludingAssessedTax',
