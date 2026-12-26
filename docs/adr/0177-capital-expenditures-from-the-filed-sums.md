@@ -45,6 +45,58 @@ a list cannot show that a statement has no purchase of property.
    months of one kind. The one exception: nine months with none reported fit every year, because they subtract
    nothing. A year with none reported does not fit nine months that have a value.
 
+## Amendment 1: The Filed Sum Goes First
+
+Date: 2026-12-26. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-26. It answers the first open question and replaces decision 1, the filed sum in decision 6, and the option
+"Replace the present rules". The zero keeps its place.
+
+**Reason.** The full replay gave 4,657 of 6,139 active companies a trailing free cash flow, and 859 of the 1,000 with
+the highest revenue. Two causes stay:
+
+- **A filing can name its line another way than the next one.** The 10-K reports one element for the total, and the 10-Qs report
+  lines that a rule adds up. The two values are of two kinds, so the fourth quarter stays empty, although both hold the same lines.
+- **An element can hold something else than its name says.** American Electric Power files its purchases of power plants, 3,453
+  million USD, as payments for productive assets. The line total gave that amount and left out the construction of 8,453 million
+  (0000004904-26-000013). Williams has 5,424 million against 4,893 million in its cash flow statement
+  (0000107263-26-000006). Starwood Property has a merger of 878 million as its capital expenditures of 2025
+  (0001465128-26-000009).
+
+**Decision.**
+
+1. **If the filing proves a filed sum with a counted line, that sum gives the value.** It replaces a value of the other rules
+   that differs from it, and a conflict.
+2. **If another rule gives the same value, that value stays and is a confirmed value.** Its rule ID gets a kind that starts
+   with `confirmed-`, such as `us-gaap/confirmed-total/capital-expenditures@1`. The schema of `candidates` stays as it is.
+3. **Two confirmed values fit in a derived quarter, whatever their kinds.** A filed sum is a confirmed value.
+   A value that is not confirmed still fits a value of its own kind, confirmed or not.
+4. **Across filings, a confirmed value wins over a value that is not, unless a newer value is higher.**
+
+**Options.** A program ran the pipeline on the Notes files of 2025-10 to 2026-11, and a script chose the values and the
+quarters as silver and gold do. Measured on 2026-12-26. "With a value" counts a company that has a trailing free
+cash flow in the release of 2026-12-26 or in the simulation:
+
+| Option | Of the 1,000 with the highest revenue | Of all 6,139 | Companies that lose their value |
+| ------ | ------------------------------------- | ------------ | ------------------------------- |
+| The filed sum fills a gap | 886 | 4,799 | 0 |
+| The filed sum replaces every value | 926 | 4,971 | 113 |
+| **The filed sum replaces or confirms (chosen)** | 926 | 4,976 | 3 |
+
+The first row is above the release, mainly because the release lacks the calculation files of October 2026. The second option loses
+the companies that prove the sum in only some of their filings, such as Vistra and Crown Castle.
+
+**Consequences.**
+
+- The trailing free cash flow changes for 121 companies, 27 of them among the 1,000. In 104, the capital expenditures are higher, because
+  the present rules missed a line.
+- **A purchase of property next to a line named "capital expenditures" counts too.** Devon Energy has 3,914 million USD in
+  place of 3,592 million (0001193125-26-056485), and CBRE has 756 million in place of 366 million, with its real estate
+  projects (0001138118-26-000005). One list of words decides for every company.
+- Three companies lose their trailing value: Cumberland Pharmaceuticals, Velocity Financial, and Ivanhoe Electric. One of their
+  filings proves no sum, and its value is of another kind.
+- A restatement to a lower value stays unseen if the newer filing proves no sum.
+- `TRANSFORM_VERSION` goes to 42. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT

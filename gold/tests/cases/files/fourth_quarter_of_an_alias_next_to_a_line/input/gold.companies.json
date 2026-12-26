@@ -1,0 +1,15 @@
+[
+  {
+    "cik": "0001640147",
+    "name": "Snowflake Inc.",
+    "tickers": [
+      "SNOW"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 1,
+    "sic": null,
+    "latest_filed": "2026-12-03",
+    "template": null,
+    "template_rule": null
+  }
+]

@@ -124,17 +124,20 @@ pub struct Series {
 ///
 /// **Exception.** A weaker value does not replace the total that an older filing reports. A value is
 /// weaker if it has a [`Scope`], or if the kind of its rule is [`RuleId::NARROW_PART_KIND`],
-/// [`RuleId::LINE_TOTAL_KIND`], [`RuleId::PARTS_TOTAL_KIND`], [`RuleId::FILED_SUM_KIND`], or
+/// [`RuleId::LINE_TOTAL_KIND`], [`RuleId::PARTS_TOTAL_KIND`], or
 /// [`RuleId::NONE_REPORTED_KIND`]. If the newest candidate is weaker,
 /// the rule compares it with the newest candidate that is not:
 ///
+/// - A **confirmed value** is a filed sum, [`RuleId::FILED_SUM_KIND`], or a value of a rule that
+///   [`RuleId::confirmed`] marks. It is never weaker, because the lines of the statement prove it. Every other
+///   value, a filed total included, gives way to an equal or higher confirmed value.
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
 ///   or higher, it wins, because a total cannot be lower than its part.
-/// - A value with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`], [`RuleId::FILED_SUM_KIND`], or
+/// - A value with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] or
 ///   [`RuleId::NONE_REPORTED_KIND`] gives way to an equal or higher value of any other kind, also to a
-///   narrow part or line total. These three are the weakest values, because no concept of the taxonomy names the
-///   whole amount. Among them, a parts total is the strongest and a zero without the line is the weakest.
+///   narrow part or line total. These two are the weakest values, because no concept of the taxonomy names the
+///   whole amount. A zero without the line also gives way to a parts total.
 ///
 /// The filings after the total then set no `restated`. The exception covers only values without
 /// dimensions. It does not cover the line total of two concepts:
@@ -219,17 +222,15 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
 /// Drops the candidates that are newer than a stronger value, if the newest one gives way to it, as
 /// [`newest_filing`] defines it. `group` holds one series, from the oldest filing to the newest.
 ///
-/// A value meets the newest value of a stronger kind, one kind after the other: a zero of a statement without the
-/// line, then a filed sum, then a parts total. The value that then stands can give way to a filed total.
+/// A value that is not confirmed first meets the newest confirmed value. The value that then stands meets the newest
+/// value of a stronger kind, one kind after the other: a zero of a statement without the line, then a parts total,
+/// then any value weaker than a filed total.
 pub(super) fn drop_weaker_newer(group: &mut Vec<&Candidate>) {
     drop_newer_than(group, |candidate| {
-        ValueKind::of(&candidate.rule) == ValueKind::NoneReported
+        !Coverage::of(&candidate.rule).is_confirmed
     });
     drop_newer_than(group, |candidate| {
-        matches!(
-            ValueKind::of(&candidate.rule),
-            ValueKind::NoneReported | ValueKind::FiledSum
-        )
+        Coverage::of(&candidate.rule).is_none_reported()
     });
     drop_newer_than(group, is_weakest);
     drop_newer_than(group, is_weaker);
@@ -249,17 +250,19 @@ fn drop_newer_than(group: &mut Vec<&Candidate>, is_weak: fn(&Candidate) -> bool)
     }
 }
 
-/// Returns `true` if no concept of the taxonomy names the whole amount of `candidate`: it is a parts total, a
-/// filed sum, or a zero of a statement without such a line.
+/// Returns `true` if no concept of the taxonomy names the whole amount of `candidate` and no filed sum confirms it:
+/// it is a parts total, or a zero of a statement without such a line.
 fn is_weakest(candidate: &Candidate) -> bool {
-    matches!(
-        ValueKind::of(&candidate.rule),
-        ValueKind::PartsTotal | ValueKind::FiledSum | ValueKind::NoneReported
-    )
+    let coverage = Coverage::of(&candidate.rule);
+    !coverage.is_confirmed
+        && matches!(
+            coverage.kind,
+            ValueKind::PartsTotal | ValueKind::NoneReported
+        )
 }
 
 /// Returns `true` if `candidate` can give way to a filed total: it has a scope, or a weaker rule. A line
-/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`ValueKind`] still
+/// total of a concept in [`STANDING_LINE_TOTALS`] does not give way, but [`Coverage`] still
 /// counts it as another kind.
 fn is_weaker(candidate: &Candidate) -> bool {
     let is_standing_line_total = candidate.rule.kind() == RuleId::LINE_TOTAL_KIND
@@ -269,17 +272,27 @@ fn is_weaker(candidate: &Candidate) -> bool {
     candidate.scope.is_some() || (has_weaker_rule(&candidate.rule) && !is_standing_line_total)
 }
 
-/// Returns `true` if `rule` picks a narrow part, or adds the lines of a total or the parts of a line.
+/// Returns `true` if `rule` picks a narrow part, or adds the lines of a total or the parts of a line, and no filed
+/// sum confirms its value.
 fn has_weaker_rule(rule: &RuleId) -> bool {
-    ValueKind::of(rule) != ValueKind::FiledTotal
+    let coverage = Coverage::of(rule);
+    !coverage.is_confirmed && coverage.kind != ValueKind::FiledTotal
 }
 
-/// What a value covers, by its rule. [`ValueKind::can_subtract`] says which difference of two
+/// What a value covers, by its rule. [`Coverage::can_subtract`] says which difference of two
 /// values is a quarter.
 ///
 /// `gold/sql/statement_lines.sql` compares the same kinds. If you change a kind here, change it there too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ValueKind {
+pub(super) struct Coverage {
+    kind: ValueKind,
+    /// `true` if the calculation linkbase of the filer proves that the value holds each counted line.
+    is_confirmed: bool,
+}
+
+/// How a rule finds its value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ValueKind {
     /// A total that the filing reports, or a part that stands for it.
     FiledTotal,
     /// A narrow part or a line total.
@@ -292,32 +305,44 @@ pub(super) enum ValueKind {
     NoneReported,
 }
 
-impl ValueKind {
-    /// Returns the kind of a value with `rule`.
+impl Coverage {
+    /// Returns what a value with `rule` covers.
     pub(super) fn of(rule: &RuleId) -> Self {
-        match rule.kind() {
-            RuleId::NARROW_PART_KIND | RuleId::LINE_TOTAL_KIND => Self::PartOrLines,
-            RuleId::PARTS_TOTAL_KIND => Self::PartsTotal,
-            RuleId::FILED_SUM_KIND => Self::FiledSum,
-            RuleId::NONE_REPORTED_KIND => Self::NoneReported,
-            _ => Self::FiledTotal,
+        let confirmed_kind = rule.kind().strip_prefix(RuleId::CONFIRMED_KIND_START);
+        let kind = match confirmed_kind.unwrap_or_else(|| rule.kind()) {
+            RuleId::NARROW_PART_KIND | RuleId::LINE_TOTAL_KIND => ValueKind::PartOrLines,
+            RuleId::PARTS_TOTAL_KIND => ValueKind::PartsTotal,
+            RuleId::FILED_SUM_KIND => ValueKind::FiledSum,
+            RuleId::NONE_REPORTED_KIND => ValueKind::NoneReported,
+            _ => ValueKind::FiledTotal,
+        };
+        Self {
+            kind,
+            is_confirmed: confirmed_kind.is_some() || kind == ValueKind::FiledSum,
         }
     }
 
-    /// Returns `true` if a value of this kind less a value of the kind `earlier` is a quarter. An earlier
-    /// value of [`ValueKind::NoneReported`] fits every kind, because it subtracts nothing. The other way
-    /// around, a year without such a line contradicts earlier months that have one.
+    /// Returns `true` if the value is zero because the complete statement has no such line.
+    pub(super) fn is_none_reported(self) -> bool {
+        self.kind == ValueKind::NoneReported
+    }
+
+    /// Returns `true` if a value with this coverage less an `earlier` value is a quarter: both are of one kind, or
+    /// both are confirmed. An earlier zero of a statement without the line fits every value, because it subtracts
+    /// nothing. The other way around, a year without such a line contradicts earlier months that have one.
     pub(super) fn can_subtract(self, earlier: Self) -> bool {
-        self == earlier || earlier == Self::NoneReported
+        self.kind == earlier.kind
+            || (self.is_confirmed && earlier.is_confirmed)
+            || earlier.is_none_reported()
     }
 }
 
-/// Returns `true` if the value of `weaker` gives way to the value of `total`. A blocked candidate
-/// never gives way, and nothing gives way to one. A value of the weakest kinds also gives way to a value that
-/// agrees with it, because more periods have a value of the stronger kind, and a derived quarter needs two values of
-/// one kind.
-fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
-    match (&weaker.value, &total.value) {
+/// Returns `true` if the value of `weaker` gives way to the value of `stronger`. A blocked candidate
+/// never gives way, and nothing gives way to one. A value of the weakest kinds, and any value that meets a confirmed
+/// one, also gives way to a value that agrees with it, because more periods have a value of the stronger kind, and a
+/// derived quarter needs two values that fit.
+fn gives_way(weaker: &Candidate, stronger: &Candidate) -> bool {
+    match (&weaker.value, &stronger.value) {
         (
             CandidateValue::Reported {
                 value, decimals, ..
@@ -330,7 +355,7 @@ fn gives_way(weaker: &Candidate, total: &Candidate) -> bool {
         ) => {
             weaker.scope.is_some()
                 || value.abs() < total.abs()
-                || (is_weakest(weaker)
+                || ((is_weakest(weaker) || Coverage::of(&stronger.rule).is_confirmed)
                     && numbers_agree(&value.abs(), *decimals, &total.abs(), *total_decimals))
         }
         _ => false,
@@ -870,11 +895,80 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_filed_total_when_a_newer_filing_gives_a_lower_filed_sum() {
-        let candidates = total_and_newer(
+    fn should_take_the_newer_filed_sum_when_it_is_lower_than_the_filed_total() {
+        let mut candidates = total_and_newer(
             "621000000",
             "167000000",
             "us-gaap/filed-sum/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/alias/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(167_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_confirmed_line_total_when_it_is_lower_than_the_filed_total() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/confirmed-total/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/alias/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(167_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_sum_when_a_newer_filed_total_is_lower() {
+        let mut candidates = total_and_newer(
+            "621000000",
+            "167000000",
+            "us-gaap/alias/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/filed-sum/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = vec![BigDecimal::from(621_000_000)];
+
+        let result: Vec<BigDecimal> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_newer_filed_total_when_it_is_higher_than_the_filed_sum() {
+        let mut candidates = total_and_newer(
+            "167000000",
+            "621000000",
+            "us-gaap/alias/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/filed-sum/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
         );
 
         let expected_result = vec![BigDecimal::from(621_000_000)];
@@ -911,22 +1005,23 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_parts_total_when_a_newer_filing_gives_a_lower_filed_sum() {
+    fn should_keep_the_rule_of_the_confirmed_value_when_a_newer_filed_total_is_equal() {
         let mut candidates = total_and_newer(
             "621000000",
-            "167000000",
-            "us-gaap/filed-sum/capital-expenditures@1",
+            "621000000",
+            "us-gaap/alias/capital-expenditures@1",
         );
-        candidates[1].rule = RuleId::from_str("us-gaap/parts-total/capital-expenditures@1").expect(
-            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
-        );
+        candidates[1].rule = RuleId::from_str("us-gaap/confirmed-total/capital-expenditures@1")
+            .expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            );
 
-        let expected_result = vec![BigDecimal::from(621_000_000)];
+        let expected_result = vec!["us-gaap/confirmed-total/capital-expenditures@1".to_owned()];
 
-        let result: Vec<BigDecimal> = newest_filing(&candidates)
+        let result: Vec<String> = newest_filing(&candidates)
             .facts
             .into_iter()
-            .map(|fact| fact.value)
+            .map(|fact| fact.rule.to_string())
             .collect();
 
         assert_eq!(result, expected_result);
