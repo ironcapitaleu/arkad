@@ -127,7 +127,8 @@ WITH
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
     -- minus the year-to-date value of the same start that ends at the previous quarter end. The
     -- shortest year-to-date value wins. Both values are of one kind, or both are
-    -- confirmed, or the earlier one is `none_reported`. The quarter takes the filing of the value that ends at the quarter end.
+    -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
+    -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
     SELECT
       quarter_ends.cik,
       'quarterly' AS block,
@@ -175,7 +176,8 @@ WITH
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
-  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL.
+  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
+  -- for a pretax income of the alias rule and one of a proven part.
   newest_fourth_quarters AS (
     SELECT
       fourth.cik,

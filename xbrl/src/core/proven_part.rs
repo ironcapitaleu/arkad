@@ -626,6 +626,27 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_pretax_income_when_the_sum_subtracts_the_part() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", -105),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, -1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_pretax_income_when_the_calculation_names_the_tax_first() {
         let facts = [
             (BEFORE_EQUITY_INCOME, 90),

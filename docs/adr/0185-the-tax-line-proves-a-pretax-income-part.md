@@ -57,11 +57,10 @@ ADR 0162 stays in force for a filing without this proof.
 between the element and the tax. In 233 periods of 58 companies, a filing reports both the alias and a part that passes
 the test. In 186, the two are equal. In 28 of the other 47, the alias is the part plus the income of equity method
 investments. The filer then uses the alias in its tax note. The other 19 periods belong to seven companies. In four of
-them, the alias has the wrong sign, and in two it is zero. No check explains the other 13. The rule does not change these 233 periods.
+the 19 periods, the alias has the wrong sign, and in two it is zero. No check explains the other 13. The rule does not change these 233 periods.
 
-**Check of the order.** The order of the lines comes from the position in `cal.xml`, or from the column `arc` of the
-Notes files. For 68 sums with the part and the tax in raw filings of 2026, both agree with the attribute `order` of the
-linkbase.
+**Check of the order.** The order of the lines comes from the attribute `order` in `cal.xml`, or from the column `arc` of
+the Notes files. For 68 sums with the part and the tax in raw filings of 2026, the two agree.
 
 ## Consequences
 
@@ -76,6 +75,10 @@ linkbase.
 - The income of equity method investments lands in the line "Other items after tax".
 - The pretax income of one company can hold this income in one year and leave it out in another, if the filer changes
   the element. Decision 5 then leaves a derived quarter empty.
+- A filer can use the alias in the tax note of its 10-K only. Its year is then an alias value, and its nine months are a
+  proven part. Decision 5 then leaves the fourth quarter empty, also if the two amounts are equal. In the measured files
+  and the 10-K files of 2026-06, this affects 10 fourth quarters of 9 companies. In 8 of them, the two amounts are
+  equal. Post Holdings is one more case (0001530950-26-000101).
 - A filer that shows its pretax income with an element of its own, such as Oracle, still gets no value.
 - Stored units get the values only after a full replay.
 

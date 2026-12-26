@@ -311,7 +311,7 @@ impl EquityIncome {
             return None;
         }
         match rule.kind() {
-            "alias" => Some(Self::Possible),
+            RuleId::ALIAS_KIND => Some(Self::Possible),
             RuleId::PROVEN_PART_KIND => Some(Self::LeftOut),
             _ => None,
         }

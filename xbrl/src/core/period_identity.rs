@@ -55,7 +55,8 @@ const SHORT_YEAR_DAYS: i64 = 357;
 ///
 /// The two inputs must cover the same: both are filed totals, both a narrow part or a line total, both a parts
 /// total, or both confirmed values (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
-/// the line fit every year, but they never replace newer nine months. If the two do not fit, the rule takes the
+/// the line fit every year, but they never replace newer nine months. A pretax income of the alias rule and one of a
+/// proven part do not fit, because only the first can hold the income of equity method investments. If the two do not fit, the rule takes the
 /// newest other nine months that fit the year. If no filing reports them, it takes the newest year that
 /// fits the nine months. Without such a year, it derives nothing.
 ///
