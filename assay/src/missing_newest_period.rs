@@ -9,8 +9,8 @@ use serde_json::Value;
 use crate::values::items;
 
 /// The most days from the last period end of the figures to the period end of a report for the same period.
-/// A filer with a year of 52 or 53 weeks can state the end of the month in one place and the last day of its
-/// week in the other.
+/// For a filing from the financial statement data sets, the period end of the report is the nearest month end.
+/// So it differs from the exact end of a year of 52 or 53 weeks.
 const MAX_DAYS_IN_ONE_PERIOD: i32 = 20;
 
 /// Returns the period end of the newest 10-K or 10-Q if the figures of the company end before it, or if the
@@ -137,6 +137,17 @@ mod tests {
     #[test]
     fn should_return_none_when_the_company_has_no_report() {
         let body = company(&[], &["2025-12-31"], &[]);
+
+        let expected_result = None;
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_when_the_period_of_the_newest_report_is_no_date() {
+        let body = company(&["unknown"], &["2025-12-31"], &[]);
 
         let expected_result = None;
 
