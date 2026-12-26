@@ -103,10 +103,11 @@ The bucket has these settings:
 
 ## First Apply
 
-The owner applies by hand once per project, after the bootstrap. It needs OpenTofu 1.10.0 or
-later. From then on, GitHub Actions plans and applies. A person applies by hand only to
-replace the service `api` after a new database password
-([`environments.md`](../design/environments.md), "State").
+The owner applies this root by hand once per project, after the bootstrap. A project without a
+Supabase project needs a second apply ([`environments.md`](../design/environments.md), "The Service
+`api`"). Each apply needs OpenTofu 1.10.0 or later. From then on, GitHub Actions plans and applies
+this root. A person applies it by hand only to replace the service `api` after a new database
+password ([`environments.md`](../design/environments.md), "State").
 
 Run the commands in `deploy/tofu/`.
 

@@ -152,9 +152,9 @@ The backend must exist before the first `tofu init`. So `bootstrap.sh` creates i
    ([`README.md`](../tofu/README.md), "First Apply"). The apply creates
    the identities, the registry, and the jobs, and fails at the service `api` ("The Service `api`").
 4. In development, the first merge to `main` pushes the images and applies their references. In
-   production, the first tag does the same. From then on, GitHub Actions plans and applies. A person
-   applies by hand only to replace the service `api` after a new database password
-   ([`supabase/README.md`](../tofu/supabase/README.md), "Database Password").
+   production, the first tag does the same. From then on, GitHub Actions plans and applies the root
+   of GCP. A person applies this root by hand only to replace the service `api` after a new database
+   password ([`supabase/README.md`](../tofu/supabase/README.md), "Database Password").
 
 ## Identities
 
