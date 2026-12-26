@@ -27,13 +27,16 @@ and `sec`, silver, and gold.
 
 1. **The filing must prove which member is the filer.** Otherwise no fact changes, and the values stay empty.
 2. **Two proofs count: the cover page and the values.** One proof is enough. If they name different members, there is no
-   proof.
+   proof. The CIK without a member must be the CIK of the filer.
    - Cover page: at least one member with total assets is another registrant, by its CIK or its name. Exactly one other
      member with total assets remains.
-   - Values: at least two values other than zero stand without a member and under two or more members, and equal the value
-     of one member alone. All of them name the same member, and it is no other registrant.
+   - Values: at least two values other than zero stand without a member and under two or more members with total
+     assets, and equal the value of one member alone. All of them name the same member, and it is no other registrant.
 3. **The cover page must name another registrant, and at least half of the comparable values must agree.** A value is
-   comparable if it stands without a member and under this member. If there is none, this limit does not apply. A filing of one registrant can give the column of its parent alone in a note. This column can share the equity
+   comparable if it stands without a member and under this member. Two zeros do not count. If no value is comparable,
+   this limit does not apply.
+
+   A filing of one registrant can give the column of its parent alone in a note. This column can share the equity
    and the net income with the consolidated statements, but not most other values.
 4. **The rule runs only if the filing reports total assets under members alone.** Every other filing keeps its facts.
 5. **The as-is layer and the inputs of a candidate keep the member.** So each input names a fact as filed.

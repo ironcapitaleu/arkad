@@ -4931,9 +4931,9 @@ Some combined reports give the facts of the filer only under a member too, as Ci
 - The filing reports total assets only under members, and its CIK without dimensions is the CIK of the filer.
 - The cover page names at least one other registrant under a member, by its CIK. If it gives no CIK, the name counts. Case and punctuation of a name do not count. If the cover page gives no name without dimensions, a name proves nothing.
 - **Cover page.** At least one member with total assets is another registrant. Exactly one other member with total assets remains.
-- **Values.** At least two values other than zero stand without dimensions and under two or more members, and equal the value of one member alone. All of them name the same member, which is no other registrant.
+- **Values.** At least two values other than zero stand without dimensions and under two or more members with total assets, and equal the value of one member alone. All of them name the same member, which is no other registrant.
 - One proof is enough. If the proofs name different members, or if there is none, no fact changes.
-- If more values of the member differ from the values without dimensions than agree with them, no fact changes. So the column of a parent alone, next to consolidated statements, does not become the filer.
+- If more values of the member differ from the values without dimensions than agree with them, no fact changes. Two zeros do not count. So the column of a parent alone, next to consolidated statements, does not become the filer.
 - A value without the member wins over a value of the member with the same key.
 - The as-is facts and the `inputs` of a candidate keep the member, so each input names a fact as filed.
 

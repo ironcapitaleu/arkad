@@ -56,7 +56,7 @@ impl<'a> FilerFacts<'a> {
     /// One proof is enough. No fact changes in these cases:
     ///
     /// - The filing has no proof, or the two proofs name different members.
-    /// - More values of the member differ from the values without the axis than agree with them.
+    /// - More values of the member differ from the values without the axis than agree with them. Two zeros do not count.
     ///
     /// A value of the member also stays as filed if the filing gives a value without the member for the same
     /// concept, period, unit, and other dimensions.
@@ -252,19 +252,22 @@ fn member_with_the_value<'a>(subjects: &Subjects<'a>) -> Option<&'a str> {
 /// rounding.
 ///
 /// A few values of the filer itself can differ, for example a note that gives an amount with the opposite sign. The
-/// column of a parent alone next to consolidated statements differs in most values. A zero without dimensions does not
-/// count.
+/// column of a parent alone next to consolidated statements differs in most values. Two equal zeros do not
+/// count, because two companies often share them.
 fn mostly_agrees(member: &str, values: &BTreeMap<FactKey, Subjects<'_>>) -> bool {
     let (agree, differ): (Vec<bool>, Vec<bool>) = values
         .values()
         .filter_map(|subjects| {
             let filer = subjects.get(&Subject::Filer)?;
             let own = subjects.get(&Subject::Member(member))?;
-            let value = number(filer).filter(|value| !value.is_zero())?;
+            let (value, own_value) = (number(filer)?, number(own)?);
+            if value.is_zero() && own_value.is_zero() {
+                return None;
+            }
             Some(numbers_agree(
                 value,
                 filer.decimals,
-                number(own)?,
+                own_value,
                 own.decimals,
             ))
         })
@@ -614,6 +617,63 @@ mod tests {
         ];
 
         let expected_result = values(&[]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_zeros_without_dimensions_contradict_the_member() {
+        let mut facts = report_with_unknown_members();
+        facts.extend(note(&[
+            ("StockholdersEquity", ["300", "300", "250"]),
+            ("ProfitLoss", ["50", "50", "40"]),
+            ("Liabilities", ["1000", "600", "150"]),
+            ("InvestmentsInSubsidiaries", ["0", "280", "60"]),
+            ("DueFromAffiliates", ["0", "30", "20"]),
+        ]));
+
+        let expected_result = values(&[
+            ("StockholdersEquity", "300"),
+            ("ProfitLoss", "50"),
+            ("Liabilities", "1000"),
+            ("InvestmentsInSubsidiaries", "0"),
+            ("DueFromAffiliates", "0"),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_only_two_zeros_agree_with_the_member() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        for (name, filer, parent) in [("Goodwill", "0", "0"), ("Liabilities", "1000", "600")] {
+            facts.push(amount(name, "", filer));
+            facts.push(amount(name, "Parent", parent));
+        }
+
+        let expected_result = values(&[("Goodwill", "0"), ("Liabilities", "1000")]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_change_nothing_when_the_values_name_a_member_without_total_assets() {
+        let mut facts = report_with_unknown_members();
+        for (name, filer, parent) in [("Goodwill", "50", "40"), ("Liabilities", "300", "200")] {
+            facts.push(amount(name, "", filer));
+            facts.push(amount(name, "Parent", parent));
+            facts.push(amount(name, "Guarantor", filer));
+        }
+        facts.push(amount("Cash", "Guarantor", "70"));
+
+        let expected_result = values(&[("Goodwill", "50"), ("Liabilities", "300")]);
 
         let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
