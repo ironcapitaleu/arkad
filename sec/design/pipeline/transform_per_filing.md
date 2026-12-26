@@ -127,7 +127,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total or the operating income. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total, the operating income, or the income tax. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
@@ -146,7 +146,7 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
 needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
-confirms the value of another rule. The state also passes them to `add_proven_parts`, which gives a missing revenue. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+confirms the value of another rule. The state also passes them to `add_proven_parts`, which gives a missing revenue or pretax income. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 
