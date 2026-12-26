@@ -99,7 +99,7 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, `silver.findings_all_units_of_series` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `mirror_customer_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `mirror_customer_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 140 GB in the mode `full` |
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts`, `mirror_customer_shares` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
@@ -980,13 +980,14 @@ rounded.
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
-In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
-97.4 GB on 2026-12-25, in the run `00219107`, and the other steps billed 36.0 GB. With the growth of
-steps 20 and 22, such a run bills about 139 GB. A full silver replay
+In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step needs an
+estimate of 123 GB ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md), Amendment 4), and the other
+steps billed 36.0 GB in the run `00219107` of 2026-12-25. With the growth of steps 20 and 22, such a run bills about
+165 GB. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
-silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
+silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
 The full run `00219107` of 2026-12-25 billed 36.0 GB without `refresh_mirror`, 2.29 GB of it in step 20.
 On 2026-12-26, step 20 needs 5.46 GB, and step 22 needs an estimate of 2.2 GB more. In the mode `daily`, step 4

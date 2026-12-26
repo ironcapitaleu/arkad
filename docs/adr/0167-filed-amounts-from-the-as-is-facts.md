@@ -127,6 +127,47 @@ extends decision 3.
   2026-12-25.
 - The filed sums: a local run of the parse and the standardization on the same file, on 2026-12-25.
 
+## Amendment 4: The Cap of a Full Refresh Is 140 GB
+
+Date: 2026-12-26. Decided by the agent that ran the full silver replay of 2026-12-26.
+
+### Reason
+
+The run `7f169a78` in the mode `full` failed in `refresh_mirror`. The step had billed 118.75 GB, and its next statement
+needed 3.44 GB more than its cap of 120 GB allowed. The last run in this mode billed 97.4 GB for the step.
+Since then, the list of elements grew, and the step also reads the shares of the large customers
+([arkad#1077](https://github.com/ironcapitaleu/arkad/pull/1077), accessed 2026-12-26).
+
+The statement that failed is the `INSERT` into `mirror_filed_amounts`. The statements after it read small tables. So
+the step needs an estimate of 123 GB.
+
+### Decision
+
+1. **The step `refresh_mirror` has a cap of 140 GB in the mode `full`.** It replaces the 120 GB of decision 4, and the
+   120 GB that [ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md) names for this mode. The cap of 20 GB in
+   the mode `daily` stays.
+2. **Option A stays.** Amendment 1 opens option B if the step needs more than its cap. Option B is open again if the
+   step needs more than 140 GB.
+
+| Option | Why |
+| ------ | --- |
+| **A cap of 140 GB (chosen)** | About 17 GB of room for the growth of the history |
+| A second table in silver (option B) | A new dataset needs one more full silver replay, and gold gets no new data until then |
+| Fewer bytes in `refresh_mirror.sql` | A rewrite of the query needs its own check of the rows. Gold gets no new data until then |
+
+### Consequences
+
+- After a full silver replay, the guard stops the mode `daily`. So gold gets no new data until a run in the mode `full`
+  passes.
+- The 20 GB of extra room cost at most about US$0.16 per run, at the price of ADR 0108, Amendment 5.
+- The 123 GB are an estimate. The first run that passes gives the number.
+
+### Sources
+
+- The 118.75 GB and the 3.44 GB: the error of the execution `7f169a78-77b7-4fb5-ab37-0638f7af32b7` of `gold-daily` in
+  `arkad-dev-516509`, on 2026-12-26.
+- The 97.4 GB: the workflow result of the run `00219107`, on 2026-12-25.
+
 ## Options Considered
 
 Measured on 2026-12-24 in development. BigQuery refused the read of option A under a low cap and named the
