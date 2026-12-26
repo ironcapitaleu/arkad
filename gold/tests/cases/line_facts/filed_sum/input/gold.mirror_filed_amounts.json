@@ -115,5 +115,31 @@
     "copy_rank": 0,
     "source": "instance",
     "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-24-000200",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquireRealEstate",
+    "period_start": "2024-02-01",
+    "period_end": "2024-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 4000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-24-000200",
+    "cik": "0001640147",
+    "element": "AdvancesForVesselsUnderConstruction",
+    "period_start": "2024-02-01",
+    "period_end": "2024-10-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": -3000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
   }
 ]

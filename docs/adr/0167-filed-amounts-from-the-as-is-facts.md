@@ -113,6 +113,7 @@ extends decision 3.
 ### Consequences
 
 - The table grows by about 55%, or about 0.5 GB. The read of `as_is_facts` has the same columns, so it bills the same.
+- About 0.1 GB of the free storage stays.
 - The next run needs the mode `full`, because the old units have no such row.
 - Of the 1,186 filed sums of `2024q1`, 1,151 add up from the amounts as filed. The other 35 add up from the
   amounts without their signs, because the filer files a purchase as a negative amount.

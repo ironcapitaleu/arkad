@@ -261,8 +261,10 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
-Next to a filed sum, any other line that does not count, such as `PaymentsForDelayedTaxExemptExchange`, has the
-reason `other_element_counts`, because the amounts do not prove that a counted fact holds it.
+Next to a filed sum, a line of the line total or an exchange that does not count has the reason
+`other_element_counts`, because the amounts do not prove that a counted fact holds it. The two parts of
+`PaymentsForSoftware` have the reason `part_of_counted_fact` if that element counts. An element outside the list
+`left_out_elements`, such as `PaymentsToAcquireRealEstate`, gets no row.
 
 The test `gold/tests/it/filed_amount_list.rs` compares the lists of left-out elements with the crate `xbrl`.
 A value that is null has no row, so the table does not say why a value is missing.
@@ -912,9 +914,9 @@ On 2026-12-24, without the column `trailing_value`, the staging and output table
 one filing day adds about 0.01 GB
 ([ADR 0167](../../docs/adr/0167-filed-amounts-from-the-as-is-facts.md)). `line_facts` adds an estimate of 0.3 GB,
 from about 1.5 million rows. The columns `inputs` and `sources` add an estimate of 0.4 GB, from about 1.3
-million values. Together they take about 10.1 GB, so about 0.6 GB of the free storage stay.
-The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6 million rows.
-The `DELETE` of step 4 bills them too.
+million values. The rows of `filed_sum_words` add an estimate of 0.5 GB to `mirror_filed_amounts`, from about 2.6
+million rows, and the `DELETE` of step 4 bills them too. Together the tables take about 10.6 GB, so about 0.1 GB of
+the free storage stays.
 
 ## Access
 

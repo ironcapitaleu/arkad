@@ -103,5 +103,54 @@
         "year_to_date_difference": false
       }
     ]
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "value": 5000000,
+    "derived": true,
+    "filing_id": "sec:0001640147-25-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0001640147-25-000010",
+            "element": "PaymentsToAcquireRealEstate",
+            "period_end": "2025-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-25-000010",
+            "element": "AdvancesForVesselsUnderConstruction",
+            "period_end": "2025-01-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-24-000200",
+            "element": "PaymentsToAcquireRealEstate",
+            "period_end": "2024-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0001640147-24-000200",
+            "element": "AdvancesForVesselsUnderConstruction",
+            "period_end": "2024-10-31",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
+      }
+    ]
   }
 ]

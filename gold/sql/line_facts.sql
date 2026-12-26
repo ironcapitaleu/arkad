@@ -157,7 +157,8 @@ WITH
   ),
   signed_inputs AS (
     -- Each input with its amount. `sum_as_filed` adds the amounts up with their signs. A filer can also file a
-    -- purchase as a negative amount. `sum_of_sizes` adds the capital expenditures up without the signs.
+    -- purchase as a negative amount. `sum_of_sizes` adds the capital expenditures up without the signs of
+    -- the amounts. It keeps the sign of the period.
     SELECT
       inputs.*,
       amounts.period_start AS fact_period_start,
