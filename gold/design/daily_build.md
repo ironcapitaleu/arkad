@@ -799,7 +799,7 @@ export, the job logs:
 
 The job does not compare a check whose rule has another version in the last report. The checks run no
 query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
-files, which it needs anyway, and the report of both checks took about 20 KB
+files, which it needs anyway, and the report of the two checks of share counts took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 ## Bucket and Paths
