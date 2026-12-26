@@ -62,7 +62,9 @@ project and the version of the secret, take the variable `database_password_vers
   apply sets the new password on the project and replaces the version of the secret. The new
   version exists before the old one goes. Each new connection of a running instance of `api` fails,
   because an instance reads the secret only at its start. The plan of the root of GCP shows no
-  change. So replace the service after the apply. `api` is down until the replace ends:
+  change. So replace the service after the apply. `api` is down until the replace ends. Then it can
+  answer `403` until the new public role takes effect, which can take 7 minutes or longer. Wait, and
+  do not replace the service again:
 
   ```bash
   deploy/tofu/run.sh gcp <environment> apply -replace=google_cloud_run_v2_service.api
