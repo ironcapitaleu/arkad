@@ -2960,6 +2960,46 @@ pub const OPERATING_CASH_FLOW_TOTALS: &[&str] = &[
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
 ];
 
+/// The two parts of one cash flow total, and the IDs of the rules that read them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FlowPartDefinition {
+    /// The cash flow total.
+    pub total: CashFlowConcept,
+    /// The flow of the continuing operations.
+    pub continuing: &'static str,
+    /// The flow of the discontinued operations.
+    pub discontinued: &'static str,
+    /// The ID of the rule that adds the two flows.
+    pub sum_rule: &'static str,
+    /// The ID of the rule for a continuing flow that already holds the discontinued flow.
+    pub part_rule: &'static str,
+}
+
+/// The two parts of each cash flow total. [`PART_CONCEPTS`] covers a filing without a discontinued flow.
+pub const FLOW_PARTS: &[FlowPartDefinition] = &[
+    FlowPartDefinition {
+        total: CashFlowConcept::OperatingCashFlow,
+        continuing: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/operating-cash-flow@1",
+        part_rule: "us-gaap/proven-part/operating-cash-flow@1",
+    },
+    FlowPartDefinition {
+        total: CashFlowConcept::InvestingCashFlow,
+        continuing: "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/investing-cash-flow@1",
+        part_rule: "us-gaap/proven-part/investing-cash-flow@1",
+    },
+    FlowPartDefinition {
+        total: CashFlowConcept::FinancingCashFlow,
+        continuing: "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/financing-cash-flow@1",
+        part_rule: "us-gaap/proven-part/financing-cash-flow@1",
+    },
+];
+
 /// The words that sort the lines of the investing cash flow for
 /// [`CashFlowConcept::CapitalExpenditures`].
 ///

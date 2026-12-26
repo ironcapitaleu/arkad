@@ -1,0 +1,6 @@
+{
+  "description": "The filing reports no total of the operating cash flow. Both parts count, because the filing proves that they are separate.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -219,6 +219,9 @@ WITH
         WHEN amounts.element = 'NetCashProvidedByUsedInDiscontinuedOperations' THEN 'covers_other_flows'
         WHEN 'NetCashProvidedByUsedInOperatingActivities' IN UNNEST(period.elements)
           THEN 'part_of_counted_fact'
+        -- If the continuing operations count without the discontinued operations, the filing proves that they hold them.
+        WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' IN UNNEST(period.elements)
+          THEN 'part_of_counted_fact'
         -- Next to another counted element, this element is one line of a filed sum, not the filed total.
         WHEN 'PaymentsToAcquireProductiveAssets' IN UNNEST(period.elements)
           AND ARRAY_LENGTH(period.elements) = 1 THEN 'part_of_counted_fact'

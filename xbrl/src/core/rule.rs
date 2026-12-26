@@ -66,6 +66,14 @@ impl RuleId {
     /// `us-gaap/none-reported/capital-expenditures@1`.
     pub const NONE_REPORTED_KIND: &'static str = "none-reported";
 
+    /// The kind of a rule that adds the two flows of a cash flow total, because the filing proves that they are its
+    /// parts, as in `us-gaap/proven-sum/operating-cash-flow@1`.
+    pub const PROVEN_SUM_KIND: &'static str = "proven-sum";
+
+    /// The kind of a rule that takes one part as the total, because the filing proves that the part holds the
+    /// other one, as in `us-gaap/proven-part/operating-cash-flow@1`.
+    pub const PROVEN_PART_KIND: &'static str = "proven-part";
+
     /// The start of the kind of a rule whose value the calculation linkbase of the filer confirms, as in
     /// `us-gaap/confirmed-alias/capital-expenditures@1`. The rest of the kind names the rule that gave the value.
     pub const CONFIRMED_KIND_START: &'static str = "confirmed-";

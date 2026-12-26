@@ -447,6 +447,16 @@ rule_texts AS (
       'The filing reports no total and no operating cash flow from discontinued operations, so the continuing operations are the whole flow.'
     ),
     STRUCT(
+      'us-gaap/proven-sum/operating-cash-flow@1',
+      'Operating cash flow of the continuing operations + operating cash flow of the discontinued operations',
+      'The filing reports no total, so its two parts add up. The sums of the filing or its change in cash prove that the parts are separate.'
+    ),
+    STRUCT(
+      'us-gaap/proven-part/operating-cash-flow@1',
+      'Operating cash flow of the continuing operations, with the discontinued operations inside',
+      'The filing reports no total. Its sums prove that the continuing operations already hold the discontinued operations.'
+    ),
+    STRUCT(
       'us-gaap/alias/capital-expenditures@1',
       'Payments for productive assets as filed',
       'The filing reports one total, so the value needs no calculation. The total can include purchased intangible assets.'
@@ -717,7 +727,14 @@ line_rules AS (
         element
       )
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
-      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
+      WHEN 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations' THEN 'us-gaap/proven-sum/operating-cash-flow@1'
+      -- The continuing operations count next to the discontinued operations, hold them, or stand alone.
+      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN CASE
+        WHEN COUNTIF(element = 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations') OVER filed_period > 0
+          THEN 'us-gaap/proven-sum/operating-cash-flow@1'
+        WHEN holds_discontinued_operations THEN 'us-gaap/proven-part/operating-cash-flow@1'
+        ELSE 'us-gaap/part/operating-cash-flow@1'
+      END
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
       WHEN 'Revenues' THEN 'us-gaap/alias/revenue@1'
       WHEN 'SalesRevenueNet' THEN 'us-gaap/alias/revenue@1'
@@ -798,7 +815,9 @@ line_rules AS (
   FROM (
     SELECT
       *,
-      COUNTIF(reason = 'other_element_counts') OVER (PARTITION BY cik, block, period_end, concept) > 0 AS leaves_out_a_line
+      COUNTIF(reason = 'other_element_counts') OVER (PARTITION BY cik, block, period_end, concept) > 0 AS leaves_out_a_line,
+      COUNTIF(element = 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations' AND reason = 'part_of_counted_fact')
+        OVER (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end) > 0 AS holds_discontinued_operations
     FROM `${gold}.line_facts`
     WHERE rule = 'core/period/q4-from-fy@2'
   )

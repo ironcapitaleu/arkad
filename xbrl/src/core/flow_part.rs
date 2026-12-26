@@ -1,0 +1,705 @@
+//! # Flow Part
+//!
+//! Provides [`add_flow_parts`], which gives a cash flow total to a filing that reports only its two parts: the
+//! flow of the continuing and the flow of the discontinued operations.
+//!
+//! The rules come from [`FlowPartRules::flow_part_rules`], so this module names no concept of a taxonomy.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use bigdecimal::{BigDecimal, One, Zero};
+
+use super::alias::FilingCandidates;
+use super::candidate::{Candidate, CandidateValue};
+use super::concept::ConceptName;
+use super::confidence::Confidence;
+use super::dedup::Copies;
+use super::elements::{CanonicalElementKind, CashFlowConcept};
+use super::fact::Dimensions;
+use super::filed_sum::{PeriodKey, Reported, Values, half_unit, values_by_period};
+use super::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
+use super::taxonomy::reference::CalculationArc;
+use super::taxonomy::registry::Registry;
+
+/// Adds one candidate for each cash flow total that `resolved` lacks, if the filing reports both parts of it and
+/// proves how they relate.
+///
+/// The candidates of `resolved` stay as they are. A total with a candidate without dimensions, blocked or not,
+/// gets no other one. Only values without dimensions count, and the flow of the discontinued operations must not
+/// be zero.
+///
+/// A filer can put the discontinued operations next to the flow of the continuing operations, or inside it. So
+/// the filing must say which of the two it does:
+///
+/// 1. **Linkbase.** If `sums`, the calculation linkbase of the filer, places the discontinued flow below
+///    the continuing flow, the continuing flow is the total. If it adds both flows up to one parent, their sum
+///    is the total. If two roles say different things, the linkbase proves nothing.
+/// 2. **Change in cash.** For each total that the linkbase leaves open, the flows and the effect of exchange rates must
+///    give the net change in cash, within the rounding of the values. If they do only with the
+///    discontinued flows, the sum is the total. A flow or an effect that the filing does not report counts as zero.
+///
+/// If the flows give the net change in cash only without the discontinued flows, this proves nothing. The
+/// filer can reconcile only the cash of the continuing operations, and list the discontinued flows apart from it.
+///
+/// Otherwise the total gets no candidate.
+#[must_use]
+pub fn add_flow_parts(
+    resolved: FilingCandidates,
+    copies: &Copies<'_>,
+    sums: &[CalculationArc],
+    registry: &Registry<'_>,
+) -> FilingCandidates {
+    let FilingCandidates {
+        mut candidates,
+        findings,
+    } = resolved;
+    let mut added = Vec::new();
+    for plugin in plugins_of(copies, registry) {
+        let rules = plugin.flow_part_rules();
+        let relations: Vec<Option<Relation>> = rules
+            .iter()
+            .map(|rule| relation_in_linkbase(rule, sums))
+            .collect();
+        let totals = totals_by_period(&candidates);
+        for (key, values) in &values_by_period(copies) {
+            let period = PeriodFlows {
+                totals: totals.get(key),
+                values,
+            };
+            if rules.iter().all(|rule| period.open_parts(rule).is_none()) {
+                continue;
+            }
+            let by_cash = period
+                .has_separate_flows(rules, &relations)
+                .then_some(Relation::Separate);
+            for (rule, by_linkbase) in rules.iter().zip(&relations) {
+                if let (Some(parts), Some(relation)) =
+                    (period.open_parts(rule), by_linkbase.or(by_cash))
+                {
+                    added.push(candidate(rule, plugin, key, &parts, relation));
+                }
+            }
+        }
+    }
+    candidates.extend(added);
+    FilingCandidates {
+        candidates,
+        findings,
+    }
+}
+
+/// How the flow of the discontinued operations relates to the flow of the continuing operations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Relation {
+    /// The two flows are separate, so the total is their sum.
+    Separate,
+    /// The continuing flow already holds the discontinued one, so it is the total.
+    Inside,
+}
+
+/// The two flows of one total in one period.
+struct Parts<'a> {
+    continuing: Reported<'a>,
+    discontinued: Reported<'a>,
+}
+
+/// The candidates and the values of one period.
+struct PeriodFlows<'a, 'v> {
+    /// The candidates without dimensions. `None` if the period has none.
+    totals: Option<&'a BTreeMap<CanonicalElementKind, CandidateValue>>,
+    values: &'a Values<'v>,
+}
+
+/// An amount and how far rounding can move it.
+#[derive(Debug, Clone, Default)]
+struct Rounded {
+    value: BigDecimal,
+    rounding: BigDecimal,
+}
+
+impl Rounded {
+    fn add(&mut self, other: &Self) {
+        self.value += &other.value;
+        self.rounding += &other.rounding;
+    }
+
+    fn subtract(&mut self, other: &Self) {
+        self.value -= &other.value;
+        self.rounding += &other.rounding;
+    }
+
+    fn of(reported: Reported<'_>) -> Self {
+        Self {
+            value: reported.value.clone(),
+            rounding: half_unit(reported.fact.decimals),
+        }
+    }
+}
+
+impl<'v> PeriodFlows<'_, 'v> {
+    fn candidate(&self, concept: CanonicalElementKind) -> Option<&CandidateValue> {
+        self.totals?.get(&concept)
+    }
+
+    /// Returns the two flows of `rule` if the period lacks a candidate for the total and the discontinued
+    /// flow is not zero.
+    fn open_parts(&self, rule: &FlowPartRule) -> Option<Parts<'v>> {
+        if self.candidate(rule.total).is_some() {
+            return None;
+        }
+        let reported = |concept| self.values.get(concept).copied().flatten();
+        let parts = Parts {
+            continuing: reported(&rule.continuing)?,
+            discontinued: reported(&rule.discontinued)?,
+        };
+        (!parts.discontinued.value.is_zero()).then_some(parts)
+    }
+
+    /// Returns the value of `concept`, zero if the period has no candidate for it, or `None` if a conflict blocks
+    /// it.
+    fn resolved_or_zero(&self, concept: CanonicalElementKind) -> Option<Rounded> {
+        match self.candidate(concept) {
+            None => Some(Rounded::default()),
+            Some(CandidateValue::Blocked) => None,
+            Some(CandidateValue::Reported {
+                value, decimals, ..
+            }) => Some(Rounded {
+                value: value.clone(),
+                rounding: half_unit(*decimals),
+            }),
+        }
+    }
+
+    /// Returns the value of `concept`, zero if the filing does not report it, or `None` if a conflict blocks it.
+    fn reported_or_zero(&self, concept: &ConceptName) -> Option<Rounded> {
+        match self.values.get(concept) {
+            None => Some(Rounded::default()),
+            Some(None) => None,
+            Some(Some(reported)) => Some(Rounded::of(*reported)),
+        }
+    }
+
+    /// Returns `true` if the net change in cash holds the discontinued flow of each total that `relations` leaves
+    /// open.
+    fn has_separate_flows(&self, rules: &[FlowPartRule], relations: &[Option<Relation>]) -> bool {
+        self.flows_with_and_without_open(rules, relations)
+            .is_some_and(|(with_open, without_open)| {
+                with_open.value.abs() <= with_open.rounding
+                    && without_open.value.abs() > without_open.rounding
+            })
+    }
+
+    /// Returns what the flows of the period leave of the net change in cash, first with and then without the
+    /// discontinued flows that `relations` leaves open. Returns `None` if the period has no net change in cash, or a
+    /// conflict blocks one of the values.
+    fn flows_with_and_without_open(
+        &self,
+        rules: &[FlowPartRule],
+        relations: &[Option<Relation>],
+    ) -> Option<(Rounded, Rounded)> {
+        self.candidate(CashFlowConcept::NetChangeInCash.element())?;
+        let mut rest = self.resolved_or_zero(CashFlowConcept::NetChangeInCash.element())?;
+        rest.subtract(&self.resolved_or_zero(CashFlowConcept::ExchangeRateEffect.element())?);
+        let mut open = Rounded::default();
+        for (rule, relation) in rules.iter().zip(relations) {
+            if self.candidate(rule.total).is_some() {
+                rest.subtract(&self.resolved_or_zero(rule.total)?);
+                continue;
+            }
+            rest.subtract(&self.reported_or_zero(&rule.continuing)?);
+            let discontinued = self.reported_or_zero(&rule.discontinued)?;
+            match relation {
+                Some(Relation::Separate) => rest.subtract(&discontinued),
+                Some(Relation::Inside) => {}
+                None => open.add(&discontinued),
+            }
+        }
+        // Both sides take the rounding of the open flows, so a flow within the rounding proves nothing.
+        rest.rounding += &open.rounding;
+        let mut with_open = rest.clone();
+        with_open.value -= &open.value;
+        Some((with_open, rest))
+    }
+}
+
+/// Returns each plug-in that resolves a concept of the facts and has flow part rules, once.
+fn plugins_of<'a>(copies: &Copies<'_>, registry: &Registry<'a>) -> Vec<&'a dyn FlowPartRules> {
+    let mut families = BTreeSet::new();
+    let mut releases = BTreeSet::new();
+    copies
+        .facts
+        .iter()
+        .map(|fact| fact.concept.family())
+        .filter(|family| families.insert(*family))
+        .filter_map(|family| registry.flow_part_rules(family))
+        .filter(|plugin| releases.insert(&plugin.release().id))
+        .collect()
+}
+
+/// Returns the value of each candidate without dimensions by period and standard concept.
+fn totals_by_period(
+    candidates: &[Candidate],
+) -> BTreeMap<PeriodKey, BTreeMap<CanonicalElementKind, CandidateValue>> {
+    let mut totals: BTreeMap<PeriodKey, BTreeMap<_, _>> = BTreeMap::new();
+    for candidate in candidates.iter().filter(|row| row.dimensions.is_empty()) {
+        totals
+            .entry(PeriodKey::of_candidate(candidate))
+            .or_default()
+            .insert(candidate.concept, candidate.value.clone());
+    }
+    totals
+}
+
+/// Returns the relation that each role of `sums` with both flows gives, or `None` if no role gives one or two
+/// roles differ.
+fn relation_in_linkbase(rule: &FlowPartRule, sums: &[CalculationArc]) -> Option<Relation> {
+    let mut roles: BTreeMap<&str, BTreeMap<&ConceptName, Vec<&CalculationArc>>> = BTreeMap::new();
+    for arc in sums {
+        roles
+            .entry(&arc.role)
+            .or_default()
+            .entry(&arc.parent)
+            .or_default()
+            .push(arc);
+    }
+    let mut relations = roles
+        .values()
+        .filter_map(|children| relation_in_role(rule, children));
+    let first = relations.next()?;
+    relations.all(|relation| relation == first).then_some(first)
+}
+
+/// Returns the relation of the two flows in one role, or `None` if the role does not add both up.
+fn relation_in_role(
+    rule: &FlowPartRule,
+    children: &BTreeMap<&ConceptName, Vec<&CalculationArc>>,
+) -> Option<Relation> {
+    let is_added = |weights: &BTreeMap<&ConceptName, BigDecimal>, concept: &ConceptName| {
+        weights.get(concept).is_some_and(One::is_one)
+    };
+    if is_added(
+        &weights_below(&rule.continuing, children),
+        &rule.discontinued,
+    ) {
+        return Some(Relation::Inside);
+    }
+    children
+        .keys()
+        .map(|parent| weights_below(parent, children))
+        .any(|weights| {
+            is_added(&weights, &rule.continuing) && is_added(&weights, &rule.discontinued)
+        })
+        .then_some(Relation::Separate)
+}
+
+/// Returns each concept below `root` with its weight in the sum of `root`.
+fn weights_below<'a>(
+    root: &ConceptName,
+    children: &BTreeMap<&'a ConceptName, Vec<&'a CalculationArc>>,
+) -> BTreeMap<&'a ConceptName, BigDecimal> {
+    let mut weights: BTreeMap<&ConceptName, BigDecimal> = BTreeMap::new();
+    let mut open = vec![(root, BigDecimal::one())];
+    while let Some((parent, weight)) = open.pop() {
+        for arc in children.get(parent).into_iter().flatten() {
+            if &arc.child != root && !weights.contains_key(&arc.child) {
+                let weight = &weight * &arc.weight;
+                weights.insert(&arc.child, weight.clone());
+                open.push((&arc.child, weight));
+            }
+        }
+    }
+    weights
+}
+
+/// Returns the candidate of the total that `relation` gives for `parts`.
+fn candidate(
+    rule: &FlowPartRule,
+    plugin: &dyn FlowPartRules,
+    key: &PeriodKey,
+    parts: &Parts<'_>,
+    relation: Relation,
+) -> Candidate {
+    let (counted, rule_id, confidence) = match relation {
+        Relation::Separate => (
+            vec![parts.continuing, parts.discontinued],
+            &rule.sum_rule,
+            Confidence::Computed,
+        ),
+        Relation::Inside => (vec![parts.continuing], &rule.part_rule, Confidence::Synonym),
+    };
+    let decimals: Option<Vec<_>> = counted.iter().map(|flow| flow.fact.decimals).collect();
+    Candidate {
+        source: parts.continuing.fact.source.clone(),
+        entity: key.entity.clone(),
+        concept: rule.total,
+        period: key.period,
+        unit: key.unit.clone(),
+        dimensions: Dimensions::default(),
+        value: CandidateValue::Reported {
+            value: counted.iter().map(|flow| flow.value).sum(),
+            decimals: decimals.and_then(|decimals| decimals.into_iter().min()),
+            confidence,
+        },
+        rule: rule_id.clone(),
+        release: plugin.release().clone(),
+        inputs: counted.iter().map(|flow| flow.fact.key()).collect(),
+        scope: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+    use crate::core::alias::resolve_aliases;
+    use crate::core::concept::NamespaceFamily;
+    use crate::core::dedup::more_precise;
+    use crate::core::fact::{AsIsFact, Dimensions};
+    use crate::tests::fixtures::sample_fact::{date, fact, source};
+    use crate::us_gaap::UsGaap;
+
+    const TOTAL: &str = "NetCashProvidedByUsedInOperatingActivities";
+    const CONTINUING: &str = "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations";
+    const DISCONTINUED: &str = "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations";
+    const INVESTING: &str = "NetCashProvidedByUsedInInvestingActivities";
+    const INVESTING_CONTINUING: &str =
+        "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations";
+    const INVESTING_DISCONTINUED: &str =
+        "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations";
+    const FINANCING: &str = "NetCashProvidedByUsedInFinancingActivities";
+    const ALL_DISCONTINUED: &str = "NetCashProvidedByUsedInDiscontinuedOperations";
+    const EXCHANGE_RATES: &str = "EffectOfExchangeRateOnCashAndCashEquivalents";
+    const CHANGE_IN_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect";
+
+    /// One arc: the role, the parent, the child, and the weight.
+    type Arc<'a> = (&'a str, &'a str, &'a str, i64);
+
+    fn arcs(rows: &[Arc<'_>]) -> Vec<CalculationArc> {
+        let concept = |name: &str| {
+            let family = NamespaceFamily::new("us-gaap")
+                .expect("Given a hardcoded prefix, the creation should always succeed");
+            ConceptName::new(family, name)
+                .expect("Given a hardcoded local name, the creation should always succeed")
+        };
+        rows.iter()
+            .map(|(role, parent, child, weight)| CalculationArc {
+                role: (*role).to_string(),
+                parent: concept(parent),
+                child: concept(child),
+                weight: BigDecimal::from(*weight),
+            })
+            .collect()
+    }
+
+    /// Returns one fact per pair of concept and value in million USD, for one fiscal year.
+    fn facts(rows: &[(&str, i64)]) -> Vec<AsIsFact> {
+        let filing = source("0000732717-26-000206", date(2026, 7, 24));
+        rows.iter()
+            .map(|(name, value)| fact(&filing, name, &format!("{value}000000")))
+            .collect()
+    }
+
+    fn candidates_of(facts: &[AsIsFact], sums: &[Arc<'_>]) -> Vec<Candidate> {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_flow_part_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+        let copies = more_precise(facts);
+        let resolved = resolve_aliases(&copies, &registry);
+        add_flow_parts(resolved, &copies, &arcs(sums), &registry).candidates
+    }
+
+    /// Returns the value in million USD and the rule of each candidate of `total`.
+    fn values_of(
+        total: CashFlowConcept,
+        facts: &[AsIsFact],
+        sums: &[Arc<'_>],
+    ) -> Vec<(BigDecimal, String)> {
+        candidates_of(facts, sums)
+            .into_iter()
+            .filter(|candidate| candidate.concept == total.element())
+            .map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => {
+                    (value / 1_000_000, candidate.rule.to_string())
+                }
+                CandidateValue::Blocked => (BigDecimal::from(-1), "blocked".to_string()),
+            })
+            .collect()
+    }
+
+    /// Returns what [`values_of`] returns for the operating cash flow of `rows`.
+    fn operating(rows: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+        values_of(CashFlowConcept::OperatingCashFlow, &facts(rows), sums)
+    }
+
+    fn one(value: i64, rule: &str) -> Vec<(BigDecimal, String)> {
+        vec![(BigDecimal::from(value), rule.to_string())]
+    }
+
+    #[test]
+    fn should_add_both_flows_when_the_linkbase_adds_them_up_to_one_parent() {
+        let rows = [(CONTINUING, 7595), (DISCONTINUED, -38)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, CONTINUING, 1),
+            ("cash", CHANGE_IN_CASH, ALL_DISCONTINUED, 1),
+            ("cash", ALL_DISCONTINUED, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(7557, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_continuing_flow_when_the_linkbase_places_the_discontinued_flow_below_it() {
+        let rows = [(CONTINUING, 500), (DISCONTINUED, -15)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, CONTINUING, 1),
+            ("cash", CONTINUING, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(500, "us-gaap/proven-part/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_two_roles_of_the_linkbase_differ() {
+        let rows = [(CONTINUING, 500), (DISCONTINUED, -15)];
+        let sums = [
+            ("cash", CONTINUING, DISCONTINUED, 1),
+            ("note", TOTAL, CONTINUING, 1),
+            ("note", TOTAL, DISCONTINUED, 1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_linkbase_subtracts_the_discontinued_flow() {
+        let rows = [(CONTINUING, 500), (DISCONTINUED, -15)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, CONTINUING, 1),
+            ("cash", CHANGE_IN_CASH, DISCONTINUED, -1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_both_flows_when_only_their_sum_gives_the_change_in_cash() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING, -200),
+            (FINANCING, -100),
+            (EXCHANGE_RATES, 5),
+            (CHANGE_IN_CASH, 165),
+        ];
+
+        let expected_result = one(460, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_both_flows_when_the_change_in_cash_differs_by_the_rounding() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING, -200),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 161),
+        ];
+
+        let expected_result = one(460, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_the_continuing_flow_gives_the_change_in_cash() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING, -200),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 200),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_discontinued_flows_cancel_each_other() {
+        let rows = [
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING_CONTINUING, -200),
+            (INVESTING_DISCONTINUED, 40),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 200),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_reports_no_change_in_cash() {
+        let rows = [(CONTINUING, 40), (DISCONTINUED, -40)];
+
+        let expected_result = Vec::new();
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_conflict_blocks_another_flow() {
+        let mut facts = facts(&[
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 360),
+            (INVESTING, -200),
+            (INVESTING, -300),
+        ]);
+        facts[5].copy_rank = 1;
+
+        let expected_result = Vec::new();
+
+        let result = values_of(CashFlowConcept::OperatingCashFlow, &facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_investing_flows_when_the_change_in_cash_proves_them() {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING_CONTINUING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 230),
+        ]);
+
+        let expected_result = one(-170, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_use_the_relation_of_the_linkbase_when_the_change_in_cash_proves_another_flow() {
+        let facts = facts(&[
+            (CONTINUING, 500),
+            (DISCONTINUED, -40),
+            (INVESTING_CONTINUING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 230),
+        ]);
+        let sums = [("cash", CONTINUING, DISCONTINUED, 1)];
+
+        let expected_result = one(-170, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_filing_reports_it_next_to_its_parts() {
+        let rows = [(TOTAL, 470), (CONTINUING, 500), (DISCONTINUED, -30)];
+        let sums = [
+            ("cash", TOTAL, CONTINUING, 1),
+            ("cash", TOTAL, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(470, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_part_rule_when_the_discontinued_flow_is_zero() {
+        let rows = [(CONTINUING, 500), (DISCONTINUED, 0)];
+        let sums = [
+            ("cash", TOTAL, CONTINUING, 1),
+            ("cash", TOTAL, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(500, "us-gaap/part/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_a_segment_reports_the_two_flows() {
+        let mut facts = facts(&[(CONTINUING, 500), (DISCONTINUED, -30)]);
+        for fact in &mut facts {
+            fact.context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+                .expect("Given one hardcoded axis and member, the creation should always succeed");
+        }
+        let sums = [
+            ("cash", TOTAL, CONTINUING, 1),
+            ("cash", TOTAL, DISCONTINUED, 1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values_of(CashFlowConcept::OperatingCashFlow, &facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_both_flows_as_inputs_when_their_sum_is_the_total() {
+        let facts = facts(&[(CONTINUING, 500), (DISCONTINUED, -30)]);
+        let sums = [
+            ("cash", TOTAL, CONTINUING, 1),
+            ("cash", TOTAL, DISCONTINUED, 1),
+        ];
+
+        let expected_result = vec![vec![facts[0].key(), facts[1].key()]];
+
+        let result: Vec<_> = candidates_of(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.inputs)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+}

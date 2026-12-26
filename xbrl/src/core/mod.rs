@@ -29,6 +29,7 @@
 //! - [`fiscal_period`]: The fiscal period of a filing as filed.
 //! - [`fiscal_year`]: The fiscal year of a filing as filed.
 //! - [`fiscal_year_end`]: The fiscal year end of a company as a filing states it.
+//! - [`flow_part`]: The cash flow totals of a filing that reports only their two parts.
 //! - [`form`]: The form type of a filing as filed.
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
@@ -78,6 +79,7 @@ pub mod finding;
 pub mod fiscal_period;
 pub mod fiscal_year;
 pub mod fiscal_year_end;
+pub mod flow_part;
 pub mod form;
 pub mod graph;
 pub mod invalid_value;

@@ -130,10 +130,10 @@ fn confirm_or_replace(present: &mut Candidate, sum: Candidate) {
 
 /// The entity, the exact period, and the unit of a value. Two values of one filing with one key can be added.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct PeriodKey {
-    entity: EntityId,
-    period: Period,
-    unit: Unit,
+pub(super) struct PeriodKey {
+    pub(super) entity: EntityId,
+    pub(super) period: Period,
+    pub(super) unit: Unit,
 }
 
 impl PeriodKey {
@@ -152,7 +152,7 @@ impl PeriodKey {
         })
     }
 
-    fn of_candidate(candidate: &Candidate) -> Self {
+    pub(super) fn of_candidate(candidate: &Candidate) -> Self {
         Self {
             entity: candidate.entity.clone(),
             period: candidate.period,
@@ -162,13 +162,13 @@ impl PeriodKey {
 }
 
 /// The values of one period by concept. `None` marks a conflict.
-type Values<'a> = BTreeMap<&'a ConceptName, Option<Reported<'a>>>;
+pub(super) type Values<'a> = BTreeMap<&'a ConceptName, Option<Reported<'a>>>;
 
 /// A numeric fact with its number.
 #[derive(Debug, Clone, Copy)]
-struct Reported<'a> {
-    fact: &'a AsIsFact,
-    value: &'a BigDecimal,
+pub(super) struct Reported<'a> {
+    pub(super) fact: &'a AsIsFact,
+    pub(super) value: &'a BigDecimal,
 }
 
 /// One line of a proven sum that is not zero.
@@ -261,7 +261,7 @@ fn plugins_of<'a>(sums: &[CalculationArc], registry: &Registry<'a>) -> Vec<&'a d
         .collect()
 }
 
-fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
+pub(super) fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
     let mut periods: BTreeMap<PeriodKey, Values<'a>> = BTreeMap::new();
     for fact in copies.facts.iter().copied() {
         if let (Some(key), FactValue::Numeric(value)) = (PeriodKey::of(fact), &fact.value) {
@@ -359,7 +359,7 @@ fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) 
 }
 
 /// Returns half of the last place that `decimals` gives, or zero if the value is exact or states no precision.
-fn half_unit(decimals: Option<Decimals>) -> BigDecimal {
+pub(super) fn half_unit(decimals: Option<Decimals>) -> BigDecimal {
     match decimals {
         Some(Decimals::Finite(places)) => BigDecimal::new(5.into(), i64::from(places) + 1),
         Some(Decimals::Infinite) | None => BigDecimal::zero(),

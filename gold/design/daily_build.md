@@ -261,6 +261,8 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
+If the operating cash flow of the continuing operations counts without the discontinued operations, it holds them, so
+their reason is `part_of_counted_fact`. If they are zero, the reason is `zero`.
 If `PaymentsToAcquireProductiveAssets` counts alone, it is the filed total, and each other purchase is a part of it. Next to
 another counted element, it is one line of a filed sum.
 Next to a filed sum, a line of the line total or an exchange that does not count has the reason
