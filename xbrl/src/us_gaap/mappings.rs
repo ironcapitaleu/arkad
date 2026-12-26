@@ -215,7 +215,7 @@ impl PartDefinition {
 
     /// Returns the definition with `parts_checked_for_segments`. Such a part gives a segment value
     /// only if the filing reports the part without dimensions in the same span, within 0.5% of the
-    /// value of the standard concept without dimensions.
+    /// value of the standard concept without dimensions. The list can also name an alias.
     #[must_use]
     pub const fn with_parts_checked_for_segments(
         self,
@@ -1927,8 +1927,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // The check covers the parts below `SalesRevenueNet`. A filing can tag one of these lines for a
     // segment and the rest of its revenue under a concept that no list holds, such as
     // `ContractsRevenue`. Such a line is the whole of each segment only if it is the whole of the
-    // company.
+    // company. The last alias of the list has the same check, because Oncor reports it for one line of
+    // a product.
     .with_parts_checked_for_segments(&[
+        "RegulatedAndUnregulatedOperatingRevenue",
         "SalesRevenueGoodsNet",
         "SalesRevenueServicesNet",
         "UtilityRevenue",

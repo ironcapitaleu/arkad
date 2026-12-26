@@ -577,8 +577,6 @@ impl PartBlockers<'_> {
                     .filter(|total| *total != part)
                     .any(|total| (self.present)(total))
         };
-        let unproven =
-            || parts.parts_checked_for_segments.contains(part) && !(self.shows_whole)(part);
         let unproven_on_axis = || {
             parts
                 .parts_proven_on_axis
@@ -587,7 +585,7 @@ impl PartBlockers<'_> {
         };
         others().any(|other| (self.present)(other))
             || blocked_by_total()
-            || unproven()
+            || self.is_unproven_segment(part, parts)
             || unproven_on_axis()
             || parts.parts_only_without.iter().any(|(owner, others)| {
                 owner == part
@@ -595,6 +593,12 @@ impl PartBlockers<'_> {
                         .iter()
                         .any(|other| (self.reported_beside)(part, other, &parts.detail_axes))
             })
+    }
+
+    /// Returns `true` if `concept` is in [`PartAliases::parts_checked_for_segments`], and the filing does
+    /// not show that it is the whole. A period without dimensions needs no proof.
+    fn is_unproven_segment(&self, concept: &ConceptName, parts: &PartAliases) -> bool {
+        parts.parts_checked_for_segments.contains(concept) && !(self.shows_whole)(concept)
     }
 }
 
@@ -632,25 +636,33 @@ fn pick_filed(
     resolves: &dyn Fn(&ConceptName) -> bool,
     blockers: &PartBlockers<'_>,
 ) -> Option<Candidate> {
-    let (confidence, reported, rule) = first_reported(&aliases.concepts, concepts, resolves)
-        .map(|(position, reported)| {
-            let confidence = if position == 0 {
-                Confidence::Exact
-            } else {
-                Confidence::Synonym
-            };
-            (confidence, reported, aliases.rule.clone())
-        })
-        .or_else(|| {
-            let parts = aliases.parts.as_ref()?;
-            parts
-                .parts
-                .iter()
-                .filter(|part| resolves(part))
-                .filter_map(|part| Some((part, *concepts.get(part)?)))
-                .find(|(part, _)| !blockers.block(part, parts))
-                .map(|(part, reported)| (Confidence::Synonym, reported, parts.rule_of(part)))
-        })?;
+    let resolves_as_whole = |concept: &ConceptName| {
+        let is_unproven = aliases
+            .parts
+            .as_ref()
+            .is_some_and(|parts| blockers.is_unproven_segment(concept, parts));
+        resolves(concept) && !is_unproven
+    };
+    let (confidence, reported, rule) =
+        first_reported(&aliases.concepts, concepts, &resolves_as_whole)
+            .map(|(position, reported)| {
+                let confidence = if position == 0 {
+                    Confidence::Exact
+                } else {
+                    Confidence::Synonym
+                };
+                (confidence, reported, aliases.rule.clone())
+            })
+            .or_else(|| {
+                let parts = aliases.parts.as_ref()?;
+                parts
+                    .parts
+                    .iter()
+                    .filter(|part| resolves(part))
+                    .filter_map(|part| Some((part, *concepts.get(part)?)))
+                    .find(|(part, _)| !blockers.block(part, parts))
+                    .map(|(part, reported)| (Confidence::Synonym, reported, parts.rule_of(part)))
+            })?;
     let fact = reported.first();
     let (value, inputs) = match reported {
         Reported::Single(fact) => {
