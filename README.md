@@ -4,6 +4,8 @@ Arkad is a production-grade financial data engineering framework written in Rust
 
 ## Architecture
 
+[How a Figure Is Made](docs/design/how_a_figure_is_made.md) explains on one page how a filing becomes a figure and how we check it.
+
 Arkad is structured as a Rust workspace with these main crates:
 
 ### `state_maschine`
