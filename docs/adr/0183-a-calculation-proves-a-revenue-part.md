@@ -87,8 +87,8 @@ labels the proven part as its revenue, for example "Total Operating Revenues" fo
 
 ## Open Questions
 
-- A second revenue that a filer nets inside a cost line, or reports as a negative cost, passes the test, because the
-  rule reads only the lines with a weight above zero. No case is known.
+- A filer can net a second revenue inside a cost line, or report it as a negative cost. The part then passes the
+  test, because the rule looks for a second revenue only in lines with a weight above zero. No case is known.
 - An addition that a filer leaves out of its linkbase, and that the rounding hides, passes the test. No case is known.
   A wrong value of this rule reopens the decision.
 

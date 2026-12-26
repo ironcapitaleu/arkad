@@ -3341,7 +3341,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` that the calculation
+  linkbase of the filer proves is the exception: `us-gaap/proven-part/revenue@2` (see "Revenue of Banks, Utilities,
+  and Producers"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3747,7 +3749,7 @@ Each element has a tiered resolution chain:
 | Tier | Confidence | Mechanism |
 | ---- | ---------- | --------- |
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
-| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
+| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, a proven part, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
 | 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum (see "Segment Sum"), or the line sum (see "Line Sum") |
 
