@@ -16,14 +16,15 @@ decision lets in.
 
 ## Assumptions
 
-- A benchmark on the list stands for the total revenue of the company. A report that uses one of them for a part
+- A benchmark on the list stands for the total revenue of the company, except for the gap of
+  `RevenueFromContractWithCustomer` in "Consequences". A report that uses one of them for a part
   of the revenue shows this to be false.
 - Silver sorts the dimensions of a fact by axis. A change of this order leaves the table empty.
 
 ## Decision
 
 1. **A checked list names each benchmark of the total revenue.** `total_revenue_benchmarks` in
-   `gold/sql/refresh_mirror.sql` holds three US GAAP members and ten members of filers. For each of the ten, a
+   `gold/sql/refresh_mirror.sql` holds two US GAAP members and ten members of filers. For each of the ten, a
    report of one filer states the tagged share as a share of its total revenue. "Sources" names the reports. The
    name decides, not the filer. A benchmark outside the list gives no row.
 2. **A share has exactly the three axes.** A fourth axis, such as a segment, stops the row.
@@ -38,8 +39,8 @@ most 1. The numbers cover all forms.
 
 | Option | Shares | Companies |
 | ------ | ------ | --------- |
-| **A (chosen): the checked list** | 2,711 | 507 |
-| B: only the three US GAAP members | 2,656 | 497 |
+| **A (chosen): the checked list** | 2,630 | 495 |
+| B: only the two US GAAP members | 2,575 | 485 |
 | C: every benchmark without the word `Receivable` | 3,086 | 560 |
 
 - A keeps 10 companies that B loses. One is Church & Dwight, whose own member `SalesRevenuesGoodsNet` stands for
@@ -48,8 +49,15 @@ most 1. The numbers cover all forms.
   enters without a check. Incyte shows the risk: its member `SalesRevenueGoodsServicesNet` stands for the net
   product revenue only.
 
+- The US GAAP member `Sales` is not on the list. Of the 14 filers that use it in this file, Arcutis uses it for
+  gross product sales, and Chord Energy for product sales. Its label does not say which sales it means.
+
 ## Consequences
 
+- The list comes from filings of February 2026 only. Older filings can use other names, and their shares give no
+  row.
+- In this file, no customer has two types or two benchmarks in one filing and year. A filing that has them gives
+  one row for each.
 - `RevenueFromContractWithCustomer` leaves out revenue from leases and interest. For a company with such revenue,
   the filed share can be above its share of the total revenue. The column `benchmark` shows these rows.
 - Another filer can use a name of the list for a part of its revenue. No rule finds this case.
@@ -79,5 +87,6 @@ most 1. The numbers cover all forms.
   - `SalesRevenuesGoodsNet`: Church & Dwight, 0001193125-26-048139
   - `TotalRevenue`: Clipper Realty, 0001437749-26-005856
   - `TotalRevenues`: Koil Energy Solutions, 0001683168-26-002462
-- The reports behind the other examples, read on 2026-12-26: Incyte, 0000879169-26-000010. Fresh Del Monte,
-  0001047340-26-000015. Kraft Heinz, 0001637459-26-000009.
+- The reports behind the other examples, read on 2026-12-26: Incyte, 0000879169-26-000010. Arcutis,
+  0001787306-26-000018. Chord Energy, 0001486159-26-000005. Fresh Del Monte, 0001047340-26-000015. Kraft Heinz,
+  0001637459-26-000009.

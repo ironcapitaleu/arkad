@@ -184,14 +184,14 @@ DECLARE filed_sum_words ARRAY<STRING> DEFAULT [
   'watersystem',
   'website'
 ];
--- Each benchmark that stands for the total revenue of the company: three members of US GAAP, then members that
--- filers define. A report of a filer of each such member states its share as a share of the total revenue. A
--- member for one product, one segment, leases, gross sales, or receivables is not on the list. The US GAAP member
--- `SalesRevenueGoodsNet` leaves out services, so it is not on the list either.
+-- Each benchmark that stands for the total revenue of the company: two members of US GAAP, then members that
+-- filers define. For each member of a filer, one annual report states the tagged share as a share of the total
+-- revenue. A member for one product, one segment, leases, gross sales, or receivables is not on the list. The US
+-- GAAP member `SalesRevenueGoodsNet` leaves out services. Some filers use the member `Sales` for product sales
+-- only. So these two are not on the list either.
 DECLARE total_revenue_benchmarks ARRAY<STRING> DEFAULT [
   'SalesRevenueNet',
   'RevenueFromContractWithCustomer',
-  'Sales',
   'ConsolidatedSalesRevenue',
   'NetSalesBenchmark',
   'Revenue',
