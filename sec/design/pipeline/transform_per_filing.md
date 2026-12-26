@@ -146,7 +146,9 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
 needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
-confirms the value of another rule. The state also passes them to `add_proven_parts`, which gives a missing revenue or pretax income. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
+flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them and gives a
+missing revenue or pretax income. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 
@@ -305,7 +307,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::flow_part::add_flow_parts`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -468,6 +470,10 @@ pub struct FilingRows {
   `ShareRepurchases` ([ADR 0163](../../../docs/adr/0163-treasury-cost-as-share-repurchases.md), Amendment 1).
   A unit of `transform_version` 37 or later holds these values. A unit of an older version has no value
   there, until a full replay writes the unit again.
+- `StandardizeFiling` gives a cash flow total also from the flows of the continuing and the discontinued operations
+  ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). A unit of `transform_version` 45 or
+  later holds these values. A unit of an older version has no value there, until a full replay writes the unit
+  again. The project lead starts the replay.
 - `ParseInstanceFiling` finds the namespace of the filer by the date of its schema file
   ([ADR 0178](../../../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). An instance unit of
   `transform_version` 38 or later holds the filing ID as the family of the facts and the members in this
@@ -492,8 +498,8 @@ pub struct FilingRows {
   `transform_version` 44 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again.
 - The same linkbase can prove a part of the pretax income
-  ([ADR 0184](../../../docs/adr/0184-the-tax-line-proves-a-pretax-income-part.md)). A unit of
-  `transform_version` 45 or later holds these values. A unit of an older version has no value there, until a full
+  ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A unit of
+  `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
