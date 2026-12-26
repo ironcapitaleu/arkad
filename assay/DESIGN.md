@@ -38,9 +38,10 @@ it skips the year after an absent year. A buyback of 0 is a value, so it gives n
 `missing_newest_period` allows 20 days, because `period_of_report` of a filing from the financial statement
 data sets is the nearest month end. It compares only the last period end of the annual and the quarterly
 figures together. So if quarters stop but the year has figures, the company is a hit only from the next
-10-Q on. An absent period before the last one gives no hit. The check has no rule on age. The date of a
-hit is the period end of the newest report, so it shows if the company still files. It does not show when the
-figures stopped.
+10-Q on. An absent period before the last one gives no hit.
+
+The check has no rule on age. The date of a hit is the period end of the newest report, so it shows if
+the company still files. It does not show when the figures stopped.
 
 ## Known False Hits
 
