@@ -367,8 +367,13 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
   more year adds an estimate of 6%, or 2 to 3 GB per daily build.
 - A day with new filings has at most about 0.7 GB of room below the bound, and it can pass the bound at once. The first
   measured day with new filings shows which one holds. The growth alone uses 0.7 GB in 3 to 4 months.
-- The day of a new monthly Notes unit adds 1.1 GB for the read of the unit
-  ([ADR 0128](0128-share-total-as-a-standardized-fact.md)). The estimate for that day is 45 to 47 GB, above the bound.
+- The day of a new monthly Notes unit adds 1.1 GB for the read of its as-is facts
+  ([ADR 0128](0128-share-total-as-a-standardized-fact.md)). The read of its candidates adds an estimate of 0.7 GB, at the
+  ratio of 29.7 GB to 48.6 GB in [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md). The estimate for that day is
+  46 to 48 GB, above the bound. The project lead accepted on 2026-12-26 that this day passes the bound once a month, at
+  an estimate of 45 to 47 GB.
+- About once per quarter, the SEC merges three monthly Notes files into one quarterly file. The day of such a unit bills
+  more than the day of a monthly unit. It has no measurement.
 - The daily builds use the whole free tier of a month, so each other query in development costs money. Amendment 5 gives
   the price of 100 GB above the free tier.
 - [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 1, opens its option B again if runs in the mode `full`

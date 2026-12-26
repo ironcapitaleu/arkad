@@ -475,7 +475,7 @@ candidate units and as-is units of `silver.unit_manifests` with the snapshot:
 
 In the mode `full`, `refresh_mirror` empties the four staging tables and the ledger. Every current
 candidate unit and as-is unit is in the insert set. The guard does not apply. Only a person starts the
-mode `full`, with the argument `full: true` of `gold-daily`.
+mode `full`, after the approval of the project lead, with the argument `full: true` of `gold-daily`.
 
 A run with a ledger that lacks one of the two datasets puts every unit of that dataset in the insert set.
 This read needs the mode `full`. For `as_is_facts`, the guard stops the mode `daily`, because the files
@@ -894,9 +894,10 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
 
-The run `aa6af551` billed 40.61 GB in total. The estimate for a run with changed units is 44 to 46 GB. No run with
-changed units has a measurement since `line_facts` holds 17 lines. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
-1,100 GB. A new monthly Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
+The run `aa6af551` billed 40.61 GB in total. The estimate for a run with changed units and without a
+new Notes unit is 44 to 46 GB. No run with changed units has a measurement since `line_facts` holds 17 lines. 30 runs
+of 45 GB bill about 1,350 GB, about 250 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files
+to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8, holds the bounds of a
 daily build and of a month. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
