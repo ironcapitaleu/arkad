@@ -110,4 +110,5 @@ A calculation can also prove a part of `PretaxIncome`, with its own test and its
 
 Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a value that
 the linkbase shows to be only a part. The limit "only fills a gap" of decision 2 holds for the revenue until the step
-of ADR 0188 for this figure merges. After that, a proven part still never replaces a filed total.
+of ADR 0188 for this figure merges. After that, a proven part still never
+replaces a filed total. A proven total can, if the linkbase shows that the filed line is only a part.
