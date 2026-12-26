@@ -534,8 +534,8 @@ units.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
-  A company never links to itself. A company that was a part of another one, such as GE HealthCare, gets a link
-  from the year of its first own annual report on. The list `former_parts` holds these years
+  A company never links to itself. The list `first_fiscal_years` holds companies that get a link only from a
+  certain fiscal year on, such as GE HealthCare from 2022
   ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1).
 - **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
   Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
@@ -543,8 +543,8 @@ units.
 
 To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
 company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
-out. If the company was a part of another company before, add the year of its first annual report to
-`former_parts`.
+out. If the company was a part of another company before, or if another company filed under the CIK
+or had the name before, add the year of its first own annual report to `first_fiscal_years`.
 
 ### Filed Amounts
 

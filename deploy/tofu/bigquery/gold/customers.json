@@ -20,7 +20,7 @@
       "name": "fiscal_year_end",
       "type": "DATE",
       "mode": "NULLABLE",
-      "description": "The last day of the fiscal year: the nearest annual period end of `statement_periods` within 7 days of the date of the report, else the date of the report"
+      "description": "The last day of the fiscal year. It is the nearest annual period end of `statement_periods` within 7 days of the date of the report. If there is none, it is the date of the report"
     },
     {
       "name": "member",
