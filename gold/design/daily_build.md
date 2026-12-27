@@ -541,8 +541,8 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
   must never add up the shares of a year. `is_group` marks it by the name of the member: a count with a rank, or a
   plural, such as `TwoCustomers`. `CustomersOne` is one customer. The rule can miss a group, such as
-  `MedicareAndMedicaid`. It can also mark one company with a plural in its name, unless the name ends with a
-  legal form that the SQL lists, such as `Inc`.
+  `MedicareAndMedicaid`. It can also mark one company with a plural, unless the name ends with a legal form of the
+  SQL, such as `Inc`.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
