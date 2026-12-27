@@ -495,7 +495,7 @@ pub struct FilingRows {
   (Amendment 1 of the same ADR). A unit of `transform_version` 42 or later holds the replaced and the confirmed values. A
   unit of an older version has the value of the other rules, until a full replay writes the unit again.
 - The label of a line decides if a payment for productive assets is a capital expenditure (Amendment 2 of the same ADR). A
-  unit of `transform_version` 50 or later leaves out the purchases of businesses, intangible assets, and digital assets. A unit of an older version counts them, until a full
+  unit of `transform_version` 51 or later leaves out the purchases of businesses, intangible assets, and digital assets. A unit of an older version counts them, until a full
   replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
