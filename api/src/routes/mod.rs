@@ -5,6 +5,7 @@
 //! ## Modules
 //!
 //! - [`health`]: The `GET /health` endpoint that uptime checks call.
+//! - [`mcp`]: The route `/mcp`, through which an AI client reads our figures.
 //! - [`v1`]: The routes under `/v1` and the spec that describes them.
 
 use std::sync::Arc;
@@ -26,7 +27,10 @@ use crate::traits::token_verifier::TokenVerifier;
 use crate::{error, middleware};
 
 pub mod health;
+pub mod mcp;
 pub mod v1;
+
+pub use mcp::McpServer;
 
 /// The path of the Swagger UI page.
 pub const INTERNAL_DOCS_PATH: &str = "/internal/docs";
@@ -47,6 +51,7 @@ pub struct AppState {
     api_key_lookup: Option<ApiKeyLookup>,
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
     quota_store: Option<Arc<dyn QuotaStore>>,
+    mcp_server: Option<McpServer>,
 }
 
 impl AppState {
@@ -61,6 +66,7 @@ impl AppState {
             api_key_lookup: None,
             account_plans: None,
             quota_store: None,
+            mcp_server: None,
         }
     }
 
@@ -104,6 +110,18 @@ impl AppState {
     pub fn with_quota_store(self, quota_store: Arc<dyn QuotaStore>) -> Self {
         Self {
             quota_store: Some(quota_store),
+            ..self
+        }
+    }
+
+    /// Returns the state with `mcp_server`, the tools of `/mcp`.
+    ///
+    /// Without it, `/mcp` answers `501 not_implemented` for every call that passes the access check
+    /// and the quota.
+    #[must_use]
+    pub fn with_mcp_server(self, mcp_server: McpServer) -> Self {
+        Self {
+            mcp_server: Some(mcp_server),
             ..self
         }
     }
@@ -153,7 +171,14 @@ impl FromRef<AppState> for Option<Arc<dyn QuotaStore>> {
     }
 }
 
-/// Builds the router with `GET /health` and every `/v1` route, and gives the routes `state`.
+impl FromRef<AppState> for Option<McpServer> {
+    /// Returns the [`McpServer`] of the [`AppState`], or `None` if it holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.mcp_server.clone()
+    }
+}
+
+/// Builds the router with `GET /health`, `/mcp`, and every `/v1` route, and gives the routes `state`.
 ///
 /// The router answers a path that no route matches with a `404` problem body. If
 /// `internal_docs` is [`InternalDocs::Enabled`], it serves the Swagger UI at
@@ -163,6 +188,7 @@ pub fn router(internal_docs: InternalDocs, state: AppState) -> Router {
     let v1 = v1.layer(Extension(SpecJson::new(&spec)));
     let router = Router::new()
         .route("/health", get(health::health))
+        .merge(mcp::router(&state))
         .merge(v1);
     let router = match internal_docs {
         InternalDocs::Enabled => router.merge(

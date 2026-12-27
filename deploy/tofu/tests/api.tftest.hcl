@@ -63,6 +63,7 @@ variables {
   plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
   api_key_environment       = "test"
   api_internal_docs_enabled = true
+  site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
 }
 
@@ -142,7 +143,7 @@ run "should_set_the_plain_variables_for_api" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" }) == jsonencode({ API_KEY_ENVIRONMENT = "test", INTERNAL_DOCS_ENABLED = "true", PLAN_LIMITS = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}", SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co" })
+    condition     = jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" }) == jsonencode({ API_KEY_ENVIRONMENT = "test", INTERNAL_DOCS_ENABLED = "true", PLAN_LIMITS = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}", SITE_URL = "https://arkadic.dev", SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co" })
     error_message = "Got '${jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" })}'."
   }
 }
@@ -280,4 +281,24 @@ run "should_fail_when_api_max_instances_is_not_a_whole_number" {
   }
 
   expect_failures = [var.api_max_instances]
+}
+
+run "should_fail_when_site_url_is_empty" {
+  command = plan
+
+  variables {
+    site_url = ""
+  }
+
+  expect_failures = [var.site_url]
+}
+
+run "should_fail_when_site_url_ends_with_a_slash" {
+  command = plan
+
+  variables {
+    site_url = "https://arkadic.dev/"
+  }
+
+  expect_failures = [var.site_url]
 }

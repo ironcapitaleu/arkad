@@ -32,6 +32,13 @@ jiff = { version = "1", default-features = false, features = ["serde", "std"] }
 jsonwebtoken = { version = "12", default-features = false, features = ["aws_lc_rs"] }
 moka = { version = "0.12", features = ["future"] }
 reqwest = { version = "0.13", features = ["json"] }
+# No default features: `chrono` is unmaintained, and `api` uses `jiff` for dates.
+rmcp = { version = "3.17", default-features = false, features = [
+    "base64",
+    "macros",
+    "server",
+    "transport-streamable-http-server",
+] }
 serde = { version = "1.0", features = ["derive"] }
 # A figure of a company file keeps the text of the file, such as `0.10`.
 serde_json = { version = "1.0", features = ["arbitrary_precision"] }

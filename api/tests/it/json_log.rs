@@ -1,6 +1,6 @@
 //! # JSON Log Tests
 //!
-//! Runs the JSON logger of the `api` binary into a buffer, and parses the first line it writes.
+//! Runs the JSON logger of the `api` binary into a buffer, and parses the lines it writes.
 //!
 //! ## External Dependencies
 //!
@@ -13,14 +13,23 @@ use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use tracing_subscriber::fmt::MakeWriter;
 
-use api::logging::json_subscriber;
+use api::logging::{api_subscriber, json_subscriber};
 
 const LOCK_EXPECT: &str =
     "Given a writer that never panics while it holds the lock, the lock should never be poisoned";
 
 /// A writer that keeps every byte in memory.
 #[derive(Clone, Default)]
-struct Buffer(Arc<Mutex<Vec<u8>>>);
+pub struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl Buffer {
+    /// Returns the text that the buffer holds.
+    pub fn text(&self) -> String {
+        let bytes = self.0.lock().expect(LOCK_EXPECT).clone();
+        String::from_utf8(bytes)
+            .expect("Given a logger that writes only JSON, the output should always be UTF-8")
+    }
+}
 
 impl Write for Buffer {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
@@ -45,9 +54,7 @@ impl MakeWriter<'_> for Buffer {
 fn first_line(log: impl FnOnce()) -> Value {
     let buffer = Buffer::default();
     tracing::subscriber::with_default(json_subscriber(buffer.clone()).finish(), log);
-    let bytes = buffer.0.lock().expect(LOCK_EXPECT).clone();
-    let text = String::from_utf8(bytes)
-        .expect("Given a logger that writes only JSON, the output should always be UTF-8");
+    let text = buffer.text();
     let line = text
         .lines()
         .next()
@@ -201,4 +208,28 @@ fn should_keep_the_first_value_when_a_flat_field_and_context_share_a_key() {
     });
 
     assert_eq!(result["context"], expected_result);
+}
+
+#[test]
+fn should_write_only_the_line_of_the_api_when_rmcp_logs_an_info_line_too() {
+    let buffer = Buffer::default();
+    let subscriber = api_subscriber(buffer.clone());
+
+    let expected_result = vec![json!("api_started")];
+
+    tracing::subscriber::with_default(subscriber, || {
+        tracing::info!(target: "rmcp::service", "serve finished");
+        tracing::info!(event = "api_started", message = "Started");
+    });
+    let result: Vec<_> = buffer
+        .text()
+        .lines()
+        .map(|line| {
+            let line: Value = serde_json::from_str(line)
+                .expect("Given a logger that writes JSON lines, each line should always parse");
+            line["event"].clone()
+        })
+        .collect();
+
+    assert_eq!(result, expected_result);
 }
