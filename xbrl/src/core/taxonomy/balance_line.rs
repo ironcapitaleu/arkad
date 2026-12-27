@@ -13,7 +13,8 @@ use crate::core::elements::CanonicalElementKind;
 use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
 
-/// The rules that find a line of the balance sheet that the filer reports with another element.
+/// The rules that find a line of the balance sheet that the filer reports with another element, or only per group of
+/// entities.
 ///
 /// A plug-in without such rules does not implement this trait.
 ///
@@ -26,9 +27,11 @@ pub trait BalanceLineRules: Taxonomy {
     fn balance_line_rules(&self) -> &[BalanceLineRule];
 }
 
-/// The rule that takes a line of the balance sheet with another element as one standard concept.
+/// The rule that takes a line of the balance sheet with another element, or only per group of entities, as one standard
+/// concept.
 ///
-/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
+/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it, and
+/// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.

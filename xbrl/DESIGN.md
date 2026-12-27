@@ -993,7 +993,8 @@ same ADR).
 axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
 `CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
 restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
-this sum. If the sum does not fit, the line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
+this sum. If the sum does not fit, or if the linkbase adds the wider element to
+`AssetsCurrent` or `Assets`, the line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
 #### Revenue of Banks, Utilities, and Producers
@@ -3857,6 +3858,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   proves to be the equity of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total.
+- `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
+  proves the split. It counts as a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a

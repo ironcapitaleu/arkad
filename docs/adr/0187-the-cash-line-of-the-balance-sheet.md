@@ -136,7 +136,7 @@ files, no filing that the rule reaches has such an element as its cash line.
 Decided by the agent of STA-1107.
 
 **Context.** Some managers of funds report the cash only on the axis `ConsolidatedEntities`: one member without the funds that
-they consolidate, and one or more members for these funds. No value has no dimensions, so `CashAndEquivalents` is empty. For
+they consolidate, and one or more members for these funds. Every cash value has a dimension, so `CashAndEquivalents` is empty. For
 example, Artisan Partners reports 214.446 million USD without the funds and 41.060 for them at the end of 2025
 (0001517302-26-000047). Its wider element is 255.506.
 
@@ -145,6 +145,8 @@ example, Artisan Partners reports 214.446 million USD without the funds and 41.0
 1. **The member without the funds counts as the cash.** Its name starts with `ConsolidatedEntityExcluding`.
 2. **The filing must prove the split.** All members and the filed restricted cash must add up to the wider element, within the
    rounding of the values. The member `ParentCompany` does not count, because it is a part of the filer.
+   If the linkbase adds the wider element to `AssetsCurrent` or `Assets`, the rule gives no value. Then the balance sheet has
+   one cash line for all entities, and the members come from a note.
 3. **The rule only fills a gap**, and it runs after the rules above.
 4. **The rule has its own ID, `us-gaap/entity-split/cash-and-equivalents@1`, and its value has no scope.** The member is the
    cash line on the balance sheet of these filers. The cash of the funds is another line. Other filers report the same line
@@ -166,7 +168,11 @@ that reports the cash without dimensions. All three are equal to the member with
 - Hamilton Lane, 2020-06-30: 71.091 million USD (0001433642-21-000103).
 - StepStone, 2021-12-31: 135.885 million USD (0001796022-23-000011).
 
-The other 45 dates, of eight companies, have no value in the release. The script was not committed.
+The other 45 dates, of eight companies, have no value in the release. The script was not committed. The other archives were
+not measured, and a full replay runs the rule on all of them.
+
+The 48 dates come from 29 filings. The linkbase of each one adds `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or
+`Assets`, and none adds the wider element.
 
 **Consequences.**
 

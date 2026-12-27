@@ -17,13 +17,13 @@ use super::fact::{AsIsFact, Dimensions, FactValue};
 use super::filed_sum::{PeriodKey, Values, half_unit, instant_values};
 use super::period::Period;
 use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, EntitySplit};
+use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
-/// Adds one candidate for each instant in which the filing reports a line only per group of entities, and proves how the
-/// groups relate.
+/// Adds the amount of the filer without some consolidated entities, if the filing proves the split.
 ///
 /// For example, Artisan Partners reports the cash without its consolidated investment products as one member, and the
-/// cash of these products as another. No cash value has no dimensions.
+/// cash of these products as another. Every cash value has a dimension.
 ///
 /// An instant with a candidate without dimensions, blocked or not, stays as it is. The members are the values of
 /// [`EntitySplit::concept`] with [`EntitySplit::axis`] as the only axis, except [`EntitySplit::ignored_members`]. The
@@ -36,6 +36,9 @@ use super::taxonomy::registry::Registry;
 ///
 /// So a member that overlaps with another one gives no value. A conflict on one of these amounts gives none either.
 ///
+/// `sums` is the calculation linkbase of the filer. If it adds one of [`BalanceLineRule::lines`] to one of
+/// [`BalanceLineRule::totals`], the balance sheet has one line for all entities. Then the rule gives no value.
+///
 /// The value is the one of the member of test 1. A filer that shows the line of the entities apart on its balance sheet
 /// has this amount as its own line. The candidate has the confidence [`Confidence::Synonym`], the rule
 /// [`EntitySplit::rule`], and no scope.
@@ -43,6 +46,7 @@ use super::taxonomy::registry::Registry;
 pub fn add_split_lines(
     resolved: FilingCandidates,
     copies: &Copies<'_>,
+    sums: &[CalculationArc],
     registry: &Registry<'_>,
 ) -> FilingCandidates {
     let FilingCandidates {
@@ -52,7 +56,7 @@ pub fn add_split_lines(
     let mut taken: BTreeSet<SeriesKey> = candidates.iter().map(Candidate::series_key).collect();
     for plugin in registry.attached_balance_line_rules() {
         for rule in plugin.balance_line_rules() {
-            let Some(split) = &rule.split else {
+            let Some(split) = rule.split.as_ref().filter(|_| !has_wider_line(rule, sums)) else {
                 continue;
             };
             let groups = members_by_instant(copies, split);
@@ -71,6 +75,12 @@ pub fn add_split_lines(
         candidates,
         findings,
     }
+}
+
+/// Returns `true` if `sums` adds a wider element of `rule` to a total of the balance sheet.
+fn has_wider_line(rule: &BalanceLineRule, sums: &[CalculationArc]) -> bool {
+    sums.iter()
+        .any(|arc| rule.totals.contains(&arc.parent) && rule.lines.contains(&arc.child))
 }
 
 /// A value of one member of the axis. The value is `None` if a conflict blocks it.
@@ -209,8 +219,13 @@ mod tests {
             .collect()
     }
 
-    /// Returns the value in million USD and the rule of each candidate of the cash that `facts` give.
+    /// Returns the value in million USD and the rule of each candidate of the cash that `facts` give without a linkbase.
     fn cash(facts: &[AsIsFact]) -> Vec<(BigDecimal, String)> {
+        cash_with_sums(facts, &[])
+    }
+
+    /// Returns the value in million USD and the rule of each candidate of the cash that `facts` and `sums` give.
+    fn cash_with_sums(facts: &[AsIsFact], sums: &[CalculationArc]) -> Vec<(BigDecimal, String)> {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
@@ -218,7 +233,7 @@ mod tests {
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_split_lines(resolved, &copies, &registry)
+        add_split_lines(resolved, &copies, sums, &registry)
             .candidates
             .into_iter()
             .filter(|candidate| {
@@ -353,10 +368,119 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the sum of a balance sheet that adds `line` to the total assets.
+    fn assets_with(line: &AsIsFact) -> Vec<CalculationArc> {
+        let assets = &facts(&[("Assets", None, 0)])[0];
+        vec![CalculationArc {
+            role: "BalanceSheet".to_string(),
+            parent: assets.concept.clone(),
+            child: line.concept.clone(),
+            weight: BigDecimal::from(1),
+        }]
+    }
+
     #[test]
-    fn should_give_no_cash_when_a_member_has_two_values() {
+    fn should_give_no_cash_when_the_balance_sheet_adds_the_wider_element() {
+        let facts = facts(&[
+            (WIDER_CASH, None, 255),
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+        ]);
+        let sums = assets_with(&facts[0]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_cash_without_the_funds_when_the_balance_sheet_adds_the_cash() {
         let facts = facts(&[
             (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (WIDER_CASH, None, 255),
+        ]);
+        let sums = assets_with(&facts[0]);
+
+        let expected_result = vec![(BigDecimal::from(214), SPLIT_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_cash_without_the_funds_when_the_sum_differs_within_the_rounding() {
+        // Each of the three values has a rounding of half a million USD.
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (WIDER_CASH, None, 256),
+        ]);
+
+        let expected_result = vec![(BigDecimal::from(214), SPLIT_RULE.to_string())];
+
+        let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_sum_differs_by_more_than_the_rounding() {
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (WIDER_CASH, None, 257),
+        ]);
+
+        let expected_result = Vec::new();
+
+        let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_wider_element_has_two_values() {
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (WIDER_CASH, None, 255),
+            (WIDER_CASH, None, 266),
+        ]);
+
+        let expected_result = Vec::new();
+
+        let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_restricted_cash_has_two_values() {
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (RESTRICTED_CASH, None, 7),
+            (RESTRICTED_CASH, None, 9),
+            (WIDER_CASH, None, 255),
+        ]);
+
+        let expected_result = Vec::new();
+
+        let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_a_member_has_two_values() {
+        // Without the member in conflict, the other two add up.
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some("OtherFunds"), 41),
             (CASH, Some(FUNDS), 41),
             (CASH, Some(FUNDS), 52),
             (WIDER_CASH, None, 255),

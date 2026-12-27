@@ -527,6 +527,8 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             .map(str::to_owned),
         )
         .chain(confirmed_rules(&taxonomy))
+        // The rule of `BalanceLineRule::split` has no text. Its input has a dimension, and `line_facts` joins only
+        // amounts without dimensions, so its values have no provenance.
         .chain(
             taxonomy
                 .balance_line_rules()

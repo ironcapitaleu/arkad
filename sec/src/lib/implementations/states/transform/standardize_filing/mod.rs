@@ -129,7 +129,7 @@ impl State for StandardizeFiling {
         );
         let flows = add_flow_parts(equity, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
-        let split = add_split_lines(lined, &copies, registry);
+        let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(split, &copies, registry);
         let filed = add_filed_sums(
             summed,
