@@ -393,6 +393,34 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_quarter_of_an_older_filing_when_the_newest_gives_it_the_amount_of_the_year()
+    {
+        let later = source("0000320193-25-000079", date(2025, 11, 1));
+        let revenue = IncomeStatementConcept::Revenue.element();
+        let candidates = vec![
+            value(&annual_report(), revenue, nine_months(), "300000000"),
+            value(&annual_report(), revenue, fiscal_year(), "400000000"),
+            value(&annual_report(), revenue, fourth_quarter(), "98000000"),
+            value(&later, revenue, fiscal_year(), "400000000"),
+            value(&later, revenue, fourth_quarter(), "400000000"),
+        ];
+        let quarter = fourth_quarter();
+
+        let expected_result = vec!["98000000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.period == quarter)
+            .map(|fact| fact.value.to_string())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_report_a_roll_up_mismatch_and_a_sum_mismatch_when_a_group_and_a_ladder_do_not_add_up()
     {
         let mut candidates = vec![at_year_end(

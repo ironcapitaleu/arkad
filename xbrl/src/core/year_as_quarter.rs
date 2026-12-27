@@ -10,24 +10,48 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
-use bigdecimal::{BigDecimal, Zero};
+use bigdecimal::{BigDecimal, Signed, Zero};
 
 use super::candidate::{Candidate, CandidateValue};
 use super::dedup::numbers_agree;
-use super::elements::CanonicalElementKind;
+use super::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use super::fact::{Decimals, Dimensions};
 use super::filing::EntityId;
 use super::period::{Duration, Period, is_near};
+use super::period_identity::{NINE_MONTHS_LENGTH, QUARTER_LENGTH, YEAR_LENGTH};
 use super::unit::Unit;
 
-/// The length of a fiscal year, in quarters.
-const YEAR_LENGTH: u16 = 4;
+/// The nine months of an amount per share must be more than one of this many parts of the quarter.
+///
+/// The count of shares changes in a year, so an amount per share does not add exactly.
+const PARTS_PER_SHARE: u32 = 3;
 
-/// The length of the year to date at the end of the third quarter, in quarters.
-const NINE_MONTHS_LENGTH: u16 = 3;
-
-/// The length of the fourth quarter, in quarters.
-const QUARTER_LENGTH: u16 = 1;
+/// The lines that a filer reports as an amount in one direction. If such a line has a year below its nine
+/// months, the year or the nine months are wrong.
+const ONE_DIRECTION: [CanonicalElementKind; 22] = [
+    IncomeStatementConcept::Revenue.element(),
+    IncomeStatementConcept::CustomerRevenue.element(),
+    IncomeStatementConcept::LeaseIncome.element(),
+    IncomeStatementConcept::OperatingInterestIncome.element(),
+    IncomeStatementConcept::PremiumsEarned.element(),
+    IncomeStatementConcept::CostOfRevenue.element(),
+    IncomeStatementConcept::OperatingExpenses.element(),
+    IncomeStatementConcept::SellingGeneralAdmin.element(),
+    IncomeStatementConcept::ResearchDevelopment.element(),
+    IncomeStatementConcept::CompensationExpense.element(),
+    IncomeStatementConcept::OccupancyExpense.element(),
+    IncomeStatementConcept::InterestExpense.element(),
+    IncomeStatementConcept::OperatingInterestExpense.element(),
+    CashFlowConcept::DepreciationAmortization.element(),
+    CashFlowConcept::ShareBasedCompensation.element(),
+    CashFlowConcept::CapitalExpenditures.element(),
+    CashFlowConcept::InvestmentPurchases.element(),
+    CashFlowConcept::DividendsPaid.element(),
+    CashFlowConcept::ShareRepurchases.element(),
+    CashFlowConcept::DebtIssued.element(),
+    CashFlowConcept::DebtRepaid.element(),
+    CashFlowConcept::StockIssued.element(),
+];
 
 /// Returns `candidates` without the amounts of a full year that have the dates of a fourth quarter.
 ///
@@ -38,16 +62,20 @@ const QUARTER_LENGTH: u16 = 1;
 /// - Each value of the nine months is larger than the rounding of the values can explain.
 /// - The quarter lies nearer to each value of the year than to that value less each value of the nine
 ///   months.
+/// - If the line has one direction, such as a revenue or a cost, no value of the year is lower than its nine
+///   months. Otherwise the year can be the wrong value, and nothing proves the quarter wrong.
+/// - If the amount is per share, the nine months are more than a third of the quarter. The count of shares
+///   changes in a year, so a correct quarter can equal the year if the nine months are small.
 ///
-/// The last test keeps a correct quarter if another filing gives its amount the dates of the year. The
-/// rule keeps each quarter without nine months, because nothing proves it wrong.
+/// If another filing gives a correct quarter the dates of the year, the quarter stays. The rule also keeps
+/// each quarter without nine months, because nothing proves it wrong.
 ///
 /// The rule reads amounts of money and amounts per share. It keeps every count of shares, because an
 /// average of the year can equal the average of the quarter.
 ///
 /// The rule changes no value of a year. For an amount of money without dimensions,
-/// [`derive_q4`](super::period_identity::derive_q4) then derives the quarter as the year less the nine
-/// months. If no filing gives another value, any other quarter stays empty.
+/// [`derive_q4`](super::period_identity::derive_q4) can then derive the quarter. It needs a year and nine
+/// months with the same start. If nothing gives another value, the quarter stays empty.
 #[must_use]
 pub fn without_years_as_quarters(candidates: &[Candidate]) -> Cow<'_, [Candidate]> {
     let flows = Flows::new(candidates);
@@ -96,7 +124,7 @@ impl<'a> Flows<'a> {
         };
         if quarter.period.quarters() != QUARTER_LENGTH
             || quarter.value.is_zero()
-            || !adds_over_periods(&candidate.unit)
+            || !is_amount(&candidate.unit)
         {
             return false;
         }
@@ -124,7 +152,11 @@ impl<'a> Flows<'a> {
             .peekable();
         equals_a_year
             && pairs.peek().is_some()
-            && pairs.all(|(year, nine_months)| is_year_not_rest(&quarter, year, nine_months))
+            && pairs.all(|(year, nine_months)| {
+                is_year_not_rest(&quarter, year, nine_months)
+                    && !(ONE_DIRECTION.contains(&candidate.concept) && is_below(year, nine_months))
+                    && (candidate.unit.is_currency() || is_large_per_share(nine_months, &quarter))
+            })
     }
 }
 
@@ -136,8 +168,19 @@ fn is_year_not_rest(quarter: &Amount<'_>, year: &Amount<'_>, nine_months: &Amoun
         && exceeds_rounding(nine_months.value, [quarter, year, nine_months])
 }
 
-/// Returns `true` if a value in `unit` is an amount of money or an amount per share.
-fn adds_over_periods(unit: &Unit) -> bool {
+/// Returns `true` if `year` less `nine_months` has another sign than `nine_months`.
+fn is_below(year: &Amount<'_>, nine_months: &Amount<'_>) -> bool {
+    let rest = year.value - nine_months.value;
+    !rest.is_zero() && rest.is_negative() != nine_months.value.is_negative()
+}
+
+/// Returns `true` if `nine_months` is more than a third of `quarter`. Both are amounts per share.
+fn is_large_per_share(nine_months: &Amount<'_>, quarter: &Amount<'_>) -> bool {
+    nine_months.value.abs() * BigDecimal::from(PARTS_PER_SHARE) > quarter.value.abs()
+}
+
+/// Returns `true` if `unit` is a currency or a ratio, such as an amount per share, and no count.
+fn is_amount(unit: &Unit) -> bool {
     unit.is_currency() || !unit.denominator().is_empty()
 }
 
@@ -153,6 +196,7 @@ fn exceeds_rounding(value: &BigDecimal, amounts: [&Amount<'_>; 3]) -> bool {
     value.abs() > rounding
 }
 
+/// Returns the line of `candidate`.
 const fn line_of(candidate: &Candidate) -> Line<'_> {
     (
         &candidate.entity,
@@ -296,7 +340,10 @@ mod tests {
             (YEAR_START, YEAR_END, "10"),
             (LAST_QUARTER_START, YEAR_END, "10"),
         ];
-        let candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
+        let mut candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
+        for candidate in &mut candidates {
+            candidate.concept = IncomeStatementConcept::NetIncome.element();
+        }
 
         let expected_result: Vec<String> = vec![];
 
@@ -422,6 +469,57 @@ mod tests {
         let mut candidates = candidates_of(&NISOURCE, "USD", Decimals::Finite(0));
         candidates[0].dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
             .expect("Given one hardcoded axis and member, the creation should always succeed");
+
+        let expected_result = vec!["52829".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_quarter_when_the_year_of_a_cost_is_lower_than_its_nine_months() {
+        let rows = [
+            (YEAR_START, NINE_MONTHS_END, "1318"),
+            (YEAR_START, YEAR_END, "462"),
+            (LAST_QUARTER_START, YEAR_END, "462"),
+        ];
+        let mut candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
+        for candidate in &mut candidates {
+            candidate.concept = IncomeStatementConcept::CostOfRevenue.element();
+        }
+
+        let expected_result = vec!["462".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_earnings_per_share_when_the_nine_months_are_small() {
+        let rows = [
+            (YEAR_START, NINE_MONTHS_END, "0.02"),
+            (YEAR_START, YEAR_END, "1.00"),
+            (LAST_QUARTER_START, YEAR_END, "1.00"),
+        ];
+        let candidates = candidates_of(&rows, "USD/shares", Decimals::Finite(2));
+
+        let expected_result = vec!["1.00".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_quarter_when_the_nine_months_start_in_another_month() {
+        let rows = [
+            (date(2023, 12, 1), date(2024, 8, 31), "37432"),
+            (YEAR_START, YEAR_END, "52829"),
+            (LAST_QUARTER_START, YEAR_END, "52829"),
+        ];
+        let candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
 
         let expected_result = vec!["52829".to_owned()];
 

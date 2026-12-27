@@ -4227,17 +4227,22 @@ An annual report can show the year with the dates of its last three months.
 - **Test.** The quarter equals a value of the year that ends on the same day, and a filing reports the first nine months
   of that year. The nine months are larger than the rounding of the values can explain. The quarter lies nearer to each
   value of the year than to that value less the nine months.
+- **Lines with one direction.** The amount of a line such as a revenue or a cost only grows in a year. If its year is
+  lower than its nine months, the year can be the wrong value, and the quarter stays.
+- **Amounts per share.** The nine months must be more than a third of the quarter. The count of shares changes in a year,
+  so a correct quarter can equal the year if the nine months are small.
 - **Same line.** All values have the same concept, unit, and dimensions.
 - **Units.** The rule reads amounts of money and amounts per share. An average count of shares can be the same for the
   quarter and the year, so every count stays.
-- **Replacement.** If another filing gives the quarter, that value counts. Otherwise `core/period/q4-from-fy@2` derives an
-  amount of money without dimensions. Any other quarter stays empty.
+- **Replacement.** If another filing gives the quarter, that value counts. Otherwise `core/period/q4-from-fy@2` can derive
+  an amount of money without dimensions. It needs a year and nine months with the same start. Any other quarter stays
+  empty.
 - **Values of a year** never change.
 
 **Known limits.**
 
 - A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
-- If the year is wrong, the derived quarter is wrong too.
+- If the year of a line with both directions is wrong, such as a net income, the derived quarter is wrong too.
 
 ### Contradicted Total
 
