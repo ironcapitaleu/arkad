@@ -62,6 +62,8 @@
 //! - [`taxonomy`]: The trait of a taxonomy plug-in, and the registry.
 //! - [`template`]: The industry template of one filing, from its facts.
 //! - [`unit`](mod@unit): Units and measures.
+//! - [`year_as_quarter`]: The amounts of a year that a filing gives the dates of the fourth quarter.
+//! - [`zero_revenue`]: The revenue that the calculation linkbase of the filer uses in place of a filed zero.
 
 pub mod alias;
 pub mod balance_line;
@@ -117,3 +119,5 @@ pub mod suspicious_period;
 pub mod taxonomy;
 pub mod template;
 pub mod unit;
+pub mod year_as_quarter;
+pub mod zero_revenue;

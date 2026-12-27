@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use axum::body::{Body, to_bytes};
 use axum::extract::{Request, State};
+use axum::http::Method;
 use axum::middleware::Next;
 use axum::response::Response;
 use serde::Deserialize;
@@ -31,6 +32,8 @@ const NOTIFICATION_PREFIX: &str = "notifications/";
 /// notifications. Every other message counts, including one whose body is not a single message, so
 /// a new method is never free by accident.
 ///
+/// Only a `POST` holds a message. A request with another HTTP method goes on without a count.
+///
 /// # Errors
 ///
 /// Returns [`ApiError::InvalidParameter`] if the body cannot be read or has more than
@@ -41,6 +44,9 @@ pub async fn count_tool_calls(
     request: Request,
     next: Next,
 ) -> Result<Response, ApiError> {
+    if request.method() != Method::POST {
+        return Ok(next.run(request).await);
+    }
     let (parts, body) = request.into_parts();
     let body = to_bytes(body, MAX_BODY_BYTES)
         .await

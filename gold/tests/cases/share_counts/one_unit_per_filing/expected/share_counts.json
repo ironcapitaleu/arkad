@@ -9,7 +9,9 @@
     "name": "Common Class A",
     "period_end": "2019-12-31",
     "value": "100",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000002",
@@ -19,7 +21,8 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "201",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000002-20-000001"
   },
   {
     "cik": "0000000003",
@@ -31,7 +34,9 @@
     "name": "Common Class A",
     "period_end": "2019-12-31",
     "value": "300",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000003-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000003",
@@ -43,6 +48,8 @@
     "name": "Common Class A",
     "period_end": "2019-12-31",
     "value": "301",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000003-20-000001",
+    "axis": "EquityComponents"
   }
 ]

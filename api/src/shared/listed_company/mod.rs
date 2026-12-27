@@ -16,3 +16,14 @@ pub struct ListedCompany {
     /// The tickers, the main one first. Empty if the company has none.
     pub tickers: Vec<String>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+    #[test]
+    const fn should_implement_auto_traits_for_listed_company() {
+        implements_auto_traits::<ListedCompany>();
+    }
+}

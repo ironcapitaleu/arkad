@@ -2,7 +2,8 @@ name: CI
 
 # Two test tiers (`.config/nextest.toml`):
 # - The PR lane runs on every PR: the jobs `lint` and `tests`. They check the crates that the job
-#   `changes` selects. The job `ci` reports the result of every job of the run.
+#   `changes` selects. The job `tofu` runs on a PR that changes a file its tests read. The job `ci`
+#   reports the result of every job of the run.
 # - The end-to-end lane runs nightly on `main`, on a PR with the label `full-ci`, and on a PR that
 #   changes the code its services test: the jobs `e2e` and `migrations`.
 # The nightly run also runs the PR lane, so `cargo audit` sees each new advisory within a day.
@@ -33,7 +34,8 @@ jobs:
   # depends on it, or the whole workspace. A PR that changes only Markdown, `docs/`, or `.claude/`
   # selects no crate and runs no Rust job. The nightly run and the label `full-ci` select the whole
   # workspace. The end-to-end lane runs on the label `full-ci`, or on a change to a path in
-  # `E2E_PATHS`.
+  # `E2E_PATHS`. The job `tofu` runs nightly, on the label `full-ci`, or on a change to a path in
+  # `TOFU_PATHS`.
   changes:
     runs-on: ubuntu-22.04
     permissions:
@@ -42,6 +44,7 @@ jobs:
       rust: ${{ steps.lanes.outputs.rust }}
       crates: ${{ steps.lanes.outputs.crates }}
       e2e: ${{ steps.lanes.outputs.e2e }}
+      tofu: ${{ steps.lanes.outputs.tofu }}
     steps:
     - uses: actions/checkout@v7
     - name: Selection Tests
@@ -55,6 +58,11 @@ jobs:
         FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         E2E_PATHS: >-
           ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
+        # The configurations and their tests also read `deploy/workflows/`, the gold SQL, the schema
+        # snapshots of the datasets, and a constant of `daily_filings`. The job `tofu` reads its version from
+        # the two deploy files.
+        TOFU_PATHS: >-
+          ^deploy/(tofu|workflows)/|^gold/sql/|^sec/src/lib/datasets/implementations/.*/schema_v[0-9]+\.txt$|^sec/src/bin/daily_filings/main\.rs$|^\.github/workflows/(ci\.yaml|deploy-(tofu|cloudflare)\.yml)$
         # `cargo metadata` compiles nothing, so the stable toolchain of the runner image reads it.
         # The job installs no toolchain.
         RUSTUP_TOOLCHAIN: stable
@@ -62,6 +70,7 @@ jobs:
         if [ "$EVENT" = schedule ]; then
           crates=all
           e2e=true
+          tofu=true
         else
           # A renamed file counts at its old path and at its new path.
           files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate \
@@ -69,6 +78,8 @@ jobs:
           echo "$files"
           e2e=$FULL_CI
           if echo "$files" | grep -qE "$E2E_PATHS"; then e2e=true; fi
+          tofu=$FULL_CI
+          if echo "$files" | grep -qE "$TOFU_PATHS"; then tofu=true; fi
           if [ "$FULL_CI" = true ]; then
             crates=all
           else
@@ -81,6 +92,7 @@ jobs:
         echo "rust=$rust" >> "$GITHUB_OUTPUT"
         echo "crates=$crates" >> "$GITHUB_OUTPUT"
         echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+        echo "tofu=$tofu" >> "$GITHUB_OUTPUT"
 
   lint:
     needs: changes
@@ -145,12 +157,59 @@ jobs:
       env:
         CRATES: ${{ needs.changes.outputs.crates }}
 
+  # The checks of the three root configurations of OpenTofu. The tests use mock providers, so the job
+  # needs no backend and no cloud credentials.
+  tofu:
+    needs: changes
+    if: needs.changes.outputs.tofu == 'true'
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - root: deploy/tofu
+          deploy_file: deploy-tofu.yml
+        - root: deploy/tofu/cloudflare
+          deploy_file: deploy-cloudflare.yml
+        # OpenTofu 1.11 crashes on a mock provider with an ephemeral resource, which this root has.
+        - root: deploy/tofu/supabase
+          version: 1.12.4
+
+    steps:
+    - uses: actions/checkout@v7
+    # A root with a deploy file uses the version that deploys it.
+    - name: Read the OpenTofu Version
+      id: version
+      env:
+        VERSION: ${{ matrix.version }}
+        DEPLOY_FILE: ${{ matrix.deploy_file }}
+      run: |
+        version=${VERSION:-$(sed -n 's/^  TOFU_VERSION: //p' ".github/workflows/$DEPLOY_FILE")}
+        test -n "$version" || { echo "$DEPLOY_FILE names no TOFU_VERSION"; exit 1; }
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+    - uses: opentofu/setup-opentofu@v2
+      with:
+        tofu_version: ${{ steps.version.outputs.version }}
+        tofu_wrapper: false
+    - name: Formatting Check
+      working-directory: ${{ matrix.root }}
+      run: tofu fmt -check -diff . tests
+    - name: Initialize
+      working-directory: ${{ matrix.root }}
+      run: tofu init -backend=false -input=false -lockfile=readonly
+    - name: Validate
+      working-directory: ${{ matrix.root }}
+      run: tofu validate
+    - name: Tests
+      working-directory: ${{ matrix.root }}
+      run: tofu test
+
   # The ruleset of `main` requires the check `ci (ubuntu-22.04)`. This job gives it. It passes if
-  # each job of the run passes or is skipped. So if a PR runs the end-to-end lane, `e2e` and
-  # `migrations` must also pass.
+  # each job of the run passes or is skipped. So if a PR runs the end-to-end lane or the job `tofu`,
+  # these jobs must also pass.
   ci:
     name: ci (ubuntu-22.04)
-    needs: [changes, lint, tests, e2e, migrations]
+    needs: [changes, lint, tests, tofu, e2e, migrations]
     if: always()
     runs-on: ubuntu-22.04
 

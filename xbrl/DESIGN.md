@@ -67,6 +67,7 @@ xbrl/
       alias.rs             <- tiers 1 and 2 on one filing
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
+      year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity
@@ -1049,6 +1050,16 @@ Some filers report their own revenue lines and no concept of the alias list or t
   can also be lower. The proven part is an element of the lists, so a total of
   the filer with other income does not count
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
+- **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero
+  and `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven
+  part, on durations without dimensions. A concept of the alias list, or a part, takes the place of the zero if the
+  calculation adds it to a result with the weight 1. A result is the gross profit, the operating income, or the pretax
+  income. The line must be the only revenue with a value that the calculation adds to a result, and each role of the
+  linkbase must agree. No other concept of the revenue can stand on the way, because the line is then only one line of that
+  revenue. A part must also be the only addition in each sum, apart from gains after the costs. The sums do not have to add
+  up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
+  business that it sold only in a note
+  ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
@@ -2506,6 +2517,10 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
   and at least one line needs a value. A line with a conflict proves nothing.
+- **Lines filed as cash in or cash out.** For some filers, the lines of the investing total add up only without their weights, as
+  for Sonic Automotive, which reports its purchases below zero. The sign of each value then gives the direction of its cash.
+  If the lines also add up with their weights, the weights decide. A total that adds up only from its subtotal for continuing
+  operations is no such proof. This case needs a counted line, so it never gives a zero (Amendment 6 of the same ADR).
 - **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
   members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
   such a sum. Each member adds half a unit of its last place to the allowed difference.
@@ -4215,6 +4230,35 @@ value is higher, this table decides:
   nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
+
+### Year With the Dates of a Quarter
+
+An annual report can show the year with the dates of its last three months.
+`core::year_as_quarter::without_years_as_quarters` drops such a quarter from the candidates before
+`core::contradicted_total::without_contradicted_totals`
+([ADR 0197](../docs/adr/0197-a-year-with-the-dates-of-a-quarter-gives-way.md)).
+
+- **Test.** The quarter equals a value of the year that ends on the same day, and a filing reports the first nine months
+  of that year. The nine months are larger than the rounding of the values can explain. The quarter lies nearer to each
+  value of the year than to that value less the nine months.
+- **Lines with one direction.** The amount of a line such as a revenue or a cost seldom falls in a year. If the year that
+  equals the quarter is lower than the nine months, the year can be the wrong value, and the quarter stays.
+- **Amounts per share.** The nine months must be more than a third of the quarter, and more than 1.5 cents. The count of
+  shares changes in a year, so a correct quarter can equal the year if the nine months are small.
+- **Same line.** All values have the same concept, unit, and dimensions.
+- **Units.** The rule reads amounts of money and amounts per share. An average count of shares can be the same for the
+  quarter and the year, so every count stays.
+- **Replacement.** If another filing gives the quarter, that value counts. Otherwise `core/period/q4-from-fy@2` can derive
+  an amount of money without dimensions. It needs a year and nine months with the same start. Any other quarter stays
+  empty.
+- **Values of a year** never change.
+
+**Known limits.**
+
+- A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
+- If the year is wrong, the derived quarter can be wrong too.
+- If the only filed year is wrong, the rule can drop a correct quarter. A line with one direction keeps it only if that
+  year is lower than the nine months.
 
 ### Contradicted Total
 

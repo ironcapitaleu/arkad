@@ -20,13 +20,13 @@ use super::standardized::StandardizedFact;
 pub const Q4_FROM_FY: &str = "core/period/q4-from-fy@2";
 
 /// The length of a fiscal year, in quarters.
-const YEAR_LENGTH: u16 = 4;
+pub(super) const YEAR_LENGTH: u16 = 4;
 
 /// The length of the year to date at the end of the third quarter, in quarters.
-const NINE_MONTHS_LENGTH: u16 = 3;
+pub(super) const NINE_MONTHS_LENGTH: u16 = 3;
 
 /// The length of the derived fourth quarter, in quarters.
-const QUARTER_LENGTH: u16 = 1;
+pub(super) const QUARTER_LENGTH: u16 = 1;
 
 /// The days from start to end under which a fiscal year is short: 51 weeks. A 52-53 week year
 /// spans 363 or 370 days, and a calendar year 364 or 365.

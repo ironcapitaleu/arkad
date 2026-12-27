@@ -13,7 +13,7 @@
 //! - [`implementations`]: The adapters of the ports in [`traits`].
 //! - [`logging`]: The JSON logger and the events of the binary.
 //! - [`middleware`]: The middleware that the router runs on every request.
-//! - [`routes`]: The router of the crate, with `GET /health` and the versioned routes.
+//! - [`routes`]: The router of the crate, with `GET /health`, `/mcp`, and the versioned routes.
 //! - [`shared`]: The domain types, which depend on no route.
 //! - [`traits`]: The traits of the API.
 

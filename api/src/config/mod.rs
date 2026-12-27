@@ -474,6 +474,18 @@ mod tests {
     }
 
     #[test]
+    fn should_fail_with_missing_env_var_when_site_url_is_unset() {
+        let all = lookup_port(Some("8080"));
+        let lookup = |name: &str| (name != SITE_URL_ENV_VAR).then(|| all(name)).flatten();
+
+        let expected_result = Err(ConfigError::missing_env_var("SITE_URL"));
+
+        let result = Config::from_lookup(lookup);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_with_missing_env_var_when_supabase_url_is_unset() {
         let lookup = lookup(Some("8080"), None);
 

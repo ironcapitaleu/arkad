@@ -27,7 +27,7 @@ and the state.
 | `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, the queries of the views, the schema of each gold table in `bigquery/gold/`, and the body of a gold build procedure |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, `gold-export`, and `api-runtime`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, the address of the service `api`, and the `images` of the last apply |
-| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test`. The job `tofu` of [`ci.yaml`](../../.github/workflows/ci.yaml) runs them on a PR that changes a file they read |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
 | `supabase/` | The root configuration of Supabase: the project of the environment and the connection string of `api` ([`supabase/README.md`](supabase/README.md)) |
 
@@ -48,7 +48,7 @@ and the state.
 | `plan_limits` | The made-up numbers of [`.env.example`](../../.env.example), as JSON on one line | The limits that the owner sets | The limits and the depth of each plan, `PLAN_LIMITS` of `api` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
 | `api_key_environment` | `test` | `live` | The environment of the API keys that `api` creates and accepts |
 | `api_internal_docs_enabled` | `true` | `false` | Whether `api` serves the Swagger UI at `/internal/docs` |
-| `site_url` | The default `https://arkadic.dev` | The website of production | The website whose company data `api` reads below `/data` |
+| `site_url` | `https://arkadic.dev` | `https://arkadic.com` | The website whose company data `api` reads below `/data` |
 | `api_max_instances` | `2` | The number that the owner sets | The most instances of the service `api`, from 1 to 20 |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
@@ -135,7 +135,7 @@ Run the commands in `deploy/tofu/`.
    ```
 
    ```bash
-   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_api_max_instances=<api_max_instances>
+   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_site_url=<site_url> TF_VAR_api_max_instances=<api_max_instances>
    ```
 
    If the environment has no Supabase project yet, `supabase_project_ref` has no value. Then follow
@@ -194,6 +194,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `PLAN_LIMITS` | `plan_limits` of "Variables" |
 | `API_KEY_ENVIRONMENT` | `api_key_environment` of "Variables" |
 | `API_INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` of "Variables" |
+| `SUPABASE_AUTH_SITE_URL` | `site_url` of "Variables". The push of the Supabase settings reads it too ([`deploy/README.md`](../README.md), "Values") |
 | `API_MAX_INSTANCES` | `api_max_instances` of "Variables" |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
@@ -205,8 +206,8 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` on the first apply, then the current version of the password (see [`supabase/README.md`](supabase/README.md), "Variables") |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
-`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
-uses it.
+`v*` as deployment refs. `development` has no protection rule, so a merge to `main` deploys
+without an approval.
 
 To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
 

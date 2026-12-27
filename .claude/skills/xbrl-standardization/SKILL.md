@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.9
+version: 0.3.10
 ---
 
 # XBRL Standardization
@@ -49,6 +49,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    `OPTIONAL_CONCEPTS`), use it (Tier 1: Exact)
 2. If it is a later concept of that alias list, a part that the filing reports with no other part
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
+   - A filed revenue of zero gives way to the only revenue that the calculation linkbase of the filer adds to its gross profit
+     or income (`core::zero_revenue`)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
      part counts if it is the only addition on the way to the operating income, apart from gains after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
@@ -150,6 +152,9 @@ along the tree must not compute it.
   than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
+- `core::year_as_quarter::without_years_as_quarters` runs first. It drops a fourth quarter that equals the year if
+  the nine months prove it wrong. `core/period/q4-from-fy@2` can then derive the quarter. `xbrl/DESIGN.md`, "Year With the
+  Dates of a Quarter", holds the tests.
 - `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
   total of costs that its parts and the income contradict.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
