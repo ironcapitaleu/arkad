@@ -85,7 +85,7 @@ total still goes first, because the cash line can hold restricted cash.
 The limit of decision 4 holds until the step of ADR 0188 for the cash merges. Then the consequence that a narrow part keeps
 its place ends too.
 
-## Amendment 2 (2026-12-27): A Cash Line That Equals the Closing Cash
+## Amendment 2 (2026-12-27): A Cash Line That Equals the Wider Element
 
 Decided by the agent of STA-1107.
 
