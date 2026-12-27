@@ -1,0 +1,80 @@
+[
+  {
+    "cik": "0001000007",
+    "block": "quarterly",
+    "period_end": "2024-09-30",
+    "has_revenue": false
+  },
+  {
+    "cik": "0001000007",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000007",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000007",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "has_revenue": false
+  },
+  {
+    "cik": "0001000008",
+    "block": "quarterly",
+    "period_end": "2021-09-30",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000009",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000010",
+    "block": "quarterly",
+    "period_end": "2021-09-30",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000011",
+    "block": "quarterly",
+    "period_end": "2021-09-30",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000011",
+    "block": "quarterly",
+    "period_end": "2021-06-30",
+    "has_revenue": false
+  },
+  {
+    "cik": "0001000012",
+    "block": "quarterly",
+    "period_end": "2021-07-31",
+    "has_revenue": false
+  },
+  {
+    "cik": "0001000012",
+    "block": "quarterly",
+    "period_end": "2021-10-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000013",
+    "block": "annual",
+    "period_end": "2025-01-03",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000013",
+    "block": "annual",
+    "period_end": "2026-01-02",
+    "has_revenue": false
+  }
+]

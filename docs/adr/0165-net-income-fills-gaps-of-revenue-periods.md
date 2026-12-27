@@ -36,6 +36,53 @@ become a column.
    which one is right.
 4. **The rule after the latest `Revenue` period end stays**, with its limit of 400 days.
 
+## Amendment 1: Net Income Also Adds Periods Outside the Revenue
+
+Date: 2026-12-27. Decided by: the agent of STA-1140, on the request of the owner
+([STA-1140](https://linear.app/state-machine/issue/STA-1140), accessed 2026-12-27).
+
+**Reason.** Decision 4 makes the periods of a company depend on one revenue. If a rule finds the first revenue
+of a company, each earlier period leaves the company file. On 2026-12-26, 23 periods of 7 companies left it
+with 738 values, such as the two newest quarters of Southwest Gas. L3Harris missed its fiscal year 2025.
+
+**Decision.** This extends decision 4 and answers the open question with yes.
+
+1. A `NetIncome` period end before the first or after the latest `Revenue` period end is a period end of the
+   block. Decisions 2 and 3 apply to it.
+2. Its `NetIncome` value must span at least 75 days. The value of a new shell company can span less.
+3. Decision 4 stays next to this rule, so no existing period is lost.
+4. The latest quarter of the screener is the latest one that a `Revenue` value sets. The column `has_revenue`
+   of `statement_periods` marks it. So a late `Revenue` still does not empty the TTM values.
+   If no `Revenue` sets a quarter, or the latest one lies more than 400 days before the newest quarter, the newest
+   quarter counts.
+5. A quarter needs no report of its own. A comparative value of a later report is enough. Seaport Entertainment
+   has four such quarters. A year still needs an annual report within 7 days of its end.
+
+**Options.** Without item 4 of this amendment, the screener loses 26 values and moves 111 companies to another latest quarter.
+A screener that skips each derived `Revenue` moves CECO Environmental back by two quarters.
+
+**Consequences.** Measured on 2026-12-27, with the old and the new SQL, on the gold tables of the build
+`0971f019-98d6-4c28-be9b-6398074bd4bd`:
+
+| Rows | Gained | Lost | Changed |
+| ---- | ------ | ---- | ------- |
+| Quarters | 14,379, of 2,294 companies | 0 | 0 |
+| Years | 2,411, of 1,082 companies | 0 | 0 |
+| Values of the statement lines | 461,311 | 0 | 0 |
+| `net_income_ttm` of the screener | 80 | 0 | 0 |
+| `free_cash_flow_ttm` of the screener | 58 | 0 | 0 |
+| `free_cash_flow_margin_ttm` of the screener | 2 | 0 | 0 |
+| Segment values | 336 | 0 | 0 |
+| Share counts | 5 | 0 | 0 |
+
+- The share of the U.S. Government in the revenue of L3Harris moves from the date of the report, 2025-12-31, to
+  the end of the fiscal year, 2026-01-02.
+- 161 of the added quarters get a `Revenue` that gold derives from year-to-date values. 9 of them are negative.
+  STA-952 is the ticket for negative quarters.
+- 80 of the added quarters are longer than 100 days, up to 137 days. A
+  `Revenue` of such a period sets a quarter too, so this rule has no upper limit.
+- 21 added periods have no value, because their net income is not in the currency of the company.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for
