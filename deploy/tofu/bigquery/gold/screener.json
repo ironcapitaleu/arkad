@@ -14,7 +14,7 @@
       "name": "latest_quarter_end",
       "type": "DATE",
       "mode": "NULLABLE",
-      "description": "The last day of the latest quarter of the company"
+      "description": "The last day of the latest quarter that a `Revenue` value sets. If there is none within 400 days of the newest quarter, the last day of the newest quarter"
     },
     {
       "name": "revenue_ttm",

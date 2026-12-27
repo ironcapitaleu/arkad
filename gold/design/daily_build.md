@@ -194,7 +194,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `tickers` | Company in the SEC file | `cik`, `tickers` (`ARRAY<STRING>`, the main ticker first), `name` (the SEC title) | `companies` |
 | `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
-| `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
+| `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end`, `has_revenue` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value`, `sources` | `financials.*.lines`, `financials.*.derived` |
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
 | `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
