@@ -1042,6 +1042,13 @@ Some filers report their own revenue lines and no concept of the alias list or t
   filed total stays. If one filing proves the part and another one does not, a fourth quarter can subtract two different
   revenues
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
+- **Smaller part.** The part rule can take a line that is only one part of the revenue. NiSource reports a contract revenue of
+  6,522.8 million USD for 2025. Its calculation adds other revenue of 119.4 million, and the result is `RegulatedOperatingRevenue`.
+  A proven part replaces the value of the part rule if one sum adds that line to it with the weight 1. No line of the sum with a
+  value has a weight below zero, and the lines give the proven part. A line can have a negative value, so the proven part
+  can also be lower. The proven part is an element of the lists, so a total of
+  the filer with other income does not count
+  ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
@@ -2656,7 +2663,8 @@ out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-i
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
 two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
 
-- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
+- The line adds the retained earnings. No line of its sum with a value names other owners, in its name or in a label. None has a name
+  of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
@@ -2678,7 +2686,9 @@ Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 **A calculation can prove a blocked part of `PretaxIncome`.** The filer taxes the existing
 part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
 whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
-must be the only line with a value before the tax. The part then counts with the rule
+must be the only line with a value before the tax. Two cases need no order (Amendment 3 of the ADR below). In the first, no other line of the
+sum has a value, as for Caterpillar. In the second, each label of the filer with the word `before` names the tax first.
+Fiserv uses "Income before income taxes and income from investments in unconsolidated affiliates". The part then counts with the rule
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
@@ -2688,6 +2698,13 @@ McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`,
 these words.
 A gain or a loss with a value in the sum of the tax also stops the line. The rule does not see one in a sum above, unless
 the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
+
+If no such line counts, a standard element with another meaning can take the place, as for PayPal and Phillips 66. It must be
+the only line of the filing that passes the proof, with no gain or loss in the sum. Each label of the filer with
+the word `before` must say that it is the income before the income tax, such as "Income before income taxes". A label that names something else after `before`,
+such as "and other items", does not count. A noncontrolling interest can stand there, because the pretax income always holds
+it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
+taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3797,8 +3814,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
-  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
-  the name and the version of the part rule of its concept. Its value counts as a filed total.
+  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself, or a
+  standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
