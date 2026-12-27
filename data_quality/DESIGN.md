@@ -1,9 +1,9 @@
 # Data Quality
 
-The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the reader
-of the answer key of the benchmark ("Benchmark"). A plausibility check finds the values of a company file
-that contradict each other. A **hit** is a date of the file with such a value. It is a suspect, not a
-proven fault. A check stops no release and changes no value
+The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the
+benchmark ("Benchmark"). A plausibility check finds the values of a company file that contradict each
+other. A **hit** is a date of the file with such a value. It is a suspect, not a proven fault. A check
+stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 A company file follows the contract of
@@ -46,9 +46,9 @@ it shows if the company still files. It does not show when the figures stopped.
 
 ## Benchmark
 
-The module `benchmark` reads the answer key. The benchmark is a tool of its own: a check
-finds suspects in all companies, and the benchmark compares a few with their true figures. The key is not in
-the repository, because the repository is public
+The module `benchmark` compares the company files with an answer key and gives two scores. The benchmark
+is a tool of its own: a check finds suspects in all companies, and the benchmark compares a few with
+their true figures. The key is not in the repository, because the repository is public
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
@@ -56,7 +56,8 @@ The key is a CSV file with one row per company, fiscal year, and figure. Its col
 
 The read stops at:
 
-- A duplicate row, or a key without a row
+- Two rows of one company and figure whose year ends are at most 7 days apart
+- A key without a row
 - An absent column, or a row with too few or too many cells
 - A value of the wrong type, such as an unknown `answer`
 - A blank text, or one with outer spaces
@@ -69,6 +70,39 @@ The read stops at:
 | `open` | Nobody has read the figure yet | Empty |
 | `no_such_line` | The report has no such line | Empty |
 | `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
+
+`BenchmarkReport` gives each row of the key an outcome:
+
+| Outcome | When | Counts in |
+| ------- | ---- | --------- |
+| `Correct` | Our figure equals the key | Both scores |
+| `Wrong` | Our figure differs from the key | Both scores |
+| `Missing` | We show no figure, or the answer is `open` | The complete score |
+| `LeftOut` | The answer is `no_such_line` or `no_single_value` | No score |
+
+The scores:
+
+- **Correct:** `Correct` divided by `Correct` and `Wrong`.
+- **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
+
+Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key by
+up to 7 days. A year of 52 or 53 weeks does not always end on a month end. A company file leaves out a line that the
+company does not have. So a misspelled `figure` with a filed amount counts as `Missing`, and the example lists
+it.
+
+The example also lists each figure that we show although the answer is `no_such_line` or `no_single_value`. It
+is in no score, because the company file also holds subtotals that no report shows. A person checks it.
+
+A company file adjusts the earnings per share for each later stock split, and the key holds the amount as filed.
+So after a split, a correct figure counts as `Wrong` until a person updates the key. The same can hold if a
+later 10-K restates the year, because the company file usually shows the newest amount.
+
+To score a release, unpack its archive and run the example. Keep the key and the output outside the
+repository:
+
+```sh
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
+```
 
 ## Known False Hits
 
