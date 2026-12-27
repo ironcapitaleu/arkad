@@ -14,7 +14,6 @@ use tower_http::cors::{AllowOrigin, CorsLayer};
 /// The layer answers every `OPTIONS` request itself, so a preflight request needs no credential
 /// and costs no call. A browser sends a preflight request without the `Authorization` header. The
 /// layer refuses no request of another origin: the browser hides the answer from the page.
-#[must_use]
 pub fn website_access(website_origin: Option<HeaderValue>) -> CorsLayer {
     CorsLayer::new()
         .allow_origin(AllowOrigin::list(website_origin))

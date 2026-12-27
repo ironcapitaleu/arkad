@@ -45,9 +45,10 @@ pub const V1_PREFIX: &str = "/v1";
 #[openapi(components(schemas(Problem)))]
 pub struct V1Spec;
 
-/// Builds the router of every `/v1` route together with its spec. The account routes check the
-/// credential and count the call with the ports of `state`. A browser lets a page of our website
-/// read their answers.
+/// Builds the router of every `/v1` route together with its spec.
+///
+/// The account routes check the credential and count the call with the ports of `state`. A browser
+/// lets a page of our website read their answers.
 #[must_use]
 pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
     build(|account| {
