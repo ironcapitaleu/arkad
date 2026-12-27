@@ -52,6 +52,17 @@ pub enum Answer {
     NoSingleValue,
 }
 
+impl Answer {
+    /// Returns the amount of the report, or `None` if the answer holds none.
+    #[must_use]
+    pub const fn filed_value(self) -> Option<f64> {
+        match self {
+            Self::Filed(amount) => Some(amount),
+            Self::Open | Self::NoSuchLine | Self::NoSingleValue => None,
+        }
+    }
+}
+
 /// A row of the CSV text.
 #[derive(Deserialize)]
 struct KeyRow {

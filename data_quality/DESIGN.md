@@ -101,8 +101,12 @@ To score a release, unpack its archive and run the example. Keep the key and the
 repository:
 
 ```sh
-cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv]
 ```
+
+With the third path, the example also writes a CSV file with one row per figure. A row holds the outcome, both
+amounts, the rules behind our figure, the filed facts that they add or subtract, and the facts that they leave out,
+each with the reason. The company file names these sources in `provenance`. If it names none, the cells are blank.
 
 ## Known False Hits
 
