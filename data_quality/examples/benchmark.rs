@@ -1,0 +1,76 @@
+//! # Benchmark
+//!
+//! Prints the two scores of a release. It then lists each wrong, missing, or open figure, and each figure
+//! that we show although the key has none.
+//!
+//! ```sh
+//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
+//! ```
+//!
+//! The repository is public, so keep the key and this output outside it.
+
+use std::error::Error;
+use std::io::ErrorKind;
+use std::path::PathBuf;
+use std::{env, fs};
+
+use data_quality::benchmark::{Answer, AnswerKey, BenchmarkReport, Outcome};
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let mut arguments = env::args_os().skip(1).map(PathBuf::from);
+    let (Some(key), Some(companies)) = (arguments.next(), arguments.next()) else {
+        return Err("Name the answer key and the folder of the company files".into());
+    };
+    let text = fs::read_to_string(&key).map_err(|error| format!("{}: {error}", key.display()))?;
+    let key = AnswerKey::from_csv(&text)?;
+    let mut report = BenchmarkReport::new(&key);
+    let mut ciks: Vec<u64> = key.entries().iter().map(|entry| entry.cik).collect();
+    ciks.dedup();
+    let mut files_read = 0;
+    for cik in ciks {
+        let path = companies.join(format!("{cik:010}.json"));
+        match fs::read(&path) {
+            Ok(file) => {
+                let body = serde_json::from_slice(&file)
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+                report.add_company(cik, &body);
+                files_read += 1;
+            }
+            // The figures of a company without a file stay missing.
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                eprintln!("no company file: {}", path.display());
+            }
+            Err(error) => return Err(format!("{}: {error}", path.display()).into()),
+        }
+    }
+    if files_read == 0 {
+        return Err(format!("no company file of the key in {}", companies.display()).into());
+    }
+
+    println!("{}", report.scores());
+    for figure in report.figures() {
+        let outcome = match figure.outcome() {
+            Outcome::Wrong => "wrong",
+            Outcome::Missing if matches!(figure.entry.answer, Answer::Open) => "open",
+            Outcome::Missing => "missing",
+            Outcome::LeftOut if figure.our_value.is_some() => "not in key",
+            Outcome::Correct | Outcome::LeftOut => continue,
+        };
+        let filed = match figure.entry.answer {
+            Answer::Filed(amount) => Some(amount),
+            Answer::Open | Answer::NoSuchLine | Answer::NoSingleValue => None,
+        };
+        let show = |value: Option<f64>| value.map_or_else(|| "none".to_owned(), |v| v.to_string());
+        let entry = &figure.entry;
+        println!(
+            "{outcome}: {} {} {}, key {}, ours {} ({})",
+            entry.ticker,
+            entry.figure,
+            entry.period,
+            show(filed),
+            show(figure.our_value),
+            entry.accession,
+        );
+    }
+    Ok(())
+}
