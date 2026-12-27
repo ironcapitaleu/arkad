@@ -20,7 +20,9 @@ principle. The figure of the continuing operations leaves it out.
 ## Assumptions
 
 - A filer with such income reports it, in total or per share, in the same filing. A filing that
-  only describes them in text would show this to be false.
+  only describes it in text would show this to be false.
+- The list does not hold each element of a note on extraordinary items. A filing that reports only such an element
+  would get the figure of the continuing operations.
 
 ## Decision
 
@@ -29,8 +31,10 @@ principle. The figure of the continuing operations leaves it out.
 2. **A figure per share of such income stops it**, if the value is other than zero in the period.
 3. **A total of such income stops it in the whole filing**, in any period and with any value, zero
    included. Some filers report only the total, not the figure per share. Each gain or
-   loss below the total stops it too, except the element of decision 4. Tax lines and the `DisposalGroup` elements do not,
-   because they also cover disposals that are no discontinued operation. The list also holds the lines that only older
+   loss below the total stops it too, except the element of decision 4. Tax lines do not, because
+   a tax line is no gain or loss. The `DisposalGroup` elements do not, because they also cover disposals that are no
+   discontinued operation. `GainLossOnDispositionOfRealEstateDiscontinuedOperations` stops it too. 56 filings of the
+   measured files report it, and none loses a value. The list also holds the lines that only older
    releases define.
 4. **`DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` does not stop it.** Kimco
    Realty uses this element for its sales of property (0001193125-26-060760).
@@ -63,6 +67,9 @@ a net income and a number of shares.
   tolerance, because a filer rounds the shares, and convertible debt changes the income. It gains little here.
 - The two values that do not agree belong to Gladstone Capital and Seadrill. Both have convertible debt. The diluted
   figure adds the interest back, so the net income alone does not give it.
+- The Notes file of 2012 Q1 tests the elements of the older releases. The rule gives a value to 136 filings. 78 diluted
+  values can be checked, and all 78 agree. Travelzoo had a loss from discontinued operations in 2009, and the rule
+  gives no value for that year (0001193125-12-067884).
 
 ## Consequences
 
@@ -80,6 +87,6 @@ a net income and a number of shares.
 
 ## Sources
 
-- The files `2026_02_notes.zip` to `2026_08_notes.zip` and `2026_10_notes.zip` of
+- The files `2012q1_notes.zip`, `2026_02_notes.zip` to `2026_08_notes.zip` and `2026_10_notes.zip` of
   `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, read on 2026-12-27 in our raw copy
 - The 10-K of Monster Beverage for 2025, `0001104659-26-020831`: 1.94 USD per diluted share
