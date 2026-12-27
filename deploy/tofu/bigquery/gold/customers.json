@@ -57,6 +57,12 @@
       "type": "DATE",
       "mode": "NULLABLE",
       "description": "The date the SEC received the annual report"
+    },
+    {
+      "name": "is_group",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if the member is several customers together, such as `TopTenCustomers`. `customers.sql` holds the rule. It reads the name of the member only"
     }
   ]
 }
