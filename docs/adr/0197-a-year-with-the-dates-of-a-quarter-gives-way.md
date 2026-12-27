@@ -28,8 +28,8 @@ gives the quarter. So the wrong quarter stayed.
 
 1. **A fourth quarter gives way if it equals the year and the nine months are not zero.** The nine months must be
    larger than the rounding of the three values can explain.
-2. **The quarter must lie nearer to each value of the year than to that value less the nine months.** If another filing
-   gives a correct quarter the dates of the year, the quarter stays.
+2. **The quarter must lie nearer to each value of the year than to that value less the nine months.** A filing can
+   give a correct quarter the dates of the year. The quarter then stays if another filing gives the year its correct amount.
 3. **A line with one direction needs a year that is not lower than its nine months**, such as a revenue or a cost.
    Otherwise the year can be the wrong value, and nothing proves the quarter wrong.
 4. **An amount per share needs nine months of more than a third of the quarter, and of more than 1.5 cents.** The
@@ -73,11 +73,14 @@ counts after a series run can differ.
 - If the year is wrong, the derived quarter can be wrong too.
 - `TRANSFORM_VERSION` goes to 61, so the next series run computes every company again.
 - One correct amount becomes empty: the earnings per share of the entity 0001672754 for the fourth quarter of 2016, 0.08
-  USD. Its report 0001144204-17-036865 gives the year 0.079 USD per share next to a net loss, so the year is wrong.
+  USD. The four quarters in its report 0001144204-17-036865 show this amount. The report also gives the year 0.079 USD per
+  share next to a net loss, so the year is wrong. The answer key holds only values of a year, so decision 4 of
+  [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) does not stop the change.
 - If the nine months are at most 1.5 cents per share, the quarter stays, because the rounding can explain them.
 
 ## Sources
 
 - The dataset `candidates` of the project `arkad-dev-516509`, read on 2026-12-27. The script was not committed.
 - The filings 0000202058-26-000015 and 0000202058-25-000173 of L3Harris, 0001564590-22-023675 of Oracle,
-  0001111711-26-000027 of NiSource, and 0000916365-23-000045 of Tractor Supply, read on 2026-12-27 from that dataset.
+  0001111711-26-000027 of NiSource, 0000916365-23-000045 of Tractor Supply, and 0001144204-17-036865 of the entity
+  0001672754, read on 2026-12-27 from that dataset.

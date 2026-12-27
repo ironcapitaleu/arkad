@@ -4253,6 +4253,7 @@ An annual report can show the year with the dates of its last three months.
 
 - A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
 - If the year is wrong, the derived quarter can be wrong too.
+- If the only filed year is wrong, the rule can drop a correct quarter of a line without one direction.
 
 ### Contradicted Total
 

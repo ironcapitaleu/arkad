@@ -76,8 +76,10 @@ const ONE_DIRECTION: [CanonicalElementKind; 30] = [
 ///   cents. The count of shares changes in a year, so a correct quarter can equal the year if the nine months
 ///   are small.
 ///
-/// If another filing gives a correct quarter the dates of the year, the quarter stays. The rule also keeps
-/// each quarter without nine months, because nothing proves it wrong.
+/// A filing can give a correct quarter the dates of the year. The quarter then stays if another filing gives
+/// the year its correct amount. Without such a filing, the rule can drop a correct quarter, for example of a
+/// net income or an amount per share. The rule also keeps each quarter without nine months, because nothing
+/// proves it wrong.
 ///
 /// The rule reads amounts of money and amounts per share. It keeps every count of shares, because an
 /// average of the year can equal the average of the quarter.
