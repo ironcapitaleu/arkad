@@ -64,10 +64,9 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 
 ### Missing or Wrong Figures
 
-Every figure in the product is 100% reproducible: data from an API or a published data file, then fixed rules that a person
-can follow. No machine learning and no scraping takes part. Our rules name the line, and the calculation
-linkbase of the filing fills gaps and proves the sums. The ground truth can come from any source, and the test against it is
-automated. If a figure is missing or wrong, follow the [`data-quality` skill](.claude/skills/data-quality/SKILL.md).
+Fixed rules make every figure in the product, from an API or a published data file. No machine learning and no scraping
+takes part ([ADR 0195](docs/adr/0195-fixed-rules-make-every-figure.md)). If a figure is missing or wrong, follow the
+[`data-quality` skill](.claude/skills/data-quality/SKILL.md).
 
 ### Architecture Decision Records
 
