@@ -130,3 +130,55 @@ files, no filing that the rule reaches has such an element as its cash line.
   company file shows the value, but it does not name the filed fact behind it
   ([STA-1157](https://linear.app/state-machine/issue/STA-1157), accessed 2026-12-27).
 - The Notes reader keeps more rows, so a broken row in one more sum can stop the rules that read the sums of a filing.
+
+## Amendment 3 (2026-12-27): The Cash Without the Consolidated Funds
+
+Decided by the agent of STA-1107.
+
+**Context.** Some managers of funds report the cash only on the axis `ConsolidatedEntities`: one member without the funds that
+they consolidate, and one or more members for these funds. Every cash value has a dimension, so `CashAndEquivalents` is empty. For
+example, Artisan Partners reports 214.446 million USD without the funds and 41.060 for them at the end of 2025
+(0001517302-26-000047). Its wider element is 255.506.
+
+**Decision.**
+
+1. **The member without the funds counts as the cash.** Its name starts with `ConsolidatedEntityExcluding`.
+2. **The filing must prove the split.** All members and the filed restricted cash must add up to the wider element, within the
+   rounding of the values. The member `ParentCompany` does not count, because it is a part of the filer.
+   The linkbase must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and not the wider element.
+   Otherwise the balance sheet can have one cash line for all entities, and the members can come from a note. Without a
+   linkbase, the sum decides alone.
+3. **The rule only fills a gap**, and it runs after the rules above.
+4. **The rule has its own ID, `us-gaap/entity-split/cash-and-equivalents@1`, and its value has no scope.** The member is the
+   cash line on the balance sheet of these filers. The cash of the funds is another line. Other filers report the same line
+   without dimensions, and their value has no scope either.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the member without the funds** | The cash that the filer names as its own |
+| B: the sum of the members | Holds cash that only the investors of the funds can use. It also differs from the value of the years in which the same filer reports the line without dimensions |
+| C: the member without a proof | Wrong if the members overlap or if one is missing |
+
+**Check.** A script that models the rule ran on 2026-12-27 on the stored facts of 15 Notes files, from `2012q1` to `2026_10`. It
+finds 48 dates of nine companies. For three of these dates, the release of 2026-12-27 already has a value, from another filing
+that reports the cash without dimensions. All three are equal to the member without the funds:
+
+- Apollo, 2022-12-31: 8,980 million USD (0001858681-25-000034).
+- Hamilton Lane, 2020-06-30: 71.091 million USD (0001433642-21-000103).
+- StepStone, 2021-12-31: 135.885 million USD (0001796022-23-000011).
+
+The other 45 dates, of eight companies, have no value in the release. The script was not committed. The other archives were
+not measured, and a full replay runs the rule on all of them.
+
+The 48 dates come from 29 filings. The linkbase of each one adds `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or
+`Assets`, and none adds the wider element.
+
+**Consequences.**
+
+- `TRANSFORM_VERSION` goes to 66. Stored units get the values only after a full replay.
+- A filer whose members do not add up still has no value, for example SEI Investments or Voya Financial.
+- `mirror_filed_amounts` in gold holds no amount with dimensions. So the company file shows the value, but it does not name the
+  filed fact behind it ([STA-1157](https://linear.app/state-machine/issue/STA-1157), accessed 2026-12-27). For this reason
+  `gold/sql/files.sql` has no text for the rule.

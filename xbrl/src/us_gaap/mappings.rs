@@ -2873,6 +2873,19 @@ pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
     "CashAndCashEquivalentsRestrictedCashAnd",
 ];
 
+/// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.
+pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
+    "us-gaap/entity-split/cash-and-equivalents@1";
+
+/// The elements of all restricted cash of a filer, in priority order.
+///
+/// An element of only the current or the noncurrent restricted cash is not in the list, because it can be a part.
+pub const ALL_RESTRICTED_CASH: &[&str] = &[
+    "RestrictedCashAndCashEquivalentsAtCarryingValue",
+    "RestrictedCashAndCashEquivalents",
+    "RestrictedCash",
+];
+
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
 pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[

@@ -372,7 +372,7 @@ such line is the only cause, and its label or the rest of its name says what it 
 - A deposit on equipment counts if the label names the equipment, as it does for a clear name.
 - "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
   (0000804269-26-000029).
-- `TRANSFORM_VERSION` goes to 66. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 67. The stored values change only after a full replay.
 
 ## Options Considered
 
