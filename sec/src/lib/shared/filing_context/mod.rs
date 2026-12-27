@@ -63,6 +63,10 @@ impl RegistryHandle {
             .expect(
                 "Given the rules of the one plug-in of the registry, the attach always succeeds",
             )
+            .with_per_share_class_rules(plugin)
+            .expect(
+                "Given the rules of the one plug-in of the registry, the attach always succeeds",
+            )
             .with_template_rules(plugin)
             .expect(
                 "Given the rules of the one plug-in of the registry, the attach always succeeds",

@@ -46,16 +46,19 @@ pub enum Scope {
     /// A value of the cash line of a balance sheet that can also hold restricted cash, for example from
     /// `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`.
     CanIncludeRestrictedCash,
+    /// An amount per share that the filer reports only per class of shares, for example the earnings per share of class A.
+    PerShareClass,
 }
 
 impl Scope {
     /// Every scope, in declaration order.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::ExcludesRestrictedCash,
         Self::IncludesFinanceLeases,
         Self::CostOfTreasuryShares,
         Self::IncludesUnpaidClaims,
         Self::CanIncludeRestrictedCash,
+        Self::PerShareClass,
     ];
 }
 
@@ -67,6 +70,7 @@ impl fmt::Display for Scope {
             Self::CostOfTreasuryShares => write!(f, "CostOfTreasuryShares"),
             Self::IncludesUnpaidClaims => write!(f, "IncludesUnpaidClaims"),
             Self::CanIncludeRestrictedCash => write!(f, "CanIncludeRestrictedCash"),
+            Self::PerShareClass => write!(f, "PerShareClass"),
         }
     }
 }
@@ -158,6 +162,17 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_variant_name_for_per_share_class() {
+        let scope = Scope::PerShareClass;
+
+        let expected_result = "PerShareClass";
+
+        let result = scope.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_parse_each_scope_back_when_the_input_is_its_display_name() {
         let names: Vec<String> = Scope::ALL.iter().map(ToString::to_string).collect();
 
@@ -167,6 +182,7 @@ mod tests {
             Ok(Scope::CostOfTreasuryShares),
             Ok(Scope::IncludesUnpaidClaims),
             Ok(Scope::CanIncludeRestrictedCash),
+            Ok(Scope::PerShareClass),
         ];
 
         let result: Vec<Result<Scope, InvalidValue>> =
