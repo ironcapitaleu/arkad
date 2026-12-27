@@ -137,11 +137,7 @@ impl McpServer {
         Extension(request): Extension<Parts>,
         Parameters(input): Parameters<GetFinancialsInput>,
     ) -> CallToolResult {
-        let answer = match (self.company(&input.cik).await, depth(&request)) {
-            (Ok(file), Ok(depth)) => get_financials(&file, &input, depth, &self.site_url),
-            (Err(error), _) | (_, Err(error)) => Err(error),
-        };
-        tool_result(answer)
+        tool_result(self.financials(&request, &input).await)
     }
 
     #[tool(
@@ -160,6 +156,17 @@ impl McpServer {
 }
 
 impl McpServer {
+    /// Returns the financials of one company, as far as the plan gives them.
+    async fn financials(
+        &self,
+        request: &Parts,
+        input: &GetFinancialsInput,
+    ) -> Result<GetFinancialsAnswer, ToolError> {
+        let depth = depth(request)?;
+        let file = self.company(&input.cik).await?;
+        get_financials(&file, input, depth, &self.site_url)
+    }
+
     /// Returns the segments of one company. A plan without segments reads no file.
     async fn segments(
         &self,
