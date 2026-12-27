@@ -98,11 +98,13 @@ const DISCONTINUED_FLOW_WORDS: [&str; 22] = [
 /// - The filing does not report the discontinued flow with the element of the rule.
 /// - A label of the line names the activity and the discontinued operations, and holds no word that can name another
 ///   amount.
+/// - The line gives no cash flow total of `resolved`.
 /// - No label of the line says this for another activity, and no other line has such a label for this activity.
 ///
-/// The line then needs the same proof as the element of the rule. If the filing reports no total and the element of the line is
-/// not the one of the rule, `resolved` already has the continuing flow as the total. Then only the change in cash can correct
-/// it.
+/// The line then needs the same proof as the element of the rule. If the filing reports no total, the part rule can already give
+/// the continuing flow as the total. Then only the change in cash can correct it. An element of
+/// [`PartAliases::other_part_totals`](super::taxonomy::reference::PartAliases::other_part_totals) stops the part rule, so
+/// the linkbase can also prove its sum.
 ///
 /// Every other candidate of `resolved` stays as it is.
 #[must_use]
@@ -121,7 +123,7 @@ pub fn add_flow_parts(
     let mut added = Vec::new();
     let mut replaced = BTreeSet::new();
     for plugin in plugins_of(copies, registry) {
-        let rules = &rules_of_filing(plugin.flow_part_rules(), copies, labels);
+        let rules = &rules_of_filing(plugin.flow_part_rules(), copies, labels, &candidates);
         let relations: Vec<Option<Relation>> = rules
             .iter()
             .map(|rule| relation_in_linkbase(rule, &filed_sums))
@@ -171,11 +173,12 @@ pub fn add_flow_parts(
 }
 
 /// Returns `rules` with the line that the filer labels as the discontinued flow, for each rule whose own element the filing does
-/// not report.
+/// not report. A line that already gives a cash flow total of `candidates` is no such line.
 fn rules_of_filing(
     rules: &[FlowPartRule],
     copies: &Copies<'_>,
     labels: &LineLabels,
+    candidates: &[Candidate],
 ) -> Vec<FlowPartRule> {
     let lines: BTreeSet<&ConceptName> = copies
         .facts
@@ -183,10 +186,17 @@ fn rules_of_filing(
         .chain(copies.conflicts.iter().filter_map(|ranks| ranks.first()))
         .map(|fact| &fact.concept)
         .collect();
+    let totals: BTreeSet<&ConceptName> = candidates
+        .iter()
+        .filter(|candidate| rules.iter().any(|rule| rule.total == candidate.concept))
+        .flat_map(|candidate| &candidate.inputs)
+        .map(|input| &input.concept)
+        .collect();
     let is_free = |line: &ConceptName| {
-        rules
-            .iter()
-            .all(|rule| *line != rule.continuing && *line != rule.discontinued)
+        !totals.contains(line)
+            && rules
+                .iter()
+                .all(|rule| *line != rule.continuing && *line != rule.discontinued)
     };
     let labeled: Vec<(&ConceptName, &str)> = lines
         .iter()
@@ -1520,6 +1530,27 @@ mod tests {
         ]);
         let labels =
             LineLabels::from_iter([(concept(INVESTING_DISCONTINUED), LINE_LABEL.to_owned())]);
+
+        let expected_result = one(-240, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = amounts_of(
+            CashFlowConcept::InvestingCashFlow,
+            labeled_candidates_of(&facts, &[], &labels),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_investing_total_when_a_label_of_the_operating_total_names_its_discontinued_flow()
+     {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, -40),
+            (CHANGE_IN_CASH, 260),
+        ]);
+        let labels = LineLabels::from_iter([(concept(TOTAL), LINE_LABEL.to_owned())]);
 
         let expected_result = one(-240, "us-gaap/proven-sum/investing-cash-flow@1");
 
