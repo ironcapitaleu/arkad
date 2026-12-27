@@ -13,6 +13,7 @@ mod health;
 mod http_company_data_source;
 mod internal_docs;
 mod json_log;
+mod mcp;
 mod not_found;
 mod openapi;
 mod request_id;

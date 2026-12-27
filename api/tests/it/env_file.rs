@@ -26,14 +26,15 @@ use tokio::net::TcpListener;
 
 use api::config::{
     API_KEY_ENVIRONMENT_ENV_VAR, DATABASE_URL_ENV_VAR, INTERNAL_DOCS_ENABLED_ENV_VAR,
-    PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SUPABASE_URL_ENV_VAR,
+    PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SITE_URL_ENV_VAR, SUPABASE_URL_ENV_VAR,
 };
 use api::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
 /// The variables that the binary reads. Each run removes them from the environment it inherits.
-const CONFIG_ENV_VARS: [&str; 6] = [
+const CONFIG_ENV_VARS: [&str; 7] = [
     PORT_ENV_VAR,
     SUPABASE_URL_ENV_VAR,
+    SITE_URL_ENV_VAR,
     PLAN_LIMITS_ENV_VAR,
     INTERNAL_DOCS_ENABLED_ENV_VAR,
     DATABASE_URL_ENV_VAR,
@@ -44,6 +45,9 @@ const CONFIG_ENV_VARS: [&str; 6] = [
 /// database needs to listen.
 const LOCAL_DATABASE_URL: &str =
     "postgres://postgres.pooler-dev:postgres@127.0.0.1:54329/postgres?sslmode=disable";
+
+/// The URL of a website. The binary sends it no request at start.
+const SITE_URL: &str = "http://127.0.0.1:1";
 
 /// The events of the log line that ends a startup, as `api::logging::ApiEvent` writes them.
 const STARTUP_EVENTS: [&str; 2] = ["api_started", "api_startup_failed"];
@@ -129,7 +133,7 @@ async fn should_listen_on_the_port_of_the_env_file_when_the_shell_sets_no_variab
     let supabase_url = serve_fake_supabase().await;
     let port = free_port();
     let env_file = format!(
-        "PORT={port}\nSUPABASE_URL={supabase_url}\nPLAN_LIMITS='{SAMPLE_PLAN_LIMITS_JSON}'\nDATABASE_URL={LOCAL_DATABASE_URL}\nAPI_KEY_ENVIRONMENT=test\n"
+        "PORT={port}\nSUPABASE_URL={supabase_url}\nSITE_URL={SITE_URL}\nPLAN_LIMITS='{SAMPLE_PLAN_LIMITS_JSON}'\nDATABASE_URL={LOCAL_DATABASE_URL}\nAPI_KEY_ENVIRONMENT=test\n"
     );
     let directory = working_directory("file_only", Some(&env_file));
     let shell_vars = Vec::new();
@@ -174,6 +178,7 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
     let shell_vars = vec![
         (PORT_ENV_VAR, port.to_string()),
         (SUPABASE_URL_ENV_VAR, supabase_url),
+        (SITE_URL_ENV_VAR, SITE_URL.to_owned()),
         (PLAN_LIMITS_ENV_VAR, SAMPLE_PLAN_LIMITS_JSON.to_owned()),
         (DATABASE_URL_ENV_VAR, LOCAL_DATABASE_URL.to_owned()),
         (API_KEY_ENVIRONMENT_ENV_VAR, "test".to_owned()),
@@ -215,6 +220,7 @@ async fn should_fail_to_start_with_the_name_of_the_variable_when_the_database_ur
     let shell_vars = vec![
         (PORT_ENV_VAR, free_port().to_string()),
         (SUPABASE_URL_ENV_VAR, supabase_url),
+        (SITE_URL_ENV_VAR, SITE_URL.to_owned()),
         (PLAN_LIMITS_ENV_VAR, SAMPLE_PLAN_LIMITS_JSON.to_owned()),
         (
             DATABASE_URL_ENV_VAR,

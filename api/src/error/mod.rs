@@ -57,6 +57,9 @@ pub enum ApiError {
     /// The route accepts a login token only, and the request sent an API key.
     #[error("[LoginRequired] The route accepts a login token only")]
     LoginRequired,
+    /// The route accepts an API key only, and the request sent another credential.
+    #[error("[ApiKeyRequired] The route accepts an API key only")]
+    ApiKeyRequired,
     /// A parameter of the request is missing, malformed, or out of range.
     #[error("[InvalidParameter] Parameter '{parameter}' is invalid, Reason: '{reason}'")]
     InvalidParameter {
@@ -94,9 +97,10 @@ impl ApiError {
             Self::NotFound | Self::ApiKeyNotFound => StatusCode::NOT_FOUND,
             Self::InternalError => StatusCode::INTERNAL_SERVER_ERROR,
             Self::NotImplemented => StatusCode::NOT_IMPLEMENTED,
-            Self::MissingCredentials | Self::InvalidCredentials | Self::RevokedApiKey => {
-                StatusCode::UNAUTHORIZED
-            }
+            Self::MissingCredentials
+            | Self::InvalidCredentials
+            | Self::RevokedApiKey
+            | Self::ApiKeyRequired => StatusCode::UNAUTHORIZED,
             Self::LoginRequired | Self::PlanRequired => StatusCode::FORBIDDEN,
             Self::InvalidParameter { .. } => StatusCode::BAD_REQUEST,
             Self::ApiKeyLimitReached => StatusCode::CONFLICT,
@@ -116,6 +120,7 @@ impl ApiError {
             Self::RevokedApiKey => "revoked_api_key",
             Self::PlanRequired => "plan_required",
             Self::LoginRequired => "login_required",
+            Self::ApiKeyRequired => "api_key_required",
             Self::InvalidParameter { .. } => "invalid_parameter",
             Self::ApiKeyLimitReached => "api_key_limit_reached",
             Self::ApiKeyNotFound => "api_key_not_found",
@@ -136,6 +141,7 @@ impl ApiError {
             Self::RevokedApiKey => "Revoked API key",
             Self::PlanRequired => "Plan required",
             Self::LoginRequired => "Login required",
+            Self::ApiKeyRequired => "API key required",
             Self::InvalidParameter { .. } => "Invalid parameter",
             Self::ApiKeyLimitReached => "API key limit reached",
             Self::ApiKeyNotFound => "API key not found",
@@ -150,7 +156,7 @@ impl ApiError {
     pub const fn challenge(self) -> Option<&'static str> {
         match self {
             Self::MissingCredentials => Some("Bearer"),
-            Self::InvalidCredentials | Self::RevokedApiKey => {
+            Self::InvalidCredentials | Self::RevokedApiKey | Self::ApiKeyRequired => {
                 Some(r#"Bearer error="invalid_token""#)
             }
             Self::NotFound
@@ -180,6 +186,7 @@ impl ApiError {
             Self::RevokedApiKey => "The API key is revoked. Create a new key to call the API.",
             Self::PlanRequired => "The plan of the account does not include this request.",
             Self::LoginRequired => "This route accepts a login token only, not an API key.",
+            Self::ApiKeyRequired => "This route accepts an API key only, not a login token.",
             Self::InvalidParameter { .. } => "1 parameter is invalid.",
             Self::ApiKeyLimitReached => {
                 "The account already holds 10 active API keys. Revoke one to create another."

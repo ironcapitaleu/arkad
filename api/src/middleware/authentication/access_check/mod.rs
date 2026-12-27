@@ -1,7 +1,7 @@
 //! # Access Check
 //!
-//! Provides [`check_access`], the middleware that checks the credential and the plan of a `/v1`
-//! call before the handler runs.
+//! Provides [`check_access`], the middleware that checks the credential and the plan of a call to
+//! `/v1` or `/mcp` before the handler runs.
 
 use std::sync::Arc;
 

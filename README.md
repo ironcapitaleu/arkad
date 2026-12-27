@@ -38,6 +38,8 @@ At start, the binary also reads the limits and the depth of each plan from `$PLA
 
 The binary keeps the API keys and the quota counts in the Postgres database of the Supabase project at `$DATABASE_URL`. The URL sets `sslmode=require`, or `sslmode=disable` for the local stack, which has no TLS. With `sslmode=require`, the binary trusts only the root certificate "Supabase Root 2021 CA", which it holds compiled in. `$API_KEY_ENVIRONMENT` is `live` in production and `test` elsewhere. It sets the environment of the keys that the binary creates and accepts. If either variable is missing or invalid, the binary does not start. The binary opens a database connection when a request needs one, so an unreachable database fails the request, not the start.
 
+`$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. If the variable is missing or invalid, the binary does not start.
+
 To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
 
 ```bash
@@ -45,8 +47,9 @@ cp .env.example .env
 cargo run -p api
 ```
 
-A debug build loads `PORT`, `SUPABASE_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `API_KEY_ENVIRONMENT` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
+A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `API_KEY_ENVIRONMENT` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
 
+- `POST /mcp` serves the tools for an AI client over the Model Context Protocol. It accepts an API key only: a login token gets `401` with the code `api_key_required`. The tool `find_company` finds a company by name, ticker, or CIK ([`mcp.md`](api/design/mcp.md)).
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
 - `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`.
@@ -54,15 +57,15 @@ A debug build loads `PORT`, `SUPABASE_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `
 - If `INTERNAL_DOCS_ENABLED=true`, the binary serves Swagger UI at `/internal/docs`. The page is off by default.
 - Every response carries an `X-Request-Id` header.
 - A path that no route matches answers `404` with an RFC 9457 problem body, sent as `application/problem+json`, with the code `not_found`.
-- The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
+- The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards `/mcp` and the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
   - Without the header, the request gets `401` with the code `missing_credentials`.
   - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
-  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials` and `revoked_api_key` add `error="invalid_token"`.
+  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials`, `revoked_api_key`, and `api_key_required` add `error="invalid_token"`.
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
-- After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`.
+- After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`. On `/mcp`, the messages that a client sends on its own do not count ([`mcp.md`](api/design/mcp.md)).
   - Every response after the count carries `RateLimit-Policy` and `RateLimit` for the `day` and the `minute` window, such as `RateLimit: "day";r=876;t=40213, "minute";r=57;t=21`. `r` is the calls left, and `t` the seconds until the window resets. The day resets at 00:00 UTC.
   - A call past the daily limit gets `429` with the code `quota_exceeded`. A call past the per-minute limit gets `429` with the code `rate_limited`. Both carry `Retry-After` with the `t` of that window, and the problem body names the window in `policy` and its reset in `resets_at`. The call does not count, and the handler does not run.
   - A failed count gets `500`, and the handler does not run.

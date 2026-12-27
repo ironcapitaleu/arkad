@@ -16,9 +16,11 @@ use api::config::{
     SUPABASE_ROOT_CERTIFICATE_PEM,
 };
 use api::implementations::{
-    PgAccountPlanRepository, PgApiKeyRepository, PgQuotaStore, SupabaseTokenVerifier,
+    HttpCompanyDataSource, PgAccountPlanRepository, PgApiKeyRepository, PgQuotaStore,
+    SupabaseTokenVerifier,
 };
 use api::logging::{ApiEvent, init_logger};
+use api::routes::McpServer;
 use api::routes::v1::account::api_keys::ApiKeys;
 use api::shared::key_environment::KeyEnvironment;
 use serde_json::json;
@@ -125,7 +127,10 @@ async fn run() -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let Some(verifier) = create_token_verifier(config.supabase_url()).await else {
+    let Some(client) = create_http_client() else {
+        return ExitCode::FAILURE;
+    };
+    let Some(verifier) = create_token_verifier(&client, config.supabase_url()).await else {
         return ExitCode::FAILURE;
     };
     let verifier = Arc::new(verifier);
@@ -134,7 +139,11 @@ async fn run() -> ExitCode {
         AppState::new(verifier, config.plan_limits().clone()),
         pool,
         config.key_environment(),
-    );
+    )
+    .with_mcp_server(McpServer::new(Arc::new(HttpCompanyDataSource::new(
+        client,
+        &format!("{}/data", config.site_url()),
+    ))));
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -218,12 +227,10 @@ fn trusting_supabase(config: PgConfig) -> PgConfig {
         )
 }
 
-/// Fetches the public keys of the Supabase project at `supabase_url` and creates the verifier.
-///
-/// Logs the failure and returns `None` if the HTTP client or the fetch fails.
-async fn create_token_verifier(supabase_url: &str) -> Option<SupabaseTokenVerifier> {
-    let client = match reqwest::Client::builder().build() {
-        Ok(client) => client,
+/// Creates the HTTP client of the binary. Logs the failure and returns `None` if that fails.
+fn create_http_client() -> Option<reqwest::Client> {
+    match reqwest::Client::builder().build() {
+        Ok(client) => Some(client),
         Err(error) => {
             tracing::error!(
                 event = %ApiEvent::StartupFailed,
@@ -232,10 +239,19 @@ async fn create_token_verifier(supabase_url: &str) -> Option<SupabaseTokenVerifi
                 ),
                 context = %json!({}),
             );
-            return None;
+            None
         }
-    };
-    match SupabaseTokenVerifier::fetch(&client, supabase_url).await {
+    }
+}
+
+/// Fetches the public keys of the Supabase project at `supabase_url` and creates the verifier.
+///
+/// Logs the failure and returns `None` if the fetch fails.
+async fn create_token_verifier(
+    client: &reqwest::Client,
+    supabase_url: &str,
+) -> Option<SupabaseTokenVerifier> {
+    match SupabaseTokenVerifier::fetch(client, supabase_url).await {
         Ok(verifier) => Some(verifier),
         Err(error) => {
             tracing::error!(
