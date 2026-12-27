@@ -105,3 +105,48 @@ Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-11
 
 A calculation can also prove a part of `PretaxIncome`, with its own test and its own rule ID
 ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md)). Decision 4 holds for the revenue.
+
+## Amendment 2 (2026-12-27): Gains, and the Revenue of a Regulated Utility
+
+Decided by the agent of [#1097](https://github.com/ironcapitaleu/arkad/pull/1097), accessed 2026-12-27. It widens
+decision 1 in two places. The other decisions stay.
+
+**Reason.** Gold hides the newest periods of two active companies, because they have no revenue there:
+
+- **Air T.** The 10-K for fiscal year 2026 reports a revenue of 327.1 million USD (0000353184-26-000054). Its calculation also
+  adds a gain of 7.0 million USD on the sale of an aircraft, after the operating expenses. Decision 1 accepts no other
+  line that adds, so the proof fails.
+- **Southwest Gas.** Since the sale of its other business, the company reports its whole revenue as
+  `RegulatedOperatingRevenue`: 358.2 million USD for the second quarter of 2026 (0001692115-26-000112). No list held
+  this element.
+
+**Decision.**
+
+1. **A gain after the costs does not stop the proof.** The name of the line must hold the word `Gain`, and the line must
+   stand after a cost line in the order of the linkbase. The name of the line only decides that it is no revenue. The
+   value still comes from an element of the parts.
+2. **`RegulatedOperatingRevenue` counts only with the proof.** The part rule never picks it, because a utility with
+   other businesses reports it for one of them.
+
+**Options.** Measured on 2026-12-27 on the Notes files `2017q3`, `2020q1`, `2025_11`, `2026_02`, and `2026_05` to
+`2026_08`. A script models each option:
+
+| Option for the other line | Periods that it adds | Companies | Equal to the filed total of the same filing |
+| ------------------------- | -------------------: | --------: | ------------------------------------------- |
+| **A gain after the costs (chosen)** | 880 | 202 | 52 of 68 |
+| Any line after the costs | 1,790 | 323 | 102 of 120 |
+
+- The second option also accepts license revenue and royalties that a filer shows after its costs, as Carter's, Columbia
+  Sportswear, and Oxford Industries do. The value then leaves out revenue.
+- The proof without a gain gives 1,571 equal values of 1,854, so the chosen option is not much weaker. A filed total goes first, so no
+  value of the comparison changes.
+- `RegulatedOperatingRevenue` passes the proof in 57 periods of 8 companies. In 22 quarters or years of them, the release of
+  2026-12-27 has no revenue. Among these companies are ONE Gas and York Water.
+
+**Consequences.**
+
+- A filer that gives a second revenue a name with `Gain`, after its costs, gets a revenue that is too low. No case is
+  known.
+- A contract revenue part still goes first. NiSource has 5,347.8 million USD for 2023 from that part, and its regulated
+  revenue is 5,505.4 million USD (0001111711-26-000027). The rule only fills a gap, so this value stays.
+- `TRANSFORM_VERSION` goes to 48. Stored units get the values only after a replay of their filings.

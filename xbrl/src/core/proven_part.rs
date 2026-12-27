@@ -60,13 +60,16 @@ impl Proof {
 /// part is the whole revenue or the whole pretax income.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
-/// stays as it is. The parts are tried in their order.
+/// stays as it is. The parts are tried in their order, then the parts of
+/// [`PartAliases::parts_only_proven`](super::taxonomy::reference::PartAliases::parts_only_proven).
 ///
 /// A part of the revenue is proven if one role of the linkbase holds a chain of sums from the part to the
 /// operating income, and each sum of the chain passes three tests:
 ///
 /// 1. The weight of the part, or of the sum below, is 1.
-/// 2. No other line with a weight above zero has a value other than zero or a conflict. The rule does
+/// 2. No other line with a weight above zero has a value other than zero or a conflict. The one exception is a
+///    gain: a line with the word `Gain` in its name that stands after a cost line, in the order of the linkbase.
+///    For example, Air T adds the gain on the sale of an aircraft after its operating expenses. The rule does
 ///    not see a second revenue that a cost line nets, or that a cost line holds as a negative value.
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
@@ -141,6 +144,7 @@ fn proven_part(
     let (part, reported) = parts
         .parts
         .iter()
+        .chain(&parts.parts_only_proven)
         .filter_map(|part| Some((part, (*values.get(part)?)?)))
         .find(|(part, _)| is_proven(part))?;
     let Reported { fact, value } = reported;
@@ -173,7 +177,8 @@ fn is_first_part(part: &ConceptName, whole: &ConceptAliases) -> bool {
 }
 
 /// Returns `true` if a chain of sums of `role` leads from `line` to one of `incomes`, and `line` is the only
-/// line that adds to each of them. `seen` holds the lines of the chain, so a circle in the linkbase ends.
+/// line that adds to each of them, apart from gains. `seen` holds the lines of the chain, so a circle in the linkbase
+/// ends.
 fn leads_to<'a>(
     line: &'a ConceptName,
     incomes: &[ConceptName],
@@ -185,7 +190,7 @@ fn leads_to<'a>(
         return false;
     }
     role.iter()
-        .filter(|(sum, arcs)| is_only_addition(line, arcs, values) && adds_up(sum, arcs, values))
+        .filter(|(sum, arcs)| is_only_revenue(line, arcs, values) && adds_up(sum, arcs, values))
         .any(|(sum, _)| incomes.contains(sum) || leads_to(sum, incomes, role, values, seen))
 }
 
@@ -233,14 +238,29 @@ fn is_alone_before(
     earlier.next() == Some(line) && earlier.next().is_none()
 }
 
-/// Returns `true` if `line` counts with the weight 1 in `arcs`, and no other line with a weight above zero has a
-/// value other than zero or a conflict.
-fn is_only_addition(line: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+/// Returns `true` if `line` counts with the weight 1 in `arcs`, and each other line with a weight above zero is zero,
+/// has no value, or is a gain after a cost.
+fn is_only_revenue(line: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+    let first_cost = arcs
+        .iter()
+        .position(|arc| arc.weight.is_negative() && is_not_zero(&arc.child, values));
     arcs.iter()
         .any(|arc| arc.child == *line && arc.weight.is_one())
-        && !arcs.iter().any(|arc| {
-            arc.child != *line && arc.weight.is_positive() && is_not_zero(&arc.child, values)
-        })
+        && arcs
+            .iter()
+            .enumerate()
+            .filter(|(_, arc)| {
+                arc.child != *line && arc.weight.is_positive() && is_not_zero(&arc.child, values)
+            })
+            .all(|(position, arc)| {
+                is_gain(&arc.child) && first_cost.is_some_and(|cost| cost < position)
+            })
+}
+
+/// Returns `true` if the name of `concept` says that the line is a gain, for example
+/// `GainLossOnSaleOfPropertyPlantEquipment`.
+fn is_gain(concept: &ConceptName) -> bool {
+    concept.local_name().contains("Gain")
 }
 
 #[cfg(test)]
@@ -258,6 +278,7 @@ mod tests {
 
     const CONTRACT: &str = "RevenueFromContractWithCustomerExcludingAssessedTax";
     const OTHER_REVENUE: &str = "RevenueNotFromContractWithCustomer";
+    const REGULATED: &str = "RegulatedOperatingRevenue";
     const COSTS: &str = "CostsAndExpenses";
     const INCOME: &str = "OperatingIncomeLoss";
     const NET_REVENUE: &str = "ice:RevenuesLessTransactionBasedExpenses";
@@ -382,6 +403,118 @@ mod tests {
         let expected_result = proven(3630);
 
         let result = revenue(&facts, &EXCHANGE);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_a_gain_stands_after_the_costs() {
+        // Air T, fiscal year 2026, 0000353184-26-000054.
+        let facts = [
+            (CONTRACT, 327),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 345),
+            ("airt:GainLossOnSaleOfAircraft", 7),
+            (INCOME, -11),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "airt:GainLossOnSaleOfAircraft", 1),
+        ];
+
+        let expected_result = proven(327);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_gain_stands_before_the_costs() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            ("GainLossOnSaleOfProperties", 100),
+            (COSTS, 700),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "GainLossOnSaleOfProperties", 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_another_revenue_stands_after_the_costs() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            (COSTS, 700),
+            ("LicensesRevenue", 100),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+            (INCOME, "LicensesRevenue", 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_regulated_revenue_when_the_calculation_proves_it() {
+        // Southwest Gas, second quarter of 2026, 0001692115-26-000112.
+        let facts = [(REGULATED, 358), (COSTS, 274), (INCOME, 84)];
+        let sums = [(INCOME, COSTS, -1), (INCOME, REGULATED, 1)];
+
+        let expected_result = proven(358);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unregulated_revenue_adds_to_the_regulated_revenue() {
+        let facts = [
+            (REGULATED, 358),
+            ("UnregulatedOperatingRevenue", 100),
+            (COSTS, 274),
+            (INCOME, 184),
+        ];
+        let sums = [
+            (INCOME, REGULATED, 1),
+            (INCOME, "UnregulatedOperatingRevenue", 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_for_the_regulated_revenue_without_a_linkbase() {
+        let facts = [(REGULATED, 358), (COSTS, 274), (INCOME, 84)];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
