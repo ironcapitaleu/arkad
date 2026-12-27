@@ -205,9 +205,10 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | A main line that the company does not have | `null` for each period, with the same note |
 | No segment entry for the call | An empty list. A note says: "We have no entry for this call. It does not mean that the company reports none." |
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
-| A company without a fiscal year, or without a fiscal quarter, for a call that asks for it | A tool error that asks for the other kind of period |
+| No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
+| No figures for any period | A tool error that says so |
 | An unknown company | A tool error that asks the client to call `find_company` |
-| An unknown line | A tool error that names the lines and metrics of this company |
+| An unknown line | A tool error that names the lines and metrics of this company for the asked kind of period |
 | An empty search, or an input outside its rule | A tool error that names the rule |
 | A failed read, or a file with an unknown `schema_version` | A tool error that says the data is not available now. The log holds the cause |
 

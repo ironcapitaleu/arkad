@@ -27,7 +27,11 @@ pub enum ToolError {
     #[error("[UnknownCompany] We have no company with this CIK, call find_company to get one")]
     UnknownCompany,
 
-    /// The company has no fiscal year with figures, or no fiscal quarter with figures.
+    /// The company has no figures for a fiscal year and none for a fiscal quarter.
+    #[error("[MissingFinancials] We have no annual and no quarterly figures of this company")]
+    MissingFinancials,
+
+    /// The company has no figures for the kind of period of the call, but some for the other kind.
     #[error(
         "[MissingPeriods] We have no figures of this company for this kind of period, ask for the \
         other one: annual or quarterly"

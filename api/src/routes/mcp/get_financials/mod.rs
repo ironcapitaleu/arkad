@@ -12,7 +12,7 @@ use super::ToolError;
 use super::answer_header::{
     AnswerHeader, EMPTY_FIGURE_NOTE, has_an_empty_figure, latest, period_count,
 };
-use crate::shared::company_file::{CompanyFile, Figures, StatementTable};
+use crate::shared::company_file::{CompanyFile, Figures, Financials, StatementTable};
 use crate::shared::depth::Depth;
 
 /// The most lines that one call can ask for.
@@ -110,7 +110,8 @@ pub struct LineFigures {
 ///
 /// Returns:
 /// - [`ToolError::InvalidPeriods`] if the call asks for a number of periods outside 1 to 12.
-/// - [`ToolError::MissingPeriods`] if the company has no period of the kind that the call asks for.
+/// - [`ToolError::MissingFinancials`] if the company has no figures for any period.
+/// - [`ToolError::MissingPeriods`] if the company has figures only for the other kind of period.
 /// - [`ToolError::InvalidLineCount`] if the call names no line, or more than [`MAX_LINES`].
 /// - [`ToolError::UnknownLine`] if the company has no line and no metric of a name.
 pub fn get_financials(
@@ -119,13 +120,18 @@ pub fn get_financials(
     depth: Depth,
     site_url: &str,
 ) -> Result<GetFinancialsAnswer, ToolError> {
-    let table = match input.period {
-        PeriodKind::Annual => &file.financials.annual,
-        PeriodKind::Quarterly => &file.financials.quarterly,
+    let Financials { annual, quarterly } = &file.financials;
+    let (table, other) = match input.period {
+        PeriodKind::Annual => (annual, quarterly),
+        PeriodKind::Quarterly => (quarterly, annual),
     };
     let asked = period_count(input.periods)?.min(table.period_ends.len());
     if asked == 0 {
-        return Err(ToolError::MissingPeriods);
+        return Err(if other.period_ends.is_empty() {
+            ToolError::MissingFinancials
+        } else {
+            ToolError::MissingPeriods
+        });
     }
     let mut notes = Vec::new();
     let periods = match depth {
@@ -360,6 +366,20 @@ mod tests {
         let input = input(&["Revenue"]);
 
         let expected_result = Err(ToolError::MissingPeriods);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_other_kind_of_period_when_the_company_has_no_figures() {
+        let mut file = sample_company_file();
+        file.financials.annual.period_ends.clear();
+        file.financials.quarterly.period_ends.clear();
+        let input = input(&["Revenue"]);
+
+        let expected_result = Err(ToolError::MissingFinancials);
 
         let result = get_financials(&file, &input, Depth::Full, "https://example.com");
 
