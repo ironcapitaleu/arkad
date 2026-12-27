@@ -211,6 +211,20 @@ async fn should_answer_401_invalid_credentials_when_an_oauth_client_lists_the_ke
 }
 
 #[tokio::test]
+async fn should_answer_401_invalid_credentials_when_an_oauth_client_revokes_a_key() {
+    let repository = repository_with(vec![stored_key(1)]).await;
+    let authorization = format!("Bearer {OAUTH_TOKEN}");
+    let key_id = "00000000-0000-0000-0000-000000000001";
+
+    let expected_result = (StatusCode::UNAUTHORIZED, json!("invalid_credentials"));
+
+    let response = post_revoke(state(&repository), &authorization, key_id).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_return_the_name_and_the_environment_when_a_login_token_creates_a_key() {
     let repository = Arc::new(FakeApiKeyRepository::default());
     let body = r#"{ "name": "CI pipeline" }"#;

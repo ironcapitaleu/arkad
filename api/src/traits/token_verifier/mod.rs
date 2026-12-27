@@ -25,8 +25,8 @@ pub use token_error::TokenError;
 pub trait TokenVerifier: Send + Sync {
     /// Verifies the signature and the claims of a login token.
     ///
-    /// A token that an OAuth client got passes too, and [`VerifiedToken::oauth_client_id`] names the
-    /// client. The caller decides whether it accepts such a token.
+    /// A token of an OAuth client passes too, so the caller must check
+    /// [`VerifiedToken::oauth_client_id`].
     ///
     /// # Errors
     ///
