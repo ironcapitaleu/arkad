@@ -38,8 +38,8 @@ use super::unit::Unit;
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
 /// - They disagree, or the candidate is blocked: the filed sum replaces the candidate. A higher candidate also gives
 ///   way, even if a line is unclear.
-/// - The filed sum has no counted line, and each input of the candidate is another purchase by its labels, or an
-///   investment next to the filer's own line (step 2): the zero replaces it.
+/// - The filed sum has no counted line, and step 2 leaves out each input of the candidate: the zero replaces it. Step 2
+///   leaves out an input by its labels, or because of the filer's own line.
 /// - The filed sum has no counted line in any other case, or the filing proves none: the candidate stays as it is.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total

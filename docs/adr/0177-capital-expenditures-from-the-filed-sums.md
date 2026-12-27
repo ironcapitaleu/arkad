@@ -106,6 +106,7 @@ a name that the words do not know can hide a purchase, and the value is then too
 
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
 2026-12-27. It limits decision 2, and it changes the values of American Electric Power and Starwood in Amendment 1.
+It also lets the zero replace the value of a real estate line, or of a line below it.
 
 **Reason.** `PaymentsToAcquireProductiveAssets` and `PaymentsToAcquireOtherProductiveAssets` say only that the filer bought
 something. Some filers use them for the purchase of a business, and Amendment 1 counts these lines:

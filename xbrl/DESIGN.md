@@ -2527,10 +2527,10 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if each
-  input is another purchase by its labels, or an investment next to the own line of the filer. It needs a proven sum
-  with no counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement
-  of the filing stops it, also if that sum proves nothing.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the
+  rule leaves out each input, by its labels or because of the own line of the filer. It needs a proven sum with no
+  counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the
+  filing stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
 - **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
   zero is the weakest value. In a fourth quarter, two confirmed values fit, whatever their kinds. Nine months with none
