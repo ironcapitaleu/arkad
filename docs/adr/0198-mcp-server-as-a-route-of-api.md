@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-27 |
-| Decided by | The owner chose the route of `api` and the company files as the source. The agent of STA-1148 chose the count of the calls and the server without state |
+| Decided by | The owner chose the route of `api` and the company files as the source. The agent of STA-1148 chose the server without state |
 | Ticket | [STA-1148](https://linear.app/state-machine/issue/STA-1148), accessed 2026-12-27 |
 
 ## Context
@@ -11,12 +11,10 @@
 An AI client, such as Claude, reads figures through a server of the Model Context Protocol (MCP).
 The server needs a place to run, a check of the caller, and a source for the figures.
 
-`api` already checks API keys and login tokens (`check_access`) and counts the calls of an account
-(`enforce_quota`). The routes of `/v1` that read figures do not exist yet. The company files hold
-every figure that the first tools need.
-
-An AI client sends more than tool calls. It starts the connection and asks for the list of tools on
-its own, so the user does not see these calls.
+`api` has a middleware that checks API keys and login tokens (`check_access`) and one that counts the
+calls of an account (`enforce_quota`). Both guard the routes under `/v1/account`, which accept login
+tokens only. The routes of `/v1` that read figures answer `501` and run neither. The company files
+hold every figure that the first tools need.
 
 The choice binds STA-1149 to STA-1152.
 
@@ -30,15 +28,13 @@ The choice binds STA-1149 to STA-1152.
 
 ## Decision
 
-1. **The MCP server is the route `/mcp` of `api`.** It uses `check_access` and `enforce_quota`
-   unchanged, before a tool runs.
+1. **The MCP server is the route `/mcp` of `api`, for API keys only.** It uses `check_access` and
+   `enforce_quota` unchanged, before a tool runs. `check_access` gives a login token API access on
+   every plan, so the route refuses a login token first.
 2. **The tools read the company files, behind a port.** If the files move behind a check, or the
    figures come from a database, only the adapter changes.
-3. **Only a tool call counts toward the quota, as one call.** A protocol call needs a valid key and
-   costs nothing. The list of free methods is fixed. Every other message counts, also one that the
-   server cannot read, so a new method is never free by accident.
-4. **The server keeps no state between two calls.** It opens no session, and answers each `POST`
-   with one JSON body.
+3. **The server keeps no state between two calls.** It opens no session. It answers a request with one
+   JSON body, and a notification with `202` and no body.
 
 ## Options Considered
 
@@ -50,14 +46,9 @@ Read on 2026-12-27 on `main` at `12d41cf`.
 | B: a separate service on Cloud Run | Must move to a shared crate, or be built twice | A service, an image, and its access to the database | Rust |
 | C: a function on Cloudflare Pages, next to the files | Must be built again | A function and its access to the database | JavaScript |
 
-- A reuses the check that already guards `/v1`, so one leaked or revoked key acts the same on both.
+- A uses the check that the read routes of `/v1` will need too, so a revoked key stops on both.
 - B separates the load of AI clients from `/v1`. The first version has no load to separate.
 - C is nearest to the files, but it needs a second copy of the rules for keys, plans, and quotas.
-
-| Option for the count | Effect |
-| -------------------- | ------ |
-| **Only tool calls count (chosen)** | The user pays for what they ask |
-| Every message counts | To connect costs several calls before the first question, and a client decides how many |
 
 | Option for the state | Effect |
 | -------------------- | ------ |
@@ -66,8 +57,7 @@ Read on 2026-12-27 on `main` at `12d41cf`.
 
 ## Consequences
 
-- A caller can send protocol calls without a limit from the quota. Each one needs a valid key, reads
-  no company file, and returns the same short text.
+- `/mcp` is the first route where an API key reaches a handler.
 - The server cannot send a message on its own, such as "the list of tools changed".
 - A fault in `/mcp` can stop `/v1`, because both run in one process.
 - The company files stay at public addresses, so the key guards the server and not the files.
@@ -88,5 +78,5 @@ Read on 2026-12-27 on `main` at `12d41cf`.
   accessed 2026-12-27): a custom connector can send a fixed header.
 - ([Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp), accessed
   2026-12-27): `claude mcp add` takes a header.
-- ([MCP server: comparison and recommendation](https://linear.app/state-machine/document/mcp-server-comparison-and-recommendation-e23df1842ca3),
+- Linear document ([MCP server: comparison and recommendation](https://linear.app/state-machine/document/mcp-server-comparison-and-recommendation-e23df1842ca3),
   accessed 2026-12-27).

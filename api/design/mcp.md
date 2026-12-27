@@ -8,7 +8,8 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 `get_segments`.
 
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
-`api`, and why only tool calls count toward the quota.
+`api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
+calls count toward the quota.
 
 Status: a design. No code implements it.
 
@@ -18,35 +19,56 @@ A client sends each message as `POST /mcp`, with an API key in the header `Autho
 
 ```mermaid
 flowchart TB
-    C["Client: POST /mcp"] --> K{"Valid API key or login token,<br/>and a plan with API access?"}
+    C["Client: POST /mcp"] --> K{"Valid API key,<br/>and a plan with API access?"}
     K -->|no| E1["401 or 403.<br/>No tool runs"]
     K -->|yes| T{"Is the message<br/>a protocol call?"}
     T -->|"yes: start, ping, tool list"| P["Answer of the protocol"]
-    T -->|"no: tool call, or unknown"| Q{"Below the quota?"}
+    T -->|"no"| Q{"Below the quota?"}
     Q -->|no| E2["429.<br/>No tool runs"]
-    Q -->|yes| R["Tool"]
+    Q -->|yes| M{"Is it a tool call?"}
+    M -->|no| E3["Error of the protocol"]
+    M -->|yes| R["Tool"]
     R --> S["Port for company data"]
     S -->|"cache, else HTTP"| F["Company file or company list"]
 ```
 
-- **The key check and the quota are the ones of `/v1`.** `check_access` runs first, then the quota.
-  Both answer with the problem body of `/v1`.
+- **The key check and the quota are the middleware of `/v1/account`.** `check_access` runs first,
+  then the quota. Both answer with the problem body of `/v1`.
+- **`/mcp` accepts an API key only.** `check_access` also accepts a login token and gives it API
+  access on every plan, so `/mcp` answers `401` to a login token before `check_access` runs.
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
 - **A protocol call needs a valid key, but costs nothing.** These are `initialize`, `ping`,
-  `tools/list`, `server/discover`, and every message that starts with `notifications/`. The client
-  sends them on its own. A body that the server cannot read, or with another method, costs one call.
+  `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
+  client sends them on its own. A body that the server cannot read, or with another method, costs
+  one call.
+- **A body has 64 KB at most.** The server reads the whole body before it counts the call.
 - **The server keeps no state between two calls.** Cloud Run can stop the service and start it again
   without a break for the client.
+
+## Protocol
+
+The library `rmcp` handles the protocol. It knows the revisions of MCP up to 2026-07-28, and an older
+client starts with `initialize`.
+
+| Message | Answer |
+| ------- | ------ |
+| A request | One JSON body, no stream |
+| A notification | `202` with no body |
+| An unknown method | The error `-32601` of JSON-RPC |
+| An unknown tool | The error `-32602` of JSON-RPC |
+| `GET` or `DELETE` | `405`, because the server has no session |
+| A header `Origin` | `403`. A browser sends this header, and no web page calls the server |
 
 ## Source of the Figures
 
 The tools read `companies.json` and `companies/{cik}.json`.
 [`gold/DESIGN.md`](../../gold/DESIGN.md) describes both. A tool never reads another source and never
-computes a figure.
+computes a figure. An answer gives the `as_of` date of the file as `data_date`.
 
 The files sit behind a port of `api`, so another source needs a new adapter only. The first adapter
-reads the files over HTTP. It has a base address from the configuration, a time limit, and a cache
-with a limit on time and size.
+reads the files over HTTP. It has a time limit, and a cache with a limit on time and size. The configuration holds the address of
+our website. The files are at `/data/` of this address, and the company pages are at `/companies/`. So
+the link in an answer opens the page with the same figures.
 
 **The company files are at public addresses.** A person who knows an address can read a whole file
 without a key. The rules below protect the MCP server, not the files.
@@ -86,6 +108,9 @@ name, then a name that starts with the text, then a name that holds it.
 | `periods` | number | 1 to 12, counted back from the latest. Default 5 |
 | `lines` | list of text | 1 to 15 names of a line or a metric. Default: the main lines |
 
+A line with a figure that gold computed from filed figures, such as a fourth quarter, has the key
+`derived`, with one `true` or `false` per period.
+
 The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
@@ -99,7 +124,7 @@ and `Equity`.
   "company": { "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] },
   "currency": "USD",
   "data_date": "2026-12-27",
-  "company_page": "https://arkadic.com/companies/0000320193",
+  "company_page": "https://arkadic.dev/companies/0000320193",
   "period": "annual",
   "period_ends": ["2025-09-27", "2026-09-26"],
   "lines": [
@@ -118,7 +143,9 @@ and `Equity`.
 | `periods` | number | 1 to 12 fiscal years, counted back from the latest. Default 5 |
 | `axis` | `business`, `geographic`, `product`, or `subsegment` | Default: all four |
 
-An answer holds 40 entries at most. If the company has more, a note says so and asks for one `axis`.
+The answer leaves out an entry with no value in the chosen years, because most of these segments
+ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
+latest year, and a note gives the number of the others.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }
@@ -129,7 +156,7 @@ An answer holds 40 entries at most. If the company has more, a note says so and 
   "company": { "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] },
   "currency": "USD",
   "data_date": "2026-12-27",
-  "company_page": "https://arkadic.com/companies/0000320193",
+  "company_page": "https://arkadic.dev/companies/0000320193",
   "fiscal_year_ends": ["2025-09-27", "2026-09-26"],
   "segments": [
     {
@@ -140,12 +167,13 @@ An answer holds 40 entries at most. If the company has more, a note says so and 
       "operating_income": [72480000000, 86008000000]
     }
   ],
-  "notes": ["Each axis splits the same revenue in its own way. Never add entries of two axes."]
+  "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it."]
 }
 ```
 
-The example shows one entry of the answer. `part_of` names the business segment that holds the
-entry. The value of the entry is already in the value of that segment.
+The example shows one entry of the answer. `name` is the `full_name` of the file. `part_of` is the name
+of the business segment that holds the entry. The value of the entry is already in the value of that
+segment.
 
 ## Answers Without a Figure
 
@@ -169,8 +197,8 @@ its call. The text never holds an address of a file.
 - 15 lines at most per call, and 40 segment entries at most.
 - 5 companies at most per search. No tool returns the list of all companies.
 - No tool returns a whole company file.
-- The depth of the plan holds as on `/v1`. A plan with recent years only gives those years, and
-  `get_segments` answers with a tool error.
+- The tools apply the `Depth` of the plan. A plan with recent fiscal years only gives those years, or
+  four quarters for each of them. `get_segments` answers such a plan with a tool error.
 
 ## What the Tools Never Do
 
