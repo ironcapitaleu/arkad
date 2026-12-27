@@ -56,9 +56,9 @@ lowers one, or changes a correct figure, it does not merge.
 | ----------------- | ----- |
 | Prove: revenue, pretax income | The linkbase proves a part as the whole, only if the synonym rules give no value. It never corrects a value |
 | Prove: operating, investing, and financing cash flow | The linkbase or the change in cash relates the two filed parts, if the filing has no total |
-| Prove: cash | The linkbase shows that an element with restricted cash is the cash line of the balance sheet, only if the synonym rules give no value |
+| Prove: cash | The linkbase shows that an element that can also hold restricted cash is the cash line of the balance sheet, only if the synonym rules give no value |
 | Prove: capital expenditures | The linkbase adds the lines. It confirms or replaces the value of another rule. It gives zero if the proven statement has no such line and no unclear line |
 | Prove: all others | The linkbase has no part in the value |
-| Show the source | The company file names the facts and the rule for 17 lines. For revenue, pretax income, operating cash flow, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |
+| Show the source | The company file names the facts and the rule for 17 lines. For revenue, pretax income, operating cash flow, cash, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |
 | Checks | They run on each build ([`daily_build.md`](../../gold/design/daily_build.md)) |
 | Benchmark | The repository holds no answer key and no report |

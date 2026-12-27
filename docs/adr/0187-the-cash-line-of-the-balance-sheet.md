@@ -74,3 +74,8 @@ sheet shows no label for the element.
 - The filings 0001306830-26-000031 of Celanese, 0000059558-26-000016 of Lincoln National, 0000908255-26-000011 of
   BorgWarner, and 0001618755-26-000009 of Restaurant Brands.
 - The release of the gold files of 2026-12-26.
+
+## Amendment 1 (2026-12-27): The Limit "Only Fills a Gap" Ends Later
+
+Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets the proven cash line replace a value
+that is only a part of it. The limit of decision 4 holds until the step of ADR 0188 for the cash merges.

@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-26 |
-| Decided by | The owner |
+| Decided by | The owner. The agent of STA-1107 decided that the change in cash still only fills a gap, and that the cash gets its own test |
 | Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105) and [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-26 |
 
 ## Context
@@ -28,24 +28,24 @@ gives 6,642.2.
 1. **Synonym rules find the line. The filing decides if the line is the total or a part.** The calculation linkbase decides
    first. The tests of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md),
    [ADR 0182](0182-a-cash-flow-total-from-its-two-filed-parts.md),
-   [ADR 0183](0183-a-calculation-proves-a-revenue-part.md), and
-   [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md) stay as they are. The limit "only fills a gap" of
-   ADR 0183 and ADR 0185, decision 2, ends for a figure when its step of decision 5 merges. The step for a cash flow
-   also ends the limit of ADR 0182 to filings without a total, but only for the linkbase. The change in cash still only
-   fills a gap.
+   [ADR 0183](0183-a-calculation-proves-a-revenue-part.md),
+   [ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md), and
+   [ADR 0187](0187-the-cash-line-of-the-balance-sheet.md) stay as they are. The limit "only fills a gap" of ADR 0183,
+   ADR 0185, and ADR 0187 ends for a figure when its step of decision 5 merges. The step for a cash flow also ends the
+   limit of ADR 0182 to filings without a total, but only for the linkbase. The change in cash still only fills a gap.
 2. **If the linkbase shows that the line is a part, the proven total counts.** A line is a part only if a sum above it is
-   the same figure. If no sum above it is the figure, the line is not a part, and its value stays. The
-   tests of decision 1 say if the value is proven. The rule covers a filed total too, which is the
-   value of an alias. If the sum is the figure but the filing does not prove its amount, the figure stays empty. A proven
-   part never replaces a filed total.
+   the same figure. If no sum above it is the figure, the line is not a part, and its value stays. The tests of decision 1
+   say if the value is proven. The rule covers a filed total too, which is the value of an alias. If the sum is the figure
+   but the filing does not prove its amount, the figure stays empty. A proven part never replaces a filed total. For the
+   cash, the total is not a sum. It is the cash line of the balance sheet that ADR 0187 proves. So the step for the cash
+   adds a test that says when a filed value is only a part of this line.
 3. **If nothing decides, the value stays and counts as not proven.** The provenance says if the value is proven.
 4. **The benchmark and the checks come first.** A change that replaces or removes a present figure merges only after a
    run gives its scores. This covers proofs and synonym rules. It also covers a value that fills a gap in one filing but
    replaces the figure from another filing. A change that only adds figures can merge without a run. A change that lowers
    a score, or changes a correct figure, does not merge.
-5. **One figure at a time, revenue first.** Each step compares the old and the new values of all companies. The
-   tests of ADR 0183 and ADR 0185 prove only that a part is the whole. So the steps for the revenue and the pretax income
-   each add a test that says which sum above the line is the figure, and what happens if two sums fit.
+5. **One figure at a time, revenue first.** Each step compares the old and the new values of all companies. The tests of
+   ADR 0183 and ADR 0185 prove only that a part is the whole. So the steps for the revenue and the pretax income each add a test that says which sum above the line is the figure, and what happens if two sums fit.
 
 ## Options Considered
 
