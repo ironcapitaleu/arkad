@@ -1,0 +1,6 @@
+{
+  "description": "If a report gives two members the same share and the names differ only in the spelling, one row stays: a member with a link first, then the longer member. Both rows stay if the shares differ, if the names differ, or if the members come from two reports.",
+  "sql": "customers.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,13 @@
+[
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "USGovernment", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.68, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "UnitedStatesGovernment", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.68, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "CustomerA", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.12, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "CustomerB", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.12, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "USNavy", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "UnitedStatesNavy", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.3, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-25-000008", "cik": "0001069258", "member": "USGovernment", "benchmark": "SalesRevenueNet", "period_end": "2024-12-31", "share": 0.68, "source": "instance", "unit_key": "2025-02-26"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "Fed-Ex", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.15, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "FedEx", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.15, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "TMobileUS", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.17, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001069258-26-000013", "cik": "0001069258", "member": "TMobileUnitedStates", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.17, "source": "instance", "unit_key": "2026-02-25"}
+]

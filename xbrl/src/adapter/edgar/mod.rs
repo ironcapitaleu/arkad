@@ -18,6 +18,7 @@
 //! - `linkbase`: The `XLink` attributes of a linkbase, and the parts of a locator `href`.
 //! - [`frame`]: The `frame` field of a data point.
 //! - [`quarter`]: The calendar quarter of a frame.
+//! - [`registrant`]: The facts of the filer in a combined report of two or more registrants.
 
 pub(crate) mod as_is;
 pub mod calculations;
@@ -28,3 +29,4 @@ pub mod labels;
 mod linkbase;
 pub mod notes;
 pub mod quarter;
+pub mod registrant;
