@@ -102,8 +102,18 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
 name, then a name that starts with the text, then a name that holds it. In each group, a company with a
 ticker comes first, then the shorter name. The search compares only letters and digits, and
-ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds
-`MCDONALDS CORP`.
+ignores case. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds `MCDONALDS CORP`. Spaces and
+signs count only for a match inside a name.
+
+A match inside a name counts only if one of these holds:
+
+- It crosses no space of the name, so `donalds` finds `McDonald's Corp`.
+- It starts after a space, so `cocacola` finds `THE COCA COLA CO`.
+- The query and the matched part of the name have a space or a sign at the same places, so
+  `morgan chase` finds `JPMORGAN CHASE & CO`. An apostrophe does not count.
+
+The match of `ikea` in `STRIKE AXE, INC` starts inside `STRIKE` and ends in `AXE`, but the query has no
+space. So `ikea` does not find this company.
 
 ```json
 { "query": "AAPL" }
