@@ -83,7 +83,7 @@ pub fn parse(
     })?;
     let children: HashSet<&ConceptName> = sums.iter().map(|arc| &arc.child).collect();
     let mut members = BTreeMap::new();
-    let mut lines = Vec::new();
+    let mut line_labels = Vec::new();
     let links = document
         .descendants()
         .filter(|node| node.has_tag_name((LINK_NAMESPACE, LABEL_LINK)));
@@ -98,13 +98,13 @@ pub fn parse(
                 && let Ok(line) = concept(href, filing)
                 && children.contains(&line)
             {
-                lines.push((line, text.to_owned()));
+                line_labels.push((line, text.to_owned()));
             }
         }
     }
     Ok(FilingLabels {
         members: members.into_values().collect(),
-        lines: lines.into_iter().collect(),
+        lines: line_labels.into_iter().collect(),
     })
 }
 

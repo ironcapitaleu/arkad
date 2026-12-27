@@ -712,7 +712,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// The lines of McDonald's (0000063908-26-000035), with other amounts.
+    /// The lines of the filing 0000063908-26-000035, with other amounts.
     #[test]
     fn should_leave_out_a_general_line_when_its_label_names_the_purchase_of_businesses() {
         let rows = [(INVESTING, -120), (PROPERTY, 100), (PRODUCTIVE_ASSETS, 20)];
