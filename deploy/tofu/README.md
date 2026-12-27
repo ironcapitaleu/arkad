@@ -17,7 +17,7 @@ and the state.
 | `variables.tf` | The inputs, with their validations |
 | `locals.tf` | The names built from the variables |
 | `workload_identity.tf` | The pool and the provider of Workload Identity Federation for GitHub Actions |
-| `storage.tf` | The raw store, dataset, and control buckets. `gold.tf` creates the bucket of the gold files |
+| `storage.tf` | The raw store, dataset, and control buckets, and the bucket of the benchmarks. `gold.tf` creates the bucket of the gold files |
 | `registry.tf` | The Docker repository `arkad` of Artifact Registry, with immutable tags and the cleanup policies |
 | `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
 | `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
@@ -42,7 +42,7 @@ and the state.
 | `github_repository_id` | `851844471` | `851844471` | The numeric ID of that repository, which a new repository under the same name does not get |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | `attribute.environment/production` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
-| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
+| `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets and the bucket of the benchmarks, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 | `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
 | `supabase_project_ref` | The output `project_ref` of [`supabase/`](supabase/README.md) | The same output | The reference of the Supabase project. `api` gets `https://<reference>.supabase.co` as `SUPABASE_URL` |
 | `plan_limits` | The made-up numbers of [`.env.example`](../../.env.example), as JSON on one line | The limits that the owner sets | The limits and the depth of each plan, `PLAN_LIMITS` of `api` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
