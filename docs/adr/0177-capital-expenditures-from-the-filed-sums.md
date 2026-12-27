@@ -127,7 +127,8 @@ of property, and theirs is capital spending.
    a label names a purchase of a business or of another asset, with a word such as `acquisition`, `business`, `merger`,
    `intangible`, or `digitalasset`.
 2. **It still counts in three cases.** A label names a counted line, such as "Acquisition of property and equipment". Or no label
-   names another purchase. Or the filing gives no label.
+   names another purchase. Or the filing gives no label. A label
+   with a general word, such as "Acquisition of productive assets", repeats the name of the element, so it names no other purchase.
 3. **If no other line counts, the zero replaces the value of an element whose label names another purchase.** Without this, the alias keeps
    the amount that the label rules out.
 4. **The labels come from the filing.** A Notes filing gives the label of its cash flow statement (`pre.tsv`). An instance filing
@@ -152,6 +153,8 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
   8,583 million USD in 2025, without the 3,453 million of "Acquisitions of Generation Facilities" (0000004904-26-000013). Norfolk
   Southern leaves out its purchase of a railway line (0001628280-25-046128). Brookdale and Sonida leave out purchases of senior
   homes. A filer that reports the same purchase under `PaymentsToAcquireRealEstate` still counts it, so two such companies can differ.
+- "Capital acquisitions" does not count, because the names of blank check companies have the same words. No filer in these files uses
+  the label.
 - A takeover with a label that has none of the words still counts. So does one in a filing that proves no sum.
 - If the 10-K names the takeover and the 10-Q does not, the derived fourth quarter is too low.
 - **The two lanes can sort one line differently**, because the label file does not say which label the statement shows. Of

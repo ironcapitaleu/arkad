@@ -2492,8 +2492,8 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
-  bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label that
-  only repeats the general word says nothing. The
+  bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
+  with a word of `general` repeats the name of the element, so it names no other purchase. The
   caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is

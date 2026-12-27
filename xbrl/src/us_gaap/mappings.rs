@@ -3273,6 +3273,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "capitalandintangible",
         "fixedandintangible",
         "intangibleandtangible",
+        "landacquisition",
         "longlived",
         "pp&e",
         "tangibleandintangible",

@@ -49,8 +49,8 @@ pub struct FiledSumRule {
 /// The words that sort a line of a filed sum by the name of its element.
 ///
 /// Every word is in lowercase and matches any part of the name in lowercase. So the words sort the elements
-/// of the taxonomy and the elements of the filer alike. `general`, `other_purchases`, and `counted_labels` sort by the
-/// labels of the filer.
+/// of the taxonomy and the elements of the filer alike. If a name counts only through a word of `general`, the labels
+/// of the filer decide, with `other_purchases`, `counted_labels`, and the other words of `counted`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct LineWords {
     /// The words that the sort removes from a name or a label first, because they name the section or a purchase that
