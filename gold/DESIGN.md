@@ -1075,8 +1075,8 @@ The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
 section holds two lists and one table:
 
-- **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and one sentence
-  for the `reason` of the rule.
+- **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and the `reason` of the
+  rule in one to three sentences.
 - **`facts`** has one row per filed fact: the `element`, of US GAAP or of the filer, the `value` as filed, `period_start`,
   `period_end`, and the `accession_number` of the filing. A fact is in the currency of the company.
 - **`values`** has one entry per value, sorted by concept, block, and period end:
