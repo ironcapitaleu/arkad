@@ -155,15 +155,24 @@ impl McpServer {
         Extension(request): Extension<Parts>,
         Parameters(input): Parameters<GetSegmentsInput>,
     ) -> CallToolResult {
-        let answer = match (self.company(&input.cik).await, depth(&request)) {
-            (Ok(file), Ok(depth)) => get_segments(&file, &input, depth, &self.site_url),
-            (Err(error), _) | (_, Err(error)) => Err(error),
-        };
-        tool_result(answer)
+        tool_result(self.segments(&request, &input).await)
     }
 }
 
 impl McpServer {
+    /// Returns the segments of one company. A plan without segments reads no file.
+    async fn segments(
+        &self,
+        request: &Parts,
+        input: &GetSegmentsInput,
+    ) -> Result<GetSegmentsAnswer, ToolError> {
+        if depth(request)? != Depth::Full {
+            return Err(ToolError::SegmentsNotInPlan);
+        }
+        let file = self.company(&input.cik).await?;
+        get_segments(&file, input, &self.site_url)
+    }
+
     /// Reads the file of the company with the CIK `cik`.
     async fn company(&self, cik: &str) -> Result<Arc<CompanyFile>, ToolError> {
         let cik = parse_cik(cik)?;
