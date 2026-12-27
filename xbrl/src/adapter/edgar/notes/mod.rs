@@ -56,8 +56,8 @@ pub struct NotesFiling {
     /// The `tag` rows of the members that the `dim` rows name, at most one per member.
     pub members: Vec<MemberTagRow>,
     /// The `cal` rows of each group with a US GAAP total of the investing cash flow, the operating income, the pretax
-    /// income, the net income available to common shareholders, or the total of the liabilities and the equity as a parent, or with a total of the operating cash flow, the income tax, or cash with restricted cash as a child, in
-    /// the order of `grp` and `arc`. Empty if the filing has no such group, as in an IFRS filing.
+    /// income, the net income available to common shareholders, or the total of the liabilities and the equity as a parent, or with a total of the operating cash flow, the income tax, or cash with restricted cash as a child. The rows also hold each group in
+    /// which a line of `AssetsCurrent` or `Assets` has `Cash` in its name. The rows are in the order of `grp` and `arc`. Empty if the filing has no such group, as in an IFRS filing.
     pub cal: Vec<CalRow>,
     /// The `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet whose tag is a child in [`NotesFiling::cal`].
     pub line_labels: Vec<LineLabelRow>,

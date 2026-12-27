@@ -687,7 +687,8 @@ fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
     }
 }
 
-/// Returns the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+/// Returns the rule that takes the cash line of the balance sheet, if the filer reports it with another element than
+/// the one for cash and cash equivalents.
 fn cash_balance_line() -> BalanceLineRule {
     BalanceLineRule {
         element: BalanceSheetConcept::CashAndEquivalents.element(),
@@ -697,6 +698,7 @@ fn cash_balance_line() -> BalanceLineRule {
         scope: Scope::CanIncludeRestrictedCash,
         totals: concepts(mappings::TOTALS_WITH_CASH),
         shares: concepts(mappings::SHARES_OF_CASH),
+        word: "cash",
         extra_word: "restrictedcash",
         ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
     }

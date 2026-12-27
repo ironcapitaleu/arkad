@@ -1,13 +1,13 @@
 //! # Balance Line
 //!
 //! Provides [`add_balance_lines`], which takes a line of the balance sheet as a standard concept, although the filer
-//! reports it with a wider element.
+//! reports it with another element.
 //!
 //! The rules come from [`BalanceLineRules::balance_line_rules`], so this module names no concept of a taxonomy.
 
 use std::collections::BTreeSet;
 
-use bigdecimal::{One, Zero};
+use bigdecimal::{BigDecimal, One, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
@@ -24,8 +24,8 @@ use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
-/// Adds one candidate for each instant in which `sums`, the calculation linkbase of the filer, has a wider element as
-/// a line of the balance sheet.
+/// Adds one candidate for each instant in which `sums`, the calculation linkbase of the filer, shows that another element
+/// is the line of the balance sheet for the standard concept.
 ///
 /// Only instants without dimensions count. An instant with a candidate of the standard concept, blocked or not, stays
 /// as it is. The first line of [`BalanceLineRule::lines`] counts that passes these tests:
@@ -36,6 +36,14 @@ use super::taxonomy::registry::Registry;
 ///    other than zero or a conflict.
 /// 3. The filing reports no extra amount other than zero at any instant and in any dimensions. So the
 ///    filer gives no sign that the line holds more than the standard concept.
+///
+/// If no such line exists, a line with another element can count. Tests 1 and 3 stay, and these three tests replace test 2:
+///
+/// - The sum has no other cash line with a value other than zero or a conflict. A cash line has [`BalanceLineRule::word`] in
+///   its name, or is one of [`BalanceLineRule::shares`].
+/// - The line itself has this word in its name.
+/// - Its value equals the one of a wider element. Most filers end the cash flow statement with this element. For example,
+///   Target reports both with 5,411 million USD, and the element of its cash line can also hold short-term investments.
 ///
 /// The candidate has the confidence [`Confidence::Synonym`], the rule [`BalanceLineRule::rule`], and the scope
 /// [`BalanceLineRule::scope`]. So [`newest_filing`](super::dedup::newest_filing) prefers a filed total without a scope
@@ -96,7 +104,8 @@ fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet
         .collect()
 }
 
-/// Returns the candidate of the first line of `rule` that a sum of the balance sheet holds.
+/// Returns the candidate of the first line of `rule` that a sum of the balance sheet holds, or of the only cash line,
+/// if it equals a wider element.
 fn balance_line(
     plugin: &dyn BalanceLineRules,
     rule: &BalanceLineRule,
@@ -104,16 +113,25 @@ fn balance_line(
     key: &PeriodKey,
     values: &Values<'_>,
 ) -> Option<Candidate> {
-    let Reported { fact, value, .. } = rule
-        .lines
-        .iter()
-        .filter_map(|line| Some((line, (*values.get(line)?)?)))
+    let wider = || {
+        rule.lines
+            .iter()
+            .filter_map(|line| Some((line, (*values.get(line)?)?)))
+    };
+    let Reported { fact, value, .. } = wider()
         .find(|(line, _)| {
             sums.by_role
                 .values()
                 .any(|role| is_line_of_a_total(line, rule, role, values))
         })
-        .map(|(_, reported)| reported)?;
+        .map(|(_, reported)| reported)
+        .or_else(|| {
+            wider().find_map(|(_, closing)| {
+                sums.by_role
+                    .values()
+                    .find_map(|role| only_line_of_a_total(rule, role, closing.value, values))
+            })
+        })?;
     Some(Candidate {
         source: fact.source.clone(),
         entity: key.entity.clone(),
@@ -151,6 +169,33 @@ fn is_line_of_a_total(
                         && is_not_zero(&arc.child, values)
                 })
                 && adds_up(total, arcs, values)
+        })
+}
+
+/// Returns the only cash line of a total of `rule` if its value is `closing` and its name has [`BalanceLineRule::word`].
+/// A cash line has a value other than zero. It has this word in its name, or is one of [`BalanceLineRule::shares`].
+/// The lines must give the filed value of the total.
+fn only_line_of_a_total<'a>(
+    rule: &BalanceLineRule,
+    sums: &SumsOfRole<'_>,
+    closing: &BigDecimal,
+    values: &Values<'a>,
+) -> Option<Reported<'a>> {
+    let has_word = |concept: &ConceptName| concept.local_name().to_lowercase().contains(rule.word);
+    sums.iter()
+        .filter(|(total, arcs)| rule.totals.contains(total) && adds_up(total, arcs, values))
+        .find_map(|(_, arcs)| {
+            let mut lines = arcs.iter().filter(|arc| {
+                (has_word(&arc.child) || rule.shares.contains(&arc.child))
+                    && is_not_zero(&arc.child, values)
+            });
+            let line = lines
+                .next()
+                .filter(|arc| arc.weight.is_one() && has_word(&arc.child))?;
+            if lines.next().is_some() {
+                return None;
+            }
+            (*values.get(&line.child)?).filter(|reported| reported.value == closing)
         })
 }
 
@@ -413,6 +458,185 @@ mod tests {
         let expected_result: Vec<Cash> = vec![];
 
         let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The element of the cash line of Target. It can also hold short-term investments.
+    const TARGET_LINE: &str = "CashCashEquivalentsAndShortTermInvestments";
+
+    /// The current assets of Target.
+    const TARGET_SUMS: [(&str, &str); 2] = [(TOTAL, TARGET_LINE), (TOTAL, RECEIVABLES)];
+
+    #[test]
+    fn should_take_the_only_cash_line_when_it_equals_the_wider_element() {
+        // Target, 2026, 0000027419-26-000042. The receivables of the test stand for the other current assets.
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5411),
+            (RECEIVABLES, 1000),
+            (TOTAL, 6411),
+        ]);
+
+        let expected_result = vec![(
+            BigDecimal::from(5411),
+            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
+        )];
+
+        let result = cash(&facts, &TARGET_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_only_cash_line_differs_from_the_wider_element() {
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5000),
+            (RECEIVABLES, 1000),
+            (TOTAL, 6411),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &TARGET_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_total_has_a_second_cash_line_next_to_the_equal_one() {
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            ("CashAndSecuritiesSegregatedAtCost", 1000),
+            (WIDER_CASH, 5411),
+            (TOTAL, 6411),
+        ]);
+        let sums = [
+            (TOTAL, TARGET_LINE),
+            (TOTAL, "CashAndSecuritiesSegregatedAtCost"),
+        ];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_deposit_in_a_bank_is_next_to_the_equal_line() {
+        let deposits = "InterestBearingDepositsInBanks";
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (deposits, 1000),
+            (WIDER_CASH, 5411),
+            (TOTAL, 6411),
+        ]);
+        let sums = [(TOTAL, TARGET_LINE), (TOTAL, deposits)];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_equal_line_is_a_deposit_in_a_bank() {
+        let deposits = "InterestBearingDepositsInBanks";
+        let facts = rows(&[
+            (deposits, 500),
+            (RECEIVABLES, 9500),
+            (WIDER_CASH, 500),
+            (TOTAL, 10000),
+        ]);
+        let sums = [(TOTAL, deposits), (TOTAL, RECEIVABLES)];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_only_cash_line_of_the_current_assets_when_all_assets_have_another_one() {
+        let insurance = "CashSurrenderValueOfLifeInsurance";
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5411),
+            (RECEIVABLES, 1000),
+            (TOTAL, 6411),
+            (insurance, 50),
+            ("Assets", 6461),
+        ]);
+        let sums = [
+            (TOTAL, TARGET_LINE),
+            (TOTAL, RECEIVABLES),
+            ("Assets", TOTAL),
+            ("Assets", insurance),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(5411),
+            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
+        )];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_equal_line_is_in_a_total_that_does_not_add_up() {
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5411),
+            (RECEIVABLES, 1000),
+            (TOTAL, 9000),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &TARGET_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_equal_line_holds_restricted_cash() {
+        // Antero Resources, 2025, 0001104659-26-013386. Its only cash line is restricted.
+        let line = "RestrictedCashCurrent";
+        let facts = rows(&[
+            (line, 210),
+            (WIDER_CASH, 210),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1210),
+        ]);
+        let sums = [(TOTAL, line), (TOTAL, RECEIVABLES)];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_equal_line_is_zero() {
+        let facts = rows(&[
+            (TARGET_LINE, 0),
+            (WIDER_CASH, 0),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1000),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &TARGET_SUMS);
 
         assert_eq!(result, expected_result);
     }
