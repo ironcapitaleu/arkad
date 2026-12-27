@@ -1,0 +1,6 @@
+{
+  "description": "The year and its nine months are narrow parts and fit each other. The six months are a filed total of 460, which is more than the year of 167. The year misses an amount, so no row of the block `trailing` exists.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

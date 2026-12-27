@@ -245,6 +245,20 @@ WITH
       ORDER BY quarters DESC, computed_at DESC, period_end DESC, filing_id DESC
     ) = 1
   ),
+  exceeded_years AS (
+    -- The years that are lower than a shorter value of another kind, so they miss an amount.
+    SELECT DISTINCT year.cik, year.concept, year.period_start, year.period_end
+    FROM cumulative AS year
+    JOIN cumulative AS part
+      ON part.cik = year.cik
+      AND part.concept = year.concept
+      AND part.period_start = year.period_start
+    WHERE year.quarters = 4
+      AND part.quarters < 4
+      AND part.value_kind != year.value_kind
+      AND NOT (part.is_confirmed AND year.is_confirmed)
+      AND ABS(part.value) > ABS(year.value)
+  ),
   full_years AS (
     -- The one-year values of the lines that the screener adds up. A transition period of eleven months also has
     -- four quarters, so the days decide. A year that does not fit its longest part, by the rule of
@@ -255,7 +269,13 @@ WITH
       ON part.cik = year.cik
       AND part.concept = year.concept
       AND part.period_start = year.period_start
+    LEFT JOIN exceeded_years AS exceeded
+      ON exceeded.cik = year.cik
+      AND exceeded.concept = year.concept
+      AND exceeded.period_start = year.period_start
+      AND exceeded.period_end = year.period_end
     WHERE year.quarters = 4
+      AND exceeded.cik IS NULL
       AND DATE_DIFF(year.period_end, year.period_start, DAY) BETWEEN 350 AND 380
       AND year.concept IN (
         'Revenue', 'GrossProfit', 'OperatingIncome', 'PretaxIncome', 'NetIncome', 'ResearchDevelopment',

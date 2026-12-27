@@ -83,7 +83,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   2. The year fits its longest part, such as its nine months, and the same months that the formula subtracts, by the rule
      of Amendment 1. Two confirmed values also
      fit ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A year that does not fit gives
-     no TTM, also at its own end. It can be lower than its own nine months.
+     no TTM, also at its own end. It can be lower than its own nine months. A year that is lower than any shorter value of
+     another kind gives no TTM either.
   3. The sum of the four quarters stays the first choice, so no present TTM value changes.
   4. The first and the last of the four quarter ends lie 250 to 290 days apart, not 260 to 290. Three quarters of
      twelve weeks span 252 days, for example at PepsiCo and Domino's Pizza.

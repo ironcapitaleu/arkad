@@ -151,8 +151,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   2025, plus the nine months of 2026, less the nine months of 2025.
 - The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
   months lie 355 to 375 days apart.
-- The year fits its longest part, such as its nine months, and the same months that the formula subtracts: both are of one
-  kind, or both are confirmed, or the shorter one is `none-reported`. A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
+- The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
+  A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
+  A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
+- No shorter value of another kind exceeds the year, unless both are confirmed.
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
