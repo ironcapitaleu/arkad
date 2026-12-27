@@ -114,7 +114,7 @@ option:
 - **Income statement.** In all 288 periods of 68 companies, the income statement of the filing shows the proven part. In
   282 of them, it does not show the filed total. In the other 6, the total is one line of the revenue. United States Steel
   shows 11,506 million USD of net sales, and 12,937 million with the sales to related parties (0001163302-20-000012).
-- **Release.** Of the 288 periods, 167 periods of 52 companies hold the stray total in the release. 139 of them differ from the proven part by
+- **Release.** Of the 288 periods, 167 hold the stray total in the release. They belong to 52 companies. 139 of them differ from the proven part by
   more than 1%. Some examples, in million USD:
 
 | Company | Period | Filing | Filed total | Proven part |
@@ -127,11 +127,25 @@ option:
 
 - **Transform.** The `transform` job ran on the 14 files on a local disk. It replaces 278 periods of 64 companies, and each has the
   proven part. The 3 periods of Apache and the 10 periods with a rounding difference keep the filed total.
-- **Fourth quarters.** In 17 fourth quarters, one input is a proven part and the other is a filed total. A direct check
-  takes both inputs from the element of the proven part. In 12 quarters, the result is the same. In 3 it differs. In 2 the
-  files lack the value for the check. The quarter of Lands' End to January 2026 is 402 million USD before this change
-  and 575 million after it. The right value is 462 million. A block of each pair of two kinds removes the 12 right
-  quarters, so the rule has no block.
+- **Fourth quarters.** In 17 fourth quarters, one input is a proven part and the other is a filed total. This change
+  replaces an input of 9 of them. The right value takes both inputs from the element of the part. In million USD:
+
+| Company | Fourth quarter to | Release | With this change | Right |
+| ------- | ----------------- | ------: | ---------------: | ----: |
+| ESG | 2024-12-31 | 14.3 | 5.6 | 5.6 |
+| Fatpipe | 2025-03-31 | 9.8 | 3.8 | 3.8 |
+| Fatpipe | 2026-03-31 | 13.6 | 7.2 | 7.2 |
+| Global Technologies | 2025-06-30 | -1.5 | 0.6 | 0.6 |
+| I-ON Digital | 2025-12-31 | 0.1 | 0.1 | 0.1 |
+| ESG | 2025-12-31 | 2.9 | 1.6 | 2.0 |
+| Nortech Systems | 2025-12-31 | -75.8 | -75.8 | 30.3 |
+| Lands' End | 2025-01-31 | 381.9 | 590.3 | 441.7 |
+| Lands' End | 2026-01-30 | 402.3 | 574.7 | 462.4 |
+
+Four quarters become right, one stays right, and no right quarter gets a wrong value. The last four stay wrong, and
+the two of Lands' End get worse. The reason is that the other filing of the pair proves no part. ADR 0185 blocks each pair of
+two kinds for the pretax income. This amendment has no block for the revenue, because a block of these 9 pairs also
+removes the 5 right quarters. The agent that built the change made this choice, not the owner.
 
 The comparison does not cover the other files from before November 2025. The script was not committed.
 

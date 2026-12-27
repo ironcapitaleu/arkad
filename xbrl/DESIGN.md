@@ -1038,7 +1038,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
   the operating income or at the pretax income. Or sums add a total other than zero to one of these incomes with the
   weight 1, directly or through subtotals. They can add other lines, and they can fail to add up. A chain through the
   proven part does not count, and a sum of an income with another income as a line does not count. If the calculation proves no part, the
-  filed total stays
+  filed total stays. If one filing proves the part and another one does not, a fourth quarter can subtract two different
+  revenues
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them

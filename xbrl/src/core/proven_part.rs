@@ -57,8 +57,8 @@ impl Proof {
     }
 }
 
-/// Adds or replaces one candidate for each period in which `sums`, the calculation linkbase of the filer, proves that a
-/// part is the whole revenue or the whole pretax income.
+/// Adds each proven part of the revenue or of the pretax income as a candidate, or puts it in place of a stray
+/// total. `sums` is the calculation linkbase of the filer. It proves that the part is the whole.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
 /// stays as it is, apart from a stray total. The parts are tried in their order, then the parts of
@@ -435,7 +435,7 @@ mod tests {
     use crate::core::alias::resolve_aliases;
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
-    use crate::core::fact::AsIsFact;
+    use crate::core::fact::{AsIsFact, Decimals};
     use crate::core::finding::Finding;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
@@ -1205,6 +1205,41 @@ mod tests {
         let expected_result = vec![(BigDecimal::from(-1), "blocked".to_string())];
 
         let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_it_differs_from_the_proven_part_only_by_the_rounding() {
+        let filing = source("0000798354-26-000018", date(2026, 5, 5));
+        let row = |name: &str, value: &str| {
+            let mut row = fact(&filing, "Revenues", value);
+            row.concept = concept(name);
+            row
+        };
+        let mut part = row(CONTRACT, "900400000");
+        part.decimals = Some(Decimals::Finite(-5));
+        let facts = vec![
+            row("Revenues", "900000000"),
+            part,
+            row(COSTS, "700000000"),
+            row(INCOME, "200000000"),
+        ];
+        let sums = arcs(&[(INCOME, CONTRACT, 1), (INCOME, COSTS, -1)]);
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+        let copies = more_precise(&facts);
+        let resolved = resolve_aliases(&copies, &registry);
+
+        let expected_result = vec!["us-gaap/alias/revenue@1".to_string()];
+
+        let result: Vec<String> = add_proven_parts(resolved, &copies, &sums, &registry)
+            .candidates
+            .into_iter()
+            .filter(|candidate| candidate.concept == IncomeStatementConcept::Revenue.element())
+            .map(|candidate| candidate.rule.to_string())
+            .collect();
 
         assert_eq!(result, expected_result);
     }
