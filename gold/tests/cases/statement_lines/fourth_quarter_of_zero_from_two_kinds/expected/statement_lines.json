@@ -14,6 +14,13 @@
         "rule": "core/period/q4-from-fy@2",
         "inputs": [
           {
+            "filing_id": "sec:0000000001-26-000001",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-12-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
             "filing_id": "sec:0000000001-25-000001",
             "element": "PaymentsToAcquirePropertyPlantAndEquipment",
             "period_end": "2025-09-30",

@@ -158,7 +158,7 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   later end counts ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 4).
 - The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
   A shorter value fits if it has the kind of the year, if both are confirmed, if it is `none-reported`, or if both
-  values are 0 ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
+  values are 0, as the list below limits it ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
 
@@ -168,7 +168,8 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two values of 0 always fit. Two **confirmed values** always fit: the calculation
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two values of 0 fit if no shorter value
+with the same start is above 0. Two **confirmed values** always fit: the calculation
 linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
@@ -446,7 +447,7 @@ quarter of silver:
    "Derived Subtotals" gives them
    ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md)).
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
-   `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit, and so do two values of 0. The difference of a filed total and a part is no quarter
+   `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. Two values of 0 fit if no shorter value with the same start is above 0. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
    `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
    `proven-part`.
