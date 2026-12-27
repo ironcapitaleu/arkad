@@ -270,11 +270,7 @@ fn bears(
 fn names_the_pretax_income(line: &ConceptName) -> bool {
     line.local_name()
         .split_once(PRETAX_NAME)
-        .is_some_and(|(_, rest)| {
-            !["Gain", "LossOn", "LossesOn"]
-                .iter()
-                .any(|word| rest.contains(word))
-        })
+        .is_some_and(|(_, rest)| !rest.contains("Gain") && !names_a_loss(rest))
 }
 
 /// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also holds a gain or a loss with
@@ -370,7 +366,10 @@ fn is_gain(concept: &ConceptName) -> bool {
 
 /// Returns `true` if the name of `concept` says that the line is a loss, for example `LossOnExtinguishmentOfDebt`.
 fn is_loss(concept: &ConceptName) -> bool {
-    let name = concept.local_name();
+    names_a_loss(concept.local_name())
+}
+
+fn names_a_loss(name: &str) -> bool {
     name.contains("LossOn") || name.contains("LossesOn")
 }
 
@@ -1118,6 +1117,32 @@ mod tests {
             (subtotal, TAX, -1),
             ("ProfitLoss", subtotal, 1),
             ("ProfitLoss", gain, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_name_of_the_line_leaves_out_a_loss() {
+        let line = "abc:IncomeBeforeIncomeTaxesAndLossOnExtinguishmentOfDebt";
+        let subtotal = "abc:IncomeBeforeLossOnExtinguishmentOfDebt";
+        let loss = "abc:LossOnExtinguishmentOfDebt";
+        let facts = [
+            (line, 100),
+            (TAX, 5),
+            (subtotal, 95),
+            (loss, 20),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            (subtotal, line, 1),
+            (subtotal, TAX, -1),
+            ("ProfitLoss", subtotal, 1),
+            ("ProfitLoss", loss, -1),
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
