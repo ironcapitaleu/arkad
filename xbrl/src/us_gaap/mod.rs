@@ -1762,6 +1762,10 @@ mod tests {
             concept("us-gaap", "ConstructionMaterialsRevenue"),
             concept(
                 "us-gaap",
+                "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            ),
+            concept(
+                "us-gaap",
                 "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
             ),
             concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
@@ -4826,6 +4830,53 @@ mod tests {
     #[allow(clippy::too_many_lines)]
     #[test]
     fn should_return_parts_of_income_statement_concepts_in_priority_order_when_created() {
+        let discontinued = vec![
+            concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
+            concept(
+                "us-gaap",
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+            ),
+            concept(
+                "us-gaap",
+                "NetIncomeLossFromDiscontinuedOperationsAvailableToCommonShareholdersBasic",
+            ),
+            concept(
+                "us-gaap",
+                "NetIncomeLossFromDiscontinuedOperationsAvailableToCommonShareholdersDiluted",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationProvisionForLossGainOnDisposalNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationProvisionForLossGainOnDisposalBeforeIncomeTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalBeforeIncomeTax",
+            ),
+        ];
         let us_gaap = UsGaap::new();
 
         let expected_result = vec![
@@ -4991,34 +5042,14 @@ mod tests {
                     parts_only_without: vec![
                         (
                             concept("us-gaap", "IncomeLossFromContinuingOperationsPerBasicShare"),
-                            vec![
-                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
-                                concept(
-                                    "us-gaap",
-                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
-                                ),
-                                concept(
-                                    "us-gaap",
-                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
-                                ),
-                            ],
+                            discontinued.clone(),
                         ),
                         (
                             concept(
                                 "us-gaap",
                                 "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
                             ),
-                            vec![
-                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
-                                concept(
-                                    "us-gaap",
-                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
-                                ),
-                                concept(
-                                    "us-gaap",
-                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
-                                ),
-                            ],
+                            discontinued.clone(),
                         ),
                     ],
                     detail_axes: vec![],
@@ -5030,6 +5061,10 @@ mod tests {
                         concept(
                             "us-gaap",
                             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
                         ),
                         concept(
                             "us-gaap",
@@ -5072,34 +5107,14 @@ mod tests {
                                 "us-gaap",
                                 "IncomeLossFromContinuingOperationsPerDilutedShare",
                             ),
-                            vec![
-                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
-                                concept(
-                                    "us-gaap",
-                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
-                                ),
-                                concept(
-                                    "us-gaap",
-                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
-                                ),
-                            ],
+                            discontinued.clone(),
                         ),
                         (
                             concept(
                                 "us-gaap",
                                 "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
                             ),
-                            vec![
-                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
-                                concept(
-                                    "us-gaap",
-                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
-                                ),
-                                concept(
-                                    "us-gaap",
-                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
-                                ),
-                            ],
+                            discontinued,
                         ),
                     ],
                     detail_axes: vec![],
@@ -5111,6 +5126,10 @@ mod tests {
                         concept(
                             "us-gaap",
                             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
                         ),
                         concept(
                             "us-gaap",
@@ -8126,6 +8145,36 @@ mod tests {
         let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
 
         let result = reported_values(&facts, PerShareConcept::EarningsPerShareBasic.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_earnings_per_share_when_the_filing_reports_only_the_loss_of_a_disposal() {
+        let facts = facts_of(&[
+            ("IncomeLossFromContinuingOperationsPerDilutedShare", "1.94"),
+            (
+                "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax",
+                "-5000000",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_earnings_per_share_when_another_year_has_a_discontinued_income_of_zero() {
+        let mut facts = facts_of(&[("IncomeLossFromContinuingOperationsPerDilutedShare", "1.94")]);
+        let discontinued = facts_of(&[("IncomeLossFromDiscontinuedOperationsNetOfTax", "0")]);
+        facts.extend(over(date(2022, 10, 1), date(2023, 9, 30), discontinued));
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
 
         assert_eq!(result, expected_result);
     }

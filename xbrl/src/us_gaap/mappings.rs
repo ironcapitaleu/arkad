@@ -2465,7 +2465,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["NetInvestmentIncome", "InvestmentIncomeNet"],
     )]),
     // A filer without discontinued operations can report its earnings per share only as those of the continuing
-    // operations. If the filing reports an income of discontinued operations, the value can leave a loss out.
+    // operations. If the filing reports an income of discontinued operations, the value can leave out a part of the net income.
     PartDefinition::new(
         PerShareConcept::EarningsPerShareBasic.element(),
         &[
@@ -2475,6 +2475,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &[
             "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
         ],
         &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare"],
         EARNINGS_PER_SHARE_BASIC_PART_RULE,
@@ -2489,8 +2490,6 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             DISCONTINUED_INCOME,
         ),
     ]),
-    // A filer without discontinued operations can report its earnings per share only as those of the continuing
-    // operations. If the filing reports an income of discontinued operations, the value can leave a loss out.
     PartDefinition::new(
         PerShareConcept::EarningsPerShareDiluted.element(),
         &[
@@ -2500,6 +2499,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &[
             "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
         ],
         &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare"],
         EARNINGS_PER_SHARE_DILUTED_PART_RULE,
@@ -2516,11 +2516,23 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     ]),
 ];
 
-/// The income of discontinued operations, after or before tax.
+/// The income of discontinued operations, after or before tax, as a total or as one of its lines.
+///
+/// `DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` is not in the list. Filers such as Kimco
+/// Realty also use it for a sale of property that is no discontinued operation.
 const DISCONTINUED_INCOME: &[&str] = &[
     "IncomeLossFromDiscontinuedOperationsNetOfTax",
     "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+    "NetIncomeLossFromDiscontinuedOperationsAvailableToCommonShareholdersBasic",
+    "NetIncomeLossFromDiscontinuedOperationsAvailableToCommonShareholdersDiluted",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodNetOfTax",
+    "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTax",
+    "DiscontinuedOperationProvisionForLossGainOnDisposalNetOfTax",
+    "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalNetOfTax",
     "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTax",
+    "DiscontinuedOperationProvisionForLossGainOnDisposalBeforeIncomeTax",
+    "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalBeforeIncomeTax",
 ];
 
 /// An extension concept of one company that stands for a standard concept.

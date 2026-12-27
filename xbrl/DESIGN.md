@@ -3471,7 +3471,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
   - The earnings per share of the continuing operations stand for `EarningsPerShareBasic` and
     `EarningsPerShareDiluted` only if the filing reports no income of discontinued operations. A figure per share
-    stops them in its period. A total, such as `IncomeLossFromDiscontinuedOperationsNetOfTax`, stops them in the whole
+    other than zero stops them in its period. A total, such as `IncomeLossFromDiscontinuedOperationsNetOfTax`, stops them in the whole
     filing, zero included ([ADR 0191](../docs/adr/0191-earnings-per-share-of-continuing-operations.md)).
   - For `Equity`, `NetIncome`, `OtherComprehensiveIncome`, and `ComprehensiveIncome`, the total is
     also an other part. A filer can tag the total only with a member, such as the noncontrolling

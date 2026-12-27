@@ -27,7 +27,13 @@ continuing operations leaves out their income or loss.
    reports no `EarningsPerShare` element for the period.
 2. **A figure per share of the discontinued operations stops it**, if the value is other than zero in the period.
 3. **An income of discontinued operations stops it in the whole filing**, in any period and with any value, zero
-   included. Some filers report only the total, not the figure per share.
+   included. Some filers report only the total, not the figure per share. Each line below the total stops it too, for
+   example the gain on the disposal net of tax.
+4. **`DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` does not stop it.** Kimco
+   Realty uses this element for its sales of property (0001193125-26-060760).
+5. **The part is not a narrow part** ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). Decision 1 holds inside one
+   filing. If a newer filing reports only the figure of the continuing operations, it replaces an `EarningsPerShare` of
+   an older filing. A narrow part gives way to a higher old value, which is wrong after a stock split.
 
 ## Options Considered
 
@@ -37,12 +43,19 @@ a net income and a number of shares.
 
 | Option | Diluted values without `EarningsPerShareDiluted` | Checked | Agree within 3% or 0.02 |
 | ------ | ------------------------------------------------ | ------- | ----------------------- |
-| **A (chosen):** all three decisions | 426 | 398 | 396 |
+| **A (chosen):** all decisions | 426 | 398 | 396 |
 | B: an alias without a condition | 709 | not measured | not measured |
 | C: no value | 0 | | |
 
+- The 426 values count each filing and each length of a period. The counts in "Consequences" take each year and each
+  quarter of a company once, basic and diluted.
 - Option B gives a wrong value for a company with discontinued operations. In filings with both elements, the two differ
   in 2,832 of 4,623 periods.
+- Without the lines below the total, the rule can take a wrong value. In filings with both figures per share and only
+  such a line net of tax, the two differ in 12 of 106 periods, at Planet Image International and HealthLynked. Both
+  report `EarningsPerShare` too, so no value of the 8 files changes.
+- With the element of decision 4 in the list, only Kimco Realty changes, and it loses its correct values. In the 6
+  periods with both figures and only this element, the two are equal.
 - A check of the net income and the shares inside the rule would drop the 28 values that cannot be checked. It needs a
   tolerance, because a filer rounds the shares, and convertible debt changes the income. It gains little here.
 - The two values that do not agree belong to Gladstone Capital and Seadrill. Both have convertible debt. The diluted
