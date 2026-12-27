@@ -1,0 +1,6 @@
+{
+  "description": "Honeywell, 2025, in millions: the six months hold capital expenditures of 416, and the nine months, on a later basis, 375. The difference of -41 is no value of the quarter, but it stays in the trailing value. The first quarter and the operating cash flow are made up. A filed quarter below zero keeps its value, and so does a derived operating cash flow below zero.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

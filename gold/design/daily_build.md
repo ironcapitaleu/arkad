@@ -186,8 +186,9 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 ### Output Tables
 
 Each output table has one SQL file of the same name, and each is clustered by `cik`. An amount is
-`BIGNUMERIC`, a ratio is `FLOAT64`. A row with a `null` value stays out of `statement_lines` and
-`metrics`.
+`BIGNUMERIC`, a ratio is `FLOAT64`. A row with a `null` value stays out of `metrics`.
+`statement_lines` holds one only for a derived quarter of `CapitalExpenditures` below zero, because its `trailing_value`
+still counts.
 
 | Table | One row per | Columns | Feeds |
 | ----- | ----------- | ------- | ----- |
@@ -235,7 +236,7 @@ The path of a fact has three steps:
    has an empty list.
 2. `statement_lines.sources` holds the standardized facts behind the line, each with its `concept`. A filed
    value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and the
-   earlier one has the sign -1. A gross profit that gold derives has the sources of the revenue, and those of
+   earlier one has the sign -1. A quarter without a value has none. A gross profit that gold derives has the sources of the revenue, and those of
    the cost with the opposite sign. If one of the two lines has no source, the gross profit has none.
    A zero that stands for no reported line keeps its source without inputs.
 3. `line_facts` joins each input with its amount in `mirror_filed_amounts`. `year_to_date_difference` is true
