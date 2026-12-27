@@ -319,7 +319,8 @@ WITH
         this_year.filing_id, this_year.filed,
         year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start,
         -- The same day of the fiscal calendar one year earlier: a month end for a month end, or the same weekday 52
-        -- weeks earlier. A period that ends at no month end can also lie 53 weeks after it.
+        -- weeks earlier. If the later period ends at no month end, 53 weeks also fit. For a month end, such a value can
+        -- be a part of the months, up to an IPO.
         IF(
           this_year.period_end = LAST_DAY(this_year.period_end),
           last_year.period_end = LAST_DAY(last_year.period_end)

@@ -98,6 +98,28 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** `build_statement_lines` writes the values as rows of the block `trailing`, because it already reads
   each fact (Amendment 2). A gross profit that gold derives has no such row.
 
+## Amendment 4: The Same Months End on the Same Day of the Fiscal Calendar
+
+- **Date:** 2026-12-27
+- **Decided by:** the agent of [STA-1155](https://linear.app/state-machine/issue/STA-1155) (accessed 2026-12-27). The owner
+  approved a fix of the random choice.
+- **Reason:** several values can cover the same months of the year before, with ends a few days apart. The sort order did
+  not name them, so BigQuery took one at random.
+- **Decision:** these keys decide, in this order:
+  1. The value ends on the same day of the fiscal calendar. For a month end, that is a month end, or the same weekday 52
+     weeks earlier. For any other end, it is the same weekday 52 or 53 weeks earlier.
+  2. The value comes from the newest filing.
+  3. The value has the latest end.
+- **Why not the value nearest to 365 days:** the ends of a company with weeks can lie 371 days apart. Then a value that ends
+  at the month end is nearer, but it is the value of a shell company, as at Holley, or an older value, as at Perrigo.
+- **Why not the newest filing alone:** a later annual report can give a part of the months, up to an IPO, or a value with a
+  mistyped end or without its thousands.
+- **Evidence:** the gold tables of 2026-12-27. In 570 cases at 133 companies, more than one value covers the months. In 135
+  of them, at 54 companies, the values differ. In 68 of the 135, the nearest value is also the newest, and the rule takes it.
+  The agent read the other 67, without the filings. The rule takes the plausible value in each.
+- **Limits:** for a month end, a value 53 weeks earlier does not fit, also if the year has 53 weeks. A period that ends at the
+  same date inside a month does not fit either. None of the 135 cases is of these two kinds.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The
