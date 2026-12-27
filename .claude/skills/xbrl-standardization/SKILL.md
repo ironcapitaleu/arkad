@@ -52,7 +52,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
      part counts if it is the only addition on the way to the operating income, apart from gains after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
-     proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. A blocked
+     proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. It also replaces a
+     revenue of the part rule that is one line of it, if one filed sum shows this. A blocked
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). The net income available to common
      shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners.

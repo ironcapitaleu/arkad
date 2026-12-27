@@ -140,14 +140,29 @@ then the highest accession number.
 One entry per company. The screener filters and sorts these columns in the browser.
 
 The trailing twelve months (TTM) are the four quarters up to the latest quarter, as "Latest Quarter" says. A
-TTM value is the sum of the four quarterly values. It is `null` if one of the four values is missing, or if the first
-and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+TTM value is the sum of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days
+apart. Three quarters of twelve weeks, as PepsiCo reports them, span 252 days.
+
+If the four quarters give no sum, the TTM value comes from the year and the year to date
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):
+
+- At the end of a fiscal year, it is the value of the year.
+- At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
+  2025, plus the nine months of 2026, less the nine months of 2025.
+- The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
+  months lie 355 to 375 days apart.
+- The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
+  A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
+  A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
+- No shorter value of another kind exceeds the year, unless both are confirmed.
+
+If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** always fit: the calculation
 linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
@@ -1072,7 +1087,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of 26 lines, so a user can check a value against the filings. The lines are:
+The filed facts behind each value of 26 lines and behind the values of `segments`, so a user can check a value
+against the filings. The lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
   `InterestExpense`, `PretaxIncome`, and `NetIncome`.
@@ -1085,7 +1101,7 @@ The filed facts behind each value of 26 lines, so a user can check a value again
 
 The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
-section holds two lists and one table:
+section holds two lists and two tables:
 
 - **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and the `reason` of the
   rule in one to three sentences.
@@ -1111,7 +1127,7 @@ section holds two lists and one table:
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
-- A value without an entry in `values` has no provenance. Then its facts do not add up, a fact has
+- A value of a line without an entry in `values` has no provenance. Then its facts do not add up, a fact has
   no amount, one fact appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
 - An entry names a fact at most once, and a value has at most one entry.
 - An entry can name no fact. Then the filings report no capital expenditures, `rules` has
@@ -1120,6 +1136,24 @@ section holds two lists and one table:
   the `formula` of the rule. If earlier months have none reported, `subtract` is empty and `add` gives the whole value.
 - `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
+
+The table **`segments`** is optional. It has one row per value of `segments` that copies one filed fact:
+
+| Column | Value |
+| ------ | ----- |
+| `axis`, `parent_member`, `member`, `measure`, `fiscal_year_end` | The value in `segments`. `measure` is `revenue` or `operating_income` |
+| `rule` | The rule that picks the element |
+| `element`, `value`, `period_start`, `period_end`, `accession_number` | The filed fact, as in `facts` |
+| `dimensions` | Each axis and member of the fact, as silver writes them: without the namespace, without the suffix `Axis` or `Member`, and without the prefix `Statement` of an axis. A member can differ from `member`, because a company can rename a segment |
+
+Gold writes a row only for a value of an alias rule or a part rule. Under both, silver copies the amount of the one fact,
+so the `value` of a row is the value of the segment. The export stops the release if a row names no value of `segments`
+or another amount. It does not read the filed amount a second time.
+
+A segment value has no row in two cases:
+
+- Silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank segment.
+- Gold has no text for its rule.
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
 are in `left_out` with the reason `not_capital_expenditure`.

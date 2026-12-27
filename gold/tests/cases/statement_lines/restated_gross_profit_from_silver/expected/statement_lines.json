@@ -130,5 +130,25 @@
     "filing_id": "sec:0000000001-25-000001",
     "trailing_value": 18,
     "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 198,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 360,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
   }
 ]

@@ -71,6 +71,33 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** `build_screener` does not read `mirror_standardized_facts`. The item about it in
   "Consequences" does not hold.
 
+## Amendment 3: The Year to Date Gives a Missing TTM
+
+- **Date:** 2026-12-27
+- **Decided by:** the agent of STA-850. The owner approved the change.
+- **Reason:** in the gold release of 2026-12-27, 248 active companies have a free cash flow for the latest fiscal
+  year and none for the TTM. For most of them, one of the last four quarters is missing or has no value.
+- **Decision:**
+  1. If the four quarters give no sum, the TTM is the latest year, plus the year to date, less the same months of
+     that year. At the end of a fiscal year, it is the year.
+  2. The year fits its longest part, such as its nine months, and the same months that the formula subtracts, by the rule
+     of Amendment 1. Two confirmed values also
+     fit ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A year that does not fit gives
+     no TTM, also at its own end. It can be lower than its own nine months. A year that is lower than any shorter value of
+     another kind gives no TTM either.
+  3. The sum of the four quarters stays the first choice, so no present TTM value changes.
+  4. The first and the last of the four quarter ends lie 250 to 290 days apart, not 260 to 290. Three quarters of
+     twelve weeks span 252 days, for example at PepsiCo and Domino's Pizza.
+- **Evidence:** a random sample of 150 active industrial companies with a TTM free cash flow, on the SEC company
+  facts of 2026-12-27. The formula gives an operating cash flow for 144 of them. For 143, it equals the
+  sum of the four quarters. For Primo Brands, it gives 828.4M, and the four quarters give 826.7M. The sample holds
+  none of the 248 companies, because each company of it has four quarters. No one has compared a value of the 248 with a filing.
+- **Consequence:** the open question "Which TTM is right for every quarter?" stays open for a restated year. The formula can mix
+  two bases there, as the sum of the four quarters can. The TTM stays `null` for a year and nine months of two
+  kinds, as Amendment 1 says.
+- **Consequence:** `build_statement_lines` writes the values as rows of the block `trailing`, because it already reads
+  each fact (Amendment 2). A gross profit that gold derives has no such row.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

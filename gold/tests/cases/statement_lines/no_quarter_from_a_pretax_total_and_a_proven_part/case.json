@@ -1,5 +1,5 @@
 {
-  "description": "The pretax income of two quarters is a filed total, which can hold the income of equity method investments. The three quarters and the year are a proven part, which leaves it out. Gold derives no third quarter from the two. The fourth quarter has two proven parts, so gold derives it.",
+  "description": "The pretax income of two quarters is a filed total, which can hold the income of equity method investments. The three quarters and the year are a proven part, which leaves it out. Gold derives no third quarter from the two. The fourth quarter has two proven parts, so gold derives it. The year fits its nine months, so the block `trailing` holds it, also if the six months do not fit.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

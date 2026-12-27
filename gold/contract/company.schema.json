@@ -155,7 +155,7 @@
       }
     },
     "provenance": {
-      "description": "The filed facts behind each value of 26 lines, such as `Revenue` and `CapitalExpenditures`. The key is optional. A value without an entry in `values` has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
+      "description": "The filed facts behind each value of 26 lines, such as `Revenue` and `CapitalExpenditures`, and behind the values of `segments`. The key is optional. A value without an entry in `values`, or without a row in `segments`, has no provenance. gold/DESIGN.md, `provenance`, gives the rules.",
       "type": "object",
       "required": ["rules", "facts", "values"],
       "additionalProperties": false,
@@ -247,6 +247,42 @@
                         "other_element_counts"
                       ]
                     }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "segments": {
+          "description": "The filed fact of each value of `segments`, one row per value. The key is optional: a company without such a fact does not have it. A row copies the amount of one fact, so `value` is also the value in `segments`. A value has no row if silver adds it from two or more facts, or if gold has no text for its rule.",
+          "type": "object",
+          "required": ["axis", "parent_member", "member", "measure", "fiscal_year_end", "rule", "element", "value", "period_start", "period_end", "accession_number", "dimensions"],
+          "additionalProperties": false,
+          "properties": {
+            "axis": { "type": "array", "minItems": 1, "items": { "enum": ["business", "geographic", "product", "subsegment"] } },
+            "parent_member": { "type": "array", "items": { "type": ["string", "null"], "minLength": 1 } },
+            "member": { "description": "The member of the entry of `segments`. The member of the fact is in `dimensions`.", "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "measure": { "type": "array", "items": { "enum": ["revenue", "operating_income"] } },
+            "fiscal_year_end": { "$ref": "#/$defs/dates" },
+            "rule": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "element": { "type": "array", "items": { "type": "string", "pattern": "^\\S+$" } },
+            "value": { "type": "array", "items": { "type": "number" } },
+            "period_start": { "type": "array", "items": { "$ref": "#/$defs/nullable_date" } },
+            "period_end": { "$ref": "#/$defs/dates" },
+            "accession_number": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" } },
+            "dimensions": {
+              "description": "The axes and the members of each fact, as silver writes them: without the namespace, without the suffix `Axis` or `Member`, and without the prefix `Statement` of an axis. A member can differ from `member`, because a company can rename a segment.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["axis", "member"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "axis": { "type": "string", "minLength": 1 },
+                    "member": { "type": "string", "minLength": 1 }
                   }
                 }
               }

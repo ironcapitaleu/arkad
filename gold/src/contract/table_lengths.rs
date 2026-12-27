@@ -20,7 +20,8 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 /// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
 /// the `shares_outstanding` of each class), each entry of `share_counts.counts` (`period_ends`,
 /// `values`, `filed`, and `period_starts` unless it is null), `segments` (`fiscal_year_ends` and the `revenue` and
-/// `operating_income` of each segment), `filings`, and `provenance.facts`. `layouts.json` holds no table.
+/// `operating_income` of each segment), `filings`, `provenance.facts`, and `provenance.segments`.
+/// `layouts.json` holds no table.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
 ///
@@ -90,6 +91,10 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
             tables.push((
                 "provenance.facts".to_owned(),
                 columns(&body["provenance"]["facts"], "element"),
+            ));
+            tables.push((
+                "provenance.segments".to_owned(),
+                columns(&body["provenance"]["segments"], "axis"),
             ));
             tables
         }
@@ -185,6 +190,23 @@ mod tests {
         let expected_result = Err(CheckFailure::new(
             FileCheck::TableLengths,
             "Table 'provenance.facts' has 2 entries in 'element' and 1 in 'accession_number'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_segment_facts_when_one_has_no_value() {
+        let body = json!({"provenance": {"segments": {
+            "axis": ["business", "business"],
+            "value": [120]
+        }}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'provenance.segments' has 2 entries in 'axis' and 1 in 'value'",
         ));
 
         let result = check_table_lengths(FileKind::Company, &body);

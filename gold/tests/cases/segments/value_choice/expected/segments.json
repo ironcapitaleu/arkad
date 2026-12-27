@@ -9,7 +9,37 @@
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 120,
-    "operating_income": 40
+    "operating_income": 40,
+    "revenue_fact": {
+      "filing_id": "sec:0000000006-26-000001",
+      "rule": "us-gaap/part/revenue@2",
+      "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
+      "period_start": "2025-01-01",
+      "period_end": "2025-12-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "BusinessSegments",
+            "member": "Ads"
+          }
+        }
+      ]
+    },
+    "operating_income_fact": {
+      "filing_id": "sec:0000000006-26-000001",
+      "rule": "us-gaap/alias/x@1",
+      "element": "OperatingIncomeLoss",
+      "period_start": "2025-01-01",
+      "period_end": "2025-12-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "BusinessSegments",
+            "member": "Ads"
+          }
+        }
+      ]
+    }
   },
   {
     "cik": "0000000006",
@@ -21,6 +51,8 @@
     "name_source": "rule",
     "fiscal_year_end": "2025-12-31",
     "revenue": 80,
-    "operating_income": null
+    "operating_income": null,
+    "revenue_fact": null,
+    "operating_income_fact": null
   }
 ]

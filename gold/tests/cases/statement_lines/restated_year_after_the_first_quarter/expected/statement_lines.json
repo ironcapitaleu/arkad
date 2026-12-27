@@ -97,5 +97,55 @@
     "filing_id": "sec:0000000001-25-000001",
     "trailing_value": 100,
     "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2023-12-31",
+    "concept": "Revenue",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2024-03-31",
+    "concept": "Revenue",
+    "value": 320,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2024-09-30",
+    "concept": "Revenue",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": []
   }
 ]
