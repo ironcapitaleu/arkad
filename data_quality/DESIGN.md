@@ -7,7 +7,8 @@ stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 A company file follows the contract of
-[`gold/DESIGN.md`](../gold/DESIGN.md). The crate reads its JSON value and does no I/O.
+[`gold/DESIGN.md`](../gold/DESIGN.md). The crate reads its JSON value and opens no file. The
+caller passes the writer of the CSV file.
 
 `PlausibilityReport` holds the hits of each check over many company files.
 [`gold/design/daily_build.md`](../gold/design/daily_build.md), "Plausibility Report", says where the
@@ -101,8 +102,19 @@ To score a release, unpack its archive and run the example. Keep the key and the
 repository:
 
 ```sh
-cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv]
 ```
+
+With the third path, the example also writes a CSV file with one row per figure. Next to the entry of the key,
+a row holds:
+
+- The outcome and both amounts
+- The rules behind our figure
+- The filed facts that the rules add or subtract
+- The facts that the rules leave out, each with the reason
+
+The company file names these sources in `provenance`. If it names none, or
+lacks one of the facts, the cells are blank.
 
 ## Known False Hits
 
