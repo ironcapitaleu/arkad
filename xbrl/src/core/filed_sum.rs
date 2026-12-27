@@ -29,7 +29,7 @@ use super::unit::Unit;
 /// Gives each duration the value of `sums`, the calculation linkbase of the filer, before the value of an
 /// element.
 ///
-/// Only values without dimensions count, with one exception. If they do not prove the statement, a line without a value
+/// Only values without dimensions count, with one exception. If they give no result, a line without a value
 /// can take the sum of its members on one axis. The proof then shows that the members are the whole line. A total
 /// never takes such a sum. A subtotal without a value takes the value of the section total whose only line it is. If `resolved` already holds a candidate of the concept and the period, the
 /// filed sum decides what happens to it:
@@ -90,18 +90,20 @@ pub fn add_filed_sums(
             for plugin in &plugins {
                 for rule in plugin.filed_sum_rules() {
                     let sorter = LineSorter { rule, labels };
-                    let values = &with_only_lines(rule, &sums, values);
+                    let filled = with_only_lines(rule, &sums, values);
                     let with_members = || {
                         member_totals
                             .get(key)
                             .into_iter()
                             .flat_map(BTreeMap::values)
                             .find_map(|totals| {
-                                let values = with_member_lines(rule, values, totals);
+                                let values = with_member_lines(rule, &sums, &filled, totals);
                                 counted_lines(sorter, &sums, &values)
                             })
                     };
-                    let Some(lines) = counted_lines(sorter, &sums, values).or_else(with_members)
+                    let Some(lines) = counted_lines(sorter, &sums, values)
+                        .or_else(|| counted_lines(sorter, &sums, &filled))
+                        .or_else(with_members)
                     else {
                         continue;
                     };
@@ -379,11 +381,21 @@ fn with_only_lines<'v>(
 /// Returns `values` with the total of `totals` for each concept without a value. The totals of the statement get none.
 fn with_member_lines<'v>(
     rule: &FiledSumRule,
+    sums: &FiledSums<'_>,
     values: &Values<'v>,
     totals: &'v TotalsOfAxis<'v>,
 ) -> Values<'v> {
+    let is_statement = |concept: &ConceptName| {
+        sums.by_role
+            .values()
+            .filter_map(|sums| sums.get(concept))
+            .flatten()
+            .any(|arc| rule.statement_marks.contains(&arc.child))
+    };
     let is_total = |concept: &ConceptName| {
-        rule.section_totals.contains(concept) || rule.statement_marks.contains(concept)
+        rule.section_totals.contains(concept)
+            || rule.statement_marks.contains(concept)
+            || is_statement(concept)
     };
     let mut filled = values.clone();
     for (concept, total) in totals {
@@ -464,7 +476,10 @@ pub(super) fn adds_up(parent: &ConceptName, arcs: &[&CalculationArc], values: &V
             Some(None) => return false,
             Some(Some(line)) => {
                 sum += &arc.weight * line.value;
-                rounding += half_unit(line.fact.decimals);
+                rounding += std::iter::once(&line.fact)
+                    .chain(line.more)
+                    .map(|fact| half_unit(fact.decimals))
+                    .sum::<BigDecimal>();
             }
         }
     }
@@ -494,7 +509,7 @@ fn lines_below<'v>(
             if !seen.insert(&arc.child) {
                 continue;
             }
-            let Some(Some(line)) = values.get(&arc.child) else {
+            let Some((concept, Some(line))) = values.get_key_value(&arc.child) else {
                 continue;
             };
             if sorter.rule.words.is_other_section(arc.child.local_name()) {
@@ -512,7 +527,7 @@ fn lines_below<'v>(
                 open.push((&arc.child, weight));
             } else if !line.value.is_zero() {
                 lines.push(Line {
-                    concept: &line.fact.concept,
+                    concept,
                     reported: *line,
                     cash,
                 });
@@ -653,6 +668,7 @@ mod tests {
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::elements::CashFlowConcept;
+    use crate::core::fact::FactKey;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -895,6 +911,40 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_prove_the_statement_when_its_line_is_an_empty_subtotal_of_another_role() {
+        let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 30)];
+        let sums = [
+            ("cash", INVESTING, REAL_ESTATE, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", INVESTING, OTHER, 1),
+            ("parent company", INVESTING, OTHER, 1),
+            ("parent company", OTHER, IMPROVEMENTS, -1),
+        ];
+
+        let expected_result = sum_of(70);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_total_deducts_its_only_line() {
+        let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 30)];
+        let sums = [
+            ("cash", INVESTING, CONTINUING, -1),
+            ("cash", CONTINUING, REAL_ESTATE, -1),
+            ("cash", CONTINUING, SECURITIES, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Returns the values of the candidates in million USD, for an investing total of -100 with the lines property and
     /// securities.
     fn values_with_members(
@@ -993,7 +1043,47 @@ mod tests {
 
         let expected_result: Vec<BigDecimal> = Vec::new();
 
-        let result = values_with_members(&[(OPERATING, 5)], &members);
+        let rows = [(OPERATING, 5)];
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_reports_the_change_in_cash_only_by_member() {
+        let facts = facts_with_members(
+            &[(SECURITIES, 0)],
+            &[
+                (CHANGE_IN_CASH, "LegalEntity", "Subsidiary", -7),
+                (PROPERTY, "LegalEntity", "Subsidiary", 7),
+            ],
+        );
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, PROPERTY, -1),
+        ];
+
+        let expected_result: Vec<Candidate> = Vec::new();
+
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_members_when_the_total_differs_by_the_rounding_of_each_member() {
+        let rows = [(INVESTING, -98)];
+        let members = [
+            (PROPERTY, "Segments", "Retail", 25),
+            (PROPERTY, "Segments", "Energy", 25),
+            (PROPERTY, "Segments", "Mining", 25),
+            (PROPERTY, "Segments", "Water", 25),
+        ];
+
+        let expected_result = vec![BigDecimal::from(100)];
+
+        let result = values_with_members(&rows, &members);
 
         assert_eq!(result, expected_result);
     }
@@ -1008,13 +1098,14 @@ mod tests {
             ],
         );
 
-        let expected_result = vec![2];
+        let sums = [("cash", INVESTING, PROPERTY, -1)];
 
-        let result: Vec<usize> =
-            capital_expenditures_of(&facts, &[("cash", INVESTING, PROPERTY, -1)])
-                .iter()
-                .map(|candidate| candidate.inputs.len())
-                .collect();
+        let expected_result: Vec<FactKey> = facts[1..].iter().map(AsIsFact::key).collect();
+
+        let result: Vec<FactKey> = capital_expenditures_of(&facts, &sums)
+            .into_iter()
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
