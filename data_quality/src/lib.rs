@@ -10,26 +10,33 @@
 //!
 //! ## Modules
 //!
+//! - `balance_mismatch`: The rule on assets that differ from the liabilities and the equity.
 //! - [`benchmark`]: The scores of a few companies against the figures of their reports.
+//! - `gross_profit_mismatch`: The rule on a gross profit that differs from the revenue less its cost.
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
 //! - `missing_newest_period`: The rule on a report that is newer than the figures of its company.
 //! - `operating_income_above_revenue`: The rule on an operating income that is above the revenue.
 //! - [`plausibility_report`]: The [`PlausibilityReport`] of a release.
 //! - `share_counts`: The counts of issued shares and of treasury shares.
+//! - `statements`: The statement lines of a period, and the tolerance of the checks that test
+//!   if they add up.
 //! - `values`: The readers of the arrays of a company file.
 
 use std::fmt::{self, Display, Formatter};
 
 use serde_json::Value;
 
+mod balance_mismatch;
 pub mod benchmark;
+mod gross_profit_mismatch;
 mod issued_shown_as_outstanding;
 mod missing_buyback;
 mod missing_newest_period;
 mod operating_income_above_revenue;
 pub mod plausibility_report;
 mod share_counts;
+mod statements;
 mod values;
 
 pub use plausibility_report::{CheckHits, CountRise, PlausibilityReport};
@@ -47,18 +54,26 @@ pub enum PlausibilityCheck {
     /// The newest 10-K or 10-Q ends more than 20 days after the last period of the figures, or the
     /// company has no figures.
     MissingNewestPeriod,
-    /// The operating income of a period is above its revenue, and at least one million.
+    /// The operating income of a period is above its revenue, and at least 1 million.
     OperatingIncomeAboveRevenue,
+    /// The assets of a period differ from the liabilities and the equity by more than 0.5% of the
+    /// larger total, and by more than 1 million.
+    BalanceMismatch,
+    /// The revenue of a period less its cost differs from the gross profit by more than 0.5% of the
+    /// revenue, and by more than 1 million.
+    GrossProfitMismatch,
 }
 
 impl PlausibilityCheck {
     /// Every check, in the order of the variants. The compiler does not check that the list is
     /// complete, so add each new variant here.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::IssuedShownAsOutstanding,
         Self::MissingBuyback,
         Self::MissingNewestPeriod,
         Self::OperatingIncomeAboveRevenue,
+        Self::BalanceMismatch,
+        Self::GrossProfitMismatch,
     ];
 
     /// Returns the version of the rule. Two counts are comparable only if their versions are equal.
@@ -69,7 +84,9 @@ impl PlausibilityCheck {
             Self::IssuedShownAsOutstanding
             | Self::MissingBuyback
             | Self::MissingNewestPeriod
-            | Self::OperatingIncomeAboveRevenue => 1,
+            | Self::OperatingIncomeAboveRevenue
+            | Self::BalanceMismatch
+            | Self::GrossProfitMismatch => 1,
         }
     }
 
@@ -85,6 +102,8 @@ impl PlausibilityCheck {
             Self::MissingBuyback => missing_buyback::latest_hit(body),
             Self::MissingNewestPeriod => missing_newest_period::latest_hit(body),
             Self::OperatingIncomeAboveRevenue => operating_income_above_revenue::latest_hit(body),
+            Self::BalanceMismatch => balance_mismatch::latest_hit(body),
+            Self::GrossProfitMismatch => gross_profit_mismatch::latest_hit(body),
         }
     }
 }
@@ -97,6 +116,8 @@ impl Display for PlausibilityCheck {
             Self::MissingBuyback => "missing_buyback",
             Self::MissingNewestPeriod => "missing_newest_period",
             Self::OperatingIncomeAboveRevenue => "operating_income_above_revenue",
+            Self::BalanceMismatch => "balance_mismatch",
+            Self::GrossProfitMismatch => "gross_profit_mismatch",
         })
     }
 }
@@ -136,7 +157,7 @@ mod tests {
     fn should_return_the_hits_of_each_check_when_only_the_first_check_hits_the_file() {
         let body = company_with_issued_shares_as_outstanding();
 
-        let expected_result = [Some("2025-12-31"), None, None, None];
+        let expected_result = [Some("2025-12-31"), None, None, None, None, None];
 
         let result = PlausibilityCheck::ALL.map(|check| check.latest_hit(&body));
 

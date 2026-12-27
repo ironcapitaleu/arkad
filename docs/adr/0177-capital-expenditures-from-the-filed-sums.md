@@ -106,7 +106,6 @@ a name that the words do not know can hide a purchase, and the value is then too
 
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
 2026-12-27. It limits decision 2, and it changes the values of American Electric Power and Starwood in Amendment 1.
-It also lets the zero replace the value of a real estate line, or of a line below it.
 
 **Reason.** `PaymentsToAcquireProductiveAssets` and `PaymentsToAcquireOtherProductiveAssets` say only that the filer bought
 something. Some filers use them for the purchase of a business, and Amendment 1 counts these lines:
@@ -214,6 +213,7 @@ Measured on 2026-12-27 on the same Notes files as Amendment 2, against the value
 Date: 2026-12-27. Decided by the owner for CBRE on [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed
 2026-12-27. The agent of that ticket chose the rule for all filers. It limits decision 2 and changes the value of CBRE in
 Amendment 1.
+It also lets the zero replace the value of a real estate line, or of a line below it.
 
 **Reason.** Some filers have a line "Capital expenditures" and a separate line for real estate that they buy or develop. They
 call only the first line capital expenditures. Amendment 1 adds both. CBRE has 366 million USD of capital expenditures and 390
