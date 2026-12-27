@@ -5,7 +5,8 @@
 use std::collections::BTreeMap;
 
 use jiff::civil::Date;
-use serde::Deserialize;
+use rmcp::schemars::{self, JsonSchema};
+use serde::{Deserialize, Serialize};
 use serde_json::Number;
 
 use crate::shared::cik::Cik;
@@ -117,7 +118,7 @@ pub struct Segment {
 }
 
 /// The way in which a [`Segment`] splits a company.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum SegmentAxis {
     /// A business segment.
