@@ -2632,8 +2632,9 @@ tax". `core::proven_part::add_proven_parts` holds the rule
 
 If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
 McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`, with no gain or loss after
-these words. If the filer also adds a gain or subtracts a loss after the tax, or if two lines of the filer pass the proof,
-none counts (Amendment 2 of the same ADR).
+these words.
+A gain or a loss with a value in the sum of the tax also stops the line. The rule does not see one in a sum above, unless
+the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
