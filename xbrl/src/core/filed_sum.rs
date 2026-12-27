@@ -18,6 +18,7 @@ use super::elements::CanonicalElementKind;
 use super::fact::{AsIsFact, Decimals, Dimensions, FactValue};
 use super::filing::EntityId;
 use super::line_labels::LineLabels;
+use super::member_total::{TotalsOfAxis, member_totals};
 use super::period::Period;
 use super::rule::RuleId;
 use super::taxonomy::filed_sum::{FiledSumRule, FiledSumRules, LineSort};
@@ -28,7 +29,9 @@ use super::unit::Unit;
 /// Gives each duration the value of `sums`, the calculation linkbase of the filer, before the value of an
 /// element.
 ///
-/// Only values without dimensions count. If `resolved` already holds a candidate of the concept and the period, the
+/// Only values without dimensions count, with one exception. If they do not prove the statement, a line without a value
+/// can take the sum of its members on one axis. The proof then shows that the members are the whole line. A total
+/// never takes such a sum. If `resolved` already holds a candidate of the concept and the period, the
 /// filed sum decides what happens to it:
 ///
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
@@ -82,11 +85,23 @@ pub fn add_filed_sums(
                 )
             })
             .collect();
+        let member_totals = member_totals(copies);
         for (key, values) in &values_by_period(copies) {
             for plugin in &plugins {
                 for rule in plugin.filed_sum_rules() {
                     let sorter = LineSorter { rule, labels };
-                    let Some(lines) = counted_lines(sorter, &sums, values) else {
+                    let with_members = || {
+                        member_totals
+                            .get(key)
+                            .into_iter()
+                            .flat_map(BTreeMap::values)
+                            .find_map(|totals| {
+                                let values = with_member_lines(rule, values, totals);
+                                counted_lines(sorter, &sums, &values)
+                            })
+                    };
+                    let Some(lines) = counted_lines(sorter, &sums, values).or_else(with_members)
+                    else {
                         continue;
                     };
                     let sum = candidate(rule, *plugin, key, values, &lines);
@@ -145,9 +160,15 @@ pub(super) struct PeriodKey {
 impl PeriodKey {
     /// Returns the key of `fact`, or `None` if it has dimensions or no unit.
     fn of(fact: &AsIsFact) -> Option<Self> {
-        if !fact.context.dimensions.is_empty() {
-            return None;
-        }
+        fact.context
+            .dimensions
+            .is_empty()
+            .then(|| Self::whole_of(fact))
+            .flatten()
+    }
+
+    /// Returns the key of the whole that `fact` is a member of, or `None` if it has no unit.
+    pub(super) fn whole_of(fact: &AsIsFact) -> Option<Self> {
         Some(Self {
             entity: fact.context.entity.clone(),
             period: fact.context.period,
@@ -167,10 +188,12 @@ impl PeriodKey {
 /// The values of one period by concept. `None` marks a conflict.
 pub(super) type Values<'a> = BTreeMap<&'a ConceptName, Option<Reported<'a>>>;
 
-/// A numeric fact with its number.
+/// A number with its facts.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Reported<'a> {
     pub(super) fact: &'a AsIsFact,
+    /// The other facts of the value, if it is the sum of members. `fact` is then the least precise member.
+    pub(super) more: &'a [&'a AsIsFact],
     pub(super) value: &'a BigDecimal,
 }
 
@@ -178,7 +201,7 @@ pub(super) struct Reported<'a> {
 #[derive(Debug, Clone)]
 struct Line<'a> {
     concept: &'a ConceptName,
-    fact: &'a AsIsFact,
+    reported: Reported<'a>,
     /// The cash that the line adds to the total. Cash out is negative.
     cash: BigDecimal,
 }
@@ -309,10 +332,14 @@ fn values_in<'a>(
     let mut periods: BTreeMap<PeriodKey, Values<'a>> = BTreeMap::new();
     for fact in copies.facts.iter().copied() {
         if let (Some(key), FactValue::Numeric(value)) = (key_of(fact), &fact.value) {
-            periods
-                .entry(key)
-                .or_default()
-                .insert(&fact.concept, Some(Reported { fact, value }));
+            periods.entry(key).or_default().insert(
+                &fact.concept,
+                Some(Reported {
+                    fact,
+                    more: &[],
+                    value,
+                }),
+            );
         }
     }
     for ranks in &copies.conflicts {
@@ -324,6 +351,24 @@ fn values_in<'a>(
         }
     }
     periods
+}
+
+/// Returns `values` with the total of `totals` for each concept without a value. The totals of the statement get none.
+fn with_member_lines<'v>(
+    rule: &FiledSumRule,
+    values: &Values<'v>,
+    totals: &'v TotalsOfAxis<'v>,
+) -> Values<'v> {
+    let is_total = |concept: &ConceptName| {
+        rule.section_totals.contains(concept) || rule.statement_marks.contains(concept)
+    };
+    let mut filled = values.clone();
+    for (concept, total) in totals {
+        if !is_total(concept) {
+            filled.entry(concept).or_insert_with(|| total.reported());
+        }
+    }
+    filled
 }
 
 /// Returns the counted lines of the statement, empty if it has none, or `None` if the filing does not prove
@@ -445,7 +490,7 @@ fn lines_below<'v>(
             } else if !line.value.is_zero() {
                 lines.push(Line {
                     concept: &line.fact.concept,
-                    fact: line.fact,
+                    reported: *line,
                     cash,
                 });
             }
@@ -549,7 +594,10 @@ fn candidate(
     } else {
         &rule.sum_rule
     };
-    let decimals: Option<Vec<Decimals>> = lines.iter().map(|line| line.fact.decimals).collect();
+    let decimals: Option<Vec<Decimals>> = lines
+        .iter()
+        .map(|line| line.reported.fact.decimals)
+        .collect();
     Candidate {
         source,
         entity: key.entity.clone(),
@@ -564,7 +612,11 @@ fn candidate(
         },
         rule: rule_id.clone(),
         release: plugin.release().clone(),
-        inputs: lines.iter().map(|line| line.fact.key()).collect(),
+        inputs: lines
+            .iter()
+            .flat_map(|line| std::iter::once(&line.reported.fact).chain(line.reported.more))
+            .map(|fact| fact.key())
+            .collect(),
         scope: None,
     }
 }
@@ -754,6 +806,117 @@ mod tests {
         let expected_result = none_reported();
 
         let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the facts of `rows`, and one fact per tuple of concept, axis, member, and value in million USD.
+    fn facts_with_members(
+        rows: &[(&str, i64)],
+        members: &[(&str, &str, &str, i64)],
+    ) -> Vec<AsIsFact> {
+        let mut all = facts(rows);
+        for (name, axis, member, value) in members {
+            let mut line = facts(&[(name, *value)]);
+            line[0].context.dimensions = Dimensions::new([(*axis, *member)])
+                .expect("Given one hardcoded pair, the creation should always succeed");
+            all.append(&mut line);
+        }
+        all
+    }
+
+    /// Returns the values of the candidates in million USD, for an investing total of -100 with the lines property and
+    /// securities.
+    fn values_with_members(
+        rows: &[(&str, i64)],
+        members: &[(&str, &str, &str, i64)],
+    ) -> Vec<BigDecimal> {
+        let sums = [
+            ("cash", INVESTING, PROPERTY, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+        ];
+        capital_expenditures_of(&facts_with_members(rows, members), &sums)
+            .into_iter()
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some(value / 1_000_000),
+                CandidateValue::Blocked => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_add_the_members_when_the_statement_gives_the_line_only_by_member() {
+        let rows = [(INVESTING, -100), (SECURITIES, 30)];
+        let members = [
+            (PROPERTY, "ConsolidatedEntities", "Parent", 50),
+            (PROPERTY, "ConsolidatedEntities", "Venture", 20),
+        ];
+
+        let expected_result = vec![BigDecimal::from(70)];
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_members_do_not_close_the_sum() {
+        let rows = [(INVESTING, -100), (SECURITIES, 30)];
+        let members = [(PROPERTY, "ConsolidatedEntities", "Parent", 50)];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_the_members_of_two_axes_close_the_sum() {
+        let rows = [(INVESTING, -100)];
+        let members = [
+            (PROPERTY, "ConsolidatedEntities", "Parent", 70),
+            (SECURITIES, "RelatedParty", "Owner", 30),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_reports_the_total_only_by_member() {
+        let members = [
+            (INVESTING, "LegalEntity", "Subsidiary", -70),
+            (PROPERTY, "LegalEntity", "Subsidiary", 70),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = values_with_members(&[(OPERATING, 5)], &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_each_member_as_an_input_when_the_members_give_the_line() {
+        let facts = facts_with_members(
+            &[(INVESTING, -70)],
+            &[
+                (PROPERTY, "ConsolidatedEntities", "Parent", 50),
+                (PROPERTY, "ConsolidatedEntities", "Venture", 20),
+            ],
+        );
+
+        let expected_result = vec![2];
+
+        let result: Vec<usize> =
+            capital_expenditures_of(&facts, &[("cash", INVESTING, PROPERTY, -1)])
+                .iter()
+                .map(|candidate| candidate.inputs.len())
+                .collect();
 
         assert_eq!(result, expected_result);
     }

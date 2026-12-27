@@ -143,7 +143,7 @@ fn proven_part(
         .iter()
         .filter_map(|part| Some((part, (*values.get(part)?)?)))
         .find(|(part, _)| is_proven(part))?;
-    let Reported { fact, value } = reported;
+    let Reported { fact, value, .. } = reported;
     Some(Candidate {
         source: fact.source.clone(),
         entity: key.entity.clone(),

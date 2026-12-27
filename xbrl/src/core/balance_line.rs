@@ -104,7 +104,7 @@ fn balance_line(
     key: &PeriodKey,
     values: &Values<'_>,
 ) -> Option<Candidate> {
-    let Reported { fact, value } = rule
+    let Reported { fact, value, .. } = rule
         .lines
         .iter()
         .filter_map(|line| Some((line, (*values.get(line)?)?)))

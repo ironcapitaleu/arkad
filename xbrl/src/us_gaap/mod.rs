@@ -10469,9 +10469,10 @@ mod tests {
             "PurchaseOfRollingStock",
             "PrepaymentsMadeOnFlightEquipment",
             "ConstructionExpendituresExcludingEquityAllowanceForFundsUsedDuringConstruction",
+            "PaymentstoAcquireProductiveAssetsincludingdiscontinuedoperations",
         ];
 
-        let expected_result = vec![LineSort::Counted; 13];
+        let expected_result = vec![LineSort::Counted; 14];
 
         let result = sorts(&names);
 

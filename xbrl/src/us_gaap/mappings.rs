@@ -3049,6 +3049,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
     ignored: &[
         "excludingacquisition",
+        "includingdiscontinuedoperations",
         "investingactivities",
         "investingactivity",
         "preacquisition",
