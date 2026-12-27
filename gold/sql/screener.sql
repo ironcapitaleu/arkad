@@ -1,7 +1,7 @@
--- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877, STA-999.
+-- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877, STA-999, STA-1140.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
--- the latest four quarters of the quarterly block. They sum the `trailing_value` of each line, which
+-- the four quarters up to the latest quarter. They sum the `trailing_value` of each line, which
 -- `statement_lines.sql` computes. For a balance, it is the value of the line. If the four quarters give no sum,
 -- the block `trailing` of `statement_lines` gives the TTM value.
 WITH
@@ -68,8 +68,7 @@ WITH
       COUNT(operating_cash_flow) OVER four_quarters AS operating_cash_flow_count,
       SUM(operating_cash_flow) OVER four_quarters AS operating_cash_flow_sum,
       COUNT(capital_expenditures) OVER four_quarters AS capital_expenditures_count,
-      SUM(capital_expenditures) OVER four_quarters AS capital_expenditures_sum,
-      ROW_NUMBER() OVER (PARTITION BY cik ORDER BY period_end DESC) AS recency
+      SUM(capital_expenditures) OVER four_quarters AS capital_expenditures_sum
     FROM quarter_lines
     WINDOW four_quarters AS (PARTITION BY cik ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND CURRENT ROW)
   ),
@@ -80,7 +79,6 @@ WITH
     SELECT
       quarters.cik,
       quarters.period_end,
-      quarters.recency,
       quarters.cash_and_equivalents,
       quarters.short_term_investments,
       quarters.long_term_debt,
@@ -101,10 +99,24 @@ WITH
       ON year_values.cik = quarters.cik
       AND year_values.period_end = quarters.period_end
   ),
+  -- The latest quarter that a Revenue value sets, so a quarter whose Revenue is late does not empty the TTM
+  -- values. If no Revenue sets a quarter, or the latest one lies more than 400 days before the latest quarter
+  -- of the company, that quarter counts.
+  latest_ends AS (
+    SELECT cik, IF(DATE_DIFF(period_end, revenue_end, DAY) <= 400, revenue_end, period_end) AS period_end
+    FROM (
+      SELECT cik, MAX(period_end) AS period_end, MAX(IF(has_revenue, period_end, NULL)) AS revenue_end
+      FROM `${gold}.statement_periods`
+      WHERE block = 'quarterly'
+      GROUP BY cik
+    )
+  ),
   latest_quarter AS (
-    SELECT * EXCEPT (recency)
+    SELECT quarter_ttm.*
     FROM quarter_ttm
-    WHERE recency = 1
+    JOIN latest_ends
+      ON latest_ends.cik = quarter_ttm.cik
+      AND latest_ends.period_end = quarter_ttm.period_end
   ),
   -- The TTM revenue that ends 355 to 375 days before the latest quarter. If more than one quarter
   -- ends in that window, the quarter nearest to 365 days counts, then the later one.
