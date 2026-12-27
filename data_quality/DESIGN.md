@@ -49,8 +49,8 @@ it shows if the company still files. It does not show when the figures stopped.
 from a note. A revenue of 0 or below zero can be a hit. An operating income equal to the revenue is no hit. The
 threshold of 1,000,000 applies in the currency of the file. It is a first choice, not calibrated.
 
-A revenue below zero can come from a derived fourth quarter. The year and the nine months then use different concepts, or
-the year corrects the earlier quarters. `derived` in the company file marks such a value.
+A revenue below zero can come from a derived quarter, usually the fourth. For example, the year and the nine months
+use different concepts, or the year corrects the earlier quarters. `derived` in the company file marks such a value.
 
 ## Benchmark
 
