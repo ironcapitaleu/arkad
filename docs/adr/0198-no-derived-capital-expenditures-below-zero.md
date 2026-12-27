@@ -26,7 +26,7 @@ In the release of 2026-12-27, 4,461 of 204,142 derived quarters are below zero (
 1. **A derived quarter of `CapitalExpenditures` below zero has no value.** This covers the quarters that gold derives and the
    fourth quarters that silver derives.
 2. **The difference still counts in the trailing twelve months.** The quarters of a year add up to the year. The
-   difference takes back what the quarters before it hold too much. If the twelve months start inside that year, the sum can
+   difference takes back the excess of the quarters before it. If the twelve months start inside that year, the sum can
    still mix two bases.
 3. **A filed quarter below zero keeps its value.** The filer reports it.
 

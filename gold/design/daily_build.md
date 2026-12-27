@@ -235,7 +235,7 @@ The path of a fact has three steps:
 1. `mirror_standardized_facts.inputs` holds the inputs that silver names for the fact. Every other concept
    has an empty list.
 2. `statement_lines.sources` holds the standardized facts behind the line, each with its `concept`. A filed
-   value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and the
+   value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and none if it has no value, and the
    earlier one has the sign -1. A gross profit that gold derives has the sources of the revenue, and those of
    the cost with the opposite sign. If one of the two lines has no source, the gross profit has none.
    A zero that stands for no reported line keeps its source without inputs.
