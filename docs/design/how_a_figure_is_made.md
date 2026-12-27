@@ -5,6 +5,7 @@ One page on how a filing becomes a figure, and how we know that the figure is ri
 [`transform_per_filing.md`](../../sec/design/pipeline/transform_per_filing.md),
 [`gold/DESIGN.md`](../../gold/DESIGN.md), and [`data_quality/DESIGN.md`](../../data_quality/DESIGN.md).
 [ADR 0188](../adr/0188-names-from-our-rules-sums-from-the-filing.md) says why.
+[ADR 0195](../adr/0195-fixed-rules-make-every-figure.md) says why only fixed rules make a figure.
 
 ```mermaid
 flowchart LR

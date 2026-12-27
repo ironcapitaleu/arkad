@@ -19,7 +19,7 @@ benchmark.
 
 | Part | Task | How it works |
 | ---- | ---- | ------------ |
-| Resolution | Finds each figure in the filed data | Automated. The same filings and the same `TRANSFORM_VERSION` always give the same values, and a person can follow each rule |
+| Resolution | Finds each figure in the filed data | Automated. The same input and the same commit of the code always give the same figure, and a person can follow each rule |
 | Ground truth | Says what the correct figure is. The answer key holds it | A person or an agent reads the original report, in any way |
 | Test | Compares our figures with the ground truth | Automated. The same release and key always give the same scores |
 
@@ -34,7 +34,7 @@ Follow these steps for every figure and every company. If a step gives no answer
 gives a value, still do step 3. Rules name the line, and the calculation linkbase of the filing decides if the line is the
 total or only a part ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md)).
 
-1. **Look for an existing rule.** Search the resolution rules, the ADRs, and the open PRs.
+1. **Look for an existing rule.** Search the resolution rules, `gold/sql/`, the ADRs, and the open PRs.
    [`transform_per_filing.md`](../../../sec/design/pipeline/transform_per_filing.md), "Data Between the States", names the
    `transform_version` of a rule. The Linear project "Data Quality" names the version of the last full replay. If the rule
    is newer, it waits for a replay, so build nothing.
@@ -82,8 +82,9 @@ which subtotal is the operating income of a filer that uses no known element for
 5. If the rule replaces or removes a present figure, also one from another filing, run the benchmark first. If a score
    falls, or a correct figure changes, do not merge. If you cannot read the key, the change waits (ADR 0188, decision 4 and
    "Consequences").
-6. Raise `TRANSFORM_VERSION`, and name the new version in `transform_per_filing.md`, "Data Between the States". The figures
-   change only after a full replay. A replay costs money, so ask the owner first.
+6. If the rule changes rows of silver, raise `TRANSFORM_VERSION`, and name the new version in `transform_per_filing.md`,
+   "Data Between the States". These figures change only after a full replay. A replay costs money, so ask the owner first.
+   If the rule is only in `gold/sql/`, do not raise the version. Its figures change with the next build of gold.
 
 ## Build Ground Truth
 
