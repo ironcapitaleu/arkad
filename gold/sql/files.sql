@@ -534,12 +534,12 @@ rule_texts AS (
     STRUCT(
       'us-gaap/part/revenue@2',
       'Revenue from contracts with customers, from goods, from services, or from one industry',
-      'The filing reports no total. If it reports the revenue with and without sales taxes, the revenue without them counts. Net interest income does not count, because most companies report it outside revenue.'
+      'The filing reports no total, or the calculation of its income statement does not use the total. If it reports the revenue with and without sales taxes, the revenue without them counts. Net interest income does not count, because most companies report it outside revenue.'
     ),
     STRUCT(
       'us-gaap/proven-part/revenue@2',
       'Revenue from contracts with customers, from goods, from services, from regulated operations, or from one industry',
-      'The filing reports no total. The calculation of its income statement shows that no other revenue adds to this value.'
+      'The calculation of the income statement shows that no other revenue adds to this value. It uses no filed total.'
     ),
     STRUCT(
       'us-gaap/total/revenue@1',

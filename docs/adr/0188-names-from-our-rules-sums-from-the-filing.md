@@ -75,7 +75,65 @@ program was not committed.
 - NiSource keeps the wrong revenue until the revenue step merges.
 - A value without a proof becomes visible. Values from filings without a linkbase are such values.
 
+## Amendment 1 (2026-12-27): A Proven Part Replaces a Stray Total
+
+Decided by the owner. This amendment replaces the sentence "A proven part never replaces a filed total" of decision 2, for the
+revenue only. It adds no test for a sum above the line, so the revenue step of decision 5 stays open.
+
+**The case.** A **stray total** is an amount that a filer reports as `Revenues`, but that its income statement does not use.
+The 10-K of Burlington Northern Santa Fe for 2025 (0000934612-26-000004) reports `Revenues` of 105 million USD outside the
+income statement. Its linkbase subtracts the expenses of 15,366 million from a contract revenue of 23,421 million. The result
+is the operating income of 8,055 million. We show 105 million.
+
+**Decision.** A revenue part replaces the filed total of its period if all of these hold:
+
+1. The calculation proves the part, as [ADR 0183](0183-a-calculation-proves-a-revenue-part.md) says.
+2. The two values differ.
+3. No filed total of the period passes the same test, with a chain that ends at the operating income or at the pretax
+   income.
+
+Only the standard elements of our lists count. The rule names no company. If the calculation proves no part, the filed
+total stays.
+
+**Options.** Measured on 2026-12-27 on the Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10`. A script models each
+option:
+
+| Option | Filed totals that it replaces | Why it won or lost |
+| ------ | ----------------------------: | ------------------ |
+| Replace each total that differs from a proven part | 380 | In 89 of them, the calculation also proves the total. Boston Beer and Molson Coors report the revenue with and without excise taxes |
+| Test the total only against the operating income | 291 | Apache subtracts all its costs from the total to get its pretax income, so its total is the revenue |
+| **Test the total against both incomes (chosen)** | 288 | Keeps the totals of Apache |
+| A list of the companies with a wrong total | None measured | A new filer with the same error stays wrong |
+
+**Comparison for decision 4.** The script compared each result with the release of 2026-12-27 and with the file `pre.tsv`:
+
+- **Benchmark.** None of the 50 companies of the answer key has such a period. No score falls.
+- **Income statement.** In all 288 periods of 68 companies, the income statement of the filing shows the proven part. In
+  282 of them, it does not show the filed total. In the other 6, the total is one line of the revenue. United States Steel
+  shows 11,506 million USD of net sales, and 12,937 million with the sales to related parties (0001163302-20-000012).
+- **Release.** 167 periods of 52 companies hold the stray total in the release. 139 of them differ from the proven part by
+  more than 1%. Some examples, in million USD:
+
+| Company | Period | Filing | Filed total | Proven part |
+| ------- | ------ | ------ | ----------: | ----------: |
+| Burlington Northern Santa Fe | Year 2025 | 0000934612-26-000004 | 105.0 | 23,421.0 |
+| Cooper-Standard | Year 2019 | 0001320461-20-000009 | 0.0 | 3,108.4 |
+| Republic Services | First quarter of 2026 | 0001060391-26-000212 | 4,699.0 | 4,113.0 |
+| Verra Mobility | First quarter of 2026 | 0001193125-26-209227 | 27.3 | 223.6 |
+| Gaia | Year 2025 | 0001193125-26-096522 | 4.5 | 99.0 |
+
+The comparison does not cover the other files from before November 2025. The script was not committed.
+
+**Consequences.**
+
+- The rule of a replaced value is `us-gaap/proven-part/revenue@2`. The value of a filed total keeps its rule.
+- A stray total in a filing without a proven part stays.
+- `TRANSFORM_VERSION` goes to 49. Stored units keep the stray totals until a replay of their filings.
+
 ## Sources
+
+- The Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10` of the SEC with their files `cal.tsv` and `pre.tsv`, and the
+  filings that Amendment 1 names, read on 2026-12-27.
 
 - The Notes files `2026_02` to `2026_08` and `2026_10` of the SEC with their file `cal.tsv`, read on 2026-12-26.
 - The 10-K 0001111711-26-000027 of NiSource.

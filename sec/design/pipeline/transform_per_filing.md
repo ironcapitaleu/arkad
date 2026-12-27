@@ -147,8 +147,9 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
 needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
-flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them and gives a
-missing revenue or pretax income, and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
+missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1), and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 
@@ -508,6 +509,10 @@ pub struct FilingRows {
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
+- A proven revenue part replaces a filed total that the income statement does not use
+  ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
+  `transform_version` 49 or later holds these values. A unit of an older version holds the filed total there, until a
+  replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw

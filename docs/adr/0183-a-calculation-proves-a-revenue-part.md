@@ -189,3 +189,9 @@ The comparison does not cover the other files from before December 2025.
   regulated revenue is 5,505.4 million USD (0001111711-26-000027). The revenue step of [ADR
   0188](0188-names-from-our-rules-sums-from-the-filing.md) covers this case.
 - `TRANSFORM_VERSION` goes to 48. Stored units get the values only after a replay of their filings.
+
+## Amendment 4 (2026-12-27): A Proven Part Can Replace a Filed Total
+
+Decided by the owner. The limit "only fills a gap" ends for a filed revenue that the calculation leads to no income.
+[ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1, holds the rule and its measurement. The
+proof of a part stays as it is.
