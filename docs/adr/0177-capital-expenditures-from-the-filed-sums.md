@@ -268,8 +268,7 @@ Date: 2026-12-27. Decided by the agent of [STA-1109](https://linear.app/state-ma
 It adds words to decision 2.
 
 **Reason.** No word of the list matched the name of some purchases of power plants. NextEra Energy names them
-"Independent power and other
-investments of NEER", 15,332 million USD in 2025. The rule gave 9,274 million for the other lines. NextEra itself reports a
+"Independent power and other investments of NEER", 15,332 million USD in 2025. The rule gave 9,274 million for the other lines. NextEra itself reports a
 total of 24,606 million, under its element `CapitalExpendituresIndependentPowerInvestmentsAndNuclearFuelPurchases`, and
 that is the sum with this line (0000753308-26-000015). Sunrun had 1.8 million of capital expenditures in 2025, without the
 2,498.6 million that it paid for the energy systems that it leases to customers (0001628280-26-012289).
@@ -294,7 +293,8 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
   rise from 962 to 1,391 million USD (0001104659-26-041976).
 - **The name decides, not the kind of asset.** A purchase of power plants under a general name still follows its label, so the
   value of American Electric Power in Amendment 2 stays.
-- A takeover counts if the name of the company holds one of the four words, such as "Acquisition of Acme Energy Systems".
+- A takeover counts if the name of its element, or the label of a general name, holds one of the four words, such as
+  "Acquisition of Acme Energy Systems". Under `PaymentsToAcquireBusinessesNetOfCashAcquired`, it does not count.
   No measured value shows this case.
 - A sale whose name does not start with `Proceeds`, such as `SaleOfSolarPowerSystems`, is unclear and stops the zero.
 - The line of NextEra also holds "other investments", and the filing does not split them.
