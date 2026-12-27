@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the first months of 2025. The nine months of 2026 end on Saturday 2026-10-03, 52 weeks after 2025-10-04. So the value to 2025-10-04 counts, and not the one to 2025-09-30 from the newer filing: 100 + 90 - 70.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
