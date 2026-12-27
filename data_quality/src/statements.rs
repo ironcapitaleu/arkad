@@ -52,6 +52,13 @@ pub fn latest_period(body: &Value, is_hit: impl Fn(Period) -> bool) -> Option<&s
         .max()
 }
 
+/// Returns the largest absolute value of the lines, the base of a comparison.
+pub fn largest(lines: &[f64]) -> f64 {
+    lines
+        .iter()
+        .fold(0.0, |largest, line| line.abs().max(largest))
+}
+
 /// Returns `true` if two figures differ by more than 1 million and by more than 0.5% of the base.
 pub fn differ(left: f64, right: f64, base: f64) -> bool {
     let gap = (left - right).abs();
@@ -106,6 +113,17 @@ mod tests {
         let expected_result = None;
 
         let result = latest_period(&body, has_assets);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_absolute_value_when_the_largest_line_is_below_zero() {
+        let lines = [2.0, -3.0, 1.0];
+
+        let expected_result = Some(3.0);
+
+        let result = Some(largest(&lines));
 
         assert_eq!(result, expected_result);
     }

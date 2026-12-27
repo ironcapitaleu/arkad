@@ -2504,6 +2504,11 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   such a sum. Each member adds half a unit of its last place to the allowed difference.
 - **A subtotal without a value.** If the filed values give no result, and the investing total has one line only, that line can take
   the value of the total. Its own lines must give this value, with their members if a line has no value.
+- **The own line of the filer.** The label of a counted line can be only "Capital expenditures" or "Capital
+  expenditures, net". Then the lines next to it that count only through the word `realestate` do not count, and neither
+  do the lines below them. If the filer's own line stands below such a line, the rule applies to each line there on its
+  own. The filer shows the real estate as an investment. The structure of the statement decides, so the rule holds in
+  every period of the filing ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 4).
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
@@ -2522,10 +2527,10 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the labels say that each input is
-  another purchase. It needs a proven sum with no counted
-  line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
-  stops it, also if that sum proves nothing.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the
+  rule leaves out each input, by its labels or because of the own line of the filer. It needs a proven sum with no
+  counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the
+  filing stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
 - **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
   zero is the weakest value. In a fourth quarter, two confirmed values fit, whatever their kinds. Nine months with none
