@@ -146,7 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash, and the
+  `pre` rows of the cash flow statement that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -2488,8 +2489,17 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
   and at least one line needs a value. A line with a conflict proves nothing.
+- **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
+  members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
+  such a sum. Each member adds half a unit of its last place to the allowed difference.
+- **A subtotal without a value.** If the filed values give no result, and the investing total has one line only, that line can take
+  the value of the total. Its own lines must give this value, with their members if a line has no value.
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
+- **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
+  bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
+  with a word of `general` repeats the name of the element, so it names no other purchase. The
+  caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2502,7 +2512,8 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It never replaces a candidate. It needs a proven sum with no counted
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the labels say that each input is
+  another purchase. It needs a proven sum with no counted
   line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
   stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
@@ -2629,6 +2640,12 @@ must be the only line with a value before the tax. The part then counts with the
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
+
+If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
+McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`, with no gain or loss after
+these words.
+A gain or a loss with a value in the sum of the tax also stops the line. The rule does not see one in a sum above, unless
+the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3463,6 +3480,12 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     filing reports no cash equivalents, no `InterestBearingDepositsInBanks`, and no
     `FederalFundsSold`. Each also has its own other parts
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
+  - The earnings per share of the continuing operations stand for `EarningsPerShareBasic` and
+    `EarningsPerShareDiluted` only if the filing reports no income of discontinued operations, no
+    extraordinary item, and no effect of a change in an accounting principle. A figure per share
+    other than zero stops them in its period. A total, such as `IncomeLossFromDiscontinuedOperationsNetOfTax`, or a
+    line below it stops them in the whole filing, zero included. The gain on a disposal before tax does not
+    ([ADR 0191](../docs/adr/0191-earnings-per-share-of-continuing-operations.md)).
   - For `Equity`, `NetIncome`, `OtherComprehensiveIncome`, and `ComprehensiveIncome`, the total is
     also an other part. A filer can tag the total only with a member, such as the noncontrolling
     interest. Then the parent part is not the whole.
@@ -3731,7 +3754,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
-  linkbase of the filer proves to be the whole. It has
+  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
@@ -3869,8 +3892,8 @@ year-to-date only. The result has confidence `Derived`.
   nine months. The Q4 can then mix two bases.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
-  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
-  income of equity method investments.
+  The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
+  part leaves out the income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

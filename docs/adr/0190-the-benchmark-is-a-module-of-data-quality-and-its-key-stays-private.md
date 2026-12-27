@@ -44,3 +44,10 @@ serves both, and every home in this project is public or runs in a job.
 
 - `gold-export` does not run the benchmark yet. It needs a private place for the key and the scores first.
 - The key has no version control. The ticket holds the file.
+
+## Amendment 1 (2026-12-27): The Report Writes to a Writer of the Caller
+
+Decided by the agent of [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-27.
+
+Decision 1 says that the benchmark does no I/O. `BenchmarkReport::write_csv` writes to a writer that the caller passes. The
+crate still opens no file, so a job and a local run can call the same code.
