@@ -8,14 +8,36 @@
       {
         "member": "CommonClassA",
         "name": "Common Class A",
-        "shares": 800000000
+        "shares": 800000000,
+        "fact": {
+          "filing_id": "sec:0000000002-20-000001",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 40000000,
+          "later_splits": 20
+        }
       },
       {
         "member": "CommonClassB",
         "name": "Common Class B",
-        "shares": 1200000000
+        "shares": 1200000000,
+        "fact": {
+          "filing_id": "sec:0000000002-20-000001",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 60000000,
+          "later_splits": 20
+        }
       }
-    ]
+    ],
+    "fact": {
+      "filing_id": "sec:0000000002-20-000001",
+      "rule": "us-gaap/alias/shares-outstanding@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 100000000,
+      "later_splits": 20,
+      "dimensions": []
+    }
   },
   {
     "cik": "0000000002",
@@ -26,21 +48,58 @@
       {
         "member": "CommonClassA",
         "name": "Common Class A",
-        "shares": 800000000
+        "shares": 800000000,
+        "fact": {
+          "filing_id": "sec:0000000002-20-000002",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 800000000,
+          "later_splits": 1
+        }
       },
       {
         "member": "CommonClassB",
         "name": "Common Class B",
-        "shares": 1200000000
+        "shares": 1200000000,
+        "fact": {
+          "filing_id": "sec:0000000002-20-000002",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 1200000000,
+          "later_splits": 1
+        }
       }
-    ]
+    ],
+    "fact": {
+      "filing_id": "sec:0000000002-20-000002",
+      "rule": "us-gaap/alias/shares-outstanding@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 2000000000,
+      "later_splits": 1,
+      "dimensions": []
+    }
   },
   {
     "cik": "0000000002",
     "period_end": "2020-12-31",
     "shares_outstanding": 2000000000,
     "split_factor": 1,
-    "classes": []
+    "classes": [],
+    "fact": {
+      "filing_id": "sec:0000000002-21-000003",
+      "rule": "core/share-total/common-stock@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 2000000000,
+      "later_splits": 1,
+      "dimensions": [
+        {
+          "item": {
+            "axis": "StatementEquityComponents",
+            "member": "CommonStock"
+          }
+        }
+      ]
+    }
   },
   {
     "cik": "0000000003",

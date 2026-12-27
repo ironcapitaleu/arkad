@@ -526,6 +526,26 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_filed_fact_as_the_only_input_when_the_common_stock_gives_the_total() {
+        let filing = filing();
+        let facts = vec![shares(
+            &filing,
+            "EquityComponents",
+            "CommonStockIncludingAdditionalPaidInCapital",
+            "1500000000",
+        )];
+
+        let expected_result = vec![facts[0].key()];
+
+        let result: Vec<FactKey> = share_candidates(&facts)
+            .into_iter()
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_each_rank_in_the_inputs_when_the_total_is_blocked() {
         let filing = filing();
         let common_stock = shares(&filing, "EquityComponents", "CommonStock", "1400000000");

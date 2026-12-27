@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144, STA-1145.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -437,9 +437,24 @@ rule_texts AS (
   SELECT rule, formula, reason
   FROM UNNEST([
     STRUCT(
-      'us-gaap/alias/operating-cash-flow@1' AS rule,
-      'Operating cash flow as filed' AS formula,
-      'The filing reports the total, so the value needs no calculation.' AS reason
+      'us-gaap/alias/shares-outstanding@1' AS rule,
+      'Common shares outstanding as filed times the later stock splits' AS formula,
+      'The filing reports the total. The value counts the stock splits after the filing, so all dates compare.' AS reason
+    ),
+    STRUCT(
+      'core/share-total/common-stock@1',
+      'Shares outstanding of common stock in the statement of equity times the later stock splits',
+      'The balance sheet of the filing reports no total, so the count of the statement of equity counts.'
+    ),
+    STRUCT(
+      'core/share-total/class@3',
+      'Shares outstanding of the class as filed times the later stock splits',
+      'The filing reports the count of each class. The value counts the stock splits after the filing, so all dates compare.'
+    ),
+    STRUCT(
+      'us-gaap/alias/operating-cash-flow@1',
+      'Operating cash flow as filed',
+      'The filing reports the total, so the value needs no calculation.'
     ),
     STRUCT(
       'us-gaap/part/operating-cash-flow@1',
@@ -1087,6 +1102,71 @@ segment_fact_lists AS (
   GROUP BY cik
 ),
 
+-- The filed fact of each count of `shares`, one row per count: the total of a date, with no `member`, and
+-- the count of each class. The value times `later_splits` is the count. The rule of a class is
+-- `xbrl::core::share_place::CLASS`, because `mirror_share_totals.classes` holds no rule.
+share_facts AS (
+  SELECT
+    cik,
+    period_end,
+    member,
+    copied.rule,
+    copied.element,
+    copied.value,
+    copied.later_splits,
+    SUBSTR(copied.filing_id, 5) AS accession_number,
+    (
+      SELECT CONCAT('[', IFNULL(STRING_AGG(
+        CONCAT('{"axis":', TO_JSON_STRING(pair.axis), ',"member":', TO_JSON_STRING(pair.member), '}'),
+        ',' ORDER BY pair.axis, pair.member
+      ), ''), ']')
+      FROM UNNEST(copied.dimensions) AS pair
+    ) AS dimensions_json
+  FROM (
+    SELECT
+      cik,
+      period_end,
+      CAST(NULL AS STRING) AS member,
+      STRUCT(
+        fact.filing_id, fact.rule, fact.element, fact.value, fact.later_splits,
+        ARRAY(SELECT AS STRUCT pair.item.axis, pair.item.member FROM UNNEST(fact.dimensions) AS pair) AS dimensions
+      ) AS copied
+    FROM `${gold}.shares`
+    WHERE fact.element IS NOT NULL
+    UNION ALL
+    SELECT
+      shares.cik,
+      shares.period_end,
+      class.member,
+      STRUCT(
+        class.fact.filing_id, 'core/share-total/class@3' AS rule, class.fact.element, class.fact.value,
+        class.fact.later_splits, [STRUCT(class.fact.axis, class.member)] AS dimensions
+      )
+    FROM `${gold}.shares` AS shares
+    CROSS JOIN UNNEST(shares.classes) AS class
+    WHERE class.fact.element IS NOT NULL
+  )
+  JOIN rule_texts ON rule_texts.rule = copied.rule
+),
+
+share_fact_lists AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"period_end":[', STRING_AGG(TO_JSON_STRING(period_end), ',' ORDER BY member, period_end),
+      '],"member":[', STRING_AGG(TO_JSON_STRING(member), ',' ORDER BY member, period_end),
+      '],"rule":[', STRING_AGG(TO_JSON_STRING(rule), ',' ORDER BY member, period_end),
+      '],"element":[', STRING_AGG(TO_JSON_STRING(element), ',' ORDER BY member, period_end),
+      '],"value":[', STRING_AGG(CAST(value AS STRING), ',' ORDER BY member, period_end),
+      '],"later_splits":[', STRING_AGG(CAST(later_splits AS STRING), ',' ORDER BY member, period_end),
+      '],"accession_number":[', STRING_AGG(TO_JSON_STRING(accession_number), ',' ORDER BY member, period_end),
+      '],"dimensions":[', STRING_AGG(dimensions_json, ',' ORDER BY member, period_end),
+      ']}'
+    ) AS shares_json
+  FROM share_facts
+  GROUP BY cik
+),
+
 rule_lists AS (
   SELECT
     cik,
@@ -1100,6 +1180,8 @@ rule_lists AS (
     JOIN provenance_values USING (cik, block, period_end, concept)
     UNION DISTINCT
     SELECT cik, rule FROM segment_facts
+    UNION DISTINCT
+    SELECT cik, rule FROM share_facts
   )
   JOIN rule_texts USING (rule)
   GROUP BY cik
@@ -1116,12 +1198,14 @@ provenance AS (
       ),
       ',"values":[', IFNULL(values_json, ''),
       ']', IFNULL(CONCAT(',"segments":', segments_json), ''),
+      IFNULL(CONCAT(',"shares":', shares_json), ''),
       '}'
     ) AS provenance_json
   FROM rule_lists
   LEFT JOIN value_lists USING (cik)
   LEFT JOIN fact_lists USING (cik)
   LEFT JOIN segment_fact_lists USING (cik)
+  LEFT JOIN share_fact_lists USING (cik)
 ),
 
 -- Filings run oldest first.

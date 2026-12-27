@@ -1,0 +1,21 @@
+[
+  {
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\"],\"name\":[\"Snowflake Inc.\"],\"tickers\":[[\"SNOW\"]]}}",
+    "kind": "companies",
+    "path": "companies.json",
+    "schema_version": "2"
+  },
+  {
+    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-23\",\"company\":{\"cik\":\"0001640147\",\"name\":\"Snowflake Inc.\",\"tickers\":[\"SNOW\"],\"currency\":\"USD\",\"fiscal_year_end_month\":1,\"sic\":null,\"template\":null,\"template_rule\":null},\"financials\":{\"annual\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[\"2026-01-31\",\"2026-04-30\",\"2026-07-31\"],\"shares_outstanding\":[200,210,220],\"split_factor\":[2,1,1],\"classes\":[{\"member\":\"CommonClassA\",\"name\":\"Class A\",\"shares_outstanding\":[160,null,null]},{\"member\":\"CommonClassB\",\"name\":\"Class B\",\"shares_outstanding\":[40,null,null]}]},\"share_counts\":{\"counts\":[],\"splits\":[]},\"segments\":{\"fiscal_year_ends\":[],\"segments\":[]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]},\"provenance\":{\"rules\":[{\"rule\":\"core/share-total/class@3\",\"formula\":\"Shares outstanding of the class as filed times the later stock splits\",\"reason\":\"The filing reports the count of each class. The value counts the stock splits after the filing, so all dates compare.\"},{\"rule\":\"core/share-total/common-stock@1\",\"formula\":\"Shares outstanding of common stock in the statement of equity times the later stock splits\",\"reason\":\"The balance sheet of the filing reports no total, so the count of the statement of equity counts.\"},{\"rule\":\"us-gaap/alias/shares-outstanding@1\",\"formula\":\"Common shares outstanding as filed times the later stock splits\",\"reason\":\"The filing reports the total. The value counts the stock splits after the filing, so all dates compare.\"}],\"facts\":{\"element\":[],\"value\":[],\"period_start\":[],\"period_end\":[],\"accession_number\":[]},\"values\":[],\"shares\":{\"period_end\":[\"2026-01-31\",\"2026-04-30\",\"2026-01-31\"],\"member\":[null,null,\"CommonClassA\"],\"rule\":[\"us-gaap/alias/shares-outstanding@1\",\"core/share-total/common-stock@1\",\"core/share-total/class@3\"],\"element\":[\"CommonStockSharesOutstanding\",\"CommonStockSharesOutstanding\",\"CommonStockSharesOutstanding\"],\"value\":[100,210,80],\"later_splits\":[2,1,2],\"accession_number\":[\"0001640147-26-000010\",\"0001640147-26-000040\",\"0001640147-26-000010\"],\"dimensions\":[[],[{\"axis\":\"StatementEquityComponents\",\"member\":\"CommonStock\"}],[{\"axis\":\"ClassOfStock\",\"member\":\"CommonClassA\"}]]}}}",
+    "cik": "0001640147",
+    "kind": "company",
+    "path": "companies/0001640147.json",
+    "schema_version": "4"
+  },
+  {
+    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\"],\"ticker\":[\"SNOW\"],\"name\":[\"Snowflake Inc.\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"active\":[true],\"latest_filed\":[\"2026-12-03\"],\"template\":[null],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"pretax_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[null],\"shares_outstanding\":[null],\"shares_change_1y\":[null]}}",
+    "kind": "screener",
+    "path": "screener.json",
+    "schema_version": "4"
+  }
+]

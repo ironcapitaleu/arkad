@@ -10,22 +10,26 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassA",
-        "value": "5888000000"
+        "value": "5888000000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
         "member": "CommonClassB",
-        "value": "827000000"
+        "value": "827000000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
-        "member": "CommonClassC"
+        "member": "CommonClassC",
+        "element": "CommonStockSharesOutstanding"
       }
     ],
     "filed": "2026-12-03",
     "accepted": "2026-12-03T21:30:00Z",
     "source": "instance",
-    "unit_key": "2026-12-03"
+    "unit_key": "2026-12-03",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0001067983-26-000040",
@@ -51,12 +55,14 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassA",
-        "value": "100000"
+        "value": "100000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
         "member": "CommonClassB",
-        "value": "1500000"
+        "value": "1500000",
+        "element": "CommonStockSharesOutstanding"
       }
     ],
     "filed": "2026-12-03",
@@ -88,7 +94,8 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassA",
-        "value": "5900000000"
+        "value": "5900000000",
+        "element": "CommonStockSharesOutstanding"
       }
     ],
     "filed": "2026-12-03",

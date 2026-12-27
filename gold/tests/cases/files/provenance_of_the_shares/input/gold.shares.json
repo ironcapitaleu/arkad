@@ -1,0 +1,66 @@
+[
+  {
+    "cik": "0001640147",
+    "period_end": "2026-01-31",
+    "shares_outstanding": 200,
+    "split_factor": 2.0,
+    "classes": [
+      {
+        "member": "CommonClassA",
+        "name": "Class A",
+        "shares": 160,
+        "fact": {
+          "filing_id": "sec:0001640147-26-000010",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 80,
+          "later_splits": 2.0
+        }
+      },
+      {
+        "member": "CommonClassB",
+        "name": "Class B",
+        "shares": 40,
+        "fact": null
+      }
+    ],
+    "fact": {
+      "filing_id": "sec:0001640147-26-000010",
+      "rule": "us-gaap/alias/shares-outstanding@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 100,
+      "later_splits": 2.0,
+      "dimensions": []
+    }
+  },
+  {
+    "cik": "0001640147",
+    "period_end": "2026-04-30",
+    "shares_outstanding": 210,
+    "split_factor": 1.0,
+    "classes": [],
+    "fact": {
+      "filing_id": "sec:0001640147-26-000040",
+      "rule": "core/share-total/common-stock@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 210,
+      "later_splits": 1.0,
+      "dimensions": [
+        {
+          "item": {
+            "axis": "StatementEquityComponents",
+            "member": "CommonStock"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "cik": "0001640147",
+    "period_end": "2026-07-31",
+    "shares_outstanding": 220,
+    "split_factor": 1.0,
+    "classes": [],
+    "fact": null
+  }
+]

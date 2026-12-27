@@ -18,8 +18,18 @@ use super::{CheckFailure, FileCheck};
 /// a difference can exceed the limit, and the check then fails.
 const MAX_DIFFERENCE: f64 = 0.001;
 
-/// Checks that the facts of each entry of `provenance.values` give the value of its line, and that each
-/// fact of `provenance.segments` is the value of its segment.
+/// The largest difference between a count of shares and its fact times the later splits. Gold rounds the
+/// count to a whole share.
+const MAX_SHARE_DIFFERENCE: f64 = 0.51;
+
+/// The largest difference that the product in `f64` adds, as a part of the count. Gold holds counts above
+/// 500 trillion, where the last bits of the product can be a tenth of a share.
+const MAX_PRODUCT_ERROR: f64 = 1e-15;
+
+/// Checks that the facts of each entry of `provenance.values` give the value of its line.
+///
+/// Each fact of `provenance.segments` must be the value of its segment. Each fact of `provenance.shares`
+/// times its later splits must give the count.
 ///
 /// Run it on a body that passed its schema. A body without the key `provenance` passes.
 ///
@@ -32,7 +42,8 @@ const MAX_DIFFERENCE: f64 = 0.001;
 /// [`CAPITAL_EXPENDITURES_NONE_REPORTED_RULE`] and its value is zero.
 ///
 /// It also fails if a fact of a segment differs from the value of the segment, names no value of
-/// `segments`, names a rule that the section does not explain, or if two facts name one value.
+/// `segments`, names a rule that the section does not explain, or if two facts name one value. The same
+/// holds for the facts of the shares.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -54,7 +65,8 @@ pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
         }
         check_entry(entry, body, provenance)
     })?;
-    check_segments(body, provenance)
+    check_segments(body, provenance)?;
+    check_shares(body, provenance)
 }
 
 /// The columns of `provenance.segments` that name one value of `segments`.
@@ -68,10 +80,7 @@ const SEGMENT_KEY: [&str; 5] = [
 
 /// Checks each row of `provenance.segments`, a table with one filed fact per value of `segments`.
 fn check_segments(body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
-    let rules: BTreeSet<Option<&str>> = array(&provenance["rules"])
-        .iter()
-        .map(|entry| entry["rule"].as_str())
-        .collect();
+    let rules = rule_ids(provenance);
     let years = array(&body["segments"]["fiscal_year_ends"]);
     let entries: BTreeMap<_, &Value> = array(&body["segments"]["segments"])
         .iter()
@@ -115,6 +124,71 @@ fn check_segments(body: &Value, provenance: &Value) -> Result<(), CheckFailure> 
             )),
         }
     })
+}
+
+/// Checks each row of `provenance.shares`, a table with one filed fact per count of `shares`.
+fn check_shares(body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
+    let rules = rule_ids(provenance);
+    let shares = &body["shares"];
+    let dates = array(&shares["period_ends"]);
+    let facts = &provenance["shares"];
+    let mut seen_keys = BTreeSet::new();
+    (0..array(&facts["period_end"]).len()).try_for_each(|row| {
+        let period_end = facts["period_end"][row].as_str();
+        let member = facts["member"][row].as_str();
+        let failure = |reason: &str| {
+            Err(CheckFailure::new(
+                FileCheck::Provenance,
+                format!(
+                    "The shares of '{}' at '{}' {reason}",
+                    member.unwrap_or("all classes"),
+                    period_end.unwrap_or_default()
+                ),
+            ))
+        };
+        if !seen_keys.insert((member, period_end)) {
+            return failure("have more than one fact");
+        }
+        if !rules.contains(&facts["rule"][row].as_str()) {
+            return failure("name a rule that the file does not explain");
+        }
+        let counts = member.map_or(Some(shares), |member| {
+            array(&shares["classes"])
+                .iter()
+                .find(|class| class["member"].as_str() == Some(member))
+        });
+        let count = dates
+            .iter()
+            .position(|date| date.as_str() == period_end)
+            .and_then(|date| counts?["shares_outstanding"][date].as_f64());
+        let Some(count) = count else {
+            return failure("have a fact, but no count");
+        };
+        let fact = facts["value"][row]
+            .as_f64()
+            .zip(facts["later_splits"][row].as_f64())
+            .map(|(value, later_splits)| value * later_splits);
+        match fact {
+            Some(fact)
+                if (count - fact).abs()
+                    <= MAX_PRODUCT_ERROR.mul_add(fact.abs(), MAX_SHARE_DIFFERENCE) =>
+            {
+                Ok(())
+            }
+            _ => failure(&format!(
+                "are {count}, but the fact gives {}",
+                fact.unwrap_or_default()
+            )),
+        }
+    })
+}
+
+/// Returns the ID of each rule that the section explains.
+fn rule_ids(provenance: &Value) -> BTreeSet<Option<&str>> {
+    array(&provenance["rules"])
+        .iter()
+        .map(|entry| entry["rule"].as_str())
+        .collect()
 }
 
 /// Returns the failure of an entry of `provenance.values`.
@@ -523,6 +597,100 @@ mod tests {
         body["provenance"]["segments"]["value"][0] = json!(40);
 
         let expected_result = failed_segment("has more than one fact");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a body with a count of the company, a count of a class, and the filed fact of each. A split of
+    /// 20 for 1 came after both facts.
+    fn body_with_shares() -> Value {
+        let rule = "us-gaap/alias/shares-outstanding@1";
+        json!({
+            "shares": {
+                "period_ends": ["2021-12-31"],
+                "shares_outstanding": [13_240_000_000_i64],
+                "classes": [{"member": "CommonClassA", "shares_outstanding": [6_020_000_000_i64]}]
+            },
+            "provenance": {
+                "rules": [{"rule": rule}],
+                "shares": {
+                    "period_end": ["2021-12-31", "2021-12-31"],
+                    "member": [null, "CommonClassA"],
+                    "rule": [rule, rule],
+                    "value": [662_000_000, 301_000_000],
+                    "later_splits": [20, 20]
+                }
+            }
+        })
+    }
+
+    fn failed_provenance(details: &str) -> Result<(), CheckFailure> {
+        Err(CheckFailure::new(FileCheck::Provenance, details))
+    }
+
+    #[test]
+    fn should_pass_when_each_fact_times_the_later_splits_gives_the_shares() {
+        let body = body_with_shares();
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_fact_of_the_shares_misses_a_split() {
+        let mut body = body_with_shares();
+        body["provenance"]["shares"]["later_splits"][0] = json!(1);
+
+        let expected_result = failed_provenance(
+            "The shares of 'all classes' at '2021-12-31' are 13240000000, but the fact gives 662000000",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_class_of_a_fact_has_no_count() {
+        let mut body = body_with_shares();
+        body["shares"]["classes"][0]["shares_outstanding"][0] = Value::Null;
+
+        let expected_result = failed_provenance(
+            "The shares of 'CommonClassA' at '2021-12-31' have a fact, but no count",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_shares_have_two_facts() {
+        let mut body = body_with_shares();
+        body["provenance"]["shares"]["member"][1] = Value::Null;
+
+        let expected_result = failed_provenance(
+            "The shares of 'all classes' at '2021-12-31' have more than one fact",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_file_does_not_explain_the_rule_of_the_shares() {
+        let mut body = body_with_shares();
+        body["provenance"]["shares"]["rule"][1] = json!("core/share-total/class@3");
+
+        let expected_result = failed_provenance(
+            "The shares of 'CommonClassA' at '2021-12-31' name a rule that the file does not explain",
+        );
 
         let result = check_provenance(&body);
 

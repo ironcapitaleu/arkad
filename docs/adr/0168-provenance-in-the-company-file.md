@@ -245,3 +245,43 @@ able to check each of these values against the filings. An entry of `values` can
 - The copy: 177 of these facts are also in 8 files of `silver.as_is_facts`. Each has the amount of the segment value.
 - The frontend, read on 2026-12-27 on `dev` at `b45e62b`: `src/lib/company/parseCompanyFile.ts` reads only `rules`, `facts`, and
   `values` of the section.
+
+## Amendment 6: The Counts of Shares
+
+Date: 2026-12-27. Decided by the agent of STA-1145
+([STA-1145](https://linear.app/state-machine/issue/STA-1145), accessed 2026-12-27). The project owner approved the
+facts of the share counts in the chat.
+
+### Reason
+
+The charts of the shares show the counts of `shares`, which hold the later stock splits. A user must be able to check
+them against the filings.
+
+### Decision
+
+1. **The section gets the optional table `shares`.** A row holds the filed fact and the product of the later splits. A
+   reader multiplies the two and gets the count.
+2. **Only a count from one fact has provenance.** The issued shares less the treasury shares have none.
+3. **The export multiplies each fact of `shares` by its later splits and compares the product with the count.** If one
+   differs, the release stops. It does not read the filed count a second time. The tests of `xbrl` in
+   `xbrl/src/core/share_place.rs` and `xbrl/src/core/share_total.rs` guard the copy.
+4. **`schema_version` stays 4**, for the reason of Amendment 5.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **The filed count and the later splits in each row (chosen)** | A reader repeats the calculation with one multiplication |
+| Only the count of the chart | The number is not in the filing if a split came later |
+| One row per split | Repeats the splits of `share_counts.splits`, and a reader must know which splits the filed count already holds |
+
+### Consequences
+
+- The elements reach the rows of old units only through one run in the mode `full`. Before that run, most counts have no
+  provenance, and no count is wrong.
+
+### Sources
+
+- `gold.mirror_share_totals` in dev on 2026-12-27: 622,962 totals of the rule `us-gaap/alias/shares-outstanding@1` and
+  145,043 of `core/share-total/common-stock@1` come from one fact each. The 14,455 totals of the issued shares less the
+  treasury shares come from two.

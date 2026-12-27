@@ -19,6 +19,8 @@ use xbrl::core::elements::{
     DisclosureConcept, IncomeStatementConcept, StatementConcept,
 };
 use xbrl::core::period_identity::Q4_FROM_FY;
+use xbrl::core::share_place::CLASS;
+use xbrl::core::share_total::COMMON_STOCK;
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::balance_line::BalanceLineRules;
 use xbrl::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
@@ -26,6 +28,7 @@ use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
 use xbrl::us_gaap::mappings::{
     CAPITAL_EXPENDITURES_FILED_SUM_RULE, CAPITAL_EXPENDITURES_NONE_REPORTED_RULE,
+    SHARES_OUTSTANDING_RULE,
 };
 
 const FILES: &str = include_str!("../../sql/files.sql");
@@ -499,6 +502,7 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             operating_cash_flow_parts(&taxonomy).part_rule.to_string(),
         ])
         .chain(EARLIER_RULES.map(str::to_owned))
+        .chain([SHARES_OUTSTANDING_RULE, COMMON_STOCK, CLASS].map(str::to_owned))
         .chain(
             [
                 CashFlowGroup::NetChangeInCash.name(),

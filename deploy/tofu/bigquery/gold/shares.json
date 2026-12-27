@@ -51,6 +51,110 @@
           "type": "INTEGER",
           "mode": "NULLABLE",
           "description": "The count of shares outstanding of the class, adjusted for later splits"
+        },
+        {
+          "name": "fact",
+          "type": "RECORD",
+          "mode": "NULLABLE",
+          "description": "The filed fact behind the count. Null if silver names no input or more than one",
+          "fields": [
+            {
+              "name": "filing_id",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The ID of the filing of the fact"
+            },
+            {
+              "name": "axis",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The axis of the class"
+            },
+            {
+              "name": "element",
+              "type": "STRING",
+              "mode": "NULLABLE",
+              "description": "The element as filed"
+            },
+            {
+              "name": "value",
+              "type": "BIGNUMERIC",
+              "mode": "NULLABLE",
+              "description": "The count as filed"
+            },
+            {
+              "name": "later_splits",
+              "type": "FLOAT",
+              "mode": "NULLABLE",
+              "description": "The product of the ratios of the splits that the filed count does not hold yet"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fact",
+      "type": "RECORD",
+      "mode": "NULLABLE",
+      "description": "The filed fact behind `shares_outstanding`. Null if silver names no input or more than one, such as the issued shares less the treasury shares",
+      "fields": [
+        {
+          "name": "filing_id",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The ID of the filing of the fact"
+        },
+        {
+          "name": "rule",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The rule of the total, such as `us-gaap/alias/shares-outstanding@1`"
+        },
+        {
+          "name": "element",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The element as filed"
+        },
+        {
+          "name": "value",
+          "type": "BIGNUMERIC",
+          "mode": "NULLABLE",
+          "description": "The count as filed"
+        },
+        {
+          "name": "later_splits",
+          "type": "FLOAT",
+          "mode": "NULLABLE",
+          "description": "The product of the ratios of the splits that the filed count does not hold yet"
+        },
+        {
+          "name": "dimensions",
+          "type": "RECORD",
+          "mode": "REPEATED",
+          "description": "Each pair of an axis and a member of the fact. Empty for a fact of the whole company",
+          "fields": [
+            {
+              "name": "item",
+              "type": "RECORD",
+              "mode": "NULLABLE",
+              "description": "One axis and its member",
+              "fields": [
+                {
+                  "name": "axis",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The axis, such as `StatementEquityComponents`"
+                },
+                {
+                  "name": "member",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The member of the axis"
+                }
+              ]
+            }
+          ]
         }
       ]
     }
