@@ -1402,6 +1402,25 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_filed_zero_when_only_the_label_of_an_unclear_line_names_property() {
+        let rows = [(INVESTING, -50), (PROPERTY, 0), (OTHER, 50)];
+        let sums = [
+            ("cash", INVESTING, PROPERTY, -1),
+            ("cash", INVESTING, OTHER, -1),
+        ];
+        let labels = [(OTHER, "Purchases of equipment")];
+
+        let expected_result = vec![(
+            BigDecimal::zero(),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_replace_the_alias_by_zero_when_its_label_names_the_only_line_as_another_purchase() {
         let rows = [(INVESTING, -20), (PRODUCTIVE_ASSETS, 20)];
         let sums = [("cash", INVESTING, PRODUCTIVE_ASSETS, -1)];

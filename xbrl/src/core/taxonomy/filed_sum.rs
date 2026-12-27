@@ -79,10 +79,12 @@ pub struct LineWords {
     pub other_purchases: &'static [&'static str],
     /// The words of a label that names a counted line, next to `counted`.
     pub counted_labels: &'static [&'static str],
+    /// The words of a label that count a line with an unclear name, next to `counted_labels`.
+    pub counted_unclear_labels: &'static [&'static str],
     /// The words of a label that show that a line with an unclear name does not count. A longer word stands before a word
     /// that it holds.
     pub other_labels: &'static [&'static str],
-    /// The words that keep a label unclear, next to `unclear`.
+    /// The words that keep a label unclear, next to `unclear`. A word inside a word of `other_labels` does not count.
     pub unclear_labels: &'static [&'static str],
     /// The whole labels, without spaces and signs, of a line that the filer itself calls the standard concept.
     pub own_total_labels: &'static [&'static str],
@@ -200,10 +202,11 @@ impl LineWords {
         let label = self.without_ignored(label);
         let rest = without_words(&label, self.other_labels);
         let names_a_counted_line = self.has_specific_counted_word(self.kept_part(&rest))
-            || has_a_word(self.kept_part(&label), self.counted_labels);
+            || has_a_word(self.kept_part(&label), self.counted_labels)
+            || has_a_word(self.kept_part(&label), self.counted_unclear_labels);
         if !is_cash_out && self.starts_as_cash_in(&label) {
             LineSort::NotCounted
-        } else if has_a_word(&label, self.unclear_labels) || has_a_word(&label, self.unclear) {
+        } else if has_a_word(&rest, self.unclear_labels) || has_a_word(&label, self.unclear) {
             LineSort::Unclear
         } else if names_a_counted_line {
             if has_a_word(&label, self.not_counted) {
@@ -317,6 +320,7 @@ mod tests {
         general: &["gear"],
         other_purchases: &["acquisition", "toolloan"],
         counted_labels: &["t&g"],
+        counted_unclear_labels: &["workshop"],
         other_labels: &["toolshare", "trust"],
         unclear_labels: &["various"],
         own_total_labels: &["totaltools"],
@@ -528,11 +532,12 @@ mod tests {
 
     #[test]
     fn should_count_the_line_when_the_label_of_an_unclear_name_has_a_counted_word() {
+        let name = "LoanForTools";
         let labels = ["Purchase of tools"];
 
         let expected_result = LineSort::Counted;
 
-        let result = unclear_sort("LoanForTools", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }

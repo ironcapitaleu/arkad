@@ -354,18 +354,19 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
    word such as `trustaccount`, `realestateloan`, or `milestone` leaves it out. If two of them disagree, the line stays unclear.
 4. **A label that can hide a purchase stays unclear.** This holds for each unclear word of a name, such as "purchase of
    assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
-5. **A purchase of a royalty interest stays unclear**, because it can be a right to minerals.
+5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
+   minerals. Neither does a label that names only the seller, such as "affiliate".
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
 `2026_08`. The program was not committed.
 
 | Option | Result |
 | ------ | ------ |
-| **The label sorts an unclear name only in a gap (chosen)** | 106 values appear in 81 filings, 64 of them a zero. No value changes or disappears |
-| The label sorts an unclear name in every filing | In `2026_02` alone, 29 present values change too. Some of them get better, such as CleanSpark with its payments for miners (0001193125-26-039538). Each one needs a check against the filing first |
+| **The label sorts an unclear name only in a gap (chosen)** | 105 values appear in 80 filings, 63 of them a zero. No value changes or disappears |
+| The label sorts an unclear name in every filing | In `2026_02` alone, 29 present values change too, measured with an earlier list of words. Some of them get better, such as CleanSpark with its payments for miners (0001193125-26-039538). Each one needs a check against the filing first |
 | Leave the figure empty | Hides a figure that the filing proves |
 
-The agent compared each of the 64 zeros with all filed investing lines of its period and their labels. None of these lines
+The agent compared each of the 63 zeros with all filed investing lines of its period and their labels. None of these lines
 is a purchase of property.
 
 **Consequences.**
@@ -376,6 +377,8 @@ is a purchase of property.
   of their names.
 - A filing with a counted line and an unclear line keeps the sum without the unclear line, also if the label names a
   purchase of equipment. Such a value can be too low.
+- A business with a counted word in its name, such as "Acme Equipment", counts if the label names it. Amendment 5 accepts
+  this for a name.
 - A deposit on equipment counts if the label names the equipment, as it does for a clear name.
 - "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
   (0000804269-26-000029).

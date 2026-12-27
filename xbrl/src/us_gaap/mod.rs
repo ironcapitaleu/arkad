@@ -11019,6 +11019,7 @@ mod tests {
         let labels = [
             "Purchases of cable systems, net",
             "Acquisition of VectivBio Holding AG, net of cash acquired",
+            "Acquisition of Acme Drilling, net of cash acquired",
             "Purchases of restaurant businesses",
             "Cash paid for asset acquisitions",
             "Net cash paid in merger",
@@ -11035,7 +11036,7 @@ mod tests {
             "Purchase of patents",
         ];
 
-        let expected_result = vec![LineSort::NotCounted; 16];
+        let expected_result = vec![LineSort::NotCounted; 17];
 
         let result = sorts_of_productive_assets(&labels);
 
@@ -11162,6 +11163,26 @@ mod tests {
     }
 
     #[test]
+    fn should_count_an_unclear_line_when_only_its_name_says_what_it_leaves_out() {
+        let names = [
+            "ExpendituresForPropertyPlantAndEquipmentNetOfAssetsUnderLeaseOrSoldWithBuyBack",
+            "PaymentsToAcquirePropertyPlantAndEquipmentExcludesAccruedAmount",
+            "PurchaseOfEquipmentExcludingAmountsInAccountsPayable",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 3];
+
+        let result: Vec<LineSort> = names
+            .iter()
+            .map(|name| {
+                mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, std::iter::empty(), true)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_not_count_an_unclear_line_when_the_filer_says_it_is_something_else() {
         let lines = [
             (
@@ -11199,12 +11220,20 @@ mod tests {
             ),
             ("PaymentsForMiners", "Purchase of cryptocurrency miners"),
             (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchase of servers and licenses",
+            ),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchase of tangible assets and intangible assets",
+            ),
+            (
                 "PaymentsForProceedsFromOtherInvestingActivities",
                 "Other investing activities",
             ),
         ];
 
-        let expected_result = vec![LineSort::Unclear; 5];
+        let expected_result = vec![LineSort::Unclear; 7];
 
         let result = sorts_of_unclear_lines(&lines);
 
@@ -11230,6 +11259,7 @@ mod tests {
             words.general,
             words.other_purchases,
             words.counted_labels,
+            words.counted_unclear_labels,
             words.other_labels,
             words.unclear_labels,
             words.own_total_labels,
