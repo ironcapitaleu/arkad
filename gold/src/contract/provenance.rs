@@ -6,7 +6,7 @@
 //! A user checks a value against the filings with these facts, so a wrong list of facts must never
 //! reach a release.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 use xbrl::us_gaap::mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE;
@@ -18,7 +18,8 @@ use super::{CheckFailure, FileCheck};
 /// a difference can exceed the limit, and the check then fails.
 const MAX_DIFFERENCE: f64 = 0.001;
 
-/// Checks that the facts of each entry of `provenance.values` give the value of its line.
+/// Checks that the facts of each entry of `provenance.values` give the value of its line, and that each
+/// fact of `provenance.segments` is the value of its segment.
 ///
 /// Run it on a body that passed its schema. A body without the key `provenance` passes.
 ///
@@ -29,6 +30,9 @@ const MAX_DIFFERENCE: f64 = 0.001;
 /// section does not hold. It also fails if an entry names one fact twice, if a value has two entries, or if a rule
 /// has two texts. An entry without a fact fails too, unless it names the rule
 /// [`CAPITAL_EXPENDITURES_NONE_REPORTED_RULE`] and its value is zero.
+///
+/// It also fails if a fact of a segment differs from the value of the segment, names no value of
+/// `segments`, names a rule that the section does not explain, or if two facts name one value.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -49,6 +53,67 @@ pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
             return Err(failure(entry, "has more than one entry"));
         }
         check_entry(entry, body, provenance)
+    })?;
+    check_segments(body, provenance)
+}
+
+/// The columns of `provenance.segments` that name one value of `segments`.
+const SEGMENT_KEY: [&str; 5] = [
+    "axis",
+    "parent_member",
+    "member",
+    "measure",
+    "fiscal_year_end",
+];
+
+/// Checks each row of `provenance.segments`, a table with one filed fact per value of `segments`.
+fn check_segments(body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
+    let rules: BTreeSet<Option<&str>> = array(&provenance["rules"])
+        .iter()
+        .map(|entry| entry["rule"].as_str())
+        .collect();
+    let years = array(&body["segments"]["fiscal_year_ends"]);
+    let entries: BTreeMap<_, &Value> = array(&body["segments"]["segments"])
+        .iter()
+        .map(|entry| {
+            let key = ["axis", "parent_member", "member"].map(|part| entry[part].as_str());
+            (key, entry)
+        })
+        .collect();
+    let facts = &provenance["segments"];
+    let mut seen_keys = BTreeSet::new();
+    (0..array(&facts["axis"]).len()).try_for_each(|row| {
+        let key = SEGMENT_KEY.map(|column| facts[column][row].as_str());
+        let [axis, parent_member, member, measure, fiscal_year_end] = key;
+        let failure = |reason: &str| {
+            Err(CheckFailure::new(
+                FileCheck::Provenance,
+                format!(
+                    "The {} of the segment '{}' at '{}' {reason}",
+                    measure.unwrap_or_default(),
+                    member.unwrap_or_default(),
+                    fiscal_year_end.unwrap_or_default()
+                ),
+            ))
+        };
+        if !seen_keys.insert(key) {
+            return failure("has more than one fact");
+        }
+        if !rules.contains(&facts["rule"][row].as_str()) {
+            return failure("names a rule that the file does not explain");
+        }
+        let value = years
+            .iter()
+            .position(|year| year.as_str() == fiscal_year_end)
+            .and_then(|year| entries.get(&[axis, parent_member, member])?[measure?][year].as_f64());
+        match (value, facts["value"][row].as_f64()) {
+            (None, _) => failure("has a fact, but the segment has no value"),
+            (Some(value), Some(fact)) if (value - fact).abs() <= MAX_DIFFERENCE => Ok(()),
+            (Some(value), _) => failure(&format!(
+                "is {value}, but its fact is {}",
+                facts["value"][row]
+            )),
+        }
     })
 }
 
@@ -348,6 +413,116 @@ mod tests {
         body["provenance"]["values"] = json!([entry, entry]);
 
         let expected_result = failed("has more than one entry");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a body with the segment `Cloud`, its product `Search`, and the filed fact of each revenue.
+    fn body_with_segments() -> Value {
+        let rule = "us-gaap/alias/revenue@1";
+        json!({
+            "segments": {
+                "fiscal_year_ends": ["2024-12-31", "2025-12-31"],
+                "segments": [
+                    {"axis": "business", "parent_member": null, "member": "Cloud",
+                     "revenue": [null, 90], "operating_income": [null, null]},
+                    {"axis": "product", "parent_member": "Cloud", "member": "Search",
+                     "revenue": [null, 40], "operating_income": [null, null]}
+                ]
+            },
+            "provenance": {
+                "rules": [{"rule": rule}],
+                "values": [],
+                "segments": {
+                    "axis": ["business", "product"],
+                    "parent_member": [null, "Cloud"],
+                    "member": ["Cloud", "Search"],
+                    "measure": ["revenue", "revenue"],
+                    "fiscal_year_end": ["2025-12-31", "2025-12-31"],
+                    "rule": [rule, rule],
+                    "value": [90, 40]
+                }
+            }
+        })
+    }
+
+    fn failed_segment(reason: &str) -> Result<(), CheckFailure> {
+        Err(CheckFailure::new(
+            FileCheck::Provenance,
+            format!("The revenue of the segment 'Search' at '2025-12-31' {reason}"),
+        ))
+    }
+
+    #[test]
+    fn should_pass_when_each_fact_is_the_value_of_its_segment() {
+        let body = body_with_segments();
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_fact_differs_from_the_value_of_the_segment() {
+        let mut body = body_with_segments();
+        body["provenance"]["segments"]["value"][1] = json!(41);
+
+        let expected_result = failed_segment("is 40, but its fact is 41");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_segment_of_a_fact_has_no_value() {
+        let mut body = body_with_segments();
+        body["segments"]["segments"][1]["revenue"][1] = Value::Null;
+
+        let expected_result = failed_segment("has a fact, but the segment has no value");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_file_has_no_segment_with_the_parent_of_the_fact() {
+        let mut body = body_with_segments();
+        body["provenance"]["segments"]["parent_member"][1] = Value::Null;
+
+        let expected_result = failed_segment("has a fact, but the segment has no value");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_file_does_not_explain_the_rule_of_a_segment() {
+        let mut body = body_with_segments();
+        body["provenance"]["segments"]["rule"][1] = json!("us-gaap/part/revenue@2");
+
+        let expected_result = failed_segment("names a rule that the file does not explain");
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_value_of_a_segment_has_two_facts() {
+        let mut body = body_with_segments();
+        body["provenance"]["segments"]["axis"][0] = json!("product");
+        body["provenance"]["segments"]["parent_member"][0] = json!("Cloud");
+        body["provenance"]["segments"]["member"][0] = json!("Search");
+        body["provenance"]["segments"]["value"][0] = json!(40);
+
+        let expected_result = failed_segment("has more than one fact");
 
         let result = check_provenance(&body);
 

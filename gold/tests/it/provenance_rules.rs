@@ -213,7 +213,7 @@ fn confirmed_rules(taxonomy: &UsGaap) -> Vec<String> {
 /// Returns the standard concepts whose inputs `mirror_standardized_facts.sql` keeps, in sorted order.
 fn concepts_with_inputs() -> Vec<&'static str> {
     let (_, after_start) = MIRROR_STANDARDIZED_FACTS
-        .split_once("ARRAY_LENGTH(dimensions) = 0 AND concept IN (")
+        .split_once("    IF(\n      concept IN (")
         .expect("Given the script keeps the inputs, the list should always be in the text");
     let (list, _) = after_start
         .split_once(')')
