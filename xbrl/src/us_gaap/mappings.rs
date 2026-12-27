@@ -3186,7 +3186,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 /// "Capital expenditures, net", the purchases of real estate, its development, and the deposits on it do not count.
 ///
 /// Source: the lines of the annual reports in the Notes file `2024q1`. The words for labels come from the Notes files
-/// `2025_10` to `2026_11`.
+/// `2025_10` to `2026_11`. The words for power plants and energy systems come from the Notes files of 2026.
 pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
     ignored: &[
         "excludingacquisition",
@@ -3216,10 +3216,13 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "construction",
         "drillingrig",
         "drydock",
+        "energystorage",
+        "energysystem",
         "equipment",
         "fixedasset",
         "furniture",
         "hotel",
+        "independentpower",
         "landandland",
         "landcontract",
         "landheld",
@@ -3244,6 +3247,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "rollingstock",
         "satellite",
         "software",
+        "solarpower",
         "tenantimprovement",
         "timberland",
         "tools",
