@@ -26,7 +26,8 @@ disconnects the client.
 ## Decision
 
 1. **A route refuses a token with the claim `client_id`, unless the route asks for such tokens.** The
-   answer is `401` with the code `invalid_credentials`.
+   answer is `401` with the code `invalid_credentials`. `/mcp` accepts an API key only, so it answers
+   `api_key_required` to every login token.
 2. **The verifier reports the client, and the access check decides.** `VerifiedToken` holds the client,
    and `check_access` refuses the token.
 
@@ -48,9 +49,14 @@ disconnects the client.
 
 ## Open Questions
 
-- Whether a real OAuth token has the claim `client_id`. A real new token and a real refreshed token
-  must show the claim before people use the OAuth sign-in. If one of them lacks it, this decision
-  protects nothing.
+- Whether a token of the hosted Supabase project has the claim `client_id`. In a local test on
+  2026-12-27, a new and a refreshed token of Supabase Auth v2.186.0 had it, and the tokens of a
+  website sign-in lacked it. A real new token and a real refreshed token of the hosted project must
+  show the same before people use the OAuth sign-in. `check_access` treats a token without the claim
+  as a sign-in on our website.
+- How to limit what an OAuth client can do on Supabase itself. In the same test, its token was able to
+  change the account of the person on the Auth API. This decision does not cover that. It needs an
+  answer before the OAuth server goes on.
 
 ## Sources
 
