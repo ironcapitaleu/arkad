@@ -1,7 +1,7 @@
 //! # Statements
 //!
 //! Provides the reader of the statement lines of a company file, and the tolerance of the checks that
-//! compare them.
+//! test if they add up.
 
 use serde_json::Value;
 

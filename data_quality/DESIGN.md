@@ -58,11 +58,15 @@ not tested. For `balance_mismatch` and `gross_profit_mismatch`, a gap at a thres
 currency of the file.
 
 A frequent cause of a hit of `balance_mismatch` is a period with figures from two filings. A later filing changes one
-figure, and the file keeps the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from 0000040533-26-000032, and
-the other total comes from 0000040533-25-000035.
+figure, and the file keeps the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from
+0000040533-26-000032, and the other total comes from 0000040533-25-000035.
 
-`gross_profit_mismatch` finds nothing where gold calculates `GrossProfit` from the other two lines, because the three
-lines then always add up. `derived` in the company file marks such a value.
+`gross_profit_mismatch` finds nothing where one of its three lines is calculated from the other two, because they then
+always add up:
+
+- Gold calculates `GrossProfit`. `derived` in the company file marks such a value. It also marks a quarter from two
+  cumulative values, which the check does test.
+- Silver calculates `Revenue` or `CostOfRevenue`. Only the rule `core/roll-up/gross-profit@1` in `provenance` shows it.
 
 `operating_income_above_revenue` finds a revenue that holds only a part of the sales, such as a side amount
 from a note. A revenue of 0 or below zero can be a hit. An operating income equal to the revenue is no hit. The
@@ -176,6 +180,6 @@ script. The page needs no network.
 1. Write the rule in a module of its own, with a function `latest_hit`.
 2. Add a variant to `PlausibilityCheck`. The compiler names each `match` that needs it.
 3. Add the variant to `PlausibilityCheck::ALL`. The compiler does not check this step.
-4. Take the ID of the check from the Linear document that the table of the checks names, and add it to the table. An ID
-   that the table skips belongs to a check that is planned.
+4. Take the ID of the check from the Linear document that this file names below its table of checks, and add it to that
+   table. An ID that the table skips belongs to a check that is planned.
 5. Trace a few hits to their filings, and describe the rule and its known false hits here.
