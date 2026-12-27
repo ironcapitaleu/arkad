@@ -286,5 +286,77 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000008-25-000002",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000009",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-23",
+    "period_end": "2024-07-28",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 600,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000009-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000009",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-28",
+    "period_end": "2024-10-27",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000009-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-29",
+    "period_end": "2024-07-28",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 600,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-28",
+    "period_end": "2024-10-27",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-05-01",
+    "period_end": "2024-07-28",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 450,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000010",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-04-29",
+    "period_end": "2024-10-27",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 900,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000010-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]

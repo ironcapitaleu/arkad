@@ -142,5 +142,29 @@
     "filed": "2025-12-11",
     "trailing_value": 400,
     "sources": []
+  },
+  {
+    "cik": "0000000010",
+    "block": "quarterly",
+    "period_end": "2024-07-28",
+    "concept": "OperatingCashFlow",
+    "value": 450,
+    "derived": false,
+    "filing_id": "sec:0000000010-25-000001",
+    "filed": "2025-09-12",
+    "trailing_value": 450,
+    "sources": []
+  },
+  {
+    "cik": "0000000010",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "OperatingCashFlow",
+    "value": 450,
+    "derived": true,
+    "filing_id": "sec:0000000010-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 450,
+    "sources": []
   }
 ]
