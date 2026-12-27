@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -1033,6 +1033,60 @@ value_lists AS (
   GROUP BY cik
 ),
 
+-- The filed fact of each value of `segments`, one row per value. A value copies one fact, so the row
+-- holds the fact itself. A value whose rule has no text has no row.
+segment_facts AS (
+  SELECT
+    segments.cik,
+    segments.axis,
+    segments.parent_member,
+    segments.member,
+    segments.fiscal_year_end,
+    copied.measure,
+    copied.value,
+    copied.fact.rule,
+    copied.fact.element,
+    copied.fact.period_start,
+    copied.fact.period_end,
+    SUBSTR(copied.fact.filing_id, 5) AS accession_number,
+    (
+      SELECT CONCAT('[', STRING_AGG(
+        CONCAT('{"axis":', TO_JSON_STRING(pair.item.axis), ',"member":', TO_JSON_STRING(pair.item.member), '}'),
+        ',' ORDER BY pair.item.axis, pair.item.member
+      ), ']')
+      FROM UNNEST(copied.fact.dimensions) AS pair
+    ) AS dimensions_json
+  FROM `${gold}.segments` AS segments
+  CROSS JOIN UNNEST([
+    STRUCT('revenue' AS measure, segments.revenue AS value, segments.revenue_fact AS fact),
+    STRUCT('operating_income', segments.operating_income, segments.operating_income_fact)
+  ]) AS copied
+  JOIN rule_texts ON rule_texts.rule = copied.fact.rule
+  WHERE copied.value IS NOT NULL AND copied.fact.element IS NOT NULL
+),
+
+segment_fact_lists AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"axis":[', STRING_AGG(TO_JSON_STRING(axis), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"parent_member":[', STRING_AGG(TO_JSON_STRING(parent_member), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"member":[', STRING_AGG(TO_JSON_STRING(member), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"measure":[', STRING_AGG(TO_JSON_STRING(measure), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"fiscal_year_end":[', STRING_AGG(TO_JSON_STRING(fiscal_year_end), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"rule":[', STRING_AGG(TO_JSON_STRING(rule), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"element":[', STRING_AGG(TO_JSON_STRING(element), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"value":[', STRING_AGG(CAST(value AS STRING), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"period_start":[', STRING_AGG(TO_JSON_STRING(period_start), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"period_end":[', STRING_AGG(TO_JSON_STRING(period_end), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"accession_number":[', STRING_AGG(TO_JSON_STRING(accession_number), ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      '],"dimensions":[', STRING_AGG(dimensions_json, ',' ORDER BY axis, parent_member, member, measure, fiscal_year_end),
+      ']}'
+    ) AS segments_json
+  FROM segment_facts
+  GROUP BY cik
+),
+
 rule_lists AS (
   SELECT
     cik,
@@ -1044,6 +1098,8 @@ rule_lists AS (
     SELECT DISTINCT line_rules.cik, line_rules.rule
     FROM line_rules
     JOIN provenance_values USING (cik, block, period_end, concept)
+    UNION DISTINCT
+    SELECT cik, rule FROM segment_facts
   )
   JOIN rule_texts USING (rule)
   GROUP BY cik
@@ -1058,12 +1114,14 @@ provenance AS (
         facts_json,
         '{"element":[],"value":[],"period_start":[],"period_end":[],"accession_number":[]}'
       ),
-      ',"values":[', values_json,
-      ']}'
+      ',"values":[', IFNULL(values_json, ''),
+      ']', IFNULL(CONCAT(',"segments":', segments_json), ''),
+      '}'
     ) AS provenance_json
-  FROM value_lists
-  JOIN rule_lists USING (cik)
+  FROM rule_lists
+  LEFT JOIN value_lists USING (cik)
   LEFT JOIN fact_lists USING (cik)
+  LEFT JOIN segment_fact_lists USING (cik)
 ),
 
 -- Filings run oldest first.

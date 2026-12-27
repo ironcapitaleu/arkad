@@ -201,3 +201,47 @@ of their values against the filings.
 
 - The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that run,
   most values of the nine lines have no provenance, and no value is wrong.
+
+## Amendment 5: The Values of the Segments
+
+Date: 2026-12-27. Decided by the agent of STA-1144
+([STA-1144](https://linear.app/state-machine/issue/STA-1144), accessed 2026-12-27). The project owner approved the
+facts of the segments in the chat.
+
+### Reason
+
+The charts of the segments and the products show the revenue and the operating income of each member. A user must be
+able to check each of these values against the filings. An entry of `values` cannot name them: it names a line of
+`financials`, and its facts have no dimensions.
+
+### Decision
+
+1. **The section gets the optional table `segments`**, with one row per value of `segments`. The row holds the filed
+   fact itself, with its axes and members as silver writes them.
+2. **Only a value of an alias rule or a part rule with one fact gets a row.** Under both rules, silver copies the
+   amount. A value that silver adds from two or more facts has no provenance.
+3. **The export compares each row with the value of its segment.** If one differs, the release stops. The amount of the
+   row is the amount of the segment, not a second read of the filed amount. The tests of `xbrl` in
+   `xbrl/tests/it/segment_candidate.rs` guard the copy.
+4. **`schema_version` stays 4.** The table is optional, and the frontend ignores a key that it does not know.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **A table of its own with the fact in each row (chosen)** | No read of `as_is_facts`. 98.7 % of the segment values in the sample copy one fact |
+| Positions in `facts`, as for a line | `facts` needs the dimensions of each row. Its readers take each fact as one of the whole company |
+| The amounts with dimensions in `mirror_filed_amounts` | The other 1.3 % get facts too. `line_facts` and the daily `DELETE` then read a larger table each day |
+
+### Consequences
+
+- The table needs no run in the mode `full`, because the daily build reads each standardized fact.
+
+### Sources
+
+- The 98.7 %: 22,906 of 23,199 one-year values of the revenue and the operating income with dimensions have one input,
+  with the same dimensions and the same period end. The other 293 have the rule `us-gaap/total/revenue@1`. Counted in 8
+  files of `silver.standardized_facts` on 2026-12-27.
+- The copy: 177 of these facts are also in 8 files of `silver.as_is_facts`. Each has the amount of the segment value.
+- The frontend, read on 2026-12-27 on `dev` at `b45e62b`: `src/lib/company/parseCompanyFile.ts` reads only `rules`, `facts`, and
+  `values` of the section.

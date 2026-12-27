@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019, STA-1144.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -16,10 +16,27 @@ WITH
     WHERE member IS NULL
   ),
   -- Each one-year `Revenue` or `OperatingIncome` value with its own pairs: the pairs of its
-  -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis.
+  -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis. `fact` is the
+  -- filed fact that the value copies. Silver copies the amount of the input under an alias rule and a
+  -- part rule. No other rule that copies one fact gives a segment value, so only these two give a fact.
   own_pairs AS (
     SELECT
       facts.*,
+      IF(
+        ARRAY_LENGTH(facts.inputs) = 1
+          AND REGEXP_CONTAINS(facts.rule, r'^us-gaap/(alias|part)/')
+          AND facts.inputs[SAFE_OFFSET(0)].period_end = facts.period_end
+          AND facts.inputs[SAFE_OFFSET(0)].quarters = facts.quarters,
+        STRUCT(
+          facts.filing_id,
+          facts.rule,
+          facts.inputs[OFFSET(0)].element,
+          facts.period_start,
+          facts.period_end,
+          facts.dimensions
+        ),
+        NULL
+      ) AS fact,
       ARRAY(
         SELECT AS STRUCT
           dimension.item.axis,
@@ -49,6 +66,7 @@ WITH
       filings.accepted,
       own_pairs.period_end,
       own_pairs.value,
+      own_pairs.fact,
       ARRAY_LENGTH(own_pairs.dimensions) AS dimension_count,
       IF(own_pairs.concept = 'OperatingIncome', 'operating_income', 'revenue') AS measure,
       CASE entry.axis_kind
@@ -175,7 +193,8 @@ WITH
       latest_facts.fiscal_year_end,
       latest_facts.filed,
       latest_facts.measure,
-      latest_facts.value
+      latest_facts.value,
+      latest_facts.fact
     FROM latest_facts
     JOIN shown_members USING (cik, axis, parent_key, segment_key)
     QUALIFY ROW_NUMBER() OVER (
@@ -196,7 +215,9 @@ WITH
       member,
       fiscal_year_end,
       ANY_VALUE(IF(measure = 'revenue', value, NULL)) AS revenue,
-      ANY_VALUE(IF(measure = 'operating_income', value, NULL)) AS operating_income
+      ANY_VALUE(IF(measure = 'operating_income', value, NULL)) AS operating_income,
+      ANY_VALUE(IF(measure = 'revenue', fact, NULL)) AS revenue_fact,
+      ANY_VALUE(IF(measure = 'operating_income', fact, NULL)) AS operating_income_fact
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
@@ -587,7 +608,9 @@ SELECT
   segments.fiscal_year_end,
   segments.revenue,
   segments.operating_income,
-  segment_templates.template
+  segment_templates.template,
+  segments.revenue_fact,
+  segments.operating_income_fact
 FROM parented_segments AS segments
 JOIN short_names USING (cik, member)
 LEFT JOIN segment_templates
