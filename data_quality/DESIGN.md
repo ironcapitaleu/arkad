@@ -113,8 +113,8 @@ a row holds:
 - The filed facts that the rules add or subtract
 - The facts that the rules leave out, each with the reason
 
-The company file names these sources in `provenance`. If it names none, the
-cells are blank.
+The company file names these sources in `provenance`. If it names none, or
+lacks one of the facts, the cells are blank.
 
 ## Known False Hits
 
