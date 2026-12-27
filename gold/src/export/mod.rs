@@ -514,6 +514,7 @@ mod tests {
             .await
             .expect("Given files that follow the contract, the export should always succeed");
 
+        // The fixture of Meta has two totals of 2016-09-30 from two filings.
         let expected_result = Some((
             "releases/2026-12-04-run_1/plausibility.json".to_owned(),
             json!({"checks": {
@@ -521,6 +522,12 @@ mod tests {
                 "missing_buyback": {"version": 1, "count": 0, "companies": {}},
                 "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
                 "operating_income_above_revenue": {"version": 1, "count": 0, "companies": {}},
+                "balance_mismatch": {
+                    "version": 1,
+                    "count": 1,
+                    "companies": {"0001326801": "2016-09-30"},
+                },
+                "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
             }}),
         ));
 
