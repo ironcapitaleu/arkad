@@ -59,8 +59,8 @@ build has a later version, so the counts after a series run can differ.
 - **An amount per share as a proof.** This option also corrects the entity 0001385849 for 2016. An amount per share does
   not add over the year, so a wrong year of it looks like a proof.
 - **A proof with two amounts.** SunTrust gives its pretax income for 2011 one amount with the dates of the quarter and
-  another with the dates of the year. The rule stops there, although the segments with the dates of the quarter add to
-  the filed year.
+  another with the dates of the year. The rule stops there, although the segments with the dates of the quarter add up
+  to the filed year. This stop costs 13 segment values of the year, all of SunTrust.
 - **Check against the same filing.** The restored segment values add up to the filed total of the year. The products
   of HF Sinclair for 2024 give 28,580 million USD, and the segments of L3Harris for 2025 give 21,865 million USD.
 
@@ -69,7 +69,8 @@ build has a later version, so the counts after a series run can differ.
 - `TRANSFORM_VERSION` goes up. The next series run computes every company again.
 - `gold.line_facts` names no facts for a fourth quarter that the pipeline derives from such a year, because it expects an
   input with the length of a year. The company file also names no fact for a restored segment revenue.
-- A net income or a cash flow that a filing gives only the dates of the quarter still has no value of the year.
+- The rule skips a line that can be a gain or a loss, such as a net income or the operating cash flow. If a filing gives
+  such a line only the dates of the quarter, its year stays empty.
 
 ## Sources
 
