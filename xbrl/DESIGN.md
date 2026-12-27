@@ -2679,7 +2679,7 @@ Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
 whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
 must be the only line with a value before the tax. Two cases need no order (Amendment 3 of the ADR below). Either no other line
-of the sum has a value, as for Caterpillar, or a label of the filer names the tax first, as for Fiserv: "Income before income
+of the sum has a value, as for Caterpillar, or each label of the filer names the tax first, as for Fiserv: "Income before income
 taxes and income from investments in unconsolidated affiliates". The part then counts with the rule
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule
@@ -2692,11 +2692,11 @@ A gain or a loss with a value in the sum of the tax also stops the line. The rul
 the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
 
 If no such line counts, a standard element with another meaning can take the place, as for PayPal and Phillips 66. It must be
-the only line of the filing that passes the proof, with no gain or loss in the sum. One of its labels must say that it is
-the income before the income tax, such as "Income before income taxes". A label that names something else after `before`,
+the only line of the filing that passes the proof, with no gain or loss in the sum. Each label of the filer with
+the word `before` must say that it is the income before the income tax, such as "Income before income taxes". A label that names something else after `before`,
 such as "and other items", does not count. A noncontrolling interest can stand there, because the pretax income always holds
-it. An investment income does not count, because a fund leaves the gains on its investments out of it (Amendment 3 of the
-same ADR).
+it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
+taxonomy decides only if the filer has no other label with `before` (Amendment 3 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

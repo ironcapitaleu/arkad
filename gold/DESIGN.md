@@ -175,7 +175,7 @@ linkbase of each filing proves the sum of that filing. No rule compares the line
 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
 quarters. A pretax income of the kind `alias` can hold the income of equity method investments, and one of the kind
-`proven-part` leaves it out, unless the filer names the line itself. These two never fit
+`proven-part` leaves it out, unless the filer names the line itself or a label names a standard element. These two never fit
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 

@@ -172,14 +172,16 @@ shows the pretax income first. So decision 1 leaves the wider part of Caterpilla
 1. **If neither the wider part nor a line of the filer counts, a standard element can take the place.** It must pass the
    proof of decision 1, and no other line of the filing can pass it. A gain or a loss with a value in the sum of the tax
    stops the line, as in Amendment 2.
-2. **One label of the line must say that it is the income before the income tax.** After the word `before`, the label can
-   hold only the tax, words such as `provision for`, and the noncontrolling interest. So "before income taxes and other items"
-   and "before interest and income taxes" do not count.
-3. **A label with the word `investment` before `before` does not count.** Funds such as Rand Capital tax their net investment
-   income, and their gains on investments come after the tax (0000950170-24-025396).
-4. **The order of decision 1 has two exceptions.** Another line with a value can stand before the tax in the linkbase if a
-   label of the wider part names the tax first after `before`, such as "Income before income taxes and equity in earnings of
-   affiliates". A label that repeats the name of the element does not count, because it is the label of the taxonomy. The
+2. **Each label of the filer with the word `before` must say that the line is the income before the income tax.** After
+   the word `before`, the label can hold only the tax, words such as `provision for`, and the noncontrolling interest.
+   So "before income taxes and other items" and "before interest and income taxes" do not count. A label that repeats
+   the name of the element is the label of the taxonomy. It decides only if the filer has no other label with `before`,
+   as for Energy Transfer (0001276187-26-000013).
+3. **A label with the word `investment` or `discontinued` before `before` does not count.** Funds such as Rand Capital
+   tax their net investment income, and their gains on investments come after the tax (0000950170-24-025396).
+4. **The order of decision 1 has two exceptions.** If a label of the wider part names the tax first after `before`, another
+   line with a value can stand before the tax in the linkbase. An example is "Income before income taxes and equity in
+   earnings of affiliates". Each label of the filer with `before` must do so, and the label of the taxonomy does not count. The
    order also says nothing if no other line of the sum has a value. This second exception holds for each line of the proof.
 5. **The rule still only fills a gap in its filing, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the
    proof is the same.
@@ -211,5 +213,8 @@ others hold the income of equity method investments, which the wider part leaves
 **Consequences.**
 
 - A filer whose label has another wording, such as "Pretax income", still gets no value.
+- A labeled element can hold the income of equity method investments, and the wider part leaves it out. Both have the same rule
+  ID. If a filer changes from one to the other within a year, the fourth quarter is wrong, as in Amendment 2.
+- No value of a line that the filer names itself is lost in the three Notes files, although more lines now pass the proof.
 - The Notes files hold only the labels of the statements. An instance filing also has the standard label of the element.
 - `TRANSFORM_VERSION` goes to 58. Stored units get the values only after a full replay.

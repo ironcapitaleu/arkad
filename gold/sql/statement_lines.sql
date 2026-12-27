@@ -51,8 +51,8 @@ WITH
         -- they are of two kinds.
         IFNULL(REGEXP_CONTAINS(facts.rule, r'^[^/]+/(confirmed-|filed-sum/)'), FALSE) AS is_confirmed,
         -- How a pretax income treats the income of equity method investments. The filed total can hold it. The part
-        -- that the calculation of the filer proves leaves it out, unless the filer names the line itself. Two such
-        -- values do not fit.
+        -- that the calculation of the filer proves leaves it out, unless the filer names the line itself or a label
+        -- names a standard element. Two such values do not fit.
         CASE
           WHEN facts.rule LIKE '%/alias/pretax-income@%' THEN 'possible'
           WHEN facts.rule LIKE '%/proven-part/pretax-income@%' THEN 'left_out'
