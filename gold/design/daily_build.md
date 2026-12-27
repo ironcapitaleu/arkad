@@ -510,7 +510,9 @@ US GAAP requires a company to disclose each customer with 10% or more of its rev
 - It has exactly three axes: the benchmark, the type of the risk, and the customer. A fourth axis, such as a
   segment, makes the share a share of a part. A company on the list `segment_tag_companies` is the exception.
   NVIDIA, for example, names a segment on a share of its total revenue. For such a company, a share with the
-  axis `BusinessSegments` enters too, if its year ends on or after 2023-12-01 (ADR 0181, Amendment 2).
+  axis `BusinessSegments` enters too, if its year ends on or after 2023-12-01. It stays out if the filing holds a
+  total share of the customer for that year, or a share with another segment
+  ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2).
 - The type is `CustomerConcentrationRisk` or `GovernmentContractsConcentrationRisk`.
 - The benchmark is on the list `total_revenue_benchmarks` in `refresh_mirror.sql`. So a share of receivables,
   of purchases, or of the sales of one product stays out.

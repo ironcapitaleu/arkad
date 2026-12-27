@@ -582,8 +582,8 @@ QUALIFY RANK() OVER (
 -- Each share of a customer in the total revenue of the company for one year. A fourth axis makes the share a share
 -- of a part, so such a fact stays out. The exception is the segment axis of a company in `segment_tag_companies`.
 -- Silver sorts the dimensions of a fact by axis, and `BusinessSegments` comes first. So the three axes have fixed
--- places after it. A share with a segment also stays out if the filing holds another share of the customer for the
--- year, because it is then a share of one segment, or one of several parts.
+-- places after it. A share with a segment also stays out if the filing holds a total share of the customer for the
+-- year, or a share with another segment. The share is then only a part of the total.
 CREATE OR REPLACE TEMP TABLE refresh_new_customers AS
 SELECT
   filing_id,
@@ -620,7 +620,7 @@ WHERE ARRAY_LENGTH(dimensions) = first_axis + 3
   )
   AND dimensions[SAFE_OFFSET(first_axis + 2)].item.axis = 'MajorCustomers'
 QUALIFY first_axis = 0
-  OR COUNT(*) OVER (
+  OR COUNT(DISTINCT IF(first_axis = 0, 'total', dimensions[SAFE_OFFSET(0)].item.member)) OVER (
     PARTITION BY filing_id, cik, dimensions[SAFE_OFFSET(first_axis + 2)].item.member, period_end, source, unit_key
   ) = 1;
 

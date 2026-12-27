@@ -73,7 +73,7 @@ says "sales to one direct customer represented 22% of total revenue", and tags t
 1. **A share with the axis `BusinessSegments` enters only for a company on a checked list.** The list
    `segment_tag_companies` in `gold/sql/refresh_mirror.sql` holds 12 companies. The report of each one states the
    tagged shares as shares of the total or consolidated revenue. Any other fourth axis still stops the row. If the
-   filing holds another share of the same customer for the year, the share with the segment stays out.
+   filing holds a total share of the customer for the year, or a share with another segment, the share stays out.
 2. **Such a share enters only for a year that ends on or after 2023-12-01.** The checked reports state the shares of
    three years. An older year has no checked report at all.
 3. **`gold.customers` marks a group of customers by the name of the member.** `is_group` is true for a count with a
@@ -93,8 +93,9 @@ Consequences:
 - A company outside the list still has no such share, even if its report states a share of the total revenue. Atlas
   Energy Solutions is one, because it names its second customer `TwoCustomers`. Zebra Technologies and Valaris are
   others, because they give one share per segment and the sum only in the text.
-- Three companies of that file, such as Ginkgo Bioworks, tag one customer in two segments. Their shares stay out. The
-  text of the others, such as ConocoPhillips and Gibraltar, did not settle the meaning, so they are not on the list.
+- MGP Ingredients, Philip Morris International, and Ginkgo Bioworks tag one customer in two segments, so they are not
+  on the list. The text of six more did not settle the meaning: ConocoPhillips, Cronos, Gibraltar, Great Lakes Dredge
+  & Dock, SBA Communications, and TrueBlue. They are not on the list either.
 - `customers` takes a share from the report of its own year. Nobody read the tags of the earlier reports of the 12
   companies. If one of them tags a share of the segment, a wrong share enters for that year.
 - The companies of the other three Notes files, such as Cardinal Health and Warner Music, were not checked. No text of

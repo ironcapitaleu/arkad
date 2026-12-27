@@ -511,6 +511,30 @@ mod tests {
     }
 
     #[test]
+    fn should_pass_the_schema_check_when_a_large_customer_has_no_group_mark() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["large_customers"] = json!([{
+            "fiscal_year": 2025,
+            "fiscal_year_end": "2025-12-31",
+            "member": "CustomerA",
+            "name": "Customer A",
+            "share": 0.12,
+            "customer_cik": null,
+            "accession_number": "0000000011-26-000001"
+        }]);
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_the_schema_check_when_the_file_holds_more_than_ten_dependent_companies() {
         let contract = Contract::new();
         let mut body: Value = serde_json::from_str(include_str!(
