@@ -108,7 +108,7 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:** these keys decide, in this order:
   1. The value ends on the same day of the fiscal calendar. For a month end, that is a month end, or the same weekday 52
      weeks earlier. For any other end, it is the same weekday 52 or 53 weeks earlier.
-  2. The value comes from the newest filing. An older one can be the value of a shell company before a merger.
+  2. The value comes from the newest filing. An older value can be that of a shell company before a merger.
   3. The value has the latest end.
 - **Why not the value nearest to 365 days:** in a 52-53 week year, the right ends can lie 371 days apart. A value that
   ends at the month end is then nearer, but it can be wrong. At Holley, it is the value of a shell company. At Perrigo,
