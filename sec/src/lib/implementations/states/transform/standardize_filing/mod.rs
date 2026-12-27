@@ -106,7 +106,13 @@ impl State for StandardizeFiling {
         let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(lined, &copies, registry);
-        let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
+        let filed = add_filed_sums(
+            summed,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
         let totaled = add_share_totals(filed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
         let kept = keep_by_cadence(placed, &self.input.filing);
@@ -211,6 +217,7 @@ mod tests {
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
+    use xbrl::core::line_labels::LineLabels;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::taxonomy::reference::CalculationArc;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
@@ -322,6 +329,7 @@ mod tests {
             findings: Vec::new(),
             member_labels: Vec::new(),
             filed_sums: Vec::new(),
+            line_labels: LineLabels::default(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),
@@ -405,6 +413,29 @@ mod tests {
         let expected_result = vec![(
             "us-gaap/filed-sum/capital-expenditures@1".to_owned(),
             BigDecimal::from(100),
+        )];
+
+        let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_zero_when_the_label_names_the_only_line_as_another_purchase() {
+        let input = report_with_one_investing_line("PaymentsToAcquireProductiveAssets");
+        let line_labels = input
+            .filed_sums
+            .iter()
+            .map(|arc| (arc.child.clone(), "Asset acquisitions".to_owned()))
+            .collect();
+        let input = ParsedFiling {
+            line_labels,
+            ..input
+        };
+
+        let expected_result = vec![(
+            "us-gaap/none-reported/capital-expenditures@1".to_owned(),
+            BigDecimal::from(0),
         )];
 
         let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;

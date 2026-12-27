@@ -3047,7 +3047,12 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 ///
 /// Source: the lines of the annual reports in the Notes file `2024q1`.
 pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
-    ignored: &["investingactivities", "investingactivity"],
+    ignored: &[
+        "excludingacquisition",
+        "investingactivities",
+        "investingactivity",
+        "preacquisition",
+    ],
     other_sections: &[
         "effectofexchange",
         "exchangerate",
@@ -3224,5 +3229,16 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "trust",
         "venture",
         "warrant",
+    ],
+    general: &["productiveasset"],
+    other_purchases: &[
+        "acquired",
+        "acquisition",
+        "business",
+        "cablesystem",
+        "consideration",
+        "cryptoasset",
+        "digitalasset",
+        "merger",
     ],
 };

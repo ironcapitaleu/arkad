@@ -33,10 +33,9 @@ use state_maschine::prelude::State as SMState;
 use xbrl::adapter::edgar::calculations;
 use xbrl::adapter::edgar::company_facts::SEC_FILING_SOURCE;
 use xbrl::adapter::edgar::instance::{self, InstanceFiling};
-use xbrl::adapter::edgar::labels;
+use xbrl::adapter::edgar::labels::{self, FilingLabels};
 use xbrl::core::filing::FilingId;
 use xbrl::core::finding::Finding;
-use xbrl::core::member_label::MemberLabel;
 use xbrl::core::taxonomy::reference::CalculationArc;
 use xbrl::error::parsing::ParseErrorKind;
 
@@ -101,8 +100,12 @@ impl State for ParseInstanceFiling {
         let id = FilingId::new(SEC_FILING_SOURCE, accession_number).expect(
             "Given an accession number of digits and dashes, the creation of a filing ID should always succeed",
         );
-        let labels = member_labels(self.input.labels.as_deref(), &id);
         let sums = filed_sums(self.input.calculations.as_deref(), &id);
+        let labels = filing_labels(
+            self.input.labels.as_deref(),
+            &id,
+            sums.as_deref().unwrap_or_default(),
+        );
         let input = InstanceFiling {
             document,
             id,
@@ -112,12 +115,12 @@ impl State for ParseInstanceFiling {
             .map_err(|error| FailedInstanceParse::new(STATE_NAME, error))?;
         let counts = SourceCounts::new(parsed.rows_in, parsed.duplicate_rows, &parsed.findings);
         let mut findings = parsed.findings;
-        let member_labels = labels.unwrap_or_else(|reason| {
+        let labels = labels.unwrap_or_else(|reason| {
             findings.push(Finding::InvalidLabelFile {
                 filing: input.id.clone(),
                 reason,
             });
-            Vec::new()
+            FilingLabels::default()
         });
         let filed_sums = sums.unwrap_or_else(|reason| {
             findings.push(Finding::InvalidCalculationFile {
@@ -136,8 +139,9 @@ impl State for ParseInstanceFiling {
             facts: parsed.facts,
             filing,
             findings,
-            member_labels,
+            member_labels: labels.members,
             filed_sums,
+            line_labels: labels.lines,
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
             counts,
@@ -146,18 +150,22 @@ impl State for ParseInstanceFiling {
     }
 }
 
-/// Returns the member labels of the label file `bytes` of the filing `filing`, or none if the
-/// filing has no label file.
+/// Returns the labels of the label file `bytes` of the filing `filing`, or none if the filing has no label file. `sums`
+/// are the filed sums whose lines need a label.
 ///
 /// # Errors
 ///
 /// Returns the error of the UTF-8 decoder or of the XML parser if `bytes` are not UTF-8 or not XML.
-fn member_labels(bytes: Option<&[u8]>, filing: &FilingId) -> Result<Vec<MemberLabel>, String> {
+fn filing_labels(
+    bytes: Option<&[u8]>,
+    filing: &FilingId,
+    sums: &[CalculationArc],
+) -> Result<FilingLabels, String> {
     let Some(bytes) = bytes else {
-        return Ok(Vec::new());
+        return Ok(FilingLabels::default());
     };
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-    labels::parse(text, filing).map_err(|error| match error {
+    labels::parse(text, filing, sums).map_err(|error| match error {
         ParseErrorKind::InvalidLabelXml { reason, .. } => reason,
         other => other.to_string(),
     })
@@ -272,7 +280,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::filing::IndustryCode;
-    use xbrl::core::member_label::LabelRole;
+    use xbrl::core::member_label::{LabelRole, MemberLabel};
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;

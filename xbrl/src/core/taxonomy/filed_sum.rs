@@ -68,6 +68,10 @@ pub struct LineWords {
     pub unclear: &'static [&'static str],
     /// The words of a line that is certainly not counted.
     pub known: &'static [&'static str],
+    /// The words of `counted` that are too general to say what the filer bought. The labels of the filer decide.
+    pub general: &'static [&'static str],
+    /// The words of a label that names the purchase of a business or of another asset that does not count.
+    pub other_purchases: &'static [&'static str],
 }
 
 /// What the name of a line says about it.
@@ -113,6 +117,44 @@ impl LineWords {
         }
     }
 
+    /// Returns what [`sort`](Self::sort) returns, but reads `labels`, the labels of the filer for the line, if the name
+    /// counts only through a word of `general`.
+    ///
+    /// Such a line is not counted if a label has a word of `other_purchases` and no label has a counted word. The words
+    /// also match across the spaces of a label.
+    #[must_use]
+    pub fn sort_labeled<'a>(
+        &self,
+        name: &str,
+        labels: impl Iterator<Item = &'a str>,
+        is_cash_out: bool,
+    ) -> LineSort {
+        let sort = self.sort(name, is_cash_out);
+        if sort != LineSort::Counted || self.names_a_counted_line(name) {
+            return sort;
+        }
+        let labels: Vec<String> = labels
+            .map(|label| label.chars().filter(|c| c.is_alphanumeric()).collect())
+            .collect();
+        let names_another_purchase = labels.iter().any(|label| {
+            let label = self.without_ignored(label);
+            self.other_purchases.iter().any(|word| label.contains(word))
+        });
+        if names_another_purchase && !labels.iter().any(|label| self.names_a_counted_line(label)) {
+            LineSort::NotCounted
+        } else {
+            sort
+        }
+    }
+
+    /// Returns `true` if `name` has a counted word that is not general.
+    fn names_a_counted_line(&self, name: &str) -> bool {
+        let name = self.without_ignored(name);
+        self.counted
+            .iter()
+            .any(|word| !self.general.contains(word) && name.contains(word))
+    }
+
     /// Returns `true` if `name`, the local name of an element, begins with a word of `cash_in_starts` and with
     /// none of `net_starts`, for example `ProceedsFromSaleOf...`.
     #[must_use]
@@ -145,10 +187,12 @@ mod tests {
         other_sections: &["elsewhere"],
         cash_in_starts: &["proceeds"],
         net_starts: &["proceedspayments"],
-        counted: &["tool"],
+        counted: &["gear", "tool"],
         not_counted: &["loan"],
         unclear: &["other"],
         known: &["loan", "share"],
+        general: &["gear"],
+        other_purchases: &["acquisition"],
     };
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -241,6 +285,64 @@ mod tests {
         let expected_result = LineSort::Unclear;
 
         let result = WORDS.sort(name, true);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the sort of a line of cash out with `name` and `labels`.
+    fn labeled_sort(name: &str, labels: &[&str]) -> LineSort {
+        WORDS.sort_labeled(name, labels.iter().copied(), true)
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_the_label_of_a_general_name_is_another_purchase() {
+        let labels = ["Acquisition of Acme"];
+
+        let expected_result = LineSort::NotCounted;
+
+        let result = labeled_sort("PurchaseOfGear", &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_one_label_of_a_general_name_has_a_counted_word() {
+        let labels = ["Acquisition of Acme", "Acquisition of tools"];
+
+        let expected_result = LineSort::Counted;
+
+        let result = labeled_sort("PurchaseOfGear", &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_label_repeats_the_general_word() {
+        let labels = ["Purchase of gear"];
+
+        let expected_result = LineSort::Counted;
+
+        let result = labeled_sort("PurchaseOfGear", &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_general_name_has_no_label() {
+        let expected_result = LineSort::Counted;
+
+        let result = labeled_sort("PurchaseOfGear", &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_ignore_the_label_when_the_name_has_a_counted_word_that_is_not_general() {
+        let labels = ["Acquisition of Acme"];
+
+        let expected_result = LineSort::Counted;
+
+        let result = labeled_sort("PurchaseOfToolsAndGear", &labels);
 
         assert_eq!(result, expected_result);
     }

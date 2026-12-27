@@ -62,7 +62,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
-     "Filed sum of the capital expenditures"). A Notes filing and a daily filing give
+     "Filed sum of the capital expenditures"). If the name of a line is general, such as payments for productive assets,
+     the label of the filer decides if it is a takeover. A Notes filing and a daily filing give
      these sums to the parser. Add an element to a list if a filing before `2013q3`, or a filing without a
      calculation file, needs it. Do not add it if only filings with a filed sum need it
 3. If no alias resolves, apply an identity the core knows: an accounting identity or a period identity,

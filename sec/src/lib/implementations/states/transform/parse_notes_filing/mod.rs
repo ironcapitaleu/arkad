@@ -84,6 +84,7 @@ impl State for ParseNotesFiling {
             findings: parsed.findings,
             member_labels: parsed.member_labels,
             filed_sums: parsed.filed_sums,
+            line_labels: parsed.line_labels,
             source: self.input.source.clone(),
             industry_source: None,
             counts,

@@ -155,7 +155,7 @@ fn elements<'a>(link: Node<'a, '_>) -> Result<HashMap<&'a str, Vec<&'a str>>, St
 }
 
 /// Returns the concept that a locator `href` points to, or the rule that the `href` breaks.
-fn concept(href: &str, filing: &FilingId) -> Result<ConceptName, String> {
+pub(super) fn concept(href: &str, filing: &FilingId) -> Result<ConceptName, String> {
     let (schema, prefix, name) = split_href(href)
         .and_then(|(schema, id)| split_id(id).map(|(prefix, name)| (schema, prefix, name)))
         .filter(|(_, prefix, name)| !prefix.is_empty() && !name.is_empty())
