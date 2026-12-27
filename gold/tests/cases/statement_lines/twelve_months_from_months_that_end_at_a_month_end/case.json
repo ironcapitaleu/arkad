@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the first months of 2025. The value to 2025-09-24, from the newest filing, ends at an IPO. The value to 2025-09-30 ends at a month end, as the nine months of 2026 do, so it counts: 100 + 90 - 70.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
