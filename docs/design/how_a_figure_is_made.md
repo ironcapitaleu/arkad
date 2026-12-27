@@ -60,6 +60,6 @@ lowers one, or changes a correct figure, it does not merge.
 | Prove: cash | The linkbase shows that an element that can also hold restricted cash is the cash line of the balance sheet, only if the synonym rules give no value |
 | Prove: capital expenditures | The linkbase adds the lines. It confirms or replaces the value of another rule. It gives zero if the proven statement has no such line and no unclear line |
 | Prove: all others | The linkbase has no part in the value |
-| Show the source | The company file names the facts and the rule for 17 lines. For revenue, pretax income, operating cash flow, cash, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |
+| Show the source | The company file names the facts and the rule for 26 lines. For revenue, pretax income, operating cash flow, cash, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |
 | Checks | They run on each build ([`daily_build.md`](../../gold/design/daily_build.md)) |
 | Benchmark | A local run of the crate `data_quality` gives both scores and lists each figure to check ([`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark"). It can write each figure with its source to a CSV file and an HTML page. The cause of a miss is only in the `note` of the key. The key is not in the repository |

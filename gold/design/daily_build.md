@@ -227,7 +227,7 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 
 ### Facts of a Line
 
-`line_facts` names the filed facts behind each value of 17 lines. [`../DESIGN.md`,
+`line_facts` names the filed facts behind each value of 26 lines. [`../DESIGN.md`,
 "`provenance`"](../DESIGN.md#provenance) lists them. A reader can add the facts up and check the value.
 The path of a fact has three steps:
 
@@ -1014,12 +1014,13 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-The estimate for a daily run with changed units and without a new Notes unit is 44.7 to 46.3 GB: the 40.80 GB of the
-other steps, plus step 4. No run with changed units has a measurement since `line_facts` holds 17 lines. 30 runs
-of 45 GB bill about 1,350 GB, about 250 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files
-to step 4, and the facts grow with each new filing.
+The estimate for a daily run with changed units and without a new Notes unit is 45.8 to 47.4 GB: the 40.80 GB of the
+other steps, 3.9 to 5.5 GB for step 4, and 1.1 GB for the debt, the interest expense, and the stock-based
+compensation. The measured runs do not hold these nine lines. 30 runs of 47.4 GB bill about 1,420 GB, about 320 GB above
+the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new
+filing.
 
-[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 9, holds the bounds of a
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
 daily build and of a month. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
 count it.
 

@@ -64,6 +64,26 @@ both tools, and a reader understands it without an explanation.
 **Consequence:** where this ADR says `assay`, read `data_quality`. The option "A crate named `data_quality` says less about
 its content" held for a crate with plausibility checks only.
 
+## Amendment 3 (2026-12-27): Checks That Test a Sum of Statement Lines Share One Tolerance
+
+Decided by the agent of [STA-1111](https://linear.app/state-machine/issue/STA-1111), accessed 2026-12-27. The owner
+approved the groups of the checks and their IDs.
+
+**Decision.**
+
+1. **A check that tests if statement lines add up gives a hit only if the gap is above 0.5% of its base and above
+   1 million.** Each check names its base, such as the revenue. `operating_income_above_revenue` tests no sum, so it
+   keeps its own threshold. A check that adds up segments also has its own threshold.
+2. **Each check has an ID, such as STM-1.** `data_quality/DESIGN.md` lists the IDs of the checks that run.
+
+**Reason.** `xbrl` tests the same sums on the series of a company, with ±0.1%, and records a finding for each failure. The
+report is a list of companies for people, so its wider tolerance keeps only the large gaps. Both limits are a first choice,
+not calibrated.
+
+**Consequence.** The two tolerances differ on purpose. On the 15,312 company files of the release
+`2026-12-26-c5934f5f-2581-41b3-bfd7-299bd6d83bcc`, measured on 2026-12-27, `balance_mismatch` hits 586 companies and
+`gross_profit_mismatch` 840.
+
 ## Options Considered
 
 Measured on 2026-12-26, on the 15,312 company files of the release `00219107` of 2026-12-25.

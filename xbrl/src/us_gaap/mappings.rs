@@ -1732,6 +1732,12 @@ pub const CASH_AND_RESTRICTED_CASH_PART_RULE: &str = "us-gaap/part/cash-and-rest
 pub const OTHER_COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/other-comprehensive-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::ComprehensiveIncome`].
 pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-income@1";
+/// The ID of the part rule of [`IncomeStatementConcept::NetIncomeAttributableToParent`].
+pub const NET_INCOME_ATTRIBUTABLE_TO_PARENT_PART_RULE: &str =
+    "us-gaap/part/net-income-attributable-to-parent@1";
+/// The ID of the part rule of [`BalanceSheetConcept::EquityAttributableToParent`].
+pub const EQUITY_ATTRIBUTABLE_TO_PARENT_PART_RULE: &str =
+    "us-gaap/part/equity-attributable-to-parent@1";
 /// The ID of the part rule of [`BalanceSheetConcept::Deposits`].
 pub const DEPOSITS_PART_RULE: &str = "us-gaap/part/deposits@1";
 /// The ID of the part rule of [`BalanceSheetConcept::FuturePolicyBenefits`].
@@ -1973,6 +1979,25 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["ProfitLoss"],
         &["NetIncomeLossAttributableToNoncontrollingInterest"],
         NET_INCOME_PART_RULE,
+    ),
+    PartDefinition::new(
+        IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+        &[],
+        &[],
+        &[],
+        NET_INCOME_ATTRIBUTABLE_TO_PARENT_PART_RULE,
+    )
+    // It is the net income of the parent only if the parent pays no preferred dividends. Only the calculation of the filer
+    // shows this.
+    .with_parts_only_proven(&["NetIncomeLossAvailableToCommonStockholdersBasic"]),
+    // The US GAAP elements have no part of this equity. Only a line that the filer named itself can count, if its
+    // calculation proves it.
+    PartDefinition::new(
+        BalanceSheetConcept::EquityAttributableToParent.element(),
+        &[],
+        &[],
+        &[],
+        EQUITY_ATTRIBUTABLE_TO_PARENT_PART_RULE,
     ),
     PartDefinition::new(
         BalanceSheetConcept::Equity.element(),
@@ -3157,7 +3182,8 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 /// [`CashFlowConcept::CapitalExpenditures`].
 ///
 /// The counted lines are the purchases of property, plant, equipment, real estate, and software. A purchase of
-/// intangible assets does not count and does not stop the zero.
+/// intangible assets does not count and does not stop the zero. If the filer has a line "Capital expenditures" or
+/// "Capital expenditures, net", the purchases of real estate, its development, and the deposits on it do not count.
 ///
 /// Source: the lines of the annual reports in the Notes file `2024q1`. The words for labels come from the Notes files
 /// `2025_10` to `2026_11`.
@@ -3370,4 +3396,6 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "pp&e",
         "tangibleandintangible",
     ],
+    own_total_labels: &["capitalexpenditures", "capitalexpendituresnet"],
+    beside_own_total: &["realestateproperties", "realestateproperty", "realestate"],
 };

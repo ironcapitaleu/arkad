@@ -1,0 +1,6 @@
+{
+  "description": "The operating interest expense of a fourth quarter leaves out the interest on debt. The total of the debt leaves out the total with finance leases. The debt due in the first year leaves out the rolling amount.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

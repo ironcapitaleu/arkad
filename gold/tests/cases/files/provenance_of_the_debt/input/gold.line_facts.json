@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "DebtDueInYearOne",
+    "rule": "us-gaap/alias/debt-due-in-year-one@1",
+    "sign": 1,
+    "reason": null,
+    "element": "LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths",
+    "value": 100,
+    "fact_period_start": null,
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "ShareBasedCompensation",
+    "rule": "us-gaap/alias/share-based-compensation@1",
+    "sign": 1,
+    "reason": null,
+    "element": "ShareBasedCompensation",
+    "value": 60,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-01-31",
+    "concept": "InterestExpense",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": 1,
+    "reason": null,
+    "element": "InterestExpenseDebt",
+    "value": 120,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2026-01-31",
+    "filing_id": "sec:0001640147-26-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-01-31",
+    "concept": "InterestExpense",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": -1,
+    "reason": null,
+    "element": "InterestExpenseDebt",
+    "value": 90,
+    "fact_period_start": "2025-02-01",
+    "fact_period_end": "2025-10-31",
+    "filing_id": "sec:0001640147-26-000007",
+    "year_to_date_difference": false
+  }
+]

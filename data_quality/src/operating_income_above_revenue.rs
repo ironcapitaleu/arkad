@@ -5,31 +5,22 @@
 
 use serde_json::Value;
 
-use crate::values::numbers_by_date;
+use crate::statements::{Period, latest_period};
 
 /// The smallest operating income of a hit, in full currency units.
 const MIN_OPERATING_INCOME: f64 = 1_000_000.0;
 
 /// Returns the latest period end at which `OperatingIncome` is above `Revenue`.
-///
-/// Skips a period without one of the two lines, and one with an operating income below [`MIN_OPERATING_INCOME`]. A
-/// revenue below zero can be a hit.
 pub fn latest_hit(body: &Value) -> Option<&str> {
-    ["annual", "quarterly"]
-        .into_iter()
-        .flat_map(|frequency| {
-            let figures = &body["financials"][frequency];
-            let numbers_of =
-                |line: &str| numbers_by_date(&figures["period_ends"], &figures["lines"][line]);
-            numbers_of("Revenue").zip(numbers_of("OperatingIncome"))
-        })
-        .filter_map(|((date, revenue), (_, income))| is_hit(income?, revenue?).then_some(date))
-        .max()
+    latest_period(body, |period| is_hit(period).unwrap_or(false))
 }
 
-/// Returns `true` if the operating income is a hit next to the revenue.
-fn is_hit(income: f64, revenue: f64) -> bool {
-    income > revenue && income >= MIN_OPERATING_INCOME
+/// Returns `None` if the period lacks one of the two lines. An operating income below
+/// [`MIN_OPERATING_INCOME`] is no hit. A revenue below zero can be a hit.
+fn is_hit(period: Period) -> Option<bool> {
+    let revenue = period.line("Revenue")?;
+    let income = period.line("OperatingIncome")?;
+    Some(income > revenue && income >= MIN_OPERATING_INCOME)
 }
 
 #[cfg(test)]

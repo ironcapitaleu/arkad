@@ -146,8 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash, and the
-  `pre` rows of the cash flow statement that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, or the total of the liabilities and the equity, and the
+  `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -894,7 +894,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -2504,12 +2504,17 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   such a sum. Each member adds half a unit of its last place to the allowed difference.
 - **A subtotal without a value.** If the filed values give no result, and the investing total has one line only, that line can take
   the value of the total. Its own lines must give this value, with their members if a line has no value.
+- **The own line of the filer.** The label of a counted line can be only "Capital expenditures" or "Capital
+  expenditures, net". Then the lines next to it that count only through the word `realestate` do not count, and neither
+  do the lines below them. If the filer's own line stands below such a line, the rule applies to each line there on its
+  own. The filer shows the real estate as an investment. The structure of the statement decides, so the rule holds in
+  every period of the filing ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 4).
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
   bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
   with a word of `general` repeats the name of the element, so it names no other purchase. The
-  caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
+  caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2522,10 +2527,10 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the labels say that each input is
-  another purchase. It needs a proven sum with no counted
-  line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
-  stops it, also if that sum proves nothing.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the
+  rule leaves out each input, by its labels or because of the own line of the filer. It needs a proven sum with no
+  counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the
+  filing stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
 - **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
   zero is the weakest value. In a fourth quarter, two confirmed values fit, whatever their kinds. Nine months with none
@@ -2631,6 +2636,33 @@ derivation and for `check_roll_ups`. So the group that stops another one also ge
 To test the groups, each filed value was removed and derived again. The result equals the filed value in 278 of 281 cases for `NoninterestIncome`, 304 of 306
 for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:
 `bank-pretax-income` holds in 423 of 447.
+
+**A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
+linkbase:
+
+- The sum adds the net income with its whole value.
+- Each other line with a value names a noncontrolling interest, a minority, or a subsidiary, in its name or in a label.
+- The lines give the filed value, within the rounding.
+
+A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
+subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
+deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+**A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
+their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
+two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
+
+- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
+- A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
+
+So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
+A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
+The rule only fills a gap, and if two lines pass, neither counts
+([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
 
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
@@ -3408,9 +3440,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
-  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
-  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
+  the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
+  `PretaxIncome`, `NetIncomeAttributableToParent`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3766,6 +3799,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
+  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
+  proves to be the equity of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
