@@ -42,7 +42,7 @@ impl<'a> MemberTotal<'a> {
 }
 
 /// Returns the places of a fact, or `i32::MAX` if it is exact or states no precision.
-fn places(fact: &AsIsFact) -> i32 {
+const fn places(fact: &AsIsFact) -> i32 {
     match fact.decimals {
         Some(Decimals::Finite(places)) => places,
         Some(Decimals::Infinite) | None => i32::MAX,

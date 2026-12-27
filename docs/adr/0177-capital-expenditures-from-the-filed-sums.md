@@ -156,6 +156,39 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - The Notes lane reads `pre.tsv`, so a replay reads more.
 - `TRANSFORM_VERSION` goes to 48. The stored values change only after a full replay.
 
+## Amendment 3: A Line Can Take the Sum of Its Members
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-27. It widens the proof of decision 1.
+
+**Reason.** Some filers tag a line of the cash flow statement only with a dimension, although the statement shows one amount per
+member. The sum then lacks the line and proves nothing. Valero gives its capital expenditures per consolidated entity
+(0001628280-26-011499), Freeport per segment (0000831259-26-000051), and CMS Energy per type of property (0000811156-26-000004).
+
+**Decision.**
+
+1. **If the values without dimensions prove no sum, each line without a value takes the sum of its members on one axis.** All lines
+   use the same axis. The first axis that proves the sum counts.
+2. **The filed total must then agree, as before.** It shows that the members are the whole line. The totals of the statement never
+   take such a sum. So the lines of a subsidiary in a combined report prove nothing.
+3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **One axis for all lines, and the total must agree (chosen)** | 41 more active companies get a trailing free cash flow, 9 of them among the 1,000 with the highest revenue. None loses it |
+| Each line picks its own axis | More combinations can agree by chance. Not measured |
+| Take the sum of the members without the proof | Members can overlap or miss a part, and nothing shows it |
+
+**Consequences.**
+
+Measured on 2026-12-27 on the same Notes files as Amendment 2, against the values with Amendment 2:
+
+- 699 values change, at 156 companies. 317 of them were empty before. In most of the others, the filing now confirms the value.
+- **The page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
+- `TRANSFORM_VERSION` goes to 49. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT

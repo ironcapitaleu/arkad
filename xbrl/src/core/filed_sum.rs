@@ -872,6 +872,34 @@ mod tests {
     }
 
     #[test]
+    fn should_give_nothing_when_one_member_has_two_values() {
+        let rows = [(INVESTING, -100), (SECURITIES, 30)];
+        let members = [
+            (PROPERTY, "ConsolidatedEntities", "Parent", 70),
+            (PROPERTY, "ConsolidatedEntities", "Venture", 5),
+            (PROPERTY, "ConsolidatedEntities", "Venture", 8),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_of_the_line_when_its_members_give_another_sum() {
+        let rows = [(INVESTING, -100), (SECURITIES, 30), (PROPERTY, 70)];
+        let members = [(PROPERTY, "ConsolidatedEntities", "Parent", 50)];
+
+        let expected_result = vec![BigDecimal::from(70)];
+
+        let result = values_with_members(&rows, &members);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_nothing_when_only_the_members_of_two_axes_close_the_sum() {
         let rows = [(INVESTING, -100)];
         let members = [
