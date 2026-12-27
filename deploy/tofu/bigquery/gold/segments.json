@@ -74,7 +74,7 @@
       "name": "revenue_fact",
       "type": "RECORD",
       "mode": "NULLABLE",
-      "description": "The filed fact that the revenue copies. Null for a year without the value, and for a value that silver adds from two or more facts",
+      "description": "The filed fact that the revenue copies. Null for a year without the value, and for a value that no alias rule or part rule copies from one fact",
       "fields": [
         {
           "name": "filing_id",
@@ -140,7 +140,7 @@
       "name": "operating_income_fact",
       "type": "RECORD",
       "mode": "NULLABLE",
-      "description": "The filed fact that the operating income copies. Null for a year without the value, and for a value that silver adds from two or more facts",
+      "description": "The filed fact that the operating income copies. Null for a year without the value, and for a value that no alias rule or part rule copies from one fact",
       "fields": [
         {
           "name": "filing_id",

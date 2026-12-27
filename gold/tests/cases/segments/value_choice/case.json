@@ -1,5 +1,5 @@
 {
-  "description": "Checks the choice of one value per segment, fiscal year, and measure in one filing. A value without `OperatingSegments` of `ConsolidationItems` wins over its copy with it, because it has fewer dimensions. Of two values that differ only in their period start, the higher value wins. A value with one input names its filed fact, with the dimensions as filed. A value with two inputs, the revenue of `Devices`, names none.",
+  "description": "Checks the choice of one value per segment, fiscal year, and measure in one filing. A value without `OperatingSegments` of `ConsolidationItems` wins over its copy with it, because it has fewer dimensions. Of two values that differ only in their period start, the higher value wins. A value with one input names its filed fact, with its dimensions, under an alias rule and under a part rule. A value with two inputs, the revenue of `Devices`, names none.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

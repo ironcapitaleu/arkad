@@ -18,7 +18,7 @@ WITH
   -- Each one-year `Revenue` or `OperatingIncome` value with its own pairs: the pairs of its
   -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis. `fact` is the
   -- filed fact that the value copies. Silver copies the amount of the input under an alias rule and a
-  -- part rule, and calculates a value under every other rule, so only these two give a fact.
+  -- part rule. No other rule that copies one fact gives a segment value, so only these two give a fact.
   own_pairs AS (
     SELECT
       facts.*,

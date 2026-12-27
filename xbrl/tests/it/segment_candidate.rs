@@ -17,7 +17,7 @@ use xbrl::core::candidate::CandidateValue;
 use xbrl::core::confidence::Confidence;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::elements::{CanonicalElementKind, IncomeStatementConcept};
-use xbrl::core::fact::{AsIsFact, Decimals, Dimensions, FactValue};
+use xbrl::core::fact::{AsIsFact, Decimals, Dimensions, FactKey, FactValue};
 use xbrl::core::rule::RuleId;
 use xbrl::core::taxonomy::registry::{Plugin, Registry};
 use xbrl::tests::fixtures::sample_fact::{date, fact, source};
@@ -426,6 +426,48 @@ fn should_take_the_total_of_a_utility_for_a_segment_when_it_is_the_whole_of_the_
         .into_iter()
         .filter(|(element, ..)| *element == IncomeStatementConcept::Revenue.element())
         .collect();
+
+    assert_eq!(result, expected_result);
+}
+
+/// Returns the inputs of each candidate that tiers 1 and 2 give for `facts` with segment axes.
+fn inputs(facts: &[AsIsFact]) -> Vec<Vec<FactKey>> {
+    let us_gaap = UsGaap::new();
+    let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&us_gaap)])
+        .expect("Given one plug-in with distinct families, the registry should always start");
+    resolve_aliases(&more_precise(facts), &registry)
+        .candidates
+        .into_iter()
+        .map(|candidate| candidate.inputs)
+        .collect()
+}
+
+#[test]
+fn should_name_the_filed_fact_as_the_only_input_when_operating_income_carries_the_cloud_segment() {
+    let facts = vec![fact_with(
+        "OperatingIncomeLoss",
+        "7000000000",
+        &[("BusinessSegments", "Cloud")],
+    )];
+
+    let expected_result = vec![vec![facts[0].key()]];
+
+    let result = inputs(&facts);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_filed_fact_as_the_only_input_when_a_part_carries_the_cloud_segment() {
+    let facts = vec![fact_with(
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "24000000000",
+        &[("BusinessSegments", "Cloud")],
+    )];
+
+    let expected_result = vec![vec![facts[0].key()], vec![facts[0].key()]];
+
+    let result = inputs(&facts);
 
     assert_eq!(result, expected_result);
 }

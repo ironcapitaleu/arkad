@@ -17,7 +17,16 @@
     "value": 100,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000001-20-000010",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-20-000010",
+        "element": "Revenues",
+        "period_end": "2020-01-26",
+        "quarters": 3,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000001",
@@ -37,7 +46,16 @@
     "value": 10,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000001-20-000010",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-20-000010",
+        "element": "OperatingIncomeLoss",
+        "period_end": "2019-10-27",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000001",

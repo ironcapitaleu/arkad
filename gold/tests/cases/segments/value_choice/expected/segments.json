@@ -12,8 +12,8 @@
     "operating_income": 40,
     "revenue_fact": {
       "filing_id": "sec:0000000006-26-000001",
-      "rule": "us-gaap/alias/x@1",
-      "element": "Revenues",
+      "rule": "us-gaap/part/revenue@2",
+      "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
       "period_start": "2025-01-01",
       "period_end": "2025-12-31",
       "dimensions": [

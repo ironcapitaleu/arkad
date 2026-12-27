@@ -257,7 +257,7 @@ lines of a bank, has no provenance. The same holds for a value that silver sums 
 
 A segment value does not pass through `line_facts`. Silver copies almost every segment value from one filed
 fact with the same dimensions, so `segments.sql` takes the fact from the input of the value. It does so only for an
-alias rule and a part rule, because silver calculates the values of the other rules. The columns `revenue_fact` and
+alias rule and a part rule, because no other rule that copies one fact gives a segment value. The columns `revenue_fact` and
 `operating_income_fact` hold it. A value with two or more inputs has none, because `mirror_filed_amounts` holds no
 amount with dimensions.
 

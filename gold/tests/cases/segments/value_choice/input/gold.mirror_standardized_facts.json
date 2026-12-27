@@ -50,13 +50,13 @@
       }
     ],
     "value": 120,
-    "rule": "us-gaap/alias/x@1",
+    "rule": "us-gaap/part/revenue@2",
     "filing_id": "sec:0000000006-26-000001",
     "computed_at": "2026-12-09T07:00:00Z",
     "inputs": [
       {
         "filing_id": "sec:0000000006-26-000001",
-        "element": "Revenues",
+        "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
         "period_end": "2025-12-31",
         "quarters": 4,
         "copy_rank": 0
