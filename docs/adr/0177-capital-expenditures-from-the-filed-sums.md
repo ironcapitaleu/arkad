@@ -334,8 +334,8 @@ proven sum, such as most filings before the third quarter of 2013, keeps a value
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
 It widens Amendment 2, and it limits decision 4 for a filing without a value.
 
-**Reason.** A line with an unclear name stops the zero, and it never counts. For many filers without a trailing free cash flow, one
-such line is the only cause, and its label or the rest of its name says what it is:
+**Reason.** A line with an unclear name stops the zero, and it never counts. For many filers without a trailing free cash
+flow, one such line is the only cause. Its label or the rest of its name says what it is:
 
 | Filer | Line | What it is | Filing |
 | ----- | ---- | ---------- | ------ |
@@ -350,23 +350,30 @@ such line is the only cause, and its label or the rest of its name says what it 
    sum again. So no present value changes.
 2. **A counted word before "net of", "excludes", or "excluding" counts.** The rest of the name says only what the amount leaves
    out.
-3. **Otherwise the labels of the filer sort the line.** A counted word counts it. A word such as `trustaccount`,
-   `realestateloan`, or `licens` leaves it out. If two labels disagree, the line stays unclear.
-4. **A label with a word such as "other" keeps the line unclear.** A purchase can hide behind it. Decision 4 still holds
-   for "Other investing activities".
-5. **A few words for names are new**, such as `milestone`, `upfront`, and `stablecoin`. They leave a line out, and they never count one.
+3. **Otherwise the name and the labels of the filer sort the line with the words for labels.** A counted word counts it. A
+   word such as `trustaccount`, `realestateloan`, or `milestone` leaves it out. If two of them disagree, the line stays unclear.
+4. **A label that can hide a purchase stays unclear.** This holds for each unclear word of a name, such as "purchase of
+   assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
+5. **A purchase of a royalty interest stays unclear**, because it can be a right to minerals.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
 `2026_08`. The program was not committed.
 
 | Option | Result |
 | ------ | ------ |
-| **The label sorts an unclear name only in a gap (chosen)** | 111 values appear in 86 filings, 69 of them a zero. No value changes or disappears |
+| **The label sorts an unclear name only in a gap (chosen)** | 106 values appear in 81 filings, 64 of them a zero. No value changes or disappears |
 | The label sorts an unclear name in every filing | In `2026_02` alone, 29 present values change too. Some of them get better, such as CleanSpark with its payments for miners (0001193125-26-039538). Each one needs a check against the filing first |
 | Leave the figure empty | Hides a figure that the filing proves |
 
+The agent compared each of the 64 zeros with all filed investing lines of its period and their labels. None of these lines
+is a purchase of property.
+
 **Consequences.**
 
+- One filer can have a value with such a line in one period, and a value without it in another. A quarter from the two
+  is then wrong. The measurement has one such filer, with 0.3 million USD (0001213900-26-057022).
+- The company page shows no filed line for a value that counts only by its label, because `gold` finds the lines by the words
+  of their names.
 - A filing with a counted line and an unclear line keeps the sum without the unclear line, also if the label names a
   purchase of equipment. Such a value can be too low.
 - A deposit on equipment counts if the label names the equipment, as it does for a clear name.

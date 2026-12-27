@@ -82,7 +82,7 @@ pub struct LineWords {
     /// The words of a label that show that a line with an unclear name does not count. A longer word stands before a word
     /// that it holds.
     pub other_labels: &'static [&'static str],
-    /// The words of a label that says too little about a line with an unclear name.
+    /// The words that keep a label unclear, next to `unclear`.
     pub unclear_labels: &'static [&'static str],
     /// The whole labels, without spaces and signs, of a line that the filer itself calls the standard concept.
     pub own_total_labels: &'static [&'static str],
@@ -168,10 +168,10 @@ impl LineWords {
     /// Returns what a line with an unclear name is, if the rest of the filing says more. `labels` are the labels of the
     /// filer for the line.
     ///
-    /// - **The name:** if a counted word stands before a word of `left_out_starts`, the words after it say only what the
-    ///   amount leaves out. The line then counts if the part before them has only counted words.
-    /// - **The labels:** otherwise the line gets the sort of its labels. If no label is clear, or if two of them disagree, the
-    ///   line stays unclear.
+    /// - **The kept part:** a word of `left_out_starts` begins the part of the name that says what the amount leaves out.
+    ///   The line counts if the part before it has a counted word and no word of `not_counted`.
+    /// - **The labels:** otherwise the words for labels sort the name and each label. If none of them is clear, or if two of
+    ///   them disagree, the line stays unclear.
     #[must_use]
     pub fn sort_unclear<'a>(
         &self,
@@ -182,8 +182,9 @@ impl LineWords {
         if self.sort(self.kept_part(&name.to_lowercase()), is_cash_out) == LineSort::Counted {
             return LineSort::Counted;
         }
-        let mut sorts = labels
-            .map(|label| self.sort_label(&letters_of(label), is_cash_out))
+        let mut sorts = std::iter::once(letters_of(name))
+            .chain(labels.map(letters_of))
+            .map(|label| self.sort_label(&label, is_cash_out))
             .filter(|sort| *sort != LineSort::Unclear);
         match sorts.next() {
             Some(first) if sorts.all(|sort| sort == first) => first,
@@ -193,15 +194,16 @@ impl LineWords {
 
     /// Returns what `label`, the letters of a label, says about a line with an unclear name.
     ///
+    /// A word of `unclear` or `unclear_labels` can hide a purchase, so it keeps the label unclear.
     /// A counted word inside a word of `other_labels` does not count, such as `realestate` in "real estate loan".
     fn sort_label(&self, label: &str, is_cash_out: bool) -> LineSort {
         let label = self.without_ignored(label);
         let rest = without_words(&label, self.other_labels);
-        let names_a_counted_line =
-            self.has_specific_counted_word(&rest) || has_a_word(&label, self.counted_labels);
+        let names_a_counted_line = self.has_specific_counted_word(self.kept_part(&rest))
+            || has_a_word(self.kept_part(&label), self.counted_labels);
         if !is_cash_out && self.starts_as_cash_in(&label) {
             LineSort::NotCounted
-        } else if has_a_word(&label, self.unclear_labels) {
+        } else if has_a_word(&label, self.unclear_labels) || has_a_word(&label, self.unclear) {
             LineSort::Unclear
         } else if names_a_counted_line {
             if has_a_word(&label, self.not_counted) {
@@ -537,75 +539,82 @@ mod tests {
 
     #[test]
     fn should_not_count_the_line_when_the_label_of_an_unclear_name_is_another_asset() {
+        let name = "OtherPayments";
         let labels = ["Cash placed in trust"];
 
         let expected_result = LineSort::NotCounted;
 
-        let result = unclear_sort("OtherPayments", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_count_the_line_when_the_counted_word_of_a_label_stands_inside_another_asset() {
+        let name = "OtherPayments";
         let labels = ["Purchase of tool shares"];
 
         let expected_result = LineSort::NotCounted;
 
-        let result = unclear_sort("OtherPayments", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_count_the_line_when_the_label_of_an_unclear_name_is_cash_in() {
+        let name = "OtherPayments";
         let labels = ["Proceeds from tools"];
 
         let expected_result = LineSort::NotCounted;
 
-        let result = WORDS.sort_unclear("OtherPayments", labels.into_iter(), false);
+        let result = WORDS.sort_unclear(name, labels.into_iter(), false);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_the_line_unclear_when_the_label_of_an_unclear_name_says_too_little() {
+        let name = "OtherPayments";
         let labels = ["Tools and various payments"];
 
         let expected_result = LineSort::Unclear;
 
-        let result = unclear_sort("OtherPayments", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_the_line_unclear_when_two_labels_of_an_unclear_name_disagree() {
+        let name = "OtherPayments";
         let labels = ["Purchase of tools", "Cash placed in trust"];
 
         let expected_result = LineSort::Unclear;
 
-        let result = unclear_sort("OtherPayments", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_sort_by_the_clear_label_when_another_label_of_an_unclear_name_says_too_little() {
+        let name = "OtherPayments";
         let labels = ["Purchase of tools", "Various payments"];
 
         let expected_result = LineSort::Counted;
 
-        let result = unclear_sort("OtherPayments", &labels);
+        let result = unclear_sort(name, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_leave_the_line_unclear_when_an_unclear_name_has_no_label() {
+        let name = "OtherPayments";
         let expected_result = LineSort::Unclear;
 
-        let result = unclear_sort("OtherPayments", &[]);
+        let result = unclear_sort(name, &[]);
 
         assert_eq!(result, expected_result);
     }

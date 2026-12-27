@@ -614,7 +614,8 @@ the temporary equity, and the total of the liabilities and equity. The test
 `filed_sum_words` holds the words that count a line of a filed sum
 ([ADR 0177](../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Such a line can be any element, so no list
 can name it. Some rows with such a word belong to no value. If an element of the filer has the name of a US GAAP
-element, only the US GAAP element has a row.
+element, only the US GAAP element has a row. A line that counts only by its label (Amendment 7 of the same ADR) has no such word
+in its name, so it has no row.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.

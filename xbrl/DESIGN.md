@@ -2561,9 +2561,9 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
 - **Unclear names.** If the filing has no value of any rule for the period, `LineWords::sort_unclear` reads more about each
   line with an unclear name. A counted word before "net of", "excludes", or "excluding" counts, because the rest of the name
-  says only what the amount leaves out. Otherwise the labels sort the line: a counted word counts it, and a word of
-  `other_labels`, such as `trustaccount`, leaves it out. A word of `unclear_labels`, such as `other`, keeps it unclear. This
-  fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+  says only what the amount leaves out. Otherwise the words for labels sort the name and the labels: a counted word
+  counts the line, and a word of `other_labels`, such as `trustaccount`, leaves it out. A word of `unclear` or
+  `unclear_labels`, such as `other`, keeps it unclear. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own

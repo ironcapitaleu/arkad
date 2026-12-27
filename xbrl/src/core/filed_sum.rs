@@ -98,13 +98,17 @@ pub fn add_filed_sums(
             })
             .collect();
         let member_totals = member_totals(copies);
-        let sorters: Vec<(&dyn FiledSumRules, LineSorter<'_>)> = plugins
+        let sorters: Vec<(&dyn FiledSumRules, LineSorter<'_>, LineSorter<'_>)> = plugins
             .iter()
             .flat_map(|plugin| plugin.filed_sum_rules().iter().map(|rule| (*plugin, rule)))
-            .map(|(plugin, rule)| (plugin, LineSorter::new(rule, &sums, labels)))
+            .map(|(plugin, rule)| {
+                let sorter = LineSorter::new(rule, &sums, labels);
+                let gap_sorter = sorter.with_unclear_names();
+                (plugin, sorter, gap_sorter)
+            })
             .collect();
         for (key, values) in &values_by_period(copies) {
-            for (plugin, sorter) in &sorters {
+            for (plugin, sorter, gap_sorter) in &sorters {
                 let rule = sorter.rule;
                 let place = places.get(&(key.clone(), rule.element)).copied();
                 let totals = member_totals.get(key);
@@ -113,9 +117,7 @@ pub fn add_filed_sums(
                 };
                 let Some(lines) = prove(sorter).or_else(|| {
                     // A line with an unclear name can only fill a gap, so it changes no value.
-                    place
-                        .is_none()
-                        .then(|| prove(&sorter.with_unclear_names()))?
+                    place.is_none().then(|| prove(gap_sorter))?
                 }) else {
                     continue;
                 };
