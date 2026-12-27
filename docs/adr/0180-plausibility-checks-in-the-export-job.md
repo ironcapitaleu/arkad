@@ -55,11 +55,11 @@ missing, but it does not warn if a count rose. The log holds the counts of each 
 
 ## Amendment 2: The Crate Is `data_quality`
 
-Date: 2026-12-27. Decided by the owner. [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-27,
-adds a second tool to the crate. This amends the name in Decision 1.
+Date: 2026-12-27. Decided by the owner. This amends the name in Decision 1.
 
-**Reason:** the crate gets a second tool, the benchmark, which knows the true figures of a few companies. The name
-`data_quality` covers both tools, and a reader understands it without an explanation.
+**Reason:** [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-27, adds a second tool to the
+crate: the benchmark, which compares the figures of a few companies with an answer key. The name `data_quality` covers
+both tools, and a reader understands it without an explanation.
 
 **Consequence:** where this ADR says `assay`, read `data_quality`. The option "A crate named `data_quality` says less about
 its content" held for a crate with plausibility checks only.
