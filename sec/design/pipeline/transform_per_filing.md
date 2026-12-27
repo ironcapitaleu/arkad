@@ -542,7 +542,9 @@ pub struct FilingRows {
   59 or later holds these values.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
-  holds these values. A unit of an older version has no value there, until a full replay.
+  holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element
+  counts if it equals the closing cash of the cash flow statement (Amendment 2 of the same ADR). A unit of
+  `transform_version` 60 or later holds these values.
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay

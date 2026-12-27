@@ -982,6 +982,10 @@ and the lines must give the filed total. The same sum holds no other cash line w
 amount of restricted cash other than zero, at any instant and in any dimensions
 ([ADR 0187](../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
 
+If the wider element is no line of the balance sheet, a line with another element can count, for example
+`CashCashEquivalentsAndShortTermInvestments` of Target. It must be the only cash line of the sum with a value, and its value
+must equal the wider element, with which the cash flow statement ends. The other tests stay (Amendment 2 of the same ADR).
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).

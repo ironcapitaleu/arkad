@@ -46,6 +46,9 @@ pub struct BalanceLineRule {
     /// The elements that hold a share of the standard concept. As another line of the same total, such an element
     /// shows that the line is not the whole.
     pub shares: Vec<ConceptName>,
+    /// The word of the standard concept in lowercase, for example `cash`. An element whose name contains the word can also be
+    /// the line, if its value equals the one of a wider element.
+    pub word: &'static str,
     /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word reports
     /// the extra amount, also an element of the filer.
     pub extra_word: &'static str,

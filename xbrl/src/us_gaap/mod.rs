@@ -697,6 +697,7 @@ fn cash_balance_line() -> BalanceLineRule {
         scope: Scope::CanIncludeRestrictedCash,
         totals: concepts(mappings::TOTALS_WITH_CASH),
         shares: concepts(mappings::SHARES_OF_CASH),
+        word: "cash",
         extra_word: "restrictedcash",
         ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
     }

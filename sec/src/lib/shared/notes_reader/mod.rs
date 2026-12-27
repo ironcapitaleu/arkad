@@ -67,6 +67,9 @@ const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
 /// line of the balance sheet, so a sum of the balance sheet has such a line.
 const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCash";
 
+/// The US GAAP totals of the balance sheet that can hold the cash line.
+const TOTALS_WITH_CASH: [&str; 2] = ["AssetsCurrent", "Assets"];
+
 /// The US GAAP element of the net income that is available to common shareholders. Its sum subtracts the shares
 /// of other owners and the preferred dividends from the net income.
 const INCOME_FOR_COMMON_SHAREHOLDERS: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
@@ -298,7 +301,8 @@ fn filed_sums(
             || ptag == LIABILITIES_AND_EQUITY
             || ctag.starts_with(OPERATING_TOTAL_PREFIX)
             || ctag == INCOME_TAX
-            || ctag.starts_with(CASH_WITH_RESTRICTED_CASH_PREFIX);
+            || ctag.starts_with(CASH_WITH_RESTRICTED_CASH_PREFIX)
+            || (TOTALS_WITH_CASH.contains(&ptag) && ctag.contains("Cash"));
         if has_total && selected.contains_key(adsh) {
             groups
                 .entry(adsh.to_owned())
@@ -943,6 +947,21 @@ mod tests {
     #[test]
     fn should_keep_the_group_when_cash_with_restricted_cash_is_one_of_its_lines() {
         let line = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+        let maps = maps_with_cal(&[
+            (SELECTED_ADSH, "4", "1", "AssetsCurrent", line),
+            (SELECTED_ADSH, "4", "2", "AssetsCurrent", "InventoryNet"),
+        ]);
+
+        let expected_result = vec![line, "InventoryNet"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_group_when_a_total_of_the_balance_sheet_has_a_cash_line() {
+        let line = "CashCashEquivalentsAndShortTermInvestments";
         let maps = maps_with_cal(&[
             (SELECTED_ADSH, "4", "1", "AssetsCurrent", line),
             (SELECTED_ADSH, "4", "2", "AssetsCurrent", "InventoryNet"),
