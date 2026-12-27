@@ -26,7 +26,7 @@ Four ADRs hold the decisions behind this design:
 - **As-is unit**: a unit of the dataset `as_is_facts`.
 - **Ledger**: the table `gold.built_units`. It lists each candidate unit whose rows
   `mirror_share_totals`, `mirror_share_counts`, and `mirror_average_shares` hold, and each as-is unit
-  whose rows `mirror_filed_amounts` holds.
+  whose rows `mirror_filed_amounts` and `mirror_customer_shares` hold.
 - **Output table**: a table that holds values of the files. The SQL of one output table reads only
   tables of `gold`.
 - **Release**: one archive of all gold files of one build, with a manifest.
@@ -47,8 +47,8 @@ flowchart TD
         load["Step 1<br/>load job<br/>in: gs://#lt;project#gt;-raw/sec/company_tickers/latest.json<br/>out: mirror_company_tickers"]
         load --> msf["Step 2<br/>build_mirror_standardized_facts<br/>in: silver.unit_manifests, silver.standardized_facts_all_units,<br/>silver.findings_all_units_of_series<br/>out: mirror_standardized_facts"]
         msf --> mfi["Step 3<br/>build_mirror_filings<br/>in: view silver.filings<br/>out: mirror_filings"]
-        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units,<br/>silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares,<br/>mirror_filed_amounts, built_units, build_lock, build_runs"]
-        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts<br/>out: mirror_member_labels"]
+        mfi --> rm["Step 4<br/>refresh_mirror(mode, build_id)<br/>in: silver.unit_manifests, silver.candidates_all_units,<br/>silver.as_is_facts_all_units, built_units, build_lock<br/>out: mirror_share_totals, mirror_share_counts, mirror_average_shares,<br/>mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs"]
+        rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts, mirror_customer_shares<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> mft["Step 7<br/>build_mirror_filing_templates<br/>in: silver.unit_manifests, silver.filing_templates_all_units<br/>out: mirror_filing_templates"]
         mft --> tick["Step 8<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
@@ -64,7 +64,8 @@ flowchart TD
         scr --> seg["Step 18<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 19<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 20<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
-        lf --> files["Step 21<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts<br/>out: files"]
+        lf --> cu["Step 21<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, statement_periods, companies<br/>out: customers"]
+        cu --> files["Step 22<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts,<br/>customers<br/>out: files"]
     end
 
     files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
@@ -80,7 +81,7 @@ optional map with two keys:
 
 - `full`: if `true`, `refresh_mirror` runs in the mode `full`. Only a person sets it, after the
   project lead approves the run ([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md),
-  Amendment 8). If it is unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
+  Amendment 9). If it is unset or `false`, the mode is `daily`. Any other value fails the run before step 0.
 - `parent_execution`: the execution ID of the `daily-run` that starts this run. Only `daily-run`
   sets it. Step 0 skips that execution.
 
@@ -99,8 +100,8 @@ is a UUID, so neither can hold a quote.
 | 1 | Load job, `WRITE_TRUNCATE` | `gs://<project>-raw/sec/company_tickers/latest.json` | `mirror_company_tickers` | None, a load job bills nothing |
 | 2 | `CALL gold.build_mirror_standardized_facts()` | `silver.unit_manifests`, `silver.standardized_facts_all_units`, `silver.findings_all_units_of_series` | `mirror_standardized_facts` | 20 GB |
 | 3 | `CALL gold.build_mirror_filings()` | View `silver.filings` | `mirror_filings` | 20 GB |
-| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 120 GB in the mode `full` |
-| 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts` | `mirror_member_labels` | 20 GB |
+| 4 | `CALL gold.refresh_mirror(mode, build_id)` | `silver.unit_manifests`, `silver.candidates_all_units`, `silver.as_is_facts_all_units`, `built_units`, `build_lock` | `mirror_share_totals`, `mirror_share_counts`, `mirror_average_shares`, `mirror_filed_amounts`, `mirror_customer_shares`, `built_units`, `build_lock`, `build_runs` | 20 GB in the mode `daily`, 140 GB in the mode `full` |
+| 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts`, `mirror_customer_shares` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
 | 8 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 10 GB |
@@ -116,7 +117,8 @@ is a UUID, so neither can hold a quote.
 | 18 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
 | 19 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 20 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
-| 21 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts` | `files` | 10 GB |
+| 21 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `statement_periods`, `companies` | `customers` | 10 GB |
+| 22 | `CALL gold.build_files()` | `build_runs`, `companies`, `filings`, `statement_periods`, `statement_lines`, `per_share_lines`, `metrics`, `screener`, `shares`, `segments`, `share_counts`, `split_events`, `line_facts`, `customers` | `files` | 10 GB |
 
 Step 0 stops two runs that overlap. `daily-run` passes its own execution ID to `gold-daily` as the
 argument `parent_execution`. Step 0 lists the executions of `gold-daily` and of `daily-run` with the
@@ -170,7 +172,8 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 | `mirror_share_counts` | `refresh_mirror.sql` | One share count per silver unit, filing, concept, place, member, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each count twice | `concept`, `cik` |
 | `mirror_average_shares` | `refresh_mirror.sql` | One basic weighted average of the shares per silver unit, filing, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each period twice | `cik` |
 | `mirror_filed_amounts` | `refresh_mirror.sql` | One filed amount per silver unit, filing, element, and period, of the as-is units in the ledger. A filing in an instance unit and in a Notes unit has each amount twice | `cik`, `element` |
-| `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the current units of `member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, and `mirror_share_counts` | `cik` |
+| `mirror_customer_shares` | `refresh_mirror.sql` | One share of a customer in the total revenue of the company per silver unit, filing, benchmark, risk type, and year, of the as-is units in the ledger. A filing in an instance unit and in a Notes unit has each share twice | `cik` |
+| `mirror_member_labels` | `mirror_member_labels.sql` | One label per filing, member, and role of the current units of `member_labels`, for the members of `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts`, and `mirror_customer_shares` | `cik` |
 | `mirror_segment_axes` | `mirror_segment_axes.sql` | One row per segment axis and one row per member with a role, of the view `silver.segment_axes` | None |
 | `mirror_filing_templates` | `mirror_filing_templates.sql` | One industry template per filing, and one per segment member of a filing with a template of its own, of the current units of `filing_templates` | `cik` |
 | `mirror_company_tickers` | The load job of step 1 | One row: the SEC file `company_tickers.json` as text | None |
@@ -201,6 +204,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
+| `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed` | `large_customers`, `dependent_companies` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -262,6 +266,10 @@ says why it does not count:
 
 A part of property and equipment, such as `PaymentsToAcquireMachineryAndEquipment`, gets no row if it does
 not count. A filing can report it inside property and equipment or next to it, and gold cannot tell which.
+If the operating cash flow of the continuing operations counts without the discontinued operations, it holds them, so
+their reason is `part_of_counted_fact`. If they are zero, the reason is `zero`.
+If `PaymentsToAcquireProductiveAssets` counts alone, it is the filed total, and each other purchase is a part of it. Next to
+another counted element, it is one line of a filed sum.
 Next to a filed sum, a line of the line total or an exchange that does not count has the reason
 `other_element_counts`, because the amounts do not prove that a counted fact holds it. The two parts of
 `PaymentsForSoftware` have the reason `part_of_counted_fact` if that element counts. An element outside the list
@@ -305,7 +313,7 @@ measured bills with and without the variables.
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
-- It has no `scope`, or one of three scopes:
+- It has no `scope`, or one of four scopes:
   - `IncludesFinanceLeases`. Some banks report no other debt value. Where the filing reports the
     leases, their median share is 1.1%, but a few values hold only leases
     ([ADR 0157](../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
@@ -315,6 +323,8 @@ measured bills with and without the variables.
   - `IncludesUnpaidClaims`. Some insurers report one line for the future policy benefits and the unpaid
     claims, and no line for the benefits alone
     ([ADR 0151](../../docs/adr/0151-statement-lines-per-template.md), Amendment 4).
+  - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with an element that
+    also holds restricted cash ([ADR 0187](../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.
 - It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, `unit`, and
@@ -336,8 +346,8 @@ as "Tickers" says.
 `build_mirror_member_labels` reads every current unit of `member_labels` each day, after
 `refresh_mirror`. It keeps the rows with the role `label` or `terseLabel` whose filing and member a
 fact of `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of
-`mirror_share_counts` names. So the table holds the labels of the segment members, of the classes of
-stock, and of the components of equity.
+`mirror_share_counts` or `mirror_customer_shares` names. So the table holds the labels of the segment
+members, of the classes of stock, of the components of equity, and of the customers.
 It picks one row per filing, member, and role, as
 [`../DESIGN.md`, "Current Rows"](../DESIGN.md#current-rows) says.
 
@@ -441,8 +451,9 @@ alphabetical order counts. `net_income_unit` is the one currency of the two net 
 gives an income only in another currency, its column is null. Only `split_events` and `shares` read the
 table, so no file of gold holds an average.
 
-These three tables take their rows from one read of the candidate units. `mirror_filed_amounts` takes its
-rows from the as-is units. One ledger covers both datasets. A daily run fills the four tables only for
+These three tables take their rows from one read of the candidate units. `mirror_filed_amounts` and
+`mirror_customer_shares` take their rows from one read of the as-is units. One ledger covers both datasets. A
+daily run fills the five tables only for
 the units that changed. A run in the mode `full` fills them for every unit.
 
 `built_units` has the columns `dataset`, `source`, `unit_kind`, `unit_key`, `execution_id`,
@@ -462,18 +473,18 @@ candidate units and as-is units of `silver.unit_manifests` with the snapshot:
 4. **Read.** Read the rows of the insert set into temporary tables, before the transaction.
 5. **Delete.** In the transaction, delete the rows of `mirror_share_totals`,
    `mirror_share_counts`, and `mirror_average_shares` whose `source` and `unit_key` belong to a candidate
-   unit of the delete set or the insert set. Delete the rows of `mirror_filed_amounts` in the same way for
-   the as-is units. A unit of the two datasets can have the same `source` and `unit_key`, so a change of one
+   unit of the delete set or the insert set. Delete the rows of `mirror_filed_amounts`
+   and `mirror_customer_shares` in the same way for the as-is units. A unit of the two datasets can have the same `source` and `unit_key`, so a change of one
    keeps the rows of the other. A
    replaced unit keeps its `unit_key`, so its old version is in the delete set and its new version is
    in the insert set. Each `DELETE` can bill the size of its whole table, as "Cost" says. If both sets
    are empty, the mode `daily` skips the `DELETE` statements and the `INSERT` statements of step 6.
-6. **Insert.** Insert the rows of the temporary tables into the four tables.
+6. **Insert.** Insert the rows of the temporary tables into the five tables.
 7. **Ledger.** Delete the ledger rows of the delete set. Insert the rows of the insert set with the
    `build_id`.
 8. **Run.** Insert the row of `build_runs`.
 
-In the mode `full`, `refresh_mirror` empties the four staging tables and the ledger. Every current
+In the mode `full`, `refresh_mirror` empties the five staging tables and the ledger. Every current
 candidate unit and as-is unit is in the insert set. The guard does not apply. Only a person starts the
 mode `full`, after the approval of the project lead, with the argument `full: true` of `gold-daily`.
 
@@ -485,6 +496,65 @@ the files, not the bytes billed. The read then passes the cap of the mode `daily
 `refresh_mirror` raises an error if `mode` is not `daily` or `full`, or if `build_id` is empty.
 Each test case of `gold/tests/cases/refresh_mirror/` names the step it checks in its
 `description`.
+
+### Customer Shares
+
+US GAAP requires a company to disclose each customer with 10% or more of its revenue (ASC 280-10-50-42).
+`mirror_customer_shares` holds these shares as filed
+([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md)). It has the columns
+`filing_id`, `cik`, `member`, `benchmark`, `risk_type`, `period_start`, `period_end`, `share`, `source`, and
+`unit_key`. A row of `as_is_facts` enters the table if all of these hold:
+
+- Its element is `ConcentrationRiskPercentage1` of US GAAP, it covers four quarters, and it is the first copy
+  of its fact in the filing.
+- Its value is above 0 and at most 1.
+- It has exactly three axes: the benchmark, the type of the risk, and the customer. A fourth axis, such as a
+  segment, makes the share a share of a part.
+- The type is `CustomerConcentrationRisk` or `GovernmentContractsConcentrationRisk`.
+- The benchmark is on the list `total_revenue_benchmarks` in `refresh_mirror.sql`. So a share of receivables,
+  of purchases, or of the sales of one product stays out.
+
+`member` is the member as filed. `CustomerA` stays `CustomerA`, and a member can be a group, such as
+`TopTenCustomers`. The table does not say which company a member is. A filer that names its total revenue with a
+member outside the list has no row. If a filer states a share in the text only, it has no row either.
+
+The rows of the old units enter with a run in the mode `full`, because a daily run reads only the changed
+units.
+
+### Customers
+
+`customers` holds the large customers of each company and fiscal year. `files.sql` writes it into the company
+files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
+[`../sql/customers.sql`](../sql/customers.sql) takes the shares from `mirror_customer_shares` by these rules:
+
+- **Report.** A share counts only in the annual report of its own year. Reports repeat the shares of earlier
+  years, but `CustomerA` can be another customer in each report. The latest report of a year with a share wins.
+- **Year end.** `fiscal_year_end` is the nearest annual period end of the company within 7 days of the date of the
+  report. If there is none, it is the date of the report, which a Notes file rounds to the end of a month.
+- **Unit.** The instance unit of a report wins over its Notes unit.
+- **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
+- **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
+  `NoSingleCustomer`. These members name no customer, so they give no row.
+- **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
+  must never add up the shares of a year.
+- **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
+- **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
+  `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
+  A company never links to itself. The list `first_fiscal_years` holds companies that get a link only from a
+  certain fiscal year on, such as GE HealthCare from 2022
+  ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1).
+- **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
+  Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
+  link.
+
+To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
+company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it
+out.
+
+A name can stand for something else in older reports: another company, or a part of one. If it does, add a row
+with the year of the first annual report under the name to `first_fiscal_years`. If another company filed under
+the CIK before, add a row too. If a new parent company takes over the reports of a group, add no row
+([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 1, point 5).
 
 ### Filed Amounts
 
@@ -537,7 +607,7 @@ transaction started, because a transaction reads the tables as they were when it
 covers a run that commits while the transaction runs.
 BigQuery cancels one of two transactions that update the same rows
 ([Multi-statement transactions](https://cloud.google.com/bigquery/docs/transactions), accessed
-2026-12-04). A failed transaction leaves the four staging tables, the ledger, and `build_runs` as the
+2026-12-04). A failed transaction leaves the five staging tables, the ledger, and `build_runs` as the
 last good run wrote them. No test covers the lock. A case needs a pause between the read and the
 transaction, and a test with two overlapping runs needs the procedure in development.
 
@@ -689,8 +759,8 @@ service account `gold-export`.
 The job reads the rows of `gold.files` through the port trait `FileSource`. Its adapter pages
 through the table with `tabledata.list`, which runs no query, so the read bills nothing. The job
 changes no value of a file. It computes only fields of the manifest, such as `sha256` and
-`companies_with_segment_excess`. Each row holds the path and the JSON text of one file. The job adds one file that
-no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
+`companies_with_segment_excess`, and the plausibility report. Each row holds the path and the JSON
+text of one file. The job adds one file that no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
 The job reads three environment variables:
 
@@ -722,6 +792,29 @@ error names the file and the check:
 After the last page, the check `company_listing` runs: each company of `companies.json` has a
 company file, and `companies.json` lists each company file once.
 
+### Plausibility Report
+
+The job runs the checks of [`assay/DESIGN.md`](../../assay/DESIGN.md) on each company file, after the
+ten checks above. After the pointer, it writes the hits to `plausibility.json` in the folder of the
+release. If that write fails, the job logs the `warn` event `plausibility_report_write_failed`, and
+the release stays valid. For each check, the object holds the `version` of the rule, the `count` of
+companies, and `companies`, the latest date with a hit by CIK.
+
+Before the export, the job reads `latest.json` and the report of the release that it names. After the
+export, the job logs:
+
+| Event | Level | When |
+| ----- | ----- | ---- |
+| `plausibility_check_finished` | `info` | Once per check, with its count and its companies |
+| `plausibility_count_rose` | `warn` | A count is above the count of the last release. The event names the new companies |
+| `last_plausibility_report_missing` | `info` | The bucket has no report of a last release, so the job compares no count |
+| `last_plausibility_report_failed` | `warn` | The read of the last report failed, so the job compares no count |
+
+The job does not compare a check whose rule has another version in the last report. The checks run no
+query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
+files, which it needs anyway, and the report of the two checks of share counts took about 20 KB
+([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
+
 ## Bucket and Paths
 
 The job writes the release to the bucket `<project>-gold-files`, `arkad-dev-516509-gold-files` in
@@ -731,6 +824,7 @@ development. The bucket grants `roles/storage.objectViewer` to `allUsers`, so an
 | ---- | ------- |
 | `releases/<as_of>-<build_id>/gold.tar.gz` | All files, at the paths that the frontend serves |
 | `releases/<as_of>-<build_id>/manifest.json` | `schema_versions`, `as_of`, `build_id`, the path of the archive, its `sha256`, its count of `files`, and `companies_with_segment_excess` |
+| `releases/<as_of>-<build_id>/plausibility.json` | For each plausibility check, the companies with a hit ("Plausibility Report") |
 | `latest.json` | The pointer to the current release, with the fields of the manifest and `Cache-Control: no-store` |
 
 `companies_with_segment_excess` is a data-quality report. Per segment axis, it counts the companies whose
@@ -740,7 +834,7 @@ always an error. The count stops no release. If it rises from one release to the
 `gold/DESIGN.md`, "`segments`", step 6.
 [ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
 
-The job writes `latest.json` last. If a check fails, the job writes no pointer, so `latest.json`
+The job writes `latest.json` after the archive and the manifest. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after
 90 days.
 
@@ -856,7 +950,8 @@ The sizes of the gold tables in development, from `bq show` on 2026-12-26:
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
 each step in the mode `daily`, from the workflow result of the run `aa6af551` on 2026-12-26. That run
-inserted no unit and deleted none, as `build_runs` says. Each value is rounded.
+inserted no unit and deleted none, as `build_runs` says. Step 21 is from the run `c5934f5f` in the mode `full` on the
+same day, because `aa6af551` ran before that step existed. Each value is rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
@@ -881,29 +976,33 @@ inserted no unit and deleted none, as `build_runs` says. Each value is rounded.
 | 18. `build_segments` | 2.50 GB | | 10 GB |
 | 19. `build_share_counts` | 1.16 GB | | 10 GB |
 | 20. `build_line_facts` | 5.46 GB | | 10 GB |
-| 21. `build_files` | 3.76 GB | | 10 GB |
+| 21. `build_customers` | 0.13 GB | | 10 GB |
+| 22. `build_files` | 3.76 GB | | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
+
+BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement
+([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8).
 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 4.5 GB.
 If its input tables grow by about 83%, step 20 passes its cap, and the run fails before the export.
 
-In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The step billed
-97.4 GB on 2026-12-25, in the run `00219107`. The other steps bill about 40.5 GB, so such a run bills about 138 GB. A full silver replay
+In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The run `c5934f5f` of
+2026-12-26 billed 163.05 GB: 122.25 GB for this step and 40.80 GB for the other steps. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
-silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 120 GB.
+silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-The run `aa6af551` billed 40.61 GB in total. The estimate for a run with changed units and without a
-new Notes unit is 44 to 46 GB. No run with changed units has a measurement since `line_facts` holds 17 lines. 30 runs
+The estimate for a daily run with changed units and without a new Notes unit is 44.7 to 46.3 GB: the 40.80 GB of the
+other steps, plus step 4. No run with changed units has a measurement since `line_facts` holds 17 lines. 30 runs
 of 45 GB bill about 1,350 GB, about 250 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files
 to step 4, and the facts grow with each new filing.
 
-[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 8, holds the bounds of a
+[ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 9, holds the bounds of a
 daily build and of a month. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
 count it.
 
-On 2026-12-26, the staging and output tables take 15.5 GB. The free storage is 10 GiB, or 10.7 GB, so the tables take
+On 2026-12-27, the staging and output tables take 15.6 GB. The free storage is 10 GiB, or 10.7 GB, so the tables take
 about 5 GB more.
 The `DELETE` of step 4 can bill the size of
 `mirror_filed_amounts` on a day with a changed as-is unit. The read of the 45,226 facts of one filing day adds
@@ -929,7 +1028,5 @@ STA-708 creates the service accounts and their roles.
 - **Alerts.** A failed step fails the run `daily-run`. No alert on a failed run exists, so a person
   sees it only in the list of executions.
 - **Prices.** Silver holds no price, so `screener.json` holds no ratio that needs one.
-- **Limit of a script.** Each `CALL` sets `maximum_bytes_billed`. STA-717 checks whether BigQuery
-  applies it to the whole script or to each statement.
 - **Production.** The Google Cloud project of production has no release, and its secret
   `pages-deploy-hook` has no version. `main` reads the release of development.

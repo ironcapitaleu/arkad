@@ -120,11 +120,12 @@ impl ConceptDefinition {
 
 /// The parts of a standard concept that stand for the whole when a filing reports no other part.
 ///
-/// A part counts only if no concept of the alias list resolves, and only if the filing reports
+/// The part rule picks a part only if no concept of the alias list resolves. The filing must also report
 /// none of its other parts in the period. The other parts of a part are the other parts of all
 /// parts and its own other parts. A part never blocks itself, so two parts can each be an other
-/// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the
-/// full rule.
+/// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
+/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exception for the
+/// revenue and the pretax income.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PartDefinition {
     /// The standard concept the parts stand for.
@@ -215,7 +216,7 @@ impl PartDefinition {
 
     /// Returns the definition with `parts_checked_for_segments`. Such a part gives a segment value
     /// only if the filing reports the part without dimensions in the same span, within 0.5% of the
-    /// value of the standard concept without dimensions.
+    /// value of the standard concept without dimensions. The list can also name an alias.
     #[must_use]
     pub const fn with_parts_checked_for_segments(
         self,
@@ -391,10 +392,13 @@ pub const REQUIRED_CONCEPTS: &[ConceptDefinition] = &[
         // `RevenueNotFromContractWithCustomer`. `PART_CONCEPTS` holds them.
         // `RevenuesNetOfInterestExpense` is the net revenue of a bank. A bank reports it in place
         // of `Revenues`, for example in its 10-Qs.
+        // `RegulatedAndUnregulatedOperatingRevenue` is the total of a utility. It comes last, because
+        // some filers report it next to `Revenues` for one line only.
         &[
             "Revenues",
             "SalesRevenueNet",
             "RevenuesNetOfInterestExpense",
+            "RegulatedAndUnregulatedOperatingRevenue",
         ],
         REVENUE_RULE,
         true,
@@ -1924,8 +1928,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // The check covers the parts below `SalesRevenueNet`. A filing can tag one of these lines for a
     // segment and the rest of its revenue under a concept that no list holds, such as
     // `ContractsRevenue`. Such a line is the whole of each segment only if it is the whole of the
-    // company.
+    // company. The last alias of the list has the same check, because Oncor reports it for one line of
+    // a product.
     .with_parts_checked_for_segments(&[
+        "RegulatedAndUnregulatedOperatingRevenue",
         "SalesRevenueGoodsNet",
         "SalesRevenueServicesNet",
         "UtilityRevenue",
@@ -2156,8 +2162,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         PRETAX_INCOME_PART_RULE,
     )
     // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
-    // below it, although some filers report this income after income tax. Such a filer gets no value
-    // from the first part. Without it, a filer that reports the income of equity method investments
+    // below it, although some filers report this income after income tax. Such a filer gets a value
+    // from the first part only if its calculation proves the part. Without this block, a filer that reports the income of equity method investments
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
     // domestic amount usually includes the income, so the income does not block the domestic part.
@@ -2694,6 +2700,39 @@ pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
 pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
     "us-gaap/total/provision-for-credit-losses@1";
 
+/// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
+    "us-gaap/balance-line/cash-and-equivalents@1";
+
+/// The elements that hold cash with restricted cash and that a filer uses for the cash line of its balance sheet.
+///
+/// The element with the cash of disposal groups is not in the list, because it holds two extra amounts.
+pub const CASH_WITH_RESTRICTED_CASH: &[&str] = &[
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations",
+];
+
+/// The totals of the balance sheet that can hold the cash line.
+pub const TOTALS_WITH_CASH: &[&str] = &["AssetsCurrent", "Assets"];
+
+/// The elements that hold a share of the cash next to another line of cash.
+pub const SHARES_OF_CASH: &[&str] = &[
+    "Cash",
+    "CashAndDueFromBanks",
+    "CashEquivalentsAtCarryingValue",
+    "InterestBearingDepositsInBanks",
+    "FederalFundsSold",
+];
+
+/// The starts of the names of elements that hold cash with restricted cash, so they report no restricted cash alone.
+///
+/// The second start covers elements of filers, for example
+/// `CashAndCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`.
+pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
+    "CashCashEquivalentsRestrictedCash",
+    "CashAndCashEquivalentsRestrictedCashAnd",
+];
+
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].
 pub const LINE_TOTAL_CONCEPTS: &[LineTotalDefinition] = &[
@@ -2958,6 +2997,46 @@ pub const INVESTING_CASH_FLOW_TOTALS: &[&str] = &[
 pub const OPERATING_CASH_FLOW_TOTALS: &[&str] = &[
     "NetCashProvidedByUsedInOperatingActivities",
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+];
+
+/// The two parts of one cash flow total, and the IDs of the rules that read them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FlowPartDefinition {
+    /// The cash flow total.
+    pub total: CashFlowConcept,
+    /// The flow of the continuing operations.
+    pub continuing: &'static str,
+    /// The flow of the discontinued operations.
+    pub discontinued: &'static str,
+    /// The ID of the rule that adds the two flows.
+    pub sum_rule: &'static str,
+    /// The ID of the rule for a continuing flow that already holds the discontinued flow.
+    pub part_rule: &'static str,
+}
+
+/// The two parts of each cash flow total. [`PART_CONCEPTS`] covers a filing without a discontinued flow.
+pub const FLOW_PARTS: &[FlowPartDefinition] = &[
+    FlowPartDefinition {
+        total: CashFlowConcept::OperatingCashFlow,
+        continuing: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/operating-cash-flow@1",
+        part_rule: "us-gaap/proven-part/operating-cash-flow@1",
+    },
+    FlowPartDefinition {
+        total: CashFlowConcept::InvestingCashFlow,
+        continuing: "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/investing-cash-flow@1",
+        part_rule: "us-gaap/proven-part/investing-cash-flow@1",
+    },
+    FlowPartDefinition {
+        total: CashFlowConcept::FinancingCashFlow,
+        continuing: "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
+        discontinued: "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+        sum_rule: "us-gaap/proven-sum/financing-cash-flow@1",
+        part_rule: "us-gaap/proven-part/financing-cash-flow@1",
+    },
 ];
 
 /// The words that sort the lines of the investing cash flow for

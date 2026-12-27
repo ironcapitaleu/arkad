@@ -13,7 +13,7 @@ describes the tables, the daily build, and the export.
 | ---- | ----- | ------- | ------ |
 | `companies.json` | The CIK, name, and tickers of every company with a company file | The search box | [`companies.schema.json`](contract/companies.schema.json) |
 | `screener.json` | One entry per company: the latest fundamentals and the metrics over the trailing twelve months | The screener | [`screener.schema.json`](contract/screener.schema.json) |
-| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
+| `companies/{cik}.json` | One company: statements, metrics, shares outstanding, share counts as filed, large customers, segments, and filings | The company page | [`company.schema.json`](contract/company.schema.json) |
 | `layouts.json` | The rows of the three statements for each industry template | The company page | [`layouts.schema.json`](contract/layouts.schema.json) |
 
 `{cik}` is the CIK with ten digits, such as `0000320193` for Apple. The CIK of a company stays the
@@ -43,11 +43,12 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Four keys are optional: `classes` of
+  a fact in `provenance` that an ADR names. Six keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
-  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), and `full_name` of a segment
-  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)). A reader that finds
+  ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), and `large_customers` and
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -87,8 +88,8 @@ Gold applies three rules when it copies silver into its staging tables.
 
 The current row of a standardized fact:
 
-1. Take the rows with no `scope`, or with the scope `IncludesFinanceLeases`, `CostOfTreasuryShares`, or
-   `IncludesUnpaidClaims`, with `period_end` on or after 2014-01-01. A row with dimensions counts
+1. Take the rows with no `scope`, or with the scope `IncludesFinanceLeases`, `CostOfTreasuryShares`,
+   `IncludesUnpaidClaims`, or `CanIncludeRestrictedCash`, with `period_end` on or after 2014-01-01. A row with dimensions counts
    only if it is a `Revenue` or `OperatingIncome` value over 4 quarters.
 2. Group the rows by the key: `cik`, `concept`, `period_start`, `period_end`, `unit`, and
    `dimensions`.
@@ -145,7 +146,10 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. The kind follows from the rule of the value:
+two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
+([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
+`filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
 
 - `none-reported`
 - `filed-sum`
@@ -154,7 +158,9 @@ two kinds, the TTM is `null`, because its quarters can be of two kinds. The kind
 - every other rule, which is one kind
 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
-quarters. A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+quarters. A pretax income of the kind `alias` can hold the income of equity method investments, and one of the kind
+`proven-part` leaves it out. These two never fit
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
@@ -406,9 +412,10 @@ quarter of silver:
 2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
    period end of the company.
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
-   `parts-total`, a `filed-sum`, or `none-reported`. The difference of a filed total and a part is no quarter
+   `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
-   `none-reported` is 0 and fits every kind.
+   `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
+   `proven-part`.
 4. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 
@@ -860,6 +867,39 @@ If two filings in a row show one split with ratios that differ by 3% or more, go
 Between a ratio of the averages that is not on the list and a ratio of the totals or the classes, this
 limit is 13%.
 
+### `large_customers`
+
+The shares of large customers in the total revenue of the company, from its annual reports. An entry is one
+member in one fiscal year, by fiscal year end, then with the largest share first. A company without such a share
+does not have the key.
+
+- `member` is the customer as filed. `CustomerA` stays `CustomerA`: gold never guesses who a customer is. `name`
+  is the filed label, else the words of the member.
+- `share` is a fraction of the total revenue. A share of receivables, of purchases, or of one segment never
+  enters.
+- `customer_cik` is the listed company that a checked list gives for the name, or `null`.
+- A company does not have to name its customers. So a missing entry does not mean that the company has no large
+  customer.
+- A member can be a group, such as `TopTenCustomers`. The shares of a year can overlap, so a reader never adds
+  them up.
+
+### `dependent_companies`
+
+The companies that name this company as a large customer. `count` is the number of the companies that gold finds
+by the rules below. `companies` holds the 10 with the largest shares ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). If no company
+names it, the file does not have the key.
+
+- A company counts only if its latest annual report names the customer, and if the company is active, as "Companies
+  the Screener Shows" says. A transition report (10-KT) is not an annual report here, because it mostly covers less
+  than a year and holds no share. So the 10-K before it decides. If a 10-KT covers a full year, `large_customers`
+  of the company holds its share, but this list does not.
+- If a company files two members for one customer, the larger share counts.
+- `count` holds only companies that tag the share and whose name for the customer is on the checked list. So the
+  real number can be higher, and a page must not show `count` as the full number.
+
+[`design/daily_build.md`](design/daily_build.md), "Customers", gives the rules of the table and of the list of
+names.
+
 ### `segments`
 
 The revenue and the operating income of each segment, product, and part of a segment, one value
@@ -1069,6 +1109,13 @@ Example: the capital expenditures of Snowflake add up two facts of its 10-K. The
 are in `left_out` with the reason `not_capital_expenditure`.
 
 [`sql/files.sql`](sql/files.sql) holds the formulas and the reasons of the rules.
+
+## Plausibility Checks
+
+`FileCheck` tests the form of a file and the provenance of its values. The crate `assay` tests if the
+values of a company file contradict each other. [`assay/DESIGN.md`](../assay/DESIGN.md) describes each check, its thresholds,
+and its known false hits. [`design/daily_build.md`](design/daily_build.md), "Plausibility Report",
+says where the hits go.
 
 ## US GAAP Names
 

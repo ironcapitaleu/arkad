@@ -4,7 +4,7 @@ Arkad is a production-grade financial data engineering framework written in Rust
 
 ## Architecture
 
-Arkad is structured as a Rust workspace with five crates:
+Arkad is structured as a Rust workspace with these main crates:
 
 ### `state_maschine`
 
@@ -18,6 +18,10 @@ Extends `state_maschine` for processing SEC filings — handling data acquisitio
 
 The XBRL domain vocabulary: parsing EDGAR documents (the Notes data set, instance documents, and the Company Facts API), resolving concepts against the US-GAAP taxonomy, and validating financial statements against the accounting identities of FASB Concepts Statement 8.
 
+### `assay`
+
+The plausibility checks of the company data. Each check finds the values of one company file that contradict each other, such as treasury shares that rise in a year without a buyback. A hit is a suspect, not a proven fault. [`assay/DESIGN.md`](assay/DESIGN.md) describes each check.
+
 ### `storage`
 
 The persistence layer: backend-agnostic `ReadRepository` and `WriteRepository` traits, their error types, and the backends behind them. The filesystem backend stores each document byte for byte as a file beneath one root directory, with a JSON metadata file beside it.
@@ -28,7 +32,7 @@ An axum binary for company fundamentals. It listens on `$PORT` and answers `GET 
 
 At start, the binary fetches the public keys for login tokens from the Supabase project at `$SUPABASE_URL`. If the fetch fails, the binary does not start.
 
-At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits, so a deployment sets the value from a secret.
+At start, the binary also reads the limits and the depth of each plan from `$PLAN_LIMITS`, a JSON value. If the value is missing or invalid, the binary does not start. The rustdoc of `api::config::plan_limits` gives the shape. The repository holds no real limits. A deployment sets the value from a variable of its GitHub environment ([ADR 0186](docs/adr/0186-plan-limits-as-a-github-variable.md)).
 
 The binary keeps the API keys and the quota counts in the Postgres database of the Supabase project at `$DATABASE_URL`. The URL sets `sslmode=require`, or `sslmode=disable` for the local stack, which has no TLS. With `sslmode=require`, the binary trusts only the root certificate "Supabase Root 2021 CA", which it holds compiled in. `$API_KEY_ENVIRONMENT` is `live` in production and `test` elsewhere. It sets the environment of the keys that the binary creates and accepts. If either variable is missing or invalid, the binary does not start. The binary opens a database connection when a request needs one, so an unreachable database fails the request, not the start.
 

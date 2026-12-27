@@ -1,12 +1,13 @@
 //! # Release Store Error
 //!
-//! Provides the [`ReleaseStoreError`] that a [`ReleaseStore`](super::ReleaseStore) returns when it
-//! cannot write an object.
+//! Provides the [`ReleaseStoreError`] of a [`ReleaseStore`](super::ReleaseStore) that cannot write
+//! an object, or of a [`ReleaseReader`](super::ReleaseReader) that cannot read one.
 
 use storage::BackendError;
 use thiserror::Error;
 
-/// The error of a [`ReleaseStore`](super::ReleaseStore) that cannot write an object.
+/// The error of a [`ReleaseStore`](super::ReleaseStore) that cannot write an object, or of a
+/// [`ReleaseReader`](super::ReleaseReader) that cannot read one.
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ReleaseStoreError {
@@ -29,9 +30,18 @@ pub enum ReleaseStoreError {
         /// The cause, such as the status and the body of the answer.
         reason: String,
     },
-    /// The access token source gave no token for the write.
+    /// The read failed before the whole answer arrived, or the store answered with a status other
+    /// than 200 and 404.
+    #[error("[FailedObjectRead] Failed to read object '{object}', Reason: '{reason}'")]
+    FailedObjectRead {
+        /// The name of the object.
+        object: String,
+        /// The cause, such as the status and the body of the answer.
+        reason: String,
+    },
+    /// The access token source gave no token for the request.
     #[error(
-        "[FailedAccessToken] Failed to get an access token to write object '{object}', Caused by: {source}"
+        "[FailedAccessToken] Failed to get an access token for object '{object}', Caused by: {source}"
     )]
     FailedAccessToken {
         /// The name of the object.
@@ -56,6 +66,20 @@ mod tests {
         };
 
         let expected_result = "[FailedObjectWrite] Failed to write object 'latest.json', Reason: 'GCS answered status 403'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_object_and_the_reason_when_displaying_a_failed_object_read() {
+        let error = ReleaseStoreError::FailedObjectRead {
+            object: "latest.json".to_owned(),
+            reason: "GCS answered status 403".to_owned(),
+        };
+
+        let expected_result = "[FailedObjectRead] Failed to read object 'latest.json', Reason: 'GCS answered status 403'";
 
         let result = error.to_string();
 

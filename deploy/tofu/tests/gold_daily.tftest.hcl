@@ -43,6 +43,12 @@ variables {
     gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
     api           = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/api@sha256:6666666666666666666666666666666666666666666666666666666666666666"
   }
+
+  supabase_project_ref      = "abcdefghijklmnopqrst"
+  plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
+  api_key_environment       = "test"
+  api_internal_docs_enabled = true
+  api_max_instances         = 2
 }
 
 run "should_run_the_steps_of_main_in_the_daily_order_for_gold_daily" {
@@ -58,7 +64,7 @@ run "should_build_the_output_tables_in_the_daily_order_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables) == jsonencode(["tickers", "companies", "filings", "statement_periods", "statement_lines", "split_events", "shares", "per_share_lines", "metrics", "screener", "segments", "share_counts", "line_facts", "files"])
+    condition     = jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables) == jsonencode(["tickers", "companies", "filings", "statement_periods", "statement_lines", "split_events", "shares", "per_share_lines", "metrics", "screener", "segments", "share_counts", "line_facts", "customers", "files"])
     error_message = "Got '${jsonencode(merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...).output_tables)}'."
   }
 }
@@ -128,11 +134,11 @@ run "should_fail_when_full_is_not_a_boolean_for_gold_daily" {
   }
 }
 
-run "should_set_20_gb_for_staging_120_gb_for_full_and_10_gb_for_a_table_for_gold_daily" {
+run "should_set_20_gb_for_staging_140_gb_for_full_and_10_gb_for_a_table_for_gold_daily" {
   command = plan
 
   assert {
-    condition     = jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]]) == jsonencode(["20000000000", "120000000000", "10000000000"])
+    condition     = jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]]) == jsonencode(["20000000000", "140000000000", "10000000000"])
     error_message = "Got '${jsonencode([for name in ["staging_max_bytes_billed", "full_max_bytes_billed", "table_max_bytes_billed"] : merge(yamldecode(google_workflows_workflow.data_path["gold-daily"].source_contents).main.steps[0].init.assign...)[name]])}'."
   }
 }

@@ -22,11 +22,11 @@ and the state.
 | `jobs.tf` | The Cloud Run jobs of the data path, as [`../README.md`](../README.md), "Cloud Run Jobs", lists them. Each job has the default deletion protection of the provider, so an apply that deletes or renames a job fails. To delete or rename a job, first apply with `deletion_protection = false` on it |
 | `workflows.tf` | The workflows of [`../workflows/`](../workflows), one per file, and the Cloud Scheduler job `daily-run`, at 07:13 UTC. Each workflow has the default deletion protection of the provider, so an apply that deletes or renames a workflow fails. To delete or rename a workflow, first apply with `deletion_protection = false` on it |
 | `bigquery.tf` | The BigQuery dataset `silver`, one external table `<dataset>_all_units` over every unit of each silver dataset, one view `<dataset>` over its current units, the view `segments` over the segment values of `standardized_facts`, and the views `income_statements`, `balance_sheets`, and `cash_flow_statements` over its consolidated values ([`environments.md`](../design/environments.md), "Data Path from Bronze to Silver"). The tables and the views hold no data and have no deletion protection |
-| `api.tf` | The secret `api-database-url` without a value, in `region`, with deletion protection. `supabase/` writes its versions, with the connection string of `api` to the Supabase project of the environment |
+| `api.tf` | The Cloud Run service `api`, its public access, and its access to the secret ([`environments.md`](../design/environments.md), "The Service `api`"). The service has no deletion protection, because it holds no data. Also the secret `api-database-url` without a value, in `region`, with deletion protection. `supabase/` writes its versions, with the connection string of `api` to the Supabase project of the environment |
 | `gold.tf` | The BigQuery dataset `gold` with one table per file of `bigquery/gold/`, one procedure `build_<table>` per file of [`../../gold/sql/`](../../gold/sql) but `refresh_mirror.sql`, and the procedure `refresh_mirror(mode, build_id)`. Also the bucket `<project_id>-gold-files` with public read, the secret `pages-deploy-hook` without a value, and the dataset, bucket, and secret roles of the gold build ([`daily_build.md`](../../gold/design/daily_build.md)). The tables have no deletion protection, so a change of a schema file that replaces a table applies. A run of `gold-daily` with `full: true` writes the rows of a replaced table again. The secret has deletion protection, because a person sets its value |
 | `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, the queries of the views, the schema of each gold table in `bigquery/gold/`, and the body of a gold build procedure |
-| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, and `gold-export`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
-| `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, and the `images` of the last apply |
+| `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, `gold-export`, and `api-runtime`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
+| `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, the address of the service `api`, and the `images` of the last apply |
 | `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
 | `supabase/` | The root configuration of Supabase: the project of the environment and the connection string of `api` ([`supabase/README.md`](supabase/README.md)) |
@@ -44,6 +44,11 @@ and the state.
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | `attribute.environment/production` | The claim that `deployer` trusts |
 | `agent_members` | `["serviceAccount:<agent account email>"]` | `[]` | The members that get `roles/storage.objectAdmin` on the three data buckets, `roles/bigquery.dataViewer` on the datasets `silver` and `gold`, and the project roles of `arkad-dev-agent` in [`environments.md`](../design/environments.md), "Identities" ([ADR 0089](../../docs/adr/0089-stored-key-for-agent-sessions-in-dev.md)) |
 | `sec_user_agent` | `<Company Name> <email>` | The same | The `User-Agent` of every SEC request of the extract jobs |
+| `supabase_project_ref` | The output `project_ref` of [`supabase/`](supabase/README.md) | The same output | The reference of the Supabase project. `api` gets `https://<reference>.supabase.co` as `SUPABASE_URL` |
+| `plan_limits` | The made-up numbers of [`.env.example`](../../.env.example), as JSON on one line | The limits that the owner sets | The limits and the depth of each plan, `PLAN_LIMITS` of `api` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
+| `api_key_environment` | `test` | `live` | The environment of the API keys that `api` creates and accepts |
+| `api_internal_docs_enabled` | `true` | `false` | Whether `api` serves the Swagger UI at `/internal/docs` |
+| `api_max_instances` | `2` | The number that the owner sets | The most instances of the service `api`, from 1 to 20 |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
 The commands below write `<environment>`, `<project_id>`, and `<region>` for these values.
@@ -98,9 +103,11 @@ The bucket has these settings:
 
 ## First Apply
 
-The owner applies by hand once per project, after the bootstrap. It needs OpenTofu 1.10.0 or
-later. From then on, GitHub Actions plans and applies, and nobody applies by hand
-([`environments.md`](../design/environments.md), "State").
+The owner applies this root by hand once per project, after the bootstrap. A project without a
+Supabase project needs a second apply ([`environments.md`](../design/environments.md), "The Service
+`api`"). Each apply needs OpenTofu 1.10.0 or later. From then on, GitHub Actions plans and applies
+this root. A person applies it by hand only to replace the service `api` after a new database
+password ([`environments.md`](../design/environments.md), "State").
 
 Run the commands in `deploy/tofu/`.
 
@@ -125,6 +132,13 @@ Run the commands in `deploy/tofu/`.
    ```bash
    export TF_VAR_agent_members='<agent_members>' TF_VAR_sec_user_agent='<sec_user_agent>'
    ```
+
+   ```bash
+   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_api_max_instances=<api_max_instances>
+   ```
+
+   If the environment has no Supabase project yet, `supabase_project_ref` has no value. Then follow
+   the order of [`environments.md`](../design/environments.md), "The Service `api`".
 
    Each reference of `images` must name an image that exists, or the apply fails at the first job.
    `cd.yaml` pushes the images and lists their references in its job summary.
@@ -154,8 +168,8 @@ Run the commands in `deploy/tofu/`.
    ```
 
 From then on, each push to `main` runs `.github/workflows/cd.yaml`. It pushes the images and calls
-`.github/workflows/deploy-tofu.yml`, which plans and applies as `deployer` with the values of
-"GitHub Environments".
+`.github/workflows/deploy-tofu.yml`, which plans, migrates the database of `api`, and applies, as
+`deployer` with the values of "GitHub Environments".
 
 ## GitHub Environments
 
@@ -175,6 +189,11 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `DEPLOYER_PRINCIPAL_SET` | `deployer_principal_set` of "Variables" |
 | `AGENT_MEMBERS` | `agent_members` of "Variables", as JSON |
 | `SEC_USER_AGENT` | `sec_user_agent` of "Variables" |
+| `SUPABASE_PROJECT_REF` | `supabase_project_ref` of "Variables" |
+| `PLAN_LIMITS` | `plan_limits` of "Variables" |
+| `API_KEY_ENVIRONMENT` | `api_key_environment` of "Variables" |
+| `API_INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` of "Variables" |
+| `API_MAX_INSTANCES` | `api_max_instances` of "Variables" |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
 | `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
@@ -210,18 +229,20 @@ deploy/tofu/run.sh <gcp|supabase> <environment> <tofu arguments>
 - For `gcp`, `images` comes from the output `images` of the state, so an apply by hand keeps the
   images of the last apply. To deploy other images, export `TF_VAR_images` first.
 - If the state has no output `images`, the script stops. Then build `TF_VAR_images` from the
-  images of the jobs in the state, and export it. The plan must show no change of an image. After
-  the apply, the state holds the output `images`, so later runs need no export.
+  images of the jobs and of the service `api` in the state, and export it. The plan must show no
+  change of an image. After the apply, the state holds the output `images`, so later runs need no
+  export.
 - If the output `images` lacks a key that `variables.tf` requires, the plan fails. Then export
   `TF_VAR_images` with every key.
 - A token never comes from GitHub. The Supabase root reads `SUPABASE_ACCESS_TOKEN` from the shell.
 
-The next command builds `TF_VAR_images` from the jobs in the state. Run it after `run.sh` connected
-`deploy/tofu/` to the state of the environment. No job runs the image `api`, so the result lacks
-the key `api`. Add it by hand, with the reference that "Variables" names for the environment:
+The next command builds `TF_VAR_images` from the jobs and the service in the state. Run it after
+`run.sh` connected `deploy/tofu/` to the state of the environment. If the state has no service
+`api`, the result lacks the key `api`. Then add it by hand, with the reference that "Variables"
+names for the environment:
 
 ```bash
-export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job") | .values.template[0].template[0].containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"
+export TF_VAR_images="$(tofu -chdir=deploy/tofu show -json | jq -c '[.values.root_module.resources[] | select(.type == "google_cloud_run_v2_job" or .type == "google_cloud_run_v2_service") | .values.template[0] | (.template[0]? // .) | .containers[0].image] | unique | map({key: (split("/")[-1] | split("@")[0]), value: .}) | from_entries')"
 ```
 
 For example, to plan the root of GCP in production:

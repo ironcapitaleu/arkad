@@ -1,0 +1,45 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2014-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 47,
+    "derived": true,
+    "filing_id": "sec:0000000001-14-000004",
+    "filed": "2015-02-20",
+    "trailing_value": 47,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/filed-sum/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-14-000004",
+            "element": "PaymentsToAcquireRealEstate",
+            "period_end": "2014-12-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/confirmed-total/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-14-000003",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2014-09-30",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      }
+    ]
+  }
+]

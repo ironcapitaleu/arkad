@@ -9,6 +9,7 @@
 //! ## Modules
 //!
 //! - [`alias`]: Tiers 1 and 2 of resolution on one filing.
+//! - [`balance_line`]: The line of the balance sheet that the filer reports with a wider element.
 //! - [`cadence_filter`]: The filter that keeps a candidate only at the dates its concept has
 //!   values.
 //! - [`candidate`]: The value one filing gives for one standard concept.
@@ -29,6 +30,7 @@
 //! - [`fiscal_period`]: The fiscal period of a filing as filed.
 //! - [`fiscal_year`]: The fiscal year of a filing as filed.
 //! - [`fiscal_year_end`]: The fiscal year end of a company as a filing states it.
+//! - [`flow_part`]: The cash flow totals of a filing that reports only their two parts.
 //! - [`form`]: The form type of a filing as filed.
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
@@ -39,6 +41,7 @@
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
 //! - [`product_level`]: The level of each product value of one filing: a total or a part.
+//! - [`proven_part`]: The part that the calculation linkbase of the filer proves to be the whole.
 //! - [`release`]: The taxonomy release of a plug-in.
 //! - [`required_check`]: The check for required standard concepts without a value.
 //! - [`roll_up_check`]: The checks of the roll-up tree on a standardized series.
@@ -58,6 +61,7 @@
 //! - [`unit`](mod@unit): Units and measures.
 
 pub mod alias;
+pub mod balance_line;
 pub mod cadence_filter;
 pub mod candidate;
 mod check_tolerance;
@@ -78,6 +82,7 @@ pub mod finding;
 pub mod fiscal_period;
 pub mod fiscal_year;
 pub mod fiscal_year_end;
+pub mod flow_part;
 pub mod form;
 pub mod graph;
 pub mod invalid_value;
@@ -88,6 +93,7 @@ pub mod period;
 pub mod period_identity;
 pub mod period_template;
 pub mod product_level;
+pub mod proven_part;
 pub mod release;
 pub mod required_check;
 pub mod roll_up_check;

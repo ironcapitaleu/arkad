@@ -1,0 +1,62 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": 1,
+    "reason": null,
+    "element": "PaymentsToAcquireProductiveAssets",
+    "value": 40000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2025-01-31",
+    "filing_id": "sec:0001640147-25-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": 1,
+    "reason": null,
+    "element": "PaymentsForConstructionInProcess",
+    "value": 20000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2025-01-31",
+    "filing_id": "sec:0001640147-25-000010",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": -1,
+    "reason": null,
+    "element": "PaymentsToAcquireProductiveAssets",
+    "value": 30000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2024-10-31",
+    "filing_id": "sec:0001640147-24-000200",
+    "year_to_date_difference": false
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2025-01-31",
+    "concept": "CapitalExpenditures",
+    "rule": "core/period/q4-from-fy@2",
+    "sign": -1,
+    "reason": null,
+    "element": "PaymentsForConstructionInProcess",
+    "value": 15000000,
+    "fact_period_start": "2024-02-01",
+    "fact_period_end": "2024-10-31",
+    "filing_id": "sec:0001640147-24-000200",
+    "year_to_date_difference": false
+  }
+]

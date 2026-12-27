@@ -13,8 +13,9 @@ WITH
     ) = 1
   ),
   -- The elements that a value can leave out. The lists of the operating cash flow and the capital expenditures
-  -- leave out the filed total. Each other list holds every element that can give the line. A line without a list,
-  -- such as `GrossProfit` or `Assets`, has only one element.
+  -- leave out the filed total. Each other list holds every element that can give the line, with one exception. The
+  -- list of the cash leaves out the elements with restricted cash, because most filers use them only in the cash
+  -- flow statement. A line without a list, such as `GrossProfit` or `Assets`, has only one element.
   left_out_elements AS (
     SELECT 'OperatingCashFlow' AS concept, element
     FROM UNNEST([
@@ -43,6 +44,7 @@ WITH
       'InterestIncomeExpenseNet',
       'NoninterestIncome',
       'OilAndGasRevenue',
+      'RegulatedAndUnregulatedOperatingRevenue',
       'RevenueFromContractWithCustomerExcludingAssessedTax',
       'RevenueFromContractWithCustomerIncludingAssessedTax',
       'Revenues',
@@ -217,11 +219,14 @@ WITH
         WHEN period.source_concept NOT IN ('OperatingCashFlow', 'CapitalExpenditures')
           THEN 'other_element_counts'
         WHEN amounts.element = 'NetCashProvidedByUsedInDiscontinuedOperations' THEN 'covers_other_flows'
-        WHEN EXISTS (
-          SELECT 1
-          FROM UNNEST(period.elements) AS element
-          WHERE element IN ('NetCashProvidedByUsedInOperatingActivities', 'PaymentsToAcquireProductiveAssets')
-        ) THEN 'part_of_counted_fact'
+        WHEN 'NetCashProvidedByUsedInOperatingActivities' IN UNNEST(period.elements)
+          THEN 'part_of_counted_fact'
+        -- If the continuing operations count without the discontinued operations, the filing proves that they hold them.
+        WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' IN UNNEST(period.elements)
+          THEN 'part_of_counted_fact'
+        -- Next to another counted element, this element is one line of a filed sum, not the filed total.
+        WHEN 'PaymentsToAcquireProductiveAssets' IN UNNEST(period.elements)
+          AND ARRAY_LENGTH(period.elements) = 1 THEN 'part_of_counted_fact'
         WHEN amounts.element IN UNNEST([
           'PaymentForAcquisitionCryptoAsset',
           'PaymentsToAcquireIntangibleAssets'

@@ -1,0 +1,706 @@
+//! # Proven Part
+//!
+//! Provides [`add_proven_parts`], which finds a part that is the whole of its standard concept in the
+//! calculation linkbase of the filer.
+//!
+//! The part rule of [`resolve_aliases`](super::alias::resolve_aliases) stops at each other part, also if the
+//! filing reports that other part only as a detail inside the first one. The calculation of the filer tells the
+//! two cases apart.
+
+use std::collections::BTreeSet;
+
+use bigdecimal::{One, Signed};
+
+use super::alias::{FilingCandidates, plugins};
+use super::candidate::{Candidate, CandidateValue, SeriesKey};
+use super::concept::ConceptName;
+use super::confidence::Confidence;
+use super::dedup::Copies;
+use super::elements::{CanonicalElementKind, IncomeStatementConcept};
+use super::fact::Dimensions;
+use super::filed_sum::{
+    FiledSums, PeriodKey, Reported, SumsOfRole, Values, adds_up, is_not_zero, values_by_period,
+};
+
+use super::taxonomy::Taxonomy;
+use super::taxonomy::reference::{CalculationArc, ConceptAliases};
+use super::taxonomy::registry::Registry;
+
+/// Each standard concept whose part a calculation can prove, with its proof.
+const PROOFS: [(CanonicalElementKind, Proof); 2] = [
+    (
+        IncomeStatementConcept::Revenue.element(),
+        Proof::LeadsTo(IncomeStatementConcept::OperatingIncome.element()),
+    ),
+    (
+        IncomeStatementConcept::PretaxIncome.element(),
+        Proof::Bears(IncomeStatementConcept::IncomeTaxExpense.element()),
+    ),
+];
+
+/// What a calculation must show so that a part is the whole of its standard concept.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Proof {
+    /// The part leads to this income, and nothing else adds to it on the way.
+    LeadsTo(CanonicalElementKind),
+    /// The filer subtracts this expense from the part itself.
+    Bears(CanonicalElementKind),
+}
+
+impl Proof {
+    /// Returns the concept that the proof looks for in the calculation.
+    const fn target(self) -> CanonicalElementKind {
+        match self {
+            Self::LeadsTo(element) | Self::Bears(element) => element,
+        }
+    }
+}
+
+/// Adds one candidate for each period in which `sums`, the calculation linkbase of the filer, proves that a
+/// part is the whole revenue or the whole pretax income.
+///
+/// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
+/// stays as it is. The parts are tried in their order.
+///
+/// A part of the revenue is proven if one role of the linkbase holds a chain of sums from the part to the
+/// operating income, and each sum of the chain passes three tests:
+///
+/// 1. The weight of the part, or of the sum below, is 1.
+/// 2. No other line with a weight above zero has a value other than zero or a conflict. The rule does
+///    not see a second revenue that a cost line nets, or that a cost line holds as a negative value.
+/// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
+///    as zero.
+///
+/// The first part of the pretax income is proven if one sum adds it with the weight 1, subtracts the income tax
+/// with the weight -1, and passes test 3. The filer then taxes the part itself. In each such sum, no other line with
+/// a value stands before the tax, in the order of the linkbase. So a filer that adds the income of equity method
+/// investments before the tax gets no value.
+///
+/// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
+/// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
+#[must_use]
+pub fn add_proven_parts(
+    resolved: FilingCandidates,
+    copies: &Copies<'_>,
+    sums: &[CalculationArc],
+    registry: &Registry<'_>,
+) -> FilingCandidates {
+    let FilingCandidates {
+        mut candidates,
+        findings,
+    } = resolved;
+    if !sums.is_empty() {
+        let mut taken: BTreeSet<SeriesKey> = candidates.iter().map(Candidate::series_key).collect();
+        let sums = FiledSums::new(sums);
+        let periods = values_by_period(copies);
+        for plugin in plugins(copies, registry) {
+            for (whole, proof) in PROOFS {
+                let (Some(whole), Some(target)) = (
+                    aliases_of(plugin, whole),
+                    aliases_of(plugin, proof.target()),
+                ) else {
+                    continue;
+                };
+                let targets = &target.concepts;
+                let proven = periods.iter().filter_map(|(key, values)| {
+                    proven_part(plugin, whole, key, values, |part| match proof {
+                        Proof::LeadsTo(_) => sums.by_role.values().any(|role| {
+                            leads_to(part, targets, role, values, &mut BTreeSet::new())
+                        }),
+                        Proof::Bears(_) => {
+                            is_first_part(part, whole) && bears(part, targets, &sums, values)
+                        }
+                    })
+                });
+                candidates.extend(proven.filter(|candidate| taken.insert(candidate.series_key())));
+            }
+        }
+    }
+    FilingCandidates {
+        candidates,
+        findings,
+    }
+}
+
+fn aliases_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> Option<&ConceptAliases> {
+    plugin
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == element)
+}
+
+/// Returns the candidate of the first part of `whole` that `is_proven` accepts.
+fn proven_part(
+    plugin: &dyn Taxonomy,
+    whole: &ConceptAliases,
+    key: &PeriodKey,
+    values: &Values<'_>,
+    is_proven: impl Fn(&ConceptName) -> bool,
+) -> Option<Candidate> {
+    let parts = whole.parts.as_ref()?;
+    let (part, reported) = parts
+        .parts
+        .iter()
+        .filter_map(|part| Some((part, (*values.get(part)?)?)))
+        .find(|(part, _)| is_proven(part))?;
+    let Reported { fact, value } = reported;
+    Some(Candidate {
+        source: fact.source.clone(),
+        entity: key.entity.clone(),
+        concept: whole.element,
+        period: key.period,
+        unit: key.unit.clone(),
+        dimensions: Dimensions::default(),
+        value: CandidateValue::Reported {
+            value: value.clone(),
+            decimals: fact.decimals,
+            confidence: Confidence::Synonym,
+        },
+        rule: parts.proven_rule(),
+        release: plugin.release().clone(),
+        inputs: vec![fact.key()],
+        scope: whole.scope_of(part),
+    })
+}
+
+/// Returns `true` if `part` is the first part of `whole`. The first part of the pretax income leaves out only the
+/// income of equity method investments. The second one also leaves out the foreign income.
+fn is_first_part(part: &ConceptName, whole: &ConceptAliases) -> bool {
+    whole
+        .parts
+        .as_ref()
+        .is_some_and(|parts| parts.parts.first() == Some(part))
+}
+
+/// Returns `true` if a chain of sums of `role` leads from `line` to one of `incomes`, and `line` is the only
+/// line that adds to each of them. `seen` holds the lines of the chain, so a circle in the linkbase ends.
+fn leads_to<'a>(
+    line: &'a ConceptName,
+    incomes: &[ConceptName],
+    role: &SumsOfRole<'a>,
+    values: &Values<'_>,
+    seen: &mut BTreeSet<&'a ConceptName>,
+) -> bool {
+    if !seen.insert(line) {
+        return false;
+    }
+    role.iter()
+        .filter(|(sum, arcs)| is_only_addition(line, arcs, values) && adds_up(sum, arcs, values))
+        .any(|(sum, _)| incomes.contains(sum) || leads_to(sum, incomes, role, values, seen))
+}
+
+/// Returns `true` if a sum of `sums` subtracts one of `expenses` from `line`, and no such sum has another line with a
+/// value before the expense.
+fn bears(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    let taxed: Vec<_> = sums
+        .by_role
+        .values()
+        .flatten()
+        .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
+        .collect();
+    taxed.iter().any(|(sum, arcs)| adds_up(sum, arcs, values))
+        && taxed
+            .iter()
+            .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
+}
+
+/// Returns `true` if `arcs` add `line` and subtract one of `expenses`, both with their whole value.
+fn subtracts_from(line: &ConceptName, expenses: &[ConceptName], arcs: &[&CalculationArc]) -> bool {
+    arcs.iter()
+        .any(|arc| arc.child == *line && arc.weight.is_one())
+        && arcs
+            .iter()
+            .any(|arc| expenses.contains(&arc.child) && (-&arc.weight).is_one())
+}
+
+/// Returns `true` if `line` is the only line of `arcs` with a value before the first of `expenses`.
+fn is_alone_before(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    arcs: &[&CalculationArc],
+    values: &Values<'_>,
+) -> bool {
+    let mut earlier = arcs
+        .iter()
+        .map(|arc| &arc.child)
+        .take_while(|child| !expenses.contains(child))
+        .filter(|child| *child == line || is_not_zero(child, values));
+    earlier.next() == Some(line) && earlier.next().is_none()
+}
+
+/// Returns `true` if `line` counts with the weight 1 in `arcs`, and no other line with a weight above zero has a
+/// value other than zero or a conflict.
+fn is_only_addition(line: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+    arcs.iter()
+        .any(|arc| arc.child == *line && arc.weight.is_one())
+        && !arcs.iter().any(|arc| {
+            arc.child != *line && arc.weight.is_positive() && is_not_zero(&arc.child, values)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use bigdecimal::BigDecimal;
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+    use crate::core::alias::resolve_aliases;
+    use crate::core::concept::NamespaceFamily;
+    use crate::core::dedup::more_precise;
+    use crate::core::fact::AsIsFact;
+    use crate::tests::fixtures::sample_fact::{date, fact, source};
+    use crate::us_gaap::UsGaap;
+
+    const CONTRACT: &str = "RevenueFromContractWithCustomerExcludingAssessedTax";
+    const OTHER_REVENUE: &str = "RevenueNotFromContractWithCustomer";
+    const COSTS: &str = "CostsAndExpenses";
+    const INCOME: &str = "OperatingIncomeLoss";
+    const NET_REVENUE: &str = "ice:RevenuesLessTransactionBasedExpenses";
+    const TRANSACTION_COSTS: &str = "ice:TransactionBasedExpenses";
+
+    const BEFORE_EQUITY_INCOME: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments";
+    const EQUITY_INCOME: &str = "IncomeLossFromEquityMethodInvestments";
+    const DOMESTIC: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic";
+    const FOREIGN: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign";
+    const TAX: &str = "IncomeTaxExpenseBenefit";
+
+    /// The parent, the child, and the weight of one arc. A concept with a prefix is an element of the filer.
+    type Arc<'a> = (&'a str, &'a str, i64);
+
+    /// The calculation of Fiserv: the contract revenue less the costs is the operating income.
+    const FISERV: [Arc<'_>; 2] = [(INCOME, CONTRACT, 1), (INCOME, COSTS, -1)];
+
+    /// The calculation of Intercontinental Exchange, with a net revenue between the two.
+    const EXCHANGE: [Arc<'_>; 4] = [
+        (NET_REVENUE, CONTRACT, 1),
+        (NET_REVENUE, TRANSACTION_COSTS, -1),
+        (INCOME, NET_REVENUE, 1),
+        (INCOME, "OperatingExpenses", -1),
+    ];
+
+    fn concept(name: &str) -> ConceptName {
+        let (prefix, name) = name.split_once(':').unwrap_or(("us-gaap", name));
+        let family = NamespaceFamily::new(prefix)
+            .expect("Given a hardcoded prefix, the creation should always succeed");
+        ConceptName::new(family, name)
+            .expect("Given a hardcoded local name, the creation should always succeed")
+    }
+
+    fn arcs(rows: &[Arc<'_>]) -> Vec<CalculationArc> {
+        rows.iter()
+            .map(|(parent, child, weight)| CalculationArc {
+                role: "IncomeStatement".to_string(),
+                parent: concept(parent),
+                child: concept(child),
+                weight: BigDecimal::from(*weight),
+            })
+            .collect()
+    }
+
+    /// Returns the value in million USD and the rule of each candidate of the revenue, with all `sums` in one role.
+    fn revenue(facts: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+        candidates_of(IncomeStatementConcept::Revenue, facts, &arcs(sums))
+    }
+
+    /// Returns the value in million USD and the rule of each candidate of `element`. The facts are pairs of a
+    /// concept and a value in million USD, all for one period. A blocked candidate has the value -1.
+    fn candidates_of(
+        element: IncomeStatementConcept,
+        facts: &[(&str, i64)],
+        sums: &[CalculationArc],
+    ) -> Vec<(BigDecimal, String)> {
+        let filing = source("0000798354-26-000018", date(2026, 5, 5));
+        let facts: Vec<AsIsFact> = facts
+            .iter()
+            .map(|(name, value)| {
+                let mut row = fact(&filing, "Revenues", &format!("{value}000000"));
+                row.concept = concept(name);
+                row
+            })
+            .collect();
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+        let copies = more_precise(&facts);
+        let resolved = resolve_aliases(&copies, &registry);
+        add_proven_parts(resolved, &copies, sums, &registry)
+            .candidates
+            .into_iter()
+            .filter(|candidate| candidate.concept == element.element())
+            .map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => {
+                    (value / 1_000_000, candidate.rule.to_string())
+                }
+                CandidateValue::Blocked => (BigDecimal::from(-1), "blocked".to_string()),
+            })
+            .collect()
+    }
+
+    fn proven(value: i64) -> Vec<(BigDecimal, String)> {
+        vec![(
+            BigDecimal::from(value),
+            "us-gaap/proven-part/revenue@2".to_string(),
+        )]
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_only_costs_stand_between_it_and_the_operating_income()
+    {
+        // Fiserv, third quarter of 2026: the note names 310 million USD of other revenue inside the total.
+        let facts = [
+            (CONTRACT, 5196),
+            (OTHER_REVENUE, 310),
+            (COSTS, 10690),
+            (INCOME, -5494),
+        ];
+
+        let expected_result = proven(5196);
+
+        let result = revenue(&facts, &FISERV);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_a_net_revenue_of_the_filer_stands_between() {
+        // Intercontinental Exchange, third quarter of 2026. The filing gives the other revenue as 38 and 28
+        // million USD for two segments. The test gives their sum without dimensions.
+        let facts = [
+            (CONTRACT, 3630),
+            (OTHER_REVENUE, 66),
+            (TRANSACTION_COSTS, 865),
+            (NET_REVENUE, 2765),
+            ("OperatingExpenses", 1355),
+            (INCOME, 1410),
+        ];
+
+        let expected_result = proven(3630);
+
+        let result = revenue(&facts, &EXCHANGE);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_another_revenue_adds_to_the_same_sum() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 100),
+            (COSTS, 700),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, OTHER_REVENUE, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_part_adds_to_a_total_of_the_filer() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 100),
+            ("abc:TotalNetRevenue", 1000),
+            (COSTS, 700),
+            (INCOME, 300),
+        ];
+        let sums = [
+            ("abc:TotalNetRevenue", CONTRACT, 1),
+            ("abc:TotalNetRevenue", OTHER_REVENUE, 1),
+            (INCOME, "abc:TotalNetRevenue", 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_lines_do_not_give_the_operating_income() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 100),
+            (COSTS, 700),
+            (INCOME, 300),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &FISERV);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_chain_ends_below_the_operating_income() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 100),
+            ("CostOfRevenue", 700),
+            ("GrossProfit", 200),
+        ];
+        let sums = [
+            ("GrossProfit", CONTRACT, 1),
+            ("GrossProfit", "CostOfRevenue", -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_linkbase_holds_a_circle() {
+        let facts = [(CONTRACT, 900), (OTHER_REVENUE, 100), ("abc:First", 900)];
+        let sums = [("abc:First", CONTRACT, 1), (CONTRACT, "abc:First", 1)];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_chain_needs_two_roles() {
+        let facts = [
+            (CONTRACT, 3630),
+            (OTHER_REVENUE, 66),
+            (TRANSACTION_COSTS, 865),
+            (NET_REVENUE, 2765),
+            ("OperatingExpenses", 1355),
+            (INCOME, 1410),
+        ];
+        let mut sums = arcs(&EXCHANGE);
+        for arc in sums.iter_mut().take(2) {
+            arc.role = "Note".to_string();
+        }
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::Revenue, &facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_calculation_also_proves_the_part() {
+        let facts = [
+            ("Revenues", 1000),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(1000),
+            "us-gaap/alias/revenue@1".to_string(),
+        )];
+
+        let result = revenue(&facts, &FISERV);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_has_no_linkbase() {
+        let facts = [
+            (CONTRACT, 5196),
+            (OTHER_REVENUE, 310),
+            (COSTS, 10690),
+            (INCOME, -5494),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_income_before_equity_method_investments_when_the_filer_taxes_it() {
+        // Uber, 2025, 0001543151-26-000015.
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 5800),
+            (TAX, -4346),
+            (EQUITY_INCOME, -53),
+            ("ProfitLoss", 10093),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(5800),
+            "us-gaap/proven-part/pretax-income@2".to_string(),
+        )];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filer_taxes_a_total_above_the_part() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            ("abc:IncomeBeforeTax", 100),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            ("abc:IncomeBeforeTax", BEFORE_EQUITY_INCOME, 1),
+            ("abc:IncomeBeforeTax", EQUITY_INCOME, 1),
+            ("ProfitLoss", "abc:IncomeBeforeTax", 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_lines_do_not_give_the_net_income() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 60),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_equity_income_stands_before_the_tax() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_sum_subtracts_the_part() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", -105),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, -1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_calculation_names_the_tax_first() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filer_taxes_the_domestic_and_the_foreign_part() {
+        let facts = [(DOMESTIC, 60), (FOREIGN, 40), (TAX, 25), ("ProfitLoss", 75)];
+        let sums = [
+            ("ProfitLoss", DOMESTIC, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", FOREIGN, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_sum_adds_the_tax() {
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (TAX, 25),
+            ("ProfitLoss", 125),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, 1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+}

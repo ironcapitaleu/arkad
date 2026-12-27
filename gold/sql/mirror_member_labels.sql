@@ -1,7 +1,7 @@
--- Table: mirror_member_labels. Inputs: silver.member_labels_all_units, gold.mirror_standardized_facts, gold.mirror_share_totals, gold.mirror_share_counts. Tickets: STA-764, STA-848, STA-904.
+-- Table: mirror_member_labels. Inputs: silver.member_labels_all_units, gold.mirror_standardized_facts, gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_customer_shares. Tickets: STA-764, STA-848, STA-904, STA-1093.
 -- One row per filing, member, and label role, for each member that a fact of
--- `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of `mirror_share_counts`
--- names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
+-- `mirror_standardized_facts`, a class of `mirror_share_totals`, or a row of `mirror_share_counts` or
+-- `mirror_customer_shares` names. The rule of one row is in `gold/DESIGN.md`, "Current Rows".
 -- The build procedure sets `current_unit_keys` and `current_paths`, the unit keys and the files of
 -- the current units. The two filters let BigQuery skip every other folder and file.
 SELECT
@@ -33,6 +33,12 @@ WHERE labels.unit_key IN UNNEST(current_unit_keys)
       FROM `${gold}.mirror_share_counts` AS share_count
       WHERE share_count.filing_id = labels.filing_id
         AND share_count.member = labels.member
+    )
+    OR EXISTS (
+      SELECT 1
+      FROM `${gold}.mirror_customer_shares` AS customer_share
+      WHERE customer_share.filing_id = labels.filing_id
+        AND customer_share.member = labels.member
     )
   )
 -- The row of the instance document wins over a Notes row. On a tie of `loaded_at`, the latest

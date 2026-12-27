@@ -1,6 +1,6 @@
 ---
 source: xbrl/DESIGN.md (section "3) Resolution", "Three Layers")
-last-verified: 2026-12-25
+last-verified: 2026-12-26
 update-frequency: on-design-change
 ---
 
@@ -16,8 +16,12 @@ Example: `Assets` → `BalanceSheetConcept::Assets`
 
 ## Tier 2: Synonym/Alias (Confidence::Synonym)
 
-The concept is a later concept of the alias list, a part that the filing reports with no other
-part (the part rule, `PartAliases`), or an ESEF anchor (planned `ifrs` plug-in).
+The value comes from one of these:
+
+- A later concept of the alias list.
+- A part that the filing reports with no other part (the part rule, `PartAliases`).
+- A part that the calculation linkbase of the filer proves to be the whole.
+- An ESEF anchor (planned `ifrs` plug-in).
 
 Example: `RevenueFromContractWithCustomerExcludingAssessedTax` → `IncomeStatementConcept::Revenue` (alias defined in REQUIRED_CONCEPTS for Revenue)
 
@@ -41,7 +45,7 @@ Examples:
 - `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date. It applies only to duration
   concepts in one currency, with no per-share unit. If a later annual report changed the
   year and the nine months did not change, the rule takes the original year. A filed total
-  and a narrow part or line total never give a quarter together.
+  and a narrow part or line total give a quarter together only if a filed sum confirms both.
 
 ## Tier 4: Computed (Confidence::Computed)
 
@@ -64,7 +68,7 @@ The procedure is in `SKILL.md`, "Computation Rules (Tier 4)".
 | Tier | Confidence | Mechanism |
 | --- | --- | --- |
 | 1 | Exact | The first concept of the alias list of a plug-in |
-| 2 | Synonym | A later concept of the alias list, a part with no other part reported, or an ESEF anchor (planned `ifrs` plug-in) |
+| 2 | Synonym | A later concept of the alias list, a part with no other part reported, a proven part, or an ESEF anchor (planned `ifrs` plug-in) |
 | 3 | Derived | An identity the core knows: an accounting identity or a period identity |
 | 4 | Computed | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum, or the line sum |
 

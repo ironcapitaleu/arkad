@@ -9,8 +9,8 @@ use super::invalid_value::{InvalidValue, InvalidValueReason};
 
 /// How the coverage of a value differs from its standard concept.
 ///
-/// A value with no scope covers the full scope of its standard concept. An alias or a part of a
-/// plug-in names the scope of each as-is concept that covers less or more.
+/// A value with no scope covers the full scope of its standard concept. An alias, a part, or a
+/// balance line rule of a plug-in names the scope of each as-is concept that covers less or more.
 ///
 /// # Examples
 ///
@@ -43,15 +43,19 @@ pub enum Scope {
     /// A value of the future policy benefits that also holds the unpaid claims, from
     /// `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`.
     IncludesUnpaidClaims,
+    /// A value of the cash line of a balance sheet that can also hold restricted cash, for example from
+    /// `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`.
+    CanIncludeRestrictedCash,
 }
 
 impl Scope {
     /// Every scope, in declaration order.
-    const ALL: [Self; 4] = [
+    const ALL: [Self; 5] = [
         Self::ExcludesRestrictedCash,
         Self::IncludesFinanceLeases,
         Self::CostOfTreasuryShares,
         Self::IncludesUnpaidClaims,
+        Self::CanIncludeRestrictedCash,
     ];
 }
 
@@ -62,6 +66,7 @@ impl fmt::Display for Scope {
             Self::IncludesFinanceLeases => write!(f, "IncludesFinanceLeases"),
             Self::CostOfTreasuryShares => write!(f, "CostOfTreasuryShares"),
             Self::IncludesUnpaidClaims => write!(f, "IncludesUnpaidClaims"),
+            Self::CanIncludeRestrictedCash => write!(f, "CanIncludeRestrictedCash"),
         }
     }
 }
@@ -142,6 +147,17 @@ mod tests {
     }
 
     #[test]
+    fn should_display_the_variant_name_for_can_include_restricted_cash() {
+        let scope = Scope::CanIncludeRestrictedCash;
+
+        let expected_result = "CanIncludeRestrictedCash";
+
+        let result = scope.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_parse_each_scope_back_when_the_input_is_its_display_name() {
         let names: Vec<String> = Scope::ALL.iter().map(ToString::to_string).collect();
 
@@ -150,6 +166,7 @@ mod tests {
             Ok(Scope::IncludesFinanceLeases),
             Ok(Scope::CostOfTreasuryShares),
             Ok(Scope::IncludesUnpaidClaims),
+            Ok(Scope::CanIncludeRestrictedCash),
         ];
 
         let result: Vec<Result<Scope, InvalidValue>> =

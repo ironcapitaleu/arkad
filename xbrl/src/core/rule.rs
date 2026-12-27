@@ -47,9 +47,21 @@ impl RuleId {
     /// The number of parts of the path: owner, kind, and name.
     pub const PATH_PARTS: usize = 3;
 
+    /// The kind of a rule that picks a concept of an alias list, as in `us-gaap/alias/revenue@1`.
+    pub const ALIAS_KIND: &'static str = "alias";
+
     /// The kind of a rule that picks a narrow part, as in
     /// `us-gaap/narrow-part/interest-expense@2`.
     pub const NARROW_PART_KIND: &'static str = "narrow-part";
+
+    /// The kind of a rule that picks a part that the calculation linkbase of the filer proves to be the whole,
+    /// as in `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/operating-cash-flow@1`. Its value counts as
+    /// a filed total.
+    pub const PROVEN_PART_KIND: &'static str = "proven-part";
+
+    /// The kind of a rule that takes a line of the balance sheet with a wider element, as in
+    /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
+    pub const BALANCE_LINE_KIND: &'static str = "balance-line";
 
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
@@ -66,6 +78,14 @@ impl RuleId {
     /// `us-gaap/none-reported/capital-expenditures@1`.
     pub const NONE_REPORTED_KIND: &'static str = "none-reported";
 
+    /// The kind of a rule that adds the two flows of a cash flow total, because the filing proves that they are its
+    /// parts, as in `us-gaap/proven-sum/operating-cash-flow@1`.
+    pub const PROVEN_SUM_KIND: &'static str = "proven-sum";
+
+    /// The start of the kind of a rule whose value the calculation linkbase of the filer confirms, as in
+    /// `us-gaap/confirmed-alias/capital-expenditures@1`. The rest of the kind names the rule that gave the value.
+    pub const CONFIRMED_KIND_START: &'static str = "confirmed-";
+
     /// Returns the kind of the rule, for example `alias` for `us-gaap/alias/revenue@1`.
     #[must_use]
     pub fn kind(&self) -> &str {
@@ -75,8 +95,15 @@ impl RuleId {
             .unwrap_or_default()
     }
 
+    /// Returns the rule for a value of this rule that the calculation linkbase of the filer confirms. Its kind
+    /// starts with [`RuleId::CONFIRMED_KIND_START`].
+    #[must_use]
+    pub fn confirmed(&self) -> Self {
+        self.with_kind(&format!("{}{}", Self::CONFIRMED_KIND_START, self.kind()))
+    }
+
     /// Returns the rule of the same owner, name, and version with another kind.
-    pub(crate) fn with_kind(&self, kind: &'static str) -> Self {
+    pub(crate) fn with_kind(&self, kind: &str) -> Self {
         let mut parts: Vec<&str> = self.text.split(Self::PATH_SEPARATOR).collect();
         parts[1] = kind;
         Self {
@@ -175,6 +202,19 @@ mod tests {
         let result = rule.kind();
 
         assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_first_rule_in_the_kind_when_a_rule_is_confirmed() {
+        let rule = RuleId::from_str("us-gaap/total/capital-expenditures@1").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = "us-gaap/confirmed-total/capital-expenditures@1";
+
+        let result = rule.confirmed();
+
+        assert_eq!(result.as_str(), expected_result);
     }
 
     #[test]

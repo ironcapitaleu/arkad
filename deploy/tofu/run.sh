@@ -37,6 +37,11 @@ case "${root}" in
       deployer_principal_set:DEPLOYER_PRINCIPAL_SET
       agent_members:AGENT_MEMBERS
       sec_user_agent:SEC_USER_AGENT
+      supabase_project_ref:SUPABASE_PROJECT_REF
+      plan_limits:PLAN_LIMITS
+      api_key_environment:API_KEY_ENVIRONMENT
+      api_internal_docs_enabled:API_INTERNAL_DOCS_ENABLED
+      api_max_instances:API_MAX_INSTANCES
     )
     ;;
   supabase)

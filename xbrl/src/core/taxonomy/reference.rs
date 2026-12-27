@@ -90,8 +90,9 @@ pub struct PartAliases {
     pub rule: RuleId,
     /// The parts in priority order.
     pub parts: Vec<ConceptName>,
-    /// The other parts of the standard concept. If a filing reports one of them in the period, no
-    /// part stands for the whole. A part never blocks itself.
+    /// The other parts of the standard concept. If a filing reports one of them in the period, the
+    /// part rule picks no part. A part never blocks itself. For the revenue and the
+    /// pretax income, [`add_proven_parts`](crate::core::proven_part::add_proven_parts) can still pick the part.
     pub other_parts: Vec<ConceptName>,
     /// The other parts of one part only, next to [`PartAliases::other_parts`]. Each entry names the
     /// part and its own other parts.
@@ -102,7 +103,10 @@ pub struct PartAliases {
     pub other_part_totals: Vec<ConceptName>,
     /// The parts that give a segment value only if the filing shows that the part is the whole:
     /// the filing reports the part without dimensions in the same span, within 0.5% of the value
-    /// of the standard concept without dimensions.
+    /// of the standard concept without dimensions. The list can also name a concept of
+    /// [`ConceptAliases::concepts`], with the same effect.
+    /// An alias of the revenue in this list also counts as a line in
+    /// [`add_line_sums`](crate::core::line_sum::add_line_sums).
     pub parts_checked_for_segments: Vec<ConceptName>,
     /// The parts that count only with a proof on an axis. Each entry names the part and the axis, as
     /// written in the dimensions of a fact. Such a part must be above zero, and the filing must
@@ -153,6 +157,13 @@ impl PartAliases {
         } else {
             self.rule.clone()
         }
+    }
+
+    /// Returns the ID of the rule for a part that the calculation linkbase of the filer proves to be the whole:
+    /// [`PartAliases::rule`] with the kind [`RuleId::PROVEN_PART_KIND`].
+    #[must_use]
+    pub fn proven_rule(&self) -> RuleId {
+        self.rule.with_kind(RuleId::PROVEN_PART_KIND)
     }
 
     /// Returns the other parts of `part`: each concept of [`PartAliases::other_parts`], then the

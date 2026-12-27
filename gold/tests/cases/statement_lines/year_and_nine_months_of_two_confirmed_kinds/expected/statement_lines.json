@@ -1,0 +1,46 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 150,
+    "derived": false,
+    "filing_id": "sec:0000000001-25-000001",
+    "trailing_value": 150,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "CapitalExpenditures",
+    "value": 150,
+    "derived": false,
+    "filing_id": "sec:0000000001-25-000001",
+    "trailing_value": 150,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "CapitalExpenditures",
+    "value": 160,
+    "derived": false,
+    "filing_id": "sec:0000000001-25-000001",
+    "trailing_value": 160,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 42,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000001",
+    "sources": [],
+    "trailing_value": 42
+  }
+]

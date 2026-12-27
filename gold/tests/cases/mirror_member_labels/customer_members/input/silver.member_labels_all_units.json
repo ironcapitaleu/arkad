@@ -1,0 +1,4 @@
+[
+  {"filing_id": "sec:0001640147-26-000040", "entity_id": "1640147", "member": "WalmartInc", "role": "label", "label": "Walmart Inc. [Member]", "source": "instance", "unit_key": "2026-12-03", "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-12-03/part-0.parquet", "loaded_at": "2026-12-04T06:00:00Z"},
+  {"filing_id": "sec:0001640147-26-000040", "entity_id": "1640147", "member": "CustomerB", "role": "label", "label": "Customer B [Member]", "source": "instance", "unit_key": "2026-12-03", "file_name": "gs://bucket/member_labels/source=instance/unit_key=2026-12-03/part-0.parquet", "loaded_at": "2026-12-04T06:00:00Z"}
+]

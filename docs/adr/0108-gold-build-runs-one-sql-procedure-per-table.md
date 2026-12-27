@@ -333,16 +333,35 @@ of 5 GB stops the export.
 - The names of the list: the history of `gold/sql/refresh_mirror.sql` up to commit `4e7a119`.
 - The sample: `bq head` of `gold.mirror_filed_amounts`, 5,000 rows at each of 12 places, on 2026-12-26.
 
-## Amendment 8: The Bound Is 45 GB per Daily Build
+## Amendment 8: The Cap of the Mode `full` Is 140 GB
 
-Date: 2026-12-26. The project lead decided item 1. The agent of STA-1079
+Date: 2026-12-26. Decided by the agent that ran the full silver replay of 2026-12-26.
+
+The step `refresh_mirror` has a cap of 140 GB in the mode `full`. This replaces the 120 GB of the decision and of
+Amendment 7. [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md), Amendment 4, holds the reason and the options for
+the cap.
+
+The run `7f169a78` shows that `maximum_bytes_billed` applies to each `CALL` as a whole. This answers the open question on
+that limit. A run in the mode `full` bills an estimated 165 GB, which replaces the 128 GB of Amendment 5.
+
+### Sources
+
+- The 165 GB is a sum, rounded up: 123 GB for `refresh_mirror` (ADR 0167, Amendment 4), 36.0 GB for the other steps,
+  3.2 GB for the growth of `build_line_facts` (Amendment 7), and 2.2 GB for the growth of `build_files`.
+- The 36.0 GB: the workflow result of the run `00219107` in `arkad-dev-516509`, on 2026-12-25.
+- The 2.2 GB: an estimate of 2026-12-26 from the estimated size of `line_facts` with 17 lines. The table was empty on that
+  day.
+
+## Amendment 9: The Bound Is 45 GB per Daily Build
+
+Date: 2026-12-26, with the measured values of 2026-12-27. The project lead decided item 1. The agent of STA-1079
 ([STA-1079](https://linear.app/state-machine/issue/STA-1079), accessed 2026-12-26) derived the other items from it.
 
 ### Reason
 
 The company files show the filed facts of 17 lines ([ADR 0168](0168-provenance-in-the-company-file.md)). Two runs in
 the mode `daily` on 2026-12-26 billed 40.58 GB and 40.61 GB, above the bound of 36 GB. Both had no changed unit. On a
-day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is 44 to 46 GB.
+day with new filings, `refresh_mirror` also replaces rows, so the estimate for such a day is 44.7 to 46.3 GB.
 
 ### Decision
 
@@ -365,12 +384,12 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
 
 - Each build reads the whole history, so the bytes grow with the stored filings. The history holds about 17 years, so one
   more year adds an estimate of 6%, or 2 to 3 GB per daily build.
-- A day with new filings has at most about 0.7 GB of room below the bound, and it can pass the bound at once. The first
-  measured day with new filings shows which one holds. The growth alone uses 0.7 GB in 3 to 4 months.
+- A day with new filings has at most about 0.3 GB of room below the bound, and it can pass the bound at once. The first
+  measured day with new filings shows which one holds. The growth alone uses 0.3 GB in 1 to 2 months.
 - The day of a new monthly Notes unit adds 1.1 GB for the read of its as-is facts
   ([ADR 0128](0128-share-total-as-a-standardized-fact.md)). The read of its candidates adds an estimate of 0.7 GB, at the
   ratio of 29.7 GB to 48.6 GB in [ADR 0167](0167-filed-amounts-from-the-as-is-facts.md). The estimate for that day is
-  46 to 48 GB, above the bound. The project lead accepted on 2026-12-26 that this day passes the bound once a month, at
+  46 to 48 GB, rounded, above the bound. The project lead accepted on 2026-12-26 that this day passes the bound once a month, at
   an estimate of 45 to 47 GB.
 - About once per quarter, the SEC merges three monthly Notes files into one quarterly file. The day of such a unit bills
   more than the day of a monthly unit. It has no measurement.
@@ -386,10 +405,11 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
 
 - The 40.58 GB, the 40.61 GB, and the 25.79 GB: the workflow results of the runs `f86beaa8`, `aa6af551`, and `a500129f` of
   `gold-daily` in `arkad-dev-516509`, read on 2026-12-26. The run `a500129f` had 24 inserted and 23 deleted units.
-- The 44 to 46 GB: the 40.46 GB of the other steps in the run `aa6af551`, plus an estimate for `refresh_mirror`. The
-  estimate adds the 3.43 GB of `mirror_filed_amounts`, which its `DELETE` reads, and the bill of the tables of the
-  candidates. That bill was 0.43 GB in the run `fae0a591` with 1 changed unit. It was 1.85 GB in the run `a500129f` with
-  24 inserted units, without the 0.25 GB of `mirror_average_shares`.
+- The 44.7 to 46.3 GB: the 40.80 GB of the other steps in the run `c5934f5f` of 2026-12-26, plus an estimate for
+  `refresh_mirror`. That run had the mode `full`, but only `refresh_mirror` reads the mode. The estimate adds the 3.43 GB
+  of `mirror_filed_amounts`, which its `DELETE` reads, and the bill of the tables of the candidates. That bill was
+  0.43 GB in the run `fae0a591` with 1 changed unit. It was 1.85 GB in the run `a500129f` with 24 inserted units,
+  without the 0.25 GB of `mirror_average_shares`.
 - The 17 years: the Notes files from `2009q1` in `silver.unit_manifests`, on 2026-12-26.
 
 ## Options Considered

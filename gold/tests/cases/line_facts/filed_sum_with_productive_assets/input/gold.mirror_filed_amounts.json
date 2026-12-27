@@ -1,0 +1,54 @@
+[
+  {
+    "filing_id": "sec:0001640147-24-000010",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquireProductiveAssets",
+    "period_start": "2023-02-01",
+    "period_end": "2024-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 10000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-24-000010",
+    "cik": "0001640147",
+    "element": "PaymentsForConstructionInProcess",
+    "period_start": "2023-02-01",
+    "period_end": "2024-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 5000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-24-000010",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquireIntangibleAssets",
+    "period_start": "2023-02-01",
+    "period_end": "2024-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 1000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  },
+  {
+    "filing_id": "sec:0001640147-24-000010",
+    "cik": "0001640147",
+    "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "period_start": "2023-02-01",
+    "period_end": "2024-01-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 2000000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-12-03"
+  }
+]

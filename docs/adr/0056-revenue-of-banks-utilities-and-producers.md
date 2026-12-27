@@ -216,6 +216,60 @@ the template of each filing.
   template only. It also adds the two standard concepts that option B needs.
 - The alias list, the parts, and the line total of `Revenue` stay. A filed total still wins.
 
+## Amendment 4: The Filed Total of a Utility
+
+Date: 2026-12-26. Decided by the agent of
+[STA-1112](https://linear.app/state-machine/issue/STA-1112), accessed 2026-12-26. It adds one concept to the alias list
+of decision 4. The other decisions stay.
+
+**Reason.** Some utilities file their total revenue as `RegulatedAndUnregulatedOperatingRevenue`. The mapping did not
+hold the element, so a contract revenue part gave the value, or no concept did. NextEra Energy files 24,753 million USD
+for 2024, and its contract revenue, rounded and without derivatives, is 23,500 million (0000753308-26-000015). Since the
+same filing, a line of lease income stops that part. NextEra then has no revenue, and gold shows no period after
+2025-09-30.
+
+**Decision.** `RegulatedAndUnregulatedOperatingRevenue` joins the alias list of `Revenue`, after
+`RevenuesNetOfInterestExpense`. It gives a segment value only if the filing shows that it is the whole: the filing
+reports it without dimensions, within 0.5% of the revenue of the company. Oncor reports it for one line of a product, 3
+million USD next to a contract revenue of 1,696 million (0001193311-26-000007).
+
+**Options.** Measured on 2026-12-26 on the as-is facts of 15 Notes units: 2012q1, 2014q1, 2016q1, 2018q1, 2019q3, 2021q3,
+2023q1, 2025q1, and 7 months of 2026.
+
+| Option | Periods without a filed total that get the element | Wrong values found |
+| ------ | -------------------------------------------------- | ------------------ |
+| **Last alias (chosen)** | 830, at 37 companies | 0 in the 402 periods that a check can test |
+| First alias, before `Revenues` | 830, and each period that has both | 61 of 164 periods with both differ from `Revenues` |
+| Part of `Revenue` | Fewer: the lease line of NextEra stops a part | Not measured |
+
+- **The check of the 830 periods.** It subtracts `CostsAndExpenses`, `OperatingExpenses`, or `CostOfRevenue` from the
+  element and compares the result with `OperatingIncomeLoss`. In 368 periods, the two are equal. In 34 periods of 5
+  companies, they differ. NextEra, Duke Energy, and Middlesex Water have a gain between the costs and the operating
+  income. Piedmont Natural Gas and Atmos Energy file operating expenses that leave out the purchased gas. The other
+  428 periods lack one of the values, so this check does not test them.
+- **The income statement names it a total.** In the Notes files of 2026-02, 04, 05, 07, and 10, 18 companies show the
+  element on the income statement, with a label such as "Total operating revenues".
+- **Next to `Revenues`, the element can be one line.** Alliant Energy files 25 million USD of 1,184 million
+  (0000352541-26-000033), and Portland General Electric 19 million of 971 million (0001193125-26-436451).
+
+**Consequences.**
+
+- The revenue of 36 of the 37 companies changes. The element of Alliant Energy equals the value it has already. For 30
+  of the 36, the newest measured period has no revenue in the release of 2026-12-26. Among them are Duke Energy, Xcel
+  Energy, DTE Energy, and Sempra.
+- A filer that reports the element for one line, and no `Revenues`, gets that line as its `Revenue`. The measurement
+  found no such filing.
+- If the element is also the revenue of the company, the segment check always passes. In these filings, 1,089 values
+  with dimensions also have a contract revenue. In none of them is the element less than half of it, compared as
+  absolute values. The lowest is Duke Energy with 87 of 133 million USD for other gas revenue of 2021
+  (0001326160-23-000073). Oncor is not in this count, because its element is far below its `Revenues`.
+- A member of an axis can report the element for one line. The line sum
+  ([ADR 0171](0171-line-sum-fills-a-line-of-revenue.md)) counts it as a line, as it does for a part.
+- `TRANSFORM_VERSION` goes to 43. The stored values change only after a full replay. Until then, a year of version 43
+  less nine months of version 42 can mix the filed total and a contract part. The derived fourth quarter is then
+  wrong. So the replay must run before the first 10-K for a fiscal
+  year that ends on 2026-12-31.
+
 ## Options Considered
 
 Measured on 2026-11-28 on `main` at `79f7276`. A local copy of `mappings.rs` held decisions 4 and

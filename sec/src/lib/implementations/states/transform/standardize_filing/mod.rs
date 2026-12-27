@@ -3,15 +3,18 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs seven rules of `xbrl` in this order:
+//! The state runs ten rules of `xbrl` in this order:
 //!
 //! 1. The dedup of copy ranks.
 //! 2. The resolution of aliases with the registry of the context.
-//! 3. The line sum.
-//! 4. The filed sum.
-//! 5. The share total.
-//! 6. The share places.
-//! 7. The cadence filter with the filing.
+//! 3. The proven part.
+//! 4. The flow parts.
+//! 5. The balance line.
+//! 6. The line sum.
+//! 7. The filed sum.
+//! 8. The share total.
+//! 9. The share places.
+//! 10. The cadence filter with the filing.
 //!
 //! It keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
 //! From the deduplicated facts it also assigns the industry template of the filing. It returns no
@@ -34,10 +37,13 @@ use serde::Serialize;
 use serde::ser::{SerializeStruct, Serializer};
 use state_maschine::prelude::State as SMState;
 use xbrl::core::alias::resolve_aliases;
+use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::filed_sum::add_filed_sums;
+use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
+use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
@@ -85,8 +91,9 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Runs the dedup, the resolution of aliases, the line sum, the filed sum, the share total, the share
-    /// places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
+    /// Runs the dedup, the resolution of aliases, the proven part, the flow parts, the balance line, the line sum,
+    /// the filed sum, the share total, the share places, and the cadence filter. Then assigns the industry template
+    /// and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -95,7 +102,10 @@ impl State for StandardizeFiling {
         let copies = more_precise(&self.input.facts);
         let registry = self.context.registry.registry();
         let resolved = resolve_aliases(&copies, registry);
-        let summed = add_line_sums(resolved, &copies, registry);
+        let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
+        let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
+        let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
+        let summed = add_line_sums(lined, &copies, registry);
         let filed = add_filed_sums(summed, &copies, &self.input.filed_sums, registry);
         let totaled = add_share_totals(filed, &copies, registry);
         let placed = add_share_places(totaled, &copies, registry);
@@ -194,7 +204,10 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
-    use xbrl::core::elements::{CashFlowConcept, IncomeStatementConcept, ShareCountConcept};
+    use xbrl::core::elements::{
+        BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
+        ShareCountConcept,
+    };
     use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::fiscal_period::FiscalPeriod;
@@ -345,13 +358,16 @@ mod tests {
         }
     }
 
-    /// Returns the rule and the value of each candidate of the capital expenditures of `input`.
-    async fn capital_expenditures_of(input: ParsedFiling) -> Vec<(String, BigDecimal)> {
+    /// Returns the rule and the value of each candidate of `element` for `input`.
+    async fn values_of(
+        input: ParsedFiling,
+        element: CanonicalElementKind,
+    ) -> Vec<(String, BigDecimal)> {
         output_of(input)
             .await
             .candidates
             .into_iter()
-            .filter(|candidate| candidate.concept == CashFlowConcept::CapitalExpenditures.element())
+            .filter(|candidate| candidate.concept == element)
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
                 CandidateValue::Blocked => None,
@@ -391,7 +407,7 @@ mod tests {
             BigDecimal::from(100),
         )];
 
-        let result = capital_expenditures_of(input).await;
+        let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;
 
         assert_eq!(result, expected_result);
     }
@@ -405,7 +421,135 @@ mod tests {
             BigDecimal::from(0),
         )];
 
-        let result = capital_expenditures_of(input).await;
+        let result = values_of(input, CashFlowConcept::CapitalExpenditures.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_contract_revenue_when_the_calculation_of_the_filer_proves_it() {
+        // Fiserv, third quarter of 2026. The other revenue is a detail inside the contract revenue.
+        let revenue = since(
+            7,
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "5196",
+        );
+        let other_revenue = since(7, "RevenueNotFromContractWithCustomer", "310");
+        let costs = since(7, "CostsAndExpenses", "10690");
+        let income = since(7, "OperatingIncomeLoss", "-5494");
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: income.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&revenue, 1), arc(&costs, -1)],
+            ..quarterly_report("7374", vec![revenue, other_revenue, costs, income.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/revenue@2".to_owned(),
+            BigDecimal::from(5196),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::Revenue.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_pretax_income_when_the_calculation_of_the_filer_taxes_it() {
+        let pretax = since(
+            7,
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+            "100",
+        );
+        let tax = since(7, "IncomeTaxExpenseBenefit", "20");
+        let equity_income = since(7, "IncomeLossFromEquityMethodInvestments", "5");
+        let net_income = since(7, "ProfitLoss", "85");
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: net_income.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&pretax, 1), arc(&tax, -1), arc(&equity_income, 1)],
+            ..quarterly_report("7374", vec![pretax, tax, equity_income, net_income.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/pretax-income@2".to_owned(),
+            BigDecimal::from(100),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_cash_line_when_the_balance_sheet_reports_it_with_restricted_cash() {
+        let cash = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "30",
+        );
+        let receivables = instant("AccountsReceivableNetCurrent", "20");
+        let current_assets = instant("AssetsCurrent", "50");
+        let arc = |child: &AsIsFact| CalculationArc {
+            role: "2".to_owned(),
+            parent: current_assets.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(1),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&cash), arc(&receivables)],
+            ..quarterly_report("2820", vec![cash, receivables, current_assets.clone()])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/balance-line/cash-and-equivalents@1".to_owned(),
+            BigDecimal::from(30),
+        )];
+
+        let result = values_of(input, BalanceSheetConcept::CashAndEquivalents.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_two_operating_cash_flows_when_the_linkbase_adds_them_up() {
+        let total = since(7, "NetCashProvidedByUsedInOperatingActivities", "0").concept;
+        let continuing = since(
+            7,
+            "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+            "7595",
+        );
+        let discontinued = since(
+            7,
+            "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+            "-38",
+        );
+        let filed_sums = [&continuing, &discontinued]
+            .map(|flow| CalculationArc {
+                role: "4".to_owned(),
+                parent: total.clone(),
+                child: flow.concept.clone(),
+                weight: BigDecimal::from(1),
+            })
+            .to_vec();
+        let input = ParsedFiling {
+            filed_sums,
+            ..quarterly_report("4813", vec![continuing, discontinued])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-sum/operating-cash-flow@1".to_owned(),
+            BigDecimal::from(7557),
+        )];
+
+        let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
 
         assert_eq!(result, expected_result);
     }

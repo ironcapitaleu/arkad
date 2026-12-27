@@ -10,6 +10,8 @@ keywords = ["sec", "financial-data", "bigquery"]
 readme = "../README.md"
 
 [dependencies]
+# The plausibility checks of a company file.
+assay = { path = "../assay" }
 async-trait = "0.1.88"
 bytes = "1.11.1"
 # Writes the gzip stream of the release archive.
@@ -39,6 +41,8 @@ tracing-subscriber = "0.3"
 xbrl = { path = "../xbrl" }
 
 [dev-dependencies]
+# The answers of the store in the unit tests.
+http = "1"
 pretty_assertions = "1"
 
 [lib]

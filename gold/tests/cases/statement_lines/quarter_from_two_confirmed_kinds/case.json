@@ -1,0 +1,6 @@
+{
+  "description": "The nine months of the capital expenditures are a line total of 120, and the year is a filed sum of 167. The filed sum confirms the nine months too, so gold derives the fourth quarter of 47.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

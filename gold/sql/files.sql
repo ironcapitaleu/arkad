@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -447,6 +447,16 @@ rule_texts AS (
       'The filing reports no total and no operating cash flow from discontinued operations, so the continuing operations are the whole flow.'
     ),
     STRUCT(
+      'us-gaap/proven-sum/operating-cash-flow@1',
+      'Operating cash flow of the continuing operations + operating cash flow of the discontinued operations',
+      'The filing reports no total, so its two parts add up. The sums of the filing or its change in cash prove that the parts are separate.'
+    ),
+    STRUCT(
+      'us-gaap/proven-part/operating-cash-flow@1',
+      'Operating cash flow of the continuing operations, with the discontinued operations inside',
+      'The filing reports no total. Its sums prove that the continuing operations already hold the discontinued operations.'
+    ),
+    STRUCT(
       'us-gaap/alias/capital-expenditures@1',
       'Payments for productive assets as filed',
       'The filing reports one total, so the value needs no calculation. The total can include purchased intangible assets.'
@@ -462,9 +472,24 @@ rule_texts AS (
       'The filing reports no total for its property, plant, and equipment of the period, so the parts add up. Purchased intangible assets and crypto assets do not count.'
     ),
     STRUCT(
+      'us-gaap/confirmed-alias/capital-expenditures@1',
+      'Payments for productive assets as filed',
+      'The filing reports one total, and the lines of its cash flow statement give the same value. The total can include purchased intangible assets.'
+    ),
+    STRUCT(
+      'us-gaap/confirmed-total/capital-expenditures@1',
+      'Payments for property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total, so its lines add up. The lines of its cash flow statement give the same value. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
+      'us-gaap/confirmed-parts-total/capital-expenditures@1',
+      'Payments for machinery and equipment + furniture and fixtures + capital improvements + construction in process + other property, plant, and equipment + software + equipment to lease to others + mineral rights + other productive assets',
+      'The filing reports no total for its property, plant, and equipment of the period, so the parts add up. The lines of its cash flow statement give the same value. Purchased intangible assets and crypto assets do not count.'
+    ),
+    STRUCT(
       'us-gaap/filed-sum/capital-expenditures@1',
       'Each line of the cash flow statement that is a purchase of property, plant, or equipment, added up',
-      'No standard element gives the value, so the lines of the cash flow statement of the filing do. The lines of the statement add up to its filed total.'
+      'The lines of the cash flow statement give the value, because no standard element gives the same one. The lines of the statement add up to its filed total.'
     ),
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
@@ -512,6 +537,11 @@ rule_texts AS (
       'The filing reports no total. If it reports the revenue with and without sales taxes, the revenue without them counts. Net interest income does not count, because most companies report it outside revenue.'
     ),
     STRUCT(
+      'us-gaap/proven-part/revenue@2',
+      'Revenue from contracts with customers, from goods, from services, or from one industry',
+      'The filing reports no total and also names another revenue. The calculation of its income statement shows that the other revenue does not add to this value.'
+    ),
+    STRUCT(
       'us-gaap/total/revenue@1',
       'Net interest income + noninterest income',
       'The filing reports no total. The net revenue of a bank is the sum of these two lines.'
@@ -530,6 +560,11 @@ rule_texts AS (
       'us-gaap/part/pretax-income@2',
       'Income before income taxes and equity method investments, or domestic income before income taxes',
       'The filing reports no total and no line that adds to this one. If it reports both lines, the income before equity method investments counts.'
+    ),
+    STRUCT(
+      'us-gaap/proven-part/pretax-income@2',
+      'Income before income taxes and equity method investments',
+      'The filing reports no total. The calculation of its income statement subtracts the income tax from this line, and has no other income before the tax.'
     ),
     STRUCT(
       'us-gaap/part/net-income@1',
@@ -605,6 +640,11 @@ rule_texts AS (
       'us-gaap/narrow-part/cash-and-equivalents@2',
       'Cash and due from banks, or cash',
       'The filing reports no total and no line that adds to this one. If it reports both lines, cash and due from banks counts.'
+    ),
+    STRUCT(
+      'us-gaap/balance-line/cash-and-equivalents@1',
+      'The cash line of the balance sheet, from an element that can also hold restricted cash',
+      'The balance sheet has no other cash line, and the filing reports no amount of restricted cash.'
     ),
     STRUCT(
       'us-gaap/total/cash-and-equivalents@1',
@@ -693,13 +733,29 @@ line_rules AS (
   -- and the nine months.
   SELECT
     cik, block, period_end, concept,
-    CASE element
+    -- The alias of the capital expenditures counts one element alone. Next to another line, that element is a line of
+    -- a filed sum, so the last branch names its rule.
+    CASE IF(
+        element = 'PaymentsToAcquireProductiveAssets'
+          AND COUNTIF(element != 'PaymentsToAcquireProductiveAssets') OVER filed_period > 0,
+        NULL,
+        element
+      )
       WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
-      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN 'us-gaap/part/operating-cash-flow@1'
+      WHEN 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations' THEN 'us-gaap/proven-sum/operating-cash-flow@1'
+      -- The continuing operations count next to the discontinued operations, hold them, or stand alone.
+      WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN CASE
+        WHEN COUNTIF(element = 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations') OVER filed_period > 0
+          THEN 'us-gaap/proven-sum/operating-cash-flow@1'
+        WHEN holds_discontinued_operations THEN 'us-gaap/proven-part/operating-cash-flow@1'
+        ELSE 'us-gaap/part/operating-cash-flow@1'
+      END
       WHEN 'PaymentsToAcquireProductiveAssets' THEN 'us-gaap/alias/capital-expenditures@1'
       WHEN 'Revenues' THEN 'us-gaap/alias/revenue@1'
       WHEN 'SalesRevenueNet' THEN 'us-gaap/alias/revenue@1'
       WHEN 'RevenuesNetOfInterestExpense' THEN 'us-gaap/alias/revenue@1'
+      WHEN 'RegulatedAndUnregulatedOperatingRevenue' THEN 'us-gaap/alias/revenue@1'
+      -- The filed element does not say if the calculation of the filer proved the part. So a part gives the part rule.
       WHEN 'RevenueFromContractWithCustomerExcludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'RevenueFromContractWithCustomerIncludingAssessedTax' THEN 'us-gaap/part/revenue@2'
       WHEN 'SalesRevenueGoodsNet' THEN 'us-gaap/part/revenue@2'
@@ -738,8 +794,8 @@ line_rules AS (
       -- An element without a rule leaves its value without provenance.
       ELSE CASE
         WHEN concept != 'CapitalExpenditures' THEN NULL
-        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums. The year and
-        -- the nine months are of one kind, so one left-out line decides for both.
+        -- Only a filed sum leaves out a line for this reason. An exchange stops the other two sums. If only
+        -- the year or the nine months are a filed sum, the lines of the filed statement also give the other value.
         WHEN leaves_out_a_line THEN 'us-gaap/filed-sum/capital-expenditures@1'
         -- The line total needs property and equipment. The parts total needs one of its parts and never counts
         -- property and equipment. Any other sum is a filed sum. The first list has each line of the two totals.
@@ -776,7 +832,9 @@ line_rules AS (
   FROM (
     SELECT
       *,
-      COUNTIF(reason = 'other_element_counts') OVER (PARTITION BY cik, block, period_end, concept) > 0 AS leaves_out_a_line
+      COUNTIF(reason = 'other_element_counts') OVER (PARTITION BY cik, block, period_end, concept) > 0 AS leaves_out_a_line,
+      COUNTIF(element = 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations' AND reason = 'part_of_counted_fact')
+        OVER (PARTITION BY cik, block, period_end, concept, filing_id, fact_period_end) > 0 AS holds_discontinued_operations
     FROM `${gold}.line_facts`
     WHERE rule = 'core/period/q4-from-fy@2'
   )
@@ -963,6 +1021,83 @@ filings AS (
   GROUP BY cik
 ),
 
+-- One entry per share of a large customer, over all fiscal years. The name stays as filed.
+large_customers AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      CONCAT(
+        '{"fiscal_year":', TO_JSON_STRING(fiscal_year),
+        ',"fiscal_year_end":', TO_JSON_STRING(fiscal_year_end),
+        ',"member":', TO_JSON_STRING(member),
+        ',"name":', TO_JSON_STRING(name),
+        ',"share":', CAST(share AS STRING),
+        ',"customer_cik":', TO_JSON_STRING(customer_cik),
+        ',"accession_number":', TO_JSON_STRING(accession_number),
+        '}'
+      ),
+      ',' ORDER BY fiscal_year_end, share DESC, member
+    ) AS entries_json
+  FROM `${gold}.customers`
+  GROUP BY cik
+),
+
+-- The companies that name a listed company as a customer in their latest annual report. A company
+-- that files no more, or that names the customer in an older report only, does not count. The two
+-- dates of one fiscal year end can differ by some days, as in customers.sql. If a company files two
+-- members for one customer, the larger share counts, because one can hold the other.
+dependent_companies AS (
+  SELECT
+    customers.customer_cik AS cik,
+    companies.cik AS dependent_cik,
+    companies.name,
+    customers.fiscal_year,
+    customers.fiscal_year_end,
+    customers.share,
+    customers.accession_number
+  FROM `${gold}.customers` AS customers
+  JOIN `${gold}.companies` AS companies USING (cik)
+  CROSS JOIN header
+  JOIN (
+    SELECT cik, MAX(period_of_report) AS period_of_report
+    FROM `${gold}.filings`
+    -- A 10-KT mostly covers less than a year, so it holds no share and is not the latest report here.
+    WHERE form IN ('10-K', '10-K/A')
+    GROUP BY cik
+  ) AS latest_report USING (cik)
+  WHERE customers.customer_cik IS NOT NULL
+    AND companies.latest_filed >= DATE_SUB(header.as_of, INTERVAL 15 MONTH)
+    AND ABS(DATE_DIFF(customers.fiscal_year_end, latest_report.period_of_report, DAY)) <= 15
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY customers.customer_cik, companies.cik
+    ORDER BY customers.share DESC, customers.member
+  ) = 1
+),
+
+-- Only the 10 largest shares go into the public file, with the count of all companies (ADR 0184).
+dependent_company_lists AS (
+  SELECT
+    cik,
+    CONCAT(
+      '{"count":', CAST(COUNT(*) AS STRING),
+      ',"companies":[', STRING_AGG(
+        CONCAT(
+          '{"cik":', TO_JSON_STRING(dependent_cik),
+          ',"name":', TO_JSON_STRING(name),
+          ',"fiscal_year":', TO_JSON_STRING(fiscal_year),
+          ',"fiscal_year_end":', TO_JSON_STRING(fiscal_year_end),
+          ',"share":', CAST(share AS STRING),
+          ',"accession_number":', TO_JSON_STRING(accession_number),
+          '}'
+        ),
+        ',' ORDER BY share DESC, dependent_cik LIMIT 10
+      ),
+      ']}'
+    ) AS list_json
+  FROM dependent_companies
+  GROUP BY cik
+),
+
 -- The three kinds of file ----------------------------------------------------------------------
 
 company_files AS (
@@ -985,7 +1120,11 @@ company_files AS (
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),
       '],"splits":[', IFNULL(split_lists.splits_json, ''),
-      ']},"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
+      ']}',
+      -- A company without a customer, or that no company names, does not have the key.
+      IFNULL(CONCAT(',"large_customers":[', large_customers.entries_json, ']'), ''),
+      IFNULL(CONCAT(',"dependent_companies":', dependent_company_lists.list_json), ''),
+      ',"segments":', IFNULL(segments.segments_json, '{"fiscal_year_ends":[],"segments":[]}'),
       ',"filings":', IFNULL(
         filings.filings_json,
         '{"accession_number":[],"form":[],"filed":[],"period_of_report":[],"fiscal_year":[],"fiscal_period":[]}'
@@ -1002,6 +1141,8 @@ company_files AS (
   LEFT JOIN shares USING (cik)
   LEFT JOIN share_count_lists USING (cik)
   LEFT JOIN split_lists USING (cik)
+  LEFT JOIN large_customers USING (cik)
+  LEFT JOIN dependent_company_lists USING (cik)
   LEFT JOIN segments USING (cik)
   LEFT JOIN filings USING (cik)
   LEFT JOIN provenance USING (cik)

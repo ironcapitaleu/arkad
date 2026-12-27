@@ -43,6 +43,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    `OPTIONAL_CONCEPTS`), use it (Tier 1: Exact)
 2. If it is a later concept of that alias list, a part that the filing reports with no other part
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
+   - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
+     part counts if it is the only addition on the way to the operating income (`xbrl/DESIGN.md`, "Revenue of
+     Banks, Utilities, and Producers"). A blocked pretax income part counts if the filer subtracts the income tax from it
+     ("Lines of the Bank")
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). By
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the
@@ -52,8 +56,12 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      `us-gaap/parts-total/<standard concept>@1` (`PARTS_TOTAL_CONCEPTS`). It is weaker than a line total, for a
      filer that reports only parts of a line. Prove a new part with a filing that reports the same amount
      under the line and under the part
-   - If the parts total gives no value, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
-     lines that the words of `FiledSumRules` count, or gives 0 if the complete statement has none (`xbrl/DESIGN.md`,
+   - If a cash flow total has no value, `core::flow_part` reads the flows of the continuing and the discontinued
+     operations. It gives a total only if the linkbase or the change in cash of the filing proves how the two relate
+     (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof
+   - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
+     lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
+     that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
      "Filed sum of the capital expenditures"). A Notes filing and a daily filing give
      these sums to the parser. Add an element to a list if a filing before `2013q3`, or a filing without a
      calculation file, needs it. Do not add it if only filings with a filed sum need it
@@ -83,7 +91,7 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
 2. A period identity, for example `core/period/q4-from-fy@2`: Q4 = FY − 9-month year to date.
    It applies only to duration concepts in one currency, with no per-share unit. If a later
    annual report changed the year and the nine months did not change, it takes the original year.
-   A filed total and a narrow part or line total never give a quarter together
+   A filed total and a narrow part or line total give a quarter together only if a filed sum confirms both
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
    child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never

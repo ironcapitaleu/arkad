@@ -77,6 +77,18 @@ whole ([ADR 0151](0151-statement-lines-per-template.md), Amendment 5). It gets t
 `LiabilityForFuturePolicyBenefitsAndUnpaidClaimsAndClaimsAdjustmentExpense`, a part of `FuturePolicyBenefits`, also
 has the check.
 
+## Amendment 3: The Filed Total of a Utility
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-26 |
+| Decided by | The agent of [STA-1112](https://linear.app/state-machine/issue/STA-1112), accessed 2026-12-26 |
+
+`RegulatedAndUnregulatedOperatingRevenue` is an alias of `Revenue`, not a part
+([ADR 0056](0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). Oncor reports it for one line of a
+product (0001193311-26-000007), so it gets the check of decision 1 too. Filings after 2019-02-02 report it, so the
+counts of the SPIKE do not cover it. Amendment 4 of ADR 0056 holds its segment count.
+
 ## Options Considered
 
 The allowance, measured on 2026-12-05 with the facts of the SPIKE.

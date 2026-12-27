@@ -1,0 +1,6 @@
+{
+  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. The year and the nine months count the element of the filed total next to construction in process. A filed total counts one element alone, so the quarter names the rule of the filed sum.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -146,7 +146,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of its cash flow sums. The
+  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -939,7 +939,7 @@ The changes are to comments and to the new lists.
 | ---- | ------- |
 | `Revenue` | stays. `SalesRevenueGoodsNet` and `SalesRevenueServicesNet` join the parts. Their siblings are their own other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendments 2 and 4). The concepts of banks, utilities, and producers follow "Revenue of Banks, Utilities, and Producers" |
 | `OperatingIncome`, `Assets`, `Liabilities` | stays |
-| `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1) |
+| `OperatingCashFlow`, `InvestingCashFlow`, `FinancingCashFlow` | stays. Each gets a part rule: the `…ContinuingOperations` total is the part, and the `CashProvidedByUsedIn…ActivitiesDiscontinuedOperations` flow is the other part. `NetCashProvidedByUsedInDiscontinuedOperations` is the total of other parts ([ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md), Amendment 1). If the discontinued flow is not zero, the flow parts decide ([ADR 0182](../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)) |
 | `NetChangeInCash` | `CashAndCashEquivalentsPeriodIncreaseDecrease` and `CashPeriodIncreaseDecrease` join the list with the scope `ExcludesRestrictedCash` |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashAndCashEquivalents` joins the list with the scope `ExcludesRestrictedCash`. `EffectOfExchangeRateOnCashAndCashEquivalentsContinuingOperations` joins the parts with the same scope, and its other part is `EffectOfExchangeRateOnCashAndCashEquivalentsDiscontinuedOperations` |
 | `NetIncome`, `Equity` | stays. The part rule stays. `NetIncomeLoss` and `StockholdersEquity` also start the new lists |
@@ -972,6 +972,15 @@ returns the set, and the completeness check of "5) Validation" reads it
 the bank template (see "Lines of the Bank"). The concepts of filings before 2018 follow
 [ADR 0049](../docs/adr/0049-concepts-before-2018-and-the-cash-scope.md).
 
+**The cash line of the balance sheet.** Some filers report this line with
+`CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`, the element of `CashAndRestrictedCash`.
+`core::balance_line::add_balance_lines` then gives `CashAndEquivalents` its value, with the scope
+`CanIncludeRestrictedCash`. It runs after the proven part and before the line sum, on instants without dimensions that
+have no candidate of `CashAndEquivalents`. The calculation linkbase must add the line to `AssetsCurrent` or `Assets`,
+and the lines must give the filed total. The same sum holds no other cash line with a value. The filing reports no
+amount of restricted cash other than zero, at any instant and in any dimensions
+([ADR 0187](../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
@@ -984,8 +993,10 @@ Some filers report their own revenue lines and no concept of the alias list or t
 | ----- | -------- | ---- | ---------- |
 | Bank with a total | `Revenues`, then `RevenuesNetOfInterestExpense` | `us-gaap/alias/revenue@1` | `Exact`, or `Synonym` for `RevenuesNetOfInterestExpense` |
 | Bank with no total | `InterestIncomeExpenseNet` + `NoninterestIncome` | `us-gaap/total/revenue@1`, the line total | `Computed` |
+| Utility with a total | `RegulatedAndUnregulatedOperatingRevenue` | `us-gaap/alias/revenue@1` | `Synonym` |
 | Utility before 2018 | `UtilityRevenue`, then `ElectricUtilityRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
 | Oil and gas producer before 2018 | `OilAndGasRevenue` | `us-gaap/part/revenue@2` | `Synonym` |
+| Filer whose calculation proves a part | The proven part | `us-gaap/proven-part/revenue@2` | `Synonym` |
 
 - The `Revenue` of a bank is its net revenue: net interest income plus noninterest income, before
   the provision for credit losses.
@@ -1004,6 +1015,19 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `Revenues` of the year, as for `JPMorgan Chase` 2025. The fourth quarter is right only if the
   `Revenues` of the year is net revenue. The rule never subtracts a line total from a `Revenues`
   (see "Weaker Value of a Newer Filing").
+- **Total of a utility.** `RegulatedAndUnregulatedOperatingRevenue` is the last concept of the alias
+  list. It is the whole operating revenue. It includes revenue outside contracts, such as leases and derivatives,
+  which a contract revenue part leaves out. `Revenues` goes first, because Alliant Energy and Portland
+  General Electric report the element for one line of their revenue
+  ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
+- **Proven part.** A filer can report its total under a part, such as the contract revenue, and name another
+  revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
+  `resolve_aliases` and before the line sum, on durations without dimensions that have no candidate of `Revenue`. A
+  part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
+  `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
+  with a weight above zero has no value or the value zero, and no conflict. The lines also give the filed value of the
+  sum, within the rounding. A filing without a calculation linkbase gives no proven part
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
@@ -1064,8 +1088,8 @@ parses it.
   and `reason` holds the name of the check, such as `insurer-claims`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
 - `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
-  `IncludesFinanceLeases`, `CostOfTreasuryShares`, `IncludesUnpaidClaims`, or null for the full scope of
-  the concept.
+  `IncludesFinanceLeases`, `CostOfTreasuryShares`, `IncludesUnpaidClaims`, `CanIncludeRestrictedCash`, or null for
+  the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
   `ExchangeRateEffect` of this group carry a scope. `reason` holds
@@ -1552,7 +1576,8 @@ segments. No standard concept holds them, so they stay as-is facts.
   part is the whole. The filing must report the part without dimensions in the same span, and that
   value must lie within 0.5% (`WHOLE_PART_ALLOWANCE_BASIS_POINTS`) of the consolidated value. If
   the standard concept has no consolidated value, the part gives no segment value. The check reads
-  the facts of one filing only. The checked parts of `Revenue` are the five parts below
+  the facts of one filing only. The alias `RegulatedAndUnregulatedOperatingRevenue` has the same check. The checked
+  parts of `Revenue` are the five parts below
   `SalesRevenueNet`: `SalesRevenueGoodsNet`, `SalesRevenueServicesNet`, `UtilityRevenue`,
   `ElectricUtilityRevenue`, and `OilAndGasRevenue`. The checked part of `InterestExpense` is
   `InterestExpenseDebt`, the checked part of `LeaseIncome` is `OperatingLeaseLeaseIncome`, and the
@@ -1987,7 +2012,8 @@ second group are freight, energy, and service revenue, so its premiums are zero.
   - a concept that the release in use does not hold
   - an alias or a part of a standard concept outside the lines of revenue, such as the net income
 
-  An alias of a line of revenue and a part of `Revenue` always count. So does an extension concept, although its
+  An alias of a line of revenue and a part of `Revenue` always count. So does
+  `RegulatedAndUnregulatedOperatingRevenue`, because a filer can report it for one line. So does an extension concept, although its
   balance is unknown.
 - **The output** is one candidate per standard concept in an open group below `Revenue`, in any template. A closed
   group, such as `bank-revenue`, derives its one missing line instead. If the
@@ -2430,11 +2456,28 @@ with an element below it in the calculation tree. For these filings,
   too low. `Property` also matches a purchase of intellectual property, `Equipment` matches the repayment of
   an equipment loan, and `ServicesAgreement` matches a fee for services. The sum then gives no value, although it is right.
 
-**Filed sum of the capital expenditures.** If no rule above gives a candidate, `core::filed_sum` reads
-the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). The caller
+**Flow parts.** Some filers report no cash flow total, only the flow of the continuing and the flow of the discontinued
+operations. `core::flow_part` gives such a filing the total of the operating, the investing, or the financing cash flow
+([ADR 0182](../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). It runs after tiers 1 and 2, before the line sum. A total with a
+candidate, blocked or not, stays as it is.
+
+- **Linkbase.** If the calculation linkbase of the filer adds both flows up to one parent, `us-gaap/proven-sum/<flow>@1` gives
+  their sum with the confidence `Computed`. If it places the discontinued flow below the continuing flow,
+  `us-gaap/proven-part/<flow>@1` gives the continuing flow with the confidence `Synonym`. If two roles differ, it proves
+  nothing.
+- **Change in cash.** If the linkbase proves nothing, the flows and the effect of exchange rates must give the net change in
+  cash, within the rounding. If they match it only with the discontinued flows, the total is the sum. If they match it only
+  without them, this proves nothing, because a filer can reconcile only the continuing cash.
+- **Contradiction.** If the linkbase places the discontinued flow below the continuing flow, but the flows match the change in
+  cash only with both, the total stays empty.
+- **No proof.** The total stays empty.
+- **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
+
+**Filed sum of the capital expenditures.** After the rules above, `core::filed_sum` reads
+the calculation linkbase of the filer ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Its sum
+decides before the elements. The caller
 passes its arcs. Without arcs, the rule gives nothing. Only the state `StandardizeFiling` of the crate `sec` calls it. The arcs come
-from the `cal` rows of a Notes filing or from the calculation file of an instance filing. A period where the copies of the line disagree has a candidate
-without a value, so it gets no filed sum.
+from the `cal` rows of a Notes filing or from the calculation file of an instance filing.
 
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
@@ -2448,13 +2491,18 @@ without a value, so it gets no filed sum.
   intangible assets, also splits it, if every own line is clear. For proceeds, the rule also checks the name, because the
   lines below a purchase can deduct debts that the buyer assumed. An assumed debt is not cash. The lines of the operating and the financing cash flow
   are no lines of the statement here.
-- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It needs a proven sum with no counted
+- **`us-gaap/filed-sum/capital-expenditures@1`** adds the counted lines that are cash out. It replaces a candidate of the
+  rules above with another value or with a conflict. It replaces a higher value even if a line of the
+  statement is unclear.
+- **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
+  stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It never replaces a candidate. It needs a proven sum with no counted
   line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
   stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
-- **Weakest kinds.** Both give way like the parts total. They also give way to a parts total, and the zero to a filed sum. In a fourth quarter, nine months with none reported fit
-  every year. A year with none reported fits only nine months with none reported.
+- **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
+  zero is the weakest value. In a fourth quarter, two confirmed values fit, whatever their kinds. Nine months with none
+  reported fit every year. A year with none reported fits only nine months with none reported.
 
 #### Lines of the Bank
 
@@ -2567,6 +2615,14 @@ reach it. In the 14 that report tax and net income, the value less tax equals ne
 Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 `IncomeLossFromEquityMethodInvestments` blocks the existing part, but not the domestic amount alone
 ([ADR 0162](../docs/adr/0162-domestic-pretax-income-next-to-equity-method-income.md)).
+
+**A calculation can prove a blocked part of `PretaxIncome`.** The filer taxes the existing
+part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
+whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
+must be the only line with a value before the tax. The part then counts with the rule
+`us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
+tax". `core::proven_part::add_proven_parts` holds the rule
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3319,7 +3375,9 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
+  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
+  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3405,8 +3463,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   - The other parts leave out a sibling that filers also report outside the total, such as
     `GainsLossesOnSalesOfAssets` below `Revenues`. Its fact does not show a second part of the
     total, so it blocks the part with no cause. `IncomeLossFromEquityMethodInvestments` is the
-    exception for `PretaxIncome`. Some filers report it after income tax, and then the part gives
-    no value. Without it, a filer that reports this income before income tax gets a pretax value
+    exception for `PretaxIncome`. Some filers report it after income tax. Then the part gives a value
+    only if the calculation of the filer proves it (see "Lines of the Bank"). Without this block, a filer that reports this income before income tax gets a pretax value
     that leaves the income out.
   - A wider concept gets no such rule. A filer picks a wider concept because its line mixes the
     parts. So the filing reports no other part, and the check passes with the wrong value. The part
@@ -3416,7 +3474,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   a total. "Three Layers" lists its forms. By default, it runs only if no alias and no part gives a
   value in the period and set of dimensions.
 - A parts total, `us-gaap/parts-total/<standard concept>@1`, has the form of a line total. It runs if
-  no alias, part, or line total of the concept gives a value. The filed sum runs after it. Only `CapitalExpenditures` has one, in
+  no alias, part, or line total of the concept gives a value. The filed sum runs after it, and confirms or replaces its value. Only `CapitalExpenditures` has one, in
   `PARTS_TOTAL_CONCEPTS`.
 - Ten standard concepts have a line total: `Revenue` (see "Revenue of Banks, Utilities, and
   Producers"), `CashAndEquivalents`, `IntangibleAssets`, `DividendsPaid`, `ProvisionForCreditLosses`
@@ -3629,13 +3687,14 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum with four variants. An alias or a part sets the scope, and a
-  derived value takes it from the inputs that carry one ("Cash Flow Statement"):
+- `Scope` is a `#[non_exhaustive]` enum with five variants. An alias, a part, or a balance line rule
+  sets the scope, and a derived value takes it from the inputs that carry one ("Cash Flow Statement"):
   - `ExcludesRestrictedCash` marks a cash value that leaves out restricted cash, from a concept before
     ASU 2016-18.
   - `IncludesFinanceLeases` marks a debt value that also holds finance leases.
   - `CostOfTreasuryShares` marks buybacks that hold the cost of the shares, not the cash paid.
   - `IncludesUnpaidClaims` marks future policy benefits that also hold the unpaid claims.
+  - `CanIncludeRestrictedCash` marks the cash line of a balance sheet that can also hold restricted cash.
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
 - `inputs` replaces `sources: Vec<FilingSource>`. The input facts name their filings.
@@ -3665,11 +3724,22 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   reports no other part.
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
+- `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
+  linkbase of the filer proves to be the whole. It has
+  the name and the version of the part rule of its concept. Its value counts as a filed total.
+- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
+  element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
   line that the filing does not report.
 - `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
+- `us-gaap/confirmed-total/capital-expenditures@1`: a value of the rule `us-gaap/total/capital-expenditures@1` that the
+  filed sum confirms. The start `confirmed-` can stand before `alias`, `total`, and `parts-total`.
+- `us-gaap/proven-sum/operating-cash-flow@1`: the sum of the continuing and the discontinued flow, which the filing proves
+  to be separate. It counts as a filed total.
+- `us-gaap/proven-part/operating-cash-flow@1`: the continuing flow, which the filing proves to hold the discontinued
+  flow. It counts as a filed total.
 - `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
 - `us-gaap/template/deposits@1`: a rule that assigns an industry template to a filing (see "Industry
   Templates").
@@ -3721,7 +3791,7 @@ Each element has a tiered resolution chain:
 | Tier | Confidence | Mechanism |
 | ---- | ---------- | --------- |
 | 1 | `Exact` | The first concept of the alias list of a plug-in |
-| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, or an ESEF anchor |
+| 2 | `Synonym` | A later concept of the alias list, a part with no other part reported, a proven part, or an ESEF anchor |
 | 3 | `Derived` | An identity the core knows: an accounting identity or a period identity |
 | 4 | `Computed` | A sum along the calculation tree of a plug-in, the line total of a plug-in, the segment sum (see "Segment Sum"), or the line sum (see "Line Sum") |
 
@@ -3791,8 +3861,10 @@ year-to-date only. The result has confidence `Derived`.
 - The rule takes the newest year in three more cases: every filing with the year also reports a later
   year, no filing reported the nine months by then, or the original year has another scope than the
   nine months. The Q4 can then mix two bases.
-- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. The rule then replaces one of
-  them with a value of the other kind, or derives nothing ("Weaker Value of a Newer Filing").
+- Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
+  two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
+  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
+  income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.
@@ -4004,7 +4076,12 @@ restatement, it sets `restated`, and chronology reports it.
 ### Weaker Value of a Newer Filing
 
 A newer filing can leave out a total and report only a part of it. Such a value is usually no
-restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series:
+restatement. So `core/dedup/newest-filing@1` compares a weaker value with the newest filed total of the series.
+
+A **confirmed value** comes first: a filed sum, or a value that the filed sum of its filing confirms. The calculation linkbase
+of the filer proves it, so a newer confirmed value always wins. A newer value that is not confirmed, a filed total
+included, gives way to it if its absolute value is lower, or if the two agree after rounding. Without a confirmed value, or if the newer
+value is higher, this table decides:
 
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
@@ -4012,7 +4089,7 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 | Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
 | Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
-| Filed sum and none reported | The kinds `filed-sum` and `none-reported` of the rule | Like the parts total |
+| None reported | The kind `none-reported` of the rule | Like the parts total. It also gives way to a parts total |
 
 - A **filed total** is a value with none of these marks.
 - A **narrow part** is an element that filers also report next to the total. The narrow parts are
@@ -4039,10 +4116,10 @@ restatement. So `core/dedup/newest-filing@1` compares a weaker value with the ne
 - A line total of `ProvisionForCreditLosses` also replaces the filed element. It comes before its alias,
   because the filed element can cover another amount.
 - `core/period/q4-from-fy@2` reads the reports of a period with the same rule. It subtracts only two
-  values whose kinds fit: both filed totals, both a narrow part or line total, both a parts total, or both a filed
-  sum. Nine months with none reported fit every year. If the kinds do not fit, it takes
-  the newest nine months of the kind of the year. If there are none, it takes the newest year of the
-  kind of the nine months. Without such a year, it derives nothing.
+  values that fit: both filed totals, both a narrow part or line total, both a parts total, or both confirmed
+  values, whatever their kinds. Nine months with none reported fit every year. If the two do not fit, it takes
+  the newest nine months that have a value of the line and fit the year. If there are none, it takes the newest year that fits the
+  nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
 

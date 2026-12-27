@@ -1,0 +1,6 @@
+{
+  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. In the first quarter, both flows count, so it names the sum. In the second quarter, the continuing operations hold the discontinued ones, so it names the part that the filing proves. In the third quarter, the discontinued flow is zero, so it names the part rule.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

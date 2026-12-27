@@ -72,6 +72,17 @@ Date: 2026-12-25. Decided by the agent of
 give way like a parts total. Decision 7 needs two values of one kind. Nine months with the kind `none-reported` are the
 exception and fit a year of every kind.
 
+## Amendment 3: A Confirmed Value Comes First
+
+Date: 2026-12-26. Decided by the agent of
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-26. Amendment 1 of
+[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) holds the reason and the measurement. A confirmed value is a
+filed sum, or a value that the filed sum of its filing confirms.
+
+1. **A confirmed value is no weaker value.** Every other value, a filed total included, gives way to an equal or higher confirmed
+   value. This replaces the filed sum in Amendment 2.
+2. **Two confirmed values fit in decision 7, whatever their kinds.**
+
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,
