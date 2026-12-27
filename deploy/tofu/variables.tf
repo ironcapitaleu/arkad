@@ -150,7 +150,6 @@ variable "api_internal_docs_enabled" {
 variable "site_url" {
   description = "The base URL of our website. `api` reads the company data below `/data` of it."
   type        = string
-  default     = "https://arkadic.dev"
   nullable    = false
 
   validation {

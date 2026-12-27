@@ -136,14 +136,14 @@ mod tests {
         ]
     }
 
-    /// Returns the names of the companies that `query` finds.
-    fn names(query: &str) -> Result<Vec<String>, ToolError> {
-        find_company(&companies(), query)
-            .map(|answer| answer.matches.into_iter().map(|found| found.name).collect())
+    /// Returns the names of the companies in `answer`.
+    fn names_of(answer: FindCompanyAnswer) -> Vec<String> {
+        answer.matches.into_iter().map(|found| found.name).collect()
     }
 
     #[test]
     fn should_rank_the_start_of_a_name_before_a_part_for_a_name() {
+        let companies = companies();
         let query = "apple";
 
         let expected_result = Ok(vec![
@@ -153,73 +153,109 @@ mod tests {
             "MAUI LAND & PINEAPPLE CO INC".to_owned(),
         ]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_rank_an_equal_ticker_before_an_equal_name_for_a_short_search() {
+        let companies = [
+            company("1", "MA", &["XYZ"]),
+            company("2", "Mastercard Inc", &["MA"]),
+        ];
+        let query = "ma";
+
+        let expected_result = Ok(vec!["Mastercard Inc".to_owned(), "MA".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_rank_an_equal_name_before_the_start_of_a_name_with_a_ticker() {
+        let companies = [
+            company("1", "Target Hospitality", &["TH"]),
+            company("2", "Target", &[]),
+        ];
+        let query = "target";
+
+        let expected_result = Ok(vec!["Target".to_owned(), "Target Hospitality".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_the_company_for_a_ticker_in_lowercase() {
+        let companies = companies();
         let query = "aapl";
 
         let expected_result = Ok(vec!["Apple Inc.".to_owned()]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_the_company_for_a_cik_without_leading_zeros() {
+        let companies = companies();
         let query = "320193";
 
         let expected_result = Ok(vec!["Apple Inc.".to_owned()]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_the_company_when_a_sign_replaces_a_space() {
+        let companies = companies();
         let query = "Coca-Cola";
 
         let expected_result = Ok(vec!["COCA COLA CO".to_owned()]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_the_company_when_the_name_of_the_list_lacks_the_apostrophe() {
+        let companies = companies();
         let query = "McDonald's";
 
         let expected_result = Ok(vec!["MCDONALDS CORP".to_owned()]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_return_no_company_when_nothing_matches() {
+        let companies = companies();
         let query = "Atlantis Mining";
 
         let expected_result = Ok(vec![]);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_when_the_search_holds_only_signs() {
+        let companies = companies();
         let query = " - ";
 
         let expected_result = Err(ToolError::EmptySearch);
 
-        let result = names(query);
+        let result = find_company(&companies, query).map(names_of);
 
         assert_eq!(result, expected_result);
     }

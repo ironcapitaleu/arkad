@@ -51,6 +51,7 @@ jobs:
       TF_VAR_plan_limits: ${{ vars.PLAN_LIMITS }}
       TF_VAR_api_key_environment: ${{ vars.API_KEY_ENVIRONMENT }}
       TF_VAR_api_internal_docs_enabled: ${{ vars.API_INTERNAL_DOCS_ENABLED }}
+      TF_VAR_site_url: ${{ vars.SITE_URL }}
       TF_VAR_api_max_instances: ${{ vars.API_MAX_INSTANCES }}
       TF_VAR_images: ${{ inputs.images }}
 

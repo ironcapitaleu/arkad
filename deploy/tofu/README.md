@@ -48,7 +48,7 @@ and the state.
 | `plan_limits` | The made-up numbers of [`.env.example`](../../.env.example), as JSON on one line | The limits that the owner sets | The limits and the depth of each plan, `PLAN_LIMITS` of `api` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
 | `api_key_environment` | `test` | `live` | The environment of the API keys that `api` creates and accepts |
 | `api_internal_docs_enabled` | `true` | `false` | Whether `api` serves the Swagger UI at `/internal/docs` |
-| `site_url` | The default `https://arkadic.dev` | The website of production | The website whose company data `api` reads below `/data` |
+| `site_url` | `https://arkadic.dev` | `https://arkadic.com` | The website whose company data `api` reads below `/data` |
 | `api_max_instances` | `2` | The number that the owner sets | The most instances of the service `api`, from 1 to 20 |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
@@ -135,7 +135,7 @@ Run the commands in `deploy/tofu/`.
    ```
 
    ```bash
-   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_api_max_instances=<api_max_instances>
+   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_site_url=<site_url> TF_VAR_api_max_instances=<api_max_instances>
    ```
 
    If the environment has no Supabase project yet, `supabase_project_ref` has no value. Then follow
@@ -194,6 +194,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `PLAN_LIMITS` | `plan_limits` of "Variables" |
 | `API_KEY_ENVIRONMENT` | `api_key_environment` of "Variables" |
 | `API_INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` of "Variables" |
+| `SITE_URL` | `site_url` of "Variables" |
 | `API_MAX_INSTANCES` | `api_max_instances` of "Variables" |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |

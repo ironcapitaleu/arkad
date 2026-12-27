@@ -11,7 +11,7 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
 calls count toward the quota.
 
-Status: a design. No code implements it.
+Status: `/mcp` offers `find_company`. No code implements `get_financials` and `get_segments` yet.
 
 ## Path of a Call
 
@@ -35,7 +35,8 @@ flowchart TB
 - **The key check and the quota are the middleware of `/v1/account`.** `check_access` runs first,
   then the quota. Both answer with the problem body of `/v1`.
 - **`/mcp` accepts an API key only.** `check_access` also accepts a login token and gives it API
-  access on every plan, so `/mcp` answers `401` to a login token before `check_access` runs.
+  access on every plan, so `/mcp` answers `401` with the code `api_key_required` to a login token before `check_access`
+  runs.
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
 - **A protocol call needs a valid key, but costs nothing.** These are `initialize`, `ping`,
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
@@ -69,7 +70,7 @@ false host name sends `Origin` too.
 | An unknown revision in the header only | `400` |
 | An unknown revision in `initialize` | `200` with a revision that the server supports |
 | An unknown tool | The error `-32602` of JSON-RPC |
-| `GET` or `DELETE` | `405`, because the server has no session |
+| `GET` or `DELETE` | `405`, because the server has no session. It costs no call, because it holds no message |
 | A header `Origin` | `403`. A browser sends this header, and no web page calls the server |
 
 ## Source of the Figures

@@ -9,7 +9,8 @@
 //! back into an object. Every other field of the call goes into `context` under its own name. If two
 //! fields give the same key, the first one recorded wins.
 //!
-//! The logger is a copy of `sec/src/bin/shared/json_log.rs`. If you change it, change that file.
+//! Apart from [`ApiEvent`] and [`api_subscriber`], the logger is a copy of
+//! `sec/src/bin/shared/json_log.rs`. If you change the copy, change that file.
 
 use std::fmt::{self, Display, Formatter};
 use std::io::stdout;
@@ -20,12 +21,14 @@ use serde_json::{Map, Value};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Subscriber};
 use tracing_appender::non_blocking::WorkerGuard;
-use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::fmt::format::{DefaultFields, Writer};
 use tracing_subscriber::fmt::{
     FmtContext, FormatEvent, FormatFields, MakeWriter, SubscriberBuilder,
 };
+use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::util::SubscriberInitExt;
 
 /// The events of the `api` binary, written into the `event` field of a log.
 #[non_exhaustive]
@@ -64,8 +67,23 @@ impl Display for ApiEvent {
 /// Starts the JSON logger on stdout. The logger writes until the returned guard drops.
 pub fn init_logger() -> WorkerGuard {
     let (non_blocking, guard) = tracing_appender::non_blocking(stdout());
-    json_subscriber(non_blocking).init();
+    api_subscriber(non_blocking).init();
     guard
+}
+
+/// Returns the subscriber of the binary: [`json_subscriber`] without the lines of `rmcp` below
+/// `error`.
+///
+/// `rmcp` logs the start and the end of each request, and each mistake of a client. These lines
+/// name no `event`.
+pub fn api_subscriber<W>(writer: W) -> impl Subscriber + Send + Sync
+where
+    W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,
+{
+    let levels = Targets::new()
+        .with_default(LevelFilter::INFO)
+        .with_target("rmcp", LevelFilter::ERROR);
+    json_subscriber(writer).finish().with(levels)
 }
 
 /// Returns a subscriber that writes each event to `writer` as one [`JsonLog`] line.

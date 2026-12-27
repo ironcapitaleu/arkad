@@ -20,7 +20,16 @@ const LOCK_EXPECT: &str =
 
 /// A writer that keeps every byte in memory.
 #[derive(Clone, Default)]
-struct Buffer(Arc<Mutex<Vec<u8>>>);
+pub struct Buffer(Arc<Mutex<Vec<u8>>>);
+
+impl Buffer {
+    /// Returns the text that the buffer holds.
+    pub fn text(&self) -> String {
+        let bytes = self.0.lock().expect(LOCK_EXPECT).clone();
+        String::from_utf8(bytes)
+            .expect("Given a logger that writes only JSON, the output should always be UTF-8")
+    }
+}
 
 impl Write for Buffer {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
@@ -45,9 +54,7 @@ impl MakeWriter<'_> for Buffer {
 fn first_line(log: impl FnOnce()) -> Value {
     let buffer = Buffer::default();
     tracing::subscriber::with_default(json_subscriber(buffer.clone()).finish(), log);
-    let bytes = buffer.0.lock().expect(LOCK_EXPECT).clone();
-    let text = String::from_utf8(bytes)
-        .expect("Given a logger that writes only JSON, the output should always be UTF-8");
+    let text = buffer.text();
     let line = text
         .lines()
         .next()
