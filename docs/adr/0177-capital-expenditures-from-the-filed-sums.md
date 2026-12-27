@@ -313,7 +313,9 @@ zero.
 
 **Decision.** For some filers, the lines of the investing total add up only without the weights of the linkbase. The sign
 of each value then gives the direction of its cash, and the filed sum takes the lines below zero as cash out. If the lines
-also add up with the weights, the weights decide. The case gives a value only if a line is counted, so it never gives the zero of decision 3.
+also add up with the weights, the weights decide. A total that adds up only from its subtotal for continuing operations is no
+such proof, because it says nothing about the lines of the subtotal. The case gives a value only if a line is counted, so it
+never gives the zero of decision 3.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2024q1`, `2026_02`, and `2026_08`.
 The program was not committed.
