@@ -1,0 +1,520 @@
+//! # MCP Integration Tests
+//!
+//! Sends messages of the Model Context Protocol to `/mcp` through the router of the crate. Fakes
+//! hold the API key, the plans, the count of the calls, and the company data.
+//!
+//! ## External Dependencies
+//!
+//! - None. The tests run in memory.
+
+use std::sync::Arc;
+
+use api::AppState;
+use api::config::InternalDocs;
+use api::logging::api_subscriber;
+use api::routes::McpServer;
+use api::routes::v1::account::ApiKeys;
+use api::shared::account_id::AccountId;
+use api::shared::api_key_id::ApiKeyId;
+use api::shared::api_key_name::ApiKeyName;
+use api::shared::api_key_record::ApiKeyRecord;
+use api::shared::key_environment::KeyEnvironment;
+use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
+use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
+use api::tests::fixtures::fake_company_data_source::{FakeCompanyDataSource, sample_company_file};
+use api::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
+use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
+use api::traits::company_data_source::CompanyDataError;
+use api::traits::token_verifier::VerifiedToken;
+use axum::body::Body;
+use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
+use axum::http::{HeaderValue, Method, Request, StatusCode};
+use axum::response::Response;
+use http_body_util::BodyExt;
+use jiff::Timestamp;
+use pretty_assertions::assert_eq;
+use serde_json::{Value, json};
+use storage::{Sha256Digest, WriteRepository};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+use crate::json_log::Buffer;
+
+/// A made-up key with a valid checksum.
+const API_KEY: &str = "ak_test_0000000000000000000000000000000000000000000_0JaaOf";
+const LOGIN_TOKEN: &str = "valid-token";
+
+/// The server under test, with the fakes that the tests read back.
+struct Server {
+    state: AppState,
+    company_data: Arc<FakeCompanyDataSource>,
+    quota_store: Arc<FakeQuotaStore>,
+}
+
+/// Returns a state without an MCP server, and its count of the calls. The state knows [`API_KEY`]
+/// and [`LOGIN_TOKEN`] of one account on the free plan.
+async fn state_without_mcp_server() -> (AppState, Arc<FakeQuotaStore>) {
+    let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+    let api_keys = Arc::new(FakeApiKeyRepository::default());
+    let record = ApiKeyRecord {
+        key_id: ApiKeyId::from_uuid(Uuid::from_u128(1)),
+        account_id,
+        name: ApiKeyName::new("Claude")
+            .expect("Given a short hardcoded name, the creation should always succeed"),
+        digest: Sha256Digest::of(API_KEY),
+        display_prefix: "ak_test_0000".to_owned(),
+        environment: KeyEnvironment::Test,
+        created_at: Timestamp::UNIX_EPOCH,
+        last_used_at: None,
+        revoked_at: None,
+    };
+    api_keys
+        .persist(record)
+        .await
+        .expect("Given an empty repository, the persist should succeed");
+    let verified_token = VerifiedToken {
+        account_id,
+        session_id: "session-1".to_owned(),
+        expires_at: Timestamp::MAX,
+    };
+    let verifier = FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token);
+    let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
+    let state = AppState::new(Arc::new(verifier), sample_plan_limits())
+        .with_api_keys(ApiKeys::new(api_keys, KeyEnvironment::Test))
+        .with_account_plans(Arc::new(FakeAccountPlanRepository::default()))
+        .with_quota_store(Arc::clone(&quota_store) as _);
+    (state, quota_store)
+}
+
+/// Returns a server whose tools read `company_data`.
+async fn server(company_data: FakeCompanyDataSource) -> Server {
+    let company_data = Arc::new(company_data);
+    let (state, quota_store) = state_without_mcp_server().await;
+    Server {
+        state: state.with_mcp_server(McpServer::new(Arc::clone(&company_data) as _)),
+        company_data,
+        quota_store,
+    }
+}
+
+/// Returns a server that holds the sample company.
+async fn sample_server() -> Server {
+    server(FakeCompanyDataSource::holding([sample_company_file()])).await
+}
+
+impl Server {
+    async fn send(&self, request: Request<Body>) -> Response {
+        api::router(InternalDocs::Disabled, self.state.clone())
+            .oneshot(request)
+            .await
+            .expect("Given the router's infallible service, calling it should always succeed")
+    }
+
+    /// Sends `message` with [`API_KEY`].
+    async fn post(&self, message: &Value) -> Response {
+        self.send(request(Some(API_KEY), message)).await
+    }
+}
+
+/// Returns a `POST` of `message`, with `credential` as the bearer credential if there is one.
+fn request(credential: Option<&str>, message: &Value) -> Request<Body> {
+    let mut request = Request::post("/mcp")
+        .header(HOST, "api.example.com")
+        .header(ACCEPT, "application/json, text/event-stream")
+        .header(CONTENT_TYPE, "application/json");
+    if let Some(credential) = credential {
+        request = request.header(AUTHORIZATION, format!("Bearer {credential}"));
+    }
+    request
+        .body(Body::from(message.to_string()))
+        .expect("Given a hardcoded path and headers, building the request should always succeed")
+}
+
+fn initialize() -> Value {
+    json!({
+        "jsonrpc": "2.0", "id": 1, "method": "initialize",
+        "params": {
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": { "name": "test", "version": "1" }
+        }
+    })
+}
+
+fn list_tools() -> Value {
+    json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })
+}
+
+fn call_find_company(query: &str) -> Value {
+    json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "find_company", "arguments": { "query": query } }
+    })
+}
+
+async fn body_of(response: Response) -> Value {
+    let body = response
+        .into_body()
+        .collect()
+        .await
+        .expect("Given a body in memory, reading it should always succeed")
+        .to_bytes();
+    serde_json::from_slice(&body).expect("Given an answer of the server, it should be JSON")
+}
+
+#[tokio::test]
+async fn should_name_the_server_when_a_client_starts() {
+    let server = sample_server().await;
+    let message = initialize();
+
+    let expected_result = json!("arkadic");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["serverInfo"]["name"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_list_the_tools_when_a_client_asks_for_them() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = json!(["find_company"]);
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = json!(
+        answer["result"]["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|tool| tool["name"].clone())
+            .collect::<Vec<_>>()
+    );
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_find_the_company_when_the_tool_gets_a_ticker() {
+    let server = sample_server().await;
+    let message = call_find_company("smpl");
+
+    let expected_result = json!({
+        "matches": [{ "cik": "0000000001", "name": "Sample Corp", "tickers": ["SMPL"] }],
+        "more_matches": false,
+    });
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_a_tool_error_when_the_search_is_empty() {
+    let server = sample_server().await;
+    let message = call_find_company("  ");
+
+    let expected_result = json!({
+        "content": [{
+            "type": "text",
+            "text": "[EmptySearch] The search is empty, give a name, a ticker, or a CIK"
+        }],
+        "isError": true,
+    });
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_a_tool_error_when_the_search_is_a_number() {
+    let server = sample_server().await;
+    let mut message = call_find_company("");
+    message["params"]["arguments"]["query"] = json!(320_193);
+
+    let expected_result = json!({ "isError": true, "text": "failed to deserialize parameters: invalid type: number, expected a string" });
+
+    let answer = body_of(server.post(&message).await).await;
+    let answer = &answer["result"];
+    let result = json!({ "isError": answer["isError"], "text": answer["content"][0]["text"] });
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_without_the_cause_when_the_company_data_cannot_be_read() {
+    let error = CompanyDataError::FailedCompanyDataRead {
+        file: "companies.json".to_owned(),
+        reason: "the server has no such file".to_owned(),
+    };
+    let server = server(FakeCompanyDataSource::failing(error)).await;
+    let message = call_find_company("sample");
+
+    let expected_result =
+        json!("[UnavailableData] The company data is not available now, try again in a minute");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_unauthorized_and_read_no_data_when_the_call_has_no_key() {
+    let server = sample_server().await;
+    let message = call_find_company("sample");
+
+    let expected_result = (StatusCode::UNAUTHORIZED, 0);
+
+    let response = server.send(request(None, &message)).await;
+    let result = (response.status(), server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_unauthorized_and_read_no_data_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = call_find_company("sample");
+
+    let expected_result = (StatusCode::UNAUTHORIZED, 0);
+
+    let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
+    let result = (response.status(), server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_ask_for_an_api_key_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = json!("api_key_required");
+
+    let answer = body_of(server.send(request(Some(LOGIN_TOKEN), &message)).await).await;
+    let result = answer["code"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_challenge_with_invalid_token_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = Some(HeaderValue::from_static(r#"Bearer error="invalid_token""#));
+
+    let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
+    let result = response.headers().get(WWW_AUTHENTICATE).cloned();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_write_no_log_line_when_a_client_asks_for_the_tools() {
+    let server = sample_server().await;
+    let message = list_tools();
+    let buffer = Buffer::default();
+    let _guard = tracing::subscriber::set_default(api_subscriber(buffer.clone()));
+
+    let expected_result = "";
+
+    let _ = body_of(server.post(&message).await).await;
+    let result = buffer.text();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_not_implemented_when_the_state_has_no_mcp_server() {
+    let (state, _) = state_without_mcp_server().await;
+    let message = list_tools();
+    let request = request(Some(API_KEY), &message);
+
+    let expected_result = StatusCode::NOT_IMPLEMENTED;
+
+    let result = api::router(InternalDocs::Disabled, state)
+        .oneshot(request)
+        .await
+        .expect("Given the router's infallible service, calling it should always succeed")
+        .status();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits of the free plan allow 2 calls per minute.
+#[tokio::test]
+async fn should_answer_with_too_many_requests_when_a_tool_call_passes_the_limit() {
+    let server = sample_server().await;
+    let message = call_find_company("sample");
+
+    let expected_result = StatusCode::TOO_MANY_REQUESTS;
+
+    let _ = server.post(&message).await;
+    let _ = server.post(&message).await;
+    let result = server.post(&message).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_only_the_tool_call_when_a_client_connects_and_calls_a_tool() {
+    let server = sample_server().await;
+    let messages = [initialize(), list_tools(), call_find_company("sample")];
+
+    let expected_result = 1;
+
+    for message in &messages {
+        let _ = server.post(message).await;
+    }
+    let result = server.quota_store.consumes();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_accepted_when_the_message_is_a_notification() {
+    let server = sample_server().await;
+    let message = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+
+    let expected_result = StatusCode::ACCEPTED;
+
+    let result = server.post(&message).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_offer_a_known_revision_when_a_client_starts_with_an_unknown_one() {
+    let server = sample_server().await;
+    let mut message = initialize();
+    message["params"]["protocolVersion"] = json!("1999-01-01");
+
+    let expected_result = json!("2025-11-25");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["protocolVersion"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+/// Returns the call for the list of tools of a client that names `revision` in each request, as
+/// revision 2026-07-28 and later ones do.
+fn list_tools_with_revision(revision: &'static str) -> Request<Body> {
+    let message = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/list",
+        "params": { "_meta": {
+            "io.modelcontextprotocol/protocolVersion": revision,
+            "io.modelcontextprotocol/clientInfo": { "name": "test", "version": "1" },
+            "io.modelcontextprotocol/clientCapabilities": {}
+        } }
+    });
+    let mut request = request(Some(API_KEY), &message);
+    let headers = request.headers_mut();
+    headers.insert("mcp-protocol-version", HeaderValue::from_static(revision));
+    headers.insert("mcp-method", HeaderValue::from_static("tools/list"));
+    request
+}
+
+#[tokio::test]
+async fn should_list_the_tools_when_a_client_of_revision_2026_07_28_starts_without_initialize() {
+    let server = sample_server().await;
+    let request = list_tools_with_revision("2026-07-28");
+
+    let expected_result = json!("find_company");
+
+    let answer = body_of(server.send(request).await).await;
+    let result = answer["result"]["tools"][0]["name"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_list_the_supported_revisions_when_a_request_names_an_unknown_one() {
+    let server = sample_server().await;
+    let request = list_tools_with_revision("2099-01-01");
+
+    let expected_result = json!({
+        "code": -32022,
+        "supported": ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25", "2026-07-28"],
+    });
+
+    let answer = body_of(server.send(request).await).await;
+    let error = &answer["error"];
+    let result = json!({ "code": error["code"], "supported": error["data"]["supported"] });
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_run_no_tool_when_the_body_holds_an_array_of_messages() {
+    let server = sample_server().await;
+    let message = json!([call_find_company("sample"), call_find_company("sample")]);
+
+    let expected_result = (StatusCode::BAD_REQUEST, 0);
+
+    let response = server.post(&message).await;
+    let result = (response.status(), server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_bad_request_when_the_body_has_more_than_64_kb() {
+    let server = sample_server().await;
+    let message = call_find_company(&"a".repeat(64 * 1024));
+
+    let expected_result = StatusCode::BAD_REQUEST;
+
+    let result = server.post(&message).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_forbidden_when_a_web_page_calls() {
+    let server = sample_server().await;
+    let message = list_tools();
+    let mut request = request(Some(API_KEY), &message);
+    let origin = HeaderValue::from_static("https://example.com");
+    request.headers_mut().insert(ORIGIN, origin);
+
+    let expected_result = StatusCode::FORBIDDEN;
+
+    let result = server.send(request).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_method_not_allowed_and_count_no_call_when_a_client_opens_a_stream() {
+    let server = sample_server().await;
+    let message = json!(null);
+    let mut request = request(Some(API_KEY), &message);
+    *request.method_mut() = Method::GET;
+
+    let expected_result = (StatusCode::METHOD_NOT_ALLOWED, 0);
+
+    let response = server.send(request).await;
+    let result = (response.status(), server.quota_store.consumes());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_the_code_of_json_rpc_when_the_method_is_unknown() {
+    let server = sample_server().await;
+    let message = json!({ "jsonrpc": "2.0", "id": 1, "method": "made/up" });
+
+    let expected_result = json!(-32601);
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["error"]["code"].clone();
+
+    assert_eq!(result, expected_result);
+}

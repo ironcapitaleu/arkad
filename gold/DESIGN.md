@@ -1161,10 +1161,11 @@ Gold writes a row only for a value of an alias rule or a part rule. Under both, 
 so the `value` of a row is the value of the segment. The export stops the release if a row names no value of `segments`
 or another amount. It does not read the filed amount a second time.
 
-A segment value has no row in two cases:
+A segment value has no row in three cases:
 
 - Silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank segment.
 - Gold has no text for its rule.
+- The filing gives the amount of the year only the dates of the fourth quarter, so the fact covers another period.
 
 The table **`shares`** is optional. It has one row per count of `shares` that comes from one filed fact, sorted by
 member and period end:

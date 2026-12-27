@@ -20,9 +20,9 @@ pub mod problem;
 pub mod quota;
 pub mod request_id;
 
-/// Logs a failure of a middleware as an `error` event, and returns the
+/// Logs a failure of a request as an `error` event, and returns the
 /// [`ApiError::InternalError`] that the client gets.
-fn log_failure(message: &str, path: &str) -> ApiError {
+pub(crate) fn log_failure(message: &str, path: &str) -> ApiError {
     tracing::error!(
         event = %ApiEvent::RequestFailed,
         message = %message,

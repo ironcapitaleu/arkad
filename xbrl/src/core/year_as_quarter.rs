@@ -28,7 +28,7 @@ const PARTS_PER_SHARE: u32 = 3;
 
 /// The lines that a filer reports as an amount in one direction. If such a line has a year below its nine
 /// months, the year or the nine months are wrong.
-const ONE_DIRECTION: [CanonicalElementKind; 30] = [
+pub(super) const ONE_DIRECTION: [CanonicalElementKind; 30] = [
     IncomeStatementConcept::Revenue.element(),
     IncomeStatementConcept::CustomerRevenue.element(),
     IncomeStatementConcept::LeaseIncome.element(),
@@ -103,20 +103,20 @@ pub fn without_years_as_quarters(candidates: &[Candidate]) -> Cow<'_, [Candidate
 }
 
 /// The entity, the concept, the unit, and the dimensions of the amounts that one test compares.
-type Line<'a> = (&'a EntityId, CanonicalElementKind, &'a Unit, &'a Dimensions);
+pub(super) type Line<'a> = (&'a EntityId, CanonicalElementKind, &'a Unit, &'a Dimensions);
 
 /// The value of one candidate and the period it covers.
-struct Amount<'a> {
-    period: Duration,
-    value: &'a BigDecimal,
-    decimals: Option<Decimals>,
+pub(super) struct Amount<'a> {
+    pub(super) period: Duration,
+    pub(super) value: &'a BigDecimal,
+    pub(super) decimals: Option<Decimals>,
 }
 
 /// The amounts of each line that cover a year or nine months.
-struct Flows<'a>(BTreeMap<Line<'a>, Vec<Amount<'a>>>);
+pub(super) struct Flows<'a>(BTreeMap<Line<'a>, Vec<Amount<'a>>>);
 
 impl<'a> Flows<'a> {
-    fn new(candidates: &'a [Candidate]) -> Self {
+    pub(super) fn new(candidates: &'a [Candidate]) -> Self {
         let mut lines: BTreeMap<Line<'a>, Vec<Amount<'a>>> = BTreeMap::new();
         for candidate in candidates {
             if let Some(amount) = amount_of(candidate)
@@ -128,8 +128,13 @@ impl<'a> Flows<'a> {
         Self(lines)
     }
 
+    /// Returns the amounts of `line` that cover a year or nine months.
+    pub(super) fn of<'s>(&'s self, line: &Line<'s>) -> &'s [Amount<'s>] {
+        self.0.get(line).map_or(&[], Vec::as_slice)
+    }
+
     /// Returns `true` if `candidate` has the dates of a quarter and the amount of the year.
-    fn hold_the_year_of(&self, candidate: &Candidate) -> bool {
+    pub(super) fn hold_the_year_of(&self, candidate: &Candidate) -> bool {
         let Some(quarter) = amount_of(candidate) else {
             return false;
         };
@@ -139,9 +144,7 @@ impl<'a> Flows<'a> {
         {
             return false;
         }
-        let Some(amounts) = self.0.get(&line_of(candidate)) else {
-            return false;
-        };
+        let amounts = self.of(&line_of(candidate));
         let years: Vec<&Amount<'_>> = amounts
             .iter()
             .filter(|amount| {
@@ -196,12 +199,12 @@ fn is_large_per_share(nine_months: &Amount<'_>, quarter: &Amount<'_>) -> bool {
 }
 
 /// Returns `true` if `unit` is a currency or a ratio, such as an amount per share, and no count.
-fn is_amount(unit: &Unit) -> bool {
+pub(super) fn is_amount(unit: &Unit) -> bool {
     unit.is_currency() || !unit.denominator().is_empty()
 }
 
 /// Returns `true` if `value` is larger than the rounding of `amounts` can explain.
-fn exceeds_rounding(value: &BigDecimal, amounts: [&Amount<'_>; 3]) -> bool {
+pub(super) fn exceeds_rounding(value: &BigDecimal, amounts: [&Amount<'_>; 3]) -> bool {
     let rounding: BigDecimal = amounts
         .iter()
         .filter_map(|amount| match amount.decimals? {
@@ -213,7 +216,7 @@ fn exceeds_rounding(value: &BigDecimal, amounts: [&Amount<'_>; 3]) -> bool {
 }
 
 /// Returns the line of `candidate`.
-const fn line_of(candidate: &Candidate) -> Line<'_> {
+pub(super) const fn line_of(candidate: &Candidate) -> Line<'_> {
     (
         &candidate.entity,
         candidate.concept,
@@ -223,7 +226,7 @@ const fn line_of(candidate: &Candidate) -> Line<'_> {
 }
 
 /// Returns the amount of `candidate`, or `None` for an instant and for a value that a conflict blocks.
-const fn amount_of(candidate: &Candidate) -> Option<Amount<'_>> {
+pub(super) const fn amount_of(candidate: &Candidate) -> Option<Amount<'_>> {
     match (&candidate.period, &candidate.value) {
         (
             Period::Duration(period),
@@ -240,7 +243,7 @@ const fn amount_of(candidate: &Candidate) -> Option<Amount<'_>> {
 }
 
 /// Returns `true` if `nine_months` starts with `year` and leaves one quarter of it.
-fn are_first_nine_months(nine_months: Duration, year: Duration) -> bool {
+pub(super) fn are_first_nine_months(nine_months: Duration, year: Duration) -> bool {
     nine_months.quarters() == NINE_MONTHS_LENGTH
         && is_near(nine_months.start(), year.start())
         && nine_months

@@ -66,6 +66,7 @@ variables {
   plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
   api_key_environment       = "test"
   api_internal_docs_enabled = true
+  site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
 }
 

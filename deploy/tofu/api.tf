@@ -69,6 +69,11 @@ resource "google_cloud_run_v2_service" "api" {
       }
 
       env {
+        name  = "SITE_URL"
+        value = var.site_url
+      }
+
+      env {
         name  = "PLAN_LIMITS"
         value = var.plan_limits
       }
