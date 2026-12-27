@@ -122,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn should_return_the_facts_and_the_rules_of_the_yearly_figure() {
+    fn should_return_the_facts_and_the_rules_for_the_yearly_figure() {
         let body = company();
 
         let expected_result = Some(FigureSource {
