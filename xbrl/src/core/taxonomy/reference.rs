@@ -135,6 +135,12 @@ pub struct PartAliases {
     /// that a filer uses as the new name of the total is not in the list, for example
     /// `InterestExpenseNonoperating`.
     pub narrow_parts: Vec<ConceptName>,
+    /// The parts that count only if the calculation linkbase of the filer proves them, after [`PartAliases::parts`].
+    /// The part rule never picks one of them.
+    /// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) holds the proof. For example,
+    /// `RegulatedOperatingRevenue` is the whole revenue of a regulated utility. A utility with other businesses
+    /// reports the same concept for one of them.
+    pub parts_only_proven: Vec<ConceptName>,
 }
 
 /// An axis whose members hold only a detail of the company, for [`PartAliases::detail_axes`].
@@ -401,6 +407,7 @@ mod tests {
             ],
             other_part_totals: vec![],
             parts_checked_for_segments: vec![],
+            parts_only_proven: vec![],
             narrow_parts: vec![],
             parts_proven_on_axis: vec![],
             parts_only_without: vec![],

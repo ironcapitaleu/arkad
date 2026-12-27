@@ -248,6 +248,9 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
 
+`mirror_filed_amounts` holds only facts without dimensions. So a value that a combined report gives only under the
+member of the filer gets no row, and its `amount` is still in `statement_lines`.
+
 A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
 lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
 `files.sql` has no text for these rules.
@@ -536,7 +539,10 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Year end.** `fiscal_year_end` is the nearest annual period end of the company within 7 days of the date of the
   report. If there is none, it is the date of the report, which a Notes file rounds to the end of a month.
 - **Unit.** The instance unit of a report wins over its Notes unit.
-- **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
+- **Two shares.** If a report gives one member two different shares of one year, the member has no row.
+- **Two members.** If a report gives two members the same share and their names differ only in the spelling, one row
+  stays. A member with a link wins, then the longer member. The case, the punctuation, a final `Member`, and `US` for
+  `UnitedStates` count as spelling. If the shares differ, both keep their rows ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 3).
 - **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
   `NoSingleCustomer`. These members name no customer, so they give no row.
 - **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
