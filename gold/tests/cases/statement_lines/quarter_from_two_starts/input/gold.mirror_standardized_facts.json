@@ -202,5 +202,89 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-25-000002",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "GrossProfit",
+    "period_start": "2024-01-29",
+    "period_end": "2024-07-28",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 600,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "GrossProfit",
+    "period_start": "2024-01-28",
+    "period_end": "2024-10-27",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "Revenue",
+    "period_start": "2024-07-29",
+    "period_end": "2024-10-27",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000007",
+    "concept": "CostOfRevenue",
+    "period_start": "2024-07-29",
+    "period_end": "2024-10-27",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 200,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000007-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-31",
+    "period_end": "2024-07-28",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-27",
+    "period_end": "2024-07-28",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 600,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2024-01-28",
+    "period_end": "2024-10-27",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000008-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]

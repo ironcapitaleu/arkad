@@ -131,7 +131,7 @@ WITH
     -- year-to-date value, then the nearest starts. Both values are of one kind, or both are
     -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
     -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
-    -- For a GrossProfit and an OperatingExpenses, only the same start counts. `gross_profit` and
+    -- For GrossProfit and OperatingExpenses, only the same start counts. `gross_profit` and
     -- `operating_expenses` derive them, and a filed total of OperatingExpenses can hold the cost of revenue.
     SELECT
       quarter_ends.cik,

@@ -106,5 +106,41 @@
     "filed": "2025-12-11",
     "period_of_report": "2025-11-02",
     "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000007-25-000001",
+    "cik": "0000000007",
+    "accession_number": "0000000007-25-000001",
+    "form": "10-Q",
+    "filed": "2025-09-12",
+    "period_of_report": "2025-08-03",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000007-25-000002",
+    "cik": "0000000007",
+    "accession_number": "0000000007-25-000002",
+    "form": "10-Q",
+    "filed": "2025-12-11",
+    "period_of_report": "2025-11-02",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000008-25-000001",
+    "cik": "0000000008",
+    "accession_number": "0000000008-25-000001",
+    "form": "10-Q",
+    "filed": "2025-09-12",
+    "period_of_report": "2025-08-03",
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000000008-25-000002",
+    "cik": "0000000008",
+    "accession_number": "0000000008-25-000002",
+    "form": "10-Q",
+    "filed": "2025-12-11",
+    "period_of_report": "2025-11-02",
+    "source": "instance"
   }
 ]

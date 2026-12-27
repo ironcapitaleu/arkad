@@ -51,13 +51,15 @@ other than zero, from silver on 2026-12-27:
 | 63 and more | 1,602 | 2.1% | 7.4% |
 
 - **4 days (chosen).** At 1 to 4 days, 80% of the differences are equal, and 91% lie at most 2% away. With the same
-  start, it is 87% and 96%. So about 9% of the new values can be more than 2% wrong.
+  start, it is 87% and 96%. The new values are not in the table, because silver lacks them. As an estimate, about
+  9% of them are more than 2% wrong. The table also counts pairs of two kinds, which gold skips.
 - **6 or 7 days.** At 6 days, 92% lie at most 2% away, but at 5 days only 65% do. The limit stops before that drop.
 - **The same start only.** It leaves 3,946 quarterly values empty.
 - **Without decision 3**, `OperatingExpenses` of two companies changes to a total with the cost of revenue. For
-  example, the value of Exelixis at 2016-12-30 changes from 11,181,000 to 38,698,000 USD.
+  example, the value of Exelixis at 2016-12-30 changes from 11,181,000 to 38,698,000 USD. Decision 3 leaves 11
+  quarterly values empty that such a pair can fill.
 - **Without decision 4**, 25 trailing values change. Some become wrong: `CostOfRevenue` of MACOM at 2014-10-03
-  changes from 45,075,000 to 6,703,000 USD.
+  changes from 45,075,000 to 6,703,000 USD. The quarters before and after it hold 62,150,000 and 49,137,000 USD.
 
 ## Consequences
 
@@ -71,7 +73,8 @@ Measured on 2026-12-27 on the same silver values, with the old and the new SQL:
 
 ## Sources
 
-- The tables `mirror_standardized_facts` and `statement_periods` of the gold dataset in dev, read on 2026-12-27.
+- The tables `mirror_standardized_facts` and `statement_periods` of the gold dataset in dev, read on 2026-12-27, from
+  the build `0971f019-98d6-4c28-be9b-6398074bd4bd`.
   The query below gives the table.
 - The 10-Q `0001185185-25-002043` of Hooker Furnishings.
 

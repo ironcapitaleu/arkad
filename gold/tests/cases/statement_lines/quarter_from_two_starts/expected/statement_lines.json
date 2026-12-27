@@ -94,5 +94,53 @@
     "filed": "2025-12-11",
     "trailing_value": 70,
     "sources": []
+  },
+  {
+    "cik": "0000000007",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "Revenue",
+    "value": 300,
+    "derived": false,
+    "filing_id": "sec:0000000007-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 300,
+    "sources": []
+  },
+  {
+    "cik": "0000000007",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "CostOfRevenue",
+    "value": 200,
+    "derived": false,
+    "filing_id": "sec:0000000007-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 200,
+    "sources": []
+  },
+  {
+    "cik": "0000000007",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "GrossProfit",
+    "value": 100,
+    "derived": true,
+    "filing_id": "sec:0000000007-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 100,
+    "sources": []
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "OperatingCashFlow",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000008-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 400,
+    "sources": []
   }
 ]

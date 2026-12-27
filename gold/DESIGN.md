@@ -426,7 +426,7 @@ quarter of silver:
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
 the previous period end up to the period end, so a quarter of 14 weeks in a 53-week year needs no
-other rule.
+other rule. If the two starts are really different days, the value is off by up to 4 days.
 
 With a first value of four quarters, gold derives a fourth quarter where silver holds none. Gold
 does not apply the checks of the rule `core/period/q4-from-fy`, such as the minimum length of the
