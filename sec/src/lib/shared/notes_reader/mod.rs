@@ -71,23 +71,26 @@ const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCas
 /// of other owners and the preferred dividends from the net income.
 const INCOME_FOR_COMMON_SHAREHOLDERS: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
 
+/// The US GAAP element of the total of the liabilities and the equity. Its sum shows which line is the equity of the parent.
+const LIABILITIES_AND_EQUITY: &str = "LiabilitiesAndStockholdersEquity";
+
 /// The texts of the column `stmt` of the rows with labels that a rule reads: the cash flow statement, the income
-/// statement, and the statement of comprehensive income.
-const LABELED_STATEMENTS: [&str; 3] = ["CF", "IS", "CI"];
+/// statement, the statement of comprehensive income, and the balance sheet.
+const LABELED_STATEMENTS: [&str; 4] = ["CF", "IS", "CI", "BS"];
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
-/// It also holds the labels of the lines of these sums. They come from the cash flow statement, the income statement, and
-/// the statement of comprehensive income.
+/// It also holds the labels of the lines of these sums. They come from the cash flow statement, the income statement,
+/// the statement of comprehensive income, and the balance sheet.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
 ///
 /// The filed sums hold a group of `cal.tsv` if one of these is true:
 ///
-/// - A parent is an investing total, the operating income, the pretax income, or the net income available to common
-///   shareholders.
+/// - A parent is an investing total, the operating income, the pretax income, the net income available to common
+///   shareholders, or the total of the liabilities and the equity.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
@@ -292,6 +295,7 @@ fn filed_sums(
             || ptag == OPERATING_INCOME
             || ptag.starts_with(PRETAX_INCOME_PREFIX)
             || ptag == INCOME_FOR_COMMON_SHAREHOLDERS
+            || ptag == LIABILITIES_AND_EQUITY
             || ctag.starts_with(OPERATING_TOTAL_PREFIX)
             || ctag == INCOME_TAX
             || ctag.starts_with(CASH_WITH_RESTRICTED_CASH_PREFIX);
@@ -675,6 +679,22 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_label_when_the_balance_sheet_shows_a_line_of_the_sum() {
+        let row = (
+            SELECTED_ADSH,
+            "BS",
+            "CapitalExpenditures",
+            "Capital spending",
+        );
+
+        let expected_result = vec!["Capital spending"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_label_when_the_income_statement_shows_a_line_of_the_sum() {
         let row = (
             SELECTED_ADSH,
@@ -691,10 +711,10 @@ mod tests {
     }
 
     #[test]
-    fn should_leave_out_the_label_when_the_balance_sheet_shows_the_line() {
+    fn should_leave_out_the_label_when_an_unclassified_statement_shows_the_line() {
         let row = (
             SELECTED_ADSH,
-            "BS",
+            "UN",
             "CapitalExpenditures",
             "Capital spending",
         );
@@ -873,6 +893,33 @@ mod tests {
         ]);
 
         let expected_result = vec!["ProfitLoss", "PreferredStockDividends"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_whole_group_when_the_liabilities_and_the_equity_are_its_sum() {
+        let maps = maps_with_cal(&[
+            (
+                SELECTED_ADSH,
+                "2",
+                "1",
+                LIABILITIES_AND_EQUITY,
+                "Liabilities",
+            ),
+            (
+                SELECTED_ADSH,
+                "2",
+                "2",
+                LIABILITIES_AND_EQUITY,
+                "CommonEquity",
+            ),
+            (SELECTED_ADSH, "2", "3", "CommonEquity", "RetainedEarnings"),
+        ]);
+
+        let expected_result = vec!["Liabilities", "CommonEquity", "RetainedEarnings"];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 

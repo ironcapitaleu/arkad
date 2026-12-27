@@ -1735,6 +1735,9 @@ pub const COMPREHENSIVE_INCOME_PART_RULE: &str = "us-gaap/part/comprehensive-inc
 /// The ID of the part rule of [`IncomeStatementConcept::NetIncomeAttributableToParent`].
 pub const NET_INCOME_ATTRIBUTABLE_TO_PARENT_PART_RULE: &str =
     "us-gaap/part/net-income-attributable-to-parent@1";
+/// The ID of the part rule of [`BalanceSheetConcept::EquityAttributableToParent`].
+pub const EQUITY_ATTRIBUTABLE_TO_PARENT_PART_RULE: &str =
+    "us-gaap/part/equity-attributable-to-parent@1";
 /// The ID of the part rule of [`BalanceSheetConcept::Deposits`].
 pub const DEPOSITS_PART_RULE: &str = "us-gaap/part/deposits@1";
 /// The ID of the part rule of [`BalanceSheetConcept::FuturePolicyBenefits`].
@@ -1987,6 +1990,15 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     // It is the net income of the parent only if the parent pays no preferred dividends. Only the calculation of the filer
     // shows this.
     .with_parts_only_proven(&["NetIncomeLossAvailableToCommonStockholdersBasic"]),
+    // The US GAAP elements have no part of this equity. Only a line that the filer named itself can count, if its
+    // calculation proves it.
+    PartDefinition::new(
+        BalanceSheetConcept::EquityAttributableToParent.element(),
+        &[],
+        &[],
+        &[],
+        EQUITY_ATTRIBUTABLE_TO_PARENT_PART_RULE,
+    ),
     PartDefinition::new(
         BalanceSheetConcept::Equity.element(),
         &["StockholdersEquity"],

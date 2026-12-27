@@ -49,7 +49,7 @@ const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority"
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
 /// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
-/// interests, so the filing then gets no value.
+/// interests, so this rule then gives no value.
 const NO_SHARE_OF_OTHERS: [&str; 6] = [
     "accretion",
     "redemption",
@@ -254,7 +254,11 @@ fn is_other_total(present: &Candidate, proven: &Candidate, whole: &ConceptAliase
     }
 }
 
-fn aliases_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> Option<&ConceptAliases> {
+/// Returns the alias list of `element`.
+pub(super) fn aliases_of(
+    plugin: &dyn Taxonomy,
+    element: CanonicalElementKind,
+) -> Option<&ConceptAliases> {
     plugin
         .aliases()
         .iter()
@@ -278,7 +282,7 @@ fn first_part<'a>(
 
 /// Returns the only line that the filer named itself and that `is_proven` accepts, with its
 /// value. A concept is one of the filer if no plug-in resolves its family.
-fn own_line<'a>(
+pub(super) fn own_line<'a>(
     registry: &Registry<'_>,
     values: &Values<'a>,
     is_proven: impl Fn(&ConceptName) -> bool,
@@ -292,7 +296,7 @@ fn own_line<'a>(
 }
 
 /// Returns the candidate of `whole` with the value of `part`.
-fn candidate(
+pub(super) fn candidate(
     plugin: &dyn Taxonomy,
     whole: &ConceptAliases,
     key: &PeriodKey,
@@ -458,7 +462,7 @@ fn is_left_of(
 /// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`], and none holds a text of
 /// [`NO_SHARE_OF_OTHERS`]. If one of them names preferred stock, one of them must name a subsidiary, because the parent can
 /// also have preferred stock.
-fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+pub(super) fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
     let texts: Vec<String> = std::iter::once(line.local_name())
         .chain(labels.of(line))
         .map(str::to_lowercase)

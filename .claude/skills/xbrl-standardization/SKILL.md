@@ -55,7 +55,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. A blocked
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). The net income available to common
-     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners
+     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners.
+     `core::parent_equity` takes a line that the filer named itself as the equity of the parent in the same way
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). By
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the

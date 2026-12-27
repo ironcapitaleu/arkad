@@ -43,6 +43,7 @@
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
 //! - [`product_level`]: The level of each product value of one filing: a total or a part.
+//! - [`parent_equity`]: The line of the filer that its calculation linkbase proves to be the equity of the parent.
 //! - [`proven_part`]: The part that the calculation linkbase of the filer proves to be the whole.
 //! - [`release`]: The taxonomy release of a plug-in.
 //! - [`required_check`]: The check for required standard concepts without a value.
@@ -93,6 +94,7 @@ pub mod line_labels;
 pub mod line_sum;
 pub mod member_label;
 mod member_total;
+pub mod parent_equity;
 pub mod period;
 pub mod period_identity;
 pub mod period_template;

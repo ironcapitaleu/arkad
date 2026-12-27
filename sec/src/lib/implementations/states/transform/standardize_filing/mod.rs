@@ -48,6 +48,7 @@ use xbrl::core::dedup::more_precise;
 use xbrl::core::filed_sum::add_filed_sums;
 use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
+use xbrl::core::parent_equity::add_parent_equity;
 use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
@@ -115,7 +116,14 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
+        let equity = add_parent_equity(
+            proven,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
+        let flows = add_flow_parts(equity, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(lined, &copies, registry);
         let filed = add_filed_sums(
@@ -581,6 +589,53 @@ mod tests {
         let result = values_of(
             input,
             IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+        )
+        .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_equity_line_of_the_filer_when_the_label_names_a_subsidiary() {
+        let mut equity = instant("StockholdersEquity", "100");
+        equity.concept = NamespaceFamily::new("wec")
+            .and_then(|family| ConceptName::new(family, "TotalCommonShareholdersEquity"))
+            .expect("Given a hardcoded prefix and name, the creation should always succeed");
+        let retained = instant("RetainedEarningsAccumulatedDeficit", "100");
+        let liabilities = instant("Liabilities", "50");
+        let preferred = instant("PreferredStockValue", "3");
+        let balance = instant("LiabilitiesAndStockholdersEquity", "153");
+        let arc = |parent: &AsIsFact, child: &AsIsFact| CalculationArc {
+            role: "2".to_owned(),
+            parent: parent.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(1),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![
+                arc(&equity, &retained),
+                arc(&balance, &liabilities),
+                arc(&balance, &equity),
+                arc(&balance, &preferred),
+            ],
+            line_labels: LineLabels::from_iter([(
+                preferred.concept.clone(),
+                "Preferred stock of subsidiary".to_owned(),
+            )]),
+            ..quarterly_report(
+                "4931",
+                vec![equity, retained, liabilities, preferred, balance],
+            )
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/equity-attributable-to-parent@1".to_owned(),
+            BigDecimal::from(100),
+        )];
+
+        let result = values_of(
+            input,
+            BalanceSheetConcept::EquityAttributableToParent.element(),
         )
         .await;
 
