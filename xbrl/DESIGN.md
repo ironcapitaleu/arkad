@@ -2624,6 +2624,10 @@ must be the only line with a value before the tax. The part then counts with the
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
+If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
+McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`. If two such lines pass, neither counts
+(Amendment 2 of the same ADR).
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
@@ -3725,7 +3729,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
-  linkbase of the filer proves to be the whole. It has
+  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.

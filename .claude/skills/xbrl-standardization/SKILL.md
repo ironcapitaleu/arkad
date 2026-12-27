@@ -45,7 +45,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
      part counts if it is the only addition on the way to the operating income (`xbrl/DESIGN.md`, "Revenue of
-     Banks, Utilities, and Producers"). A blocked pretax income part counts if the filer subtracts the income tax from it
+     Banks, Utilities, and Producers"). A blocked pretax income part counts if the filer subtracts the income tax from it. A line that the filer
+     names itself can count too, if its name holds `BeforeIncomeTaxes`
      ("Lines of the Bank")
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). By
