@@ -109,8 +109,20 @@
           "type": "BIGNUMERIC",
           "mode": "NULLABLE",
           "description": "The count of shares of the class, null if the transform blocked it"
+        },
+        {
+          "name": "element",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The element of the filed fact that the count copies, such as `CommonStockSharesOutstanding`. Null if silver names no input or more than one"
         }
       ]
+    },
+    {
+      "name": "element",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The element of the filed fact that the total copies, such as `CommonStockSharesOutstanding`. Null if silver names no input or more than one"
     }
   ]
 }

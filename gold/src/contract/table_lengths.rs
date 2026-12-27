@@ -20,8 +20,8 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 /// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
 /// the `shares_outstanding` of each class), each entry of `share_counts.counts` (`period_ends`,
 /// `values`, `filed`, and `period_starts` unless it is null), `segments` (`fiscal_year_ends` and the `revenue` and
-/// `operating_income` of each segment), `filings`, `provenance.facts`, and `provenance.segments`.
-/// `layouts.json` holds no table.
+/// `operating_income` of each segment), `filings`, and the tables `facts`, `segments`, and `shares` of
+/// `provenance`. `layouts.json` holds no table.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
 ///
@@ -95,6 +95,10 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
             tables.push((
                 "provenance.segments".to_owned(),
                 columns(&body["provenance"]["segments"], "axis"),
+            ));
+            tables.push((
+                "provenance.shares".to_owned(),
+                columns(&body["provenance"]["shares"], "period_end"),
             ));
             tables
         }
@@ -190,6 +194,23 @@ mod tests {
         let expected_result = Err(CheckFailure::new(
             FileCheck::TableLengths,
             "Table 'provenance.facts' has 2 entries in 'element' and 1 in 'accession_number'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_share_facts_when_one_has_no_value() {
+        let body = json!({"provenance": {"shares": {
+            "period_end": ["2025-12-31", "2026-03-31"],
+            "value": [120]
+        }}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'provenance.shares' has 2 entries in 'period_end' and 1 in 'value'",
         ));
 
         let result = check_table_lengths(FileKind::Company, &body);

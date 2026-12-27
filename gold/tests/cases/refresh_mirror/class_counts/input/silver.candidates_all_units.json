@@ -16,7 +16,21 @@
     "unit_key": "2026-12-03",
     "file_name": "gs://arkad-dev-516509-datasets/candidates/source=instance/unit_key=2026-12-03/v-b/part-0.parquet",
     "scope": null,
-    "inputs": []
+    "inputs": [
+      {
+        "item": {
+          "filing_id": "sec:0001652044-26-000084",
+          "concept_family": "us-gaap",
+          "concept_name": "CommonStockSharesOutstanding",
+          "taxonomy_version": "us-gaap/2026",
+          "period_end": "2026-09-30",
+          "quarters": 0,
+          "unit": "shares",
+          "dimensions": [],
+          "copy_rank": 0
+        }
+      }
+    ]
   },
   {
     "filing_id": "sec:0001652044-26-000084",

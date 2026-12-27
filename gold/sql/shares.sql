@@ -1,4 +1,4 @@
--- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_average_shares, gold.mirror_filings, gold.mirror_standardized_facts, gold.statement_periods, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-970, STA-972, STA-992.
+-- Table: shares. Inputs: gold.mirror_share_totals, gold.mirror_average_shares, gold.mirror_filings, gold.mirror_standardized_facts, gold.statement_periods, gold.split_events, gold.mirror_member_labels. Tickets: STA-709, STA-772, STA-848, STA-904, STA-970, STA-972, STA-992, STA-1145.
 -- One row per count of shares outstanding of a company: per CIK and balance sheet date.
 -- gold/DESIGN.md, "`shares`", holds the rule. The CTEs from `facts` to `scaled` are the same in
 -- `split_events.sql`: a change to one file needs the same change in the other.
@@ -15,6 +15,9 @@ WITH
       share_total.period_end,
       share_total.value AS total,
       share_total.classes,
+      share_total.rule,
+      share_total.element,
+      share_total.input_members,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
       -- members. The version of the rule does not count.
       CONCAT(
@@ -83,14 +86,14 @@ WITH
       cik,
       period_end,
       ARRAY_AGG(
-        STRUCT(total, filed)
+        STRUCT(total, filed, filing_id, rule, element, input_members)
         ORDER BY filed DESC, accepted DESC, filing_id DESC
         LIMIT 1
       )[OFFSET(0)] AS latest,
       ARRAY_AGG(
         IF(
           EXISTS (SELECT 1 FROM UNNEST(classes) AS class WHERE class.value IS NOT NULL),
-          STRUCT(total, classes, filed),
+          STRUCT(total, classes, filed, filing_id),
           NULL
         )
         IGNORE NULLS
@@ -385,6 +388,19 @@ WITH
       cik,
       period_end,
       latest.total * latest_factor AS shares,
+      -- The filed fact that the count copies, and the splits that the fact does not hold yet.
+      IF(
+        latest.element IS NULL,
+        NULL,
+        STRUCT(
+          latest.filing_id,
+          latest.rule,
+          latest.element,
+          latest.total AS value,
+          CAST(latest_factor AS FLOAT64) AS later_splits,
+          latest.input_members AS dimensions
+        )
+      ) AS fact,
       CAST(first_factor AS FLOAT64) AS split_factor,
       -- The classes count only if the total of their filing, after splits, is within 1% of the
       -- total of the date. A later filing can restate a total by a small amount. A blocked class has
@@ -393,7 +409,21 @@ WITH
         ABS(latest_with_classes.total * class_factor - latest.total * latest_factor)
           < 0.01 * latest.total * latest_factor,
         ARRAY(
-          SELECT AS STRUCT class.axis, class.member, class.value * class_factor AS shares
+          SELECT AS STRUCT
+            class.axis,
+            class.member,
+            class.value * class_factor AS shares,
+            IF(
+              class.element IS NULL,
+              NULL,
+              STRUCT(
+                latest_with_classes.filing_id,
+                class.axis,
+                class.element,
+                class.value,
+                CAST(class_factor AS FLOAT64) AS later_splits
+              )
+            ) AS fact
           FROM UNNEST(latest_with_classes.classes) AS class
           WHERE class.value IS NOT NULL
         ),
@@ -436,7 +466,7 @@ WITH
   ),
   -- One class per member and date. A member on two axes keeps the axis that sorts first.
   class_counts AS (
-    SELECT complete.cik, complete.period_end, class.member, class.shares
+    SELECT complete.cik, complete.period_end, class.member, class.shares, class.fact
     FROM complete, UNNEST(complete.classes) AS class
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY complete.cik, complete.period_end, class.member
@@ -495,7 +525,8 @@ WITH
               r'\1 \2'
             )
           ) AS name,
-          CAST(ROUND(class_counts.shares) AS INT64) AS shares
+          CAST(ROUND(class_counts.shares) AS INT64) AS shares,
+          class_counts.fact
         )
         ORDER BY class_counts.member
       ) AS classes
@@ -508,6 +539,7 @@ SELECT
   complete.period_end,
   CAST(ROUND(complete.shares) AS INT64) AS shares_outstanding,
   complete.split_factor,
-  IFNULL(named_classes.classes, []) AS classes
+  IFNULL(named_classes.classes, []) AS classes,
+  complete.fact
 FROM complete
 LEFT JOIN named_classes USING (cik, period_end)

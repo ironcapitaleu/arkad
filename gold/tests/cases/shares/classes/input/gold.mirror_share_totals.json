@@ -10,12 +10,14 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassA",
-        "value": "100000000"
+        "value": "100000000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
         "member": "CommonClassB",
-        "value": "200000000"
+        "value": "200000000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
@@ -30,7 +32,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T21:00:00Z",
     "source": "instance",
-    "unit_key": "2020-02-01"
+    "unit_key": "2020-02-01",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000001-20-000002",
@@ -72,7 +75,8 @@
     "filed": "2020-08-01",
     "accepted": "2020-08-01T21:00:00Z",
     "source": "instance",
-    "unit_key": "2020-08-01"
+    "unit_key": "2020-08-01",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000002-20-000001",
