@@ -1114,8 +1114,8 @@ are in `left_out` with the reason `not_capital_expenditure`.
 
 ## Plausibility Checks
 
-`FileCheck` tests the form of a file and the provenance of its values. The crate `assay` tests if the
-values of a company file contradict each other. [`assay/DESIGN.md`](../assay/DESIGN.md) describes each check, its thresholds,
+`FileCheck` tests the form of a file and the provenance of its values. The crate `data_quality` tests if the
+values of a company file contradict each other. [`data_quality/DESIGN.md`](../data_quality/DESIGN.md) describes each check, its thresholds,
 and its known false hits. [`design/daily_build.md`](design/daily_build.md), "Plausibility Report",
 says where the hits go.
 

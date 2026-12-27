@@ -1,7 +1,6 @@
-//! # Assay
+//! # Data Quality
 //!
-//! Provides the [`PlausibilityCheck`]s that find suspect values in the company data of arkad. An
-//! assay is the test of how pure a metal is, and this crate tests the company files.
+//! Provides the [`PlausibilityCheck`]s that find suspect values in the company data of arkad.
 //!
 //! A plausibility check tests if the values of a company file contradict each other. A **hit** is a
 //! date of the file with such a value. It is a suspect, not a proven fault, and the check only

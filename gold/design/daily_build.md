@@ -808,7 +808,7 @@ company file, and `companies.json` lists each company file once.
 
 ### Plausibility Report
 
-The job runs the checks of [`assay/DESIGN.md`](../../assay/DESIGN.md) on each company file, after the
+The job runs the checks of [`data_quality/DESIGN.md`](../../data_quality/DESIGN.md) on each company file, after the
 ten checks above. After the pointer, it writes the hits to `plausibility.json` in the folder of the
 release. If that write fails, the job logs the `warn` event `plausibility_report_write_failed`, and
 the release stays valid. For each check, the object holds the `version` of the rule, the `count` of
