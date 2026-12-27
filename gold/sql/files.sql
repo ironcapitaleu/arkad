@@ -464,7 +464,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/proven-sum/operating-cash-flow@1',
       'Operating cash flow of the continuing operations + operating cash flow of the discontinued operations',
-      'The filing reports no total, so its two parts add up. The sums of the filing or its change in cash prove that the parts are separate.'
+      'The filing reports no total, or its total holds only the continuing operations. The sums of the filing or its change in cash prove that the two parts are separate.'
     ),
     STRUCT(
       'us-gaap/proven-part/operating-cash-flow@1',
@@ -811,7 +811,12 @@ line_rules AS (
         NULL,
         element
       )
-      WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN 'us-gaap/alias/operating-cash-flow@1'
+      -- A filer can give the continuing operations the element of the total. The discontinued operations then count next to it.
+      WHEN 'NetCashProvidedByUsedInOperatingActivities' THEN IF(
+        COUNTIF(element = 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations') OVER filed_period > 0,
+        'us-gaap/proven-sum/operating-cash-flow@1',
+        'us-gaap/alias/operating-cash-flow@1'
+      )
       WHEN 'CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations' THEN 'us-gaap/proven-sum/operating-cash-flow@1'
       -- The continuing operations count next to the discontinued operations, hold them, or stand alone.
       WHEN 'NetCashProvidedByUsedInOperatingActivitiesContinuingOperations' THEN CASE
