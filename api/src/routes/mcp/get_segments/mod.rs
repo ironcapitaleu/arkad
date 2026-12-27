@@ -360,8 +360,25 @@ mod tests {
     }
 
     #[test]
-    fn should_suggest_no_axis_when_the_call_names_one() {
+    fn should_suggest_no_axis_when_the_entries_have_one_axis() {
         let file = file_with_42_products();
+        let input = input();
+
+        let expected_result = Ok(
+            "2 entries are left out. Their revenue in the latest year is smaller or has no value."
+                .to_owned(),
+        );
+
+        let result = call(&file, &input).map(|answer| answer.notes[1].clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_suggest_no_axis_when_the_call_names_one() {
+        let mut file = file_with_42_products();
+        let region = entry(SegmentAxis::Geographic, "Europe", [None, Some(50)]);
+        file.segments.segments.push(region);
         let input = GetSegmentsInput {
             axis: Some(SegmentAxis::Product),
             ..input()
