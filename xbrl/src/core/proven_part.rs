@@ -463,18 +463,23 @@ fn is_left_of(
 /// [`NO_SHARE_OF_OTHERS`]. If one of them names preferred stock, one of them must name a subsidiary, because the parent can
 /// also have preferred stock.
 pub(super) fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
-    let texts: Vec<String> = std::iter::once(line.local_name())
+    names_one_of(line, labels, &OTHER_OWNERS)
+        && !names_one_of(line, labels, &NO_SHARE_OF_OTHERS)
+        && (!names_one_of(line, labels, &["prefer"]) || names_one_of(line, labels, &["subsidiar"]))
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`]. Unlike [`belongs_to_other_owners`],
+/// it is also `true` if the owners of the parent can have a part of the amount.
+pub(super) fn names_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &OTHER_OWNERS)
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of `words`.
+fn names_one_of(line: &ConceptName, labels: &LineLabels, words: &[&str]) -> bool {
+    std::iter::once(line.local_name())
         .chain(labels.of(line))
         .map(str::to_lowercase)
-        .collect();
-    let names_one_of = |words: &[&str]| {
-        texts
-            .iter()
-            .any(|text| words.iter().any(|word| text.contains(word)))
-    };
-    names_one_of(&OTHER_OWNERS)
-        && !names_one_of(&NO_SHARE_OF_OTHERS)
-        && (!names_one_of(&["prefer"]) || names_one_of(&["subsidiar"]))
+        .any(|text| words.iter().any(|word| text.contains(word)))
 }
 
 /// Returns `true` if the name of `line` holds [`PRETAX_NAME`] and names no gain or loss after it. For example,

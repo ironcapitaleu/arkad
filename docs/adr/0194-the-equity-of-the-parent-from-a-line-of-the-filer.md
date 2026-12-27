@@ -28,7 +28,8 @@ An element of the filer has no published meaning, so no alias can name it.
 
 1. **A line that the filer named itself counts as the equity of the parent if the calculation linkbase proves it.** One role
    must hold two sums, and the lines of both must give the filed value.
-2. **The sum of the line adds the retained earnings.** No line with a value in it belongs to other owners.
+2. **The sum of the line adds the retained earnings.** No line with a value in it names other owners, a
+   debt, a liability, or temporary equity. So a total capitalization does not count.
 3. **A second sum adds the line, and next to it stand only liabilities and other owners.** The liabilities are the total, the
    current, and the noncurrent liabilities. Treasury stock, other comprehensive income, or preferred stock of the parent next
    to the line stops the rule, because the line is then only a part.
@@ -54,6 +55,9 @@ derived values. No candidate of another rule changes.
 
 ## Consequences
 
+- An interest of other owners whose name and labels hold none of the words, such as "Limited partners of the operating
+  partnership", counts as equity of the parent. The measured files hold no such case.
+- A redeemable interest "at redemption value" next to the line stops the rule, so the present value stays.
 - Few filers have such a line, so the rule changes few values.
 - Sky Harbour and Full Truck Alliance have such a line and get no value from the rule. They report their common stock only
   by class, so the lines do not give the filed value. Their derived value stays.

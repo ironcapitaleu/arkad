@@ -2656,10 +2656,11 @@ out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-i
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
 two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
 
-- The line adds the retained earnings, and no line of its sum belongs to other owners.
+- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
+A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
 The rule only fills a gap, and if two lines pass, neither counts
 ([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
 
@@ -3439,9 +3440,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
-  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
-  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
+  the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
+  `PretaxIncome`, `NetIncomeAttributableToParent`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
