@@ -299,8 +299,8 @@ against the filings.
 
 ### Decision
 
-1. **The section gets the optional list `share_counts`.** It names only the filing and the element of each count,
-   because `share_counts` already holds the filed value. It groups the counts by element.
+1. **The section gets the optional list `share_counts`.** It names only the filing and the element of each count
+   with a known element, because `share_counts` already holds the filed value. It groups the counts by element.
 2. **The export compares the periods.** If an entry names a period without a count, or two entries name one period, the
    release stops. It does not read the filed count a second time.
 3. **`schema_version` stays 4**, for the reason of Amendment 5.

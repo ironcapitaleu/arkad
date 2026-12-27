@@ -1167,8 +1167,8 @@ share_fact_lists AS (
   GROUP BY cik
 ),
 
--- The filing and the element of each value of `share_counts`, one entry per concept, place, member, axis, and
--- element. A count is one filed fact, so `share_counts` already holds the amount.
+-- The filing and the element of each value of `share_counts` with a known element, one entry per concept, place,
+-- member, axis, and element. Such a value is one filed fact, so `share_counts` already holds the amount.
 share_count_facts AS (
   SELECT
     cik,
