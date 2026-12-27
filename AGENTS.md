@@ -62,6 +62,14 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 `get`, and `ReadRepository` stays unchanged. The marker `ReadListRepository` combines the two
 ([`repository_listing.md`](storage/design/data_model/repository_listing.md), "The Trait").
 
+### Missing or Wrong Figures
+
+If a figure of a company is missing or wrong, follow the [`xbrl-standardization`
+skill](.claude/skills/xbrl-standardization/SKILL.md), "Order of Work for a Missing or Wrong Figure". Our rules name the line,
+and the calculation linkbase of the filing is the fallback that proves it. An empty figure needs a proven reason, or it
+counts as an open gap. This rule stays at the level of a skill, because no script can tell if an author looked at the
+linkbase first.
+
 ### Architecture Decision Records
 
 An ADR records one decision that later work must follow, with the facts and assumptions behind it

@@ -3,10 +3,10 @@ name: xbrl-standardization
 description: >
   Use when work on the xbrl crate turns filed facts into standardized facts: mapping US GAAP
   concepts to standard concepts, alias lists, resolution tiers and confidence levels, identity
-  checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
-  adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
+  checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, a
+  missing or wrong figure of a company, or adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.9
+version: 0.4.0
 ---
 
 # XBRL Standardization
@@ -40,6 +40,33 @@ The finding of a failed check carries the weakest confidence of its inputs.
 A fact with the axis `LegalEntity` belongs to one registrant of a combined report. Never map it to the filer by the name
 of its member. `adapter::edgar::registrant::FilerFacts` does it only if the filing proves the member
 (`xbrl/DESIGN.md`, "Coregistrants").
+
+## Order of Work for a Missing or Wrong Figure
+
+Follow these steps for every figure and every company. Go to the next step only if the step before gives no answer.
+Rules name the line, and the filing proves the sum
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md)).
+
+1. **Look for an existing rule.** Search the resolution rules, the ADRs, and the open PRs. A merged rule can wait for a full
+   replay. In that case, build nothing.
+2. **Check the synonym rules.** Add an element to a list only if the element always means the figure.
+3. **Let the filing prove the line.** Read its calculation linkbase. Find the fixed point of the figure, such as the
+   line from which the income tax is subtracted. If a list cannot name the element, this step decides. This holds for an
+   element of the filer and for a standard element with another meaning. The lines must add up to the filed value.
+4. **Prove that the figure is rightly empty.** This needs a named reason, such as a fund without revenue. "The filing has no
+   such line" needs two facts: the statement shows no such line, and no standard element of the figure is in the
+   filing. Read the lines and their labels from the presentation and label linkbases, never from an HTML page.
+5. **Leave the figure empty, and count it as an open gap.** An empty figure without a proof is a gap, never a success.
+
+For each new rule:
+
+- Write one rule for all companies. Never patch one company.
+- Before you build it, count the companies that it reaches. Name the filings that prove it, with their accession numbers.
+- If more than one line passes the proof, show no value.
+- If the rule replaces a present value, ADR 0188, decision 4, asks for a run of the benchmark first.
+
+The linkbase cannot prove every figure. Most earnings per share are no sum, so they need rules for the share classes and
+the partnership units. The operating income has no fixed point, so the linkbase alone does not find it.
 
 ## Resolution Procedure
 
