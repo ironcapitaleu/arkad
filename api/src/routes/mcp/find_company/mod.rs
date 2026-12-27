@@ -23,20 +23,9 @@ pub struct FindCompanyInput {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct FindCompanyAnswer {
     /// The best matches, the best one first. Empty if no company matches.
-    pub matches: Vec<CompanyMatch>,
+    pub matches: Vec<ListedCompany>,
     /// Whether more companies match than the answer holds.
     pub more_matches: bool,
-}
-
-/// One company that matches the search.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct CompanyMatch {
-    /// The CIK, the input of the other tools.
-    pub cik: Cik,
-    /// The name of the company.
-    pub name: String,
-    /// The tickers, the main one first.
-    pub tickers: Vec<String>,
 }
 
 /// How well a company matches a search, the best kind first.
@@ -80,11 +69,7 @@ pub fn find_company(
         matches: matches
             .into_iter()
             .take(MAX_MATCHES)
-            .map(|(_, company)| CompanyMatch {
-                cik: company.cik.clone(),
-                name: company.name.clone(),
-                tickers: company.tickers.clone(),
-            })
+            .map(|(_, company)| company.clone())
             .collect(),
     })
 }

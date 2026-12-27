@@ -9,9 +9,9 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
-calls count toward the quota.
+calls count toward the quota. [The guide](../docs/mcp.md) says how to connect Claude.
 
-Status: `/mcp` offers `find_company`. No code implements `get_financials` and `get_segments` yet.
+Status: `/mcp` offers the three tools.
 
 ## Path of a Call
 
@@ -125,9 +125,12 @@ ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDon
 | `periods` | number | 1 to 12, counted back from the latest. Default 5 |
 | `lines` | list of text | 1 to 15 names of a line or a metric. Default: the main lines |
 
-If the file marks a value of a line as derived, such as a fourth quarter, the line has the key
-`derived`, with one `true` or `false` per period. A metric never has the key, because our rules
+If a value in the answer is derived, such as a fourth quarter, the line has the key `derived`, with
+one `true` or `false` per period. A metric never has the key, because our rules
 compute every metric. The description of the tool says so.
+
+Earnings per share are adjusted for later stock splits, as in the company file. So an older figure
+can differ from its filing. The line has no mark for it. The description of the tool says so.
 
 The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
@@ -164,7 +167,8 @@ and `Equity`.
 The answer leaves out an entry with no value in the chosen years, because most of these segments
 ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
 latest year, and an entry without a revenue in that year ranks last. A note gives the number of the
-others. If the call named no `axis`, the note suggests one.
+others. If the entries have two or more axes, the note tells the client to ask for
+one axis.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }
@@ -186,7 +190,7 @@ others. If the call named no `axis`, the note suggests one.
       "operating_income": [72480000000, 86008000000]
     }
   ],
-  "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it."]
+  "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it. Entries of one axis can overlap too, so their sum can differ from the revenue of the company."]
 }
 ```
 
@@ -202,9 +206,12 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | ---- | ------ |
 | An empty figure | `null`, never 0. A note says: "null means that we have no value. It does not mean 0." |
 | A main line that the company does not have | `null` for each period, with the same note |
+| No segment entry for the call | An empty list. A note says: "We have no entry for this call. It does not mean that the company reports none." |
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
+| No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
+| No figures for any period | A tool error that says so |
 | An unknown company | A tool error that asks the client to call `find_company` |
-| An unknown line | A tool error that names the lines and metrics of this company |
+| An unknown line | A tool error that names the lines and metrics of this company for the asked kind of period |
 | An empty search, or an input outside its rule | A tool error that names the rule |
 | A failed read, or a file with an unknown `schema_version` | A tool error that says the data is not available now. The log holds the cause |
 
