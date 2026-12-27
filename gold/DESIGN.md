@@ -161,9 +161,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
 - For capital expenditures, a second test applies, also if both values are confirmed. If the same months exceed the year
-  and come from other filed lines, they do not fit. Months below the year do not fit either if they have the filed lines of
-  nine months that fail this test. Example: the six months of Ventas count purchases of real estate, and its year does not.
-  If the nine months fail the test, the fourth quarter has no `trailing_value`. With the same filed lines, a refund can
+  and come from other filed lines, they do not fit. Months below the year do not fit either if they have exactly the
+  filed lines of the longest part, such as the nine months, and that part fails this test. Example: the six months of Ventas count purchases of real estate, and its year does not.
+  A derived quarter has no `trailing_value` if its earlier value exceeds the later one with other filed lines. With the same filed lines, a refund can
   explain the difference, so the TTM stays
   ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5).
 
@@ -460,7 +460,7 @@ quarter of silver:
 
 **Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value. This includes a
 fourth quarter that silver derives. The two values are then on two bases, or the filer got a refund, and the filings do not say which. The TTM value still counts the
-difference, because the quarters of a year add up to the year. It does not count if the nine months exceed the year with other
+difference, because the quarters of a year add up to the year. It does not count if its two values come from other
 filed lines ("`screener.json`"). A filed quarter below zero keeps its value
 ([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
 

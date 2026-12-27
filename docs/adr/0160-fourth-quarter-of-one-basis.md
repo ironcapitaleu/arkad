@@ -135,9 +135,12 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:**
   1. If the same months exceed the year, and the two values come from different filed elements, the year to date
      gives no TTM of the capital expenditures.
-  2. Months below the year give no TTM either if they come from the elements of nine months that exceed the year in this way.
-     Months with elements of their own still count, as the three months of Ventas do.
-  3. If the nine months exceed the year in the same way, the fourth quarter has no `trailing_value`. This limits decision 2
+  2. Months below the year give no TTM either if they come from exactly the elements of the longest part, such as the nine
+     months, and that part exceeds the year in this way. Other months still count. The three months of Ventas have
+     the line "Capital expenditures", as the year does, but another element: `PaymentsToAcquireOtherProductiveAssets`
+     (0000740260-26-000018).
+  3. A derived quarter has no `trailing_value` if its earlier value exceeds the later one, and the two come from different
+     elements. Such a quarter can be the second, the third, or the fourth. This limits decision 2
      of [ADR 0201](0201-no-derived-capital-expenditures-below-zero.md).
   4. An older value of the same months does not take the place of a value that does not fit.
   5. The year itself stays the TTM at its own end.
@@ -146,10 +149,14 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Why not the same elements:** a refund can lower the year. Regions Financial has 155 million USD in 2025 and 200 million in
   its nine months, from one element.
 - **Evidence:** the gold release of 2026-12-27. The nine months exceed the latest year at 146 active companies. At 38, the
-  elements differ. 34 of them have a quarter after that year and a free cash flow for the TTM.
-- **Limits:** if no part exceeds the year, a mix does not show. The test also does not compare the year to date with the same
+  elements differ. With the second and the third quarters, and the quarters after that year, 62 companies have a derived
+  quarter whose earlier value exceeds the later one with other elements. 55 of them have a quarter after that year and a
+  free cash flow for the TTM.
+- **Limits:** if no part exceeds the year, a mix does not show. For months below the year, the test reads only the longest
+  part and needs exactly the same elements. If a line was zero in the first months, or only a shorter part exceeds the
+  year, a mix can pass. The test also does not compare the year to date with the same
   months of the year before. If a filer renames its line and gets a refund, the TTM is lost.
-- **Consequence:** the 34 companies lose the TTM, unless the subtracted months fit. No one has measured how many keep one.
+- **Consequence:** the 55 companies lose the TTM, unless the year and its months fit. No one has measured how many keep one.
   No replay is needed.
 
 ## Options Considered

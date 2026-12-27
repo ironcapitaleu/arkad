@@ -106,7 +106,7 @@ WITH
         [],
         [STRUCT(1 AS sign, facts.rule, facts.inputs, facts.concept, FALSE AS year_to_date_difference)]
       ) AS sources,
-      FALSE AS exceeds_year
+      FALSE AS has_other_lines_above
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -161,10 +161,9 @@ WITH
           STRUCT(-1 AS sign, earlier.rule, earlier.inputs, earlier.concept, TRUE AS year_to_date_difference)
         ]
       ) AS sources,
-      -- The nine months exceed the year with other filed lines.
-      later.quarters = 4
-        AND earlier.value > later.value
-        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS exceeds_year
+      -- The earlier value exceeds the later one with other filed lines, so the difference mixes two bases.
+      earlier.value > later.value
+        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above
     FROM quarter_ends
     JOIN cumulative AS later
       ON later.cik = quarter_ends.cik
@@ -244,14 +243,14 @@ WITH
     -- `trailing_value`. An annual line has none.
     -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
     -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the
-    -- year. If the nine months exceed the year with other filed lines, the two bases are certain, and it has none.
+    -- year. If the earlier value has other filed lines, the two bases are certain, and it has none.
     SELECT
-      line.* EXCEPT (is_on_two_bases, exceeds_year) REPLACE (
+      line.* EXCEPT (is_on_two_bases, has_other_lines_above) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
         IF(line.is_on_two_bases, [], line.sources) AS sources
       ),
       CASE
-        WHEN line.block = 'annual' OR line.exceeds_year THEN NULL
+        WHEN line.block = 'annual' OR line.has_other_lines_above THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value
@@ -365,8 +364,8 @@ WITH
             DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
           ) AS ends_on_same_day,
           last_year.filed AS last_year_filed, last_year.period_end AS last_year_end,
-          -- With other filed lines, the same months do not fit if they exceed the year, or if they have the lines of a longer
-          -- part that does.
+          -- With other filed lines, the same months do not fit if they exceed the year, or if they have exactly the lines
+          -- of the longest part and that part does.
           last_year.payment_elements IS NOT DISTINCT FROM year.payment_elements
             OR (
               last_year.value <= year.value
