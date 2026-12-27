@@ -186,8 +186,9 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 ### Output Tables
 
 Each output table has one SQL file of the same name, and each is clustered by `cik`. An amount is
-`BIGNUMERIC`, a ratio is `FLOAT64`. A row with a `null` value stays out of `statement_lines` and
-`metrics`.
+`BIGNUMERIC`, a ratio is `FLOAT64`. A row with a `null` value stays out of `metrics`.
+`statement_lines` holds one only for a derived quarter of `CapitalExpenditures` below zero, because its `trailing_value`
+still counts.
 
 | Table | One row per | Columns | Feeds |
 | ----- | ----------- | ------- | ----- |

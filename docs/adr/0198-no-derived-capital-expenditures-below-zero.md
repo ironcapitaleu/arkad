@@ -1,4 +1,4 @@
-# ADR 0197: No Derived Capital Expenditures Below Zero
+# ADR 0198: No Derived Capital Expenditures Below Zero
 
 | Field | Value |
 | ----- | ----- |
@@ -19,14 +19,15 @@ In the release of 2026-12-27, 4,461 of 204,142 derived quarters are below zero (
 ## Assumptions
 
 - Capital expenditures are a payment. A refund can make a quarter negative, but the filed quarters show that this is rare.
-- The product rather shows no figure than one without a meaning.
+- The product shows no figure if the figure has no meaning.
 
 ## Decision
 
 1. **A derived quarter of `CapitalExpenditures` below zero has no value.** This covers the quarters that gold derives and the
    fourth quarters that silver derives.
-2. **The difference still counts in the trailing twelve months.** The quarters of a year add up to the year, so the sum stays
-   right if one quarter is too low and the next one is too high.
+2. **The difference still counts in the trailing twelve months.** The quarters of a year add up to the year. The
+   difference takes back what the quarters before it hold too much. If the twelve months start inside that year, the sum can
+   still mix two bases.
 3. **A filed quarter below zero keeps its value.** The filer reports it.
 
 ## Options Considered
@@ -42,8 +43,8 @@ In the release of 2026-12-27, 4,461 of 204,142 derived quarters are below zero (
 
 - The free cash flow of such a quarter is empty too.
 - A small refund that only the difference shows is lost.
-- If the basis changes, but the difference stays above zero, the quarter still shows a wrong value. The quarter after an
-  empty one can also be too high or too low.
+- If the basis changes, but the difference stays above zero, the quarter still shows a wrong value. The quarters before
+  and after an empty one can also be too high or too low.
 - The next gold build shows the change. It needs no replay.
 
 ## Sources

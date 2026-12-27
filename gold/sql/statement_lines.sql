@@ -1,5 +1,6 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015, STA-1077, STA-1141.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
+-- A derived quarter of `CapitalExpenditures` below zero also has a row, but no value.
 -- The block `trailing` holds the twelve months that end at a quarter end, from the values of a year and of the
 -- year to date. Only `screener` reads it.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
@@ -227,8 +228,8 @@ WITH
   reported_lines AS (
     -- A quarterly line without a row in `newest_fourth_quarters` keeps its value as the
     -- `trailing_value`. An annual line has none.
-    -- Capital expenditures below zero in a derived quarter show that its two values are on two bases. The quarter then has
-    -- no value. Its `trailing_value` stays, because the quarters of a year add up to the year.
+    -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
+    -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the year.
     SELECT
       line.* EXCEPT (is_on_two_bases) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
