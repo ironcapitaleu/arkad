@@ -46,6 +46,7 @@ use xbrl::core::alias::resolve_aliases;
 use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
 use xbrl::core::dedup::more_precise;
+use xbrl::core::entity_split::add_split_lines;
 use xbrl::core::filed_sum::add_filed_sums;
 use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
@@ -100,7 +101,7 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
-    /// the equity of the parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
+    /// the equity of the parent, the flow parts, the balance line, the entity split, the line sum, the filed sum, the share total, the share places, and the
     /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -128,7 +129,8 @@ impl State for StandardizeFiling {
         );
         let flows = add_flow_parts(equity, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
-        let summed = add_line_sums(lined, &copies, registry);
+        let split = add_split_lines(lined, &copies, registry);
+        let summed = add_line_sums(split, &copies, registry);
         let filed = add_filed_sums(
             summed,
             &copies,
@@ -696,6 +698,41 @@ mod tests {
         )];
 
         let result = values_of(input, BalanceSheetConcept::CashAndEquivalents.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_cash_without_the_funds_when_the_filing_reports_it_apart_from_the_funds()
+     {
+        let cash_of = |member: &str, value: &str| {
+            let mut cash = instant("CashAndCashEquivalentsAtCarryingValue", value);
+            cash.context.dimensions = Dimensions::new([("ConsolidatedEntities", member)])
+                .expect("Given one hardcoded pair, the creation should always succeed");
+            cash
+        };
+        let facts = vec![
+            cash_of("ConsolidatedEntityExcludingVie", "30"),
+            cash_of("VariableInterestEntityPrimaryBeneficiary", "5"),
+            instant(
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                "35",
+            ),
+        ];
+        let input = quarterly_report("6282", facts);
+
+        let expected_result = vec!["us-gaap/entity-split/cash-and-equivalents@1".to_owned()];
+
+        let result: Vec<String> = output_of(input)
+            .await
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.dimensions.is_empty())
+            .filter(|candidate| {
+                candidate.concept == BalanceSheetConcept::CashAndEquivalents.element()
+            })
+            .map(|candidate| candidate.rule.to_string())
+            .collect();
 
         assert_eq!(result, expected_result);
     }

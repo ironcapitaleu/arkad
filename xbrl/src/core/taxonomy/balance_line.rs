@@ -1,7 +1,7 @@
 //! # Balance Line Rules
 //!
 //! Provides the [`BalanceLineRules`] trait, which a plug-in implements next to [`Taxonomy`] to find a line of the
-//! balance sheet that the filer reports with another element.
+//! balance sheet that the filer reports with another element, or only per group of entities.
 //!
 //! The rules are data. The core runs them, so it names no concept of a taxonomy.
 
@@ -54,4 +54,27 @@ pub struct BalanceLineRule {
     pub extra_word: &'static str,
     /// The starts of the names of elements that contain the word, but report no extra amount alone.
     pub ignored_starts: &'static [&'static str],
+    /// The groups of entities that a filer can report the standard concept for, or `None` if the concept has no such split.
+    pub split: Option<EntitySplit>,
+}
+
+/// The two parts of a line of the balance sheet: the filer without some consolidated entities, and these entities.
+///
+/// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies it. For example, a manager of funds
+/// reports its cash without the consolidated funds, and the cash of the funds.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct EntitySplit {
+    /// The ID of the rule, of the kind [`RuleId::ENTITY_SPLIT_KIND`].
+    pub rule: RuleId,
+    /// The element that each member reports.
+    pub concept: ConceptName,
+    /// The axis of the members, without a prefix.
+    pub axis: &'static str,
+    /// The start of the name of the member that leaves the entities out.
+    pub start: &'static str,
+    /// The members that are no part of the sum, such as the parent company alone.
+    pub ignored_members: &'static [&'static str],
+    /// The elements of the extra amount in the wider element, in priority order, for example restricted cash. Only the
+    /// first with a value counts.
+    pub extras: Vec<ConceptName>,
 }

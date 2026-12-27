@@ -63,6 +63,10 @@ impl RuleId {
     /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
     pub const BALANCE_LINE_KIND: &'static str = "balance-line";
 
+    /// The kind of a rule that takes the amount of the filer without some consolidated entities, as in
+    /// `us-gaap/entity-split/cash-and-equivalents@1`. Its value counts as a filed total.
+    pub const ENTITY_SPLIT_KIND: &'static str = "entity-split";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 

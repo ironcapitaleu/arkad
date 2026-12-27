@@ -22,6 +22,7 @@
 //! - [`dedup`]: The dedup rules of the standardized layer.
 //! - [`elements`]: The standard concept set.
 //! - [`entity_name`]: The name of a company.
+//! - [`entity_split`]: The line of the balance sheet that the filer reports only per group of entities.
 //! - [`fact`]: The as-is fact, its value key, and the types of its fields.
 //! - [`fact_set`]: The standardized facts of one entity and one period.
 //! - [`filed_sum`]: The lines that the calculation linkbase of the filer adds up.
@@ -80,6 +81,7 @@ pub mod currency_codes;
 pub mod dedup;
 pub mod elements;
 pub mod entity_name;
+pub mod entity_split;
 pub mod fact;
 pub mod fact_set;
 pub mod filed_sum;

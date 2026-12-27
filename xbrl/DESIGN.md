@@ -989,6 +989,13 @@ If the wider element is no line of the balance sheet, a line with another elemen
 must equal the wider element, with which most filers end the cash flow statement. The other tests stay (Amendment 2 of the
 same ADR).
 
+**The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
+axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
+`CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
+restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
+this sum. If the sum does not fit, the line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
+the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).

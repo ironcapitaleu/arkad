@@ -30,7 +30,7 @@ use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
 use crate::core::taxonomy::Taxonomy;
-use crate::core::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
+use crate::core::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, EntitySplit};
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
@@ -701,6 +701,15 @@ fn cash_balance_line() -> BalanceLineRule {
         word: "cash",
         extra_word: "restrictedcash",
         ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
+        split: Some(EntitySplit {
+            rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE)
+                .expect("Given a rule ID of the definitions, the parse should always succeed"),
+            concept: concept(US_GAAP_FAMILY, "CashAndCashEquivalentsAtCarryingValue"),
+            axis: "ConsolidatedEntities",
+            start: "ConsolidatedEntityExcluding",
+            ignored_members: &["ParentCompany"],
+            extras: concepts(mappings::ALL_RESTRICTED_CASH),
+        }),
     }
 }
 
