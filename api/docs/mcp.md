@@ -71,7 +71,7 @@ curl -sS -X POST "<api address>/v1/account/api-keys/<key_id>/revoke" \
 
 ## Connect Claude Code
 
-Run this command, paste the key, and press Enter.
+Run this command. Then copy the key from your password manager, paste it, and press Enter.
 
 ```bash
 read -rs ARKADIC_API_KEY
