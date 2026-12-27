@@ -28,5 +28,35 @@
     "cik": "0000000003",
     "block": "quarterly",
     "period_end": "2024-10-27"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2024-07-28"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2024-10-27"
+  },
+  {
+    "cik": "0000000005",
+    "block": "quarterly",
+    "period_end": "2024-07-28"
+  },
+  {
+    "cik": "0000000005",
+    "block": "quarterly",
+    "period_end": "2024-10-27"
+  },
+  {
+    "cik": "0000000006",
+    "block": "quarterly",
+    "period_end": "2024-07-28"
+  },
+  {
+    "cik": "0000000006",
+    "block": "quarterly",
+    "period_end": "2024-10-27"
   }
 ]

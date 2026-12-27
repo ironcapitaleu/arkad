@@ -412,7 +412,8 @@ quarter of silver:
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
 2. Take the value one quarter shorter that ends at the previous quarterly period end of the company. Its start
    lies at most 4 days from the start of the first value, because a filer can give the start of one fiscal year
-   differently in two filings
+   differently in two filings. For `GrossProfit` and `OperatingExpenses`, only the same start counts, because
+   "Derived Subtotals" gives them
    ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md)).
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
    `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter

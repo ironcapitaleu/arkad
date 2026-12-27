@@ -125,12 +125,14 @@ WITH
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
   year_to_date_lines AS (
-    -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
-    -- minus the year-to-date value of the same start that ends at the previous quarter end. A filer can
-    -- give the start of one fiscal year a few days apart in two filings, so the starts can differ by 4 days.
-    -- A pair with the same start wins, then the shortest year-to-date value, then the nearest start. Both values are of one kind, or both are
+    -- A quarter that no filing reports: the year-to-date value that ends at the quarter end, minus the one that
+    -- ends at the previous quarter end. Their starts lie at most 4 days apart, because a filer can give the start
+    -- of one fiscal year differently in two filings. A pair with the same start wins, then the shortest
+    -- year-to-date value, then the nearest starts. Both values are of one kind, or both are
     -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
     -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
+    -- For a GrossProfit and an OperatingExpenses, only the same start counts. `gross_profit` and
+    -- `operating_expenses` derive them, and a filed total of OperatingExpenses can hold the cost of revenue.
     SELECT
       quarter_ends.cik,
       'quarterly' AS block,
@@ -157,6 +159,7 @@ WITH
       ON earlier.cik = later.cik
       AND earlier.concept = later.concept
       AND ABS(DATE_DIFF(earlier.period_start, later.period_start, DAY)) <= 4
+      AND (earlier.period_start = later.period_start OR later.concept NOT IN ('GrossProfit', 'OperatingExpenses'))
       AND earlier.period_end = quarter_ends.previous_end
       AND earlier.quarters = later.quarters - 1
       AND (

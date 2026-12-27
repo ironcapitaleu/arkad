@@ -16,18 +16,24 @@ So the operating cash flow of the quarter to 2024-10-27, -17,648,000 USD, was mi
 ## Assumptions
 
 - Two starts a few days apart are one fiscal year start. If a company changes its business at such a date, as a
-  successor does, the difference mixes two periods. The measurement below includes such cases.
+  successor does, the difference mixes two periods. If the shares of the table below fall in a later measurement,
+  the assumption is false.
 
 ## Decision
 
 1. **The starts of the two values can lie up to 4 days apart.**
 2. **A pair with the same start wins over each other pair.** So no value that such a pair gives changes.
+3. **`GrossProfit` and `OperatingExpenses` still need the same start.** Gold derives both from other lines. Some
+   filers tag all their costs as `OperatingExpenses`, with the cost of revenue. A quarter from such totals can
+   replace a correct derived value.
+4. **The trailing value of a fourth quarter still needs the same start.** This is the year less the nine months in
+   the CTE `newest_fourth_quarters`. The rule `core/period/q4-from-fy@2` of silver needs the same start too.
 
 ## Options Considered
 
-The limit comes from the quarters that silver holds without a period rule, most of them filed directly. For each
-one, the table compares that value with the difference of the two year-to-date values. All companies, silver values of 2026-12-27, USD values
-other than zero:
+The limit comes from the quarters that silver holds without a period rule, most of them filed directly. The table
+compares each one with the difference of the two year-to-date values. It covers all companies and the USD values
+other than zero, from silver on 2026-12-27:
 
 | Days between the starts | Pairs | Equal to the quarter of silver | At most 2% away |
 | ----------------------- | ----- | -------------------------- | --------------- |
@@ -44,23 +50,58 @@ other than zero:
 | 28 to 62 | 2,354 | 5.3% | 16.7% |
 | 63 and more | 1,602 | 2.1% | 7.4% |
 
-- **4 days (chosen).** Up to this limit, the difference is about as good as with the same start.
-- **7 days.** It fits the other date rules of gold, but at 5 days only 56% of the differences are equal.
-- **The same start only.** It leaves 3,957 quarterly values empty.
+- **4 days (chosen).** At 1 to 4 days, 80% of the differences are equal, and 91% lie at most 2% away. With the same
+  start, it is 87% and 96%. So about 9% of the new values can be more than 2% wrong.
+- **6 or 7 days.** At 6 days, 92% lie at most 2% away, but at 5 days only 65% do. The limit stops before that drop.
+- **The same start only.** It leaves 3,946 quarterly values empty.
+- **Without decision 3**, `OperatingExpenses` of two companies changes to a total with the cost of revenue. For
+  example, the value of Exelixis at 2016-12-30 changes from 11,181,000 to 38,698,000 USD.
+- **Without decision 4**, 25 trailing values change. Some become wrong: `CostOfRevenue` of MACOM at 2014-10-03
+  changes from 45,075,000 to 6,703,000 USD.
 
 ## Consequences
 
 Measured on 2026-12-27 on the same silver values, with the old and the new SQL:
 
-- 3,957 quarterly values are new, among them 474 of `OperatingCashFlow` at 261 companies. None is lost.
+- 3,946 quarterly values are new, among them 474 of `OperatingCashFlow` at 261 companies. None is lost, and none
+  changes.
 - The screener gains 15 values of `free_cash_flow_ttm`, such as the one of YETI Holdings. None changes.
-- Two values change, and both were wrong. `OperatingExpenses` of Exelixis at 2016-12-30 is now 38,698,000 USD, and
-  that of Marcus & Millichap at 2017-12-31 is 175,373,000 USD. Each one equals `Revenue` minus `OperatingIncome`.
 - 14 of the 402 new `CapitalExpenditures` and one of the 22 new `Revenue` values are negative. With the same start,
   such values exist too.
 
 ## Sources
 
 - The tables `mirror_standardized_facts` and `statement_periods` of the gold dataset in dev, read on 2026-12-27.
-  No one committed the queries.
+  The query below gives the table.
 - The 10-Q `0001185185-25-002043` of Hooker Furnishings.
+
+```sql
+WITH
+  facts AS (
+    SELECT cik, concept, period_start, period_end, quarters, value, rule
+    FROM gold.mirror_standardized_facts
+    WHERE ARRAY_LENGTH(dimensions) = 0 AND quarters BETWEEN 1 AND 4
+      AND period_start IS NOT NULL AND value IS NOT NULL AND unit = 'USD'
+  ),
+  ends AS (
+    SELECT cik, period_end, LAG(period_end) OVER (PARTITION BY cik ORDER BY period_end) AS previous_end
+    FROM gold.statement_periods
+    WHERE block = 'quarterly'
+  )
+SELECT
+  ABS(DATE_DIFF(later.period_start, earlier.period_start, DAY)) AS days,
+  COUNT(*) AS pairs,
+  COUNTIF(later.value - earlier.value = quarter.value) / COUNT(*) AS equal,
+  COUNTIF(ABS(later.value - earlier.value - quarter.value) <= 0.02 * ABS(quarter.value)) / COUNT(*) AS near
+FROM ends
+JOIN facts AS later ON later.cik = ends.cik AND later.period_end = ends.period_end AND later.quarters > 1
+JOIN facts AS earlier
+  ON earlier.cik = later.cik AND earlier.concept = later.concept
+  AND earlier.period_end = ends.previous_end AND earlier.quarters = later.quarters - 1
+JOIN facts AS quarter
+  ON quarter.cik = later.cik AND quarter.concept = later.concept
+  AND quarter.period_end = later.period_end AND quarter.quarters = 1
+WHERE NOT STARTS_WITH(quarter.rule, 'core/period/') AND quarter.value != 0
+GROUP BY days
+ORDER BY days
+```
