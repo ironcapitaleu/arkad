@@ -540,7 +540,9 @@ pub struct FilingRows {
   ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A unit of
   `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again. A line that the filer names itself can also be the pretax income (Amendment 2 of the
-  same ADR). A unit of `transform_version` 49 or later holds these values.
+  same ADR). A unit of `transform_version` 49 or later holds these values. So can a standard element with another meaning, if
+  its label says that it is the income before the income tax (Amendment 3 of the same ADR). A unit of `transform_version`
+  59 or later holds these values.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay.

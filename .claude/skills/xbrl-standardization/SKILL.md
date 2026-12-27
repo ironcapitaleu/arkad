@@ -57,7 +57,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. It also replaces a
      revenue of the part rule that is one line of it, if one filed sum shows this. A blocked
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
-     count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). The net income available to common
+     count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
+     meaning, if its label says that it is the income before the income tax. The net income available to common
      shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners.
      `core::parent_equity` takes a line that the filer named itself as the equity of the parent. One sum must add the
      retained earnings to the line. A second sum must add the line only to liabilities and shares of other owners
