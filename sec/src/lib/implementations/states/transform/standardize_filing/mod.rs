@@ -54,6 +54,7 @@ use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
+use xbrl::core::zero_revenue::replace_zero_revenues;
 
 use crate::error::State as StateError;
 use crate::shared::filing_context::FilingContext;
@@ -98,8 +99,8 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the equity of the
-    /// parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
+    /// the equity of the parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
     /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -117,8 +118,9 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
+        let revenues = replace_zero_revenues(proven, &copies, &self.input.filed_sums, registry);
         let equity = add_parent_equity(
-            proven,
+            revenues,
             &copies,
             &self.input.filed_sums,
             &self.input.line_labels,
@@ -516,6 +518,32 @@ mod tests {
         let expected_result = vec![(
             "us-gaap/proven-part/revenue@2".to_owned(),
             BigDecimal::from(5196),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::Revenue.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_net_sales_when_the_filer_reports_a_revenue_of_zero() {
+        // Eaton, year 2015, as a quarter.
+        let zero = since(7, "Revenues", "0");
+        let net_sales = since(7, "SalesRevenueNet", "20855");
+        let income = since(7, "OperatingIncomeLoss", "2000");
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "4".to_owned(),
+                parent: income.concept.clone(),
+                child: net_sales.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("3590", vec![zero, net_sales, income])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/alias/revenue@1".to_owned(),
+            BigDecimal::from(20855),
         )];
 
         let result = values_of(input, IncomeStatementConcept::Revenue.element()).await;
