@@ -102,3 +102,53 @@ Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.
 the linkbase shows to be only a part. The limit "only fills a gap" of decision 2 holds for the pretax income until the step
 of ADR 0188 for this figure merges. After that, a proven part still never
 replaces a filed total. A proven total can, if the linkbase shows that the filed line is only a part.
+
+## Amendment 2 (2026-12-27): A Line That the Filer Names Itself Can Be the Pretax Income
+
+Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-27. The owner
+asked for the linkbase as a fallback for Oracle. This amendment answers the open question.
+
+**Reason.** Oracle, McDonald's, LabCorp, Flowserve, and Sterling Infrastructure show their pretax income with an element of
+their own. No list of elements can hold these names, so `PretaxIncome` stays empty.
+
+**Decision.**
+
+1. **If the filing does not prove the wider part, a line that the filer names itself can take its place.** It must pass the
+   same proof: one sum subtracts the income tax from it, the lines give the filed value, and no other line with a value stands
+   before the tax.
+2. **The name of the element must hold `BeforeIncomeTaxes`.** Arbor Realty Trust names its line
+   `...BeforeEquityMethodInvestmentsExtinguishmentOfDebtSaleOfRealEstateIncomeTaxes...`. Its name says that other income
+   is not in the line, although the linkbase shows none (0001253986-26-000063). A gain or a loss after these words stops the
+   line, as in `IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate`.
+3. **If two lines of the filer pass the proof, neither counts, whatever their names are.** A gain or a loss with a
+   value in the sum of the tax also stops the line, because the line can leave it out. The rule does not see a gain or a
+   loss in a sum above, unless the name of the line says it. It finds a gain by the word
+   `Gain`, and a loss by `LossOn` or `LossesOn`. It does not see another spelling. A gain on discontinued operations
+   stops the line too, although it never belongs to the pretax income. An empty value is safer than a wrong one.
+4. **The rule still only fills a gap, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the proof is the
+   same.
+
+**Options.** Measured on 2026-12-27 on the Notes files of 2026-02 to 2026-08 and 2026-10:
+
+| Option | Result |
+| ------ | ------ |
+| **The proof and the name (chosen)** | 107 values of 13 companies |
+| The proof alone | Also accepts Arbor, Welltower, and Hexcel, whose names leave out other income |
+| An approved element per company ([ADR 0174](0174-an-approved-extension-concept-of-one-company.md)) | Needs a decision of the owner for each company |
+
+**Check.** In 14 of the 107 cases, the filing also reports the domestic and the foreign pretax income. Their sum equals the
+line in all 14. In the release of 2026-12-26, the values fill 59 empty quarters and years of 11 companies. Another 11 equal the
+value of the release, and none differs. The other 37 cover six or nine months, repeat a period of an older filing, or
+belong to a company without a file in the release.
+
+**Consequences.**
+
+- Oracle has 19,554 million USD for its fiscal year 2026 (0001193125-26-277521), and McDonald's has 10,897 million USD for 2025
+  (0000063908-26-000035).
+- The line can hold the income of equity method investments, if the filer counts it in its operating income, as Flowserve
+  does. Decision 5 still keeps the line and the alias apart in a derived quarter. It does not keep the line and the wider
+  part apart, because both have the same rule. This matters only if a filer changes its element within a year.
+- A line with another spelling, such as `BeforeIncomeTax`, `BeforeTaxes`, or `BeforeProvisionForIncomeTaxes`, gives no
+  value.
+- Arbor, Welltower, and Hexcel still get no value from their own lines.
+- `TRANSFORM_VERSION` goes to 49. Stored units get the values only after a full replay.

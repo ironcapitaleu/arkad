@@ -89,6 +89,7 @@ mod tests {
     use xbrl::core::concept::NamespaceFamily;
     use xbrl::core::filing::{CompanyAttributes, EntityId, Filing, FilingId};
     use xbrl::core::form::Form;
+    use xbrl::core::line_labels::LineLabels;
 
     use super::*;
     use crate::shared::source_counts::SourceCounts;
@@ -117,6 +118,7 @@ mod tests {
             findings: Vec::new(),
             member_labels: Vec::new(),
             filed_sums: Vec::new(),
+            line_labels: LineLabels::default(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),

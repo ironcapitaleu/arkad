@@ -148,7 +148,11 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them and gives a
-missing revenue or pretax income, and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+missing revenue or pretax income, and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
+
+`NotesMaps::read` also reads `pre.tsv`. It keeps the labels of the cash flow statement for the lines of the kept `cal` rows.
+`add_filed_sums` needs them to sort a line with a general name
+([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 
 ### The Split
 
@@ -238,7 +242,7 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
 4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
-   none, `labels` is `None`, and the filing gives no `member_labels` row. If the file is not
+   none, `labels` is `None`, and the filing gives no `member_labels` row and no `line_labels`. If the file is not
    UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
    finding in place of the rows.
 5. For each filing, it reads the stored calculation file `cal.xml` by `calculations_key`. If the store
@@ -321,6 +325,7 @@ pub struct ParsedFiling {
                                         // InvalidCalculationFile
     pub member_labels: Vec<MemberLabel>,
     pub filed_sums: Vec<CalculationArc>, // the calculation linkbase of the filer
+    pub line_labels: LineLabels,         // the labels of the lines of `filed_sums`
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -489,6 +494,12 @@ pub struct FilingRows {
 - The filed sum also replaces a value of the other rules that differs from it, and confirms a value that is equal
   (Amendment 1 of the same ADR). A unit of `transform_version` 42 or later holds the replaced and the confirmed values. A
   unit of an older version has the value of the other rules, until a full replay writes the unit again.
+- The label of a line decides if a payment for productive assets is a capital expenditure (Amendment 2 of the same ADR). A
+  unit of `transform_version` 51 or later leaves out the purchases of businesses, intangible assets, and digital assets. A unit of an older version counts them, until a full
+  replay writes the unit again.
+- A line that the filing reports only by member can prove the filed sum too (Amendment 3 of the same ADR). A unit of
+  `transform_version` 52 or later holds these values. A unit of an older version has no value there, or one that is not
+  confirmed, until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
   `transform_version` 43 or later holds these values. A unit of an older version has a contract revenue or no value
@@ -500,13 +511,19 @@ pub struct FilingRows {
 - The same linkbase can prove a part of the pretax income
   ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A unit of
   `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full
-  replay writes the unit again.
+  replay writes the unit again. A line that the filer names itself can also be the pretax income (Amendment 2 of the
+  same ADR). A unit of `transform_version` 49 or later holds these values.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay.
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay
+  writes the unit again.
+- The earnings per share of continuing operations stand for the earnings per share of a filing that reports no income
+  outside the continuing operations
+  ([ADR 0191](../../../docs/adr/0191-earnings-per-share-of-continuing-operations.md)). A unit of
+  `transform_version` 50 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

@@ -41,6 +41,10 @@ pub(super) const CAL_COLUMNS: [&str; 8] = [
     "adsh", "grp", "arc", "negative", "ptag", "pversion", "ctag", "cversion",
 ];
 
+/// The columns of `pre.tsv` that give a [`LineLabelRow`](xbrl::adapter::edgar::notes::row::LineLabelRow), after the
+/// filing and the statement.
+pub(super) const PRE_COLUMNS: [&str; 5] = ["adsh", "stmt", "tag", "version", "plabel"];
+
 /// The position in the header of each of `N` columns, in the order of the names they came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Columns<const N: usize>([usize; N]);

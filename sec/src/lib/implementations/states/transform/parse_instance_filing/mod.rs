@@ -5,8 +5,8 @@
 //!
 //! The state decodes the stored bytes as UTF-8, calls the instance parser of `xbrl`, and copies
 //! the counts of the parser into [`SourceCounts`]. It sets the industry of the company from the
-//! input, since the instance has no industry code. It reads the member labels of the
-//! stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
+//! input, since the instance has no industry code. It reads the labels of the members and of the lines of
+//! the filed sums of the stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
 //! no label. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
 //! and gets a [`Finding::InvalidLabelFile`]. It reads the arcs of the stored calculation file
 //! `cal.xml` with the calculation parser of `xbrl`. A filing without a calculation file, or with a
@@ -33,10 +33,9 @@ use state_maschine::prelude::State as SMState;
 use xbrl::adapter::edgar::calculations;
 use xbrl::adapter::edgar::company_facts::SEC_FILING_SOURCE;
 use xbrl::adapter::edgar::instance::{self, InstanceFiling};
-use xbrl::adapter::edgar::labels;
+use xbrl::adapter::edgar::labels::{self, FilingLabels};
 use xbrl::core::filing::FilingId;
 use xbrl::core::finding::Finding;
-use xbrl::core::member_label::MemberLabel;
 use xbrl::core::taxonomy::reference::CalculationArc;
 use xbrl::error::parsing::ParseErrorKind;
 
@@ -55,8 +54,8 @@ pub use constants::STATE_NAME;
 
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
-/// A successful output holds the facts, the filing, and the findings of the parser, the member
-/// labels of the label file, the arcs of the calculation file, the industry of the input, and the fact elements
+/// A successful output holds the facts, the filing, and the findings of the parser, the labels
+/// of the members and of the lines from the label file, the arcs of the calculation file, the industry of the input, and the fact elements
 /// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
@@ -101,8 +100,12 @@ impl State for ParseInstanceFiling {
         let id = FilingId::new(SEC_FILING_SOURCE, accession_number).expect(
             "Given an accession number of digits and dashes, the creation of a filing ID should always succeed",
         );
-        let labels = member_labels(self.input.labels.as_deref(), &id);
         let sums = filed_sums(self.input.calculations.as_deref(), &id);
+        let labels = filing_labels(
+            self.input.labels.as_deref(),
+            &id,
+            sums.as_deref().unwrap_or_default(),
+        );
         let input = InstanceFiling {
             document,
             id,
@@ -112,12 +115,12 @@ impl State for ParseInstanceFiling {
             .map_err(|error| FailedInstanceParse::new(STATE_NAME, error))?;
         let counts = SourceCounts::new(parsed.rows_in, parsed.duplicate_rows, &parsed.findings);
         let mut findings = parsed.findings;
-        let member_labels = labels.unwrap_or_else(|reason| {
+        let labels = labels.unwrap_or_else(|reason| {
             findings.push(Finding::InvalidLabelFile {
                 filing: input.id.clone(),
                 reason,
             });
-            Vec::new()
+            FilingLabels::default()
         });
         let filed_sums = sums.unwrap_or_else(|reason| {
             findings.push(Finding::InvalidCalculationFile {
@@ -136,8 +139,9 @@ impl State for ParseInstanceFiling {
             facts: parsed.facts,
             filing,
             findings,
-            member_labels,
+            member_labels: labels.members,
             filed_sums,
+            line_labels: labels.lines,
             source: self.input.source.clone(),
             industry_source: self.input.industry.clone(),
             counts,
@@ -146,18 +150,22 @@ impl State for ParseInstanceFiling {
     }
 }
 
-/// Returns the member labels of the label file `bytes` of the filing `filing`, or none if the
-/// filing has no label file.
+/// Returns the labels of the label file `bytes` of the filing `filing`, or none if the filing has no label file. `sums`
+/// are the filed sums whose lines need a label.
 ///
 /// # Errors
 ///
 /// Returns the error of the UTF-8 decoder or of the XML parser if `bytes` are not UTF-8 or not XML.
-fn member_labels(bytes: Option<&[u8]>, filing: &FilingId) -> Result<Vec<MemberLabel>, String> {
+fn filing_labels(
+    bytes: Option<&[u8]>,
+    filing: &FilingId,
+    sums: &[CalculationArc],
+) -> Result<FilingLabels, String> {
     let Some(bytes) = bytes else {
-        return Ok(Vec::new());
+        return Ok(FilingLabels::default());
     };
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
-    labels::parse(text, filing).map_err(|error| match error {
+    labels::parse(text, filing, sums).map_err(|error| match error {
         ParseErrorKind::InvalidLabelXml { reason, .. } => reason,
         other => other.to_string(),
     })
@@ -272,7 +280,8 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::filing::IndustryCode;
-    use xbrl::core::member_label::LabelRole;
+    use xbrl::core::line_labels::LineLabels;
+    use xbrl::core::member_label::{LabelRole, MemberLabel};
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
     use super::*;
@@ -529,6 +538,44 @@ mod tests {
             .await
             .expect("Given a real instance, the label file should never fail the parse");
         let result = label_outcome(state);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_label_of_a_line_when_the_store_holds_both_linkbases() {
+        let calculations = br#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:calculationLink xlink:type="extended" xlink:role="http://www.fedex.com/role/CashFlows">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
+</link:calculationLink>
+</link:linkbase>"#;
+        let labels = br#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:labelLink xlink:type="extended">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:labelArc xlink:type="arc" xlink:from="line" xlink:to="text"/>
+<link:label xlink:type="resource" xlink:label="text" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Asset acquisitions</link:label>
+</link:labelLink>
+</link:linkbase>"#;
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(calculations.to_vec());
+        state.input.labels = Some(labels.to_vec());
+        let line = NamespaceFamily::new("us-gaap")
+            .and_then(|family| ConceptName::new(family, "PaymentsToAcquireProductiveAssets"))
+            .expect("Given a hardcoded family and name, the creation should always succeed");
+
+        let expected_result = LineLabels::from_iter([(line, "Asset acquisitions".to_owned())]);
+
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance and valid linkbases, the parse should succeed");
+        let result = state
+            .into_parts()
+            .1
+            .map(|parsed| parsed.line_labels)
+            .unwrap_or_default();
 
         assert_eq!(result, expected_result);
     }

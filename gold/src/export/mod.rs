@@ -515,13 +515,15 @@ mod tests {
             .expect("Given files that follow the contract, the export should always succeed");
 
         // The fixtures are real files. Meta has two totals of 2016-09-30 from two filings. Microsoft and
-        // Amazon have a quarter without an exchange rate effect.
+        // Amazon have a quarter without an exchange rate effect. The comprehensive income of Microsoft for the
+        // quarter to 2016-06-30 is 6,817 million, but its parts give 3,076 million.
         let expected_result = Some((
             "releases/2026-12-04-run_1/plausibility.json".to_owned(),
             json!({"checks": {
                 "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
                 "missing_buyback": {"version": 1, "count": 0, "companies": {}},
                 "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
+                "operating_income_above_revenue": {"version": 1, "count": 0, "companies": {}},
                 "balance_mismatch": {
                     "version": 1,
                     "count": 1,
