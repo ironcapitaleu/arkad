@@ -22,7 +22,7 @@ The XBRL domain vocabulary: parsing EDGAR documents (the Notes data set, instanc
 
 ### `assay`
 
-The plausibility checks of the company data, and the reader of the answer key of the benchmark. Each check finds the values of one company file that contradict each other, such as treasury shares that rise in a year without a buyback. A hit is a suspect, not a proven fault. [`assay/DESIGN.md`](assay/DESIGN.md) describes each check and the benchmark.
+The plausibility checks of the company data, and the benchmark that scores a few companies against their reports. Each check finds the values of one company file that contradict each other, such as treasury shares that rise in a year without a buyback. A hit is a suspect, not a proven fault. [`assay/DESIGN.md`](assay/DESIGN.md) describes each check and the benchmark.
 
 ### `storage`
 

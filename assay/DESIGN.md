@@ -1,7 +1,7 @@
 # Assay
 
-The crate `assay` holds two tools for the data of arkad: the plausibility checks, and the answer key of
-the benchmark ("Benchmark"). A plausibility check finds the values of a company file that contradict each
+The crate `assay` holds two tools for the data of arkad: the plausibility checks, and the benchmark
+("Benchmark"). A plausibility check finds the values of a company file that contradict each
 other. A **hit** is a date of the file with such a value. It is a suspect, not a proven fault. A check
 stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
@@ -46,7 +46,7 @@ it shows if the company still files. It does not show when the figures stopped.
 
 ## Benchmark
 
-The module `benchmark` reads the answer key. The benchmark is a tool of its own: a check
+The module `benchmark` compares the company files with an answer key and gives two scores. The benchmark is a tool of its own: a check
 finds suspects in all companies, and the benchmark compares a few with their true figures. The key is not in
 the repository, because the repository is public
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-assay-and-its-key-stays-private.md)).
@@ -61,6 +61,30 @@ It stops at a duplicate row, a blank text, and a value that does not fit its ans
 | `open` | Nobody has read the figure yet | Empty |
 | `no_such_line` | The report has no such line | Empty |
 | `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
+
+`BenchmarkReport` gives each row of the key an outcome:
+
+| Outcome | When | Counts in |
+| ------- | ---- | --------- |
+| `Correct` | Our figure equals the key | Both scores |
+| `Wrong` | Our figure differs from the key | Both scores |
+| `Missing` | We show no figure, or the answer is `open` | The complete score |
+| `LeftOut` | The answer is `no_such_line` or `no_single_value` | No score |
+
+The scores:
+
+- **Correct:** `Correct` divided by `Correct` and `Wrong`.
+- **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
+
+Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key
+by up to 7 days, because a year of 52 or 53 weeks does not end on a month end.
+
+To score a release, unpack its archive and run the example. Keep the key and the output outside the
+repository:
+
+```sh
+cargo run -p assay --example benchmark -- <answer key>.csv <release>/companies
+```
 
 ## Known False Hits
 

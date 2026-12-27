@@ -11,8 +11,7 @@
 //!
 //! ## Modules
 //!
-//! - [`benchmark`]: The reader of the answer key, the figures from the reports of a few
-//!   companies.
+//! - [`benchmark`]: The scores of a few companies against the figures of their reports.
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
 //! - `missing_newest_period`: The rule on a report that is newer than the figures of its company.
