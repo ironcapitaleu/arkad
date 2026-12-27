@@ -146,7 +146,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, or the total of the liabilities and the equity, and the
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, the total of the liabilities and the equity, or a cash line of the assets, and the
   `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,

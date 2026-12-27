@@ -120,7 +120,12 @@ value. For most of them that value is zero or a rounded text of a note. For the 
 (0001493152-26-037828), it is a smaller amount. The line of the balance sheet equals the closing cash in each of them. The
 rule leaves these filings as they are, because the standard concept goes first.
 
+An element such as `CashSegregatedUnderOtherRegulations` has a limited use, but no `RestrictedCash` in its name. In the two
+files, no filing that the rule reaches has such an element as its cash line.
+
 **Consequences.**
 
 - `TRANSFORM_VERSION` goes to 60. Stored units get the values only after a full replay.
+- `mirror_filed_amounts` in gold has no amount of an element such as `CashCashEquivalentsAndShortTermInvestments`. So the
+  company file shows the value, but it does not name the filed fact behind it.
 - The Notes reader keeps more rows, so a broken row in one more sum can stop the rules that read the sums of a filing.

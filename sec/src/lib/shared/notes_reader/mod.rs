@@ -95,6 +95,7 @@ const LABELED_STATEMENTS: [&str; 4] = ["CF", "IS", "CI", "BS"];
 /// - A parent is an investing total, the operating income, the pretax income, the net income available to common
 ///   shareholders, or the total of the liabilities and the equity.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
+/// - The parent is `AssetsCurrent` or `Assets`, and a child has `Cash` in its name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
     selected: BTreeMap<String, SubRow>,

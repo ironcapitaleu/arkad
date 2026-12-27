@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use bigdecimal::{One, Zero};
+use bigdecimal::{BigDecimal, One, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
@@ -39,8 +39,8 @@ use super::taxonomy::registry::Registry;
 ///
 /// If no such line exists, a line with another element can count. Tests 1 and 3 stay, and these two tests replace test 2:
 ///
-/// - No other line of the sum has a value other than zero or a conflict if its name contains [`BalanceLineRule::word`], or if it is
-///   one of [`BalanceLineRule::shares`].
+/// - The sum has no other cash line with a value other than zero or a conflict. A cash line has [`BalanceLineRule::word`] in
+///   its name, or is one of [`BalanceLineRule::shares`].
 /// - Its value equals the one of a wider element, which the cash flow statement ends with. For example, Target reports both
 ///   with 5,411 million USD, and the element of its cash line can also hold short-term investments.
 ///
@@ -103,7 +103,8 @@ fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet
         .collect()
 }
 
-/// Returns the candidate of the first line of `rule` that a sum of the balance sheet holds, or of the one line that equals it.
+/// Returns the candidate of the first line of `rule` that a sum of the balance sheet holds, or of the only cash line,
+/// if it equals a wider element.
 fn balance_line(
     plugin: &dyn BalanceLineRules,
     rule: &BalanceLineRule,
@@ -127,8 +128,7 @@ fn balance_line(
             wider().find_map(|(_, closing)| {
                 sums.by_role
                     .values()
-                    .find_map(|role| only_line_of_a_total(rule, role, values))
-                    .filter(|line| !line.value.is_zero() && line.value == closing.value)
+                    .find_map(|role| only_line_of_a_total(rule, role, closing.value, values))
             })
         })?;
     Some(Candidate {
@@ -171,12 +171,13 @@ fn is_line_of_a_total(
         })
 }
 
-/// Returns the only line of a total of `rule` that has a value other than zero and that contains [`BalanceLineRule::word`] in its
-/// name or is one of [`BalanceLineRule::shares`].
+/// Returns the only cash line of a total of `rule` if its value is `closing`. A cash line has a value other than zero. It
+/// also has [`BalanceLineRule::word`] in its name, or is one of [`BalanceLineRule::shares`].
 /// The lines must give the filed value of the total.
 fn only_line_of_a_total<'a>(
     rule: &BalanceLineRule,
     sums: &SumsOfRole<'_>,
+    closing: &BigDecimal,
     values: &Values<'a>,
 ) -> Option<Reported<'a>> {
     sums.iter()
@@ -191,7 +192,7 @@ fn only_line_of_a_total<'a>(
             if lines.next().is_some() {
                 return None;
             }
-            *values.get(&line.child)?
+            (*values.get(&line.child)?).filter(|reported| reported.value == closing)
         })
 }
 
@@ -515,6 +516,53 @@ mod tests {
         ];
 
         let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_deposit_in_a_bank_is_next_to_the_equal_line() {
+        let deposits = "InterestBearingDepositsInBanks";
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (deposits, 1000),
+            (WIDER_CASH, 5411),
+            (TOTAL, 6411),
+        ]);
+        let sums = [(TOTAL, TARGET_LINE), (TOTAL, deposits)];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_only_cash_line_of_the_current_assets_when_all_assets_have_another_one() {
+        let insurance = "CashSurrenderValueOfLifeInsurance";
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5411),
+            (RECEIVABLES, 1000),
+            (TOTAL, 6411),
+            (insurance, 50),
+            ("Assets", 6461),
+        ]);
+        let sums = [
+            (TOTAL, TARGET_LINE),
+            (TOTAL, RECEIVABLES),
+            ("Assets", TOTAL),
+            ("Assets", insurance),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(5411),
+            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            Some(Scope::CanIncludeRestrictedCash),
+        )];
 
         let result = cash(&facts, &sums);
 
