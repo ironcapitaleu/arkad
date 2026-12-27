@@ -49,7 +49,14 @@ const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority"
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
 /// shareholders of the parent also hold a part of it, in lowercase.
-const NO_SHARE_OF_OTHERS: [&str; 4] = ["accretion", "redemption", "adjustment", "participating"];
+const NO_SHARE_OF_OTHERS: [&str; 6] = [
+    "accretion",
+    "redemption",
+    "adjustment",
+    "repurchase",
+    "deemed",
+    "participating",
+];
 
 /// The text in the name of an element of the filer that says that the line is the income before the income tax.
 /// A name that puts other income between the two words, such as `BeforeEquityMethodInvestmentsIncomeTaxes`,
@@ -122,8 +129,9 @@ impl Proof {
 /// The net income available to common shareholders is the net income of the parent if one sum gives it from the net income
 /// with the weight 1, and passes test 3. Each other line with a value must be a share of the owners of a subsidiary, by
 /// its name or by one of its labels. If one of these texts names preferred stock, one of them must name a subsidiary. For example, WEC
-/// Energy subtracts "Preferred stock dividends of subsidiary". A preferred dividend of the parent stops the rule, and so
-/// does a change in the redemption value.
+/// Energy subtracts "Preferred stock dividends of subsidiary". A preferred dividend of the parent stops the rule. So
+/// does a line that is no share of the net income, such as an accretion, a change in a redemption value, or a deemed
+/// dividend.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -2129,6 +2137,80 @@ mod tests {
             NONCONTROLLING,
             "Noncontrolling interests and participating securities",
         )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_the_label_writes_non_controlling_with_a_hyphen()
+     {
+        let line = "abc:NetIncomeOfPartners";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Net income of non-controlling interests")]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_an_accretion() {
+        let line = "abc:AccretionOfRedeemableNoncontrollingInterest";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_an_adjustment() {
+        let line = "abc:NoncontrollingInterestFairValueAdjustment";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_a_deemed_dividend() {
+        let line = "abc:DeemedDividendToNoncontrollingInterest";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_a_premium_on_a_repurchase() {
+        let line = "abc:PremiumOnRepurchaseOfNoncontrollingInterest";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
 
         let expected_result = Vec::<(BigDecimal, String)>::new();
 

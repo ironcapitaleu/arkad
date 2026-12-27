@@ -67,8 +67,8 @@ const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
 /// line of the balance sheet, so a sum of the balance sheet has such a line.
 const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCash";
 
-/// The US GAAP element of the net income that is available to common shareholders. Its sum subtracts the shares of the
-/// other owners from the net income.
+/// The US GAAP element of the net income that is available to common shareholders. Its sum subtracts the shares
+/// of other owners and the preferred dividends from the net income.
 const INCOME_FOR_COMMON_SHAREHOLDERS: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
 
 /// The texts of the column `stmt` of the rows with labels that a rule reads: the cash flow statement, the income
@@ -78,14 +78,16 @@ const LABELED_STATEMENTS: [&str; 3] = ["CF", "IS", "CI"];
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
-/// It also holds the labels that the cash flow statement gives the lines of these sums.
+/// It also holds the labels of the lines of these sums. They come from the cash flow statement, the income statement, and
+/// the statement of comprehensive income.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
 ///
 /// The filed sums hold a group of `cal.tsv` if one of these is true:
 ///
-/// - A parent is an investing total, the operating income, or the pretax income.
+/// - A parent is an investing total, the operating income, the pretax income, or the net income available to common
+///   shareholders.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
@@ -99,14 +101,13 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
-    /// The labels of the children of the filed sums in the cash flow statement by `adsh`.
+    /// The labels of the children of the filed sums in [`LABELED_STATEMENTS`] by `adsh`.
     line_labels: HashMap<String, Vec<LineLabelRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines in the cash
-    /// flow statement.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.

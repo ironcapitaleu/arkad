@@ -1,4 +1,4 @@
-# ADR 0192: The Net Income of the Parent From Its Filed Sum
+# ADR 0193: The Net Income of the Parent From Its Filed Sum
 
 | Field | Value |
 | ----- | ----- |
@@ -31,7 +31,7 @@ shareholders is lower than the net income of the parent.
 2. **Each other line with a value must belong to other owners.** Its name or a label says noncontrolling, minority, or
    subsidiary. If one of these texts names preferred stock, one of them must name a
    subsidiary.
-3. **A line of accretion, of a redemption value, of an adjustment, or of participating securities stops the rule.** Such an
+3. **Some words stop the rule:** accretion, redemption, adjustment, repurchase, deemed, and participating. Such an
    amount is no share of the net income, or the owners of the parent also have a part of it.
 4. **The rule only fills a gap.** A period with a filed `NetIncomeLoss` keeps it.
 5. **It is a third proof of `add_proven_parts`,** with the rule `us-gaap/proven-part/net-income-attributable-to-parent@1`.
@@ -60,6 +60,8 @@ candidate of another rule changes.
   it is then the share of the redeemable interest.
 - A filer whose label does not name the subsidiary gets no value from this rule. PG&E is an example of preferred stock
   that belongs to the filer itself (0001004980-26-000009).
+- A quarterly report without the element keeps its derived value. The quarters of a year can then differ from the year by
+  the share of the other owners.
 - Stored units get the values only after a full replay.
 
 ## Sources

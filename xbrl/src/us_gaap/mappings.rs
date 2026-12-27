@@ -1984,8 +1984,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &[],
         NET_INCOME_ATTRIBUTABLE_TO_PARENT_PART_RULE,
     )
-    // The net income after the preferred dividends. It is the net income of the parent only if the parent has none, so
-    // only the calculation of the filer decides.
+    // It is the net income of the parent only if the parent pays no preferred dividends. Only the calculation of the filer
+    // shows this.
     .with_parts_only_proven(&["NetIncomeLossAvailableToCommonStockholdersBasic"]),
     PartDefinition::new(
         BalanceSheetConcept::Equity.element(),

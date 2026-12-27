@@ -146,8 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash, and the
-  `pre` rows of the cash flow statement that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, or cash with restricted cash, and the
+  `pre` rows of the cash flow statement, the income statement, and the statement of comprehensive income that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -2514,7 +2514,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
   bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
   with a word of `general` repeats the name of the element, so it names no other purchase. The
-  caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
+  caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2647,9 +2647,9 @@ linkbase:
 - The lines give the filed value, within the rounding.
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
-subsidiary". A preferred dividend of the parent stops the rule, and so does a change in a redemption value. The rule only fills a
-gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
-out some owners ([ADR 0192](../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)).
+subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
+deemed dividend, or participating securities, because it is no share of the net income. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
 
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no

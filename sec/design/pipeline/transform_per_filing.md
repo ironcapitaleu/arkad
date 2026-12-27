@@ -149,7 +149,7 @@ confirms the value of another rule. It also passes them to `add_flow_parts`, whi
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
 ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also gives a missing net income of the parent
-([ADR 0192](../../../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
+([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
 `NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
 statement, the income statement, and the statement of comprehensive income. `add_filed_sums` needs them to sort a line
@@ -507,7 +507,7 @@ pub struct FilingRows {
   `transform_version` 54 or later holds these values. A unit of an older version has the higher value, until a full replay
   writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
-  ([ADR 0192](../../../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
+  ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay
   writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
