@@ -220,5 +220,6 @@ others hold the income of equity method investments, which the wider part leaves
 - The Notes files hold only the labels of the statements. An instance filing also has the standard label of the
   element. The label file of Fiserv holds both, so a test has these two labels.
 - An older filing can have a standard label of another release. The rule can take it for a
-  label of the filer, and the wider part can then stay empty.
+  label of the filer, and the wider part can then stay empty. For another element, such a label can
+  decide although the filer has its own label. No such label is known.
 - `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
