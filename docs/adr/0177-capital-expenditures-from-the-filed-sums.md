@@ -247,7 +247,7 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - **Two real estate companies can differ.** The purchases count for one without a line "Capital expenditures", and not for one with it.
 - Deposits on real estate leave the sum too. Verisk has 244.1 million in place of 246.8 million (0001437749-26-004452).
 - If the 10-K has the line and the 10-Q does not, the derived fourth quarter can be too low.
-- `TRANSFORM_VERSION` goes to 53. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 54. The stored values change only after a full replay.
 
 ## Options Considered
 
