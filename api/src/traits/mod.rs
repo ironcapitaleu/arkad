@@ -8,6 +8,8 @@
 //!   [`AccountPlanRepository`](account_plan_repository::AccountPlanRepository).
 //! - [`api_key_repository`]: The [`ApiKeyRepository`](api_key_repository::ApiKeyRepository) port
 //!   that creates, finds, lists, and revokes API keys.
+//! - [`company_data_source`]: The port that reads the list of companies and the figures of one
+//!   company, [`CompanyDataSource`](company_data_source::CompanyDataSource).
 //! - [`from_domain`]: The [`FromDomain`](from_domain::FromDomain) trait of a contract type that
 //!   converts from a domain type.
 //! - [`quota_store`]: The [`QuotaStore`](quota_store::QuotaStore) port that counts calls against
@@ -17,6 +19,7 @@
 
 pub mod account_plan_repository;
 pub mod api_key_repository;
+pub mod company_data_source;
 pub mod from_domain;
 pub mod quota_store;
 pub mod token_verifier;
