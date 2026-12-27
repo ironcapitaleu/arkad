@@ -115,9 +115,8 @@ SHA-256 against the metadata on each read.
 2. **Read the small tables.** It reads `sub.tsv`, `dim.tsv`, and `tag.tsv` into maps: `sub`
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
-   of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
-   group sums up the investing cash flow, the operating income, or the pretax income, or has the operating cash flow, the income tax, or
-   cash with restricted cash as a line. `sec::shared::notes_reader` holds this step and steps 3 to 5.
+   of `2024q1` (measured). Of `cal.tsv`, it keeps the groups that
+   the rustdoc of `NotesMaps` names. `sec::shared::notes_reader` holds this step and steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
    ([`extraction_overview.md`](extraction_overview.md), "Filings We Select"). The rows of the other
@@ -127,7 +126,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the kept `cal` rows of the filing. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
@@ -149,7 +148,7 @@ needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives t
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
-([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1), and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `pre.tsv` and `ren.tsv` stay unread.
 
 ### The Split
 

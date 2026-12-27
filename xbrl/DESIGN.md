@@ -1033,10 +1033,11 @@ Some filers report their own revenue lines and no concept of the alias list or t
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - **Stray total.** A filer can report `Revenues` for an amount that is not the revenue of its income statement. Burlington
   Northern Santa Fe reports 105 million USD for 2025 as a side amount. Its revenue is 23,421 million. A proven part replaces
-  the filed total of the period if both values differ, and if the calculation uses no filed total of the period. It uses
-  a total in two cases. The total passes the test of the proven part, and the chain ends at the operating income or at
-  the pretax income. Or a sum of one of these incomes adds the total itself with the weight 1, whatever else it adds. The
-  lines give the filed value of the sum, and no line of it is an income. If the calculation proves no part, the
+  the filed total of the period if both values differ by more than the rounding, and if the calculation uses no filed
+  total of the period. It uses a total in two cases. The total passes the test of the proven part, and the chain ends at
+  the operating income or at the pretax income. Or sums add a total other than zero to one of these incomes with the
+  weight 1, directly or through subtotals. They can add other lines, and they can fail to add up. A chain through the
+  proven part does not count, and a sum of an income with another income as a line does not count. If the calculation proves no part, the
   filed total stays
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part

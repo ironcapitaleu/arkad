@@ -88,11 +88,12 @@ is the operating income of 8,055 million. We show 105 million.
 **Decision.** A revenue part replaces the filed total of its period if all of these hold:
 
 1. The calculation proves the part, as [ADR 0183](0183-a-calculation-proves-a-revenue-part.md) says.
-2. The two values differ.
+2. The two values differ by more than the rounding.
 3. The calculation uses no filed total of the period. It uses a total if one of these holds:
    - The total passes the same test, with a chain that ends at the operating income or at the pretax income.
-   - A sum of one of these incomes adds the total itself, whatever else the sum adds. A sum with another income as a line
-     does not count, because a side amount can stand there.
+   - Sums add the total to one of these incomes, directly or through subtotals. They can add other lines, and they can
+     fail to add up. A total of zero does not count. A chain through the proven part does not count, because the total is
+     then one line of the part. A sum with another income as a line does not count, because a side amount can stand there.
 
 Only the standard elements of our lists count. The rule names no company. If the calculation proves no part, the filed
 total stays.
@@ -104,7 +105,7 @@ option:
 | ------ | ----------------------------: | ------------------ |
 | Replace each total that differs from a proven part | 380 | In 89 of them, the calculation also proves the total. Boston Beer and Molson Coors report the revenue with and without excise taxes |
 | Test the total only against the operating income | 291 | Apache subtracts all its costs from the total to get its pretax income, so its total is the revenue |
-| **Test the total against both incomes (chosen)** | 288 | Keeps the totals of Apache. The second test of point 3 changes no period of the measurement |
+| **Test the total against both incomes (chosen)** | 288 | Keeps the totals of Apache. The second test of point 3 changes no period of the measurement. 10 of the 288 differ only by the rounding, so point 2 keeps their total, and the rule replaces 278 |
 | A list of the companies with a wrong total | None measured | A new filer with the same error stays wrong |
 
 **Comparison for decision 4.** The script compared each result with the release of 2026-12-27 and with the file `pre.tsv`:
@@ -113,7 +114,7 @@ option:
 - **Income statement.** In all 288 periods of 68 companies, the income statement of the filing shows the proven part. In
   282 of them, it does not show the filed total. In the other 6, the total is one line of the revenue. United States Steel
   shows 11,506 million USD of net sales, and 12,937 million with the sales to related parties (0001163302-20-000012).
-- **Release.** 167 periods of 52 companies hold the stray total in the release. 139 of them differ from the proven part by
+- **Release.** Of the 288 periods, 167 periods of 52 companies hold the stray total in the release. 139 of them differ from the proven part by
   more than 1%. Some examples, in million USD:
 
 | Company | Period | Filing | Filed total | Proven part |
@@ -124,10 +125,13 @@ option:
 | Verra Mobility | First quarter of 2026 | 0001193125-26-209227 | 27.3 | 223.6 |
 | Gaia | Year 2025 | 0001193125-26-096522 | 4.5 | 99.0 |
 
-- **Transform.** The `transform` job ran on the 14 files on a local disk. All 288 replaced periods have the proven part, and
-  the 3 periods of Apache keep the filed total.
-- **Fourth quarters.** In 7 fourth quarters, the year is a proven part and the nine months are a filed total. Each quarter
-  lies between 0.3 and 2.5 times the average quarter of the nine months. So the two kinds still fit in a difference.
+- **Transform.** The `transform` job ran on the 14 files on a local disk. It replaces 278 periods of 64 companies, and each has the
+  proven part. The 3 periods of Apache and the 10 periods with a rounding difference keep the filed total.
+- **Fourth quarters.** In 17 fourth quarters, one input is a proven part and the other is a filed total. A direct check
+  takes both inputs from the element of the proven part. In 12 quarters, the result is the same. In 3 it differs. In 2 the
+  files lack the value for the check. The quarter of Lands' End to January 2026 is 402 million USD before this change
+  and 575 million after it. The right value is 462 million. A block of each pair of two kinds removes the 12 right
+  quarters, so the rule has no block.
 
 The comparison does not cover the other files from before November 2025. The script was not committed.
 
@@ -137,12 +141,12 @@ The comparison does not cover the other files from before November 2025. The scr
 - A stray total in a filing without a proven part stays.
 - `TRANSFORM_VERSION` goes to 49. Stored units keep the stray totals until a replay of their filings.
 - The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract a stray total of a stored
-  quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part.
+  quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part, as for
+  Lands' End.
 
 ## Sources
 
 - The Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10` of the SEC with their files `cal.tsv` and `pre.tsv`, and the
   filings that Amendment 1 names, read on 2026-12-27.
-
 - The Notes files `2026_02` to `2026_08` and `2026_10` of the SEC with their file `cal.tsv`, read on 2026-12-26.
 - The 10-K 0001111711-26-000027 of NiSource.

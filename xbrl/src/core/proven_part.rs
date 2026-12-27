@@ -16,7 +16,7 @@ use super::alias::{FilingCandidates, plugins};
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::concept::ConceptName;
 use super::confidence::Confidence;
-use super::dedup::Copies;
+use super::dedup::{Copies, numbers_agree};
 use super::elements::{CanonicalElementKind, IncomeStatementConcept};
 use super::fact::Dimensions;
 use super::filed_sum::{
@@ -57,7 +57,7 @@ impl Proof {
     }
 }
 
-/// Adds one candidate for each period in which `sums`, the calculation linkbase of the filer, proves that a
+/// Adds or replaces one candidate for each period in which `sums`, the calculation linkbase of the filer, proves that a
 /// part is the whole revenue or the whole pretax income.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
@@ -78,12 +78,13 @@ impl Proof {
 ///
 /// A **stray total** is a revenue that the alias rule took from the filing, but that the income statement does not
 /// use. For example, Burlington Northern Santa Fe reports `Revenues` of 105 million USD as a side amount, next to a revenue
-/// of 23,421 million USD in the income statement. The proven part replaces the total if both values differ, and if
-/// neither of these holds for a total of the period:
+/// of 23,421 million USD in the income statement. The proven part replaces the total if both values differ by more
+/// than the rounding, and if neither of these holds for a total of the period:
 ///
 /// - A chain of sums with the three tests leads from it to the operating income or to the pretax income.
-/// - A sum of one of these incomes adds it with the weight 1 and passes test 3, whatever else the sum adds. A sum
-///   with another income as a line does not count, because a side amount can stand there.
+/// - Sums add it to one of these incomes with the weight 1, directly or through subtotals, whatever else they add.
+///   They can fail test 3. A chain through the proven part does not count, because the total is then one line of the
+///   part. A sum of an income with another income as a line does not count, because a side amount can stand there.
 ///
 /// Without a proven part, the total stays.
 ///
@@ -143,7 +144,7 @@ pub fn add_proven_parts(
                             if matches!(proof, Proof::LeadsTo(_))
                                 && is_other_total(present, &candidate, whole)
                                 && !leads_any(&whole.concepts, &incomes, &sums, values)
-                                && !stands_in_any(&whole.concepts, &incomes, &sums, values)
+                                && !uses_a_total(whole, &candidate, &incomes, &sums, values)
                             {
                                 *present = candidate;
                             }
@@ -174,13 +175,25 @@ fn incomes_of(plugin: &dyn Taxonomy) -> Vec<ConceptName> {
     .collect()
 }
 
-/// Returns `true` if `present` is a filed total of `whole` with another value than `proven`.
+/// Returns `true` if `present` is a filed total of `whole` with another value than `proven`. Two values that agree
+/// after rounding are one value.
 fn is_other_total(present: &Candidate, proven: &Candidate, whole: &ConceptAliases) -> bool {
     match (&present.value, &proven.value) {
         (
-            CandidateValue::Reported { value: total, .. },
-            CandidateValue::Reported { value: part, .. },
-        ) => present.rule == whole.rule && total != part,
+            CandidateValue::Reported {
+                value: total,
+                decimals: total_decimals,
+                ..
+            },
+            CandidateValue::Reported {
+                value: part,
+                decimals: part_decimals,
+                ..
+            },
+        ) => {
+            present.rule == whole.rule
+                && !numbers_agree(total, *total_decimals, part, *part_decimals)
+        }
         _ => false,
     }
 }
@@ -250,22 +263,49 @@ fn leads_any<'a>(
     })
 }
 
-/// Returns `true` if a sum of `incomes` that adds up has one of `lines` with its whole value, and no line of the sum
-/// is an income.
-fn stands_in_any(
-    lines: &[ConceptName],
+/// Returns `true` if one role of `sums` adds a filed total of `whole` other than zero to one of `incomes`, as
+/// [`adds_to_an_income`] says.
+fn uses_a_total<'a>(
+    whole: &'a ConceptAliases,
+    proven: &Candidate,
     incomes: &[ConceptName],
-    sums: &FiledSums<'_>,
+    sums: &'a FiledSums<'_>,
     values: &Values<'_>,
 ) -> bool {
-    sums.by_role.values().flatten().any(|(sum, arcs)| {
-        incomes.contains(sum)
-            && !arcs.iter().any(|arc| incomes.contains(&arc.child))
-            && lines
-                .iter()
-                .any(|line| is_not_zero(line, values) && has_whole_value(line, arcs))
-            && adds_up(sum, arcs, values)
-    })
+    let is_part = |sum: &ConceptName| proven.inputs.iter().any(|input| input.concept == *sum);
+    whole
+        .concepts
+        .iter()
+        .filter(|total| is_not_zero(total, values))
+        .any(|total| {
+            sums.by_role
+                .values()
+                .any(|role| adds_to_an_income(total, &is_part, incomes, role, &mut BTreeSet::new()))
+        })
+}
+
+/// Returns `true` if sums of `role` add `line` to one of `incomes` with its whole value, whatever else they add, and
+/// also if they do not add up. A chain through the proven part does not count, because the line is then only a piece
+/// of the part. An income sum with another income as a line does not count, because a side amount can stand there.
+/// `seen` holds the lines of the chain, so a circle in the linkbase ends.
+fn adds_to_an_income<'a>(
+    line: &'a ConceptName,
+    is_part: &impl Fn(&ConceptName) -> bool,
+    incomes: &[ConceptName],
+    role: &SumsOfRole<'a>,
+    seen: &mut BTreeSet<&'a ConceptName>,
+) -> bool {
+    seen.insert(line)
+        && role
+            .iter()
+            .filter(|(sum, arcs)| !is_part(sum) && has_whole_value(line, arcs))
+            .any(|(sum, arcs)| {
+                if incomes.contains(sum) {
+                    !arcs.iter().any(|arc| incomes.contains(&arc.child))
+                } else {
+                    adds_to_an_income(sum, is_part, incomes, role, seen)
+                }
+            })
 }
 
 /// Returns `true` if a chain of sums of `role` leads from `line` to one of `incomes`, and `line` is the only
@@ -1029,7 +1069,165 @@ mod tests {
     }
 
     #[test]
-    fn should_replace_the_filed_total_when_it_stands_below_the_operating_income() {
+    fn should_keep_the_filed_total_when_a_subtotal_stands_between_it_and_the_pretax_income() {
+        let facts = [
+            ("Revenues", 1000),
+            ("CostOfRevenue", 500),
+            ("GrossProfit", 500),
+            ("OperatingExpenses", 300),
+            (EQUITY_INCOME, 20),
+            (PRETAX_INCOME, 220),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            ("GrossProfit", "Revenues", 1),
+            ("GrossProfit", "CostOfRevenue", -1),
+            (PRETAX_INCOME, "GrossProfit", 1),
+            (PRETAX_INCOME, "OperatingExpenses", -1),
+            (PRETAX_INCOME, EQUITY_INCOME, 1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = filed_total(1000);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_income_sum_that_adds_it_does_not_add_up() {
+        let facts = [
+            ("Revenues", 1000),
+            ("OperatingExpenses", 500),
+            (PRETAX_INCOME, 220),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            (PRETAX_INCOME, "Revenues", 1),
+            (PRETAX_INCOME, "OperatingExpenses", -1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = filed_total(1000);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_total_when_it_is_one_line_of_the_proven_part() {
+        let facts = [
+            ("Revenues", 800),
+            (OTHER_REVENUE, 100),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            (CONTRACT, "Revenues", 1),
+            (CONTRACT, OTHER_REVENUE, 1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = proven(900);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_total_when_it_is_zero_in_the_sum_of_the_pretax_income() {
+        let facts = [
+            ("Revenues", 0),
+            (PRETAX_INCOME, 200),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            (PRETAX_INCOME, "Revenues", 1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = proven(900);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_it_leads_to_the_income_before_equity_method_investments() {
+        let facts = [
+            ("Revenues", 1000),
+            ("OperatingExpenses", 800),
+            (BEFORE_EQUITY_INCOME, 200),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            (BEFORE_EQUITY_INCOME, "Revenues", 1),
+            (BEFORE_EQUITY_INCOME, "OperatingExpenses", -1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = filed_total(1000);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_blocked_when_it_has_two_values() {
+        let facts = [
+            ("Revenues", 100),
+            ("Revenues", 105),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [(INCOME, CONTRACT, 1), (INCOME, COSTS, -1)];
+
+        let expected_result = vec![(BigDecimal::from(-1), "blocked".to_string())];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_part_when_the_calculation_proves_another_part() {
+        let facts = [
+            (CONTRACT, 900),
+            (REGULATED, 950),
+            (COSTS, 700),
+            (INCOME, 250),
+        ];
+        let sums = [(INCOME, REGULATED, 1), (INCOME, COSTS, -1)];
+
+        let expected_result = vec![(BigDecimal::from(900), "us-gaap/part/revenue@2".to_string())];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_total_when_it_stands_next_to_the_operating_income() {
         let facts = [
             ("Revenues", 105),
             (CONTRACT, 900),
