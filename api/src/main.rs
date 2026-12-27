@@ -281,9 +281,10 @@ fn with_database_stores(
         .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
 }
 
-/// Returns `state` with the two parts that depend on our website at `site_url`: the tools of
-/// `/mcp`, which read the company data of the website through `client`, and the origin that can call
-/// the account routes from a browser.
+/// Returns `state` with the two parts that depend on our website at `site_url`.
+///
+/// The tools of `/mcp` read the company data of the website through `client`. A page of the website
+/// can call the account routes from a browser.
 fn with_website(state: AppState, client: reqwest::Client, site_url: &str) -> AppState {
     let source = HttpCompanyDataSource::new(client, &format!("{site_url}/data"));
     state
