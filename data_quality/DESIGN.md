@@ -1,9 +1,9 @@
-# Assay
+# Data Quality
 
-The crate `assay` holds two tools for the data of arkad: the plausibility checks, and the answer key of
-the benchmark ("Benchmark"). A plausibility check finds the values of a company file that contradict each
-other. A **hit** is a date of the file with such a value. It is a suspect, not a proven fault. A check
-stops no release and changes no value
+The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the answer
+key of the benchmark ("Benchmark"). A plausibility check finds the values of a company file that
+contradict each other. A **hit** is a date of the file with such a value. It is a suspect, not a proven
+fault. A check stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 A company file follows the contract of
@@ -49,7 +49,7 @@ it shows if the company still files. It does not show when the figures stopped.
 The module `benchmark` reads the answer key. The benchmark is a tool of its own: a check
 finds suspects in all companies, and the benchmark compares a few with their true figures. The key is not in
 the repository, because the repository is public
-([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-assay-and-its-key-stays-private.md)).
+([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.

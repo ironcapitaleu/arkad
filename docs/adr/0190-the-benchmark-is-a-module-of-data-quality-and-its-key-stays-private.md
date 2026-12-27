@@ -1,4 +1,4 @@
-# ADR 0190: The Benchmark Is a Module of `assay`, and Its Key Stays Private
+# ADR 0190: The Benchmark Is a Module of `data_quality`, and Its Key Stays Private
 
 | Field | Value |
 | ----- | ----- |
@@ -10,19 +10,20 @@
 
 The benchmark compares the company files with an answer key, the figures that a person or an agent read from the original
 reports. It must score each release. It must also score a change of the rules that replaces or removes a present figure,
-before the merge ([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Its code needs a home that serves both, and
-every home in this project is public or runs in a job.
+before the merge ([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Its code needs a home that
+serves both, and every home in this project is public or runs in a job.
 
 ## Assumptions
 
 - The repository is public, as the GitHub API said on 2026-12-27. Anyone can read the bucket of the releases
   ([ADR 0180](0180-plausibility-checks-in-the-export-job.md)).
 - The benchmark covers a few companies. The key attached to
-  [STA-1104](https://linear.app/state-machine/issue/STA-1104) (accessed 2026-12-27) has 500 rows of 50 companies, counted on 2026-12-27.
+  [STA-1104](https://linear.app/state-machine/issue/STA-1104) (accessed 2026-12-27) has 500 rows of 50 companies,
+  counted on 2026-12-27.
 
 ## Decision
 
-**The benchmark is the module `benchmark` of the crate `assay`, and its caller passes the answer key.** Two things follow:
+**The benchmark is the module `benchmark` of the crate `data_quality`, and its caller passes the answer key.** Two things follow:
 
 1. The benchmark stays a tool of its own next to the plausibility checks. Like them, it does no I/O, so a job and a local
    run can call the same code.
@@ -33,8 +34,8 @@ every home in this project is public or runs in a job.
 
 | Option | Result |
 | ------ | ------ |
-| **A module of `assay`, the caller passes the key (chosen)** | The export job already runs `assay` on each company file, so it can score each release |
-| A module of `assay` with the key compiled in | No caller needs the key, but the key becomes public |
+| **A module of `data_quality`, the caller passes the key (chosen)** | The export job already runs `data_quality` on each company file, so it can score each release |
+| A module of `data_quality` with the key compiled in | No caller needs the key, but the key becomes public |
 | A Python script in `scripts/` | Works for a local run. No job runs it, so a lower score needs a person to find it |
 | A crate of its own | Repeats the readers of a company file |
 | A plausibility check | A check knows no true value, and its report is public |

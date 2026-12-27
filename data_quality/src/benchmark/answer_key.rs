@@ -94,7 +94,7 @@ impl AnswerKey {
     /// # Examples
     ///
     /// ```
-    /// use assay::benchmark::{Answer, AnswerKey};
+    /// use data_quality::benchmark::{Answer, AnswerKey};
     ///
     /// let text = "ticker,cik,accession,period,figure,answer,filed_value\n\
     ///             TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000\n";
@@ -104,7 +104,7 @@ impl AnswerKey {
     /// let result = AnswerKey::from_csv(text)?.entries()[0].answer;
     ///
     /// assert_eq!(result, expected_result);
-    /// # Ok::<(), assay::benchmark::AnswerKeyError>(())
+    /// # Ok::<(), data_quality::benchmark::AnswerKeyError>(())
     /// ```
     pub fn from_csv(text: &str) -> Result<Self, AnswerKeyError> {
         let entries = csv::Reader::from_reader(text.as_bytes())

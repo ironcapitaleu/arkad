@@ -19,7 +19,7 @@ use std::env;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use assay::PlausibilityReport;
+use data_quality::PlausibilityReport;
 use gold::export::{LastReportError, Manifest, export, last_report, write_plausibility_report};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
