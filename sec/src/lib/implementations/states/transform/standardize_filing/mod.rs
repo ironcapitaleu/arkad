@@ -54,6 +54,7 @@ use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
+use xbrl::core::zero_revenue::replace_zero_revenues;
 
 use crate::error::State as StateError;
 use crate::shared::filing_context::FilingContext;
@@ -98,8 +99,8 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the equity of the
-    /// parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
+    /// the equity of the parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
     /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -117,8 +118,9 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
+        let revenues = replace_zero_revenues(proven, &copies, &self.input.filed_sums, registry);
         let equity = add_parent_equity(
-            proven,
+            revenues,
             &copies,
             &self.input.filed_sums,
             &self.input.line_labels,

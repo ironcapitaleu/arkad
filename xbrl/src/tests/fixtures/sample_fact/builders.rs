@@ -180,7 +180,6 @@ pub fn revenue_aliases() -> ConceptAliases {
             concept("SalesRevenueNet"),
             concept("RevenueFromContractWithCustomerExcludingAssessedTax"),
         ],
-        is_zero_replaced: false,
         parts: None,
         line_total: None,
         parts_total: None,

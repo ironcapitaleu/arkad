@@ -1,4 +1,4 @@
-# ADR 0196: A Filed Revenue of Zero Gives Way to a Revenue Above Zero
+# ADR 0196: A Filed Revenue of Zero Gives Way to the Revenue That the Calculation Uses
 
 | Field | Value |
 | ----- | ----- |
@@ -9,7 +9,7 @@
 ## Context
 
 `Revenues` is the first concept of the alias list of `Revenue`. Some filers report it as zero next to the revenue of their
-income statement. Our rule took the first concept that the filing reports, so it took the zero. Two examples:
+income statement. The alias rule takes the first concept that the filing reports, so it takes the zero. Two examples:
 
 | Company | Period | Filing | `Revenues` | Revenue of the income statement |
 | ------- | ------ | ------ | ---------: | ------------------------------: |
@@ -19,35 +19,45 @@ income statement. Our rule took the first concept that the filing reports, so it
 The zero also reaches the fourth quarter, because the rule `core/period/q4-from-fy` subtracts the nine months from the year.
 Eaton had −15,798 million USD for the fourth quarter of 2015.
 
-A **revenue element** is a concept of the alias list of `Revenue`, or one of its parts.
+A zero can also be right. Logiq shows a revenue of zero for 2022 in its income statement. A note holds 25.7 million USD of the
+business that it sold (0001575872-24-000488).
 
 ## Assumptions
 
-- A revenue element is not below zero for a whole company. So a total of zero cannot hold a line above zero.
-- A company without revenue can still earn interest. So interest income is no proof of a revenue.
+- The calculation linkbase of a filing shows which line the income statement uses. A filing whose calculation holds a
+  revenue that the income statement does not show would disprove this.
+- A concept of the alias list is the whole revenue. A filing that adds two of these concepts to one result would disprove this.
 
 ## Decision
 
-1. **If the filed revenue is zero, the first revenue element above zero of the same filing and period wins.** The order is the
-   alias list, then the parts. A part counts only if no other part blocks it. This also holds if the zero stands on a part.
-2. **Without such a value, the zero stays.** The interest income and the other lines of a line total never replace it.
-3. **The rule holds for values without dimensions.** A segment keeps its zero.
-4. **Only `Revenue` has the rule.** A definition turns it on with `is_zero_replaced`.
+1. **A filed revenue of zero gives way to the first revenue line that the calculation adds to a result.** The result is the
+   gross profit, the operating income, or the pretax income. The order is the alias list, then the parts.
+2. **One line of a larger revenue never counts.** Core Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`, so the
+   goods alone are not its revenue.
+3. **A part must also be the only addition on the way**, as in [ADR 0183](0183-a-calculation-proves-a-revenue-part.md). The sums do
+   not have to add up, because a filing often has no value for each line of an older period.
+4. **Without such a line, the zero stays.** This also holds without a calculation linkbase, for a value below zero, and for a
+   conflict.
+5. **The value keeps the ID of the alias rule or of the part rule.** Its inputs name the element, so a reader sees which line
+   gave it.
+
+The rule holds for durations without dimensions, and only for `Revenue`.
 
 ## Options Considered
 
-Measured on 2026-12-27 on the release of the gold build `2388641f-a6df-4f3f-a888-286633e74e6e`, with 15,312 companies.
+The release of the gold build `2388641f-a6df-4f3f-a888-286633e74e6e` has 68 values of 27 companies with a filed zero next to
+another revenue element above zero. The table compares the options on these values. The presentation and calculation linkbases of
+the 58 filings show the result.
 
 | Option | Result |
 | ------ | ------ |
-| **The first revenue element above zero (chosen)** | Replaces 68 filed zeros of 27 companies, and the year behind 23 fourth quarters |
-| Also accept the interest income | Replaces 775 more zeros. Most belong to companies without revenue, such as Tango Therapeutics |
-| The same rule for every concept | `CapitalExpenditures`: 203 zeros. The next element is a wider scope, such as intangible assets. `NetIncome` can be zero next to the income of the parent |
+| **The line that the calculation uses (chosen)** | Can replace 59 of the 68. The income statement shows the element of each one. The zero stays for the 6 values that are only in a note, and for 3 values below 0.01 million USD |
+| The first revenue element above zero | Wrong for 6 of the 68, because the income statement does not show the new value. An example is the note of Logiq |
+| The rule of a proven part (ADR 0183) | Leaves the zeros of Eaton and Flowserve, because it needs sums that add up, and it reads no concept of the alias list |
 | Leave the fourth quarter empty if its two inputs have different elements | Also empties about 50 correct quarters, such as the one of Pfizer for 2021. The year stays zero |
 
 ## Consequences
 
-- The years of Eaton, Alaska Air, SCANA, Flowserve, Cooper-Standard, and Tupperware get their revenue.
 - The benchmark was compared before the merge ([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). No
   score falls, and no correct figure changes.
 - A bank that reports `Revenues` of zero, such as Commerce Bancshares, keeps the zero.
@@ -61,5 +71,5 @@ Measured on 2026-12-27 on the release of the gold build `2388641f-a6df-4f3f-a888
 
 ## Sources
 
-- The filings in the tables above, in the Notes files of the SEC.
+- The filings named above, in the Notes files of the SEC.
 - The files of the gold release named in "Options Considered".

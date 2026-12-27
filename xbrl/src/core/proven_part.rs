@@ -217,7 +217,7 @@ pub fn add_proven_parts(
 }
 
 /// Returns the concepts of the operating income and of the pretax income, with the parts of the pretax income.
-fn incomes_of(plugin: &dyn Taxonomy) -> Vec<ConceptName> {
+pub(super) fn incomes_of(plugin: &dyn Taxonomy) -> Vec<ConceptName> {
     [
         IncomeStatementConcept::OperatingIncome,
         IncomeStatementConcept::PretaxIncome,
@@ -534,12 +534,16 @@ fn is_alone_before(
 
 /// Returns `true` if `line` counts with the weight 1 in `arcs`, and no other line with a weight above zero has a
 /// value other than zero or a conflict.
-fn is_only_addition(line: &ConceptName, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+pub(super) fn is_only_addition(
+    line: &ConceptName,
+    arcs: &[&CalculationArc],
+    values: &Values<'_>,
+) -> bool {
     has_whole_value(line, arcs) && other_additions(line, arcs, values).next().is_none()
 }
 
 /// Returns `true` if `line` counts with the weight 1 in `arcs`, and each other addition is a gain after a cost.
-fn is_only_revenue_apart_from_gains(
+pub(super) fn is_only_revenue_apart_from_gains(
     line: &ConceptName,
     arcs: &[&CalculationArc],
     values: &Values<'_>,
@@ -554,7 +558,7 @@ fn is_only_revenue_apart_from_gains(
 }
 
 /// Returns `true` if `line` counts with the weight 1 in `arcs`.
-fn has_whole_value(line: &ConceptName, arcs: &[&CalculationArc]) -> bool {
+pub(super) fn has_whole_value(line: &ConceptName, arcs: &[&CalculationArc]) -> bool {
     arcs.iter()
         .any(|arc| arc.child == *line && arc.weight.is_one())
 }
@@ -1323,8 +1327,6 @@ mod tests {
     fn should_replace_the_filed_total_when_it_is_zero_in_the_sum_of_the_pretax_income() {
         let facts = [
             ("Revenues", 0),
-            // An other part stops the part rule, so the zero stays the filed total.
-            ("RevenueNotFromContractWithCustomer", 50),
             (PRETAX_INCOME, 200),
             (CONTRACT, 900),
             (COSTS, 700),

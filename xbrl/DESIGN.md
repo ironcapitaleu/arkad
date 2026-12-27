@@ -1022,12 +1022,6 @@ Some filers report their own revenue lines and no concept of the alias list or t
   which a contract revenue part leaves out. `Revenues` goes first, because Alliant Energy and Portland
   General Electric report the element for one line of their revenue
   ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
-- **Zero next to a revenue.** Some filers report `Revenues` of zero next to the revenue of their income statement. Eaton
-  reports zero and `SalesRevenueNet` of 20,855 million USD for 2015. A zero without dimensions gives way to the first
-  value above zero, from the alias list or then from the parts that no other part blocks. The interest income and the
-  other lines of the line total never replace the zero, because a company without revenue also earns interest.
-  `ConceptAliases::is_zero_replaced` turns the rule on, and only `Revenue` has it
-  ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Proven part.** A filer can report its total under a part, such as the contract revenue, and name another
   revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
   `resolve_aliases` and before the line sum, on durations without dimensions. It fills a period that has no candidate of
@@ -1048,6 +1042,15 @@ Some filers report their own revenue lines and no concept of the alias list or t
   filed total stays. If one filing proves the part and another one does not, a fourth quarter can subtract two different
   revenues
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
+- **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero and
+  `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven part,
+  on durations without dimensions. The first concept of the alias list, or then the first part, takes the place of the zero
+  if the calculation adds it to the gross profit, the operating income, or the pretax income with the weight 1. No other
+  concept of the revenue can stand on the way, because the line is then only one line of that revenue. A part must also be
+  the only addition in each sum, apart from gains after the costs. The sums do not have to add up. If the calculation uses
+  no such line, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the business that
+  it sold only in a note
+  ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
@@ -3502,8 +3505,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     `AmortizationOfValueOfBusinessAcquiredVOBA`.
   - A concept can sit in two alias lists, as `EarningsPerShareBasicAndDiluted` does. A conflict
     finding then names the first of the two standard concepts, in the order of `aliases()`.
-  - The part rule runs only if no concept of the alias list resolves, or if the revenue is zero (see "Zero next
-    to a revenue"). Of the parts that the filing reports, the first that no other part blocks wins, with confidence `Synonym`.
+  - The part rule runs only if no concept of the alias list resolves. Of the parts that the filing
+    reports, the first that no other part blocks wins, with confidence `Synonym`.
   - An other part in the same period and unit blocks the part. For a value without dimensions, it
     blocks in any dimension. For a segment value, "Resolution of a Segment Value" gives the
     rule. Then the

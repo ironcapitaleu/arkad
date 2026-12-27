@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::{BigDecimal, Signed, Zero};
+use bigdecimal::{BigDecimal, Zero};
 use jiff::civil::Date;
 
 use super::candidate::{Candidate, CandidateValue};
@@ -50,10 +50,6 @@ pub struct FilingCandidates {
 /// [`Confidence::Synonym`]. A fact counts only if the registry routes its family to the plug-in of
 /// the list, and only if it has a unit and a numeric value. If the standard concept has a unit,
 /// from [`CanonicalElementKind::unit`], a fact in another unit gives no candidate of it.
-///
-/// A zero without dimensions gives way to the first value above zero, from the list or then from the parts, if
-/// [`ConceptAliases::is_zero_replaced`] is `true`. For example, Eaton files `Revenues` of zero next to its net
-/// sales. Without such a value, the zero counts.
 ///
 /// If no concept of the list resolves, the part rule runs on [`ConceptAliases::parts`]. Of the
 /// parts that the filing reports, the first that no other part blocks wins, with the part rule and
@@ -633,8 +629,7 @@ fn pick(
         })
 }
 
-/// Picks the candidate of one alias list in one period from the list, then from the parts. With
-/// [`ConceptAliases::is_zero_replaced`], a zero without dimensions gives way to a value above zero.
+/// Picks the candidate of one alias list in one period from the list, then from the parts.
 fn pick_filed(
     plugin: &dyn Taxonomy,
     aliases: &ConceptAliases,
@@ -649,14 +644,8 @@ fn pick_filed(
             .is_some_and(|parts| blockers.is_unproven_segment(concept, parts));
         resolves(concept) && !is_unproven
     };
-    let first_that = |counts: &dyn Fn(Reported<'_>) -> bool| {
-        let from_list = aliases
-            .concepts
-            .iter()
-            .enumerate()
-            .filter(|(_, concept)| resolves_as_whole(concept))
-            .filter_map(|(position, concept)| Some((position, *concepts.get(concept)?)))
-            .find(|(_, reported)| counts(*reported))
+    let (confidence, reported, rule) =
+        first_reported(&aliases.concepts, concepts, &resolves_as_whole)
             .map(|(position, reported)| {
                 let confidence = if position == 0 {
                     Confidence::Exact
@@ -664,26 +653,17 @@ fn pick_filed(
                     Confidence::Synonym
                 };
                 (confidence, reported, aliases.rule.clone())
-            });
-        from_list.or_else(|| {
-            let parts = aliases.parts.as_ref()?;
-            parts
-                .parts
-                .iter()
-                .filter(|part| resolves(part))
-                .filter_map(|part| Some((part, *concepts.get(part)?)))
-                .find(|(part, reported)| counts(*reported) && !blockers.block(part, parts))
-                .map(|(part, reported)| (Confidence::Synonym, reported, parts.rule_of(part)))
-        })
-    };
-    let first = first_that(&|_| true)?;
-    let gives_way = aliases.is_zero_replaced
-        && first.1.first().context.dimensions.is_empty()
-        && !is_present(first.1.value());
-    let (confidence, reported, rule) = gives_way
-        .then(|| first_that(&|reported| reported.value().is_some_and(Signed::is_positive)))
-        .flatten()
-        .unwrap_or(first);
+            })
+            .or_else(|| {
+                let parts = aliases.parts.as_ref()?;
+                parts
+                    .parts
+                    .iter()
+                    .filter(|part| resolves(part))
+                    .filter_map(|part| Some((part, *concepts.get(part)?)))
+                    .find(|(part, _)| !blockers.block(part, parts))
+                    .map(|(part, reported)| (Confidence::Synonym, reported, parts.rule_of(part)))
+            })?;
     let fact = reported.first();
     let (value, inputs) = match reported {
         Reported::Single(fact) => {
@@ -871,6 +851,18 @@ fn candidate(
     })
 }
 
+/// Returns the position and the facts of the first concept of `list` that the filing reports.
+fn first_reported<'a>(
+    list: &[ConceptName],
+    concepts: &BTreeMap<&ConceptName, Reported<'a>>,
+    resolves: &dyn Fn(&ConceptName) -> bool,
+) -> Option<(usize, Reported<'a>)> {
+    list.iter()
+        .enumerate()
+        .filter(|(_, concept)| resolves(concept))
+        .find_map(|(position, concept)| Some((position, *concepts.get(concept)?)))
+}
+
 fn routes_to(concept: &ConceptName, plugin: &dyn Taxonomy, registry: &Registry<'_>) -> bool {
     registry
         .resolver(concept.family())
@@ -972,7 +964,6 @@ mod tests {
                 "Given a hardcoded rule ID in the documented form, the parse should always succeed",
             ),
             concepts,
-            is_zero_replaced: false,
             parts: None,
             line_total: None,
             parts_total: None,
@@ -997,7 +988,6 @@ mod tests {
                 "us-gaap",
                 "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
             )],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/equity@1"),
                 parts: vec![
@@ -1041,7 +1031,6 @@ mod tests {
                 "us-gaap",
                 "NetCashProvidedByUsedInOperatingActivities",
             )],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/operating-cash-flow@1"),
                 parts: vec![concept_of(
@@ -1088,7 +1077,6 @@ mod tests {
             element: IncomeStatementConcept::Revenue.element(),
             rule: rule_of("us-gaap/alias/revenue@1"),
             concepts: vec![concept_of("us-gaap", "Revenues")],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/revenue@1"),
                 parts: vec![
@@ -1138,7 +1126,6 @@ mod tests {
             element: BalanceSheetConcept::ShortTermDebt.element(),
             rule: rule_of("us-gaap/alias/short-term-debt@1"),
             concepts: vec![concept_of("us-gaap", "DebtCurrent")],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/short-term-debt@1"),
                 parts: parts.clone(),
@@ -1187,7 +1174,6 @@ mod tests {
                 ),
                 narrow.clone(),
             ],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/exchange-rate-effect@1"),
                 parts: vec![continuing.clone()],
@@ -1250,7 +1236,6 @@ mod tests {
             element: IncomeStatementConcept::Revenue.element(),
             rule: rule_of("us-gaap/alias/revenue@1"),
             concepts: vec![concept_of("us-gaap", "Revenues")],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/revenue@1"),
                 parts: vec![concept_of(
@@ -1327,7 +1312,6 @@ mod tests {
             element: ShareCountConcept::SharesOutstanding.element(),
             rule: rule_of("us-gaap/alias/shares-outstanding@1"),
             concepts: vec![concept_of("us-gaap", "CommonStockSharesOutstanding")],
-            is_zero_replaced: false,
             parts: None,
             line_total: None,
             parts_total: None,
@@ -1399,7 +1383,6 @@ mod tests {
             element: IncomeStatementConcept::Revenue.element(),
             rule: rule_of("us-gaap/alias/revenue@1"),
             concepts: vec![concept_of("us-gaap", "Revenues")],
-            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule_of("us-gaap/part/revenue@2"),
                 parts: vec![goods.clone()],
@@ -1498,183 +1481,6 @@ mod tests {
         }];
 
         let result = values(&resolve_aliases(&copies, &registry));
-
-        assert_eq!(result, expected_result);
-    }
-
-    /// Returns the revenue plug-in with [`ConceptAliases::is_zero_replaced`], and `SalesRevenueNet` as the
-    /// second concept of the list.
-    fn zero_replaced_plugin() -> FakeTaxonomy {
-        let mut revenue = revenue_plugin().aliases()[0].clone();
-        revenue.is_zero_replaced = true;
-        revenue
-            .concepts
-            .push(concept_of("us-gaap", "SalesRevenueNet"));
-        plugin_with_aliases(
-            "us-gaap/2026",
-            vec![declaration(
-                "us-gaap",
-                "http://fasb.org/us-gaap/{release}",
-                true,
-            )],
-            vec![revenue],
-        )
-    }
-
-    /// Returns the rule and the value of each candidate of `plugin` for one filing with `facts`.
-    fn picked(plugin: &FakeTaxonomy, facts: &[(&str, &str)]) -> Vec<(RuleId, CandidateValue)> {
-        let registry = Registry::new(vec![plugin]).expect(
-            "Given one plug-in with one family, the registry creation should always succeed",
-        );
-        let filing = source("0001551182-17-000014", date(2017, 2, 22));
-        let facts: Vec<AsIsFact> = facts
-            .iter()
-            .map(|(concept, value)| fact(&filing, concept, value))
-            .collect();
-        rules_and_values(&resolve_aliases(&more_precise(&facts), &registry))
-    }
-
-    fn reported(rule: &str, value: i64, confidence: Confidence) -> Vec<(RuleId, CandidateValue)> {
-        vec![(
-            rule_of(rule),
-            CandidateValue::Reported {
-                value: BigDecimal::from(value),
-                decimals: Some(Decimals::Finite(-6)),
-                confidence,
-            },
-        )]
-    }
-
-    #[test]
-    fn should_take_a_later_concept_when_the_first_concept_is_zero() {
-        let plugin = zero_replaced_plugin();
-        let facts = [("Revenues", "0"), ("SalesRevenueNet", "20855000000")];
-
-        let expected_result = reported(
-            "us-gaap/alias/revenue@1",
-            20_855_000_000,
-            Confidence::Synonym,
-        );
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_take_a_part_when_the_only_filed_total_is_zero() {
-        let plugin = zero_replaced_plugin();
-        let facts = [
-            ("Revenues", "0"),
-            (
-                "RevenueFromContractWithCustomerExcludingAssessedTax",
-                "4729260000",
-            ),
-        ];
-
-        let expected_result =
-            reported("us-gaap/part/revenue@1", 4_729_260_000, Confidence::Synonym);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_take_a_later_part_when_the_first_part_is_zero() {
-        let plugin = zero_replaced_plugin();
-        let facts = [
-            ("RevenueFromContractWithCustomerExcludingAssessedTax", "0"),
-            ("SalesRevenueGoodsNet", "5000000"),
-        ];
-
-        let expected_result = reported("us-gaap/part/revenue@1", 5_000_000, Confidence::Synonym);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_zero_when_an_other_part_blocks_the_part() {
-        let plugin = zero_replaced_plugin();
-        let facts = [
-            ("Revenues", "0"),
-            ("SalesRevenueGoodsNet", "5000000"),
-            ("SalesRevenueServicesNet", "2000000"),
-        ];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 0, Confidence::Exact);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_zero_when_the_part_is_below_zero() {
-        let plugin = zero_replaced_plugin();
-        let facts = [("Revenues", "0"), ("SalesRevenueGoodsNet", "-5000000")];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 0, Confidence::Exact);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_zero_when_no_other_concept_has_a_value() {
-        let plugin = zero_replaced_plugin();
-        let facts = [("Revenues", "0")];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 0, Confidence::Exact);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_zero_when_the_concept_does_not_replace_zeros() {
-        let plugin = revenue_plugin();
-        let facts = [("Revenues", "0"), ("SalesRevenueGoodsNet", "5000000")];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 0, Confidence::Exact);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_first_concept_when_it_is_above_zero() {
-        let plugin = zero_replaced_plugin();
-        let facts = [("Revenues", "3000000"), ("SalesRevenueNet", "5000000")];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 3_000_000, Confidence::Exact);
-
-        let result = picked(&plugin, &facts);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_keep_the_zero_when_it_is_the_value_of_a_segment() {
-        let plugin = zero_replaced_plugin();
-        let registry = Registry::with_plugins(vec![Plugin::WithSegmentAxes(&plugin)]).expect(
-            "Given one plug-in with one family, the registry creation should always succeed",
-        );
-        let filing = source("0001551182-17-000014", date(2017, 2, 22));
-        let mut total = fact(&filing, "Revenues", "0");
-        total.context.dimensions = segment("Vehicle");
-        let mut sales = fact(&filing, "SalesRevenueNet", "5000000");
-        sales.context.dimensions = segment("Vehicle");
-        let facts = vec![total, sales];
-
-        let expected_result = reported("us-gaap/alias/revenue@1", 0, Confidence::Exact);
-
-        let result = rules_and_values(&resolve_aliases(&more_precise(&facts), &registry));
 
         assert_eq!(result, expected_result);
     }
@@ -2938,7 +2744,6 @@ mod tests {
             element: IncomeStatementConcept::OperatingExpenses.element(),
             rule: rule_of("us-gaap/alias/operating-expenses@1"),
             concepts: vec![concept_of("us-gaap", "OperatingExpenses")],
-            is_zero_replaced: false,
             parts: None,
             line_total: Some(line_total),
             parts_total: None,

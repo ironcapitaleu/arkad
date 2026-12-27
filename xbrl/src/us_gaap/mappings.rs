@@ -401,13 +401,6 @@ pub const INVESTING_CASH_FLOW_RULE: &str = "us-gaap/alias/investing-cash-flow@1"
 /// The ID of the alias rule of [`CashFlowConcept::FinancingCashFlow`].
 pub const FINANCING_CASH_FLOW_RULE: &str = "us-gaap/alias/financing-cash-flow@1";
 
-/// The standard concepts whose filed zero gives way to a value above zero of the same filing.
-/// [`ConceptAliases::is_zero_replaced`](crate::core::taxonomy::reference::ConceptAliases::is_zero_replaced) holds the rule.
-///
-/// Some filers report `Revenues` of zero next to the revenue of their income statement, for example Eaton and Flowserve.
-pub const ZERO_REPLACED_CONCEPTS: &[CanonicalElementKind] =
-    &[IncomeStatementConcept::Revenue.element()];
-
 /// The definitions whose concept a company must report in some year. The parse of the `sec`
 /// crate fails a company if one of them has no fact on an alias or a part.
 pub const REQUIRED_CONCEPTS: &[ConceptDefinition] = &[
