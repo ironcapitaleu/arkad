@@ -433,13 +433,13 @@ mod tests {
     #[test]
     fn should_keep_the_quarter_when_rounding_explains_the_nine_months() {
         let rows = [
-            (YEAR_START, NINE_MONTHS_END, "-0.01"),
-            (YEAR_START, YEAR_END, "-0.02"),
-            (LAST_QUARTER_START, YEAR_END, "-0.02"),
+            (YEAR_START, NINE_MONTHS_END, "1000000"),
+            (YEAR_START, YEAR_END, "3000000"),
+            (LAST_QUARTER_START, YEAR_END, "3000000"),
         ];
-        let candidates = candidates_of(&rows, "USD/shares", Decimals::Finite(2));
+        let candidates = candidates_of(&rows, "USD", Decimals::Finite(-6));
 
-        let expected_result = vec!["-0.02".to_owned()];
+        let expected_result = vec!["3000000".to_owned()];
 
         let result = kept_quarters(&candidates);
 

@@ -59,7 +59,7 @@ counts after a series run can differ.
   cases of 18 companies, it lies within 1% of the year less the nine months. In the other 10, the filings give the year
   or the nine months different values. For example, a later filing restates one of them.
 - **Check of the amounts per share.** The net income and the count of shares give an estimate for 104 of the 110 quarters
-  that change. In 1 case, the dropped quarter could be the correct one: the entity 0001672754 for 2016.
+  that change. In 1 case, the dropped quarter is correct (see "Consequences").
 - **Every quarter that equals the year.** A line can have all of its amount in the fourth quarter, such as an acquisition or
   a new loan. This option drops these correct values too.
 - **One filing at a time.** An annual report seldom holds the nine months, so the step that reads one filing cannot see
@@ -72,7 +72,9 @@ counts after a series run can differ.
   2025 is such a case.
 - If the year is wrong, the derived quarter can be wrong too.
 - `TRANSFORM_VERSION` goes to 61, so the next series run computes every company again.
-- An amount of one cent per share stays, because the rounding can explain it.
+- One correct amount becomes empty: the earnings per share of the entity 0001672754 for the fourth quarter of 2016, 0.08
+  USD. Its report 0001144204-17-036865 gives the year 0.079 USD per share next to a net loss, so the year is wrong.
+- If the nine months are at most 1.5 cents per share, the quarter stays, because the rounding can explain them.
 
 ## Sources
 

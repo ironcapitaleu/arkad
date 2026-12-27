@@ -4237,7 +4237,7 @@ An annual report can show the year with the dates of its last three months.
 - **Test.** The quarter equals a value of the year that ends on the same day, and a filing reports the first nine months
   of that year. The nine months are larger than the rounding of the values can explain. The quarter lies nearer to each
   value of the year than to that value less the nine months.
-- **Lines with one direction.** The amount of a line such as a revenue or a cost only grows in a year. If the year that
+- **Lines with one direction.** The amount of a line such as a revenue or a cost seldom falls in a year. If the year that
   equals the quarter is lower than the nine months, the year can be the wrong value, and the quarter stays.
 - **Amounts per share.** The nine months must be more than a third of the quarter, and more than 1.5 cents. The count of
   shares changes in a year, so a correct quarter can equal the year if the nine months are small.
