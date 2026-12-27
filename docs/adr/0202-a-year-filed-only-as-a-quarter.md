@@ -47,19 +47,22 @@ build has a later version, so the counts after a series run can differ.
 
 | Option | Companies |
 | ------ | --------- |
-| **Proof from another line of the filing (chosen)** | 17 |
+| **Proof from another line of the filing (chosen)** | 16 |
 | No proof from another line, only an amount larger than the nine months | 813, without segment values |
 
 - **No proof from another line.** This option also changes a company that earns most of its revenue in the last quarter.
 - **The sum of the income statement as the proof.** For L3Harris, the revenue less the cost of revenue and the general
   expenses is 2,195 million USD, and the operating income is 2,110 million USD. The sum does not close, so it proves
   nothing.
-- **Effect.** 109 values of a year appear, and 109 quarters lose the amount of the year. 19 of the years at 7 companies are
-  values of the company, and 90 are segment values. No filed value of a year changes.
+- **Effect.** 96 values of a year appear, and 96 quarters lose the amount of the year. 19 of the years at 7 companies are
+  values of the company, and 77 are segment values. No filed value of a year changes.
 - **An amount per share as a proof.** This option also corrects the entity 0001385849 for 2016. An amount per share does
   not add over the year, so a wrong year of it looks like a proof.
-- **Check against the same filing.** The restored segment values add up to the filed total of the year. The 8 segments of
-  SunTrust for 2011 give 8,486 million USD, and the segments of L3Harris for 2025 give 21,865 million USD.
+- **A proof with two amounts.** SunTrust gives its pretax income for 2011 one amount with the dates of the quarter and
+  another with the dates of the year. The rule stops there, although the segments with the dates of the quarter add to
+  the filed year.
+- **Check against the same filing.** The restored segment values add up to the filed total of the year. The products
+  of HF Sinclair for 2024 give 28,580 million USD, and the segments of L3Harris for 2025 give 21,865 million USD.
 
 ## Consequences
 
@@ -71,5 +74,5 @@ build has a later version, so the counts after a series run can differ.
 ## Sources
 
 - The dataset `candidates` of the project `arkad-dev-516509`, read on 2026-12-27. The script was not committed.
-- The filings 0000202058-26-000015 and 0000202058-25-000173 of L3Harris, and 0000750556-12-000053 of SunTrust, read
-  on 2026-12-27 from that dataset.
+- The filings 0000202058-26-000015 and 0000202058-25-000173 of L3Harris, 0000750556-12-000053 of SunTrust, and
+  0001915657-26-000016 of HF Sinclair, read on 2026-12-27 from that dataset.
