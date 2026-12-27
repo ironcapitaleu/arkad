@@ -163,6 +163,51 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - The Notes lane reads `pre.tsv`, so a replay reads more.
 - `TRANSFORM_VERSION` goes to 51. The stored values change only after a full replay.
 
+## Amendment 3: A Line Without a Value Can Take One From the Filing
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-27. It widens the proof of decision 1.
+
+**Reason.** Some filers tag a line of the cash flow statement only with a dimension, although the statement shows one amount per
+member. The sum then lacks the line and proves nothing. Valero gives its capital expenditures per consolidated entity
+(0001628280-26-011499), Freeport per segment (0000831259-26-000051), and CMS Energy per type of property (0000811156-26-000004).
+
+Other filers give no value for the subtotal "investing cash flow from continuing operations", which is the only line of the investing
+total. The lines of the subtotal then prove nothing. One is Trane Technologies (0001628280-26-005731).
+
+**Decision.**
+
+1. **If the values without dimensions give no result, each line without a value takes the sum of its members on one axis.** All lines
+   use the same axis. The first axis that proves the sum counts.
+2. **The filed total must then agree, as before.** Each member adds half a unit of its last place to the allowed difference. The
+   total shows that the members are the whole line. The totals of the statement never
+   take such a sum. So the lines of a subsidiary in a combined report prove nothing.
+3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
+4. **If the filed values give no result, a subtotal without a value can take the value of the investing total.** It must be the only
+   line of the total, with the weight 1. Its own lines must give this value.
+5. **A name that says "including discontinued operations" counts by its other words.** The word `discontinued` made such a line
+   unclear. Terex (0000097216-26-000035) and Zurn (0001628280-26-006372) label it "Capital expenditures" and "Expenditures for
+   property, plant and equipment".
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **One axis for all lines, and the total must agree (chosen)** | 42 more active companies get a trailing free cash flow, 10 of them among the 1,000 with the highest revenue. None loses it |
+| Each line picks its own axis | More combinations can agree by chance. Not measured |
+| Take the sum of the members without the proof | Members can overlap or miss a part, and nothing shows it |
+
+**Consequences.**
+
+Measured on 2026-12-27 on the same Notes files as Amendment 2, against the values with Amendment 2:
+
+- 751 values change, at 163 companies. 314 of them were empty before. The filing now confirms 403 others, and 34 take another value.
+- The trailing free cash flow changes for 6 active companies. The largest is FTAI Aviation, from -1,056 to -1,098 million USD.
+- Eleven filers leave the subtotal without a value, such as PPL, Brunswick, and TriMas. Only Trane Technologies gains a trailing
+  value from decision 4.
+- **The company page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
+- `TRANSFORM_VERSION` goes to 52. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
@@ -241,4 +286,4 @@ and have a full year of operating cash flow.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2024q1_notes.zip`, read on 2026-12-25. The
   scripts and the program that ran the pipeline on this file were not committed.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, the files `2025_10_notes.zip` to
-  `2026_11_notes.zip`, read on 2026-12-27 for Amendment 2. The program that ran the pipeline on them was not committed.
+  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 and 3. The program that ran the pipeline on them was not committed.

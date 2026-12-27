@@ -38,6 +38,7 @@
 //! - [`line_labels`]: The labels that a filing gives the lines of its filed sums.
 //! - [`line_sum`]: The lines of revenue that a filing reports only per member.
 //! - [`member_label`]: The label that a filing gives one member of an axis.
+//! - `member_total`: The total of a line that a filing reports only by member.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
@@ -91,6 +92,7 @@ pub mod issued_shares;
 pub mod line_labels;
 pub mod line_sum;
 pub mod member_label;
+mod member_total;
 pub mod period;
 pub mod period_identity;
 pub mod period_template;

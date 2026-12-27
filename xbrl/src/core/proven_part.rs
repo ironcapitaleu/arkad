@@ -191,7 +191,7 @@ fn candidate(
     part: &ConceptName,
     reported: Reported<'_>,
 ) -> Option<Candidate> {
-    let Reported { fact, value } = reported;
+    let Reported { fact, value, .. } = reported;
     Some(Candidate {
         source: fact.source.clone(),
         entity: key.entity.clone(),
