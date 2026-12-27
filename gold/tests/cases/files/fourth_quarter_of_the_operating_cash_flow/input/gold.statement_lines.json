@@ -2,6 +2,18 @@
   {
     "cik": "0001640147",
     "block": "quarterly",
+    "period_end": "2023-01-31",
+    "concept": "OperatingCashFlow",
+    "value": 15000000,
+    "derived": true,
+    "filing_id": "sec:0001640147-23-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
     "period_end": "2024-01-31",
     "concept": "OperatingCashFlow",
     "value": 15000000,
