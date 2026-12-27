@@ -141,12 +141,13 @@ decision 1 in two places. The other decisions stay.
 | Option for the other line | Periods that it adds | Companies | Equal to the filed total of the same filing |
 | ------------------------- | -------------------: | --------: | ------------------------------------------- |
 | **A gain after the costs (chosen)** | 880 | 202 | 52 of 68 |
-| Any line after the costs | 1,790 | 323 | 102 of 120 |
+| Any line after the costs | 2,224 | 370 | 138 of 165 |
 
 - The second option also accepts license revenue and royalties that a filer shows after its costs, as Carter's,
-  Columbia Sportswear, and Oxford Industries do. The value then leaves out revenue.
-- The proof without a gain gives 1,571 equal values of 1,854, so the chosen option is not much weaker. A filed total
-  goes first, so no value of the comparison changes.
+  Columbia Sportswear, and Oxford Industries do. The value then leaves out revenue. So it lost, although it adds more
+  periods and has a higher share of equal values.
+- The contract revenue proof of decision 1 gives 1,567 equal values of 1,845. A filed total goes first, so a value that
+  differs from a filed total never counts.
 - `RegulatedOperatingRevenue` passes the proof in 57 periods of 8 companies. In 22 quarters or years of them, the
   release of 2026-12-27 has no revenue. Among these companies are ONE Gas and York Water.
 
