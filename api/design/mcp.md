@@ -164,7 +164,8 @@ and `Equity`.
 The answer leaves out an entry with no value in the chosen years, because most of these segments
 ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
 latest year, and an entry without a revenue in that year ranks last. A note gives the number of the
-others. If the entries have two or more axes, the note suggests to ask for one.
+others. If the entries have two or more axes, the note tells the client to ask for
+one axis.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }
