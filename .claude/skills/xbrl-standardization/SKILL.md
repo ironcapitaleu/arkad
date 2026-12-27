@@ -79,7 +79,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
-     lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
+     lines that the words of `FiledSumRules` count. Only in a gap, the labels of the filer
+     sort a line with an unclear name. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
      "Filed sum of the capital expenditures"). If the name of a line is general, such as payments for productive assets,
      the label of the filer decides if it is another purchase, such as a takeover. A Notes filing and a daily filing give
