@@ -11,7 +11,7 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
 calls count toward the quota.
 
-Status: `/mcp` offers `find_company` and `get_segments`. No code implements `get_financials` yet.
+Status: `/mcp` offers the three tools.
 
 ## Path of a Call
 
