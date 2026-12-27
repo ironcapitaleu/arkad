@@ -103,26 +103,29 @@ fn match_kind(
 /// Returns whether a match of `query` in `name` respects the words of `name`. `text` is the
 /// normalized `query`.
 ///
-/// Only whitespace ends a word. One of these must hold:
+/// One of these must hold:
 ///
-/// - The match lies inside one word, as `donalds` in `McDonald's Corp`.
-/// - The match starts at the start of a word, or after a sign inside a word. An apostrophe does not
-///   count, so `scor` does not match `McDonald's Corp`.
-/// - The query has its spaces where the name has them, as `morgan chase` in `JPMORGAN CHASE & CO`.
+/// - The match lies between two spaces of the name, as `donalds` in `McDonald's Corp`.
+/// - The match starts after a space, as `cocacola` in `THE COCA COLA CO`.
+/// - The query has a space or a sign at each place where the name has one, as `morgan chase` in
+///   `JPMORGAN CHASE & CO`. An apostrophe does not count.
 fn respects_words(name: &str, query: &str, text: &str) -> bool {
     let mut words = name.split_whitespace();
-    let mut breaks = name.match_indices(|character: char| {
-        !character.is_alphanumeric() && !matches!(character, '\'' | '’')
-    });
+    let mut spaces = name.match_indices(char::is_whitespace);
     words.any(|word| normalize(word).contains(text))
-        || breaks.any(|(index, _)| normalize(&name[index..]).starts_with(text))
+        || spaces.any(|(index, _)| normalize(&name[index..]).starts_with(text))
         || normalize_words(name).contains(&normalize_words(query))
 }
 
-/// Returns the normalized words of `text`, with one space between two words.
+/// Returns the normalized words of `text`, with one space between two words. A space or a sign ends
+/// a word, but an apostrophe does not.
 fn normalize_words(text: &str) -> String {
-    let words = text.split_whitespace().map(normalize);
-    let words: Vec<_> = words.filter(|word| !word.is_empty()).collect();
+    let words = text
+        .split(|character: char| !character.is_alphanumeric() && !matches!(character, '\'' | '’'));
+    let words: Vec<_> = words
+        .map(normalize)
+        .filter(|word| !word.is_empty())
+        .collect();
     words.join(" ")
 }
 
@@ -365,6 +368,42 @@ mod tests {
         let query = "scor";
 
         let expected_result = Ok(vec![]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_company_when_the_text_crosses_words_from_the_letter_after_a_sign() {
+        let companies = [company("1", "AT&T INC.", &[])];
+        let query = "tin";
+
+        let expected_result = Ok(vec![]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_search_has_a_sign_where_the_name_has_a_space() {
+        let companies = [company("1", "JPMORGAN CHASE & CO", &[])];
+        let query = "morgan-chase";
+
+        let expected_result = Ok(vec!["JPMORGAN CHASE & CO".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_name_has_a_curly_apostrophe() {
+        let companies = [company("1", "THE MCDONALD’S SHOP", &[])];
+        let query = "donalds shop";
+
+        let expected_result = Ok(vec!["THE MCDONALD’S SHOP".to_owned()]);
 
         let result = find_company(&companies, query).map(names_of);
 

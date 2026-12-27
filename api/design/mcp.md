@@ -102,19 +102,18 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
 name, then a name that starts with the text, then a name that holds it. In each group, a company with a
 ticker comes first, then the shorter name. The search compares only letters and digits, and
-ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds
-`MCDONALDS CORP`.
+ignores case. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds `MCDONALDS CORP`. Spaces and
+signs count only for a match inside a name.
 
-A match inside a name counts only if one of these holds. Only a space ends a word:
+A match inside a name counts only if one of these holds:
 
-- It lies inside one word, so `donalds` finds `McDonald's Corp`.
-- It starts at the start of a word, or after a sign inside a word. So `daniels midland co` finds
-  `ARCHER-DANIELS-MIDLAND CO`. An apostrophe does not count, so `scor` does not find
-  `McDonald's Corp`.
-- The query has its spaces where the name has them, so `morgan chase` finds `JPMORGAN CHASE & CO`.
+- It lies between two spaces of the name, so `donalds` finds `McDonald's Corp`.
+- It starts after a space, so `cocacola` finds `THE COCA COLA CO`.
+- The query has a space or a sign at each place where the name has one, so `morgan chase` finds
+  `JPMORGAN CHASE & CO`. An apostrophe does not count.
 
-So `ikea` does not find `STRIKE AXE, INC`: the match starts inside `STRIKE` and ends in `AXE`, but the
-query has no space.
+The match of `ikea` in `STRIKE AXE, INC` starts inside `STRIKE` and ends in `AXE`, but the query has no
+space. So `ikea` does not find this company.
 
 ```json
 { "query": "AAPL" }
