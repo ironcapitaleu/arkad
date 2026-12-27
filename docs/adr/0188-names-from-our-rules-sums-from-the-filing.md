@@ -4,7 +4,7 @@
 | ----- | ----- |
 | Date | 2026-12-26 |
 | Decided by | The owner. The agent of STA-1107 decided that the change in cash still only fills a gap, and that the cash gets its own test |
-| Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105) and [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-26 |
+| Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105), [STA-1107](https://linear.app/state-machine/issue/STA-1107), and [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-26 |
 
 ## Context
 
@@ -36,16 +36,19 @@ gives 6,642.2.
 2. **If the linkbase shows that the line is a part, the proven total counts.** A line is a part only if a sum above it is
    the same figure. If no sum above it is the figure, the line is not a part, and its value stays. The tests of decision 1
    say if the value is proven. The rule covers a filed total too, which is the value of an alias. If the sum is the figure
-   but the filing does not prove its amount, the figure stays empty. A proven part never replaces a filed total. For the
-   cash, the total is not a sum. It is the cash line of the balance sheet that ADR 0187 proves. So the step for the cash
-   adds a test that says when a filed value is only a part of this line.
+   but the filing does not prove its amount, the figure stays empty. A proven part never replaces a filed total.
+
+   For the cash, the total is not a sum. It is the cash line of the balance sheet that ADR 0187 proves. This line can hold
+   restricted cash, so it never replaces a filed total of the cash. It can replace only a narrow part or a line total. The
+   step for the cash adds a test that says when such a value is only a part of this line.
 3. **If nothing decides, the value stays and counts as not proven.** The provenance says if the value is proven.
 4. **The benchmark and the checks come first.** A change that replaces or removes a present figure merges only after a
    run gives its scores. This covers proofs and synonym rules. It also covers a value that fills a gap in one filing but
    replaces the figure from another filing. A change that only adds figures can merge without a run. A change that lowers
    a score, or changes a correct figure, does not merge.
 5. **One figure at a time, revenue first.** Each step compares the old and the new values of all companies. The tests of
-   ADR 0183 and ADR 0185 prove only that a part is the whole. So the steps for the revenue and the pretax income each add a test that says which sum above the line is the figure, and what happens if two sums fit.
+   ADR 0183 and ADR 0185 prove only that a part is the whole. So the steps for the revenue and the pretax income each add
+   a test that says which sum above the line is the figure, and what happens if two sums fit.
 
 ## Options Considered
 

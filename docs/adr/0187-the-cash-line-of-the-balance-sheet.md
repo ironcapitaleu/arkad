@@ -77,5 +77,10 @@ sheet shows no label for the element.
 
 ## Amendment 1 (2026-12-27): The Limit "Only Fills a Gap" Ends Later
 
-Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets the proven cash line replace a value
-that is only a part of it. The limit of decision 4 holds until the step of ADR 0188 for the cash merges.
+Decided by the owner. The agent of STA-1107 decided that a filed total still goes first.
+[ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets the proven cash line replace a narrow part or a line
+total that is only a part of it. The reason is a narrow part next to a larger cash line, as for CF Industries. A filed
+total still goes first, because the cash line can hold restricted cash.
+
+The limit of decision 4 holds until the step of ADR 0188 for the cash merges. Then the consequence that a narrow part keeps
+its place ends too.
