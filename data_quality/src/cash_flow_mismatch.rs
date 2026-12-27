@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::statements::{Period, differ, latest_period};
+use crate::statements::{Period, differ, largest, latest_period};
 
 /// Returns the latest period end at which the three cash flows differ from the change in cash.
 pub fn latest_hit(body: &Value) -> Option<&str> {
@@ -23,9 +23,7 @@ fn is_hit(period: Period) -> Option<bool> {
     let change = period.line("NetChangeInCash")?;
     let exchange_rate_effect = period.line("ExchangeRateEffect").unwrap_or(0.0);
     let flows = operating + investing + financing;
-    let base = [operating, investing, financing, change]
-        .into_iter()
-        .fold(0.0, |largest: f64, line| largest.max(line.abs()));
+    let base = largest(&[operating, investing, financing, change]);
     Some(differ(flows, change, base) && differ(flows + exchange_rate_effect, change, base))
 }
 
@@ -53,6 +51,7 @@ mod tests {
 
     #[test]
     fn should_return_the_year_when_the_change_in_cash_of_johnson_controls_fits_no_sum() {
+        // The cause of the gap is not traced. All lines come from one filing, 0000833444-26-000108.
         let body = company(Some(-259_000_000), Some(-369_000_000));
 
         let expected_result = Some("2025-09-30");

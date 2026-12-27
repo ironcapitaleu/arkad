@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::statements::{Period, differ, latest_period};
+use crate::statements::{Period, differ, largest, latest_period};
 
 /// The lines that show a noncontrolling interest.
 const NONCONTROLLING_INTEREST_LINES: [&str; 2] = [
@@ -35,10 +35,7 @@ fn is_hit(period: Period) -> Option<bool> {
     let net_income = period.line("NetIncome")?;
     let other = period.line("OtherComprehensiveIncome")?;
     let comprehensive_income = period.line("ComprehensiveIncome")?;
-    let base = net_income
-        .abs()
-        .max(other.abs())
-        .max(comprehensive_income.abs());
+    let base = largest(&[net_income, other, comprehensive_income]);
     Some(differ(net_income + other, comprehensive_income, base))
 }
 
@@ -89,6 +86,31 @@ mod tests {
     #[test]
     fn should_return_none_when_the_gap_is_1_million() {
         let body = company(Some(27_253_000));
+
+        let expected_result = None;
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_when_the_gap_is_half_a_percent_of_the_comprehensive_income() {
+        // The parts give 995 million.
+        let mut body = company(Some(981_926_000));
+        body["financials"]["annual"]["lines"]["ComprehensiveIncome"] = json!([1_000_000_000]);
+
+        let expected_result = None;
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_none_when_only_the_balance_sheet_has_a_noncontrolling_interest() {
+        let mut body = company(Some(6_613_000));
+        body["financials"]["annual"]["lines"]["NoncontrollingInterest"] = json!([500_000]);
 
         let expected_result = None;
 

@@ -70,7 +70,8 @@ pub enum PlausibilityCheck {
     /// of the four, and by more than 1 million. They fit neither with the exchange rate effect nor without it.
     CashFlowMismatch,
     /// The net income of a period plus the other comprehensive income differs from the comprehensive
-    /// income by more than 0.5% of the largest of the three, and by more than 1 million.
+    /// income by more than 0.5% of the largest of the three, and by more than 1 million. A period with a
+    /// noncontrolling interest is not tested.
     ComprehensiveIncomeMismatch,
 }
 
