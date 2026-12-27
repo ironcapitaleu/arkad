@@ -41,7 +41,7 @@ case "${root}" in
       plan_limits:PLAN_LIMITS
       api_key_environment:API_KEY_ENVIRONMENT
       api_internal_docs_enabled:API_INTERNAL_DOCS_ENABLED
-      site_url:SITE_URL
+      site_url:SUPABASE_AUTH_SITE_URL
       api_max_instances:API_MAX_INSTANCES
     )
     ;;

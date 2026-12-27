@@ -194,7 +194,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `PLAN_LIMITS` | `plan_limits` of "Variables" |
 | `API_KEY_ENVIRONMENT` | `api_key_environment` of "Variables" |
 | `API_INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` of "Variables" |
-| `SITE_URL` | `site_url` of "Variables" |
+| `SUPABASE_AUTH_SITE_URL` | `site_url` of "Variables". The push of the Supabase settings reads it too ([`deploy/README.md`](../README.md), "Values") |
 | `API_MAX_INSTANCES` | `api_max_instances` of "Variables" |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
