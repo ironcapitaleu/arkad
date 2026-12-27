@@ -702,9 +702,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the rules of the cash without dimensions of a 10-Q that reports 30 without its funds, 5 for them, and 35
-    /// with restricted cash. The linkbase adds `line` to the total assets.
-    async fn rules_of_split_cash(line: &str) -> Vec<String> {
+    /// Returns a 10-Q that reports a cash of 30 without its funds, 5 for them, and 35 with restricted cash. The linkbase
+    /// adds `line` to the total assets.
+    fn report_with_split_cash(line: &str) -> ParsedFiling {
         let cash_of = |member: &str, value: &str| {
             let mut cash = instant("CashAndCashEquivalentsAtCarryingValue", value);
             cash.context.dimensions = Dimensions::new([("ConsolidatedEntities", member)])
@@ -725,10 +725,14 @@ mod tests {
             child: instant(line, "0").concept,
             weight: BigDecimal::from(1),
         }];
-        let input = ParsedFiling {
+        ParsedFiling {
             filed_sums,
             ..quarterly_report("6282", facts)
-        };
+        }
+    }
+
+    /// Returns the rules of the cash without dimensions of the output of `input`.
+    async fn cash_rules_of(input: ParsedFiling) -> Vec<String> {
         output_of(input)
             .await
             .candidates
@@ -743,22 +747,22 @@ mod tests {
 
     #[tokio::test]
     async fn should_take_the_cash_without_the_funds_when_the_balance_sheet_adds_the_cash() {
-        let line = "CashAndCashEquivalentsAtCarryingValue";
+        let input = report_with_split_cash("CashAndCashEquivalentsAtCarryingValue");
 
         let expected_result = vec!["us-gaap/entity-split/cash-and-equivalents@1".to_owned()];
 
-        let result = rules_of_split_cash(line).await;
+        let result = cash_rules_of(input).await;
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_take_no_part_of_the_cash_when_the_balance_sheet_adds_another_cash_line() {
-        let line = "CashAndDueFromBanks";
+        let input = report_with_split_cash("CashAndDueFromBanks");
 
         let expected_result: Vec<String> = Vec::new();
 
-        let result = rules_of_split_cash(line).await;
+        let result = cash_rules_of(input).await;
 
         assert_eq!(result, expected_result);
     }

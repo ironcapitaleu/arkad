@@ -76,8 +76,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof. It also corrects a filed
      total that holds only the continuing operations, if the change in cash proves it
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
-     the restricted cash must add up to the cash with restricted cash. The linkbase must add the cash to the assets, and
-     not the cash with restricted cash. Never take such a member without that proof
+     the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
+     the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,

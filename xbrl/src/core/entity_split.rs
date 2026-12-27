@@ -83,7 +83,8 @@ pub fn add_split_lines(
 }
 
 /// Returns `true` if `sums` adds the element of `split`, and no wider element, to the totals of the balance sheet. Without a
-/// linkbase, it also returns `true`.
+/// linkbase, it also returns `true`. It reads all roles together, because an arc does not say which role is the balance
+/// sheet.
 fn is_line_of_the_balance_sheet(
     rule: &BalanceLineRule,
     split: &EntitySplit,
