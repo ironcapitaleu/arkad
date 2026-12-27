@@ -1,0 +1,6 @@
+{
+  "description": "The latest four quarters follow each other, but the capital expenditures of 2025-12-31 have no value. The block `trailing` gives the capital expenditures of 20. The operating cash flow stays the sum of the four quarters, 40, not the 99 of the block.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

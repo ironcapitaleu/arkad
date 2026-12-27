@@ -508,6 +508,11 @@ pub struct FilingRows {
   (Amendment 4 of the same ADR). A unit of
   `transform_version` 54 or later holds these values. A unit of an older version has the higher value, until a full replay
   writes the unit again.
+- A line whose name says independent power, solar power, energy system, or energy storage counts as a capital
+  expenditure (Amendment 5 of the same ADR). A purchase of power plants under a general name still follows its label
+  (Amendment 2). A unit of
+  `transform_version` 57 or later holds these values. A unit of an older version has the lower value, until a full replay
+  writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay

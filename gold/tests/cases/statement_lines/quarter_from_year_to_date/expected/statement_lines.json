@@ -70,5 +70,16 @@
     "filed": "2023-11-03",
     "trailing_value": 21598000000,
     "sources": []
+  },
+  {
+    "cik": "0000320193",
+    "block": "trailing",
+    "period_end": "2023-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 110543000000,
+    "derived": true,
+    "filing_id": "sec:0000320193-23-000106",
+    "filed": "2023-11-03",
+    "sources": []
   }
 ]
