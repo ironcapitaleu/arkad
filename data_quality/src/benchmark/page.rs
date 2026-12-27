@@ -130,7 +130,7 @@ mod tests {
     }
 
     #[test]
-    fn should_hold_the_release_and_the_source_of_each_figure() {
+    fn should_hold_the_release_and_the_source_for_each_figure() {
         let note = "Check";
 
         let expected_result = json!({"release": "2026-01-31", "rows": [{
