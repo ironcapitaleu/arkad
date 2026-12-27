@@ -199,7 +199,7 @@ fn is_large_per_share(nine_months: &Amount<'_>, quarter: &Amount<'_>) -> bool {
 }
 
 /// Returns `true` if `unit` is a currency or a ratio, such as an amount per share, and no count.
-fn is_amount(unit: &Unit) -> bool {
+pub(super) fn is_amount(unit: &Unit) -> bool {
     unit.is_currency() || !unit.denominator().is_empty()
 }
 

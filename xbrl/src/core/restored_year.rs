@@ -8,16 +8,19 @@
 //! the dates of the year. That line also gives the dates of the year.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use bigdecimal::Signed;
+use jiff::civil::Date;
 
 use super::candidate::Candidate;
+use super::dedup::numbers_agree;
 use super::filing::{EntityId, FilingId};
 use super::period::{Duration, Period};
 use super::period_identity::YEAR_LENGTH;
 use super::year_as_quarter::{
-    Amount, Flows, ONE_DIRECTION, amount_of, are_first_nine_months, exceeds_rounding, line_of,
+    Amount, Flows, Line, ONE_DIRECTION, amount_of, are_first_nine_months, exceeds_rounding,
+    is_amount, line_of,
 };
 
 /// Returns `candidates` with the dates of the year for each amount of a year that has only the dates of the
@@ -25,13 +28,13 @@ use super::year_as_quarter::{
 ///
 /// A quarter gets the dates of the year if all of these hold:
 ///
-/// - Another line of the same filing holds the amount of the year in the same quarter, as
+/// - Another amount of money of the same filing holds the amount of the year in the same quarter, as
 ///   [`without_years_as_quarters`](super::year_as_quarter::without_years_as_quarters) proves. The same filing
-///   gives that line the same amount with the dates of the year.
-/// - No line of the filing gives the quarter another amount than the year. Such a line shows that the filing
-///   also reports the quarter.
+///   gives that line the same amount with the dates of the year. An amount per share proves nothing here.
+/// - No amount of money and no amount per share of the filing gives the quarter another amount than the year.
+///   Such a line shows that the filing also reports the quarter.
 /// - The line is an amount of money with one direction, such as a revenue or a cost.
-/// - No filing gives a value of the year for the line.
+/// - No filing gives a value of the year for the line. A year that a conflict blocks counts as a value.
 /// - A filing reports the first nine months of the line, and the quarter is larger than each value of them.
 ///
 /// The last test keeps a line that has only the amount of the quarter, because three months seldom hold more
@@ -42,12 +45,14 @@ use super::year_as_quarter::{
 pub fn with_restored_years(candidates: &[Candidate]) -> Cow<'_, [Candidate]> {
     let flows = Flows::new(candidates);
     let years = misdated_years(candidates, &flows);
+    let filed = filed_years(candidates);
     let year_of = |candidate: &Candidate| {
         years
             .get(&report_of(candidate)?)
             .copied()
             .flatten()
-            .filter(|year| holds_only_the_year(candidate, *year, &flows))
+            .filter(|year| !filed.contains(&(line_of(candidate), year.end())))
+            .filter(|year| exceeds_the_nine_months(candidate, *year, &flows))
     };
     if !candidates
         .iter()
@@ -78,7 +83,7 @@ fn report_of(candidate: &Candidate) -> Option<Report<'_>> {
 
 /// Returns the year behind each quarter that a filing gives the amounts of the year.
 ///
-/// The value is `None` if a line of the filing gives the quarter another amount than the year.
+/// The value is `None` if an amount of the filing gives the quarter another number than the year.
 fn misdated_years<'a>(
     candidates: &'a [Candidate],
     flows: &Flows<'_>,
@@ -105,17 +110,34 @@ fn misdated_years<'a>(
             });
         let Some(year) = year else { continue };
         if flows.hold_the_year_of(candidate) {
-            years.entry(report).or_insert(Some(year.period));
-        } else if candidate.unit.is_currency() && year.value != quarter.value {
+            if candidate.unit.is_currency() {
+                years.entry(report).or_insert(Some(year.period));
+            }
+        } else if is_amount(&candidate.unit)
+            && !numbers_agree(year.value, year.decimals, quarter.value, quarter.decimals)
+        {
             years.insert(report, None);
         }
     }
     years
 }
 
-/// Returns `true` if the line of `candidate` has no value of `year`, and the nine months show that
-/// `candidate` holds more than its quarter.
-fn holds_only_the_year(candidate: &Candidate, year: Duration, flows: &Flows<'_>) -> bool {
+/// Returns the line and the end of each year that a filing gives. A conflict can block its value.
+fn filed_years(candidates: &[Candidate]) -> BTreeSet<(Line<'_>, Date)> {
+    candidates
+        .iter()
+        .filter_map(|candidate| match candidate.period {
+            Period::Duration(period) if period.quarters() == YEAR_LENGTH => {
+                Some((line_of(candidate), period.end()))
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// Returns `true` if `candidate` is an amount of money with one direction, and it is larger than each value
+/// of the first nine months of `year`.
+fn exceeds_the_nine_months(candidate: &Candidate, year: Duration, flows: &Flows<'_>) -> bool {
     let Some(quarter) = amount_of(candidate) else {
         return false;
     };
@@ -126,9 +148,6 @@ fn holds_only_the_year(candidate: &Candidate, year: Duration, flows: &Flows<'_>)
         .peekable();
     candidate.unit.is_currency()
         && ONE_DIRECTION.contains(&candidate.concept)
-        && !amounts.iter().any(|amount| {
-            amount.period.quarters() == YEAR_LENGTH && amount.period.end() == year.end()
-        })
         && nine_months.peek().is_some()
         && nine_months.all(|earlier| {
             let rest = quarter.value - earlier.value;
@@ -140,17 +159,22 @@ fn holds_only_the_year(candidate: &Candidate, year: Duration, flows: &Flows<'_>)
 
 #[cfg(test)]
 mod tests {
-    use jiff::civil::{Date, date};
+    use std::str::FromStr;
+
+    use jiff::civil::date;
     use pretty_assertions::assert_eq;
 
     use super::*;
     use crate::core::candidate::CandidateValue;
-    use crate::core::elements::{CanonicalElementKind, IncomeStatementConcept};
-    use crate::core::fact::Decimals;
+    use crate::core::elements::{CanonicalElementKind, IncomeStatementConcept, PerShareConcept};
+    use crate::core::fact::{Decimals, Dimensions};
+    use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{candidate, source};
 
     const REVENUE: CanonicalElementKind = IncomeStatementConcept::Revenue.element();
     const PRETAX_INCOME: CanonicalElementKind = IncomeStatementConcept::PretaxIncome.element();
+    const EARNINGS_PER_SHARE: CanonicalElementKind =
+        PerShareConcept::EarningsPerShareBasic.element();
     const NET_INCOME: CanonicalElementKind = IncomeStatementConcept::NetIncome.element();
 
     const NINE_MONTHS: (Date, Date) = (date(2025, 1, 4), date(2025, 10, 3));
@@ -206,9 +230,21 @@ mod tests {
             .collect()
     }
 
-    /// Returns the length in quarters of each value of `concept` after the rule.
+    /// Returns the dimensions of one segment.
+    fn segment() -> Dimensions {
+        Dimensions::new([("BusinessSegments", "SpaceAndMissionSystems")])
+            .expect("Given one hardcoded pair, the creation should always succeed")
+    }
+
+    /// Returns the unit of an amount per share.
+    fn per_share() -> Unit {
+        Unit::from_str("USD/shares")
+            .expect("Given a hardcoded unit, the parse should always succeed")
+    }
+
+    /// Returns the length in quarters of each value of `concept`.
     fn quarters_of(concept: CanonicalElementKind, candidates: &[Candidate]) -> Vec<u16> {
-        with_restored_years(candidates)
+        candidates
             .iter()
             .filter(|candidate| candidate.concept == concept)
             .map(|candidate| candidate.period.quarters())
@@ -221,7 +257,7 @@ mod tests {
 
         let expected_result = vec![3, 4];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -232,7 +268,7 @@ mod tests {
 
         let expected_result = vec![3, 1];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -246,7 +282,7 @@ mod tests {
 
         let expected_result = vec![3, 1];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -259,7 +295,7 @@ mod tests {
 
         let expected_result = vec![3, 1];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -270,7 +306,7 @@ mod tests {
 
         let expected_result = vec![1];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -283,7 +319,7 @@ mod tests {
 
         let expected_result = vec![3, 1, 4];
 
-        let result = quarters_of(REVENUE, &candidates);
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -297,7 +333,116 @@ mod tests {
 
         let expected_result = vec![3, 1];
 
-        let result = quarters_of(NET_INCOME, &candidates);
+        let result = quarters_of(NET_INCOME, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_only_another_filing_shows_the_error() {
+        let mut candidates = candidates_of(&L3HARRIS);
+        let other_filing = source("0000202058-27-000001", date(2027, 2, 12));
+        for candidate in &mut candidates[3..] {
+            candidate.source = other_filing.clone();
+        }
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_segment_the_dates_of_the_year_when_a_line_of_the_company_shows_the_error() {
+        let mut candidates = candidates_of(&L3HARRIS);
+        for candidate in &mut candidates {
+            if candidate.concept == REVENUE {
+                candidate.dimensions = segment();
+            }
+        }
+
+        let expected_result = vec![3, 4];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_the_company_has_the_nine_months_and_the_segment_has_none() {
+        let mut candidates = candidates_of(&L3HARRIS);
+        candidates[2].dimensions = segment();
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_only_an_amount_per_share_shows_the_error() {
+        let mut candidates = candidates_of(&L3HARRIS);
+        for candidate in &mut candidates {
+            if candidate.concept == PRETAX_INCOME {
+                candidate.concept = EARNINGS_PER_SHARE;
+                candidate.unit = per_share();
+            }
+        }
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_an_amount_per_share_gives_the_quarter() {
+        let mut rows = L3HARRIS.to_vec();
+        rows.push((EARNINGS_PER_SHARE, LAST_QUARTER, "2"));
+        rows.push((EARNINGS_PER_SHARE, YEAR, "9"));
+        let mut candidates = candidates_of(&rows);
+        for candidate in &mut candidates[5..] {
+            candidate.unit = per_share();
+        }
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_a_conflict_blocks_the_year() {
+        let mut rows = L3HARRIS.to_vec();
+        rows.push((REVENUE, YEAR, "21865"));
+        let mut candidates = candidates_of(&rows);
+        candidates[5].value = CandidateValue::Blocked;
+
+        let expected_result = vec![3, 1, 4];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_revenue_the_dates_of_the_year_when_another_line_rounds_the_same_amount() {
+        let mut rows = L3HARRIS.to_vec();
+        rows.push((NET_INCOME, LAST_QUARTER, "1606.4"));
+        rows.push((NET_INCOME, YEAR, "1606"));
+        let mut candidates = candidates_of(&rows);
+        let CandidateValue::Reported { decimals, .. } = &mut candidates[5].value else {
+            panic!("Given an amount, the fixture should report a value");
+        };
+        *decimals = Some(Decimals::Finite(1));
+
+        let expected_result = vec![3, 4];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
         assert_eq!(result, expected_result);
     }

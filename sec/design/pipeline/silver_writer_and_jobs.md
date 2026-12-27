@@ -350,7 +350,7 @@ second hash enters the code. The count 64 comes from "Cloud Run Sizing" of the c
 `xbrl::core::series::standardize_series(candidates, filings, assignments, conflicts, required, registry) -> SeriesOutcome`
 runs the rules of one entity. First, `with_restored_years(candidates)` gives an amount of a year the dates of the
 year, if the filing gives it only the dates of the fourth quarter
-([ADR 0199](../../../docs/adr/0199-a-year-filed-only-as-a-quarter.md)). Next, `without_years_as_quarters(candidates)`
+([ADR 0202](../../../docs/adr/0202-a-year-filed-only-as-a-quarter.md)). Next, `without_years_as_quarters(candidates)`
 drops each fourth quarter that holds the amount of the year ([ADR 0197](../../../docs/adr/0197-a-year-with-the-dates-of-a-quarter-gives-way.md)). Then
 `without_contradicted_totals(candidates, &templates)` drops each total that its parts and the income contradict
 ([ADR 0179](../../../docs/adr/0179-a-contradicted-total-gives-way.md)). The steps below
