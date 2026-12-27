@@ -13,22 +13,25 @@ operations. The elements are `IncomeLossFromContinuingOperationsPerBasicShare` a
 `IncomeLossFromContinuingOperationsPerDilutedShare`. Monster Beverage, Airbnb, and Exelon do so. Our lists held only the
 `EarningsPerShare` elements, so these companies had no value.
 
-The two figures are equal only if the company has no discontinued operations. If it has some, the figure of the
-continuing operations leaves out their income or loss.
+The two figures are equal only if the company has no income outside its continuing operations. Such income comes from
+discontinued operations. In older filings, it also comes from extraordinary items and from a change in an accounting
+principle. The figure of the continuing operations leaves it out.
 
 ## Assumptions
 
-- A filer with discontinued operations reports their income, in total or per share, in the same filing. A filing that
+- A filer with such income reports it, in total or per share, in the same filing. A filing that
   only describes them in text would show this to be false.
 
 ## Decision
 
 1. **The figure of the continuing operations is a part of the earnings per share.** It counts only if the filing
    reports no `EarningsPerShare` element for the period.
-2. **A figure per share of the discontinued operations stops it**, if the value is other than zero in the period.
-3. **An income of discontinued operations stops it in the whole filing**, in any period and with any value, zero
-   included. Some filers report only the total, not the figure per share. Each line below the total stops it too, for
-   example the gain on the disposal net of tax. The list also holds the lines that only older releases define.
+2. **A figure per share of such income stops it**, if the value is other than zero in the period.
+3. **A total of such income stops it in the whole filing**, in any period and with any value, zero
+   included. Some filers report only the total, not the figure per share. Each gain or
+   loss below the total stops it too, except the element of decision 4. Tax lines and the `DisposalGroup` elements do not,
+   because they also cover disposals that are no discontinued operation. The list also holds the lines that only older
+   releases define.
 4. **`DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` does not stop it.** Kimco
    Realty uses this element for its sales of property (0001193125-26-060760).
 5. **The part is not a narrow part** ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). Decision 1 holds inside one

@@ -2465,7 +2465,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &["NetInvestmentIncome", "InvestmentIncomeNet"],
     )]),
     // A filer without discontinued operations can report its earnings per share only as those of the continuing
-    // operations. If the filing reports an income of discontinued operations, the value can leave out a part of the net income.
+    // operations. If the filing reports an income outside the continuing operations, the value can leave out a part of the net income.
     PartDefinition::new(
         PerShareConcept::EarningsPerShareBasic.element(),
         &[
@@ -2476,6 +2476,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            "IncomeLossFromExtraordinaryItemsNetOfTaxPerBasicAndDilutedShare",
+            "IncomeLossFromExtraordinaryItemsNetOfTaxPerBasicShare",
+            "CumulativeEffectOfChangeInAccountingPrincipleNetOfTaxPerBasicShare",
         ],
         &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare"],
         EARNINGS_PER_SHARE_BASIC_PART_RULE,
@@ -2483,11 +2486,11 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     .with_parts_only_without(&[
         (
             "IncomeLossFromContinuingOperationsPerBasicShare",
-            DISCONTINUED_INCOME,
+            INCOME_OUTSIDE_CONTINUING_OPERATIONS,
         ),
         (
             "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
-            DISCONTINUED_INCOME,
+            INCOME_OUTSIDE_CONTINUING_OPERATIONS,
         ),
     ]),
     PartDefinition::new(
@@ -2500,6 +2503,9 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
             "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
             "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            "IncomeLossFromExtraordinaryItemsNetOfTaxPerBasicAndDilutedShare",
+            "IncomeLossFromExtraordinaryItemsNetOfTaxPerDilutedShare",
+            "CumulativeEffectOfChangeInAccountingPrincipleNetOfTaxPerDilutedShare",
         ],
         &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare"],
         EARNINGS_PER_SHARE_DILUTED_PART_RULE,
@@ -2507,20 +2513,21 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     .with_parts_only_without(&[
         (
             "IncomeLossFromContinuingOperationsPerDilutedShare",
-            DISCONTINUED_INCOME,
+            INCOME_OUTSIDE_CONTINUING_OPERATIONS,
         ),
         (
             "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
-            DISCONTINUED_INCOME,
+            INCOME_OUTSIDE_CONTINUING_OPERATIONS,
         ),
     ]),
 ];
 
-/// The income of discontinued operations, after or before tax, as a total or as one of its lines.
+/// The income that the income of continuing operations leaves out: discontinued operations, extraordinary items, and the
+/// effect of a change in an accounting principle. The list holds the totals and their lines, after or before tax.
 ///
 /// `DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` is not in the list. Filers such as Kimco
 /// Realty also use it for a sale of property that is no discontinued operation.
-const DISCONTINUED_INCOME: &[&str] = &[
+const INCOME_OUTSIDE_CONTINUING_OPERATIONS: &[&str] = &[
     "IncomeLossFromDiscontinuedOperationsNetOfTax",
     "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
     "NetIncomeLossFromDiscontinuedOperationsAvailableToCommonShareholdersBasic",
@@ -2535,9 +2542,16 @@ const DISCONTINUED_INCOME: &[&str] = &[
     "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalBeforeIncomeTax",
     "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToNoncontrollingInterest",
     "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTaxAttributableToParent",
-    // Filings up to the release `us-gaap/2017` can hold these two.
+    "GainLossOnDispositionOfRealEstateDiscontinuedOperations",
+    // Only filings under an older release can hold these.
     "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationNetOfTax",
     "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationsBeforeIncomeTax",
+    "ExtraordinaryItemNetOfTax",
+    "ExtraordinaryItemGainOrLossNetOfTaxAttributableToReportingEntity",
+    "ExtraordinaryItemsGross",
+    "CumulativeEffectOfChangeInAccountingPrinciplePresentedOnIncomeStatementNetOfTax",
+    "CumulativeEffectOfChangeInAccountingPrinciplePresentedOnIncomeStatementNetOfTaxAttributableToReportingEntity",
+    "CumulativeEffectOfChangeInAccountingPrinciplePresentedOnIncomeStatementBeforeTax",
 ];
 
 /// An extension concept of one company that stands for a standard concept.
