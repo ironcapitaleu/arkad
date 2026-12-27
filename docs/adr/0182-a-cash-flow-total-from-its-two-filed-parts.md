@@ -143,10 +143,11 @@ flow with an element of the filer does not count.
 **Decision.**
 
 1. **A line stands for the discontinued flow of an activity if its label says so.** The label names the activity and the
-   discontinued operations, and each other word is in a fixed list. The filing does not report the element of the rule. If two lines
-   have such a label, or the labels of one line name two activities, the line does not count.
-2. **The line needs the same proof as the element of the rule.** If the filing reports no total and the line has an element of the filer, the part rule
-   already gives the continuing flow. Then only the change in cash can correct it.
+   discontinued operations, and each other word is in a fixed list. The filing does not report the element of the rule. A
+   line that already gives a cash flow total does not count as such a line. If two lines have such a label, or the labels
+   of one line name two activities, the line does not count.
+2. **The line needs the same proof as the element of the rule.** If the filing reports no total and the line has an
+   element of the filer, the part rule already gives the continuing flow. Then only the change in cash can correct it.
    `NetCashProvidedByUsedInDiscontinuedOperations` stops the part rule, so the linkbase can also prove its sum.
 3. **The linkbase decides within the rounding.** If it adds a filed total and its discontinued flow up to one parent, the total does
    not hold the flow. Then only the selections with this flow count in condition 3. The flows must still give the change in
@@ -173,6 +174,7 @@ cash. Examples in million USD:
 
 - The label counts only if the linkbase has the line, because the reader keeps no other labels.
 - A label with a name, such as the name of the sold business, does not count.
-- Gold does not know such a line if it has an element of the filer. The company file shows the value, but it does not name the filed facts behind it.
-  Gold knows `NetCashProvidedByUsedInDiscontinuedOperations`, so only a fourth quarter with this element lacks its facts.
+- Gold does not know such a line if it has an element of the filer. The company file shows the value, but it does not name
+  the filed facts behind it. Gold knows `NetCashProvidedByUsedInDiscontinuedOperations`, so only a fourth quarter with
+  this element lacks its facts.
 - The other archives were not measured. A full replay runs the rule on all of them.

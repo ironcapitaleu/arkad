@@ -2529,11 +2529,12 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
   parent, this condition does not apply. If a role of the linkbase places a
   discontinued flow below its total, all filed totals of the period stay. In 0001618755-26-000009, the operating cash flow
   is 1,714 - 100 = 1,614 million USD.
-- **Discontinued flow of the filer.** Some filers report a discontinued flow with another element, for example an element of
-  their own. The line stands for the flow of its activity if a label names the activity and the discontinued operations, and
-  holds no word outside `DISCONTINUED_FLOW_WORDS`. The filing must not report the element of the rule. If two lines have such a
-  label, or the labels of the line name two activities, the line does not count. The line needs the same proof as the element
-  of the rule. In 0000085961-26-000007, the operating cash flow is 2,594 - 1 = 2,593 million USD.
+- **Discontinued flow of the filer.** Some filers report a discontinued flow with another element, for example an element
+  of their own. The line stands for the flow of its activity if a label names the activity and the discontinued
+  operations, and holds no word outside `DISCONTINUED_FLOW_WORDS`. The filing must not report the element of the rule. A
+  line that already gives a cash flow total does not count as such a line. If two lines have such a label, or the labels
+  of the line name two activities, the line does not count. The line needs the same proof as the element of the rule. In
+  0000085961-26-000007, the operating cash flow is 2,594 - 1 = 2,593 million USD.
 
   If the filing reports no total and the line has an element of the filer, the part rule already gives the continuing flow.
   Then only the change in cash can correct it. `NetCashProvidedByUsedInDiscontinuedOperations` stops the part rule, so the
