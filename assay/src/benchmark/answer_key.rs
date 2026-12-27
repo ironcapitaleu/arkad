@@ -27,7 +27,8 @@ pub struct KeyEntry {
     pub cik: u64,
     /// The accession number of the report that holds the figure.
     pub accession: String,
-    /// The end of the fiscal year.
+    /// The end of the fiscal year. Two entries are of the same fiscal year only if their dates are
+    /// equal.
     pub period: Date,
     /// The line of the company file, such as `Revenue`.
     pub figure: String,
@@ -82,8 +83,8 @@ impl AnswerKey {
     /// # Errors
     ///
     /// Returns:
-    /// - [`AnswerKeyError::InvalidKeyRow`] if a row is no CSV, lacks a column, has a blank text, or
-    ///   holds a value of the wrong type.
+    /// - [`AnswerKeyError::InvalidKeyRow`] if a row is no CSV, lacks a column, has a blank text or
+    ///   one with outer spaces, or holds a value of the wrong type.
     /// - [`AnswerKeyError::UnexpectedKeyValue`] if a filed figure has no value, or another answer
     ///   has one.
     /// - [`AnswerKeyError::DuplicateKeyEntry`] if two rows have the same company, fiscal year, and
@@ -95,12 +96,14 @@ impl AnswerKey {
     /// ```
     /// use assay::benchmark::{Answer, AnswerKey};
     ///
-    /// let key = AnswerKey::from_csv(
-    ///     "ticker,cik,accession,period,figure,answer,filed_value\n\
-    ///      TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000\n",
-    /// )?;
+    /// let text = "ticker,cik,accession,period,figure,answer,filed_value\n\
+    ///             TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000\n";
     ///
-    /// assert_eq!(key.entries()[0].answer, Answer::Filed(1_000.0));
+    /// let expected_result = Answer::Filed(1_000.0);
+    ///
+    /// let result = AnswerKey::from_csv(text)?.entries()[0].answer;
+    ///
+    /// assert_eq!(result, expected_result);
     /// # Ok::<(), assay::benchmark::AnswerKeyError>(())
     /// ```
     pub fn from_csv(text: &str) -> Result<Self, AnswerKeyError> {
@@ -170,11 +173,13 @@ fn reject_duplicates(entries: &[KeyEntry]) -> Result<(), AnswerKeyError> {
     Ok(())
 }
 
-/// Reads a text that is not blank.
+/// Reads a text that is not blank and has no outer spaces.
 fn filled_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let text = String::deserialize(deserializer)?;
-    if text.trim().is_empty() {
-        return Err(D::Error::custom("a required text is blank"));
+    if text.is_empty() || text.trim() != text {
+        return Err(D::Error::custom(
+            "a required text is blank or has outer spaces",
+        ));
     }
     Ok(text)
 }
@@ -207,12 +212,6 @@ mod tests {
             figure: figure.to_owned(),
             answer,
         }
-    }
-
-    /// Returns true if the read stops at a row. The test leaves out the text of the CSV reader.
-    fn is_invalid_row(text: &str) -> bool {
-        let result = AnswerKey::from_csv(text);
-        matches!(result, Err(AnswerKeyError::InvalidKeyRow { .. }))
     }
 
     #[test]
@@ -299,44 +298,75 @@ mod tests {
     fn should_reject_the_row_when_its_answer_is_unknown() {
         let text = format!("{HEADER}\n{START},Revenue,guess,1000,\n");
 
-        let expected_result = true;
+        let expected_reason = "unknown variant `guess`";
 
-        let result = is_invalid_row(&text);
+        let result = AnswerKey::from_csv(&text);
 
-        assert_eq!(result, expected_result);
+        // Leaves out the text of the CSV reader around the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.contains(expected_reason)
+        ));
     }
 
     #[test]
     fn should_reject_the_row_when_the_amount_is_not_finite() {
         let text = format!("{HEADER}\n{START},Revenue,filed,NaN,\n");
 
-        let expected_result = true;
+        let expected_reason = "the amount is not finite";
 
-        let result = is_invalid_row(&text);
+        let result = AnswerKey::from_csv(&text);
 
-        assert_eq!(result, expected_result);
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
     }
 
     #[test]
     fn should_reject_the_row_when_the_figure_is_blank() {
         let text = format!("{HEADER}\n{START}, ,filed,1000,\n");
 
-        let expected_result = true;
+        let expected_reason = "a required text is blank or has outer spaces";
 
-        let result = is_invalid_row(&text);
+        let result = AnswerKey::from_csv(&text);
 
-        assert_eq!(result, expected_result);
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
+    }
+
+    #[test]
+    fn should_reject_the_row_when_the_figure_has_an_outer_space() {
+        let text = format!("{HEADER}\n{START},Revenue ,filed,1000,\n");
+
+        let expected_reason = "a required text is blank or has outer spaces";
+
+        let result = AnswerKey::from_csv(&text);
+
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
     }
 
     #[test]
     fn should_reject_the_row_when_the_header_lacks_the_filed_value() {
         let text = format!("ticker,cik,accession,period,figure,answer\n{START},Revenue,open\n");
 
-        let expected_result = true;
+        let expected_reason = "missing field `filed_value`";
 
-        let result = is_invalid_row(&text);
+        let result = AnswerKey::from_csv(&text);
 
-        assert_eq!(result, expected_result);
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}

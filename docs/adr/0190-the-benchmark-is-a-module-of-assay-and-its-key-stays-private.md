@@ -9,8 +9,8 @@
 ## Context
 
 The benchmark compares the company files with an answer key, the figures that a person or an agent read from the original
-reports. It must score each release, and each change of the rules before the merge
-([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Its code needs a home that serves both, and
+reports. It must score each release. It must also score a change of the rules that replaces or removes a present figure,
+before the merge ([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Its code needs a home that serves both, and
 every home in this project is public or runs in a job.
 
 ## Assumptions
@@ -18,7 +18,7 @@ every home in this project is public or runs in a job.
 - The repository is public, as the GitHub API said on 2026-12-27. Anyone can read the bucket of the releases
   ([ADR 0180](0180-plausibility-checks-in-the-export-job.md)).
 - The benchmark covers a few companies. The key attached to
-  [STA-1104](https://linear.app/state-machine/issue/STA-1104) has 500 rows of 50 companies, counted on 2026-12-27.
+  [STA-1104](https://linear.app/state-machine/issue/STA-1104) (accessed 2026-12-27) has 500 rows of 50 companies, counted on 2026-12-27.
 
 ## Decision
 

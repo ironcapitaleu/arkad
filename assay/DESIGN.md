@@ -53,7 +53,7 @@ the repository, because the repository is public
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
-It stops at a duplicate row, a blank text, and a value that does not fit its answer.
+It stops at a duplicate row, a blank text or one with outer spaces, and a value that does not fit its answer.
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
