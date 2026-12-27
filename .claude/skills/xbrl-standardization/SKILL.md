@@ -43,30 +43,36 @@ of its member. `adapter::edgar::registrant::FilerFacts` does it only if the fili
 
 ## Order of Work for a Missing or Wrong Figure
 
-Follow these steps for every figure and every company. Go to the next step only if the step before gives no answer.
-Rules name the line, and the filing proves the sum
-([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md)).
+Follow these steps for every figure and every company. If a step gives no answer, go to the next step. If a synonym rule
+gives a value, still do step 3. Rules name the line, and the linkbase of the filing decides if the line is the total or only a
+part ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md)).
 
-1. **Look for an existing rule.** Search the resolution rules, the ADRs, and the open PRs. A merged rule can wait for a full
-   replay. In that case, build nothing.
-2. **Check the synonym rules.** Add an element to a list only if the element always means the figure.
-3. **Let the filing prove the line.** Read its calculation linkbase. Find the fixed point of the figure, such as the
-   line from which the income tax is subtracted. If a list cannot name the element, this step decides. This holds for an
-   element of the filer and for a standard element with another meaning. The lines must add up to the filed value.
+1. **Look for an existing rule.** Search the resolution rules, the ADRs, and the open PRs. Compare the `TRANSFORM_VERSION`
+   of the rule with the version of the last full replay. If the rule is newer, it waits for a replay, so build nothing.
+2. **Check the synonym rules.** If an element always means the figure, add it to the list. If not, do not add it.
+3. **Let the filing prove the line.** In its calculation linkbase, find a line whose place is known, such as the income tax
+   for the pretax income, or the operating income for the revenue. The lines must add up to the filed value. This step also
+   finds an element of the filer, and a standard element that usually has another meaning. A filing without a
+   linkbase, such as most filings before `2013q3`, gives no answer here.
 4. **Prove that the figure is rightly empty.** This needs a named reason, such as a fund without revenue. "The filing has no
    such line" needs two facts: the statement shows no such line, and no standard element of the figure is in the
-   filing. Read the lines and their labels from the presentation and label linkbases, never from an HTML page.
-5. **Leave the figure empty, and count it as an open gap.** An empty figure without a proof is a gap, never a success.
+   filing. Read the lines and their labels from the presentation and label linkbases, never from an HTML page. Write the
+   reason and the accession number into the ticket. Exception: if the complete statement has no line of capital
+   expenditures, the value is 0 ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), decision 3).
+5. **If nothing decides, change nothing.** A present value stays and counts as not proven. An empty figure stays empty.
+   Name it in the ticket as an open gap, never as a success.
 
 For each new rule:
 
-- Write one rule for all companies. Never patch one company.
+- Write one rule for all companies. The only exception is an entry in `EXTENSION_CONCEPTS`, which the owner approves
+  ([ADR 0174](../../../docs/adr/0174-an-approved-extension-concept-of-one-company.md)).
 - Before you build it, count the companies that it reaches. Name the filings that prove it, with their accession numbers.
-- If more than one line passes the proof, show no value.
-- If the rule replaces a present value, ADR 0188, decision 4, asks for a run of the benchmark first.
+- If more than one line passes the proof, fill no gap. A present value stays.
+- If the rule replaces or removes a present figure, also one from another filing, run the benchmark first (ADR 0188,
+  decision 4).
 
-The linkbase cannot prove every figure. Most earnings per share are no sum, so they need rules for the share classes and
-the partnership units. The operating income has no fixed point, so the linkbase alone does not find it.
+The linkbase cannot prove every figure. It holds no division, so it proves few earnings per share. It also does not say
+which subtotal is the operating income of a filer that uses no known element for it.
 
 ## Resolution Procedure
 
