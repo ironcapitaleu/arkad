@@ -1,0 +1,565 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false,
+    "trailing_value": 20
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 21,
+    "derived": false,
+    "trailing_value": 21
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Equity",
+    "value": 1001,
+    "derived": false,
+    "trailing_value": 1001
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "NetIncome",
+    "value": 22,
+    "derived": false,
+    "trailing_value": 22
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Equity",
+    "value": 1002,
+    "derived": false,
+    "trailing_value": 1002
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 23,
+    "derived": false,
+    "trailing_value": 23
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 1003,
+    "derived": false,
+    "trailing_value": 1003
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "NetIncome",
+    "value": 24,
+    "derived": false,
+    "trailing_value": 24
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Equity",
+    "value": 1004,
+    "derived": false,
+    "trailing_value": 1004
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "NetIncome",
+    "value": 25,
+    "derived": false,
+    "trailing_value": 25
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false,
+    "trailing_value": 20
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 21,
+    "derived": false,
+    "trailing_value": 21
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Equity",
+    "value": 1001,
+    "derived": false,
+    "trailing_value": 1001
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "NetIncome",
+    "value": 22,
+    "derived": false,
+    "trailing_value": 22
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Equity",
+    "value": 1002,
+    "derived": false,
+    "trailing_value": 1002
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 23,
+    "derived": false,
+    "trailing_value": 23
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 1003,
+    "derived": false,
+    "trailing_value": 1003
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Revenue",
+    "value": -1,
+    "derived": true,
+    "trailing_value": -1,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/revenue@1",
+        "concept": "Revenue",
+        "year_to_date_difference": true,
+        "inputs": []
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/revenue@1",
+        "concept": "Revenue",
+        "year_to_date_difference": true,
+        "inputs": []
+      }
+    ]
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "NetIncome",
+    "value": 24,
+    "derived": false,
+    "trailing_value": 24
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Equity",
+    "value": 1004,
+    "derived": false,
+    "trailing_value": 1004
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Revenue",
+    "value": -5,
+    "derived": true,
+    "trailing_value": -5,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/revenue@1",
+        "concept": "Revenue",
+        "year_to_date_difference": true,
+        "inputs": []
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/revenue@1",
+        "concept": "Revenue",
+        "year_to_date_difference": true,
+        "inputs": []
+      }
+    ]
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "NetIncome",
+    "value": 25,
+    "derived": false,
+    "trailing_value": 25
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false,
+    "trailing_value": 20
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 21,
+    "derived": false,
+    "trailing_value": 21
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Equity",
+    "value": 1001,
+    "derived": false,
+    "trailing_value": 1001
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "NetIncome",
+    "value": 22,
+    "derived": false,
+    "trailing_value": 22
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Equity",
+    "value": 1002,
+    "derived": false,
+    "trailing_value": 1002
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 23,
+    "derived": false,
+    "trailing_value": 23
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 1003,
+    "derived": false,
+    "trailing_value": 1003
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "NetIncome",
+    "value": 24,
+    "derived": false,
+    "trailing_value": 24
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Equity",
+    "value": 1004,
+    "derived": false,
+    "trailing_value": 1004
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "NetIncome",
+    "value": 25,
+    "derived": false,
+    "trailing_value": 25
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false,
+    "trailing_value": 20
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "NetIncome",
+    "value": 21,
+    "derived": false,
+    "trailing_value": 21
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "Equity",
+    "value": 1001,
+    "derived": false,
+    "trailing_value": 1001
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "NetIncome",
+    "value": 22,
+    "derived": false,
+    "trailing_value": 22
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Equity",
+    "value": 1002,
+    "derived": false,
+    "trailing_value": 1002
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 23,
+    "derived": false,
+    "trailing_value": 23
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 1003,
+    "derived": false,
+    "trailing_value": 1003
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "NetIncome",
+    "value": 24,
+    "derived": false,
+    "trailing_value": 24
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Equity",
+    "value": 1004,
+    "derived": false,
+    "trailing_value": 1004
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "NetIncome",
+    "value": 25,
+    "derived": false,
+    "trailing_value": 25
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": 100
+  }
+]

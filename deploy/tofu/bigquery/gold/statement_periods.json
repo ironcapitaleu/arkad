@@ -21,6 +21,12 @@
       "type": "DATE",
       "mode": "NULLABLE",
       "description": "The last day of the period"
+    },
+    {
+      "name": "has_revenue",
+      "type": "BOOLEAN",
+      "mode": "NULLABLE",
+      "description": "True if a `Revenue` value sets the period end. False if only a `NetIncome` value sets it"
     }
   ]
 }

@@ -1,0 +1,46 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "Example 1",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
+  },
+  {
+    "cik": "0000000002",
+    "name": "Example 2",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
+  },
+  {
+    "cik": "0000000003",
+    "name": "Example 3",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
+  },
+  {
+    "cik": "0000000004",
+    "name": "Example 4",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
+  }
+]

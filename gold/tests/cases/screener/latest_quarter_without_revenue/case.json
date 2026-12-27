@@ -1,0 +1,6 @@
+{
+  "description": "The latest quarter of the screener is the latest quarter that a Revenue value sets. Company 1 has no Revenue in its two newest quarters, so its row ends on 2025-12-31. Company 2 has a negative Revenue there that gold derives from two year-to-date values. It sets no quarter, so the row also ends on 2025-12-31. Company 3 has no Revenue at all, so its newest quarter counts. Company 4 has its latest Revenue in 2024, more than 400 days before its newest quarter, so the newest quarter counts.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
