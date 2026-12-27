@@ -305,6 +305,7 @@ mod tests {
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::fact::AsIsFact;
+    use crate::core::finding::Finding;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -679,6 +680,30 @@ mod tests {
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
         let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_revenue_in_the_conflict_when_the_regulated_revenue_has_two_values() {
+        let filing = source("0001692115-26-000112", date(2026, 8, 5));
+        let first = fact(&filing, REGULATED, "358000000");
+        let mut second = fact(&filing, REGULATED, "300000000");
+        second.copy_rank = 1;
+        let facts = vec![first.clone(), second];
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+        let copies = more_precise(&facts);
+
+        let expected_result = vec![Finding::Conflict {
+            entity: first.context.entity.clone(),
+            key: first.key(),
+            ranks: vec![1],
+            standard_concept: Some(IncomeStatementConcept::Revenue.element()),
+        }];
+
+        let result = resolve_aliases(&copies, &registry).findings;
 
         assert_eq!(result, expected_result);
     }

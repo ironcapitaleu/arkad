@@ -906,10 +906,10 @@ fn conflict(ranks: &[&AsIsFact], registry: &Registry<'_>) -> Finding {
                 .iter()
                 .find(|aliases| {
                     aliases.concepts.contains(&first.concept)
-                        || aliases
-                            .parts
-                            .as_ref()
-                            .is_some_and(|parts| parts.parts.contains(&first.concept))
+                        || aliases.parts.as_ref().is_some_and(|parts| {
+                            parts.parts.contains(&first.concept)
+                                || parts.parts_only_proven.contains(&first.concept)
+                        })
                         || aliases.totals().any(|total| {
                             total
                                 .added_and_subtracted_lines()
