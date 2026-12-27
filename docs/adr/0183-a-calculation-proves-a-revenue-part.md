@@ -181,8 +181,10 @@ The comparison does not cover the other files from before December 2025.
 - A filer that gives a second revenue a name with `Gain`, after its costs, gets a revenue that is too low. No case is
   known.
 - A linkbase can name the costs before the revenue. A gain that the filer shows among its revenue then stands after a
-  cost, and the revenue is too low. No case is known. A test that reads only the costs after the revenue removes 169 of
-  the 880 periods, among them ViacomCBS for 2019 and Murphy USA for 2025. So the rule reads each cost before the gain.
+  cost, and the revenue is too low. No case is known, but only 17 of the 169 periods below have a filed total to compare. A test
+  that reads only the costs after the revenue removes 169 of the 880 periods, and 26 companies lose every period. In 13
+  of the 17 periods, the filed total equals the proven part. The other 4 belong to EnerSys and Perma-Fix, where the
+  proven part is right. So a cost before the revenue also counts.
 - A contract revenue part still goes first. NiSource has 5,347.8 million USD for 2023 from that part, and its
   regulated revenue is 5,505.4 million USD (0001111711-26-000027). The revenue step of [ADR
   0188](0188-names-from-our-rules-sums-from-the-filing.md) covers this case.

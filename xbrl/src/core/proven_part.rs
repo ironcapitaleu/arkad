@@ -463,6 +463,28 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_contract_revenue_when_the_costs_stand_before_it_and_a_gain_after_it() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            (COSTS, 700),
+            ("GainLossOnSaleOfProperties", 100),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, COSTS, -1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, "GainLossOnSaleOfProperties", 1),
+        ];
+
+        let expected_result = proven(900);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_nothing_when_a_gain_stands_before_the_costs() {
         let facts = [
             (CONTRACT, 900),
