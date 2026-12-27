@@ -86,8 +86,9 @@ impl Proof {
 /// investments before the tax gets no value.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
-/// tests, and its name must hold `BeforeIncomeTaxes`. A sum that also holds a gain or a loss with a value
-/// stops it, because the line can then leave that amount out. If two such lines pass, neither counts.
+/// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
+/// gain or loss after it. A sum that also holds a gain or a loss with a value stops the line too, because the line can
+/// then leave that amount out.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -128,7 +129,8 @@ pub fn add_proven_parts(
                         .or_else(|| {
                             own_line(registry, values, |line| bears(line, targets, &sums, values))
                                 .filter(|(line, _)| {
-                                    !leaves_out_a_gain_or_loss(line, targets, &sums, values)
+                                    names_the_pretax_income(line)
+                                        && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
                                 })
                         }),
                     }?;
@@ -166,7 +168,7 @@ fn first_part<'a>(
         .find(|(part, _)| is_proven(part))
 }
 
-/// Returns the only line that the filer named itself as a pretax income and that `is_proven` accepts, with its
+/// Returns the only line that the filer named itself and that `is_proven` accepts, with its
 /// value. A concept is one of the filer if no plug-in resolves its family.
 fn own_line<'a>(
     registry: &Registry<'_>,
@@ -176,7 +178,6 @@ fn own_line<'a>(
     let mut lines = values
         .iter()
         .filter(|(line, _)| registry.resolver(line.family()).is_none())
-        .filter(|(line, _)| line.local_name().contains(PRETAX_NAME))
         .filter_map(|(line, reported)| Some((*line, (*reported)?)))
         .filter(|(line, _)| is_proven(line));
     lines.next().filter(|_| lines.next().is_none())
@@ -262,6 +263,18 @@ fn bears(
         && taxed
             .iter()
             .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
+}
+
+/// Returns `true` if the name of `line` holds [`PRETAX_NAME`] and names no gain or loss after it. For example,
+/// `IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate` leaves out the gain.
+fn names_the_pretax_income(line: &ConceptName) -> bool {
+    line.local_name()
+        .split_once(PRETAX_NAME)
+        .is_some_and(|(_, rest)| {
+            !["Gain", "LossOn", "LossesOn"]
+                .iter()
+                .any(|word| rest.contains(word))
+        })
 }
 
 /// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also holds a gain or a loss with
@@ -1025,7 +1038,7 @@ mod tests {
 
     #[test]
     fn should_give_no_pretax_income_when_the_filer_adds_a_gain_after_the_tax_of_its_own_line() {
-        let line = "abc:IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate";
+        let line = "abc:IncomeBeforeIncomeTaxes";
         let gain = "abc:GainOnSaleOfRealEstate";
         let facts = [(line, 100), (TAX, 5), (gain, 50), ("ProfitLoss", 145)];
         let sums = [
@@ -1044,7 +1057,7 @@ mod tests {
     #[test]
     fn should_give_no_pretax_income_when_the_filer_subtracts_a_loss_after_the_tax_of_its_own_line()
     {
-        let line = "abc:IncomeBeforeIncomeTaxesAndLossOnExtinguishmentOfDebt";
+        let line = "abc:IncomeBeforeIncomeTaxes";
         let loss = "abc:LossOnExtinguishmentOfDebt";
         let facts = [(line, 100), (TAX, 5), (loss, 20), ("ProfitLoss", 75)];
         let sums = [
@@ -1077,6 +1090,57 @@ mod tests {
             ("ProfitLoss", line, 1),
             ("ProfitLoss", TAX, -1),
             ("ProfitLoss", gain, 1),
+            ("NetIncomeLoss", other_line, 1),
+            ("NetIncomeLoss", TAX, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_a_subtotal_stands_between_the_tax_and_the_gain() {
+        let line = "abc:IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate";
+        let subtotal = "abc:IncomeBeforeGainOnSaleOfRealEstate";
+        let gain = "abc:GainOnSaleOfRealEstate";
+        let facts = [
+            (line, 100),
+            (TAX, 5),
+            (subtotal, 95),
+            (gain, 50),
+            ("ProfitLoss", 145),
+        ];
+        let sums = [
+            (subtotal, line, 1),
+            (subtotal, TAX, -1),
+            ("ProfitLoss", subtotal, 1),
+            ("ProfitLoss", gain, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_only_one_of_two_lines_of_the_filer_has_the_name() {
+        let line = "abc:IncomeBeforeTax";
+        let other_line = "abc:ParentIncomeBeforeIncomeTaxes";
+        let facts = [
+            (line, 150),
+            (other_line, 140),
+            (TAX, 5),
+            ("ProfitLoss", 145),
+            ("NetIncomeLoss", 135),
+        ];
+        let sums = [
+            ("ProfitLoss", line, 1),
+            ("ProfitLoss", TAX, -1),
             ("NetIncomeLoss", other_line, 1),
             ("NetIncomeLoss", TAX, -1),
         ];
