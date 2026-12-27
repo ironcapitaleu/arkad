@@ -508,7 +508,9 @@ US GAAP requires a company to disclose each customer with 10% or more of its rev
   of its fact in the filing.
 - Its value is above 0 and at most 1.
 - It has exactly three axes: the benchmark, the type of the risk, and the customer. A fourth axis, such as a
-  segment, makes the share a share of a part.
+  segment, makes the share a share of a part. A company on the list `segment_tag_companies` is the exception.
+  NVIDIA, for example, names a segment on a share of its total revenue. For such a company, a share with the
+  axis `BusinessSegments` enters too, if its year ends on or after 2023-12-01 (ADR 0181, Amendment 2).
 - The type is `CustomerConcentrationRisk` or `GovernmentContractsConcentrationRisk`.
 - The benchmark is on the list `total_revenue_benchmarks` in `refresh_mirror.sql`. So a share of receivables,
   of purchases, or of the sales of one product stays out.
@@ -535,7 +537,9 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
   `NoSingleCustomer`. These members name no customer, so they give no row.
 - **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
-  must never add up the shares of a year.
+  must never add up the shares of a year. `is_group` marks it by the name of the member: a count with a rank, or a
+  plural, such as `TwoCustomers`. `CustomersOne` is one customer. The rule does not find each group. For example,
+  it takes `MedicareAndMedicaid` as one customer.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.
@@ -545,6 +549,10 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Store.** Some companies sell through the store of another company, such as Duolingo through the store of
   Apple. The users of the store buy, not Apple. The list `sales_platforms` holds these pairs, and they give no
   link.
+
+To add a company to `segment_tag_companies` in `refresh_mirror.sql`, read its annual report. The text must state
+each share with a segment as a share of the total revenue. If the report gives the customer one share per segment,
+leave the company out.
 
 To add a name to `listed_companies`, read the report that files it. Make sure that the name stands for the
 company, for the group that the company leads, or for a subsidiary. If a name can mean two companies, leave it

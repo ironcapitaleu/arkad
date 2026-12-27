@@ -880,8 +880,8 @@ does not have the key.
 - `customer_cik` is the listed company that a checked list gives for the name, or `null`.
 - A company does not have to name its customers. So a missing entry does not mean that the company has no large
   customer.
-- A member can be a group, such as `TopTenCustomers`. The shares of a year can overlap, so a reader never adds
-  them up.
+- `is_group` is true if the member is a group, such as `TopTenCustomers`. The rule reads the name of the member
+  only, so it can miss a group. The shares of a year can overlap, so a reader never adds them up.
 
 ### `dependent_companies`
 

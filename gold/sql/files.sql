@@ -1033,6 +1033,7 @@ large_customers AS (
         ',"name":', TO_JSON_STRING(name),
         ',"share":', CAST(share AS STRING),
         ',"customer_cik":', TO_JSON_STRING(customer_cik),
+        ',"is_group":', TO_JSON_STRING(is_group),
         ',"accession_number":', TO_JSON_STRING(accession_number),
         '}'
       ),

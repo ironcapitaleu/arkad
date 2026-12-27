@@ -112,7 +112,7 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["fiscal_year", "fiscal_year_end", "member", "name", "share", "customer_cik", "accession_number"],
+        "required": ["fiscal_year", "fiscal_year_end", "member", "name", "share", "customer_cik", "is_group", "accession_number"],
         "additionalProperties": false,
         "properties": {
           "fiscal_year": { "type": ["integer", "null"] },
@@ -121,6 +121,7 @@
           "name": { "description": "The label that the company filed for the member, else a name built from the member.", "type": "string", "minLength": 1 },
           "share": { "description": "The share of the total revenue of the fiscal year.", "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
           "customer_cik": { "description": "The listed company that the member names. Null if the checked list does not hold the name.", "anyOf": [{ "$ref": "#/$defs/cik" }, { "type": "null" }] },
+          "is_group": { "description": "True if the member is several customers together, such as `TopTenCustomers`. The rule reads the name of the member only.", "type": "boolean" },
           "accession_number": { "description": "The annual report that holds the share.", "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
         }
       }

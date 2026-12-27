@@ -1,0 +1,6 @@
+{
+  "description": "A member is a group if it has a count with a rank, such as `TopTenCustomers` and `FiveLargestCustomer`, or a plural, such as `TwoCustomers`. A plural with a number or a letter, such as `CustomersOne`, is one customer. So are `OneLargestCustomers`, `LargestCustomer`, a government with agencies, and a company with a plural in its name.",
+  "sql": "customers.sql",
+  "mode": "select",
+  "args": {}
+}

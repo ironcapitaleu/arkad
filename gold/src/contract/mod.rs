@@ -498,6 +498,7 @@ mod tests {
             "name": "Customer A",
             "share": 0.12,
             "customer_cik": null,
+            "is_group": false,
             "accession_number": "0000000011-26-000001"
         }]);
         body["dependent_companies"] = json!({"count": 11, "companies": [dependent_company()]});

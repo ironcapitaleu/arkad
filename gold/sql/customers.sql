@@ -1,4 +1,4 @@
--- Table: customers. Inputs: gold.mirror_customer_shares, gold.mirror_filings, gold.mirror_member_labels, gold.statement_periods, gold.companies. Tickets: STA-1093.
+-- Table: customers. Inputs: gold.mirror_customer_shares, gold.mirror_filings, gold.mirror_member_labels, gold.statement_periods, gold.companies. Tickets: STA-1093, STA-1137.
 -- One row per company, fiscal year, and customer with a share of the total revenue of the company.
 -- gold/design/daily_build.md, "Customers", holds the rules. No step guesses who a customer is: `customer_cik` comes from the
 -- checked list `listed_companies` only.
@@ -232,6 +232,30 @@ WITH
       filed,
       member,
       REGEXP_REPLACE(REGEXP_REPLACE(LOWER(member), r'[^a-z0-9]', ''), r'member$', '') AS name_key,
+      -- True if the member is several customers together. It has a count with a rank, such as `TopTenCustomers`, or a
+      -- plural, such as `TwoCustomers`. A plural with a number or a letter is one customer, such as `CustomersOne`.
+      -- So is a plural in the name of a company, such as `AmericanTireDistributorsInc.`.
+      NOT REGEXP_CONTAINS(member, r'^One[A-Z]|^(First|Second|Third)Customer')
+        AND (
+          REGEXP_CONTAINS(
+            member,
+            r'Top(Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Twenty|Fifty|[0-9])'
+          )
+          OR REGEXP_CONTAINS(
+            member,
+            r'(Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Twenty|Fifty|[0-9])Largest'
+          )
+          OR (
+            REGEXP_CONTAINS(
+              member,
+              r'(Customers|Clients|Distributors|Wholesalers|Retailers|Dealers|Merchants|Tenants|Borrowers|Purchasers|Payers|Payors)'
+            )
+            AND NOT REGEXP_CONTAINS(
+              REGEXP_REPLACE(member, r'\.?Member$', ''),
+              r'(s|Customer|Client)([A-Z]|[0-9]|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)$|Customer$|(Inc|LLC|Ltd)\.?$'
+            )
+          )
+        ) AS is_group,
       MIN(share) AS share
     FROM latest_shares
     GROUP BY cik, filing_id, accession_number, fiscal_year, fiscal_year_end, filed, member
@@ -274,7 +298,8 @@ SELECT
   -- Null if the name is not on the list, or if gold holds no company with this CIK.
   companies.cik AS customer_cik,
   customer_shares.accession_number,
-  customer_shares.filed
+  customer_shares.filed,
+  customer_shares.is_group
 FROM customer_shares
 LEFT JOIN filed_labels USING (filing_id, member)
 -- A company never links to itself.
