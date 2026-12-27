@@ -11,6 +11,7 @@
 use std::sync::Arc;
 
 use axum::extract::FromRef;
+use axum::http::HeaderValue;
 use axum::middleware::from_fn;
 use axum::routing::get;
 use axum::{Extension, Router};
@@ -52,6 +53,7 @@ pub struct AppState {
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
     quota_store: Option<Arc<dyn QuotaStore>>,
     mcp_server: Option<McpServer>,
+    website_origin: Option<HeaderValue>,
 }
 
 impl AppState {
@@ -67,6 +69,7 @@ impl AppState {
             account_plans: None,
             quota_store: None,
             mcp_server: None,
+            website_origin: None,
         }
     }
 
@@ -122,6 +125,19 @@ impl AppState {
     pub fn with_mcp_server(self, mcp_server: McpServer) -> Self {
         Self {
             mcp_server: Some(mcp_server),
+            ..self
+        }
+    }
+
+    /// Returns the state with `website_origin`, the origin of our website, such as
+    /// `https://arkadic.dev`. A browser lets a page of this origin read the answers of the routes
+    /// under `/v1/account`.
+    ///
+    /// Without it, a browser lets no other origin read them.
+    #[must_use]
+    pub fn with_website_origin(self, website_origin: HeaderValue) -> Self {
+        Self {
+            website_origin: Some(website_origin),
             ..self
         }
     }
