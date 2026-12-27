@@ -2839,7 +2839,8 @@ pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
 pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
     "us-gaap/total/provision-for-credit-losses@1";
 
-/// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+/// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with another
+/// element than the one for cash and cash equivalents.
 pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
     "us-gaap/balance-line/cash-and-equivalents@1";
 

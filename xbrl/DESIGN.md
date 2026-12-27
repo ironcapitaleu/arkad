@@ -67,6 +67,7 @@ xbrl/
       alias.rs             <- tiers 1 and 2 on one filing
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
+      restored_year.rs     <- corrects the dates of a year that a filing dates as its fourth quarter
       year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
@@ -147,7 +148,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, or the total of the liabilities and the equity, and the
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, the total of the liabilities and the equity, or a cash line of the assets, and the
   `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
@@ -982,6 +983,11 @@ have no candidate of `CashAndEquivalents`. The calculation linkbase must add the
 and the lines must give the filed total. The same sum holds no other cash line with a value. The filing reports no
 amount of restricted cash other than zero, at any instant and in any dimensions
 ([ADR 0187](../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
+
+If the wider element is no line of the balance sheet, a line with another element can count, for example
+`CashCashEquivalentsAndShortTermInvestments` of Target. It must be the only cash line of the sum with a value, and its value
+must equal the wider element, with which most filers end the cash flow statement. The other tests stay (Amendment 2 of the
+same ADR).
 
 #### Revenue of Banks, Utilities, and Producers
 
@@ -3835,7 +3841,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
   proves to be the equity of the parent. It counts as a filed total.
-- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
+- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
@@ -4255,10 +4261,29 @@ An annual report can show the year with the dates of its last three months.
 
 **Known limits.**
 
-- A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
+- A quarter stays if no filing reports the nine months. It also stays if no filing gives the year its own dates and
+  "Year Filed Only as a Quarter" does not apply.
 - If the year is wrong, the derived quarter can be wrong too.
 - If the only filed year is wrong, the rule can drop a correct quarter. A line with one direction keeps it only if that
   year is lower than the nine months.
+
+### Year Filed Only as a Quarter
+
+A filing can give an amount of the year only the dates of the last three months. Then the year has no value.
+`core::restored_year::with_restored_years` gives the amount the dates of the year. It runs before
+`core::year_as_quarter::without_years_as_quarters`
+([ADR 0202](../docs/adr/0202-a-year-filed-only-as-a-quarter.md)).
+
+- **Proof.** Another amount of money of the same filing has the same amount with the dates of the quarter and with the
+  dates of the year, and "Year With the Dates of a Quarter" proves its quarter wrong. That line gives the dates of the
+  year.
+- **Stop.** If an amount of money or an amount per share of the filing gives the quarter another number than the year,
+  the rule changes nothing.
+- **Lines.** The rule changes only amounts of money with one direction, such as a revenue or a cost. The amount must be
+  larger than each value of its nine months. No filing gives the line a value of the year. A year that a conflict blocks
+  counts as a value.
+- **Provenance.** The amount keeps its rule. Its inputs name the filed fact with the dates of the quarter.
+- **Fourth quarter.** `core/period/q4-from-fy@2` can then derive the quarter.
 
 ### Contradicted Total
 
