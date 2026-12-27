@@ -9,8 +9,12 @@
 //!
 //! [`PlausibilityReport`] holds the companies with a hit, by check.
 //!
+//! The [`benchmark`] is the second tool of the crate. It holds the answer key, the true figures of a
+//! few companies.
+//!
 //! ## Modules
 //!
+//! - [`benchmark`]: The answer key with the true figures of a few companies.
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
 //! - `missing_newest_period`: The rule on a report that is newer than the figures of its company.
@@ -22,6 +26,7 @@ use std::fmt::{self, Display, Formatter};
 
 use serde_json::Value;
 
+pub mod benchmark;
 mod issued_shown_as_outstanding;
 mod missing_buyback;
 mod missing_newest_period;
