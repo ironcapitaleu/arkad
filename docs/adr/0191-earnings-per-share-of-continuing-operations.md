@@ -22,7 +22,7 @@ principle. The figure of the continuing operations leaves it out.
 - A filer with such income reports it, in total or per share, in the same filing. A filing that
   only describes it in text would show this to be false.
 - The list does not hold each element of a note on extraordinary items. A filing that reports only such an element
-  would get the figure of the continuing operations.
+  gets the figure of the continuing operations.
 
 ## Decision
 
@@ -33,8 +33,8 @@ principle. The figure of the continuing operations leaves it out.
    included. Some filers report only the total, not the figure per share. Each gain or
    loss below the total stops it too, except the element of decision 4. Tax lines do not, because
    a tax line is no gain or loss. The `DisposalGroup` elements do not, because they also cover disposals that are no
-   discontinued operation. `GainLossOnDispositionOfRealEstateDiscontinuedOperations` stops it too. 56 filings of the
-   measured files report it, and none loses a value. The list also holds the lines that only older
+   discontinued operation. `GainLossOnDispositionOfRealEstateDiscontinuedOperations` stops it too. 56 filings of
+   the 8 files of 2026 report it, and none loses a value. The list also holds the lines that only older
    releases define.
 4. **`DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` does not stop it.** Kimco
    Realty uses this element for its sales of property (0001193125-26-060760).
@@ -67,9 +67,10 @@ a net income and a number of shares.
   tolerance, because a filer rounds the shares, and convertible debt changes the income. It gains little here.
 - The two values that do not agree belong to Gladstone Capital and Seadrill. Both have convertible debt. The diluted
   figure adds the interest back, so the net income alone does not give it.
-- The Notes file of 2012 Q1 tests the elements of the older releases. The rule gives a value to 136 filings. 78 diluted
-  values can be checked, and all 78 agree. Travelzoo had a loss from discontinued operations in 2009, and the rule
-  gives no value for that year (0001193125-12-067884).
+- The Notes file of 2012 Q1 tests the elements of the older releases. The rule gives
+  478 diluted values. 168 can be checked, and all 168 agree. The others lack a net income or a number of shares. If a
+  filer reports one figure for basic and diluted, the check can use the basic number of shares. An element of an older
+  release stops 7 filings, and 2 of them report no other element that stops the value.
 
 ## Consequences
 
