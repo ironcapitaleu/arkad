@@ -220,8 +220,8 @@ WITH
       ORDER BY filed DESC, accepted DESC, filing_id DESC
     ) = 1
   ),
-  -- One share per customer. If a report gives a customer two different shares, no rule can pick one, so the
-  -- customer has no row.
+  -- One share per member. If a report gives a member two different shares, no rule can pick one, so the member has
+  -- no row.
   customer_shares AS (
     SELECT
       cik,
