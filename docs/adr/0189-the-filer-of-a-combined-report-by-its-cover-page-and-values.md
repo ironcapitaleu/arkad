@@ -47,7 +47,7 @@ Measured on 2026-12-26 on the 46 combined reports without total assets in 7 Note
 
 | Option | Result |
 | ------ | ------ |
-| **Cover page or values (chosen)** | 29 filings of 13 companies gain 2,768 values. 6 change, 0 are lost |
+| **Cover page or values (chosen)** | 29 filings of 13 companies gain 2,769 values. 6 change, 0 are lost |
 | Cover page only | Misses the 10-K of Cinemark 0001193125-26-056015. Its cover page names `Cusa`, its statements `CinemarkUsaInc` |
 | Values only | Misses filings with no value outside the members, such as 0000910606-11-000018 |
 | Cover page or values, also if the cover page names no other registrant | 5 more filings gain values: four of WGL Holdings and the 10-K of CBL for 2013. Nothing shows that the filing has two registrants, so the column of a parent alone can pass |
