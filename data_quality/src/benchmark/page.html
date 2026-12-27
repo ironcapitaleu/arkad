@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Benchmark of the company data</title>
+<style>
+:root { --bg: #fff; --ink: #191919; --muted: #666; --line: #e3e3e3; --soft: #f5f5f5;
+  --correct: #0aac23; --missing: #fbb315; --wrong: #dc3c3d; --left_out: #d9d9d9; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #191919; --ink: #efefef; --muted: #9c9c9c; --line: #353535; --soft: #242424; --left_out: #444; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 1080px; margin: auto; padding: 32px 20px 80px; }
+h1 { font-size: 26px; margin: 0 0 4px; line-height: 1.25; }
+h2 { font-size: 18px; margin: 40px 0 4px; }
+p { margin: 0 0 12px; max-width: 70ch; }
+.muted { color: var(--muted); }
+#scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px;
+  border-block: 1px solid var(--line); padding: 18px 0; margin: 20px 0; }
+#scores b { display: block; font-size: 34px; line-height: 1.2; font-weight: 600; }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); }
+th.number, td.number { text-align: right; padding-right: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { margin-top: 5px; display: flex; gap: 2px; height: 12px; min-width: 180px; }
+.bar i { border-radius: 2px; }
+.outcome, .period { white-space: nowrap; }
+.outcome::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+  margin-right: 6px; background: var(--color); }
+#map td, #map th { padding: 2px; border: 0; text-align: center; }
+#map tbody th { text-align: left; padding-right: 10px; white-space: nowrap; }
+#map thead th { font-size: 12px; vertical-align: bottom; min-width: 64px; }
+#map button { display: block; width: 100%; height: 20px; border: 0; border-radius: 3px; background: var(--color); cursor: pointer;
+  color: #0b0b0b; font: 600 12px/1 system-ui; padding: 0; }
+#map .wrong { color: #fff; }
+#map .left_out { color: var(--ink); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.filters > input, .filters > select { font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--line);
+  border-radius: 6px; background: var(--bg); color: var(--ink); max-width: 100%; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.figure { cursor: pointer; }
+.figure:hover, .details { background: var(--soft); }
+.details td { padding: 12px; }
+.details div { margin-bottom: 8px; overflow-wrap: anywhere; }
+code { font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p class="muted">Internal. The answer key and the scores are not public.</p>
+<div id="scores"></div>
+<h2>Score by figure</h2>
+<p class="muted">Lowest complete score first.</p>
+<div class="wide"><table id="by-figure"></table></div>
+<h2>What fails</h2>
+<p class="muted">The note comes from the answer key.</p>
+<div class="wide"><table id="failures"></table></div>
+<h2>All figures at a glance</h2>
+<p class="muted">M is missing, W is wrong, and – is not counted. Click a cell for its details.</p>
+<div class="wide"><table id="map"></table></div>
+<h2>Where the shown figures come from</h2>
+<p class="muted">The counted figures that we show, by the kind of the first rule.</p>
+<div class="wide"><table id="by-rule"></table></div>
+<h2>Every figure</h2>
+<p class="muted">Amounts in millions, earnings per share in full units. Click a row for the filed facts and the rules.</p>
+<div class="filters">
+<input id="search" type="search" placeholder="Company or ticker" aria-label="Company or ticker">
+<select id="outcome" aria-label="Outcome"><option value="">All outcomes</option></select>
+<select id="figure" aria-label="Figure"><option value="">All figures</option></select>
+</div>
+<div class="wide"><table id="figures"></table></div>
+<h2>How the scores count</h2>
+<p><b>Match:</b> our figure must equal the filed figure exactly.</p>
+<p><b>Correct:</b> the correct figures divided by the correct and the wrong ones.</p>
+<p><b>Complete:</b> the correct figures divided by the correct, the wrong, and the missing ones.</p>
+<p><b>Not counted:</b> a figure that the report does not have, or that has no single right value.</p>
+</main>
+<script>
+const { release, rows } = {{DATA}};
+const OUTCOMES = { correct: "correct", missing: "missing", wrong: "wrong", left_out: "not counted" };
+const NUMBERS = new Set(["Filed", "Ours", "Figures", "Correct", "Missing", "Wrong", "Complete"]);
+const LETTERS = { correct: "", missing: "M", wrong: "W", left_out: "–" };
+
+const byId = (id) => document.getElementById(id);
+const escape = (text) => String(text ?? "").replace(/[&<>"]/g, (sign) => `&#${sign.charCodeAt(0)};`);
+const label = (name) => name.replace(/(?<=[a-z])(?=[A-Z])/g, " ").replace(/ [A-Z]/g, (part) => part.toLowerCase());
+const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%` : "–");
+const outcomeOf = (row) => `<span class="outcome" style="--color:var(--${row.outcome})">${OUTCOMES[row.outcome]}</span>`;
+const amount = (value, row) => {
+  if (value == null) return "–";
+  // Two amounts that differ must look different, so the page does not round.
+  const perShare = row.figure.startsWith("EarningsPerShare");
+  return (perShare ? value : value / 1e6).toLocaleString("en-US",
+    { minimumFractionDigits: perShare ? 2 : 0, maximumFractionDigits: perShare ? 20 : 6 });
+};
+const groups = (list, keyOf) => {
+  const result = new Map();
+  for (const row of list) result.set(keyOf(row), [...(result.get(keyOf(row)) ?? []), row]);
+  return result;
+};
+const counts = (list) => {
+  const count = (outcome) => list.filter((row) => row.outcome === outcome).length;
+  const [correct, missing, wrong] = ["correct", "missing", "wrong"].map(count);
+  return { correct, missing, wrong, shown: correct + wrong, inKey: correct + wrong + missing };
+};
+const table = (id, heads, lines) => {
+  const cell = (tag) => (text, column) => `<${tag}${NUMBERS.has(heads[column]) ? ' class="number"' : ""}>${text}</${tag}>`;
+  const line = (tag) => (cells) => `<tr>${cells.map(cell(tag)).join("")}</tr>`;
+  byId(id).innerHTML = line("th")(heads) + lines.map(line("td")).join("");
+};
+
+const total = counts(rows);
+const names = [...new Set(rows.map((row) => row.figure))];
+const companies = new Set(rows.map((row) => row.ticker));
+const years = groups(rows, (row) => `${row.ticker} ${row.period}`);
+byId("title").textContent = `Benchmark: ${rows.length} yearly figures of ${companies.size} companies, release ${release}`;
+byId("scores").innerHTML = [
+  ["Correct", percent(total.correct, total.shown), `${total.correct} of ${total.shown} shown figures`],
+  ["Complete", percent(total.correct, total.inKey), `${total.correct} of ${total.inKey} counted figures of the key`],
+  ["Missing", total.missing, "figures without a value or not read yet"],
+  ["Wrong", total.wrong, "figures that differ from the report"],
+].map(([name, value, text]) => `<div>${name}<b>${value}</b><span class="muted">${text}</span></div>`).join("");
+
+const share = ([, list]) => (counts(list).inKey ? counts(list).correct / counts(list).inKey : 2);
+table("by-figure", ["Figure", "Counted figures", "Correct", "Missing", "Wrong", "Complete"],
+  [...groups(rows, (row) => row.figure)].sort((a, b) => share(a) - share(b)).map(([name, list]) => {
+    const count = counts(list);
+    const bar = ["correct", "missing", "wrong"].filter((outcome) => count[outcome])
+      .map((outcome) => `<i style="flex:${count[outcome]};background:var(--${outcome})"></i>`).join("");
+    return [escape(label(name)), `<div class="bar">${bar}</div>`, count.correct, count.missing, count.wrong,
+      percent(count.correct, count.inKey)];
+  }));
+
+table("failures", ["Company", "Period", "Figure", "Filed", "Ours", "Outcome", "Note"],
+  rows.filter((row) => row.outcome === "missing" || row.outcome === "wrong").map((row) => [escape(row.company),
+    `<span class="period">${escape(row.period)}</span>`, escape(label(row.figure)), amount(row.filed, row), amount(row.ours, row), outcomeOf(row),
+    escape(row.answer === "open" ? `Not read yet. ${row.note}` : row.note)]));
+
+byId("map").innerHTML = `<thead><tr><th></th>${names.map((name) => `<th>${escape(label(name))}</th>`).join("")}</tr></thead>`
+  + `<tbody>${[...years].map(([year, list]) => `<tr><th>${escape(year)}</th>${names.map((name) => {
+    const row = list.find((other) => other.figure === name);
+    if (!row) return "<td></td>";
+    const text = escape(`${row.company}, ${row.period}, ${label(name)}: ${OUTCOMES[row.outcome]}`);
+    return `<td><button class="${row.outcome}" style="--color:var(--${row.outcome})" data-index="${rows.indexOf(row)}"
+      title="${text}" aria-label="${text}">${LETTERS[row.outcome]}</button></td>`;
+  }).join("")}</tr>`).join("")}</tbody>`;
+
+const kind = (row) => row.rules[0]?.id.split("/")[1] ?? "not named in the company file";
+table("by-rule", ["Kind of rule", "Figures", "Correct", "Wrong"],
+  [...groups(rows.filter((row) => row.outcome === "correct" || row.outcome === "wrong"), kind)]
+    .sort((a, b) => b[1].length - a[1].length)
+    .map(([name, list]) => [escape(name), list.length, counts(list).correct, counts(list).wrong]));
+
+const facts = (title, list, row) => (list.length ? `<div><b>${title}:</b><br>${list.map((fact) =>
+  `<code>${escape(fact.element)}</code> ${amount(fact.value, row)} (${escape(fact.accession)}) ${escape(fact.reason)}`)
+  .join("<br>")}</div>` : "");
+const details = (row) => `<tr class="details"><td colspan="6">
+  <div><b>Report:</b> ${escape(row.accession)}, fiscal year to ${escape(row.period)}</div>
+  ${row.ours != null && !row.rules.length ? "<div>The company file does not name the origin of our figure.</div>" : ""}
+  ${facts("Filed facts added", row.added, row)}${facts("Filed facts subtracted", row.subtracted, row)}
+  ${row.rules.map((rule) => `<div><b>Rule:</b> ${escape(rule.formula)}. ${escape(rule.reason)}<br>
+    <code>${escape(rule.id)}</code></div>`).join("")}
+  ${facts("Filed facts left out", row.left_out, row)}
+  ${row.note ? `<div><b>Note:</b> ${escape(row.note)}</div>` : ""}</td></tr>`;
+const toggle = (line) => {
+  if (line.nextElementSibling?.className === "details") line.nextElementSibling.remove();
+  else line.insertAdjacentHTML("afterend", details(rows[line.dataset.index]));
+};
+const draw = () => {
+  const search = byId("search").value.toLowerCase();
+  const shown = rows.filter((row) => `${row.ticker} ${row.company}`.toLowerCase().includes(search)
+    && (!byId("outcome").value || row.outcome === byId("outcome").value)
+    && (!byId("figure").value || row.figure === byId("figure").value));
+  byId("figures").innerHTML = "<tr><th>Company</th><th>Period</th><th>Figure</th><th class=number>Filed</th><th class=number>Ours</th>"
+    + `<th>Outcome</th></tr>${shown.map((row) => `<tr class="figure" tabindex="0" data-index="${rows.indexOf(row)}">
+      <td>${escape(row.company)}</td><td class="period">${escape(row.period)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
+      <td class="number">${amount(row.ours, row)}</td><td>${outcomeOf(row)}</td></tr>`).join("")}`;
+};
+
+const option = ([value, text]) => `<option value="${escape(value)}">${escape(text)}</option>`;
+byId("outcome").innerHTML += Object.entries(OUTCOMES).map(option).join("");
+byId("figure").innerHTML += names.map((name) => option([name, label(name)])).join("");
+for (const id of ["search", "outcome", "figure"]) byId(id).oninput = draw;
+byId("figures").onclick = (event) => {
+  const line = event.target.closest(".figure");
+  if (line) toggle(line);
+};
+byId("figures").onkeydown = (event) => {
+  if (event.key === "Enter" && event.target.matches(".figure")) toggle(event.target);
+};
+byId("map").onclick = (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  for (const id of ["search", "outcome", "figure"]) byId(id).value = "";
+  draw();
+  const line = byId("figures").querySelector(`[data-index="${button.dataset.index}"]`);
+  toggle(line);
+  line.scrollIntoView({ block: "center" });
+};
+draw();
+</script>
+</body>
+</html>

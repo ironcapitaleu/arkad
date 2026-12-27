@@ -300,7 +300,8 @@ pub(super) struct Coverage {
 enum EquityIncome {
     /// The filed total can hold the income.
     Possible,
-    /// The proven part leaves the income out.
+    /// The proven part leaves the income out. A line that the filer names itself has the same rule, and it can hold
+    /// the income. So the two can differ, but only if the filer changes its element within a year.
     LeftOut,
 }
 
@@ -359,7 +360,7 @@ impl Coverage {
     /// Returns `true` if a value with this coverage less an `earlier` value is a quarter: both are of one kind, or
     /// both are confirmed. An earlier zero of a statement without the line fits every value, because it subtracts
     /// nothing. The other way around, a year without such a line contradicts earlier months that have one. A pretax
-    /// income that can hold the income of equity method investments does not fit one that leaves it out.
+    /// income of the alias rule does not fit one of the proven part.
     pub(super) fn can_subtract(self, earlier: Self) -> bool {
         let is_one_basis = match (self.equity_income, earlier.equity_income) {
             (Some(own), Some(other)) => own == other,
