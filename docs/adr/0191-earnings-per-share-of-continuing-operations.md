@@ -58,6 +58,7 @@ a net income and a number of shares.
   value is safer than a wrong one.
 - A company with several classes of units, such as Restaurant Brands International LP, still has no value. It reports the
   figure per class only.
+- `TRANSFORM_VERSION` goes to 50. Stored units get the values only after a full replay.
 
 ## Sources
 

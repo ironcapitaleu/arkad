@@ -509,6 +509,10 @@ pub struct FilingRows {
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
+- The earnings per share of continuing operations stand for the earnings per share of a filing without discontinued
+  operations ([ADR 0191](../../../docs/adr/0191-earnings-per-share-of-continuing-operations.md)). A unit of
+  `transform_version` 50 or later holds these values. A unit of an older version has no value there, until a replay
+  writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
