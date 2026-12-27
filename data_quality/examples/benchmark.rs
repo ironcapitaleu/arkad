@@ -1,7 +1,7 @@
 //! Prints the two scores of a release, and each figure that is wrong or missing.
 //!
 //! ```sh
-//! cargo run -p assay --example benchmark -- <answer key>.csv <release>/companies
+//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
 //! ```
 //!
 //! The repository is public, so keep the key and this output outside it.
@@ -10,7 +10,7 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs};
 
-use assay::benchmark::{Answer, AnswerKey, BenchmarkReport, Outcome};
+use data_quality::benchmark::{Answer, AnswerKey, BenchmarkReport, Outcome};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut arguments = env::args_os().skip(1).map(PathBuf::from);

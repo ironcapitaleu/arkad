@@ -2,8 +2,7 @@
 //!
 //! Provides the [`BenchmarkReport`], which compares the company files of a few companies with an
 //! [`AnswerKey`] and gives two scores. The key holds the figures that a person or an agent read from
-//! the original reports. A plausibility check knows
-//! no true value and finds suspects in all companies.
+//! the original reports.
 //!
 //! ## Modules
 //!

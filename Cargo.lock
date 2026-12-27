@@ -280,18 +280,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "assay"
-version = "0.1.0"
-dependencies = [
- "csv",
- "jiff",
- "pretty_assertions",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
 name = "async-compression"
 version = "0.4.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -821,6 +809,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
+name = "data_quality"
+version = "0.1.0"
+dependencies = [
+ "csv",
+ "jiff",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "deadpool"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1204,9 +1204,9 @@ checksum = "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10"
 name = "gold"
 version = "0.1.0"
 dependencies = [
- "assay",
  "async-trait",
  "bytes",
+ "data_quality",
  "flate2",
  "http",
  "jiff",

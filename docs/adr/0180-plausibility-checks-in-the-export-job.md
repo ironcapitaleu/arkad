@@ -53,6 +53,17 @@ warning, and the release stays valid. This amends Decision 4.
 **Consequence:** the build after such a release has no counts to compare. It logs that the last report is
 missing, but it does not warn if a count rose. The log holds the counts of each release.
 
+## Amendment 2: The Crate Is `data_quality`
+
+Date: 2026-12-27. Decided by the owner. This amends the name in Decision 1.
+
+**Reason:** [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-27, adds a second tool to the
+crate: the benchmark, which compares the figures of a few companies with an answer key. The name `data_quality` covers
+both tools, and a reader understands it without an explanation.
+
+**Consequence:** where this ADR says `assay`, read `data_quality`. The option "A crate named `data_quality` says less about
+its content" held for a crate with plausibility checks only.
+
 ## Options Considered
 
 Measured on 2026-12-26, on the 15,312 company files of the release `00219107` of 2026-12-25.

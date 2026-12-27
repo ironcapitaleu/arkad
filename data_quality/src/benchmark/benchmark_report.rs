@@ -8,12 +8,9 @@ use std::fmt::{self, Display, Formatter};
 use jiff::civil::Date;
 use serde_json::Value;
 
+use super::answer_key::is_same_year_end;
 use super::{Answer, AnswerKey, KeyEntry};
 use crate::values::numbers_by_date;
-
-/// The most days between our fiscal year end and that of the key. A year of 52 or 53 weeks ends on
-/// a weekday near the end of the month, and two sources can name either date.
-const MAX_DAYS_APART: i32 = 7;
 
 /// The result of each figure of the answer key in one release.
 #[derive(Debug, Clone, PartialEq)]
@@ -136,13 +133,13 @@ impl Display for Scores {
 }
 
 /// Returns the yearly figure of the fiscal year that ends closest to `period`, or `None` if no year
-/// ends within [`MAX_DAYS_APART`] days or the year has no figure.
+/// matches it or the year has no figure.
 fn annual_figure(body: &Value, figure: &str, period: Date) -> Option<f64> {
     let annual = &body["financials"]["annual"];
     numbers_by_date(&annual["period_ends"], &annual["lines"][figure])
         .filter_map(|(end, number)| {
-            let days_apart = (end.parse::<Date>().ok()? - period).get_days().abs();
-            (days_apart <= MAX_DAYS_APART).then_some((days_apart, number))
+            let end = end.parse::<Date>().ok()?;
+            is_same_year_end(end, period).then(|| ((end - period).get_days().abs(), number))
         })
         .min_by_key(|(days_apart, _)| *days_apart)
         .and_then(|(_, number)| number)

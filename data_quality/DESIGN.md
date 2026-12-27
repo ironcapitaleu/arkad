@@ -1,7 +1,7 @@
-# Assay
+# Data Quality
 
-The crate `assay` holds two tools for the data of arkad: the plausibility checks, and the benchmark
-("Benchmark"). A plausibility check finds the values of a company file that contradict each
+The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the
+benchmark ("Benchmark"). A plausibility check finds the values of a company file that contradict each
 other. A **hit** is a date of the file with such a value. It is a suspect, not a proven fault. A check
 stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
@@ -46,14 +46,14 @@ it shows if the company still files. It does not show when the figures stopped.
 
 ## Benchmark
 
-The module `benchmark` compares the company files with an answer key and gives two scores. The benchmark is a tool of its own: a check
-finds suspects in all companies, and the benchmark compares a few with their true figures. The key is not in
-the repository, because the repository is public
-([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-assay-and-its-key-stays-private.md)).
+The module `benchmark` compares the company files with an answer key and gives two scores. The benchmark
+is a tool of its own: a check finds suspects in all companies, and the benchmark compares a few with
+their true figures. The key is not in the repository, because the repository is public
+([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
-It stops at a duplicate row, a blank text, and a value that does not fit its answer.
+It stops at a duplicate row, a blank text or one with outer spaces, and a value that does not fit its answer.
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
@@ -77,13 +77,15 @@ The scores:
 - **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
 
 Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key
-by up to 7 days, because a year of 52 or 53 weeks does not end on a month end.
+by up to 7 days, because a year of 52 or 53 weeks does not end on a month end. So two rows of the key are
+a duplicate if their year ends are at most 7 days apart. A company file leaves out a line that the company
+does not have, so a misspelled `figure` counts as `Missing`, and the example lists it.
 
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:
 
 ```sh
-cargo run -p assay --example benchmark -- <answer key>.csv <release>/companies
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
 ```
 
 ## Known False Hits

@@ -9,7 +9,8 @@ use thiserror::Error;
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Error)]
 pub enum AnswerKeyError {
-    /// A row is no CSV, lacks a column, has a blank text, or holds a value of the wrong type.
+    /// A row is no CSV, lacks a column, has a blank text or one with outer spaces, or
+    /// holds a value of the wrong type.
     #[error("[InvalidKeyRow] Failed to read a row of the answer key, Reason: '{reason}'")]
     InvalidKeyRow {
         /// What the CSV reader reports, with the line.
@@ -60,6 +61,21 @@ mod tests {
         };
 
         let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the year to 2025-12-31 does not fit its answer";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_row_when_displaying_a_duplicate_entry() {
+        let error = AnswerKeyError::DuplicateKeyEntry {
+            cik: 1,
+            period: date(2025, 12, 31),
+            figure: "Revenue".to_owned(),
+        };
+
+        let expected_result = "[DuplicateKeyEntry] The answer key has two rows of 'Revenue' for CIK 1 and the year to 2025-12-31";
 
         let result = error.to_string();
 
