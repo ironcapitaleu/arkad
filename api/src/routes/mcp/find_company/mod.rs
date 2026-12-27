@@ -105,10 +105,10 @@ fn match_kind(
 ///
 /// One of these must hold:
 ///
-/// - The match lies between two spaces of the name, as `donalds` in `McDonald's Corp`.
+/// - The match crosses no space of the name, as `donalds` in `McDonald's Corp`.
 /// - The match starts after a space, as `cocacola` in `THE COCA COLA CO`.
-/// - The query has a space or a sign at each place where the name has one, as `morgan chase` in
-///   `JPMORGAN CHASE & CO`. An apostrophe does not count.
+/// - The query and the matched part of the name have a space or a sign at the same places, as
+///   `morgan chase` in `JPMORGAN CHASE & CO`. An apostrophe does not count.
 fn respects_words(name: &str, query: &str, text: &str) -> bool {
     let mut words = name.split_whitespace();
     let mut spaces = name.match_indices(char::is_whitespace);
@@ -392,6 +392,18 @@ mod tests {
         let query = "morgan-chase";
 
         let expected_result = Ok(vec!["JPMORGAN CHASE & CO".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_search_lacks_the_apostrophe_of_the_name() {
+        let companies = [company("1", "McDonald's Corp", &[])];
+        let query = "donalds corp";
+
+        let expected_result = Ok(vec!["McDonald's Corp".to_owned()]);
 
         let result = find_company(&companies, query).map(names_of);
 

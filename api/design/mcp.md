@@ -107,10 +107,10 @@ signs count only for a match inside a name.
 
 A match inside a name counts only if one of these holds:
 
-- It lies between two spaces of the name, so `donalds` finds `McDonald's Corp`.
+- It crosses no space of the name, so `donalds` finds `McDonald's Corp`.
 - It starts after a space, so `cocacola` finds `THE COCA COLA CO`.
-- The query has a space or a sign at each place where the name has one, so `morgan chase` finds
-  `JPMORGAN CHASE & CO`. An apostrophe does not count.
+- The query and the matched part of the name have a space or a sign at the same places, so
+  `morgan chase` finds `JPMORGAN CHASE & CO`. An apostrophe does not count.
 
 The match of `ikea` in `STRIKE AXE, INC` starts inside `STRIKE` and ends in `AXE`, but the query has no
 space. So `ikea` does not find this company.
