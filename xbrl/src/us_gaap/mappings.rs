@@ -1706,6 +1706,10 @@ pub const INTEREST_EXPENSE_PART_RULE: &str = "us-gaap/part/interest-expense@2";
 pub const LEASE_INCOME_PART_RULE: &str = "us-gaap/part/lease-income@1";
 /// The ID of the part rule of [`IncomeStatementConcept::PretaxIncome`].
 pub const PRETAX_INCOME_PART_RULE: &str = "us-gaap/part/pretax-income@2";
+/// The ID of the part rule of [`PerShareConcept::EarningsPerShareBasic`].
+pub const EARNINGS_PER_SHARE_BASIC_PART_RULE: &str = "us-gaap/part/earnings-per-share-basic@1";
+/// The ID of the part rule of [`PerShareConcept::EarningsPerShareDiluted`].
+pub const EARNINGS_PER_SHARE_DILUTED_PART_RULE: &str = "us-gaap/part/earnings-per-share-diluted@1";
 /// The ID of the part rule of [`CashFlowConcept::DepreciationAmortization`].
 pub const DEPRECIATION_AMORTIZATION_PART_RULE: &str = "us-gaap/part/depreciation-amortization@1";
 /// The ID of the part rule of [`CashFlowConcept::DividendsPaid`].
@@ -2460,6 +2464,63 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         "OperatingLeaseLeaseIncome",
         &["NetInvestmentIncome", "InvestmentIncomeNet"],
     )]),
+    // A filer without discontinued operations can report its earnings per share only as those of the continuing
+    // operations. If the filing reports an income of discontinued operations, the value can leave a loss out.
+    PartDefinition::new(
+        PerShareConcept::EarningsPerShareBasic.element(),
+        &[
+            "IncomeLossFromContinuingOperationsPerBasicShare",
+            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+        ],
+        &[
+            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+        ],
+        &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare"],
+        EARNINGS_PER_SHARE_BASIC_PART_RULE,
+    )
+    .with_parts_only_without(&[
+        (
+            "IncomeLossFromContinuingOperationsPerBasicShare",
+            DISCONTINUED_INCOME,
+        ),
+        (
+            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+            DISCONTINUED_INCOME,
+        ),
+    ]),
+    // A filer without discontinued operations can report its earnings per share only as those of the continuing
+    // operations. If the filing reports an income of discontinued operations, the value can leave a loss out.
+    PartDefinition::new(
+        PerShareConcept::EarningsPerShareDiluted.element(),
+        &[
+            "IncomeLossFromContinuingOperationsPerDilutedShare",
+            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+        ],
+        &[
+            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+        ],
+        &["IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare"],
+        EARNINGS_PER_SHARE_DILUTED_PART_RULE,
+    )
+    .with_parts_only_without(&[
+        (
+            "IncomeLossFromContinuingOperationsPerDilutedShare",
+            DISCONTINUED_INCOME,
+        ),
+        (
+            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+            DISCONTINUED_INCOME,
+        ),
+    ]),
+];
+
+/// The income of discontinued operations, after or before tax.
+const DISCONTINUED_INCOME: &[&str] = &[
+    "IncomeLossFromDiscontinuedOperationsNetOfTax",
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
 ];
 
 /// An extension concept of one company that stands for a standard concept.

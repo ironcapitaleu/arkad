@@ -1760,6 +1760,10 @@ mod tests {
             concept("us-gaap", "ClearingFeesRevenue"),
             concept("us-gaap", "CompetitiveEnergyRevenue"),
             concept("us-gaap", "ConstructionMaterialsRevenue"),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+            ),
             concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
             concept("us-gaap", "EffectOfExchangeRateOnCashAndCashEquivalents"),
             concept(
@@ -1789,6 +1793,14 @@ mod tests {
                 "GasGatheringTransportationMarketingAndProcessingRevenue",
             ),
             concept("us-gaap", "HealthCareOrganizationRevenue"),
+            concept(
+                "us-gaap",
+                "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+            ),
+            concept(
+                "us-gaap",
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+            ),
             concept("us-gaap", "LicensesRevenue"),
             concept("us-gaap", "MarineServicesRevenue"),
             concept("us-gaap", "MembershipDuesRevenueOnGoing"),
@@ -2381,6 +2393,8 @@ mod tests {
             IncomeStatementConcept::ResearchDevelopment.element(),
             IncomeStatementConcept::InterestExpense.element(),
             IncomeStatementConcept::PretaxIncome.element(),
+            PerShareConcept::EarningsPerShareBasic.element(),
+            PerShareConcept::EarningsPerShareDiluted.element(),
             CashFlowConcept::DepreciationAmortization.element(),
             CashFlowConcept::DividendsPaid.element(),
             CashFlowConcept::ShareRepurchases.element(),
@@ -4955,6 +4969,162 @@ mod tests {
                     parts_only_without: vec![],
                     detail_axes: vec![],
                     other_parts: vec![],
+                },
+            ),
+            (
+                PerShareConcept::EarningsPerShareBasic.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/earnings-per-share-basic@1"),
+                    parts: vec![
+                        concept("us-gaap", "IncomeLossFromContinuingOperationsPerBasicShare"),
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+                        ),
+                    ],
+                    own_other_parts: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
+                    parts_only_proven: vec![],
+                    narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
+                    parts_only_without: vec![
+                        (
+                            concept("us-gaap", "IncomeLossFromContinuingOperationsPerBasicShare"),
+                            vec![
+                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+                                ),
+                            ],
+                        ),
+                        (
+                            concept(
+                                "us-gaap",
+                                "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+                            ),
+                            vec![
+                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+                                ),
+                            ],
+                        ),
+                    ],
+                    detail_axes: vec![],
+                    other_parts: vec![
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicShare",
+                        ),
+                    ],
+                },
+            ),
+            (
+                PerShareConcept::EarningsPerShareDiluted.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/earnings-per-share-diluted@1"),
+                    parts: vec![
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromContinuingOperationsPerDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+                        ),
+                    ],
+                    own_other_parts: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
+                    parts_only_proven: vec![],
+                    narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
+                    parts_only_without: vec![
+                        (
+                            concept(
+                                "us-gaap",
+                                "IncomeLossFromContinuingOperationsPerDilutedShare",
+                            ),
+                            vec![
+                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+                                ),
+                            ],
+                        ),
+                        (
+                            concept(
+                                "us-gaap",
+                                "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+                            ),
+                            vec![
+                                concept("us-gaap", "IncomeLossFromDiscontinuedOperationsNetOfTax"),
+                                concept(
+                                    "us-gaap",
+                                    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                                ),
+                                concept(
+                                    "us-gaap",
+                                    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax",
+                                ),
+                            ],
+                        ),
+                    ],
+                    detail_axes: vec![],
+                    other_parts: vec![
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerDilutedShare",
+                        ),
+                        concept(
+                            "us-gaap",
+                            "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerDilutedShare",
+                        ),
+                    ],
                 },
             ),
             (
@@ -7908,6 +8078,75 @@ mod tests {
         facts[1].context.dimensions = Dimensions::new([axis_and_member])
             .expect("Given one hardcoded axis and member, the creation should always succeed");
         facts
+    }
+
+    /// The values of Monster Beverage for 2025.
+    #[test]
+    fn should_give_the_earnings_per_share_when_the_filing_names_them_those_of_continuing_operations()
+     {
+        let facts = facts_of(&[("IncomeLossFromContinuingOperationsPerDilutedShare", "1.94")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/part/earnings-per-share-diluted@1"),
+            BigDecimal::new(194.into(), 2),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_earnings_per_share_when_the_filing_reports_a_share_of_discontinued_operations()
+     {
+        let facts = facts_of(&[
+            ("IncomeLossFromContinuingOperationsPerDilutedShare", "1.94"),
+            (
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare",
+                "-0.40",
+            ),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_earnings_per_share_when_the_filing_reports_an_income_of_discontinued_operations()
+     {
+        let facts = facts_of(&[
+            ("IncomeLossFromContinuingOperationsPerBasicShare", "1.94"),
+            ("IncomeLossFromDiscontinuedOperationsNetOfTax", "-5000000"),
+        ]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareBasic.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_earnings_per_share_when_the_filing_also_reports_those_of_continuing_operations()
+     {
+        let facts = facts_of(&[
+            ("EarningsPerShareDiluted", "3.81"),
+            ("IncomeLossFromContinuingOperationsPerDilutedShare", "5.55"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/earnings-per-share-diluted@1"),
+            BigDecimal::new(381.into(), 2),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
     }
 
     /// The values of Fiserv for 2025. Its cash flow statement has only an element of its own.
