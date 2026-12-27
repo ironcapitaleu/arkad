@@ -171,8 +171,6 @@ script. The page needs no network.
 - `cash_flow_mismatch`: a period can lack `ExchangeRateEffect` although the company has one. The other lines can then be
   right, and only the effect is missing. For Microsoft, the gaps of the first three quarters of the fiscal year 2020 and
   the effect of the fourth quarter add up to the effect of the year.
-- `comprehensive_income_mismatch`: a redeemable noncontrolling interest is in `TemporaryEquity`, which the check does not
-  read. No such hit is traced to a filing.
 - `cash_flow_mismatch`: a company with discontinued operations can file their cash flows in lines that gold does not have.
   No such hit is traced to a filing.
 - The two checks of share counts: the filing date alone decides which splits a count holds. If a filing after a split
@@ -186,6 +184,8 @@ script. The page needs no network.
   0001835681-24-000069 is of May 2024 and names 2024-12-31.
 - `missing_newest_period`: a `10-KT` or a `10-QT` can cover a period that is neither a quarter nor a year.
   Gold has no figures for it, so the company can be a hit until its next report.
+- `comprehensive_income_mismatch`: a redeemable noncontrolling interest is in `TemporaryEquity`, which the check does not
+  read. No such hit is traced to a filing.
 - `gross_profit_mismatch`: a company can leave costs, such as an amortization, out of the cost line and still subtract
   them from its gross profit. No such hit is traced to a filing.
 - `operating_income_above_revenue`: a gain can be larger than the revenue. The usual case is a company that holds

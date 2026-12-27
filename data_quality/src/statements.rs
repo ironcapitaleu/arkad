@@ -67,8 +67,6 @@ pub fn differ(left: f64, right: f64, base: f64) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::cmp::Ordering;
-
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -123,9 +121,9 @@ mod tests {
     fn should_return_the_absolute_value_when_the_largest_line_is_below_zero() {
         let lines = [2.0, -3.0, 1.0];
 
-        let expected_result = Ordering::Equal;
+        let expected_result = Some(3.0);
 
-        let result = largest(&lines).total_cmp(&3.0);
+        let result = Some(largest(&lines));
 
         assert_eq!(result, expected_result);
     }

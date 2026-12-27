@@ -7,7 +7,8 @@ use serde_json::Value;
 
 use crate::statements::{Period, differ, largest, latest_period};
 
-/// Returns the latest period end at which the three cash flows differ from the change in cash.
+/// Returns the latest period end at which the sum of the three cash flows differs from the change in
+/// cash.
 pub fn latest_hit(body: &Value) -> Option<&str> {
     latest_period(body, |period| is_hit(period).unwrap_or(false))
 }

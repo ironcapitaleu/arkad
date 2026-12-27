@@ -13,8 +13,8 @@ const NONCONTROLLING_INTEREST_LINES: [&str; 2] = [
     "NoncontrollingInterest",
 ];
 
-/// Returns the latest period end at which the net income and the other comprehensive income differ from
-/// the comprehensive income.
+/// Returns the latest period end at which the sum of the net income and the other comprehensive income
+/// differs from the comprehensive income.
 pub fn latest_hit(body: &Value) -> Option<&str> {
     latest_period(body, |period| is_hit(period).unwrap_or(false))
 }

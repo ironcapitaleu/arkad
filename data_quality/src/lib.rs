@@ -66,12 +66,13 @@ pub enum PlausibilityCheck {
     /// The revenue of a period less its cost differs from the gross profit by more than 0.5% of the
     /// revenue, and by more than 1 million.
     GrossProfitMismatch,
-    /// The three cash flows of a period differ from the change in cash by more than 0.5% of the largest
-    /// of the four, and by more than 1 million. They fit neither with the exchange rate effect nor without it.
+    /// The sum of the three cash flows of a period differs from the change in cash by more than 0.5% of
+    /// the largest of the four, and by more than 1 million. It fits neither with the exchange rate effect
+    /// nor without it.
     CashFlowMismatch,
-    /// The net income of a period plus the other comprehensive income differs from the comprehensive
-    /// income by more than 0.5% of the largest of the three, and by more than 1 million. A period with a
-    /// noncontrolling interest is not tested.
+    /// The sum of the net income and the other comprehensive income of a period differs from the
+    /// comprehensive income by more than 0.5% of the largest of the three, and by more than 1 million. A
+    /// period with a noncontrolling interest is not tested.
     ComprehensiveIncomeMismatch,
 }
 
