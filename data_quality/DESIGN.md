@@ -61,7 +61,8 @@ their true figures. The key is not in the repository, because the repository is 
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
-`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
+`accession`, `period`, `figure`, `answer`, and `filed_value`. The column `note` is
+optional and holds a remark for the report. The reader skips other columns.
 
 The read stops at:
 
@@ -110,10 +111,10 @@ To score a release, unpack its archive and run the example. Keep the key and the
 repository:
 
 ```sh
-cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv]
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
 ```
 
-With the third path, the example also writes a CSV file with one row per figure. Next to the entry of the key,
+With a third path, the example also writes a CSV file with one row per figure. Next to the entry of the key,
 a row holds:
 
 - The outcome and both amounts
@@ -122,7 +123,11 @@ a row holds:
 - The facts that the rules leave out, each with the reason
 
 The company file names these sources in `provenance`. If it names none, or
-lacks one of the facts, the cells are blank.
+lacks one of the facts or rules, the cells are blank.
+
+With a fourth path, the example also writes an HTML page for people. The page shows the scores, the score of each figure,
+the figures that fail with their `note`, and the source of every figure. `page.html` holds its layout and its
+script. The page needs no network.
 
 ## Known False Hits
 

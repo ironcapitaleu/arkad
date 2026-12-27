@@ -11,14 +11,25 @@ use crate::values::items;
 /// The filed facts and the rules behind a yearly figure of a company file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FigureSource {
-    /// The IDs of the rules in the order of the file, for example `us-gaap/alias/assets@1`.
-    pub rules: Vec<String>,
+    /// The rules in the order of the file.
+    pub rules: Vec<AppliedRule>,
     /// The filed facts that add up to the figure.
     pub added: Vec<FiledFact>,
     /// The filed facts that the figure subtracts.
     pub subtracted: Vec<FiledFact>,
     /// The filed facts that the rules left out, each with the reason.
     pub left_out: Vec<(FiledFact, String)>,
+}
+
+/// A rule that gave a figure, with its text for people.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppliedRule {
+    /// The ID of the rule, for example `us-gaap/alias/assets@1`.
+    pub id: String,
+    /// What the rule computes, for example `Total assets as filed`.
+    pub formula: String,
+    /// Why the rule applies.
+    pub reason: String,
 }
 
 /// A value that a company filed under one element.
@@ -34,7 +45,7 @@ pub struct FiledFact {
 
 impl FigureSource {
     /// Returns the source of the yearly `figure` with the period end `period_end`. Returns `None` if the company file
-    /// names no source for it or lacks one of the facts.
+    /// names no source for it or lacks one of the facts or rules.
     pub(super) fn of(body: &Value, figure: &str, period_end: &str) -> Option<Self> {
         let provenance = &body["provenance"];
         let source = items(&provenance["values"]).find(|value| {
@@ -50,8 +61,8 @@ impl FigureSource {
         };
         Some(Self {
             rules: items(&source["rules"])
-                .filter_map(|rule| rule.as_str().map(str::to_owned))
-                .collect(),
+                .map(|id| AppliedRule::of(&provenance["rules"], id))
+                .collect::<Option<Vec<_>>>()?,
             added: facts_of(&source["add"])?,
             subtracted: facts_of(&source["subtract"])?,
             left_out: items(&source["left_out"])
@@ -61,6 +72,25 @@ impl FigureSource {
                 })
                 .collect::<Option<Vec<_>>>()?,
         })
+    }
+}
+
+impl AppliedRule {
+    /// Returns the rule with the ID `id` of the list `rules`, or `None` if the list has no such rule.
+    fn of(rules: &Value, id: &Value) -> Option<Self> {
+        let rule = items(rules).find(|rule| rule["rule"] == *id)?;
+        Some(Self {
+            id: id.as_str()?.to_owned(),
+            formula: rule["formula"].as_str()?.to_owned(),
+            reason: rule["reason"].as_str()?.to_owned(),
+        })
+    }
+}
+
+impl Display for AppliedRule {
+    /// Writes the ID of the rule.
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.id)
     }
 }
 
@@ -104,6 +134,11 @@ mod tests {
             })
         };
         json!({"provenance": {
+            "rules": [{
+                "rule": "us-gaap/alias/capital-expenditures@1",
+                "formula": "Capital expenditures as filed",
+                "reason": "The filing reports the total.",
+            }],
             "facts": {
                 "element": ["Purchases", "Refunds", "Acquisitions"],
                 "value": [100, 5, 40],
@@ -126,7 +161,11 @@ mod tests {
         let body = company();
 
         let expected_result = Some(FigureSource {
-            rules: vec!["us-gaap/alias/capital-expenditures@1".to_owned()],
+            rules: vec![AppliedRule {
+                id: "us-gaap/alias/capital-expenditures@1".to_owned(),
+                formula: "Capital expenditures as filed".to_owned(),
+                reason: "The filing reports the total.".to_owned(),
+            }],
             added: vec![fact("Purchases", 100.0, "A")],
             subtracted: vec![fact("Refunds", 5.0, "A")],
             left_out: vec![(
@@ -164,6 +203,18 @@ mod tests {
     }
 
     #[test]
+    fn should_return_no_source_when_the_file_does_not_hold_one_of_its_rules() {
+        let mut body = company();
+        body["provenance"]["rules"] = json!([]);
+
+        let expected_result = None;
+
+        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_the_element_the_value_and_the_filing_when_displaying_a_fact() {
         let fact = fact("Revenues", 1_000.0, "0000000001-26-000001");
 
@@ -178,6 +229,11 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_figure_source() {
         implements_auto_traits::<FigureSource>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_applied_rule() {
+        implements_auto_traits::<AppliedRule>();
     }
 
     #[test]
