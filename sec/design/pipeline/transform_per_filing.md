@@ -157,7 +157,8 @@ revenue that is only one line of the proven part (Amendment 2 of the same ADR). 
 statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
-such as preferred stock of a subsidiary.
+such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
+another element.
 
 ### The Split
 
@@ -485,8 +486,9 @@ pub struct FilingRows {
   later holds these values. A unit of an older version has no value there, until a full replay writes the unit
   again. The project lead starts the replay. A unit of `transform_version` 65 or later also holds the corrected total of
   a filer that gives the continuing flow the element of the total (Amendment 2 of the same ADR).
-  A unit of `transform_version` 67 or later also holds the totals of a filer whose discontinued flow only the label names
-  (Amendment 3 of the same ADR).
+  A unit of `transform_version` 67 or later also holds two more kinds of corrected totals (Amendment 3 of the same ADR). In the
+  first, only the label names the discontinued flow. In the second, the flow is within the rounding, and the linkbase adds
+  it next to the total.
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of
   `transform_version` 66 or later holds these values. A unit of an older version has no value there, until a full replay

@@ -616,6 +616,10 @@ the temporary equity, and the total of the liabilities and equity. The test
 can name it. Some rows with such a word belong to no value. If an element of the filer has the name of a US GAAP
 element, only the US GAAP element has a row.
 
+The table lacks a discontinued cash flow that silver finds only by its label
+([ADR 0182](../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md), Amendment 3). The company file shows the value of
+such an operating cash flow, but not its filed facts.
+
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
 

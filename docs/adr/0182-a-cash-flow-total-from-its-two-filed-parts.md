@@ -145,7 +145,8 @@ flow with an element of the filer does not count.
 1. **A line stands for the discontinued flow of an activity if its label says so.** The label names the activity and the
    discontinued operations, and each other word is in a fixed list. The filing does not report the element of the rule. If two lines
    have such a label, or the labels of one line name two activities, the line does not count.
-2. **The line needs the same proof as the element of the rule.**
+2. **The line needs the same proof as the element of the rule.** If the filing reports no total, the part rule already gives the
+   continuing flow. Then only the change in cash can correct it.
 3. **The linkbase decides within the rounding.** If it adds a filed total and its discontinued flow up to one parent, the total does
    not hold the flow. Then only the selections with this flow count in condition 3. The flows must still give the change in
    cash.
@@ -157,7 +158,7 @@ code of `main` and of this decision. The program was not committed.
 | ------ | ------ |
 | **Label and linkbase (chosen)** | Corrects 29 values of 14 companies, and gives 3 values that were missing to one company. No value goes away |
 | Label without the linkbase | Leaves the error of Ryder, and of 8 companies that use the element of the rule |
-| Linkbase without a proof by the change in cash | Takes the word of a linkbase that contradicts the amounts. Not measured |
+| Linkbase without a proof by the change in cash | Accepts a linkbase that contradicts the amounts. Not measured |
 | A list of the elements of single filers | Covers one filer per entry. Ryder changes its element between two filings of 2026 |
 
 **Check.** For each of the 32 values, the filed flows and the effect of exchange rates of the new total give the filed change in
@@ -171,4 +172,6 @@ cash. Examples in million USD:
 
 - The label counts only if the linkbase has the line, because the reader keeps no other labels.
 - A label with a name, such as the name of the sold business, does not count.
+- Gold does not know such a line. The company file shows the value, but it does not name the filed facts behind it. A change in
+  `gold/` can add them later.
 - The other archives were not measured. A full replay runs the rule on all of them.

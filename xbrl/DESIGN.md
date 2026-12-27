@@ -2524,15 +2524,17 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
 - **Total of the continuing operations.** Some filers give the continuing flow the element of the total. The rule replaces
   this filed value with its sum with the discontinued flow, `us-gaap/proven-sum/<flow>@1`. Each discontinued flow other than
   zero must have a filed total, and no conflict blocks it. The totals, the effect of exchange rates, and all discontinued
-  flows must give the change in cash. No selection of the discontinued flows without the flow of this total can also give
-  it, unless the linkbase adds the total and its discontinued flow up to one parent. If a role of the linkbase places a
+  flows must give the change in cash. No selection of the discontinued
+  flows without the flow of this total can also give it. If the linkbase adds the total and its discontinued flow up to one
+  parent, this condition does not apply. If a role of the linkbase places a
   discontinued flow below its total, all filed totals of the period stay. In 0001618755-26-000009, the operating cash flow
   is 1,714 - 100 = 1,614 million USD.
 - **Discontinued flow of the filer.** Some filers report a discontinued flow with another element, for example an element of
   their own. The line stands for the flow of its activity if a label names the activity and the discontinued operations, and
   holds no word outside `DISCONTINUED_FLOW_WORDS`. The filing must not report the element of the rule. If two lines have such a
   label, or the labels of the line name two activities, the line does not count. The line needs the same proof as the element
-  of the rule. In 0000085961-26-000007, the operating cash flow is 2,594 - 1 = 2,593 million USD.
+  of the rule. If the filing reports no total, the part rule already gives the continuing flow. Then only the change in cash can
+  correct it. In 0000085961-26-000007, the operating cash flow is 2,594 - 1 = 2,593 million USD.
 - **Known limit.** The label counts only if the calculation linkbase has the line, because the reader keeps no other labels.
 - **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
 
