@@ -61,7 +61,8 @@ of the file.
 
 `cash_flow_mismatch` accepts either sum, because the file does not tell if the change in cash holds the exchange rate
 effect. Most of its companies have a hit period without `ExchangeRateEffect`, but have one in other periods. An example is
-Microsoft at 2019-09-30.
+Microsoft at 2019-09-30. The check finds nothing where silver calculates one of the lines from the others, with the rule
+`core/roll-up/net-change-in-cash@1`.
 
 `comprehensive_income_mismatch` skips a period with a noncontrolling interest. One line can then hold the share of the
 parent and another one the whole group, and the file does not tell which.
