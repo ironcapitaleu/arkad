@@ -122,7 +122,8 @@ their own. No list of elements can hold these names, so `PretaxIncome` stays emp
    line, as in `IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate`.
 3. **If two lines of the filer pass the proof, neither counts, whatever their names are.** A gain or a loss with a
    value in the sum of the tax also stops the line, because the line can leave it out. The rule does not see a gain or a
-   loss in a sum above, unless the name of the line says it. A gain on discontinued operations
+   loss in a sum above, unless the name of the line says it. It finds a gain by the word
+   `Gain`, and a loss by `LossOn` or `LossesOn`. It does not see another spelling. A gain on discontinued operations
    stops the line too, although it never belongs to the pretax income. An empty value is safer than a wrong one.
 4. **The rule still only fills a gap, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the proof is the
    same.
