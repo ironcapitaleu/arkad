@@ -105,6 +105,14 @@ ticker comes first, then the shorter name. The search compares only letters and 
 ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds
 `MCDONALDS CORP`.
 
+A match inside a name counts in two cases only:
+
+- It starts at the start of a word. A word starts after a space or a sign, so `cola bottling` finds
+  `COCA-COLA BOTTLING CO`.
+- It lies inside one word. Only a space ends a word, so `donalds` finds `McDonald's Corp`.
+
+So `ikea` does not find `STRIKE AXE, INC`, because the match starts inside `STRIKE` and ends in `AXE`.
+
 ```json
 { "query": "AAPL" }
 ```

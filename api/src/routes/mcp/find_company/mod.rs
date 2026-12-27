@@ -37,7 +37,7 @@ enum MatchKind {
     Name,
     /// The name starts with the text.
     NameStart,
-    /// The name holds the text.
+    /// The name holds the text from the start of a word, or inside one word.
     NamePart,
 }
 
@@ -45,6 +45,9 @@ enum MatchKind {
 ///
 /// The search compares only letters and digits, and ignores case. So `coca-cola` finds
 /// `COCA COLA CO`, and `McDonald's` finds `MCDONALDS CORP`.
+/// A match inside a name starts at the start of a word, or lies inside one word. So `ikea` does not
+/// find `STRIKE AXE, INC`.
+///
 /// Among matches of one kind, a company with a ticker comes first, then the shorter name.
 ///
 /// # Errors
@@ -83,11 +86,22 @@ fn match_kind(company: &ListedCompany, text: &str, cik: Option<&Cik>) -> Option<
         Some(MatchKind::Name)
     } else if name.starts_with(text) {
         Some(MatchKind::NameStart)
-    } else if name.contains(text) {
+    } else if name.contains(text) && respects_words(&company.name, text) {
         Some(MatchKind::NamePart)
     } else {
         None
     }
+}
+
+/// Returns whether `text` occurs in `name` inside one word, or from the start of a later word.
+///
+/// Only whitespace ends a word, so `donalds` lies inside the word `McDonald's`. A word also starts
+/// after a sign, so `cola bottling` matches `COCA-COLA BOTTLING CO`.
+fn respects_words(name: &str, text: &str) -> bool {
+    let mut words = name.split_whitespace();
+    let mut breaks = name.match_indices(|character: char| !character.is_alphanumeric());
+    words.any(|word| normalize(word).contains(text))
+        || breaks.any(|(index, _)| normalize(&name[index..]).starts_with(text))
 }
 
 /// Returns the letters and the digits of `text` in lowercase.
@@ -215,6 +229,84 @@ mod tests {
         let query = "McDonald's";
 
         let expected_result = Ok(vec!["MCDONALDS CORP".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_company_when_the_text_crosses_words_from_inside_a_word() {
+        let companies = [
+            company("1", "STRIKE AXE, INC", &[]),
+            company("2", "SILVER SPIKE ACQUISITION CORP II", &[]),
+        ];
+        let query = "IKEA";
+
+        let expected_result = Ok(vec![]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_only_the_whole_word_when_another_name_holds_the_text_across_words() {
+        let companies = [
+            company("1", "STRIKE AXE, INC", &[]),
+            company("2", "STRIKE AXE IKEA HOLDINGS", &[]),
+        ];
+        let query = "ikea";
+
+        let expected_result = Ok(vec!["STRIKE AXE IKEA HOLDINGS".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_text_crosses_words_from_the_start_of_a_word() {
+        let companies = [company("1", "THE COCA COLA CO", &[])];
+        let query = "cocacola";
+
+        let expected_result = Ok(vec!["THE COCA COLA CO".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_text_crosses_words_from_a_word_after_a_sign() {
+        let companies = [company("1", "COCA-COLA BOTTLING CO", &[])];
+        let query = "cola bottling";
+
+        let expected_result = Ok(vec!["COCA-COLA BOTTLING CO".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_a_sign_lies_inside_the_matched_part_of_a_word() {
+        let companies = [company("1", "McDonald's Corp", &[])];
+        let query = "donalds";
+
+        let expected_result = Ok(vec!["McDonald's Corp".to_owned()]);
+
+        let result = find_company(&companies, query).map(names_of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_the_company_when_the_name_holds_a_sign_inside_a_later_word() {
+        let companies = [company("1", "NEW AT&T INC.", &[])];
+        let query = "at&t";
+
+        let expected_result = Ok(vec!["NEW AT&T INC.".to_owned()]);
 
         let result = find_company(&companies, query).map(names_of);
 
