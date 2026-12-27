@@ -12,7 +12,7 @@
 //!
 //! - `balance_mismatch`: The rule on assets that differ from the liabilities and the equity.
 //! - [`benchmark`]: The scores of a few companies against the figures of their reports.
-//! - `cash_flow_mismatch`: The rule on cash flows that differ from the change in cash.
+//! - `cash_flow_mismatch`: The rule on cash flows whose sum differs from the change in cash.
 //! - `comprehensive_income_mismatch`: The rule on a comprehensive income that differs from its parts.
 //! - `gross_profit_mismatch`: The rule on a gross profit that differs from the revenue less its cost.
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
