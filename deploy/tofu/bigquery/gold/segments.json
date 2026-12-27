@@ -122,7 +122,7 @@
                   "name": "axis",
                   "type": "STRING",
                   "mode": "NULLABLE",
-                  "description": "The axis, such as `StatementBusinessSegments`"
+                  "description": "The axis, such as `BusinessSegments`"
                 },
                 {
                   "name": "member",
@@ -188,7 +188,7 @@
                   "name": "axis",
                   "type": "STRING",
                   "mode": "NULLABLE",
-                  "description": "The axis, such as `StatementBusinessSegments`"
+                  "description": "The axis, such as `BusinessSegments`"
                 },
                 {
                   "name": "member",

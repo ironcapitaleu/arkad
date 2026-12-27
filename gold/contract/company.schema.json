@@ -254,14 +254,14 @@
           }
         },
         "segments": {
-          "description": "The filed fact of each value of `segments`, one row per value. The key is optional: a company without such a fact does not have it. The value of a segment is one filed fact, so `value` is also the value in `segments`. A value that silver adds from two or more facts has no row.",
+          "description": "The filed fact of each value of `segments`, one row per value. The key is optional: a company without such a fact does not have it. A row copies the amount of one fact, so `value` is also the value in `segments`. A value has no row if silver adds it from two or more facts, or if gold has no text for its rule.",
           "type": "object",
           "required": ["axis", "parent_member", "member", "measure", "fiscal_year_end", "rule", "element", "value", "period_start", "period_end", "accession_number", "dimensions"],
           "additionalProperties": false,
           "properties": {
             "axis": { "type": "array", "minItems": 1, "items": { "enum": ["business", "geographic", "product", "subsegment"] } },
             "parent_member": { "type": "array", "items": { "type": ["string", "null"], "minLength": 1 } },
-            "member": { "description": "The member of the entry of `segments`. The member as filed is in `dimensions`.", "type": "array", "items": { "type": "string", "minLength": 1 } },
+            "member": { "description": "The member of the entry of `segments`. The member of the fact is in `dimensions`.", "type": "array", "items": { "type": "string", "minLength": 1 } },
             "measure": { "type": "array", "items": { "enum": ["revenue", "operating_income"] } },
             "fiscal_year_end": { "$ref": "#/$defs/dates" },
             "rule": { "type": "array", "items": { "type": "string", "minLength": 1 } },
@@ -271,7 +271,7 @@
             "period_end": { "$ref": "#/$defs/dates" },
             "accession_number": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" } },
             "dimensions": {
-              "description": "The axes and the members of each fact, as filed. A member can differ from `member`, because a company can rename a segment.",
+              "description": "The axes and the members of each fact, as silver writes them: without the namespace, without the suffix `Axis` or `Member`, and without the prefix `Statement` of an axis. A member can differ from `member`, because a company can rename a segment.",
               "type": "array",
               "items": {
                 "type": "array",

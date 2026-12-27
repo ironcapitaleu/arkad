@@ -255,8 +255,9 @@ A value from another roll-up, such as a net income from the comprehensive income
 lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
 `files.sql` has no text for these rules.
 
-A segment value does not pass through `line_facts`. Silver copies almost each one from one filed fact with the same
-dimensions, so `segments.sql` takes the fact from the input of the value. The columns `revenue_fact` and
+A segment value does not pass through `line_facts`. Silver copies almost every segment value from one filed
+fact with the same dimensions, so `segments.sql` takes the fact from the input of the value. It does so only for an
+alias rule and a part rule, because silver calculates the values of the other rules. The columns `revenue_fact` and
 `operating_income_fact` hold it. A value with two or more inputs has none, because `mirror_filed_amounts` holds no
 amount with dimensions.
 

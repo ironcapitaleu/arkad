@@ -1117,11 +1117,16 @@ The table **`segments`** is optional. It has one row per value of `segments` tha
 | `axis`, `parent_member`, `member`, `measure`, `fiscal_year_end` | The value in `segments`. `measure` is `revenue` or `operating_income` |
 | `rule` | The rule that picks the element |
 | `element`, `value`, `period_start`, `period_end`, `accession_number` | The filed fact, as in `facts` |
-| `dimensions` | Each axis and member of the fact as filed. A member can differ from `member`, because a company can rename a segment |
+| `dimensions` | Each axis and member of the fact, as silver writes them: without the namespace, without the suffix `Axis` or `Member`, and without the prefix `Statement` of an axis. A member can differ from `member`, because a company can rename a segment |
 
-The `value` of a row is the value of the segment. The export stops the release if they differ. A segment value has no
-row if silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank
-segment.
+Gold writes a row only for a value of an alias rule or a part rule. Under both, silver copies the amount of the one fact,
+so the `value` of a row is the value of the segment. The export stops the release if a row names no value of `segments`
+or another amount. It does not read the filed amount a second time.
+
+A segment value has no row in two cases:
+
+- Silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank segment.
+- Gold has no text for its rule.
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
 are in `left_out` with the reason `not_capital_expenditure`.

@@ -17,12 +17,16 @@ WITH
   ),
   -- Each one-year `Revenue` or `OperatingIncome` value with its own pairs: the pairs of its
   -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis. `fact` is the
-  -- filed fact that the value copies. A value that silver adds from two or more facts has none.
+  -- filed fact that the value copies. Silver copies the amount of the input under an alias rule and a
+  -- part rule, and calculates a value under every other rule, so only these two give a fact.
   own_pairs AS (
     SELECT
       facts.*,
       IF(
-        ARRAY_LENGTH(facts.inputs) = 1,
+        ARRAY_LENGTH(facts.inputs) = 1
+          AND REGEXP_CONTAINS(facts.rule, r'^us-gaap/(alias|part)/')
+          AND facts.inputs[SAFE_OFFSET(0)].period_end = facts.period_end
+          AND facts.inputs[SAFE_OFFSET(0)].quarters = facts.quarters,
         STRUCT(
           facts.filing_id,
           facts.rule,
