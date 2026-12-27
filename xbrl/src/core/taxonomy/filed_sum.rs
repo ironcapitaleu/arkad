@@ -76,6 +76,11 @@ pub struct LineWords {
     pub other_purchases: &'static [&'static str],
     /// The words of a label that names a counted line, next to `counted`.
     pub counted_labels: &'static [&'static str],
+    /// The whole labels, without spaces and signs, of a line that the filer itself calls the standard concept.
+    pub own_total_labels: &'static [&'static str],
+    /// The words that name an investment if the filer has a line with a label of `own_total_labels`. A longer word stands
+    /// before a word that it holds.
+    pub beside_own_total: &'static [&'static str],
 }
 
 /// What the name of a line says about it.
@@ -140,13 +145,7 @@ impl LineWords {
             return sort;
         }
         let labels: Vec<String> = labels
-            .map(|label| {
-                let letters: String = label
-                    .chars()
-                    .filter(|letter| letter.is_alphanumeric() || *letter == '&')
-                    .collect();
-                self.without_ignored(&letters)
-            })
+            .map(|label| self.without_ignored(&letters_of(label)))
             .collect();
         let names_another_purchase = labels.iter().any(|label| {
             !has_a_word(label, self.general) && has_a_word(label, self.other_purchases)
@@ -156,6 +155,27 @@ impl LineWords {
         } else {
             sort
         }
+    }
+
+    /// Returns `true` if one of `labels`, the labels of the filer for a line, is a label of `own_total_labels`.
+    #[must_use]
+    pub fn is_own_total<'a>(&self, mut labels: impl Iterator<Item = &'a str>) -> bool {
+        labels.any(|label| {
+            self.own_total_labels
+                .contains(&letters_of(label).to_lowercase().as_str())
+        })
+    }
+
+    /// Returns `true` if `name`, the local name of an element, has a word of `beside_own_total` and no other counted
+    /// word.
+    #[must_use]
+    pub fn is_beside_own_total(&self, name: &str) -> bool {
+        let name = self.without_ignored(name);
+        let rest = self
+            .beside_own_total
+            .iter()
+            .fold(name.clone(), |rest, word| rest.replace(word, ""));
+        rest != name && !has_a_word(&rest, self.counted)
     }
 
     /// Returns `true` if `label` has a word of `counted_labels`, or a counted word outside the words of
@@ -196,6 +216,14 @@ impl LineWords {
     }
 }
 
+/// Returns the letters, digits, and `&` signs of `label`.
+fn letters_of(label: &str) -> String {
+    label
+        .chars()
+        .filter(|letter| letter.is_alphanumeric() || *letter == '&')
+        .collect()
+}
+
 /// Returns `true` if `text` has a word of `words`.
 fn has_a_word(text: &str, words: &[&str]) -> bool {
     words.iter().any(|word| text.contains(word))
@@ -219,6 +247,8 @@ mod tests {
         general: &["gear"],
         other_purchases: &["acquisition", "toolloan"],
         counted_labels: &["t&g"],
+        own_total_labels: &["totaltools"],
+        beside_own_total: &["gear"],
     };
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
@@ -393,6 +423,50 @@ mod tests {
         let expected_result = LineSort::Counted;
 
         let result = labeled_sort("PurchaseOfGear", &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_be_the_own_total_when_the_whole_label_matches() {
+        let labels = ["Total Tools:"];
+
+        let expected_result = true;
+
+        let result = WORDS.is_own_total(labels.into_iter());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_the_own_total_when_the_label_says_more() {
+        let labels = ["Total tools for the north"];
+
+        let expected_result = false;
+
+        let result = WORDS.is_own_total(labels.into_iter());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_be_beside_the_own_total_when_the_name_has_no_other_counted_word() {
+        let name = "PurchaseOfGear";
+
+        let expected_result = true;
+
+        let result = WORDS.is_beside_own_total(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_beside_the_own_total_when_the_name_has_another_counted_word() {
+        let name = "PurchaseOfToolsAndGear";
+
+        let expected_result = false;
+
+        let result = WORDS.is_beside_own_total(name);
 
         assert_eq!(result, expected_result);
     }
