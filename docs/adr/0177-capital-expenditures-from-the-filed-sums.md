@@ -184,7 +184,7 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
 
 | Option | Result |
 | ------ | ------ |
-| **One axis for all lines, and the total must agree (chosen)** | 41 more active companies get a trailing free cash flow, 9 of them among the 1,000 with the highest revenue. None loses it |
+| **One axis for all lines, and the total must agree (chosen)** | 42 more active companies get a trailing free cash flow, 10 of them among the 1,000 with the highest revenue. None loses it |
 | Each line picks its own axis | More combinations can agree by chance. Not measured |
 | Take the sum of the members without the proof | Members can overlap or miss a part, and nothing shows it |
 
@@ -192,7 +192,9 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
 
 Measured on 2026-12-27 on the same Notes files as Amendment 2, against the values with Amendment 2:
 
-- 699 values change, at 156 companies. 317 of them were empty before. In most of the others, the filing now confirms the value.
+- 754 values change, at 165 companies. 317 of them were empty before. In most of the others, the filing now confirms the value.
+- Eleven filers leave the subtotal without a value, such as PPL, Brunswick, and TriMas. Only Trane Technologies gains a trailing
+  value from decision 4.
 - **The page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
 - `TRANSFORM_VERSION` goes to 49. The stored values change only after a full replay.
 
@@ -274,4 +276,4 @@ and have a full year of operating cash flow.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2024q1_notes.zip`, read on 2026-12-25. The
   scripts and the program that ran the pipeline on this file were not committed.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, the files `2025_10_notes.zip` to
-  `2026_11_notes.zip`, read on 2026-12-27 for Amendment 2. The program that ran the pipeline on them was not committed.
+  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 and 3. The program that ran the pipeline on them was not committed.
