@@ -223,8 +223,8 @@ not report (0001138118-26-000005).
 
 1. **The filer's own line decides.** The label of a counted line can be only "Capital expenditures" or "Capital expenditures,
    net". Then the lines next to it that count only through the word `realestate` do not count, and neither do the lines below
-   them. If the filer's own line stands below such a line, the lines there count as usual. The label must match as a whole.
-   The real estate lines are purchases of real estate, its development, and deposits on it.
+   them. If the filer's own line stands below such a line, the rule applies to each line there on its own. The label must
+   match as a whole. The real estate lines are purchases of real estate, its development, and deposits on it.
 2. **A label that says more does not start the rule.** "Capital expenditures - non-real estate assets" of AvalonBay names only a
    part, so its real estate lines still count (0000915912-26-000004).
 3. **The structure of the statement decides, once for the filing.** So the rule also holds in a period where the filer's own line is
@@ -254,6 +254,8 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - Development spending leaves the sum too, as for Ventas, with 281 million USD of "Development project expenditures".
 - Deposits on real estate leave the sum too. Verisk has 244.1 million in place of 246.8 million (0001437749-26-004452).
 - If the 10-K has the line and the 10-Q does not, the derived fourth quarter can be too low. In the reverse case, it can be too high.
+- The rule finds a line by its element in all statements of the filing. If one statement has the element below real estate, it does
+  not count in another statement either. No measured value shows this case.
 - **The two lanes decide alike.** An instance filing gives the labels of every role, and a Notes filing only the label of the
   statement. For 187 companies with a line of real estate, a script compared the Notes filing with the label file of the
   newest instance filing. All 187 give the same decision.

@@ -38,7 +38,8 @@ use super::unit::Unit;
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
 /// - They disagree, or the candidate is blocked: the filed sum replaces the candidate. A higher candidate also gives
 ///   way, even if a line is unclear.
-/// - The filed sum has no counted line, and the labels say that the candidate is another purchase: the zero replaces it.
+/// - The filed sum has no counted line, and each input of the candidate is another purchase by its labels, or an
+///   investment next to the filer's own line (step 2): the zero replaces it.
 /// - The filed sum has no counted line in any other case, or the filing proves none: the candidate stays as it is.
 ///
 /// 1. **Proof.** The lines of the section must add up to its filed total. If the filing reports no total
@@ -224,7 +225,7 @@ impl Line<'_> {
 struct LineSorter<'a> {
     rule: &'a FiledSumRule,
     labels: &'a LineLabels,
-    /// The lines that name an investment, because the filer has its own total.
+    /// The investments next to the filer's own total, and the lines below them.
     investments: BTreeSet<&'a ConceptName>,
 }
 
@@ -302,7 +303,7 @@ impl<'a> LineSorter<'a> {
         self.rule.words.is_own_total(self.labels.of(line))
     }
 
-    /// Returns `true` if `candidate` has inputs, and each one counts by its name but not by its labels.
+    /// Returns `true` if `candidate` has inputs, and each one counts by its name, but `sort` does not count it.
     fn rules_out(&self, candidate: &Candidate) -> bool {
         let counts_by_name =
             |line: &ConceptName| self.rule.words.sort(line.local_name(), true) == LineSort::Counted;
