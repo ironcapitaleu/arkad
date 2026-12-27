@@ -28,7 +28,7 @@ use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::company_data_source::CompanyDataError;
 use api::traits::token_verifier::VerifiedToken;
 use axum::body::Body;
-use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN};
+use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::response::Response;
 use http_body_util::BodyExt;
@@ -236,10 +236,11 @@ async fn should_answer_with_a_tool_error_when_the_search_is_a_number() {
     let mut message = call_find_company("");
     message["params"]["arguments"]["query"] = json!(320_193);
 
-    let expected_result = json!(true);
+    let expected_result = json!({ "isError": true, "text": "failed to deserialize parameters: invalid type: number, expected a string" });
 
     let answer = body_of(server.post(&message).await).await;
-    let result = answer["result"]["isError"].clone();
+    let answer = &answer["result"];
+    let result = json!({ "isError": answer["isError"], "text": answer["content"][0]["text"] });
 
     assert_eq!(result, expected_result);
 }
@@ -297,6 +298,19 @@ async fn should_ask_for_an_api_key_when_the_credential_is_a_login_token() {
 
     let answer = body_of(server.send(request(Some(LOGIN_TOKEN), &message)).await).await;
     let result = answer["code"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_challenge_with_invalid_token_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = Some(HeaderValue::from_static(r#"Bearer error="invalid_token""#));
+
+    let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
+    let result = response.headers().get(WWW_AUTHENTICATE).cloned();
 
     assert_eq!(result, expected_result);
 }

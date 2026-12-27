@@ -9,7 +9,7 @@
 //! back into an object. Every other field of the call goes into `context` under its own name. If two
 //! fields give the same key, the first one recorded wins.
 //!
-//! Apart from [`ApiEvent`] and [`api_subscriber`], the logger is a copy of
+//! Apart from [`ApiEvent`], [`init_logger`], and [`api_subscriber`], the logger is a copy of
 //! `sec/src/bin/shared/json_log.rs`. If you change the copy, change that file.
 
 use std::fmt::{self, Display, Formatter};
@@ -75,7 +75,8 @@ pub fn init_logger() -> WorkerGuard {
 /// `error`.
 ///
 /// `rmcp` logs the start and the end of each request, and each mistake of a client. These lines
-/// name no `event`.
+/// name no `event`. An `error` line of `rmcp` has an empty `event` too, but it stays, because it can
+/// name a fault that nothing else logs.
 pub fn api_subscriber<W>(writer: W) -> impl Subscriber + Send + Sync
 where
     W: for<'writer> MakeWriter<'writer> + Send + Sync + 'static,

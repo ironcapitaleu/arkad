@@ -63,7 +63,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
-  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials` and `revoked_api_key` add `error="invalid_token"`.
+  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials`, `revoked_api_key`, and `api_key_required` add `error="invalid_token"`.
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
 - After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`. On `/mcp`, the messages that a client sends on its own do not count ([`mcp.md`](api/design/mcp.md)).
   - Every response after the count carries `RateLimit-Policy` and `RateLimit` for the `day` and the `minute` window, such as `RateLimit: "day";r=876;t=40213, "minute";r=57;t=21`. `r` is the calls left, and `t` the seconds until the window resets. The day resets at 00:00 UTC.

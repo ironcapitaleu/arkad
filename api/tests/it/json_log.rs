@@ -13,7 +13,7 @@ use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use tracing_subscriber::fmt::MakeWriter;
 
-use api::logging::json_subscriber;
+use api::logging::{api_subscriber, json_subscriber};
 
 const LOCK_EXPECT: &str =
     "Given a writer that never panics while it holds the lock, the lock should never be poisoned";
@@ -208,4 +208,28 @@ fn should_keep_the_first_value_when_a_flat_field_and_context_share_a_key() {
     });
 
     assert_eq!(result["context"], expected_result);
+}
+
+#[test]
+fn should_write_only_the_line_of_the_api_when_rmcp_logs_an_info_line_too() {
+    let buffer = Buffer::default();
+    let subscriber = api_subscriber(buffer.clone());
+
+    let expected_result = vec![json!("api_started")];
+
+    tracing::subscriber::with_default(subscriber, || {
+        tracing::info!(target: "rmcp::service", "serve finished");
+        tracing::info!(event = "api_started", message = "Started");
+    });
+    let result: Vec<_> = buffer
+        .text()
+        .lines()
+        .map(|line| {
+            let line: Value = serde_json::from_str(line)
+                .expect("Given a logger that writes JSON lines, each line should always parse");
+            line["event"].clone()
+        })
+        .collect();
+
+    assert_eq!(result, expected_result);
 }
