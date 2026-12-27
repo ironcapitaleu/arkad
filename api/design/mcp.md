@@ -51,8 +51,11 @@ flowchart TB
 The library `rmcp`, version 3.17, handles the protocol
 ([ADR 0200](../../docs/adr/0200-rmcp-handles-the-model-context-protocol.md)). It accepts the revisions
 of MCP from 2024-11-05 to 2026-07-28. A client of a revision before 2026-07-28 starts with
-`initialize`. `api` changes four defaults of the library: it turns sessions and streams off, accepts
-every `Host`, and checks the header `Origin`. The server does not offer the transport HTTP+SSE of revision 2024-11-05.
+`initialize`. The server does not offer the transport HTTP+SSE of revision 2024-11-05.
+
+`api` changes four defaults of the library. It turns sessions and streams off, and it refuses every
+request with the header `Origin`. It accepts every `Host`, because a web page that attacks through a
+false host name sends `Origin` too.
 
 | Message | Answer |
 | ------- | ------ |

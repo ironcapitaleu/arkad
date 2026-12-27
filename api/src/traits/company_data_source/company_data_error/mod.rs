@@ -53,6 +53,32 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_cik_when_displaying_unknown_company() {
+        let cik = Cik::parse("1").expect("Given a hardcoded digit, parsing it should succeed");
+        let error = CompanyDataError::UnknownCompany { cik };
+
+        let expected_result = "[UnknownCompany] The list of companies lacks CIK '0000000001'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_file_and_the_reason_when_displaying_failed_company_data_read() {
+        let error = CompanyDataError::FailedCompanyDataRead {
+            file: "companies.json".to_owned(),
+            reason: "no connection to the server".to_owned(),
+        };
+
+        let expected_result = "[FailedCompanyDataRead] Reading 'companies.json' failed, Reason: 'no connection to the server'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_both_versions_when_displaying_unsupported_schema_version() {
         let error = CompanyDataError::UnsupportedSchemaVersion {
             file: "companies.json".to_owned(),
