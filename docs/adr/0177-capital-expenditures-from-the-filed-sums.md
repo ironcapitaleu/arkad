@@ -333,7 +333,8 @@ proven sum, such as most filings before the third quarter of 2013, keeps a value
 
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
 It limits the last sentence of decision 6. In gold, a year with none reported fits earlier months of 0, also if a filing
-reports this 0. If a shorter value with the same start is not 0, they do not fit.
+reports this 0. If a filing reports this 0 and a shorter value with the same start is not 0, the two do not
+fit.
 [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the
 reason and the measurement.
 

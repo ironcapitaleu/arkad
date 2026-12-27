@@ -157,8 +157,8 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the
   later end counts ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 4).
 - The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
-  A shorter value fits if it has the kind of the year, if both are confirmed, if it is `none-reported`, or if both
-  values are 0 and each shorter value with the same start is also 0 ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
+  A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`. It also
+  fits if both values are 0 and each shorter value with the same start is also 0 ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
 
