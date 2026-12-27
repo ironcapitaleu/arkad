@@ -1,5 +1,5 @@
 {
-  "description": "Company 1 has no value for a single quarter. The twelve months that end at 2026-09-30 are the year 2025 plus the nine months of 2026 less the nine months of 2025: 100 + 90 - 70. Company 2 has a year and nine months of two kinds, so it gets no such value. The year of company 3 is a transition period of eleven months, so it gets none either.",
+  "description": "No value covers a single quarter. The twelve months that end at 2026-09-30 are the year 2025, plus the nine months of 2026, less the nine months of 2025: 100 + 90 - 70.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

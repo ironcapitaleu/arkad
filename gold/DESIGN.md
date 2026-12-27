@@ -143,8 +143,7 @@ The trailing twelve months (TTM) are the latest four quarters of a company. A TT
 of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days apart. Three quarters
 of twelve weeks, as PepsiCo reports them, span 252 days.
 
-If one of the four values is missing, or if the ends lie nearer or further apart, the TTM value comes from the **twelve months
-of the year to date**
+If the four quarters give no sum, the TTM value comes from the year and the year to date
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):
 
 - At the end of a fiscal year, it is the value of the year.
@@ -152,8 +151,8 @@ of the year to date**
   2025, plus the nine months of 2026, less the nine months of 2025.
 - The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
   months lie 355 to 375 days apart.
-- The year and the same months of that year are of one kind, or both are confirmed, or the months are `none-reported`.
-  The list of the kinds follows below.
+- The year fits each shorter value that starts on the same day: both are of one kind, or both are confirmed, or the
+  shorter one is `none-reported`. A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
@@ -161,7 +160,7 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** always fit: the calculation
 linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
