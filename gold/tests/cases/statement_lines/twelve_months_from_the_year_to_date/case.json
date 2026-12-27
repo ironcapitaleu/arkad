@@ -1,0 +1,6 @@
+{
+  "description": "No value covers a single quarter. The twelve months that end at 2026-09-30 are the year 2025, plus the nine months of 2026, less the nine months of 2025: 100 + 90 - 70.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
