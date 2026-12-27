@@ -13,7 +13,7 @@ const MIN_OPERATING_INCOME: f64 = 1_000_000.0;
 /// Returns the latest period end at which `OperatingIncome` is above `Revenue`.
 ///
 /// Skips a period without one of the two lines, and one with an operating income below [`MIN_OPERATING_INCOME`]. A
-/// revenue below zero counts.
+/// revenue below zero can be a hit.
 pub fn latest_hit(body: &Value) -> Option<&str> {
     ["annual", "quarterly"]
         .into_iter()

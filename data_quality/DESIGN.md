@@ -49,6 +49,9 @@ it shows if the company still files. It does not show when the figures stopped.
 from a note. A revenue of 0 or below zero can be a hit. An operating income equal to the revenue is no hit. The
 threshold of 1,000,000 applies in the currency of the file. It is a first choice, not calibrated.
 
+A revenue below zero can come from a derived fourth quarter. The year and the nine months then use different concepts, or
+the year corrects the earlier quarters. `derived` in the company file marks such a value.
+
 ## Benchmark
 
 The module `benchmark` compares the company files with an answer key and gives two scores. The benchmark
@@ -128,7 +131,7 @@ cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/comp
   Gold has no figures for it, so the company can be a hit until its next report.
 - `operating_income_above_revenue`: a gain can be larger than the revenue. The usual case is a company that holds
   digital assets. Strategy Inc. has a gain of 14,048 million USD in the operating income of the second quarter of 2025
-  (0001050446-26-000044). A real estate company that sells a property is another case, such as Centerspace with a gain
+  (0001050446-26-000044, which repeats the quarter for comparison). A real estate company that sells a property is another case, such as Centerspace with a gain
   of 80 million USD in the third quarter of 2025 (0000798359-25-000111).
 
 ## Adding a Check
