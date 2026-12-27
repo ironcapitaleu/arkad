@@ -148,8 +148,8 @@ The bucket `<project_id>-benchmarks` is private and holds the files of each benc
 | `benchmark-<n>/runs/<date>-<build>/report.csv` | One row per figure, with our answer in that run |
 | `benchmark-<n>/runs/<date>-<build>/report.html` | The same run as a page for a person |
 
-`<build>` is the first 8 characters of the build ID of the release. For a change of the rules without a release, it is
-the short commit ID.
+`<date>` is the day of the run, not the `as_of` of the release. `<build>` is the first 8 characters of the
+build ID of the release. For a change of the rules without a release, it is the short commit ID.
 
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:

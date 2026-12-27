@@ -71,7 +71,7 @@ Consequences:
 - `gold-export` has no role on the bucket and still does not run the benchmark.
 - As on every bucket of the project, an account with `roles/viewer` on the project, such as `planner`, can read the
   objects. In development, a workflow run of this repository can log in as `planner`, except a run of a pull request from
-  a fork. No technical guard stops such a run from printing an object to its public log. So no workflow is allowed to
-  read this bucket.
+  a fork. No technical guard stops such a run from printing an object to its public log. So no GitHub Actions
+  workflow is allowed to read this bucket.
 - Once the bucket exists, CD fails if `agent_members` becomes empty, because the plan then deletes the bucket. To stop the
   agents at once, delete the key of their account. To remove their roles, first take the bucket out of the state.

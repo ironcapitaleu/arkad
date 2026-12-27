@@ -182,7 +182,8 @@ and 2 hold no BigQuery permission, so the query fails with HTTP 403.
 
 ## Amendment 4: Agents Write the Bucket of the Benchmarks
 
-Date: 2026-12-27.
+Date: 2026-12-27. The owner decided that agents store the files in a private bucket. The agent of
+[STA-1105](https://linear.app/state-machine/issue/STA-1105) (accessed 2026-12-27) chose the role.
 
 1. **Each member of `agent_members` gets `roles/storage.objectAdmin` on the bucket `<project_id>-benchmarks`.** An agent
    session stores the answer keys and the reports there
@@ -269,3 +270,5 @@ Compared on 2026-12-02.
   accessed 2026-12-03. The amendment of the metrics role took number 2 first. The new number is
   recorded in [STA-687 comment `618ccaa9`](https://linear.app/state-machine/issue/STA-687#comment-618ccaa9),
   accessed 2026-12-03.
+- `gcloud iam roles describe roles/storage.objectUser`, run in an agent session on 2026-12-27: it holds
+  `storage.objects.create`, `storage.objects.update`, and `storage.objects.delete`.
