@@ -29,6 +29,8 @@ the basis of the latest split.
 | FIG-2 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
 | FIG-1 | `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
 | STM-1 | `balance_mismatch` | `Assets` and `LiabilitiesAndEquity` differ by more than 0.5% of the larger one, and by more than 1 million |
+| STM-2 | `cash_flow_mismatch` | The operating, the investing, and the financing cash flow differ from `NetChangeInCash` by more than 0.5% of the largest of the four, and by more than 1 million. They do so with `ExchangeRateEffect` and without it |
+| STM-3 | `comprehensive_income_mismatch` | `NetIncome` and `OtherComprehensiveIncome` differ from `ComprehensiveIncome` by more than 0.5% of the largest of the three, and by more than 1 million |
 | STM-5 | `gross_profit_mismatch` | `Revenue` less `CostOfRevenue` differs from `GrossProfit` by more than 0.5% of the revenue, and by more than 1 million |
 
 The letters of an ID name the group of the check: figures of a company (`FIG`), share counts (`SHR`), or financial
@@ -53,6 +55,10 @@ it shows if the company still files. It does not show when the figures stopped.
 
 The `STM` checks read the lines of each fiscal year and of each quarter. A period without one of the lines of a check is
 not tested. A gap at a threshold is no hit. The 1 million is in the currency of the file.
+
+`cash_flow_mismatch` accepts either sum, because the file does not tell if the change in cash holds the exchange rate
+effect. `comprehensive_income_mismatch` skips a period with a noncontrolling interest. One line can then hold the share
+of the parent and another one the whole group, and the file does not tell which.
 
 A frequent cause of a hit is a period with figures from two filings. A later filing changes one figure, and the file keeps
 the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from 0000040533-26-000032, and
@@ -90,6 +96,8 @@ The read stops at:
   shares. The likely cause is a company that leaves its treasury shares out of its issued shares.
 - `missing_buyback`: treasury shares also rise without a buyback for cash, for example if a company
   keeps shares for the tax of its employees.
+- `cash_flow_mismatch`: a company with discontinued operations can file their cash flows in lines that gold does not have.
+  No such hit is traced to a filing.
 - `gross_profit_mismatch`: a company can leave costs, such as an amortization, out of the cost line and still subtract
   them from its gross profit. No such hit is traced to a filing.
 - The two checks of share counts: the filing date alone decides which splits a count holds. If a filing after a split

@@ -514,7 +514,8 @@ mod tests {
             .await
             .expect("Given files that follow the contract, the export should always succeed");
 
-        // The fixture of Meta has two totals of 2016-09-30 from two filings.
+        // The fixtures are real files. Meta has two totals of 2016-09-30 from two filings. Microsoft and
+        // Amazon have a quarter without an exchange rate effect.
         let expected_result = Some((
             "releases/2026-12-04-run_1/plausibility.json".to_owned(),
             json!({"checks": {
@@ -527,6 +528,16 @@ mod tests {
                     "companies": {"0001326801": "2016-09-30"},
                 },
                 "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
+                "cash_flow_mismatch": {
+                    "version": 1,
+                    "count": 2,
+                    "companies": {"0000789019": "2019-09-30", "0001018724": "2020-09-30"},
+                },
+                "comprehensive_income_mismatch": {
+                    "version": 1,
+                    "count": 1,
+                    "companies": {"0000789019": "2016-06-30"},
+                },
             }}),
         ));
 

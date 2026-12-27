@@ -13,6 +13,8 @@
 //! - `balance_mismatch`: The rule on assets that differ from the liabilities and the equity.
 //! - [`benchmark`]: The reader of the answer key, the figures from the reports of a few
 //!   companies.
+//! - `cash_flow_mismatch`: The rule on cash flows that differ from the change in cash.
+//! - `comprehensive_income_mismatch`: The rule on a comprehensive income that differs from its parts.
 //! - `gross_profit_mismatch`: The rule on a gross profit that differs from the revenue less its cost.
 //! - `issued_shown_as_outstanding`: The rule on issued shares that stand as shares outstanding.
 //! - `missing_buyback`: The rule on a year without a buyback in which the treasury shares rise.
@@ -28,6 +30,8 @@ use serde_json::Value;
 
 mod balance_mismatch;
 pub mod benchmark;
+mod cash_flow_mismatch;
+mod comprehensive_income_mismatch;
 mod gross_profit_mismatch;
 mod issued_shown_as_outstanding;
 mod missing_buyback;
@@ -58,17 +62,25 @@ pub enum PlausibilityCheck {
     /// The revenue of a period less its cost differs from the gross profit by more than 0.5% of the
     /// revenue, and by more than 1 million.
     GrossProfitMismatch,
+    /// The three cash flows of a period differ from the change in cash by more than 0.5% of the largest
+    /// of the four, and by more than 1 million. They fit neither with the exchange rate effect nor without it.
+    CashFlowMismatch,
+    /// The net income of a period plus the other comprehensive income differs from the comprehensive
+    /// income by more than 0.5% of the largest of the three, and by more than 1 million.
+    ComprehensiveIncomeMismatch,
 }
 
 impl PlausibilityCheck {
     /// Every check, in the order of the variants. The compiler does not check that the list is
     /// complete, so add each new variant here.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 7] = [
         Self::IssuedShownAsOutstanding,
         Self::MissingBuyback,
         Self::MissingNewestPeriod,
         Self::BalanceMismatch,
         Self::GrossProfitMismatch,
+        Self::CashFlowMismatch,
+        Self::ComprehensiveIncomeMismatch,
     ];
 
     /// Returns the version of the rule. Two counts are comparable only if their versions are equal.
@@ -80,7 +92,9 @@ impl PlausibilityCheck {
             | Self::MissingBuyback
             | Self::MissingNewestPeriod
             | Self::BalanceMismatch
-            | Self::GrossProfitMismatch => 1,
+            | Self::GrossProfitMismatch
+            | Self::CashFlowMismatch
+            | Self::ComprehensiveIncomeMismatch => 1,
         }
     }
 
@@ -97,6 +111,8 @@ impl PlausibilityCheck {
             Self::MissingNewestPeriod => missing_newest_period::latest_hit(body),
             Self::BalanceMismatch => balance_mismatch::latest_hit(body),
             Self::GrossProfitMismatch => gross_profit_mismatch::latest_hit(body),
+            Self::CashFlowMismatch => cash_flow_mismatch::latest_hit(body),
+            Self::ComprehensiveIncomeMismatch => comprehensive_income_mismatch::latest_hit(body),
         }
     }
 }
@@ -110,6 +126,8 @@ impl Display for PlausibilityCheck {
             Self::MissingNewestPeriod => "missing_newest_period",
             Self::BalanceMismatch => "balance_mismatch",
             Self::GrossProfitMismatch => "gross_profit_mismatch",
+            Self::CashFlowMismatch => "cash_flow_mismatch",
+            Self::ComprehensiveIncomeMismatch => "comprehensive_income_mismatch",
         })
     }
 }
@@ -149,7 +167,7 @@ mod tests {
     fn should_return_the_hits_of_each_check_when_only_the_first_check_hits_the_file() {
         let body = company_with_issued_shares_as_outstanding();
 
-        let expected_result = [Some("2025-12-31"), None, None, None, None];
+        let expected_result = [Some("2025-12-31"), None, None, None, None, None, None];
 
         let result = PlausibilityCheck::ALL.map(|check| check.latest_hit(&body));
 
