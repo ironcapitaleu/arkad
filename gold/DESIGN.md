@@ -174,8 +174,8 @@ linkbase of each filing proves the sum of that filing. No rule compares the line
 - every other rule, which is one kind
 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
-quarters. A pretax income of the kind `alias` can hold the income of equity method investments, and one of the kind
-`proven-part` leaves it out, unless the filer names the line itself. These two never fit
+quarters. A pretax income of the kind `alias` can hold the income of equity method investments. One of the kind `proven-part`
+leaves it out. The exceptions are a line that the filer names itself and a standard element that a label names. These two kinds never fit
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
@@ -434,15 +434,18 @@ Gold derives the quarter in each quarterly period where the line has no filed va
 quarter of silver:
 
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
-2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
-   period end of the company.
+2. Take the value one quarter shorter that ends at the previous quarterly period end of the company. Its start
+   lies at most 4 days from the start of the first value, because a filer can give the start of one fiscal year
+   differently in two filings. For `GrossProfit` and `OperatingExpenses`, only the same start counts, because
+   "Derived Subtotals" gives them
+   ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md)).
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
    `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
    `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
    `proven-part`.
-4. The quarter is the first value minus the second. If several pairs exist, the shortest first
-   value wins.
+4. The quarter is the first value minus the second. If several pairs exist, a pair with the same start wins,
+   then the shortest first value, then the pair with the nearest starts.
 
 **Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value, also a fourth quarter
 of silver. The two values are then on two bases, or the filer got a refund, and the filings do not say which. For example, Honeywell
@@ -453,7 +456,7 @@ difference, because the quarters of a year add up to the year. A filed quarter b
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
 the previous period end up to the period end, so a quarter of 14 weeks in a 53-week year needs no
-other rule.
+other rule. If the two starts are really different days, the value is off by up to 4 days.
 
 With a first value of four quarters, gold derives a fourth quarter where silver holds none. Gold
 does not apply the checks of the rule `core/period/q4-from-fy`, such as the minimum length of the
