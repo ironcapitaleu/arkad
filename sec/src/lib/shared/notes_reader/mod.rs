@@ -57,6 +57,9 @@ const OPERATING_TOTAL_PREFIX: &str = "NetCashProvidedByUsedInOperatingActivities
 /// The US GAAP element of the operating income. The sums of the income statement lead to it.
 const OPERATING_INCOME: &str = "OperatingIncomeLoss";
 
+/// The start of the name of each US GAAP element of the pretax income. Such a sum can hold a filed revenue as a line.
+const PRETAX_INCOME_PREFIX: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxes";
+
 /// The US GAAP element of the income tax. The sum of the net income has it as a line.
 const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
 
@@ -77,7 +80,7 @@ const CASH_FLOW_STATEMENT: &str = "CF";
 ///
 /// The filed sums hold a group of `cal.tsv` if one of these is true:
 ///
-/// - A parent is an investing total or the operating income.
+/// - A parent is an investing total, the operating income, or the pretax income.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
@@ -281,6 +284,7 @@ fn filed_sums(
     for_each_cal_row(archive, |[adsh, grp, _, _, ptag, _, ctag, _]| {
         let has_total = ptag.starts_with(INVESTING_TOTAL_PREFIX)
             || ptag == OPERATING_INCOME
+            || ptag.starts_with(PRETAX_INCOME_PREFIX)
             || ctag.starts_with(OPERATING_TOTAL_PREFIX)
             || ctag == INCOME_TAX
             || ctag.starts_with(CASH_WITH_RESTRICTED_CASH_PREFIX);
@@ -805,6 +809,21 @@ mod tests {
         ]);
 
         let expected_result = vec!["Revenues", "RevenuesNet"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_whole_group_when_the_pretax_income_is_one_of_its_sums() {
+        let pretax_income = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest";
+        let maps = maps_with_cal(&[
+            (SELECTED_ADSH, "35", "1", pretax_income, "Revenues"),
+            (SELECTED_ADSH, "35", "2", pretax_income, "CostsAndExpenses"),
+        ]);
+
+        let expected_result = vec!["Revenues", "CostsAndExpenses"];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 

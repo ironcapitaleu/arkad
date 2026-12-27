@@ -115,9 +115,8 @@ SHA-256 against the metadata on each read.
 2. **Read the small tables.** It reads `sub.tsv`, `dim.tsv`, and `tag.tsv` into maps: `sub`
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
-   of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
-   group sums up the investing cash flow or the operating income, or has the operating cash flow, the income tax, or
-   cash with restricted cash as a line. `sec::shared::notes_reader` holds this step and steps 3 to 5.
+   of `2024q1` (measured). Of `cal.tsv`, it keeps the groups that
+   the rustdoc of `NotesMaps` names. `sec::shared::notes_reader` holds this step and steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
    ([`extraction_overview.md`](extraction_overview.md), "Filings We Select"). The rows of the other
@@ -127,7 +126,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the kept `cal` rows of the filing. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`
@@ -147,8 +146,9 @@ is `1` or `-1`, the weight of the child. The table is near empty before `2013q3`
 [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md) says why silver
 needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives the capital expenditures, or
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
-flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them and gives a
-missing revenue or pretax income, and `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
+flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
+missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
 `NotesMaps::read` also reads `pre.tsv`. It keeps the labels of the cash flow statement for the lines of the kept `cal` rows.
 `add_filed_sums` needs them to sort a line with a general name
@@ -525,6 +525,10 @@ pub struct FilingRows {
   ([ADR 0191](../../../docs/adr/0191-earnings-per-share-of-continuing-operations.md)). A unit of
   `transform_version` 50 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
+- A proven revenue part replaces a filed total that the income statement does not use
+  ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
+  `transform_version` 53 or later holds these values. A unit of an older version holds the filed total there, until a
+  replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design
   gives it. The provenance joins each row here, not in the parser, because `xbrl` knows no raw
