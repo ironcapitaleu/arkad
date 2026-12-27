@@ -19,7 +19,8 @@
 //! - `operating_income_above_revenue`: The rule on an operating income that is above the revenue.
 //! - [`plausibility_report`]: The [`PlausibilityReport`] of a release.
 //! - `share_counts`: The counts of issued shares and of treasury shares.
-//! - `statements`: The statement lines of a period, and the tolerance of their comparison.
+//! - `statements`: The statement lines of a period, and the tolerance of the checks that test
+//!   if they add up.
 //! - `values`: The readers of the arrays of a company file.
 
 use std::fmt::{self, Display, Formatter};

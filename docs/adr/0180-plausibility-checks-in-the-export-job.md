@@ -73,7 +73,7 @@ approved the groups of the checks and their IDs.
 
 1. **A check that tests if statement lines add up gives a hit only if the gap is above 0.5% of its base and above
    1 million.** Each check names its base, such as the revenue. `operating_income_above_revenue` tests no sum, so it
-   keeps its own threshold.
+   keeps its own threshold. A check that adds up segments also has its own threshold.
 2. **Each check has an ID, such as STM-1.** `data_quality/DESIGN.md` lists the IDs of the checks that run.
 
 **Reason.** `xbrl` tests the same sums on the series of a company, with ±0.1%, and records a finding for each failure. The
