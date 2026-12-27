@@ -221,10 +221,10 @@ not report (0001138118-26-000005).
 
 **Decision.**
 
-1. **The filer's own line decides.** The label of a counted line can be only "Capital expenditures" or "Capital expenditures, net".
-   Then the lines next to it that count only through the word `realestate` do not count, and neither do the lines below them. The
-   label must match as a whole. The lines are purchases of real estate, its
-   development, and deposits on it.
+1. **The filer's own line decides.** The label of a counted line can be only "Capital expenditures" or "Capital expenditures,
+   net". Then the lines next to it that count only through the word `realestate` do not count, and neither do the lines below
+   them. If the filer's own line stands below such a line, the lines there count as usual. The label must match as a whole.
+   The real estate lines are purchases of real estate, its development, and deposits on it.
 2. **A label that says more does not start the rule.** "Capital expenditures - non-real estate assets" of AvalonBay names only a
    part, so its real estate lines still count (0000915912-26-000004).
 3. **The structure of the statement decides, once for the filing.** So the rule also holds in a period where the filer's own line is
