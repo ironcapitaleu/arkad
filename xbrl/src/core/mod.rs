@@ -35,10 +35,10 @@
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
 //! - [`issued_shares`]: The correction of a share total that counts the issued shares.
-//! - `member_total`: The total of a line that a filing reports only by member.
 //! - [`line_labels`]: The labels that a filing gives the lines of its filed sums.
 //! - [`line_sum`]: The lines of revenue that a filing reports only per member.
 //! - [`member_label`]: The label that a filing gives one member of an axis.
+//! - `member_total`: The total of a line that a filing reports only by member.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.

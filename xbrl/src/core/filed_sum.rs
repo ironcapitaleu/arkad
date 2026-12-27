@@ -91,7 +91,6 @@ pub fn add_filed_sums(
             for plugin in &plugins {
                 for rule in plugin.filed_sum_rules() {
                     let sorter = LineSorter { rule, labels };
-                    let filled = with_only_lines(rule, &sums, values);
                     let with_members = || {
                         member_totals
                             .get(key)
@@ -104,7 +103,9 @@ pub fn add_filed_sums(
                             })
                     };
                     let Some(lines) = counted_lines(sorter, &sums, values)
-                        .or_else(|| counted_lines(sorter, &sums, &filled))
+                        .or_else(|| {
+                            counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values))
+                        })
                         .or_else(with_members)
                     else {
                         continue;

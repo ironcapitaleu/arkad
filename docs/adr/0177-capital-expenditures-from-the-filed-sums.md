@@ -183,8 +183,8 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
    total shows that the members are the whole line. The totals of the statement never
    take such a sum. So the lines of a subsidiary in a combined report prove nothing.
 3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
-4. **A subtotal without a value takes the value of the investing total** if it is the only line of the total, with the weight 1, its
-   own lines give this value, and the filed values give no result without it.
+4. **If the filed values give no result, a subtotal without a value can take the value of the investing total.** It must be the only
+   line of the total, with the weight 1. Its own lines must give this value.
 5. **A name that says "including discontinued operations" counts by its other words.** The word `discontinued` made such a line
    unclear. Terex (0000097216-26-000035) and Zurn (0001628280-26-006372) label it "Capital expenditures" and "Expenditures for
    property, plant and equipment".

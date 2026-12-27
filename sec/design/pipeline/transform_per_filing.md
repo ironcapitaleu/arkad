@@ -498,7 +498,7 @@ pub struct FilingRows {
   unit of `transform_version` 50 or later leaves out the purchases of businesses, intangible assets, and digital assets. A unit of an older version counts them, until a full
   replay writes the unit again.
 - A line that the filing reports only by member can prove the filed sum too (Amendment 3 of the same ADR). A unit of
-  `transform_version` 50 or later holds these values. A unit of an older version has no value there, or one that is not
+  `transform_version` 51 or later holds these values. A unit of an older version has no value there, or one that is not
   confirmed, until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
