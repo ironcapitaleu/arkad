@@ -12,7 +12,8 @@ const MIN_OPERATING_INCOME: f64 = 1_000_000.0;
 
 /// Returns the latest period end at which `OperatingIncome` is above `Revenue`.
 ///
-/// Skips a period without one of the two lines, and a period with a revenue below zero.
+/// Skips a period without one of the two lines, and one with an operating income below [`MIN_OPERATING_INCOME`]. A
+/// revenue below zero counts.
 pub fn latest_hit(body: &Value) -> Option<&str> {
     ["annual", "quarterly"]
         .into_iter()
@@ -22,16 +23,13 @@ pub fn latest_hit(body: &Value) -> Option<&str> {
                 |line: &str| numbers_by_date(&figures["period_ends"], &figures["lines"][line]);
             numbers_of("Revenue").zip(numbers_of("OperatingIncome"))
         })
-        .filter_map(|((date, revenue), (_, income))| {
-            let is_hit = is_above(income?, revenue?);
-            is_hit.then_some(date)
-        })
+        .filter_map(|((date, revenue), (_, income))| is_hit(income?, revenue?).then_some(date))
         .max()
 }
 
 /// Returns `true` if the operating income is a hit next to the revenue.
-fn is_above(income: f64, revenue: f64) -> bool {
-    revenue >= 0.0 && income > revenue && income >= MIN_OPERATING_INCOME
+fn is_hit(income: f64, revenue: f64) -> bool {
+    income > revenue && income >= MIN_OPERATING_INCOME
 }
 
 #[cfg(test)]
@@ -116,10 +114,10 @@ mod tests {
     }
 
     #[test]
-    fn should_return_none_when_the_revenue_is_below_zero() {
+    fn should_return_the_year_when_the_revenue_is_below_zero() {
         let body = company(Some(-5_000_000), Some(2_000_000));
 
-        let expected_result = None;
+        let expected_result = Some("2025-12-31");
 
         let result = latest_hit(&body);
 
@@ -145,6 +143,21 @@ mod tests {
         }}});
 
         let expected_result = None;
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_the_year_when_the_quarter_with_a_hit_ends_before_it() {
+        let mut body = company(Some(1_000_000), Some(2_000_000));
+        body["financials"]["quarterly"] = json!({
+            "period_ends": ["2025-03-31"],
+            "lines": {"Revenue": [1_000_000], "OperatingIncome": [2_000_000]},
+        });
+
+        let expected_result = Some("2025-12-31");
 
         let result = latest_hit(&body);
 
