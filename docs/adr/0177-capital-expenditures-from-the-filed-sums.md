@@ -357,7 +357,7 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
 5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
    minerals. Neither does a label that names only the seller, such as "affiliate".
 6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer
-   equipment" counts, and "purchase of servers and licenses" stays unclear.
+   equipment" counts, and "purchase of servers and licenses" stays unclear, whatever another label of the line says.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
 `2026_08`. The program was not committed.

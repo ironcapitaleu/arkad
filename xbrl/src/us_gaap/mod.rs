@@ -11133,7 +11133,8 @@ mod tests {
             .collect()
     }
 
-    /// Lines of the filings 0001567094-26-000006, 0001193125-26-098616, 0000910073-26-000025, and 0001193125-26-332750.
+    /// The first four lines are from the filings 0001567094-26-000006, 0001193125-26-098616, 0000910073-26-000025, and
+    /// 0001193125-26-332750. The other lines are made up.
     #[test]
     fn should_count_an_unclear_line_when_the_filer_says_it_is_property() {
         let lines = [

@@ -176,7 +176,8 @@ impl LineWords {
     /// - **The kept part:** a word of `left_out_starts` begins the part of the name that says what the amount leaves out.
     ///   The line counts if the part before it has a counted word and no word of `not_counted`.
     /// - **The labels:** otherwise the words for labels sort the name and each label. If none of them is clear, or if two of
-    ///   them disagree, the line stays unclear.
+    ///   them disagree, the line stays unclear. A word of `possible_purchases` in one of them keeps a line that does not
+    ///   count unclear.
     #[must_use]
     pub fn sort_unclear<'a>(
         &self,
@@ -187,11 +188,19 @@ impl LineWords {
         if self.sort(self.kept_part(&name.to_lowercase()), is_cash_out) == LineSort::Counted {
             return LineSort::Counted;
         }
-        let mut sorts = std::iter::once(letters_of(name))
+        let labels: Vec<String> = std::iter::once(letters_of(name))
             .chain(labels.map(letters_of))
-            .map(|label| self.sort_label(&label, is_cash_out))
+            .collect();
+        let can_hide_a_purchase = is_cash_out
+            && labels
+                .iter()
+                .any(|label| self.has_a_possible_purchase(label));
+        let mut sorts = labels
+            .iter()
+            .map(|label| self.sort_label(label, is_cash_out))
             .filter(|sort| *sort != LineSort::Unclear);
         match sorts.next() {
+            Some(LineSort::NotCounted) if can_hide_a_purchase => LineSort::Unclear,
             Some(first) if sorts.all(|sort| sort == first) => first,
             _ => LineSort::Unclear,
         }
@@ -200,6 +209,7 @@ impl LineWords {
     /// Returns what `label`, the letters of a label, says about a line with an unclear name.
     ///
     /// A word of `unclear` or `unclear_labels` can hide a purchase, so it keeps the label unclear.
+    /// A word of `possible_purchases` keeps it unclear only if the label has no counted word.
     /// A counted word inside a word of `other_labels` does not count, such as `realestate` in "real estate loan".
     fn sort_label(&self, label: &str, is_cash_out: bool) -> LineSort {
         let label = self.without_ignored(label);
@@ -217,11 +227,17 @@ impl LineWords {
             } else {
                 LineSort::Counted
             }
-        } else if rest == label || has_a_word(&rest, self.possible_purchases) {
+        } else if rest == label || self.has_a_possible_purchase(&label) {
             LineSort::Unclear
         } else {
             LineSort::NotCounted
         }
+    }
+
+    /// Returns `true` if `label` has a word of `possible_purchases` outside the words of `other_labels`.
+    fn has_a_possible_purchase(&self, label: &str) -> bool {
+        let rest = without_words(&self.without_ignored(label), self.other_labels);
+        has_a_word(&rest, self.possible_purchases)
     }
 
     /// Returns the part of `name`, in lowercase, before the first word of `left_out_starts`.
@@ -622,6 +638,18 @@ mod tests {
     fn should_leave_the_line_unclear_when_a_possible_purchase_stands_next_to_another_purchase() {
         let name = "OtherPayments";
         let labels = ["Devices and cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_only_one_of_two_labels_names_a_possible_purchase() {
+        let name = "OtherPayments";
+        let labels = ["Devices and cash placed in trust", "Cash placed in trust"];
 
         let expected_result = LineSort::Unclear;
 
