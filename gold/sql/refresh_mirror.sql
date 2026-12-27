@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137, STA-1145.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
@@ -492,7 +492,12 @@ WITH
       source,
       unit_key,
       ARRAY_AGG(
-        STRUCT(dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member, value)
+        STRUCT(
+          dimensions[OFFSET(0)].item.axis,
+          dimensions[OFFSET(0)].item.member,
+          value,
+          IF(ARRAY_LENGTH(inputs) = 1, inputs[OFFSET(0)].item.concept_name, NULL) AS element
+        )
         ORDER BY dimensions[OFFSET(0)].item.axis, dimensions[OFFSET(0)].item.member
       ) AS classes
     FROM outstanding
@@ -506,6 +511,9 @@ SELECT
   total.period_end,
   total.value,
   total.rule,
+  -- The element of the one filed fact that the total copies. Null for a total of two facts, such as the
+  -- issued shares less the treasury shares.
+  IF(ARRAY_LENGTH(total.inputs) = 1, total.inputs[OFFSET(0)].item.concept_name, NULL) AS element,
   ARRAY(
     SELECT dimension
     FROM UNNEST(total.inputs) AS input WITH OFFSET AS input_offset,
@@ -705,11 +713,11 @@ BEGIN
       );
 
     INSERT INTO `${gold}.mirror_share_totals` (
-      filing_id, cik, period_end, value, rule, input_members, classes, filed, accepted, source,
+      filing_id, cik, period_end, value, rule, element, input_members, classes, filed, accepted, source,
       unit_key
     )
     SELECT
-      filing_id, cik, period_end, value, rule, input_members, classes, filed, accepted, source,
+      filing_id, cik, period_end, value, rule, element, input_members, classes, filed, accepted, source,
       unit_key
     FROM refresh_new_rows;
 

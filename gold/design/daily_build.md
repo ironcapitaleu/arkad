@@ -197,7 +197,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end`, `has_revenue` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value`, `sources` | `financials.*.lines`, `financials.*.derived` |
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
-| `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
+| `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`), `fact`, `classes` (each class has a `fact` too) | `shares`, `provenance.shares` |
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
@@ -264,6 +264,10 @@ fact with the same dimensions, so `segments.sql` takes the fact from the input o
 alias rule and a part rule, because no other rule that copies one fact gives a segment value. The columns `revenue_fact` and
 `operating_income_fact` hold it. A value with two or more inputs has none, because `mirror_filed_amounts` holds no
 amount with dimensions.
+
+The counts of `shares` do not pass through `line_facts` either. `mirror_share_totals` holds the `element` of each total
+and class with one input. `shares.sql` passes it on in the column `fact`, with the filing, the count as filed, and the
+splits after it.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -419,10 +423,11 @@ A daily read of the full view `candidates` costs more than the read of the units
 rows gold holds.
 
 `mirror_share_totals` has the columns `filing_id`, `cik`, `period_end`, `value`, `rule`,
-`input_members`, `filed`, `accepted`, `source`, `unit_key`, and `classes`. A candidate of silver enters the
+`element`, `input_members`, `filed`, `accepted`, `source`, `unit_key`, and `classes`. A candidate of silver enters the
 table if its concept is `SharesOutstanding` at an instant (`quarters` 0 and no `period_start`), with no
 dimensions and no scope: the total of shares of a filing and date ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md),
-Amendment 1). `value` is null for a blocked total. `input_members` holds the axis and member pairs
+Amendment 1). `value` is null for a blocked total. `element` is the element of the input as filed. It is null for a
+candidate with two or more inputs, such as the issued shares less the treasury shares. `input_members` holds the axis and member pairs
 of the inputs of the candidate, in the order of the inputs and of their dimensions. It keeps the shape of silver: a repeated record
 `item` with `axis` and `member`
 ([ADR 0102](../../docs/adr/0102-silver-list-columns-keep-the-item-field.md)).
@@ -431,7 +436,7 @@ of the inputs of the candidate, in the order of the inputs and of their dimensio
 total: the candidates of `SharesOutstanding` of a class rule `core/share-total/class@<version>`,
 with one pair ([ADR 0128](../../docs/adr/0128-share-total-as-a-standardized-fact.md), Amendment
 2). A class enters the row of the total with the same filing, entity, date, unit, `source`, and
-`unit_key`. Each entry holds `axis`, `member`, and `value`, sorted by axis and member. `value` is
+`unit_key`. Each entry holds `axis`, `member`, `value`, and `element`, sorted by axis and member. `value` is
 null for a blocked class. A class without a total of its filing and date does not enter. A total
 without a class holds an empty list. The class candidates sit in the same candidate units as the
 totals.
@@ -809,8 +814,9 @@ error names the file and the check:
 6. `table_lengths`: all arrays of each table of the body have the same length.
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
-8. `provenance`: each fact of `provenance.segments` is the value of its segment, and a segment value has at
-   most one. The facts of each entry of `provenance.values` give the value of its line, and the file
+8. `provenance`: each fact of `provenance.segments` is the value of its segment, and each fact of
+   `provenance.shares` times its later splits is the count, rounded to a whole share. A value of these two parts
+   has at most one fact. The facts of each entry of `provenance.values` give the value of its line, and the file
    holds each fact and each rule that an entry names. An entry names each fact once. It names at least
    one fact, unless it has the rule `us-gaap/none-reported/capital-expenditures@1` and its value is 0. A
    value has at most one entry, and a rule has one text.
@@ -1021,9 +1027,9 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-The estimate for a daily run with changed units and without a new Notes unit is 45.8 to 47.4 GB: the 40.80 GB of the
-other steps, 3.9 to 5.5 GB for step 4, and 1.1 GB for the debt, the interest expense, and the stock-based
-compensation. The measured runs do not hold these nine lines. 30 runs of 47.4 GB bill about 1,420 GB, about 320 GB above
+The estimate for a daily run with changed units and without a new Notes unit is 45.9 to 47.5 GB: the 40.80 GB of the
+other steps, 3.9 to 5.5 GB for step 4, 1.1 GB for the debt, the interest expense, and the stock-based compensation, and
+0.1 GB for the facts of `shares`. The measured runs hold none of these facts. 30 runs of 47.5 GB bill about 1,430 GB, about 330 GB above
 the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new
 filing.
 

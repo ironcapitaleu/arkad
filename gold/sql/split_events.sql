@@ -1,4 +1,4 @@
--- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000, STA-1011, STA-973.
+-- Table: split_events. Inputs: gold.mirror_share_totals, gold.mirror_share_counts, gold.mirror_average_shares, gold.mirror_filings. Tickets: STA-709, STA-772, STA-904, STA-912, STA-979, STA-992, STA-1000, STA-1011, STA-973, STA-1145.
 -- One row per stock split of a company: per CIK and filing.
 -- gold/DESIGN.md, "`shares`" and "`share_counts`", holds the rules. The CTEs from `facts` to `scaled` are the same in
 -- `shares.sql`: a change to one file needs the same change in the other.
@@ -15,6 +15,9 @@ WITH RECURSIVE
       share_total.period_end,
       share_total.value AS total,
       share_total.classes,
+      share_total.rule,
+      share_total.element,
+      share_total.input_members,
       -- Two totals of one rule over the same members have the same `basis`, in any order of the
       -- members. The version of the rule does not count.
       CONCAT(
