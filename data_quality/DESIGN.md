@@ -94,8 +94,8 @@ The example also lists each figure that we show although the answer is `no_such_
 is in no score, because the company file also holds subtotals that no report shows. A person checks it.
 
 A company file adjusts the earnings per share for each later stock split, and the key holds the amount as filed.
-So after a split, a correct figure counts as `Wrong` until a person updates the key. The same holds if a later
-10-K restates the year, because the company file shows the newest amount.
+So after a split, a correct figure counts as `Wrong` until a person updates the key. The same can hold if a
+later 10-K restates the year, because the company file usually shows the newest amount.
 
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:

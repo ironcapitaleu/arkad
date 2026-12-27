@@ -21,7 +21,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (Some(key), Some(companies)) = (arguments.next(), arguments.next()) else {
         return Err("Name the answer key and the folder of the company files".into());
     };
-    let key = AnswerKey::from_csv(&fs::read_to_string(key)?)?;
+    let text = fs::read_to_string(&key).map_err(|error| format!("{}: {error}", key.display()))?;
+    let key = AnswerKey::from_csv(&text)?;
     let mut report = BenchmarkReport::new(&key);
     let mut ciks: Vec<u64> = key.entries().iter().map(|entry| entry.cik).collect();
     ciks.dedup();
