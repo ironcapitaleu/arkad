@@ -89,6 +89,22 @@ need the others.
 Consequences: a PR that changes only `api` or `gold` tests that crate alone. A break that only the
 whole workspace shows reaches `main`, and the nightly run finds it within a day.
 
+## Amendment 4: The Job `tofu` Runs on the Paths That Its Tests Read
+
+Date: 2026-12-27. Decided by: the project owner, for a CI job that runs the deploy tests, and the
+agent of [STA-1156](https://linear.app/state-machine/issue/STA-1156) (accessed 2026-12-27), for the
+paths and the versions. Reason: [ironcapitaleu/arkad#1114](https://github.com/ironcapitaleu/arkad/pull/1114)
+(accessed 2026-12-27) merged with a `tofu test` that failed, because no CI job ran it.
+
+1. **The job `tofu` runs on a PR that changes a path of `TOFU_PATHS`, nightly, and on the label
+   `full-ci`.** The check `ci (ubuntu-22.04)` needs it, so a red job blocks the merge.
+2. **The Supabase root runs on OpenTofu 1.12.4.** On 2026-12-27, `tofu test` of 1.11.5 and 1.11.7
+   crashed on its mock of an ephemeral resource. The other two roots run on the version that deploys
+   them.
+
+Consequences: if a test reads a new path outside `deploy/tofu/`, its PR must add the path to
+`TOFU_PATHS`. Otherwise only the nightly run finds a break.
+
 ## Options Considered
 
 How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.

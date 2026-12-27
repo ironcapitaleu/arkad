@@ -29,7 +29,8 @@ const MAX_PRODUCT_ERROR: f64 = 1e-15;
 /// Checks that the facts of each entry of `provenance.values` give the value of its line.
 ///
 /// Each fact of `provenance.segments` must be the value of its segment. Each fact of `provenance.shares`
-/// times its later splits must give the count.
+/// times its later splits must give the count. Each period of `provenance.share_counts` must be a period
+/// of the same count in `share_counts`.
 ///
 /// Run it on a body that passed its schema. A body without the key `provenance` passes.
 ///
@@ -44,6 +45,9 @@ const MAX_PRODUCT_ERROR: f64 = 1e-15;
 /// It also fails if a fact of a segment differs from the value of the segment, names no value of
 /// `segments`, names a rule that the section does not explain, or if two facts name one value. A fact of
 /// the shares fails for the same reasons, but its value times the later splits must give the count.
+///
+/// It also fails if an entry of `provenance.share_counts` names a period without a count in
+/// `share_counts`, or if two entries name one period of a count.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -66,7 +70,8 @@ pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
         check_entry(entry, body, provenance)
     })?;
     check_segments(body, provenance)?;
-    check_shares(body, provenance)
+    check_shares(body, provenance)?;
+    check_share_counts(body, provenance)
 }
 
 /// The columns of `provenance.segments` that name one value of `segments`.
@@ -181,6 +186,54 @@ fn check_shares(body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
             )),
         }
     })
+}
+
+/// Checks that each period of `provenance.share_counts` is a period of its entry of
+/// `share_counts.counts`, and that no two entries name one period.
+fn check_share_counts(body: &Value, provenance: &Value) -> Result<(), CheckFailure> {
+    let counts: BTreeSet<_> = array(&body["share_counts"]["counts"])
+        .iter()
+        .flat_map(periods)
+        .collect();
+    let mut seen_keys = BTreeSet::new();
+    array(&provenance["share_counts"])
+        .iter()
+        .flat_map(periods)
+        .try_for_each(|key| {
+            let reason = if !counts.contains(&key) {
+                "has a filing, but no count"
+            } else if !seen_keys.insert(key) {
+                "has more than one filing"
+            } else {
+                return Ok(());
+            };
+            Err(CheckFailure::new(
+                FileCheck::Provenance,
+                format!(
+                    "The share count '{}' at '{}' {reason}",
+                    key.0[0].unwrap_or_default(),
+                    key.2.unwrap_or_default()
+                ),
+            ))
+        })
+}
+
+/// The concept, the place, and the member of a share count, then the first and the last day of one period.
+type CountPeriod<'a> = ([Option<&'a str>; 3], Option<&'a str>, Option<&'a str>);
+
+/// Returns each period of an entry with share counts.
+fn periods(entry: &Value) -> impl Iterator<Item = CountPeriod<'_>> {
+    let key = ["concept", "place", "member"].map(|part| entry[part].as_str());
+    array(&entry["period_ends"])
+        .iter()
+        .enumerate()
+        .map(move |(row, period_end)| {
+            (
+                key,
+                entry["period_starts"][row].as_str(),
+                period_end.as_str(),
+            )
+        })
 }
 
 /// Returns the ID of each rule that the section explains.
@@ -605,6 +658,8 @@ mod tests {
 
     /// Returns a body with a count of the company, a count of a class, and the filed fact of each. A split of
     /// 20 for 1 came after both facts.
+    ///
+    /// `share_counts` holds two buybacks with one last day, two classes, and a component with the member of a class.
     fn body_with_shares() -> Value {
         let rule = "us-gaap/alias/shares-outstanding@1";
         json!({
@@ -613,6 +668,20 @@ mod tests {
                 "shares_outstanding": [13_240_000_000_i64],
                 "classes": [{"member": "CommonClassA", "shares_outstanding": [6_020_000_000_i64]}]
             },
+            "share_counts": {"counts": [{
+                "concept": "SharesBoughtBack", "place": "company", "member": null,
+                "period_starts": ["2021-01-01", "2021-10-01"],
+                "period_ends": ["2021-12-31", "2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "class", "member": "CommonClassA",
+                "period_starts": null, "period_ends": ["2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "class", "member": "CommonClassB",
+                "period_starts": null, "period_ends": ["2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "component", "member": "CommonClassA",
+                "period_starts": null, "period_ends": ["2021-12-31"]
+            }]},
             "provenance": {
                 "rules": [{"rule": rule}],
                 "shares": {
@@ -621,7 +690,21 @@ mod tests {
                     "rule": [rule, rule],
                     "value": [662_000_000, 301_000_000],
                     "later_splits": [20, 20]
-                }
+                },
+                "share_counts": [{
+                    "concept": "SharesBoughtBack", "place": "company", "member": null,
+                    "period_starts": ["2021-01-01", "2021-10-01"],
+                    "period_ends": ["2021-12-31", "2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "class", "member": "CommonClassA",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "class", "member": "CommonClassB",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "component", "member": "CommonClassA",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
+                }]
             }
         })
     }
@@ -732,6 +815,34 @@ mod tests {
 
         let expected_result = failed_provenance(
             "The shares of 'CommonClassA' at '2021-12-31' name a rule that the file does not explain",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_file_has_no_share_count_with_the_first_day_of_the_filing() {
+        let mut body = body_with_shares();
+        body["provenance"]["share_counts"][0]["period_starts"][0] = json!("2021-07-01");
+
+        let expected_result = failed_provenance(
+            "The share count 'SharesBoughtBack' at '2021-12-31' has a filing, but no count",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_share_count_has_two_filings() {
+        let mut body = body_with_shares();
+        body["provenance"]["share_counts"][0]["period_starts"][0] = json!("2021-10-01");
+
+        let expected_result = failed_provenance(
+            "The share count 'SharesBoughtBack' at '2021-12-31' has more than one filing",
         );
 
         let result = check_provenance(&body);
