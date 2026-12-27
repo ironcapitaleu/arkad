@@ -209,6 +209,18 @@ mod tests {
     }
 
     #[test]
+    fn should_return_false_when_the_revenue_of_a_segment_lacks_a_year() {
+        let mut file = sample_company_file();
+        file.segments.segments[0].revenue.clear();
+
+        let expected_result = false;
+
+        let result = file.has_a_figure_per_period();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_false_when_a_segment_lacks_a_year() {
         let mut file = sample_company_file();
         file.segments.segments[0].operating_income.clear();

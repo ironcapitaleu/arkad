@@ -10,8 +10,8 @@ use crate::shared::cik::Cik;
 #[non_exhaustive]
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
 pub enum CompanyDataError {
-    /// The source holds no file for this company.
-    #[error("[UnknownCompany] No company file for CIK '{cik}'")]
+    /// The list of companies lacks this company.
+    #[error("[UnknownCompany] The list of companies lacks CIK '{cik}'")]
     UnknownCompany {
         /// The CIK that the caller asked for.
         cik: Cik,

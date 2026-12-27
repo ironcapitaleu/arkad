@@ -1,7 +1,7 @@
 //! Integration tests of `HttpCompanyDataSource`.
 //!
 //! Each test starts a file server on a free local port. No test needs an external service. The
-//! company file and the list of companies are copies of published files.
+//! company file and the list of companies hold real data of six companies.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -168,6 +168,48 @@ async fn should_fail_without_the_address_when_the_server_answers_with_an_error()
     ));
 
     let result = source.company(&apple).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_read_the_company_when_the_list_cannot_be_read() {
+    let source = source_of(Router::new().fallback(async || APPLE)).await;
+    let apple = cik("320193");
+
+    let expected_result = Ok("Apple Inc.".to_owned());
+
+    let _ = source.companies().await;
+    let result = source
+        .company(&apple)
+        .await
+        .map(|file| file.company.name.clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_fail_without_the_address_when_no_server_listens() {
+    let address = {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("Given port 0, the system should always give a free port");
+        listener
+            .local_addr()
+            .expect("Given a bound listener, its address should be known")
+    };
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("Given no TLS settings, building the client should succeed");
+    let source = HttpCompanyDataSource::new(client, &format!("http://{address}"));
+
+    let expected_result = Err(CompanyDataError::FailedCompanyDataRead {
+        file: "companies.json".to_owned(),
+        reason: "no connection to the server".to_owned(),
+    });
+
+    let result = source.companies().await;
 
     assert_eq!(result, expected_result);
 }

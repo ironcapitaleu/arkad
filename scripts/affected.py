@@ -52,7 +52,8 @@ FULL_RUN_PATHS = re.compile(
     r"|^\.cargo/"
     r"|^\.github/workflows/ci\.yaml$"
     r"|^scripts/"
-    # The tests of `api` read these files too, and `api` does not depend on `gold`.
+    # The tests of `api` read the fixtures, and `api` supports one version of each schema. It does
+    # not depend on `gold`.
     r"|^gold/(?:contract|fixtures)/"
 )
 
