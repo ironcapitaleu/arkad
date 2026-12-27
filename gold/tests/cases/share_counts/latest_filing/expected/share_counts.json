@@ -7,7 +7,9 @@
     "place": "company",
     "period_end": "2018-12-31",
     "value": "90",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "cik": "0000000001",
@@ -17,7 +19,9 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "400",
-    "filed": "2020-05-01"
+    "filed": "2020-05-01",
+    "filing_id": "sec:0000000001-20-000002",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "cik": "0000000002",
@@ -27,7 +31,9 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "100",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000002-20-000001",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "cik": "0000000003",
@@ -37,7 +43,9 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "100",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000003-20-000001",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "cik": "0000000005",
@@ -47,6 +55,8 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "555",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000005-20-000001",
+    "element": "CommonStockSharesOutstanding"
   }
 ]

@@ -285,3 +285,48 @@ them against the filings.
 - `gold.mirror_share_totals` in dev on 2026-12-27: 622,962 totals of the rule `us-gaap/alias/shares-outstanding@1` and
   145,043 of `core/share-total/common-stock@1` come from one fact each. The 14,455 totals of the issued shares less the
   treasury shares come from two.
+
+## Amendment 7: The Counts of Shares as Filed
+
+Date: 2026-12-27. Decided by the agent of STA-1147
+([STA-1147](https://linear.app/state-machine/issue/STA-1147), accessed 2026-12-27). The project owner approved the
+facts of the share counts in the chat.
+
+### Reason
+
+The charts of the shares also show the counts of `share_counts`, which are as filed. A user must be able to check them
+against the filings.
+
+### Decision
+
+1. **The section gets the optional list `share_counts`.** It names only the filing and the element of each count
+   with a known element, because `share_counts` already holds the filed value. It groups the counts by element.
+2. **The export compares the periods.** If an entry names a period without a count, or two entries name one period, the
+   release stops. It does not read the filed count a second time.
+3. **`schema_version` stays 4**, for the reason of Amendment 5.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **The filing and the element per count, grouped (chosen)** | No value twice. A count adds about 45 bytes, so the files grow by about 0.1 GB in total, before compression. This is an estimate |
+| One row per count with the full fact, as for `segments` | Repeats the value, the dates, and the element of each of the 2.4 million counts |
+| New columns in `share_counts.counts` | The company page loads them with each visit, but reads them only on a click. The build of the site moves only `provenance` out of the company file |
+| A fixed element per concept in SQL | Needs no run in the mode `full`, because each concept has one alias today. It names a wrong element as soon as a concept gets a second alias |
+
+### Consequences
+
+- The elements reach the rows of old units only through one run in the mode `full`. Before that run, most counts have no
+  provenance, and no count is wrong.
+
+### Sources
+
+- `gold.mirror_share_counts` in dev on 2026-12-27: each count has an alias rule, `core/share-total/class@3`, or
+  `core/share-total/component@1`. Each of these rules copies one fact.
+- `gold.share_counts` in dev holds 2,393,288 counts on 2026-12-26.
+- `scripts/gold-files/factsFiles.mjs` of `ironcapitaleu/frontend` at commit `b45e62b` moves `provenance` into a facts
+  file per group of companies, which the page loads on a click
+  ([factsFiles.mjs](https://github.com/ironcapitaleu/frontend/blob/b45e62b/scripts/gold-files/factsFiles.mjs), accessed
+  2026-12-27).
+- `gold.share_counts` in dev on 2026-12-27: no count of a balance has a `period_start`, so the comparison of the periods
+  finds each balance.

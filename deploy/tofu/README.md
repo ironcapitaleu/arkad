@@ -27,7 +27,7 @@ and the state.
 | `bigquery/` | The schema of each external table, a copy of the schema snapshot `schema_v<n>.txt` of its dataset in `sec/src/lib/datasets/implementations/`, the queries of the views, the schema of each gold table in `bigquery/gold/`, and the body of a gold build procedure |
 | `iam.tf` | The accounts `planner`, `deployer`, `extract-runtime`, `transform-runtime`, `workflow-runtime`, `scheduler-runtime`, `gold-build`, `gold-export`, and `api-runtime`, their project roles, the roles of `agent_members`, the custom roles `jobReader`, `leaseDeleter`, and `bucketPolicyReader`, and the claims they trust |
 | `outputs.tf` | The values for the GitHub environment, the names of the data buckets and the runtime accounts, the address of the service `api`, and the `images` of the last apply |
-| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test`. The job `tofu` of [`ci.yaml`](../../.github/workflows/ci.yaml) runs them on a PR that changes a file they read |
 | `cloudflare/` | The root configuration of Cloudflare: the domains of the frontend ([`cloudflare/README.md`](cloudflare/README.md)) |
 | `supabase/` | The root configuration of Supabase: the project of the environment and the connection string of `api` ([`supabase/README.md`](supabase/README.md)) |
 
@@ -204,8 +204,8 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` on the first apply, then the current version of the password (see [`supabase/README.md`](supabase/README.md), "Variables") |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
-`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
-uses it.
+`v*` as deployment refs. `development` has no protection rule, so a merge to `main` deploys
+without an approval.
 
 To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
 
