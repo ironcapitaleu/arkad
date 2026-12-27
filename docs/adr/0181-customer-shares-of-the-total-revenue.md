@@ -111,6 +111,26 @@ Perini, 0000077543-26-000028. NVIDIA, 0001045810-26-000021. Kratos, 0001069258-2
 0001421517-26-000022. FTAI Aviation, 0001628280-26-012940. JELD-WEN, 0001674335-26-000043. Fulgent Genetics,
 0001193125-26-079169. Noble, 0001895262-26-000076.
 
+## Amendment 3: Two Members of One Customer Give One Row
+
+Date: 2026-12-27. Decided by: the owner of the project, on a proposal of the agent of
+[STA-1137](https://linear.app/state-machine/issue/STA-1137), accessed 2026-12-27. Reason: Kratos tags the share of the
+U.S. government twice, as `USGovernment` with a segment and as `UnitedStatesGovernment` without one. Since Amendment 2,
+both shares enter, and the company page shows two customers.
+
+1. **Two members of one report give one row if their shares are equal and their names differ only in the spelling.**
+   The names are equal if only the case, the punctuation, or `US` for `UnitedStates` differs. The longer member stays.
+
+The removal of Kratos from the checked list was rejected. It loses the share of fiscal year 2023, which the report tags
+with a segment only.
+
+Measured on 2026-12-27 on `gold.customers` in dev, with 20,300 rows: the rule drops 2 rows, both of Kratos.
+
+Consequences:
+
+- Two members with equal shares and different words keep both rows, such as `WirelessCarrier` and `WirelessProvider`.
+  They can be one customer or two, and no step guesses.
+
 ## Options Considered
 
 Measured on 2026-12-26 on the SEC Notes file of February 2026, with the shares of four quarters above 0 and at

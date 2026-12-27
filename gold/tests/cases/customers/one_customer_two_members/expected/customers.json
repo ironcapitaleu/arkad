@@ -1,0 +1,8 @@
+[
+  {"cik": "0001069258", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "UnitedStatesGovernment", "name": "United States Government", "share": 0.68, "accession_number": "0001069258-26-000013", "filed": "2026-02-25", "is_group": false},
+  {"cik": "0001069258", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "CustomerA", "name": "Customer A", "share": 0.12, "accession_number": "0001069258-26-000013", "filed": "2026-02-25", "is_group": false},
+  {"cik": "0001069258", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "CustomerB", "name": "Customer B", "share": 0.12, "accession_number": "0001069258-26-000013", "filed": "2026-02-25", "is_group": false},
+  {"cik": "0001069258", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "USNavy", "name": "US Navy", "share": 0.2, "accession_number": "0001069258-26-000013", "filed": "2026-02-25", "is_group": false},
+  {"cik": "0001069258", "fiscal_year": 2025, "fiscal_year_end": "2025-12-31", "member": "UnitedStatesNavy", "name": "United States Navy", "share": 0.3, "accession_number": "0001069258-26-000013", "filed": "2026-02-25", "is_group": false},
+  {"cik": "0001069258", "fiscal_year": 2024, "fiscal_year_end": "2024-12-31", "member": "USGovernment", "name": "US Government", "share": 0.68, "accession_number": "0001069258-25-000008", "filed": "2025-02-26", "is_group": false}
+]
