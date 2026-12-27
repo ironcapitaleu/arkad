@@ -206,7 +206,7 @@ Measured on 2026-12-27 on the same Notes files as Amendment 2, against the value
 - Eleven filers leave the subtotal without a value, such as PPL, Brunswick, and TriMas. Only Trane Technologies gains a trailing
   value from decision 4.
 - **The company page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
-- `TRANSFORM_VERSION` goes to 51. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 52. The stored values change only after a full replay.
 
 ## Options Considered
 
