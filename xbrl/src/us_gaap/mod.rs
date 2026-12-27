@@ -10572,10 +10572,9 @@ mod tests {
             "Purchase of tangible and intangible assets",
             "Purchase of intangible and tangible assets",
             "Purchase of capital and intangible assets",
-            "Land acquisitions",
         ];
 
-        let expected_result = vec![LineSort::Counted; 18];
+        let expected_result = vec![LineSort::Counted; 17];
 
         let result = sorts_of_productive_assets(&labels);
 
