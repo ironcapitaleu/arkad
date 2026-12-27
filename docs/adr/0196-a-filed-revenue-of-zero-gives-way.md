@@ -28,15 +28,17 @@ business that it sold (0001575872-24-000488).
   revenue that the income statement does not show would disprove this.
 - The calculation holds each revenue line that has a value. A filing whose calculation leaves out a line of its income statement
   would disprove this. The new value is then too low.
-- `SalesRevenueNet` is the whole revenue, also next to an element of the filer. A filing that adds it and its own revenue element
-  to one result would disprove this.
+- An element of the filer next to `SalesRevenueNet`, or next to the gross profit, is no revenue. A filing that adds its own
+  revenue element there would disprove this. The new value is then too low.
 
 ## Decision
 
 1. **A filed revenue of zero gives way to the only revenue line that the calculation adds to a result.** The result is the
-   gross profit, the operating income, or the pretax income. The order of the search is the alias list, then the parts.
+   gross profit, the operating income, or the pretax income.
+   The line is a concept of the alias list or a part.
 2. **One line of a larger revenue does not count.** Core Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`, so the
    goods alone are not its revenue. If a role of the linkbase adds two revenues with a value to a result, the zero stays.
+   The other parts of the part rule, such as `OperatingLeaseLeaseIncome`, count as a revenue here.
 3. **A part must also be the only addition on the way**, as in [ADR 0183](0183-a-calculation-proves-a-revenue-part.md). The same
    holds for `RegulatedAndUnregulatedOperatingRevenue`, because some filers report it for one line only. The sums do not have to
    add up, because a filing often has no value for each line of an older period.

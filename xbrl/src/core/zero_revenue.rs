@@ -20,29 +20,30 @@ use super::proven_part::{
     is_only_revenue_apart_from_gains,
 };
 use super::taxonomy::Taxonomy;
-use super::taxonomy::reference::{CalculationArc, ConceptAliases};
+use super::taxonomy::reference::{CalculationArc, ConceptAliases, PartAliases};
 use super::taxonomy::registry::Registry;
 
 /// Replaces each revenue of zero with the revenue that the calculation of the filer uses.
 ///
-/// `sums` is the calculation linkbase of the filer. Only durations without dimensions count. The new value is the first
-/// concept of the alias list, or then the first part, that passes these tests:
+/// `sums` is the calculation linkbase of the filer. Only durations without dimensions count. The new value is the one
+/// concept of the alias list, or the one part, that passes these tests:
 ///
 /// 1. It has a value other than zero in the same filing, period, and unit.
-/// 2. One role of the linkbase adds it to a result. A role adds a line to a result if it adds the line to the gross profit,
-///    the operating income, or the pretax income with the weight 1, directly or through subtotals. No other concept of
-///    the revenue is a sum on the way, because the line is then only one line of that revenue. For example, Core
+/// 2. One role of the linkbase adds it to a result. A result is the gross profit, the operating income, or the pretax
+///    income. A role adds a line to a result with the weight 1, directly or through subtotals. No other concept of the
+///    revenue is a sum on the way, because the line is then only one line of that revenue. For example, Core
 ///    Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`. No sum on the way holds a result as another line,
 ///    because that result already holds a revenue.
-/// 3. No role adds another revenue with a value to a result.
+/// 3. No role adds another revenue with a value to a result. The other parts of the line, as
+///    [`PartAliases::other_parts_of`] lists them, count as another revenue.
 /// 4. No role adds the element of the zero to a result without the line. The line can then belong to a table of a note.
 ///    Tupperware adds both elements to its gross profit, so its net sales take the place of the zero.
 /// 5. A part is also the only addition in each sum on the way, in each role that adds it to a result. The last sum can add
 ///    gains after a cost. The same holds for a concept of the list that some filers report for one line only, as
-///    [`PartAliases::parts_checked_for_segments`](super::taxonomy::reference::PartAliases::parts_checked_for_segments) names it.
+///    [`PartAliases::parts_checked_for_segments`] names it.
 ///
-/// The sums do not have to add up, because an older period often has no value for each line. If the first line that passes
-/// is below zero or has a conflict, the zero stays. The zero also stays if no line passes. For example, Logiq shows a
+/// The sums do not have to add up, because an older period often has no value for each line. If the line that passes is
+/// below zero or has a conflict, the zero stays. The zero also stays if no line passes. For example, Logiq shows a
 /// revenue of zero in its income statement, and the revenue of the business that it sold only in a note.
 ///
 /// The candidate has the value of the line and the confidence [`Confidence::Synonym`](super::confidence::Confidence::Synonym).
@@ -118,6 +119,7 @@ fn used_revenue(
             .chain(&parts.parts)
             .chain(&parts.parts_only_proven)
             .collect(),
+        parts,
         zeros: zero.inputs.iter().map(|input| &input.concept).collect(),
         values,
     };
@@ -147,6 +149,7 @@ struct Calculation<'a> {
     /// The gross profit and the incomes, where a chain of sums ends.
     results: BTreeSet<ConceptName>,
     revenues: BTreeSet<&'a ConceptName>,
+    parts: &'a PartAliases,
     /// The elements that give the zero.
     zeros: BTreeSet<&'a ConceptName>,
     values: &'a Values<'a>,
@@ -179,11 +182,13 @@ impl Calculation<'_> {
             })
     }
 
-    /// Returns `true` if `role` adds a revenue with a value other than `line` to a result.
+    /// Returns `true` if `role` adds a revenue with a value other than `line`, or an other part of `line`, to a result.
     fn adds_other_revenue(&self, line: &ConceptName, role: &SumsOfRole<'_>) -> bool {
         self.revenues
             .iter()
-            .filter(|other| **other != line && is_not_zero(other, self.values))
+            .copied()
+            .chain(self.parts.other_parts_of(line))
+            .filter(|other| *other != line && is_not_zero(other, self.values))
             .any(|other| self.adds_to_result(other, role, &|_, _, _| true, &mut BTreeSet::new()))
     }
 
@@ -591,6 +596,68 @@ mod tests {
         let expected_result = from_list(0);
 
         let result = revenue_with_roles(&facts, &roles);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_zero_when_another_part_stands_next_to_the_gross_profit() {
+        let facts = facts_of(&[
+            ("Revenues", 0),
+            (CONTRACT, 900),
+            ("RevenueNotFromContractWithCustomer", 100),
+        ]);
+        let sums = [
+            (GROSS_PROFIT, CONTRACT, 1),
+            (GROSS_PROFIT, COST, -1),
+            (INCOME, GROSS_PROFIT, 1),
+            (INCOME, "RevenueNotFromContractWithCustomer", 1),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_zero_when_another_part_stands_next_to_the_net_sales() {
+        let facts = facts_of(&[
+            ("Revenues", 0),
+            (NET_SALES, 500),
+            ("OperatingLeaseLeaseIncome", 300),
+        ]);
+        let sums = [
+            (INCOME, NET_SALES, 1),
+            (INCOME, "OperatingLeaseLeaseIncome", 1),
+            (INCOME, COST, -1),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_a_gain_stands_after_the_costs() {
+        let facts = facts_of(&[
+            ("Revenues", 0),
+            (CONTRACT, 900),
+            (COST, 700),
+            ("GainLossOnSaleOfProperties", 100),
+        ]);
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, COST, -1),
+            (INCOME, "GainLossOnSaleOfProperties", 1),
+        ];
+
+        let expected_result = from_part(900);
+
+        let result = revenue(&facts, &sums);
 
         assert_eq!(result, expected_result);
     }
