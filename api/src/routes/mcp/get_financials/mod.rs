@@ -55,7 +55,8 @@ pub struct GetFinancialsInput {
     /// How many periods to return, counted back from the latest one: 1 to 12. Default 5.
     pub periods: Option<u32>,
     /// The names of 1 to 15 lines or metrics, such as `Revenue` or `gross_margin`. Default: the main
-    /// lines. A wrong name gives an error with every name that this company has.
+    /// lines. A wrong name gives an error with every name that this company has
+    /// for the kind of period.
     pub lines: Option<Vec<String>>,
 }
 
@@ -109,6 +110,7 @@ pub struct LineFigures {
 ///
 /// Returns:
 /// - [`ToolError::InvalidPeriods`] if the call asks for a number of periods outside 1 to 12.
+/// - [`ToolError::MissingPeriods`] if the company has no period of the kind that the call asks for.
 /// - [`ToolError::InvalidLineCount`] if the call names no line, or more than [`MAX_LINES`].
 /// - [`ToolError::UnknownLine`] if the company has no line and no metric of a name.
 pub fn get_financials(
@@ -122,6 +124,9 @@ pub fn get_financials(
         PeriodKind::Quarterly => &file.financials.quarterly,
     };
     let asked = period_count(input.periods)?.min(table.period_ends.len());
+    if asked == 0 {
+        return Err(ToolError::MissingPeriods);
+    }
     let mut notes = Vec::new();
     let periods = match depth {
         Depth::Full => asked,
@@ -290,6 +295,73 @@ mod tests {
         ]));
 
         let result = call(&input, Depth::Full).map(|answer| json!(answer.lines));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_mark_when_only_an_older_quarter_is_derived() {
+        let mut file = sample_company_file();
+        let quarterly = &mut file.financials.quarterly;
+        quarterly.period_ends = vec![quarterly.period_ends[0]; 2];
+        quarterly.lines = [("Revenue".to_owned(), vec![Some(1.into()); 2])].into();
+        quarterly.derived = [("Revenue".to_owned(), vec![true, false])].into();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Quarterly,
+            periods: Some(1),
+            ..input(&["Revenue"])
+        };
+
+        let expected_result = Ok(None);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com")
+            .map(|answer| answer.lines[0].derived.clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_currency_as_unit_when_the_metric_is_an_amount() {
+        let mut file = sample_company_file();
+        let figures = vec![Some(1.into()), Some(2.into())];
+        file.financials.annual.metrics = [
+            ("cash_and_investments".to_owned(), figures.clone()),
+            ("free_cash_flow".to_owned(), figures.clone()),
+            ("shareholder_returns".to_owned(), figures),
+        ]
+        .into();
+        let input = input(&[
+            "cash_and_investments",
+            "free_cash_flow",
+            "shareholder_returns",
+        ]);
+
+        let expected_result = Ok(json!(["USD", "USD", "USD"]));
+
+        let result =
+            get_financials(&file, &input, Depth::Full, "https://example.com").map(|answer| {
+                json!([
+                    answer.lines[0].unit,
+                    answer.lines[1].unit,
+                    answer.lines[2].unit
+                ])
+            });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_ask_for_the_other_kind_of_period_when_the_company_has_no_fiscal_year() {
+        let mut file = sample_company_file();
+        let annual = &mut file.financials.annual;
+        annual.period_ends.clear();
+        annual.lines.clear();
+        annual.metrics.clear();
+        let input = input(&["Revenue"]);
+
+        let expected_result = Err(ToolError::MissingPeriods);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com");
 
         assert_eq!(result, expected_result);
     }

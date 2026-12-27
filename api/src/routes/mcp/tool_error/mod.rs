@@ -27,6 +27,13 @@ pub enum ToolError {
     #[error("[UnknownCompany] We have no company with this CIK, call find_company to get one")]
     UnknownCompany,
 
+    /// The company has no fiscal year with figures, or no fiscal quarter with figures.
+    #[error(
+        "[MissingPeriods] We have no figures of this company for this kind of period, ask for the \
+        other one: annual or quarterly"
+    )]
+    MissingPeriods,
+
     /// The call names no line, or too many.
     #[error("[InvalidLineCount] Name 1 to 15 lines, or leave lines out to get the main lines")]
     InvalidLineCount,
@@ -36,7 +43,8 @@ pub enum ToolError {
     UnknownLine {
         /// The name in the call.
         name: String,
-        /// Every line and metric that the company has, separated by commas.
+        /// Every line and metric that the company has for the kind of period of the call, separated
+        /// by commas.
         known: String,
     },
 

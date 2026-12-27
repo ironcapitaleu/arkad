@@ -624,6 +624,24 @@ async fn should_name_the_rule_when_the_cik_is_a_ticker() {
 }
 
 #[tokio::test]
+async fn should_return_three_years_of_financials_when_the_plan_has_three_years() {
+    let apple = serde_json::from_str(APPLE)
+        .expect("Given a company file of the supported schema, reading it should succeed");
+    let server = server(FakeCompanyDataSource::holding([apple])).await;
+    let message = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "get_financials", "arguments": { "cik": "320193", "periods": 12 } }
+    });
+
+    let expected_result = json!(["2024-09-28", "2025-09-27", "2026-09-26"]);
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["period_ends"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_give_no_segments_when_the_plan_has_recent_years_only() {
     let server = sample_server().await;
     let message = call_get_segments(&json!({ "cik": "1" }));
