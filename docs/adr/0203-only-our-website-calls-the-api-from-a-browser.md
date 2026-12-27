@@ -45,8 +45,9 @@ sends no login token with it. So no page of the website was able to call `api`.
 - A change of `SITE_URL` changes the allowed origin.
 - A local website can call a local `api` only if `SITE_URL` holds the address of the local website.
   The tools of `/mcp` then read the company data from that address too.
-- A page cannot read the headers `RateLimit`, `RateLimit-Policy`, `Retry-After`, and
-  `X-Request-Id`. The website uses none of them. A page that needs one adds it to the layer.
+- A page cannot read the headers `RateLimit`, `RateLimit-Policy`, `Retry-After`,
+  `WWW-Authenticate`, and `X-Request-Id`. The website uses none of them. A page that needs one adds
+  it to the layer.
 
 ## Sources
 
