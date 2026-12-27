@@ -441,7 +441,9 @@ Items 3 and 4 of Amendment 9 hold for the new bounds.
 
 ### Consequences
 
-- The room below the bound is small. The growth of the history uses it in some months.
+- At the upper end of the estimate, a day with new filings has no room below the bound: 46.3 GB and 1.7 GB are 48 GB.
+  Such a day can pass the bound at once. Then item 4 of Amendment 9 opens the decision again.
+- A month at the bound bills 400 GB above the free tier of 1,100 GB.
 
 ### Sources
 

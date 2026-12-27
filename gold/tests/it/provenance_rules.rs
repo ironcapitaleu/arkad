@@ -123,7 +123,9 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// Returns `true` for a line of the balance sheet or of the debt note. A balance has no fourth quarter from a year and nine months.
+/// Returns `true` for a line of the balance sheet or of the debt note.
+///
+/// A balance has no fourth quarter from a year and nine months.
 const fn is_balance(line: CanonicalElementKind) -> bool {
     matches!(
         line,

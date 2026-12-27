@@ -644,42 +644,42 @@ rule_texts AS (
     STRUCT(
       'us-gaap/narrow-part/interest-expense@2',
       'Interest expense on debt',
-      'The filing reports no total and no line that adds to this one. So the interest on debt is the whole expense.'
+      'The filing reports no total, so the interest on debt counts. If the company has other interest, such as on leases, the value can be too low.'
     ),
     STRUCT(
       'us-gaap/alias/long-term-debt-including-current-maturities@1',
       'Long-term debt with its current part as filed',
-      'The filing reports the total, so the value needs no calculation. If the filing names finance leases in this total, the value holds them too.'
+      'The filing reports the total, so the value needs no calculation. If it reports the total with and without finance leases, the total without them counts. If it reports only the total with them, the value holds them.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-in-year-one@1',
       'Long-term debt due in the first year after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-in-year-two@1',
       'Long-term debt due in the second year after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-in-year-three@1',
       'Long-term debt due in the third year after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-in-year-four@1',
       'Long-term debt due in the fourth year after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-in-year-five@1',
       'Long-term debt due in the fifth year after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/alias/debt-due-after-year-five@1',
       'Long-term debt due later than five years after the balance sheet date, as filed',
-      'The filing reports this amount in its debt note, so the value needs no calculation.'
+      'The filing reports this amount in its debt note, so the value needs no calculation. If it reports the amount by fiscal year and by 12-month span, the amount by fiscal year counts.'
     ),
     STRUCT(
       'us-gaap/part/equity@1',
