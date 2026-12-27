@@ -62,11 +62,25 @@
     "input_members": [
       {
         "item": {
-          "axis": "StatementEquityComponents",
+          "axis": "EquityComponents",
           "member": "CommonStock"
         }
       }
     ],
+    "classes": [],
+    "filed": "2021-02-01",
+    "accepted": "2021-02-01T21:00:00Z",
+    "source": "instance",
+    "unit_key": "2021-02-01",
+    "element": "CommonStockSharesOutstanding"
+  },
+  {
+    "filing_id": "sec:0000000002-21-000003",
+    "cik": "0000000002",
+    "period_end": "2020-09-30",
+    "value": "2000000000",
+    "rule": "us-gaap/alias/shares-outstanding@1",
+    "input_members": [],
     "classes": [],
     "filed": "2021-02-01",
     "accepted": "2021-02-01T21:00:00Z",
@@ -98,7 +112,8 @@
     "filed": "2020-05-01",
     "accepted": "2020-05-01T21:00:00Z",
     "source": "instance",
-    "unit_key": "2020-05-01"
+    "unit_key": "2020-05-01",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000003-20-000003",
@@ -124,17 +139,20 @@
       {
         "axis": "ClassOfStock",
         "member": "CommonClassA",
-        "value": "44000000"
+        "value": "44000000",
+        "element": "CommonStockSharesOutstanding"
       },
       {
         "axis": "ClassOfStock",
         "member": "CommonClassB",
-        "value": "66000000"
+        "value": "66000000",
+        "element": "CommonStockSharesOutstanding"
       }
     ],
     "filed": "2020-11-01",
     "accepted": "2020-11-01T21:00:00Z",
     "source": "instance",
-    "unit_key": "2020-11-01"
+    "unit_key": "2020-11-01",
+    "element": "CommonStockSharesOutstanding"
   }
 ]

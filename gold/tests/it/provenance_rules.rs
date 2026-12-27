@@ -434,6 +434,17 @@ fn should_name_the_rule_of_none_reported_for_each_script() {
 }
 
 #[test]
+fn should_name_only_the_rule_of_the_crate_for_the_classes_in_files() {
+    let script = FILES;
+
+    let expected_result = BTreeSet::from([CLASS]);
+
+    let result = quoted_texts(script, "core/share-total/class@");
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
 fn should_name_the_rule_of_fourth_quarters_for_each_script() {
     let scripts = [FILES, STATEMENT_LINES];
 

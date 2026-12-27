@@ -42,8 +42,8 @@ const MAX_PRODUCT_ERROR: f64 = 1e-15;
 /// [`CAPITAL_EXPENDITURES_NONE_REPORTED_RULE`] and its value is zero.
 ///
 /// It also fails if a fact of a segment differs from the value of the segment, names no value of
-/// `segments`, names a rule that the section does not explain, or if two facts name one value. The same
-/// holds for the facts of the shares.
+/// `segments`, names a rule that the section does not explain, or if two facts name one value. A fact of
+/// the shares fails for the same reasons, but its value times the later splits must give the count.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -649,6 +649,50 @@ mod tests {
         let expected_result = failed_provenance(
             "The shares of 'all classes' at '2021-12-31' are 13240000000, but the fact gives 662000000",
         );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_gold_rounds_the_product_to_a_whole_share() {
+        let mut body = body_with_shares();
+        body["shares"]["shares_outstanding"][0] = json!(33);
+        body["provenance"]["shares"]["value"][0] = json!(100);
+        body["provenance"]["shares"]["later_splits"][0] = json!(0.333_333_333_333_333_3);
+
+        let expected_result = Ok(());
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_product_is_one_share_off() {
+        let mut body = body_with_shares();
+        body["shares"]["shares_outstanding"][0] = json!(101);
+        body["provenance"]["shares"]["value"][0] = json!(100);
+        body["provenance"]["shares"]["later_splits"][0] = json!(1);
+
+        let expected_result = failed_provenance(
+            "The shares of 'all classes' at '2021-12-31' are 101, but the fact gives 100",
+        );
+
+        let result = check_provenance(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_pass_when_a_large_count_differs_in_the_last_bits_of_the_product() {
+        let mut body = body_with_shares();
+        body["shares"]["shares_outstanding"][0] = json!(6_000_000_000_000_001_i64);
+        body["provenance"]["shares"]["value"][0] = json!(6_000_000_000_000_000_i64);
+        body["provenance"]["shares"]["later_splits"][0] = json!(1);
+
+        let expected_result = Ok(());
 
         let result = check_provenance(&body);
 

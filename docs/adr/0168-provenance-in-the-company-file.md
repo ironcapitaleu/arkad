@@ -263,8 +263,8 @@ them against the filings.
    reader multiplies the two and gets the count.
 2. **Only a count from one fact has provenance.** The issued shares less the treasury shares have none.
 3. **The export multiplies each fact of `shares` by its later splits and compares the product with the count.** If one
-   differs, the release stops. It does not read the filed count a second time. The tests of `xbrl` in
-   `xbrl/src/core/share_place.rs` and `xbrl/src/core/share_total.rs` guard the copy.
+   differs, the release stops. It does not read the filed count a second time. The tests of `xbrl` guard the copy: a class
+   in `xbrl/src/core/share_place.rs`, a plain total and the common stock in `xbrl/src/core/share_total.rs`.
 4. **`schema_version` stays 4**, for the reason of Amendment 5.
 
 ### Options

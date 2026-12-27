@@ -71,7 +71,7 @@
       }
     ],
     "fact": {
-      "filing_id": "sec:0000000002-20-000002",
+      "filing_id": "sec:0000000002-21-000003",
       "rule": "us-gaap/alias/shares-outstanding@1",
       "element": "CommonStockSharesOutstanding",
       "value": 2000000000,
@@ -94,7 +94,7 @@
       "dimensions": [
         {
           "item": {
-            "axis": "StatementEquityComponents",
+            "axis": "EquityComponents",
             "member": "CommonStock"
           }
         }
@@ -117,14 +117,36 @@
       {
         "member": "CommonClassA",
         "name": "Common Class A",
-        "shares": 88000000
+        "shares": 88000000,
+        "fact": {
+          "filing_id": "sec:0000000003-20-000004",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 44000000,
+          "later_splits": 2
+        }
       },
       {
         "member": "CommonClassB",
         "name": "Common Class B",
-        "shares": 132000000
+        "shares": 132000000,
+        "fact": {
+          "filing_id": "sec:0000000003-20-000004",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 66000000,
+          "later_splits": 2
+        }
       }
-    ]
+    ],
+    "fact": {
+      "filing_id": "sec:0000000003-20-000004",
+      "rule": "us-gaap/alias/shares-outstanding@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 110000000,
+      "later_splits": 2,
+      "dimensions": []
+    }
   },
   {
     "cik": "0000000003",

@@ -48,7 +48,7 @@
       "dimensions": [
         {
           "item": {
-            "axis": "StatementEquityComponents",
+            "axis": "EquityComponents",
             "member": "CommonStock"
           }
         }

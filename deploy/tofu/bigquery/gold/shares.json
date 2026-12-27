@@ -144,7 +144,7 @@
                   "name": "axis",
                   "type": "STRING",
                   "mode": "NULLABLE",
-                  "description": "The axis, such as `StatementEquityComponents`"
+                  "description": "The axis, such as `EquityComponents`"
                 },
                 {
                   "name": "member",
