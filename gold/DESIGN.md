@@ -74,7 +74,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   date is later than the filing date of the value. An adjusted value is rounded to six decimals.
 - **Ratios** are fractions: `0.25` means 25%. Each ratio is rounded to six decimals.
 - **Windows of days.** If more than one value lies in a window of days, such as 355 to 375 days
-  earlier, the value nearest to 365 days counts. On a tie, the later value counts.
+  earlier, the value nearest to 365 days counts. On a tie, the later value counts. The same months of the
+  year before in a TTM value follow their own order ("`screener.json`").
 - **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
 - **Periods** run oldest first.
 
@@ -151,6 +152,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   2025, plus the nine months of 2026, less the nine months of 2025.
 - The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
   months lie 355 to 375 days apart.
+- Several values can cover the same months, with ends a few days apart. The value that ends on the same day of the fiscal
+  calendar counts: a month end for a month end, or the same weekday 52 weeks earlier. For an end that is no month end, 53
+  weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the
+  later end counts ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 4).
 - The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
   A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
@@ -1151,10 +1156,11 @@ Gold writes a row only for a value of an alias rule or a part rule. Under both, 
 so the `value` of a row is the value of the segment. The export stops the release if a row names no value of `segments`
 or another amount. It does not read the filed amount a second time.
 
-A segment value has no row in two cases:
+A segment value has no row in three cases:
 
 - Silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank segment.
 - Gold has no text for its rule.
+- The filing gives the amount of the year only the dates of the fourth quarter, so the fact covers another period.
 
 The table **`shares`** is optional. It has one row per count of `shares` that comes from one filed fact, sorted by
 member and period end:

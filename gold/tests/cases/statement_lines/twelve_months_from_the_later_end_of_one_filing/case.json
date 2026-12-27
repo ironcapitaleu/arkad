@@ -1,0 +1,6 @@
+{
+  "description": "One filing gives two values for the first months of 2025, and both ends fit 2026-10-03: 2025-09-27 lies 53 weeks earlier, and 2025-10-04 lies 52 weeks earlier. The later end counts: 100 + 90 - 70.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
