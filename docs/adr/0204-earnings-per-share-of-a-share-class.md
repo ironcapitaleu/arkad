@@ -26,8 +26,9 @@ report the same figure for every class with a value.
 1. **The value of the main class stands for the company.** It counts only if the filing gives no value for the whole company in the
    period.
 2. **If two or more classes have a value and all are equal, this is the value.**
-3. **If they differ, the common stock counts.** Without it, class A counts if the filing reports only one other class. A
-   class that also holds class A, a class with redeemable shares, or a main class with a value of zero gives no value.
+3. **If they differ, the common stock counts.** Without it, class A counts if the filing reports only one other class, and the
+   name of that class does not hold class A. A class with redeemable shares, or a main class with a value of zero, gives no
+   value.
 4. **If the filing reports one class, it must be the common stock or class A.** A depositary share can stand for several shares.
 5. **Preferred stock and warrants are no class** of the common stock.
 6. **The value has the scope `PerShareClass`.** So it gives way to a value for the whole company from an older filing.

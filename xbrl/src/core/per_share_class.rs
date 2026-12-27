@@ -221,13 +221,12 @@ mod tests {
         add_class_values(resolved, &copies, &registry).candidates
     }
 
-    /// Returns the value and the rule of the diluted earnings per share that `rows` give for the whole company.
-    fn diluted(rows: &[Row]) -> Vec<(String, String)> {
+    /// Returns the value and the rule of `element` that `rows` give for the whole company.
+    fn values_of(element: PerShareConcept, rows: &[Row]) -> Vec<(String, String)> {
         candidates_of(&facts(rows))
             .into_iter()
             .filter(|candidate| {
-                candidate.concept == PerShareConcept::EarningsPerShareDiluted.element()
-                    && candidate.dimensions.is_empty()
+                candidate.concept == element.element() && candidate.dimensions.is_empty()
             })
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => {
@@ -236,6 +235,10 @@ mod tests {
                 CandidateValue::Blocked => None,
             })
             .collect()
+    }
+
+    fn diluted(rows: &[Row]) -> Vec<(String, String)> {
+        values_of(PerShareConcept::EarningsPerShareDiluted, rows)
     }
 
     fn one(value: &str) -> Vec<(String, String)> {
@@ -440,6 +443,7 @@ mod tests {
     fn should_leave_the_warrants_out_when_the_filing_reports_them_next_to_class_a() {
         let rows = [
             (DILUTED, Some("CommonClassA"), "0.96"),
+            (DILUTED, Some("CommonClassB"), "0.94"),
             (DILUTED, Some("PublicWarrants"), "0.10"),
         ];
 
@@ -495,27 +499,17 @@ mod tests {
 
     #[test]
     fn should_read_the_basic_element_for_the_basic_earnings_per_share() {
-        let facts = facts(&[
+        let rows = [
             (BASIC, Some("CommonStock"), "4.46"),
             (DILUTED, Some("CommonStock"), "4.34"),
-        ]);
+        ];
 
         let expected_result = vec![(
-            BigDecimal::new(446.into(), 2),
+            "4.46".to_owned(),
             "us-gaap/share-class/earnings-per-share-basic@1".to_owned(),
         )];
 
-        let result: Vec<_> = candidates_of(&facts)
-            .into_iter()
-            .filter(|candidate| {
-                candidate.concept == PerShareConcept::EarningsPerShareBasic.element()
-                    && candidate.dimensions.is_empty()
-            })
-            .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => Some((value, candidate.rule.to_string())),
-                CandidateValue::Blocked => None,
-            })
-            .collect();
+        let result = values_of(PerShareConcept::EarningsPerShareBasic, &rows);
 
         assert_eq!(result, expected_result);
     }
