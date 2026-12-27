@@ -140,14 +140,29 @@ then the highest accession number.
 One entry per company. The screener filters and sorts these columns in the browser.
 
 The trailing twelve months (TTM) are the four quarters up to the latest quarter, as "Latest Quarter" says. A
-TTM value is the sum of the four quarterly values. It is `null` if one of the four values is missing, or if the first
-and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+TTM value is the sum of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days
+apart. Three quarters of twelve weeks, as PepsiCo reports them, span 252 days.
+
+If the four quarters give no sum, the TTM value comes from the year and the year to date
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):
+
+- At the end of a fiscal year, it is the value of the year.
+- At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
+  2025, plus the nine months of 2026, less the nine months of 2025.
+- The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
+  months lie 355 to 375 days apart.
+- The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
+  A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
+  A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
+- No shorter value of another kind exceeds the year, unless both are confirmed.
+
+If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** always fit: the calculation
 linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:

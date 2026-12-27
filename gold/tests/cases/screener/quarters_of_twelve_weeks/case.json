@@ -1,0 +1,6 @@
+{
+  "description": "Three quarters of twelve weeks follow one of sixteen weeks, so the first and the last quarter end lie 252 days apart. The sum of the four quarters counts, not the value of the block `trailing`.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
