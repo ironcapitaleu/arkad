@@ -1762,6 +1762,14 @@ mod tests {
             concept("us-gaap", "ConstructionMaterialsRevenue"),
             concept(
                 "us-gaap",
+                "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationsBeforeIncomeTax",
+            ),
+            concept(
+                "us-gaap",
                 "DiscontinuedOperationGainLossOnDisposalOfDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
             ),
             concept(
@@ -4875,6 +4883,22 @@ mod tests {
             concept(
                 "us-gaap",
                 "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalBeforeIncomeTax",
+            ),
+            concept(
+                "us-gaap",
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToNoncontrollingInterest",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTaxAttributableToParent",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationNetOfTax",
+            ),
+            concept(
+                "us-gaap",
+                "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationsBeforeIncomeTax",
             ),
         ];
         let us_gaap = UsGaap::new();

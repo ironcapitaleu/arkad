@@ -2533,6 +2533,11 @@ const DISCONTINUED_INCOME: &[&str] = &[
     "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTax",
     "DiscontinuedOperationProvisionForLossGainOnDisposalBeforeIncomeTax",
     "DiscontinuedOperationAmountOfAdjustmentToPriorPeriodGainLossOnDisposalBeforeIncomeTax",
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToNoncontrollingInterest",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationDuringPhaseOutPeriodBeforeIncomeTaxAttributableToParent",
+    // Filings up to the release `us-gaap/2017` can hold these two.
+    "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationNetOfTax",
+    "DiscontinuedOperationAmountOfOtherIncomeLossFromDispositionOfDiscontinuedOperationsBeforeIncomeTax",
 ];
 
 /// An extension concept of one company that stands for a standard concept.

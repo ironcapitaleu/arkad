@@ -28,7 +28,7 @@ continuing operations leaves out their income or loss.
 2. **A figure per share of the discontinued operations stops it**, if the value is other than zero in the period.
 3. **An income of discontinued operations stops it in the whole filing**, in any period and with any value, zero
    included. Some filers report only the total, not the figure per share. Each line below the total stops it too, for
-   example the gain on the disposal net of tax.
+   example the gain on the disposal net of tax. The list also holds the lines that only older releases define.
 4. **`DiscontinuedOperationGainLossFromDisposalOfDiscontinuedOperationBeforeIncomeTax` does not stop it.** Kimco
    Realty uses this element for its sales of property (0001193125-26-060760).
 5. **The part is not a narrow part** ([ADR 0161](0161-a-weaker-value-gives-way-to-a-filed-total.md)). Decision 1 holds inside one
@@ -69,6 +69,8 @@ a net income and a number of shares.
   the net income divided by the shares.
 - A company that reports an income of discontinued operations only for an old year gets no value from the filing. An empty
   value is safer than a wrong one.
+- If a filing reports a discontinued operation only with the element of decision 4, the value can leave out its gain or
+  loss.
 - A company with several classes of units, such as Restaurant Brands International LP, still has no value. It reports the
   figure per class only.
 - `TRANSFORM_VERSION` goes to 50. Stored units get the values only after a full replay.
