@@ -61,8 +61,17 @@ run. The agent of [STA-1105](https://linear.app/state-machine/issue/STA-1105) (a
   place keeps an older version of a key.
 - **The bucket exists only if `agent_members` has a member.** Only agent sessions write to it, so production has none.
 - **The template and the reports are separate files.** The template holds the questions and the true answers. A run adds
-  a report and leaves the template unchanged. [`DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark", lists the objects.
+  a report and leaves the template unchanged.
+- **Each member of `agent_members` gets `roles/storage.objectAdmin` on the bucket**
+  ([ADR 0089](0089-stored-key-for-agent-sessions-in-dev.md), Amendment 4).
 
-The bucket replaces the ticket as the place of the key, so the key has versions. `gold-export` has no role on the bucket
-and still does not run the benchmark. As on every bucket of the project, an account with `roles/viewer` on the project,
-such as `planner`, can read the objects. So no workflow can print them, because the logs of this repository are public.
+Consequences:
+
+- The bucket replaces the ticket as the place of the key, so the key has versions.
+- `gold-export` has no role on the bucket and still does not run the benchmark.
+- As on every bucket of the project, an account with `roles/viewer` on the project, such as `planner`, can read the
+  objects. In development, a workflow run of this repository can log in as `planner`, except a run of a pull request from
+  a fork. No technical guard stops such a run from printing an object to its public log. So no workflow is allowed to
+  read this bucket.
+- Once the bucket exists, CD fails if `agent_members` becomes empty, because the plan then deletes the bucket. To stop the
+  agents at once, delete the key of their account. To remove their roles, first take the bucket out of the state.

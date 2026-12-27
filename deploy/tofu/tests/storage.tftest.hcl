@@ -182,6 +182,19 @@ run "should_grant_one_binding_per_bucket_when_agent_members_repeats_a_member" {
   }
 }
 
+run "should_limit_the_role_to_the_benchmarks_bucket_for_an_agent_member" {
+  command = plan
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = google_project_iam_member.agent_bucket["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com benchmarks"].condition[0].expression == "resource.name == \"projects/_/buckets/arkad-dev-516509-benchmarks\" || resource.name.startsWith(\"projects/_/buckets/arkad-dev-516509-benchmarks/\")"
+    error_message = "Got '${google_project_iam_member.agent_bucket["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com benchmarks"].condition[0].expression}'."
+  }
+}
+
 run "should_create_no_benchmarks_bucket_when_agent_members_is_empty" {
   command = plan
 
