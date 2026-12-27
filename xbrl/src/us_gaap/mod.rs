@@ -10961,6 +10961,34 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_count_the_line_when_its_name_is_a_purchase_of_power_plants_or_energy_systems() {
+        let names = [
+            "IndependentPowerInvestments",
+            "PaymentsForCostOfEnergySystemsToBeLeased",
+            "CostsOfSolarEnergySystemsLeased",
+            "PaymentsToAcquireSolarPowerSystems",
+            "PaymentsToAcquireBatteryEnergyStorage",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 5];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_it_is_cash_in_from_the_sale_of_power_plants() {
+        let name = "ProceedsfromSaleofIndependentPowerInvestments";
+
+        let expected_result = LineSort::NotCounted;
+
+        let result = mappings::CAPITAL_EXPENDITURES_WORDS.sort(name, false);
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Returns the sort of a payment for productive assets with each label.
     fn sorts_of_productive_assets(labels: &[&str]) -> Vec<LineSort> {
         labels
@@ -11057,7 +11085,6 @@ mod tests {
             "DisposalAcquisitionOfFixedAssets",
             "AcquisitionOfShips",
             "InvestmentInShips",
-            "CostsOfSolarEnergySystemsLeased",
             "RepaymentsOfAdvancesForConstruction",
             "RepaymentsOfCustomerAdvancesForConstruction",
             "InvestmentsInUnconsolidatedRealEstateEntities",
@@ -11073,7 +11100,7 @@ mod tests {
             "PurchasesOfAssetsFromRelatedParty",
         ];
 
-        let expected_result = vec![LineSort::Unclear; 20];
+        let expected_result = vec![LineSort::Unclear; 19];
 
         let result = sorts(&names);
 

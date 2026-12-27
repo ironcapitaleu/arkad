@@ -897,6 +897,37 @@ mod tests {
 
     /// The lines of the filing 0000063908-26-000035, with other amounts.
     #[test]
+    fn should_add_the_investments_in_power_plants_when_they_stand_next_to_other_capital_expenditures()
+     {
+        let rows = [
+            (INVESTING, -23491),
+            ("nee:CapitalExpendituresOfFPL", 8719),
+            ("nee:IndependentPowerInvestments", 15332),
+            ("PaymentsForProceedsFromNuclearFuel", 553),
+            ("nee:OtherCapitalExpenditures", 2),
+            ("nee:ProceedsfromSaleofIndependentPowerInvestments", 1115),
+        ];
+        let sums = [
+            ("cash", INVESTING, "nee:CapitalExpendituresOfFPL", -1),
+            ("cash", INVESTING, "nee:IndependentPowerInvestments", -1),
+            ("cash", INVESTING, "PaymentsForProceedsFromNuclearFuel", -1),
+            ("cash", INVESTING, "nee:OtherCapitalExpenditures", -1),
+            (
+                "cash",
+                INVESTING,
+                "nee:ProceedsfromSaleofIndependentPowerInvestments",
+                1,
+            ),
+        ];
+
+        let expected_result = sum_of(24606);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_leave_out_a_general_line_when_its_label_names_the_purchase_of_businesses() {
         let rows = [(INVESTING, -120), (PROPERTY, 100), (PRODUCTIVE_ASSETS, 20)];
         let sums = [
