@@ -34,7 +34,7 @@ pub struct FiledFact {
 
 impl FigureSource {
     /// Returns the source of the yearly `figure` with the period end `period_end`, or `None` if the company file names
-    /// no source for it.
+    /// no source for it or does not hold one of the facts.
     pub(super) fn of(body: &Value, figure: &str, period_end: &str) -> Option<Self> {
         let provenance = &body["provenance"];
         let source = items(&provenance["values"]).find(|value| {
@@ -45,21 +45,21 @@ impl FigureSource {
         let facts = &provenance["facts"];
         let facts_of = |list: &Value| {
             items(list)
-                .filter_map(|index| FiledFact::at(facts, index))
-                .collect()
+                .map(|index| FiledFact::at(facts, index))
+                .collect::<Option<Vec<_>>>()
         };
         Some(Self {
             rules: items(&source["rules"])
                 .filter_map(|rule| rule.as_str().map(str::to_owned))
                 .collect(),
-            added: facts_of(&source["add"]),
-            subtracted: facts_of(&source["subtract"]),
+            added: facts_of(&source["add"])?,
+            subtracted: facts_of(&source["subtract"])?,
             left_out: items(&source["left_out"])
-                .filter_map(|entry| {
+                .map(|entry| {
                     let fact = FiledFact::at(facts, &entry["fact"])?;
                     Some((fact, entry["reason"].as_str()?.to_owned()))
                 })
-                .collect(),
+                .collect::<Option<Vec<_>>>()?,
         })
     }
 }
@@ -147,6 +147,18 @@ mod tests {
         let expected_result = None;
 
         let result = FigureSource::of(&body, "CapitalExpenditures", "2024-12-31");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_source_when_the_file_does_not_hold_one_of_its_facts() {
+        let mut body = company();
+        body["provenance"]["values"][1]["add"] = json!([0, 3]);
+
+        let expected_result = None;
+
+        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
 
         assert_eq!(result, expected_result);
     }

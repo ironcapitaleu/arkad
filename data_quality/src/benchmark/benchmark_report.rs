@@ -142,6 +142,7 @@ impl BenchmarkReport {
             "ticker",
             "figure",
             "outcome",
+            "answer",
             "filed_value",
             "our_value",
             "period",
@@ -149,7 +150,7 @@ impl BenchmarkReport {
             "rules",
             "added",
             "subtracted",
-            "left_out",
+            "left_out_facts",
         ])?;
         for figure in &self.figures {
             csv.write_record(figure.csv_cells())?;
@@ -174,7 +175,7 @@ impl FigureResult {
     }
 
     /// Returns the cells of the CSV row. A figure without a value or a source has blank cells for them.
-    fn csv_cells(&self) -> [String; 11] {
+    fn csv_cells(&self) -> [String; 12] {
         let number = |value: Option<f64>| value.map_or_else(String::new, |value| value.to_string());
         let list = |facts: fn(&FigureSource) -> &[FiledFact]| {
             let facts = self.source.as_ref().map_or(&[][..], facts);
@@ -193,6 +194,7 @@ impl FigureResult {
             self.entry.ticker.clone(),
             self.entry.figure.clone(),
             self.outcome().to_string(),
+            self.entry.answer.to_string(),
             number(self.entry.answer.filed_value()),
             number(self.our_value),
             self.entry.period.to_string(),
@@ -409,6 +411,17 @@ mod tests {
     }
 
     #[test]
+    fn should_write_the_name_in_snake_case_when_displaying_an_outcome() {
+        let outcome = Outcome::LeftOut;
+
+        let expected_result = "left_out";
+
+        let result = outcome.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_both_scores_with_their_counts_when_displaying_scores() {
         let scores = Scores {
             correct: 9,
@@ -472,10 +485,10 @@ mod tests {
             figures: vec![wrong, result_of(Answer::Open, None)],
         };
 
-        let expected_result = "ticker,figure,outcome,filed_value,our_value,period,accession,rules,added,subtracted,left_out\n\
-             TEST,Revenue,wrong,1000,900,2025-12-31,0000000001-26-000001,us-gaap/total/revenue@1,\
+        let expected_result = "ticker,figure,outcome,answer,filed_value,our_value,period,accession,rules,added,subtracted,left_out_facts\n\
+             TEST,Revenue,wrong,filed,1000,900,2025-12-31,0000000001-26-000001,us-gaap/total/revenue@1,\
              Sales 700 (A); Rent 250 (A),Discounts 50 (A),Taxes 100 (A): excise_tax\n\
-             TEST,Revenue,missing,,,2025-12-31,0000000001-26-000001,,,,\n";
+             TEST,Revenue,missing,open,,,2025-12-31,0000000001-26-000001,,,,\n";
 
         let mut csv = Vec::new();
         report
