@@ -1,0 +1,115 @@
+[
+  {
+    "cik": "0001640147",
+    "axis": "product",
+    "parent_member": "Cloud",
+    "member": "Search",
+    "name": "Search",
+    "full_name": "Search",
+    "name_source": "rule",
+    "fiscal_year_end": "2026-01-31",
+    "revenue": 40,
+    "operating_income": null,
+    "template": null,
+    "revenue_fact": {
+      "filing_id": "sec:0001640147-26-000010",
+      "rule": "us-gaap/part/revenue@2",
+      "element": "RevenueFromContractWithCustomerExcludingAssessedTax",
+      "period_start": "2025-02-01",
+      "period_end": "2026-01-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "ProductOrService",
+            "member": "Search"
+          }
+        },
+        {
+          "item": {
+            "axis": "StatementBusinessSegments",
+            "member": "Cloud"
+          }
+        }
+      ]
+    },
+    "operating_income_fact": null
+  },
+  {
+    "cik": "0001640147",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cloud",
+    "name": "Cloud",
+    "full_name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2026-01-31",
+    "revenue": 90,
+    "operating_income": 30,
+    "template": null,
+    "revenue_fact": {
+      "filing_id": "sec:0001640147-26-000010",
+      "rule": "us-gaap/alias/revenue@1",
+      "element": "Revenues",
+      "period_start": "2025-02-01",
+      "period_end": "2026-01-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "ConsolidationItems",
+            "member": "OperatingSegments"
+          }
+        },
+        {
+          "item": {
+            "axis": "StatementBusinessSegments",
+            "member": "CloudSegment"
+          }
+        }
+      ]
+    },
+    "operating_income_fact": {
+      "filing_id": "sec:0001640147-26-000011",
+      "rule": "us-gaap/alias/operating-income@1",
+      "element": "OperatingIncomeLoss",
+      "period_start": "2025-02-01",
+      "period_end": "2026-01-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "StatementBusinessSegments",
+            "member": "CloudSegment"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "cik": "0001640147",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Other",
+    "name": "Other",
+    "full_name": "Other",
+    "name_source": "rule",
+    "fiscal_year_end": "2026-01-31",
+    "revenue": 10,
+    "operating_income": 5,
+    "template": null,
+    "revenue_fact": null,
+    "operating_income_fact": {
+      "filing_id": "sec:0001640147-26-000010",
+      "rule": "core/unknown@1",
+      "element": "OperatingIncomeLoss",
+      "period_start": "2025-02-01",
+      "period_end": "2026-01-31",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "StatementBusinessSegments",
+            "member": "Other"
+          }
+        }
+      ]
+    }
+  }
+]

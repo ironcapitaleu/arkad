@@ -1060,7 +1060,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of 26 lines, so a user can check a value against the filings. The lines are:
+The filed facts behind each value of 26 lines and behind the values of `segments`, so a user can check a value
+against the filings. The lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
   `InterestExpense`, `PretaxIncome`, and `NetIncome`.
@@ -1073,7 +1074,7 @@ The filed facts behind each value of 26 lines, so a user can check a value again
 
 The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
-section holds two lists and one table:
+section holds two lists and two tables:
 
 - **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and the `reason` of the
   rule in one to three sentences.
@@ -1099,7 +1100,7 @@ section holds two lists and one table:
 
 - The sum of `add` minus the sum of `subtract` is the value in `financials`. The export recalculates each
   value and stops the release if one differs.
-- A value without an entry in `values` has no provenance. Then its facts do not add up, a fact has
+- A value of a line without an entry in `values` has no provenance. Then its facts do not add up, a fact has
   no amount, one fact appears twice, or gold has no text for its rule. A reader shows that the origin is not known.
 - An entry names a fact at most once, and a value has at most one entry.
 - An entry can name no fact. Then the filings report no capital expenditures, `rules` has
@@ -1108,6 +1109,19 @@ section holds two lists and one table:
   the `formula` of the rule. If earlier months have none reported, `subtract` is empty and `add` gives the whole value.
 - `free_cash_flow` is `OperatingCashFlow` minus `CapitalExpenditures`, so its facts are the facts of both
   ("`financials`").
+
+The table **`segments`** is optional. It has one row per value of `segments` that copies one filed fact:
+
+| Column | Value |
+| ------ | ----- |
+| `axis`, `parent_member`, `member`, `measure`, `fiscal_year_end` | The value in `segments`. `measure` is `revenue` or `operating_income` |
+| `rule` | The rule that picks the element |
+| `element`, `value`, `period_start`, `period_end`, `accession_number` | The filed fact, as in `facts` |
+| `dimensions` | Each axis and member of the fact as filed. A member can differ from `member`, because a company can rename a segment |
+
+The `value` of a row is the value of the segment. The export stops the release if they differ. A segment value has no
+row if silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank
+segment.
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
 are in `left_out` with the reason `not_capital_expenditure`.

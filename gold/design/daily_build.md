@@ -201,7 +201,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `per_share_lines` | Split-adjusted per-share value | `cik`, `block`, `period_end`, `concept` (`EarningsPerShareBasic` or `EarningsPerShareDiluted`), `value` | The per-share lines of `financials` |
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
-| `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
+| `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template`, `revenue_fact`, `operating_income_fact` | `segments`, `provenance.segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
 | `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed`, `is_group` (`BOOLEAN`) | `large_customers`, `dependent_companies` |
@@ -228,7 +228,7 @@ metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share
 The path of a fact has three steps:
 
 1. `mirror_standardized_facts.inputs` holds the inputs that silver names for the fact. Every other concept
-   and each segment value has an empty list.
+   has an empty list.
 2. `statement_lines.sources` holds the standardized facts behind the line, each with its `concept`. A filed
    value and a fourth quarter of silver have one. A quarter from two year-to-date values has two, and the
    earlier one has the sign -1. A gross profit that gold derives has the sources of the revenue, and those of
@@ -254,6 +254,11 @@ member of the filer gets no row, and its `amount` is still in `statement_lines`.
 A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
 lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
 `files.sql` has no text for these rules.
+
+A segment value does not pass through `line_facts`. Silver copies almost each one from one filed fact with the same
+dimensions, so `segments.sql` takes the fact from the input of the value. The columns `revenue_fact` and
+`operating_income_fact` hold it. A value with two or more inputs has none, because `mirror_filed_amounts` holds no
+amount with dimensions.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -799,7 +804,8 @@ error names the file and the check:
 6. `table_lengths`: all arrays of each table of the body have the same length.
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
-8. `provenance`: the facts of each entry of `provenance.values` give the value of its line, and the file
+8. `provenance`: each fact of `provenance.segments` is the value of its segment, and a segment value has at
+   most one. The facts of each entry of `provenance.values` give the value of its line, and the file
    holds each fact and each rule that an entry names. An entry names each fact once. It names at least
    one fact, unless it has the rule `us-gaap/none-reported/capital-expenditures@1` and its value is 0. A
    value has at most one entry, and a rule has one text.

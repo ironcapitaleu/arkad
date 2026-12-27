@@ -23,7 +23,16 @@
     "value": 125,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "Revenues",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000006",
@@ -43,7 +52,16 @@
     "value": 120,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "Revenues",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000006",
@@ -63,7 +81,16 @@
     "value": 79,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "Revenues",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000006",
@@ -83,7 +110,23 @@
     "value": 80,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "InterestIncomeExpenseNet",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      },
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "NoninterestIncome",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000006",
@@ -103,7 +146,16 @@
     "value": 40,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "OperatingIncomeLoss",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   },
   {
     "cik": "0000000006",
@@ -129,6 +181,15 @@
     "value": 41,
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000006-26-000001",
-    "computed_at": "2026-12-09T07:00:00Z"
+    "computed_at": "2026-12-09T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000006-26-000001",
+        "element": "OperatingIncomeLoss",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
   }
 ]
