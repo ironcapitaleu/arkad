@@ -42,7 +42,7 @@ pub enum Finding {
         reason: InvalidValue,
     },
     /// The label file `lab.xml` of the filing is not UTF-8 or not XML, so the filing has no member
-    /// label. The facts of the filing stay.
+    /// label and no line label. The facts of the filing stay. A payment for productive assets then counts by its name.
     InvalidLabelFile {
         /// The filing.
         filing: FilingId,

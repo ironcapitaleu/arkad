@@ -146,7 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash, and the
+  `pre` rows of the cash flow statement that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -2498,8 +2499,17 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
   and at least one line needs a value. A line with a conflict proves nothing.
+- **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
+  members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
+  such a sum. Each member adds half a unit of its last place to the allowed difference.
+- **A subtotal without a value.** If the filed values give no result, and the investing total has one line only, that line can take
+  the value of the total. Its own lines must give this value, with their members if a line has no value.
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
+- **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
+  bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
+  with a word of `general` repeats the name of the element, so it names no other purchase. The
+  caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2512,7 +2522,8 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   statement is unclear.
 - **Confirmed value.** If a candidate of the rules above has the same value as the filed sum, within the rounding, it
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
-- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It never replaces a candidate. It needs a proven sum with no counted
+- **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the labels say that each input is
+  another purchase. It needs a proven sum with no counted
   line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the filing
   stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.

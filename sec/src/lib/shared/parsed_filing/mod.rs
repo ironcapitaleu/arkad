@@ -10,6 +10,7 @@ use state_maschine::prelude::StateData as SMStateData;
 use xbrl::core::fact::AsIsFact;
 use xbrl::core::filing::Filing;
 use xbrl::core::finding::Finding;
+use xbrl::core::line_labels::LineLabels;
 use xbrl::core::member_label::MemberLabel;
 use xbrl::core::taxonomy::reference::CalculationArc;
 
@@ -35,6 +36,8 @@ pub struct ParsedFiling {
     /// cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash. An instance filing
     /// has every group. Empty if the filing has none, or if one row or arc of its linkbase breaks a rule.
     pub filed_sums: Vec<CalculationArc>,
+    /// The labels of the children of `filed_sums`. A Notes filing has only the labels of its cash flow statement.
+    pub line_labels: LineLabels,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,
     /// The SIC of an instance filing and the stored document that gives it, or `None`.
@@ -132,6 +135,7 @@ mod tests {
             findings,
             member_labels: Vec::new(),
             filed_sums: Vec::new(),
+            line_labels: LineLabels::default(),
             source: notes_source(),
             industry_source: None,
             counts: SourceCounts::default(),

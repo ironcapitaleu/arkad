@@ -1,7 +1,7 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the filed sums of `cal` of one
-//! Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables, the filed sums of `cal`, and the labels of their
+//! lines in `pre` of one Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
 //! [`bucket_filings`], which send one filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use xbrl::adapter::edgar::notes::NotesFiling;
 use xbrl::adapter::edgar::notes::row::{
-    CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow,
+    CalRow, DimRow, LineLabelRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow,
 };
 use xbrl::core::member_label::member_name;
 
@@ -42,8 +42,8 @@ pub use notes_reader_error::NotesReaderError;
 pub use stream_split::{OutOfOrderRow, SplitFiling, StreamEnd, stream_filings};
 
 use columns::{
-    CAL_COLUMNS, Columns, DIM_COLUMNS, MEMBER_TAG_COLUMNS, SUB_COLUMNS, TAG_COLUMNS, cal_row,
-    dim_row, member_tag_row, sub_row, tag_row,
+    CAL_COLUMNS, Columns, DIM_COLUMNS, MEMBER_TAG_COLUMNS, PRE_COLUMNS, SUB_COLUMNS, TAG_COLUMNS,
+    cal_row, dim_row, member_tag_row, sub_row, tag_row,
 };
 
 /// The start of the name of each US GAAP total of the investing cash flow, with and without the
@@ -67,8 +67,13 @@ const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
 /// line of the balance sheet, so a sum of the balance sheet has such a line.
 const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCash";
 
+/// The text of the column `stmt` of a row of the cash flow statement.
+const CASH_FLOW_STATEMENT: &str = "CF";
+
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
+///
+/// It also holds the labels that the cash flow statement gives the lines of these sums.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
@@ -89,11 +94,14 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
+    /// The labels of the children of the filed sums in the cash flow statement by `adsh`.
+    line_labels: HashMap<String, Vec<LineLabelRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines in the cash
+    /// flow statement.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -130,6 +138,7 @@ impl NotesMaps {
                 .or_insert(tag);
         }
         maps.filed_sums = filed_sums(archive, &maps.selected)?;
+        maps.line_labels = line_labels(archive, &maps.filed_sums)?;
         Ok(maps)
     }
 
@@ -194,6 +203,7 @@ impl NotesMaps {
             tag,
             members,
             cal: self.filed_sums.get(&sub.adsh).cloned().unwrap_or_default(),
+            line_labels: self.line_labels.get(&sub.adsh).cloned().unwrap_or_default(),
         }
     }
 
@@ -299,6 +309,42 @@ fn filed_sums(
     Ok(sums)
 }
 
+/// Returns the `pre` rows of the cash flow statements whose tag is a child of the filed sums `sums`, by `adsh`.
+///
+/// # Errors
+///
+/// Returns [`NotesReaderError::MissingColumn`] if the header lacks a column of [`PRE_COLUMNS`], and
+/// [`NotesReaderError::FailedTableRead`] if the table fails its table format checks.
+fn line_labels(
+    archive: &NotesArchive,
+    sums: &HashMap<String, Vec<CalRow>>,
+) -> Result<HashMap<String, Vec<LineLabelRow>>, NotesReaderError> {
+    let rows = archive.table(NotesTable::Pre)?;
+    let columns = Columns::new(NotesTable::Pre, rows.columns(), PRE_COLUMNS)?;
+    let mut labels: HashMap<String, Vec<LineLabelRow>> = HashMap::new();
+    for row in rows {
+        let row = row?;
+        let [adsh, stmt, tag, version, plabel] = columns.texts(&row);
+        let is_line = || {
+            sums.get(adsh).is_some_and(|sums| {
+                sums.iter()
+                    .any(|arc| arc.ctag == tag && arc.cversion == version)
+            })
+        };
+        if stmt == CASH_FLOW_STATEMENT && is_line() {
+            labels
+                .entry(adsh.to_owned())
+                .or_default()
+                .push(LineLabelRow {
+                    tag: tag.to_owned(),
+                    version: version.to_owned(),
+                    plabel: plabel.to_owned(),
+                });
+        }
+    }
+    Ok(labels)
+}
+
 /// Calls `visit` with the texts of [`CAL_COLUMNS`] in each row of `cal.tsv`.
 fn for_each_cal_row(
     archive: &NotesArchive,
@@ -338,7 +384,7 @@ mod tests {
 
     use super::*;
     use crate::tests::fixtures::sample_notes_archive::{
-        CAL_HEADER, DIM_HEADER, NotesZipBuilder, SUB_HEADER, TAG_HEADER, sample_tsv,
+        CAL_HEADER, DIM_HEADER, NotesZipBuilder, PRE_HEADER, SUB_HEADER, TAG_HEADER, sample_tsv,
     };
 
     const SELECTED_ADSH: &str = "0000320193-24-000006";
@@ -517,6 +563,7 @@ mod tests {
             ],
             members: vec![],
             cal: vec![],
+            line_labels: vec![],
         };
 
         let result = maps.filing(&sub, num, txt);
@@ -527,6 +574,26 @@ mod tests {
     /// Reads a sample with one 10-K, a second 10-K of another filer, one 8-K, and one `cal.tsv` row
     /// per tuple of `adsh`, `grp`, `arc`, parent, and child.
     fn maps_with_cal(rows: &[(&str, &str, &str, &str, &str)]) -> NotesMaps {
+        maps_with_cal_and_pre(rows, &[])
+    }
+
+    /// Reads the sample of [`maps_with_cal`] with one `pre.tsv` row per tuple of `adsh`, `stmt`, tag, and label.
+    fn maps_with_cal_and_pre(
+        rows: &[(&str, &str, &str, &str, &str)],
+        labels: &[(&str, &str, &str, &str)],
+    ) -> NotesMaps {
+        let pre: Vec<[(&str, &str); 4]> = labels
+            .iter()
+            .map(|&(adsh, stmt, tag, plabel)| {
+                [
+                    ("adsh", adsh),
+                    ("stmt", stmt),
+                    ("tag", tag),
+                    ("plabel", plabel),
+                ]
+            })
+            .collect();
+        let pre: Vec<&[(&str, &str)]> = pre.iter().map(<[_; 4]>::as_slice).collect();
         let fields: Vec<[(&str, &str); 5]> = rows
             .iter()
             .map(|&(adsh, grp, arc, ptag, ctag)| {
@@ -551,6 +618,7 @@ mod tests {
         )
         .into_bytes();
         builder.member_mut("cal.tsv").content = sample_tsv(CAL_HEADER, &fields).into_bytes();
+        builder.member_mut("pre.tsv").content = sample_tsv(PRE_HEADER, &pre).into_bytes();
         let archive = NotesArchive::open(&Bytes::from(builder.build()))
             .expect("Given the sample members, the container checks should always pass");
         NotesMaps::read(&archive)
@@ -562,6 +630,84 @@ mod tests {
             adsh: SELECTED_ADSH.to_owned(),
             ..SubRow::default()
         }
+    }
+
+    /// Returns the kept labels of the selected filing with one filed sum, for one `pre.tsv` row.
+    fn labels_of_row(row: (&str, &str, &str, &str)) -> Vec<String> {
+        let maps = maps_with_cal_and_pre(
+            &[(
+                SELECTED_ADSH,
+                "2",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            )],
+            &[row],
+        );
+        maps.filing(&selected_sub(), vec![], vec![])
+            .line_labels
+            .into_iter()
+            .map(|label| label.plabel)
+            .collect()
+    }
+
+    #[test]
+    fn should_keep_the_label_when_the_cash_flow_statement_shows_a_line_of_the_sum() {
+        let row = (
+            SELECTED_ADSH,
+            "CF",
+            "CapitalExpenditures",
+            "Capital spending",
+        );
+
+        let expected_result = vec!["Capital spending"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_label_when_another_statement_shows_the_line() {
+        let row = (
+            SELECTED_ADSH,
+            "BS",
+            "CapitalExpenditures",
+            "Capital spending",
+        );
+
+        let expected_result: Vec<String> = vec![];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_label_when_the_tag_is_no_line_of_the_sum() {
+        let row = (SELECTED_ADSH, "CF", "NetIncomeLoss", "Net income");
+
+        let expected_result: Vec<String> = vec![];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_label_when_the_row_belongs_to_another_filing() {
+        let row = (
+            OTHER_FILER_ADSH,
+            "CF",
+            "CapitalExpenditures",
+            "Capital spending",
+        );
+
+        let expected_result: Vec<String> = vec![];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
     }
 
     /// Returns the child of each row.

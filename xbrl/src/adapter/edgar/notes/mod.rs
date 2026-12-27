@@ -17,7 +17,7 @@ use std::str::FromStr;
 
 use bigdecimal::BigDecimal;
 
-use self::row::{CalRow, DimRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
+use self::row::{CalRow, DimRow, LineLabelRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow};
 use crate::adapter::edgar::as_is::{
     Candidate, NumberedCopies, number_copies, undeclared_families, unsplit_namespace,
 };
@@ -29,6 +29,7 @@ use crate::core::fact::{
 use crate::core::filing::Filing;
 use crate::core::finding::Finding;
 use crate::core::invalid_value::{InvalidValue, InvalidValueReason};
+use crate::core::line_labels::LineLabels;
 use crate::core::member_label::{LabelRole, MemberLabel, member_name};
 use crate::core::period::Period;
 use crate::core::taxonomy::reference::CalculationArc;
@@ -58,6 +59,8 @@ pub struct NotesFiling {
     /// parent, or with a total of the operating cash flow, the income tax, or cash with restricted cash as a child, in
     /// the order of `grp` and `arc`. Empty if the filing has no such group, as in an IFRS filing.
     pub cal: Vec<CalRow>,
+    /// The `pre` rows of the cash flow statement whose tag is a child in [`NotesFiling::cal`].
+    pub line_labels: Vec<LineLabelRow>,
 }
 
 /// The as-is facts, the filing, and the findings of one Notes filing.
@@ -77,6 +80,8 @@ pub struct NotesFacts {
     /// group. Empty if one of the rows breaks a rule of a core type, because a sum without one of its lines can
     /// hide a payment.
     pub filed_sums: Vec<CalculationArc>,
+    /// The labels of [`NotesFiling::line_labels`]. A row that breaks a rule of a core type gives none.
+    pub line_labels: LineLabels,
     /// The `num` and `txt` rows the parser read.
     pub rows_in: u64,
     /// The rows that repeat a fact of an earlier row, and that give no fact and no finding.
@@ -158,12 +163,23 @@ pub fn parse(rows: &NotesFiling, registry: &Registry<'_>) -> Result<NotesFacts, 
         .map(|row| parser.arc(row))
         .collect::<Result<_, _>>()
         .unwrap_or_default();
+    let line_labels = rows
+        .line_labels
+        .iter()
+        .filter_map(|row| {
+            Some((
+                parser.element(&row.tag, &row.version).ok()?,
+                row.plabel.clone(),
+            ))
+        })
+        .collect();
     Ok(NotesFacts {
         facts,
         filing,
         findings,
         member_labels: member_labels(&rows.members),
         filed_sums,
+        line_labels,
         rows_in,
         duplicate_rows,
     })
@@ -265,16 +281,18 @@ impl Parser<'_> {
         }
     }
 
+    /// Returns the concept of a tag of the `cal` or the `pre` table.
+    fn element(&self, tag: &str, version: &str) -> Result<ConceptName, InvalidValue> {
+        let (family, _) = self.family(version, version == self.adsh)?;
+        ConceptName::new(family, tag)
+    }
+
     /// Returns the arc of one `cal` row.
     fn arc(&self, row: &CalRow) -> Result<CalculationArc, InvalidValue> {
-        let concept = |tag: &str, version: &str| {
-            let (family, _) = self.family(version, version == self.adsh)?;
-            ConceptName::new(family, tag)
-        };
         Ok(CalculationArc {
             role: row.grp.clone(),
-            parent: concept(&row.ptag, &row.pversion)?,
-            child: concept(&row.ctag, &row.cversion)?,
+            parent: self.element(&row.ptag, &row.pversion)?,
+            child: self.element(&row.ctag, &row.cversion)?,
             weight: BigDecimal::from_str(&row.negative).map_err(|_| {
                 InvalidValue::new(
                     "CalculationArc",
@@ -434,6 +452,7 @@ mod tests {
             }],
             members: vec![],
             cal: vec![],
+            line_labels: vec![],
         }
     }
 
@@ -500,6 +519,30 @@ mod tests {
         let result = parse(&rows, &registry)
             .expect("Given a valid sub row, the parse should always succeed")
             .filed_sums;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_label_of_the_line_when_the_child_is_an_extension() {
+        let rows = NotesFiling {
+            line_labels: vec![LineLabelRow {
+                tag: "PurchaseOfShips".to_owned(),
+                version: ADSH.to_owned(),
+                plabel: "Ships".to_owned(),
+            }],
+            ..notes_filing(vec![])
+        };
+        let plugin = us_gaap();
+        let registry = registry(&plugin);
+        let line = ConceptName::new(family(&filing_id().to_string()), "PurchaseOfShips")
+            .expect("Given a hardcoded local name, the creation should always succeed");
+
+        let expected_result = LineLabels::from_iter([(line, "Ships".to_owned())]);
+
+        let result = parse(&rows, &registry)
+            .expect("Given a valid sub row, the parse should always succeed")
+            .line_labels;
 
         assert_eq!(result, expected_result);
     }

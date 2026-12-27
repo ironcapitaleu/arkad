@@ -153,7 +153,7 @@ The comparison does not cover the other files from before November 2025. The scr
 
 - The rule of a replaced value is `us-gaap/proven-part/revenue@2`. The value of a filed total keeps its rule.
 - A stray total in a filing without a proven part stays.
-- `TRANSFORM_VERSION` goes to 51. Stored units keep the stray totals until a replay of their filings.
+- `TRANSFORM_VERSION` goes to 53. Stored units keep the stray totals until a replay of their filings.
 - The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract a stray total of a stored
   quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part, as for
   Lands' End.

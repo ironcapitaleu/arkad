@@ -102,6 +102,112 @@ a name that the words do not know can hide a purchase, and the value is then too
 - A restatement to a lower value stays unseen if the newer filing proves no sum.
 - `TRANSFORM_VERSION` goes to 42. The stored values change only after a full replay.
 
+## Amendment 2: The Label Decides Where the Name Is General
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-27. It limits decision 2, and it changes the values of American Electric Power and Starwood in Amendment 1.
+
+**Reason.** `PaymentsToAcquireProductiveAssets` and `PaymentsToAcquireOtherProductiveAssets` say only that the filer bought
+something. Some filers use them for the purchase of a business, and Amendment 1 counts these lines:
+
+| Filer | Label of the line | Million USD | Filing |
+| ----- | ----------------- | ----------- | ------ |
+| McDonald's | Purchases of restaurant businesses | 218 | 0000063908-26-000083 |
+| Ironwood | Acquisition of VectivBio Holding AG, net of cash acquired | 1,026 | 0001558370-25-004072 |
+| Core Scientific | Cash paid for asset acquisitions | 677 | 0001839341-26-000030 |
+| Starwood Property | Net cash paid in merger | 878 | 0001465128-26-000009 |
+| Eightco | Purchase of digital assets | 378 | 0001493152-26-016664 |
+
+The place of the line in the statement does not separate them. CBRE, Delta, and Devon also have such a line next to a purchase
+of property, and theirs is capital spending.
+
+**Decision.**
+
+1. **If a name counts only through the word `productiveasset`, the label of the filer sorts the line.** The line does not count if
+   a label names a purchase of a business or of another asset, with a word such as `acquisition`, `business`, `merger`,
+   `intangible`, or `digitalasset`.
+2. **It still counts in three cases.** A label names a counted line, such as "Acquisition of property and equipment". Or no label
+   names another purchase. Or the filing gives no label. A label
+   with a general word, such as "Acquisition of productive assets", repeats the name of the element, so it names no other purchase.
+3. **If no other line counts, the zero replaces the value of an element whose label names another purchase.** Without this, the alias keeps
+   the amount that the label rules out.
+4. **The labels come from the filing.** A Notes filing gives the label of its cash flow statement (`pre.tsv`). An instance filing
+   gives each label of its label file but the documentation, because that file does not say which one the statement shows.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **The label sorts a general name (chosen)** | Of 935 pairs of a company and a label, for the lines whose name counts only through a general word, 113 name another purchase, 604 name a counted line, 106 name both, and 112 name neither. The 106 are capital spending |
+| Such a line counts only if it is the only counted line | Drops real spending of CBRE, Delta, Devon, JD.com, and Service Corporation |
+| The label sorts every line | A name such as `PaymentsToAcquireRealEstate` already says what the filer bought. Not measured |
+| Never count the general elements | Drops the 710 pairs that name a counted line |
+
+**Consequences.**
+
+Measured on 2026-12-27 with a program that ran the pipeline on the Notes files of 2025-10 to 2026-11:
+
+- 264 of 58,264 values change, at 87 companies. The trailing free cash flow changes for 34 active companies. Two companies gain a
+  value, and one loses it: OMNIQ, whose sum proves nothing without the line.
+- **A purchase of whole plants or buildings does not count if the label calls it an acquisition.** American Electric Power has
+  8,583 million USD in 2025, without the 3,453 million of "Acquisitions of Generation Facilities" (0000004904-26-000013). Norfolk
+  Southern leaves out its purchase of a railway line (0001628280-25-046128). Brookdale and Sonida leave out purchases of senior
+  homes. A filer that reports the same purchase under `PaymentsToAcquireRealEstate` still counts it, so two such companies can differ.
+- "Capital acquisitions" and "Land acquisitions" do not count on a line with a general name. Names of companies end in the same
+  words, such as "Highland Acquisition". No filer in these files uses such a label on a general name.
+- A takeover also counts if the name of the company holds a counted word, such as "Acquisition of Acme Software".
+- A takeover with a label that has none of the words still counts. So does one in a filing that proves no sum.
+- If the 10-K names the takeover and the 10-Q does not, the derived fourth quarter is too low.
+- **The two lanes can sort one line differently**, because the label file does not say which label the statement shows. Of
+  210 lines in 205 filings, one differs: NextNav (0001554855-25-001955).
+- The Notes lane reads `pre.tsv`, so a replay reads more.
+- `TRANSFORM_VERSION` goes to 51. The stored values change only after a full replay.
+
+## Amendment 3: A Line Without a Value Can Take One From the Filing
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-27. It widens the proof of decision 1.
+
+**Reason.** Some filers tag a line of the cash flow statement only with a dimension, although the statement shows one amount per
+member. The sum then lacks the line and proves nothing. Valero gives its capital expenditures per consolidated entity
+(0001628280-26-011499), Freeport per segment (0000831259-26-000051), and CMS Energy per type of property (0000811156-26-000004).
+
+Other filers give no value for the subtotal "investing cash flow from continuing operations", which is the only line of the investing
+total. The lines of the subtotal then prove nothing. One is Trane Technologies (0001628280-26-005731).
+
+**Decision.**
+
+1. **If the values without dimensions give no result, each line without a value takes the sum of its members on one axis.** All lines
+   use the same axis. The first axis that proves the sum counts.
+2. **The filed total must then agree, as before.** Each member adds half a unit of its last place to the allowed difference. The
+   total shows that the members are the whole line. The totals of the statement never
+   take such a sum. So the lines of a subsidiary in a combined report prove nothing.
+3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
+4. **If the filed values give no result, a subtotal without a value can take the value of the investing total.** It must be the only
+   line of the total, with the weight 1. Its own lines must give this value.
+5. **A name that says "including discontinued operations" counts by its other words.** The word `discontinued` made such a line
+   unclear. Terex (0000097216-26-000035) and Zurn (0001628280-26-006372) label it "Capital expenditures" and "Expenditures for
+   property, plant and equipment".
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **One axis for all lines, and the total must agree (chosen)** | 42 more active companies get a trailing free cash flow, 10 of them among the 1,000 with the highest revenue. None loses it |
+| Each line picks its own axis | More combinations can agree by chance. Not measured |
+| Take the sum of the members without the proof | Members can overlap or miss a part, and nothing shows it |
+
+**Consequences.**
+
+Measured on 2026-12-27 on the same Notes files as Amendment 2, against the values with Amendment 2:
+
+- 751 values change, at 163 companies. 314 of them were empty before. The filing now confirms 403 others, and 34 take another value.
+- The trailing free cash flow changes for 6 active companies. The largest is FTAI Aviation, from -1,056 to -1,098 million USD.
+- Eleven filers leave the subtotal without a value, such as PPL, Brunswick, and TriMas. Only Trane Technologies gains a trailing
+  value from decision 4.
+- **The company page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
+- `TRANSFORM_VERSION` goes to 52. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
@@ -179,3 +285,5 @@ and have a full year of operating cash flow.
 
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2024q1_notes.zip`, read on 2026-12-25. The
   scripts and the program that ran the pipeline on this file were not committed.
+- `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, the files `2025_10_notes.zip` to
+  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 and 3. The program that ran the pipeline on them was not committed.
