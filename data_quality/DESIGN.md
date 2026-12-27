@@ -1,9 +1,9 @@
 # Data Quality
 
-The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the answer
-key of the benchmark ("Benchmark"). A plausibility check finds the values of a company file that
-contradict each other. A **hit** is a date of the file with such a value. It is a suspect, not a proven
-fault. A check stops no release and changes no value
+The crate `data_quality` holds two tools for the data of arkad: the plausibility checks, and the reader
+of the answer key of the benchmark ("Benchmark"). A plausibility check finds the values of a company file
+that contradict each other. A **hit** is a date of the file with such a value. It is a suspect, not a
+proven fault. A check stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
 
 A company file follows the contract of
@@ -53,7 +53,8 @@ the repository, because the repository is public
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
-It stops at a duplicate row, a blank text or one with outer spaces, and a value that does not fit its answer.
+It stops at a duplicate row, an absent column, a blank text or one with outer spaces, an amount that is not
+finite, a value that does not fit its answer, and a key without a row.
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
