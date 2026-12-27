@@ -68,8 +68,9 @@ const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCas
 const CASH_FLOW_STATEMENT: &str = "CF";
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
-/// and `version`, the `tag` rows of its members, and the filed sums of its selected filings with the labels
-/// that the cash flow statement gives their lines.
+/// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
+///
+/// It also holds the labels that the cash flow statement gives the lines of these sums.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.

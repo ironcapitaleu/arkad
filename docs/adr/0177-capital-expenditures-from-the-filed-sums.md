@@ -137,16 +137,16 @@ of property, and theirs is capital spending.
 
 | Option | Result |
 | ------ | ------ |
-| **The label sorts a general name (chosen)** | Of 1,090 pairs of a company and a label, 103 name another purchase, 791 have a counted word, 21 have both, and 175 have neither. The 21 are capital spending |
+| **The label sorts a general name (chosen)** | Of 935 pairs of a company and a label, 113 name another purchase, 604 name a counted line, 106 name both, and 112 name neither. The 106 are capital spending |
 | Such a line counts only if it is the only counted line | Drops real spending of CBRE, Delta, Devon, JD.com, and Service Corporation |
 | The label sorts every line | A name such as `PaymentsToAcquireRealEstate` already says what the filer bought. Not measured |
-| Never count the general elements | Drops the 791 pairs that name capital spending |
+| Never count the general elements | Drops the 710 pairs that name a counted line |
 
 **Consequences.**
 
 Measured on 2026-12-27 with a program that ran the pipeline on the Notes files of 2025-10 to 2026-11:
 
-- 220 of 58,263 values change, at 72 companies. The trailing free cash flow changes for 28 active companies. One company gains a
+- 264 of 58,264 values change, at 87 companies. The trailing free cash flow changes for 34 active companies. Two companies gain a
   value, and one loses it: OMNIQ, whose sum proves nothing without the line.
 - **A purchase of whole plants or buildings does not count if the label calls it an acquisition.** American Electric Power has
   8,583 million USD in 2025, without the 3,453 million of "Acquisitions of Generation Facilities" (0000004904-26-000013). Norfolk
