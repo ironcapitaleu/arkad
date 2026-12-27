@@ -1,5 +1,5 @@
 {
-  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. In the first quarter, the total counts next to the discontinued flow, so it names the sum. In the second quarter, both parts count, so it names the sum. In the third quarter, the continuing operations hold the discontinued ones, so it names the part that the filing proves. In the fourth quarter, the discontinued flow is zero, so it names the part rule.",
+  "description": "Silver names only the period rule for a fourth quarter, so the elements tell the other rule. In the quarter to 2023-01-31, the total counts next to the discontinued flow, so it names the sum. In the quarter to 2024-01-31, both parts count, so it names the sum. In the quarter to 2025-01-31, the continuing operations hold the discontinued ones, so it names the part that the filing proves. In the quarter to 2026-01-31, the discontinued flow is zero, so it names the part rule.",
   "sql": "files.sql",
   "mode": "select",
   "args": {}

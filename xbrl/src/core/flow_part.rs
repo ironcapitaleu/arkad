@@ -23,10 +23,12 @@ use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
 /// Adds one candidate for each cash flow total that `resolved` lacks, if the filing reports both parts of it and
-/// proves how they relate. Also corrects a filed total that holds only the continuing operations.
+/// proves how they relate.
 ///
-/// A total with a candidate without dimensions, blocked or not, gets no other one. Only values without dimensions
-/// count, and the flow of the discontinued operations must not be zero.
+/// It also corrects a filed total that holds only the continuing operations.
+///
+/// A total with a candidate without dimensions, blocked or not, gets no other one, except as the last section says.
+/// Only values without dimensions count, and the flow of the discontinued operations must not be zero.
 ///
 /// A filer can put the discontinued operations next to the flow of the continuing operations, or inside it. So
 /// the filing must say which of the two it does:

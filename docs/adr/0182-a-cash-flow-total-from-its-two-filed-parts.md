@@ -117,7 +117,8 @@ repeats the rule. The script was not committed.
 
 **Consequences.**
 
-- 73 of the 120 corrected filings are in the archives `2012q1` and `2014q1`. The operating cash flow of Coca-Cola for 2017 in 0000021344-18-000008 is
+- 73 of the 120 corrected filings are in the archives `2012q1` and `2014q1`.
+- The operating cash flow of Coca-Cola for 2017 in 0000021344-18-000008 is
   6,995 + 111 = 7,106 million USD.
 - A discontinued flow with an element of the filer does not count. The operating cash flow of Ryder in 0000085961-26-000007
   stays 1 million USD too high.
