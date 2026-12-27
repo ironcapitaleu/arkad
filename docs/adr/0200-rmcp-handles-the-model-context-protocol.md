@@ -23,9 +23,9 @@ The choice binds STA-1150 and STA-1151.
 ## Decision
 
 1. **The library `rmcp`, version 3.17, handles the protocol.** Its repository belongs to the
-   organization `modelcontextprotocol` on GitHub.
+   organization `modelcontextprotocol` on GitHub, as its `Cargo.toml` names it.
 2. **`api` turns the default features of `rmcp` off.** It turns on `base64`, `macros`, `server`, and
-   `transport-streamable-http-server`. The default feature `chrono` needs the crate `chrono`, which
+   `transport-streamable-http-server`, which needs `base64`. The default feature `chrono` needs the crate `chrono`, which
    is unmaintained (RUSTSEC-2026-0543). `api` uses `jiff` for dates
    ([ADR 0047](0047-jiff-for-dates-and-time-zones.md)).
 
@@ -38,9 +38,10 @@ The choice binds STA-1150 and STA-1151.
 
 ## Consequences
 
-- A new revision of MCP costs an update of `rmcp`, and no code of our own.
+- A new revision of MCP costs an update of `rmcp`. If the revision adds a protocol method, the list of
+  free methods in [ADR 0199](0199-only-tool-calls-count-toward-the-quota.md) needs the method too.
 - The statuses and the error codes of a wrong message are the ones of `rmcp`. The tests of the route
-  fix the ones that a client depends on.
+  check the ones that a client depends on.
 - `rmcp` refuses an array of messages, which revision 2025-03-26 allows.
 
 ## Sources

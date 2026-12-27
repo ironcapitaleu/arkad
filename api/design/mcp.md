@@ -51,7 +51,8 @@ flowchart TB
 The library `rmcp`, version 3.17, handles the protocol
 ([ADR 0200](../../docs/adr/0200-rmcp-handles-the-model-context-protocol.md)). It accepts the revisions
 of MCP from 2024-11-05 to 2026-07-28. A client of a revision before 2026-07-28 starts with
-`initialize`. The server does not offer the transport HTTP+SSE of revision 2024-11-05.
+`initialize`. `api` changes four defaults of the library: it turns sessions and streams off, accepts
+every `Host`, and checks the header `Origin`. The server does not offer the transport HTTP+SSE of revision 2024-11-05.
 
 | Message | Answer |
 | ------- | ------ |
@@ -61,7 +62,8 @@ of MCP from 2024-11-05 to 2026-07-28. A client of a revision before 2026-07-28 s
 | An unknown method | The error `-32601` of JSON-RPC, with `404` for revision 2026-07-28 and `200` for an older one |
 | A missing or wrong header, revision 2026-07-28 | `400` with the error `-32020` of JSON-RPC |
 | No header `MCP-Protocol-Version`, older revision | The normal answer |
-| An unknown revision in the header | `400` |
+| An unknown revision in the header and the body | `400` with the error `-32022` of JSON-RPC, which lists the supported revisions |
+| An unknown revision in the header only | `400` |
 | An unknown revision in `initialize` | `200` with a revision that the server supports |
 | An unknown tool | The error `-32602` of JSON-RPC |
 | `GET` or `DELETE` | `405`, because the server has no session |
@@ -91,7 +93,7 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 
 | Input | Type | Rule |
 | ----- | ---- | ---- |
-| `query` | text | A name, a part of a name, a ticker, or a CIK. Not empty |
+| `query` | text | A name, a part of a name, a ticker, or a CIK with or without leading zeros. At least one letter or digit |
 
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
 name, then a name that starts with the text, then a name that holds it. In each group, a company with a
