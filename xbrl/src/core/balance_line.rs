@@ -42,8 +42,8 @@ use super::taxonomy::registry::Registry;
 /// - The sum has no other cash line with a value other than zero or a conflict. A cash line has [`BalanceLineRule::word`] in
 ///   its name, or is one of [`BalanceLineRule::shares`].
 /// - The line itself has this word in its name.
-/// - Its value equals the one of a wider element, which the cash flow statement ends with. For example, Target reports both
-///   with 5,411 million USD, and the element of its cash line can also hold short-term investments.
+/// - Its value equals the one of a wider element. Most filers end the cash flow statement with this element. For example,
+///   Target reports both with 5,411 million USD, and the element of its cash line can also hold short-term investments.
 ///
 /// The candidate has the confidence [`Confidence::Synonym`], the rule [`BalanceLineRule::rule`], and the scope
 /// [`BalanceLineRule::scope`]. So [`newest_filing`](super::dedup::newest_filing) prefers a filed total without a scope
