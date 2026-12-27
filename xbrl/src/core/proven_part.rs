@@ -64,6 +64,35 @@ const NO_SHARE_OF_OTHERS: [&str; 6] = [
 /// does not hold it.
 const PRETAX_NAME: &str = "BeforeIncomeTaxes";
 
+/// The words that a label can hold after `before`, in lowercase, so that the line is the income before the income tax. Any other
+/// word can name income that the line leaves out, such as `before income taxes and other items`.
+const PRETAX_LABEL_WORDS: [&str; 24] = [
+    "and",
+    "benefit",
+    "benefits",
+    "controlling",
+    "corporate",
+    "credit",
+    "expense",
+    "expenses",
+    "federal",
+    "for",
+    "from",
+    "income",
+    "minority",
+    "non",
+    "noncontrolling",
+    "of",
+    "on",
+    "or",
+    "provision",
+    "provisions",
+    "state",
+    "tax",
+    "taxes",
+    "total",
+];
+
 /// What a calculation must show so that a part is the whole of its standard concept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum Proof {
@@ -127,6 +156,11 @@ impl Proof {
 /// gain or loss after it. A sum that also holds a gain or a loss with a value stops the line too, because the line can
 /// then leave that amount out.
 ///
+/// If no such line counts, a standard element with another meaning can take the place. It must be the only line of the filing that
+/// passes the same tests, without a gain or a loss in the sum. One of its labels must say that it is the income before the
+/// income tax and name nothing else that the line leaves out. For example, Broadridge reports
+/// `IncomeLossAttributableToParent` with the label "Earnings before income taxes".
+///
 /// The net income available to common shareholders is the net income of the parent if one sum gives it from the net income
 /// with the weight 1, and passes test 3. Each other line with a value must be a share of the owners of a subsidiary, by
 /// its name or by one of its labels. If one of these texts names preferred stock, one of them must name a subsidiary. For example, WEC
@@ -180,6 +214,15 @@ pub fn add_proven_parts(
                                     names_the_pretax_income(line)
                                         && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
                                 })
+                        })
+                        .or_else(|| {
+                            only_line(values, |line| bears(line, targets, &sums, values)).filter(
+                                |(line, _)| {
+                                    registry.resolver(line.family()).is_some()
+                                        && labels.of(line).any(says_before_the_income_tax)
+                                        && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
+                                },
+                            )
                         }),
                         Proof::LeftOf(_) => first_part(whole, values, |part| {
                             is_left_of(part, targets, &sums, values, labels)
@@ -283,9 +326,18 @@ fn own_line<'a>(
     values: &Values<'a>,
     is_proven: impl Fn(&ConceptName) -> bool,
 ) -> Option<(&'a ConceptName, Reported<'a>)> {
+    only_line(values, |line| {
+        registry.resolver(line.family()).is_none() && is_proven(line)
+    })
+}
+
+/// Returns the only line with a value that `is_proven` accepts, with its value.
+fn only_line<'a>(
+    values: &Values<'a>,
+    is_proven: impl Fn(&ConceptName) -> bool,
+) -> Option<(&'a ConceptName, Reported<'a>)> {
     let mut lines = values
         .iter()
-        .filter(|(line, _)| registry.resolver(line.family()).is_none())
         .filter_map(|(line, reported)| Some((*line, (*reported)?)))
         .filter(|(line, _)| is_proven(line));
     lines.next().filter(|_| lines.next().is_none())
@@ -479,6 +531,33 @@ fn names_the_pretax_income(line: &ConceptName) -> bool {
     line.local_name()
         .split_once(PRETAX_NAME)
         .is_some_and(|(_, rest)| !rest.contains("Gain") && !names_a_loss(rest))
+}
+
+/// Returns `true` if `label` names an income before the income tax, for example `Income before income taxes`. After `before`,
+/// it can hold only [`PRETAX_LABEL_WORDS`], and an interest only of other owners. An investment income is no pretax income,
+/// because a fund leaves the gains on its investments out of it.
+fn says_before_the_income_tax(label: &str) -> bool {
+    let label = label.to_lowercase();
+    let Some((income, rest)) = label.split_once("before") else {
+        return false;
+    };
+    let words: Vec<&str> = rest
+        .split(|letter: char| !letter.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect();
+    let is_interest_of_others = |position: usize| {
+        matches!(words[position], "interest" | "interests")
+            && position > 0
+            && matches!(
+                words[position - 1],
+                "controlling" | "noncontrolling" | "minority"
+            )
+    };
+    !income.contains("investment")
+        && words.iter().any(|word| matches!(*word, "tax" | "taxes"))
+        && words.iter().enumerate().all(|(position, word)| {
+            PRETAX_LABEL_WORDS.contains(word) || is_interest_of_others(position)
+        })
 }
 
 /// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also holds a gain or a loss with
@@ -1567,6 +1646,151 @@ mod tests {
         )];
 
         let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    const PAYPAL: &str = "IncomeLossAttributableToParent";
+
+    /// Returns the pretax income of a filing that taxes [`PAYPAL`] with `label` and also has `facts` and `sums`.
+    fn pretax_income_labeled(
+        label: &str,
+        facts: &[(&str, i64)],
+        sums: &[Arc<'_>],
+    ) -> Vec<(BigDecimal, String)> {
+        let labels = LineLabels::from_iter([(concept(PAYPAL), label.to_owned())]);
+        let facts = [&[(PAYPAL, 100), (TAX, 25), ("NetIncomeLoss", 75)], facts].concat();
+        let sums = [
+            &[("NetIncomeLoss", PAYPAL, 1), ("NetIncomeLoss", TAX, -1)],
+            sums,
+        ]
+        .concat();
+        labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome,
+            &facts,
+            &arcs(&sums),
+            &labels,
+        )
+    }
+
+    fn proven_pretax_income(value: i64) -> Vec<(BigDecimal, String)> {
+        vec![(
+            BigDecimal::from(value),
+            "us-gaap/proven-part/pretax-income@2".to_string(),
+        )]
+    }
+
+    #[test]
+    fn should_take_a_standard_element_when_its_label_says_income_before_income_taxes() {
+        // PayPal, 0001633917-26-000024, with other amounts.
+        let expected_result = proven_pretax_income(100);
+
+        let result = pretax_income_labeled("Income before income taxes", &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_a_standard_element_when_its_label_also_names_noncontrolling_interests() {
+        // Marriott Vacations Worldwide, 0001524358-26-000037.
+        let expected_result = proven_pretax_income(100);
+
+        let result = pretax_income_labeled(
+            "INCOME BEFORE INCOME TAXES AND NONCONTROLLING INTERESTS",
+            &[],
+            &[],
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_a_labeled_element_differs() {
+        // Snap One, 0001856430-24-000016, reports both.
+        let expected_result = vec![(
+            BigDecimal::from(99),
+            "us-gaap/alias/pretax-income@1".to_string(),
+        )];
+
+        let result = pretax_income_labeled("Loss before income taxes", &[(PRETAX_INCOME, 99)], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_does_not_name_the_tax() {
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled("Income from operations", &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_leaves_out_other_items() {
+        // Universal Corporation, 0001628280-26-006203, uses this label.
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled(
+            "Income (loss) before income taxes and other items",
+            &[],
+            &[],
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_leaves_out_the_interest() {
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled("Income before interest and income taxes", &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_names_an_investment_income() {
+        // Rand Capital, 0000950170-24-025396. Its gains on investments come after the tax.
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result =
+            pretax_income_labeled("Net investment income (loss) before income taxes", &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_a_gain_stands_after_the_tax_of_the_labeled_element() {
+        let gain = "GainLossOnSaleOfProperties";
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled(
+            "Income before income taxes",
+            &[(gain, 5), ("ProfitLoss", 80)],
+            &[
+                ("ProfitLoss", PAYPAL, 1),
+                ("ProfitLoss", TAX, -1),
+                ("ProfitLoss", gain, 1),
+            ],
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filer_also_taxes_another_element() {
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled(
+            "Income before income taxes",
+            &[("OperatingIncomeLoss", 60), ("ProfitLoss", 35)],
+            &[
+                ("ProfitLoss", "OperatingIncomeLoss", 1),
+                ("ProfitLoss", TAX, -1),
+            ],
+        );
 
         assert_eq!(result, expected_result);
     }

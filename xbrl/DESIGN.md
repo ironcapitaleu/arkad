@@ -2677,6 +2677,13 @@ these words.
 A gain or a loss with a value in the sum of the tax also stops the line. The rule does not see one in a sum above, unless
 the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
 
+If no such line counts, a standard element with another meaning can take the place, as for PayPal and Phillips 66. It must be
+the only line of the filing that passes the proof, with no gain or loss in the sum. One of its labels must say that it is
+the income before the income tax, such as "Income before income taxes". A label that names something else after `before`,
+such as "and other items", does not count. A noncontrolling interest can stand there, because the pretax income always holds
+it. An investment income does not count, because a fund leaves the gains on its investments out of it (Amendment 3 of the
+same ADR).
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
@@ -3784,8 +3791,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
-  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
-  the name and the version of the part rule of its concept. Its value counts as a filed total.
+  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself, or a
+  standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
