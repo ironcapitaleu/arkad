@@ -64,6 +64,53 @@ SEC Notes files of November 2025, and of February, March, and August 2026. The r
 the former names and the annual reports in `data.sec.gov/submissions` (accessed 2026-12-26). That source has one
 record per CIK, and the records of all CIKs of the list were checked for an earlier company.
 
+## Amendment 2: A Checked List of Companies That Name a Segment, and a Mark for Groups
+
+Date: 2026-12-27. Decided by: the agent of [STA-1137](https://linear.app/state-machine/issue/STA-1137), accessed
+2026-12-27. Reason: point 2 of "Decision" drops the shares of NVIDIA for its fiscal years 2025 and 2026. Its report
+says "sales to one direct customer represented 22% of total revenue", and tags the share with a segment.
+
+1. **A share with the axis `BusinessSegments` enters only for a company on a checked list.** The list
+   `segment_tag_companies` in `gold/sql/refresh_mirror.sql` holds 12 companies. The report of each one states the
+   tagged shares as shares of the total or consolidated revenue. Any other fourth axis still stops the row. If the
+   filing holds a total share of the customer for the year, or a share with another segment, the share stays out.
+2. **Such a share enters only for a year that ends on or after 2023-12-01.** The checked reports state the shares of
+   three years. An older year has no checked report at all.
+3. **`gold.customers` marks a group of customers by the name of the member.** `is_group` is true for a count with a
+   rank, such as `TopTenCustomers`, and for a plural, such as `TwoCustomers`. A page can then show "Ten Largest
+   Customers" apart from the single customers. The company file holds the mark as an optional key, so
+   `schema_version` stays 4.
+
+A rule without a list was rejected, because the tags of both kinds look the same. Six companies in the SEC Notes file
+of February 2026 tag a share of the segment: Oshkosh, CVR Energy, Otter Tail, Roku, BWX Technologies, and Callaway.
+
+Measured on 2026-12-27 on the annual reports in the SEC Notes file of February 2026: 30 companies tag 74 shares of
+their own year with this axis. 21 of them have no share without it. The rule for groups was
+checked by hand on the 419 member names in `gold.customers` in dev that hold a plural or a rank.
+
+Consequences:
+
+- A company outside the list still has no such share, even if its report states a share of the total revenue. Atlas
+  Energy Solutions is one, because it names its second customer `TwoCustomers`. Zebra Technologies and Valaris are
+  others, because they give one share per segment and the sum only in the text.
+- MGP Ingredients, Philip Morris International, and Ginkgo Bioworks tag one customer in two segments, so they are not
+  on the list. The text of six more did not settle the meaning: ConocoPhillips, Cronos, Gibraltar, Great Lakes Dredge
+  & Dock, SBA Communications, and TrueBlue. They are not on the list either.
+- `customers` takes a share from the report of its own year. Nobody read the tags of the earlier reports of the 12
+  companies. If one of them tags a share of the segment, a wrong share enters for that year.
+- The companies of the other three Notes files, such as Cardinal Health and Warner Music, were not checked. No text of
+  their reports was at hand.
+- If a company on the list starts to tag shares of a segment, a wrong share enters. No rule finds this case.
+- The mark misses a group without a plural or a rank, such as `MedicareAndMedicaid`. A company with a plural and no
+  legal form in its name, such as `AmericanTireDistributors`, counts as a group.
+- The rows of older reports enter with the next run in the mode `full`.
+
+The reports, read on 2026-12-27 in the file `txt.tsv` of the Notes file: DMC Global, 0000034067-26-000009. Tutor
+Perini, 0000077543-26-000028. NVIDIA, 0001045810-26-000021. Kratos, 0001069258-26-000013. Novanta,
+0001193125-26-064230. Fluor, 0001124198-26-000007. Owens Corning, 0001370946-26-000067. Energy Recovery,
+0001421517-26-000022. FTAI Aviation, 0001628280-26-012940. JELD-WEN, 0001674335-26-000043. Fulgent Genetics,
+0001193125-26-079169. Noble, 0001895262-26-000076.
+
 ## Options Considered
 
 Measured on 2026-12-26 on the SEC Notes file of February 2026, with the shares of four quarters above 0 and at

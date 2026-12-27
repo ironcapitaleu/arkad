@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
@@ -206,6 +206,25 @@ DECLARE total_revenue_benchmarks ARRAY<STRING> DEFAULT [
   'TotalRevenue',
   'TotalRevenues'
 ];
+-- Each company that names a segment on a customer share of the total revenue, such as NVIDIA. An annual report for
+-- 2025 or 2026 of each one states the tagged share as a share of the total revenue. Other companies tag a share of
+-- the segment in the same way, such as Oshkosh, so a company enters only after a check of its report.
+DECLARE segment_tag_companies ARRAY<STRING> DEFAULT [
+  '0000034067', -- DMC Global
+  '0000077543', -- Tutor Perini
+  '0001045810', -- NVIDIA
+  '0001069258', -- Kratos Defense & Security Solutions
+  '0001076930', -- Novanta
+  '0001124198', -- Fluor
+  '0001370946', -- Owens Corning
+  '0001421517', -- Energy Recovery
+  '0001590364', -- FTAI Aviation
+  '0001674335', -- JELD-WEN
+  '0001674930', -- Fulgent Genetics
+  '0001895262' -- Noble
+];
+-- The checked reports state the shares of three years. An older share with a segment stays out.
+DECLARE segment_tag_first_period_end DATE DEFAULT DATE '2023-12-01';
 
 IF run_mode IS NULL OR run_mode NOT IN ('daily', 'full') THEN
   RAISE USING MESSAGE = FORMAT("[InvalidMode] The mode must be 'daily' or 'full', Reason: '%t'", run_mode);
@@ -486,8 +505,8 @@ WHERE ARRAY_LENGTH(total.dimensions) = 0;
 
 -- The filed facts of the two tables that come from `as_is_facts`. One statement reads all of them, because each
 -- read of silver bills. A fact without dimensions is a filed amount of the whole company: of a listed element, or
--- of a period and an element with a word of `filed_sum_words`. A fact with three dimensions is a share of a
--- concentration risk for one year.
+-- of a period and an element with a word of `filed_sum_words`. A fact with three or four dimensions is a share of
+-- a concentration risk for one year.
 CREATE OR REPLACE TEMP TABLE refresh_filed_facts AS
 SELECT
   filing_id,
@@ -530,7 +549,7 @@ WHERE value_numeric IS NOT NULL
       )
     )
     OR (
-      ARRAY_LENGTH(dimensions) = 3
+      ARRAY_LENGTH(dimensions) IN (3, 4)
       AND concept_family = 'us-gaap'
       AND concept_name = 'ConcentrationRiskPercentage1'
       AND quarters = 4
@@ -560,31 +579,50 @@ QUALIFY RANK() OVER (
   ORDER BY IF(concept_family = 'us-gaap', 0, 1)
 ) = 1;
 
--- Each share of a customer in the total revenue of the company for one year. Silver sorts the dimensions of a
--- fact by axis, so the three axes have fixed places. A fourth axis, such as a segment, makes the share a share
--- of a part, so such a fact stays out.
+-- Each share of a customer in the total revenue of the company for one year. A fourth axis makes the share a share
+-- of a part, so such a fact stays out. The exception is the segment axis of a company in `segment_tag_companies`.
+-- Silver sorts the dimensions of a fact by axis, and `BusinessSegments` comes first. So the three axes have fixed
+-- places after it. A share with a segment also stays out if the filing holds a total share of the customer for the
+-- year. So does a share with one of several segments. Each is then only a part of the total.
 CREATE OR REPLACE TEMP TABLE refresh_new_customers AS
 SELECT
   filing_id,
   cik,
-  dimensions[SAFE_OFFSET(2)].item.member AS member,
-  dimensions[SAFE_OFFSET(0)].item.member AS benchmark,
-  dimensions[SAFE_OFFSET(1)].item.member AS risk_type,
+  dimensions[SAFE_OFFSET(first_axis + 2)].item.member AS member,
+  dimensions[SAFE_OFFSET(first_axis)].item.member AS benchmark,
+  dimensions[SAFE_OFFSET(first_axis + 1)].item.member AS risk_type,
   period_start,
   period_end,
   value_numeric AS share,
   source,
   unit_key
-FROM refresh_filed_facts
-WHERE ARRAY_LENGTH(dimensions) = 3
+FROM (
+  SELECT
+    *,
+    IF(
+      dimensions[SAFE_OFFSET(0)].item.axis = 'BusinessSegments'
+        AND cik IN UNNEST(segment_tag_companies)
+        AND period_end >= segment_tag_first_period_end,
+      1,
+      0
+    ) AS first_axis
+  FROM refresh_filed_facts
+)
+WHERE ARRAY_LENGTH(dimensions) = first_axis + 3
   AND copy_rank = 0
   AND value_numeric > 0
   AND value_numeric <= 1
-  AND dimensions[SAFE_OFFSET(0)].item.axis = 'ConcentrationRiskByBenchmark'
-  AND dimensions[SAFE_OFFSET(0)].item.member IN UNNEST(total_revenue_benchmarks)
-  AND dimensions[SAFE_OFFSET(1)].item.axis = 'ConcentrationRiskByType'
-  AND dimensions[SAFE_OFFSET(1)].item.member IN ('CustomerConcentrationRisk', 'GovernmentContractsConcentrationRisk')
-  AND dimensions[SAFE_OFFSET(2)].item.axis = 'MajorCustomers';
+  AND dimensions[SAFE_OFFSET(first_axis)].item.axis = 'ConcentrationRiskByBenchmark'
+  AND dimensions[SAFE_OFFSET(first_axis)].item.member IN UNNEST(total_revenue_benchmarks)
+  AND dimensions[SAFE_OFFSET(first_axis + 1)].item.axis = 'ConcentrationRiskByType'
+  AND dimensions[SAFE_OFFSET(first_axis + 1)].item.member IN (
+    'CustomerConcentrationRisk', 'GovernmentContractsConcentrationRisk'
+  )
+  AND dimensions[SAFE_OFFSET(first_axis + 2)].item.axis = 'MajorCustomers'
+QUALIFY first_axis = 0
+  OR COUNT(DISTINCT IF(first_axis = 0, 'total', dimensions[SAFE_OFFSET(0)].item.member)) OVER (
+    PARTITION BY filing_id, cik, dimensions[SAFE_OFFSET(first_axis + 2)].item.member, period_end, source, unit_key
+  ) = 1;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)
