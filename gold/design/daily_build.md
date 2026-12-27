@@ -203,7 +203,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template` | `segments` |
 | `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
-| `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed` | `large_customers`, `dependent_companies` |
+| `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed`, `is_group` (`BOOLEAN`) | `large_customers`, `dependent_companies` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
 
 `statement_lines` holds the derived quarters and the derived subtotals with `derived` set to
@@ -541,7 +541,8 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
 - **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader
   must never add up the shares of a year. `is_group` marks it by the name of the member: a count with a rank, or a
   plural, such as `TwoCustomers`. `CustomersOne` is one customer. The rule does not find each group. For example,
-  it takes `MedicareAndMedicaid` as one customer.
+  it takes `MedicareAndMedicaid` as one customer. It can also mark one company with a plural in its name. If the
+  name has a legal form, such as `AmericanTireDistributorsInc.`, the company is one customer.
 - **Name.** `name` is the filed label, without a final ` [Member]`. Without a label, it is the words of `member`.
 - **Link.** `customer_cik` names a listed company only if the list `listed_companies` in the SQL holds the name.
   `WalMart` and `WalmartInc` both give the CIK of Walmart. `CustomerA` and each name outside the list give null.

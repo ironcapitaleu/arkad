@@ -101,7 +101,8 @@ Consequences:
 - The companies of the other three Notes files, such as Cardinal Health and Warner Music, were not checked. No text of
   their reports was at hand.
 - If a company on the list starts to tag shares of a segment, a wrong share enters. No rule finds this case.
-- The mark misses a group without a plural or a rank, such as `MedicareAndMedicaid`.
+- The mark misses a group without a plural or a rank, such as `MedicareAndMedicaid`. A company with a plural and no
+  legal form in its name, such as `AmericanTireDistributors`, counts as a group.
 - The rows of older reports enter with the next run in the mode `full`.
 
 The reports, read on 2026-12-27 in the file `txt.tsv` of the Notes file: DMC Global, 0000034067-26-000009. Tutor
