@@ -5,7 +5,8 @@
 //!
 //! The part rule of [`resolve_aliases`](super::alias::resolve_aliases) stops at each other part, also if the
 //! filing reports that other part only as a detail inside the first one. The calculation of the filer tells the
-//! two cases apart. It also shows that a filed total is not the total of the income statement.
+//! two cases apart. It also shows that a filed total is not the total of the income statement, or that a part is only
+//! one line of a larger part.
 
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
