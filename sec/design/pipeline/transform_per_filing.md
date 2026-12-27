@@ -500,6 +500,10 @@ pub struct FilingRows {
 - A line that the filing reports only by member can prove the filed sum too (Amendment 3 of the same ADR). A unit of
   `transform_version` 52 or later holds these values. A unit of an older version has no value there, or one that is not
   confirmed, until a full replay writes the unit again.
+- Next to a line "Capital expenditures", a purchase of real estate, its development, or a deposit on it does not count
+  (Amendment 4 of the same ADR). A unit of
+  `transform_version` 54 or later holds these values. A unit of an older version has the higher value, until a full replay
+  writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
   `transform_version` 43 or later holds these values. A unit of an older version has a contract revenue or no value

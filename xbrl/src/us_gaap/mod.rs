@@ -11061,6 +11061,8 @@ mod tests {
             words.general,
             words.other_purchases,
             words.counted_labels,
+            words.own_total_labels,
+            words.beside_own_total,
         ]
         .concat()
         .into_iter()

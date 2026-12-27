@@ -488,13 +488,13 @@ rule_texts AS (
     ),
     STRUCT(
       'us-gaap/filed-sum/capital-expenditures@1',
-      'Each line of the cash flow statement that is a purchase of property, plant, or equipment, added up',
-      'The lines of the cash flow statement give the value, because no standard element gives the same one. The lines of the statement add up to its filed total.'
+      'The lines of the cash flow statement that count as capital expenditures, added up',
+      'The lines of the cash flow statement give the value, because no standard element gives the same one. The lines of the statement add up to its filed total. If the company has one line for all its capital expenditures, real estate next to it does not count.'
     ),
     STRUCT(
       'us-gaap/none-reported/capital-expenditures@1',
       'None reported',
-      'The cash flow statement of a period is complete and names no purchase of property and equipment. The capital expenditures of that period are 0. For a quarter, that period can be the earlier months of the fiscal year, before the quarter starts.'
+      'The cash flow statement of a period is complete and reports no capital expenditures, so they are 0. If the company has one line for all of them, real estate next to it does not count. For a quarter, that period can be the earlier months of the fiscal year, before the quarter starts.'
     ),
     STRUCT(
       'us-gaap/alias/revenue@1',
