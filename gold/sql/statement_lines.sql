@@ -39,7 +39,8 @@ WITH
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
         -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
-        -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds.
+        -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds. The
+        -- one exception is a pretax income, see `equity_income`.
         CASE REGEXP_REPLACE(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)], '^confirmed-', '')
           WHEN 'narrow-part' THEN 'part_or_lines'
           WHEN 'total' THEN 'part_or_lines'
@@ -131,8 +132,8 @@ WITH
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end, minus the one that
     -- ends at the previous quarter end. Their starts lie at most 4 days apart, because a filer can give the start
     -- of one fiscal year differently in two filings. A pair with the same start wins, then the shortest
-    -- year-to-date value, then the nearest starts. Both values are of one kind, or both are
-    -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
+    -- year-to-date value, then the nearest starts. Both values are of one kind, both are
+    -- confirmed, both are 0, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
     -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
     -- For GrossProfit and OperatingExpenses, only the same start counts. `gross_profit` and
     -- `operating_expenses` derive them, and a filed total of OperatingExpenses can hold the cost of revenue.
@@ -190,7 +191,7 @@ WITH
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
-  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
+  -- newest two values are of two kinds, the trailing value is NULL, unless both are confirmed or both are 0. It is also NULL
   -- for a pretax income of the alias rule and one of a proven part.
   newest_fourth_quarters AS (
     SELECT

@@ -83,6 +83,13 @@ filed sum, or a value that the filed sum of its filing confirms.
    value. This replaces the filed sum in Amendment 2.
 2. **Two confirmed values fit in decision 7, whatever their kinds.**
 
+## Amendment 4: Two Zeros Fit in Gold
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It limits the last part of decision 7. In gold, two values of 0 fit, whatever their kinds. This holds for every line.
+[ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the reason and the
+measurement.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,
