@@ -153,7 +153,7 @@ belong to a company without a file in the release.
 - Arbor, Welltower, and Hexcel still get no value from their own lines.
 - `TRANSFORM_VERSION` goes to 49. Stored units get the values only after a full replay.
 
-## Amendment 3 (2026-12-27): The Label Can Name a Standard Element as the Pretax Income
+## Amendment 3 (2026-12-27): The Label Names a Standard Element, and the Order Has Two Exceptions
 
 Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-27. The owner asked
 to close the gaps of the largest 1,000 companies with rules, and with the linkbase where the rules give nothing.
@@ -162,6 +162,10 @@ to close the gaps of the largest 1,000 companies with rules, and with the linkba
 `IncomeLossAttributableToParent` (0001633917-26-000024), Phillips 66 uses
 `IncomeLossIncludingPortionAttributableToNoncontrollingInterest`, and American Financial Group uses `OperatingIncomeLoss`
 (0001042046-26-000024). No list can hold these elements, because most filers use them for something else.
+
+Other filers list the tax or the income of equity method investments first in their linkbase, although the income statement
+shows the pretax income first. So decision 1 leaves the wider part of Caterpillar (0000018230-26-000008) and Fiserv
+(0000798354-26-000009) out.
 
 **Decision.**
 
@@ -173,25 +177,36 @@ to close the gaps of the largest 1,000 companies with rules, and with the linkba
    and "before interest and income taxes" do not count.
 3. **A label with the word `investment` before `before` does not count.** Funds such as Rand Capital tax their net investment
    income, and their gains on investments come after the tax (0000950170-24-025396).
-4. **The rule still only fills a gap in its filing, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the
+4. **The order of decision 1 has two exceptions.** Another line with a value can stand before the tax in the linkbase if a
+   label of the wider part names the tax first after `before`, such as "Income before income taxes and equity in earnings of
+   affiliates". A label that repeats the name of the element does not count, because it is the label of the taxonomy. The
+   order also says nothing if no other line of the sum has a value. This second exception holds for each line of the proof.
+5. **The rule still only fills a gap in its filing, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the
    proof is the same.
 
 **Options.** Measured on 2026-12-27 with a script that models the rule, on the Notes files `2024q1`, `2026_02`, and `2026_08`:
 
 | Option | Result |
 | ------ | ------ |
-| **The proof and the label (chosen)** | Fills 316 empty quarters and years of 127 companies in the release of 2026-12-27 |
+| **The proof and the label (chosen)** | Fills 597 empty quarters and years of 215 companies in the release of 2026-12-27 |
+| The proof without the order | Also takes the wider part of First Industrial and Sabra, which add the income of joint ventures before the tax |
 | The proof alone | Also accepts the operating income of filers without interest, and the income of equity method investments of Ball and Freeport-McMoRan |
 | A list of elements | Gives a wrong value for each filer that uses the element with its own meaning |
 
-**Check.** In 154 periods, a filing reports the alias and also a line that passes the rule. 149 are equal. The other five
-belong to Snap One, Connexa Sports, and Keemo Fashion, and there the alias stays. In 62 of 65 periods, the line is the sum of
-the domestic and the foreign pretax income. In the other three, of Nelnet and Arbutus, the line is still the amount that the
-income statement taxes.
+**Check of the order.** The presentation linkbase shows the order of the income statement. The two exceptions add 367 periods
+of the wider part to the 899 of decision 1. In 364, no other line with a value stands between the wider part and the tax. The
+other three belong to Morningstar (0001289419-24-000010), whose label names the tax first. For other lines, the second
+exception adds 286 periods, all without such a line.
 
-**Present figures.** 197 quarters and years of the release already have the same value. 14 have another one, from another
+**Check of the amounts.** In 226 periods, a filing reports the alias and also a line that passes the label test. 217 are
+equal. The other nine belong to Perspective Therapeutics, Connexa Sports, Keemo Fashion, and Snap One, and there the alias
+stays. In 116 of 119 periods, the line is the sum of the domestic and the foreign pretax income. In the other three, of
+Nelnet and Arbutus, the line is still the amount that the income statement taxes.
+
+**Present figures.** 996 quarters and years of the release already have the same value. 41 have another one, from another
 filing or from a calculation. In the larger ones, the new value less the tax gives the net income of the filing. For example,
-Driven Brands has a loss of 848 million USD for 2023 (0001804745-24-000008), and the release shows 41 million.
+Driven Brands has a loss of 848 million USD for 2023 (0001804745-24-000008), and the release shows 41 million. Some of the
+others hold the income of equity method investments, which the wider part leaves out.
 
 **Consequences.**
 

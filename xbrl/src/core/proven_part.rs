@@ -64,9 +64,12 @@ const NO_SHARE_OF_OTHERS: [&str; 6] = [
 /// does not hold it.
 const PRETAX_NAME: &str = "BeforeIncomeTaxes";
 
-/// The words that a label can hold after `before`, in lowercase, so that the line is the income before the income tax. Any other
-/// word can name income that the line leaves out, such as `before income taxes and other items`.
-const PRETAX_LABEL_WORDS: [&str; 24] = [
+/// The words of a label that name the income tax, in lowercase.
+const TAX_WORDS: [&str; 2] = ["tax", "taxes"];
+
+/// The other words that a label can hold after `before`, in lowercase, so that the line is the income before the income tax. Any
+/// other word can name income that the line leaves out, such as `before income taxes and other items`.
+const PRETAX_LABEL_WORDS: [&str; 22] = [
     "and",
     "benefit",
     "benefits",
@@ -88,8 +91,6 @@ const PRETAX_LABEL_WORDS: [&str; 24] = [
     "provision",
     "provisions",
     "state",
-    "tax",
-    "taxes",
     "total",
 ];
 
@@ -149,7 +150,9 @@ impl Proof {
 /// The first part of the pretax income is proven if one sum adds it with the weight 1, subtracts the income tax
 /// with the weight -1, and passes test 3. The filer then taxes the part itself. In each such sum, no other line with
 /// a value stands before the tax, in the order of the linkbase. So a filer that adds the income of equity method
-/// investments before the tax gets no value.
+/// investments before the tax gets no value. Two cases need no order, because some filers list the tax first. Either no other
+/// line of the sum has a value, or a label of the filer names the tax first after `before`, such as "Income before income taxes
+/// and equity in earnings of affiliates".
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
 /// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
@@ -206,7 +209,12 @@ pub fn add_proven_parts(
                             leads_any([part], targets, &sums, values)
                         }),
                         Proof::Bears(_) => first_part(whole, values, |part| {
-                            is_first_part(part, whole) && bears(part, targets, &sums, values)
+                            is_first_part(part, whole)
+                                && (bears(part, targets, &sums, values)
+                                    || (is_taxed(part, targets, &sums, values)
+                                        && labels
+                                            .of(part)
+                                            .any(|label| names_the_tax_first(part, label))))
                         })
                         .or_else(|| {
                             own_line(registry, values, |line| bears(line, targets, &sums, values))
@@ -219,6 +227,7 @@ pub fn add_proven_parts(
                             only_line(values, |line| bears(line, targets, &sums, values)).filter(
                                 |(line, _)| {
                                     registry.resolver(line.family()).is_some()
+                                        && !is_another_income(line)
                                         && labels.of(line).any(says_before_the_income_tax)
                                         && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
                                 },
@@ -468,24 +477,37 @@ fn leads_to<'a>(
         .any(|(sum, _)| incomes.contains(sum) || leads_to(sum, incomes, role, values, seen))
 }
 
-/// Returns `true` if a sum of `sums` subtracts one of `expenses` from `line`, and no such sum has another line with a
-/// value before the expense.
+/// Returns `true` if [`is_taxed`] accepts `line`, and each sum that subtracts one of `expenses` from it shows that no other
+/// line with a value stands before the expense. The order of the linkbase shows it, or the sum has no other line with a value.
 fn bears(
     line: &ConceptName,
     expenses: &[ConceptName],
     sums: &FiledSums<'_>,
     values: &Values<'_>,
 ) -> bool {
-    let taxed: Vec<_> = sums
-        .by_role
+    is_taxed(line, expenses, sums, values)
+        && sums
+            .by_role
+            .values()
+            .flatten()
+            .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
+            .all(|(_, arcs)| {
+                is_alone_before(line, expenses, arcs, values)
+                    || is_alone_with(line, expenses, arcs, values)
+            })
+}
+
+/// Returns `true` if a sum of `sums` subtracts one of `expenses` from `line`, and the lines give its filed value.
+fn is_taxed(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    sums.by_role
         .values()
         .flatten()
-        .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
-        .collect();
-    taxed.iter().any(|(sum, arcs)| adds_up(sum, arcs, values))
-        && taxed
-            .iter()
-            .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
+        .any(|(sum, arcs)| subtracts_from(line, expenses, arcs) && adds_up(sum, arcs, values))
 }
 
 /// Returns `true` if a sum of `sums` gives `part` from one of `incomes`, and each other line with a value belongs to other
@@ -543,17 +565,14 @@ fn names_the_pretax_income(line: &ConceptName) -> bool {
 }
 
 /// Returns `true` if `label` names an income before the income tax, for example `Income before income taxes`. After `before`,
-/// it can hold only [`PRETAX_LABEL_WORDS`], and an interest only of other owners. An investment income is no pretax income,
+/// it can hold only the tax, [`PRETAX_LABEL_WORDS`], and an interest of other owners. An investment income is no pretax income,
 /// because a fund leaves the gains on its investments out of it.
 fn says_before_the_income_tax(label: &str) -> bool {
     let label = label.to_lowercase();
     let Some((income, rest)) = label.split_once("before") else {
         return false;
     };
-    let words: Vec<&str> = rest
-        .split(|letter: char| !letter.is_alphabetic())
-        .filter(|word| !word.is_empty())
-        .collect();
+    let words = words_of(rest);
     let is_interest_of_others = |position: usize| {
         matches!(words[position], "interest" | "interests")
             && position > 0
@@ -563,10 +582,43 @@ fn says_before_the_income_tax(label: &str) -> bool {
             )
     };
     !income.contains("investment")
-        && words.iter().any(|word| matches!(*word, "tax" | "taxes"))
+        && words.iter().any(|word| TAX_WORDS.contains(word))
         && words.iter().enumerate().all(|(position, word)| {
-            PRETAX_LABEL_WORDS.contains(word) || is_interest_of_others(position)
+            TAX_WORDS.contains(word)
+                || PRETAX_LABEL_WORDS.contains(word)
+                || is_interest_of_others(position)
         })
+}
+
+/// Returns `true` if the first thing that `label` names after `before` is the income tax, for example `Income before income
+/// taxes and equity in earnings of affiliates`. The income of the affiliates then stands after the tax. The label of the taxonomy
+/// says nothing about the order of the filer, so a label that repeats the name of `line` does not count.
+fn names_the_tax_first(line: &ConceptName, label: &str) -> bool {
+    let label = label.to_lowercase();
+    let letters: String = label
+        .chars()
+        .filter(|letter| letter.is_alphabetic())
+        .collect();
+    !letters.starts_with(&line.local_name().to_lowercase())
+        && label.split_once("before").is_some_and(|(_, rest)| {
+            words_of(rest)
+                .into_iter()
+                .find(|word| !PRETAX_LABEL_WORDS.contains(word))
+                .is_some_and(|word| TAX_WORDS.contains(&word))
+        })
+}
+
+/// Returns the words of `text`, without numbers and punctuation.
+fn words_of(text: &str) -> Vec<&str> {
+    text.split(|letter: char| !letter.is_alphabetic())
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+/// Returns `true` if the name of `line` says that it is an income of discontinued operations or another comprehensive income.
+fn is_another_income(line: &ConceptName) -> bool {
+    let name = line.local_name();
+    name.contains("Discontinued") || name.contains("ComprehensiveIncome")
 }
 
 /// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also holds a gain or a loss with
@@ -594,6 +646,19 @@ fn subtracts_from(line: &ConceptName, expenses: &[ConceptName], arcs: &[&Calcula
         && arcs
             .iter()
             .any(|arc| expenses.contains(&arc.child) && (-&arc.weight).is_one())
+}
+
+/// Returns `true` if `arcs` hold no line with a value other than `line` and `expenses`. The order then says nothing, because
+/// no other line can stand before the expense.
+fn is_alone_with(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    arcs: &[&CalculationArc],
+    values: &Values<'_>,
+) -> bool {
+    arcs.iter()
+        .map(|arc| &arc.child)
+        .all(|child| child == line || expenses.contains(child) || !is_not_zero(child, values))
 }
 
 /// Returns `true` if `line` is the only line of `arcs` with a value before the first of `expenses`.
@@ -1722,6 +1787,98 @@ mod tests {
         )];
 
         let result = pretax_income_labeled("Loss before income taxes", &[(PRETAX_INCOME, 99)], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_names_the_income_of_discontinued_operations() {
+        let line = "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax";
+        let labels = LineLabels::from_iter([(concept(line), "Loss before income tax".to_owned())]);
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome,
+            &[(line, 100), (TAX, 25), ("NetIncomeLoss", 75)],
+            &arcs(&[("NetIncomeLoss", line, 1), ("NetIncomeLoss", TAX, -1)]),
+            &labels,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_part_when_the_calculation_names_the_tax_first_and_no_other_line() {
+        // Caterpillar, 2025, 0000018230-26-000008.
+        let subtotal = "cat:ProfitOfConsolidatedCompanies";
+
+        let expected_result = proven_pretax_income(11541);
+
+        let result = candidates_of(
+            IncomeStatementConcept::PretaxIncome,
+            &[
+                (BEFORE_EQUITY_INCOME, 11541),
+                (TAX, 2768),
+                (subtotal, 8773),
+                (EQUITY_INCOME, 42),
+            ],
+            &arcs(&[(subtotal, TAX, -1), (subtotal, BEFORE_EQUITY_INCOME, 1)]),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the pretax income of Fiserv for 2025, 0000798354-26-000009, if the filer uses `label`. The calculation lists the
+    /// income of equity method investments first.
+    fn pretax_income_of_fiserv(label: &str) -> Vec<(BigDecimal, String)> {
+        labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome,
+            &[
+                (EQUITY_INCOME, 37),
+                (BEFORE_EQUITY_INCOME, 4264),
+                (TAX, 811),
+                ("ProfitLoss", 3490),
+            ],
+            &arcs(&[
+                ("ProfitLoss", EQUITY_INCOME, 1),
+                ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+                ("ProfitLoss", TAX, -1),
+            ]),
+            &LineLabels::from_iter([(concept(BEFORE_EQUITY_INCOME), label.to_owned())]),
+        )
+    }
+
+    #[test]
+    fn should_take_the_part_when_its_label_names_the_tax_first() {
+        let expected_result = proven_pretax_income(4264);
+
+        let result = pretax_income_of_fiserv(
+            "Income before income taxes and income from investments in unconsolidated affiliates",
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_label_names_other_income_before_the_tax() {
+        // First Industrial Realty Trust, 0000921825-26-000012, uses this label.
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_of_fiserv(
+            "Income from Operations Before Equity in Income of Joint Venture and Income Tax Provision",
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_only_the_label_of_the_taxonomy_names_the_tax_first() {
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_of_fiserv(
+            "Income (Loss) from Continuing Operations before Income Taxes, Minority Interest, and Income (Loss) from Equity Method Investments",
+        );
 
         assert_eq!(result, expected_result);
     }
