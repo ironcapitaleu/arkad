@@ -2,10 +2,10 @@
 //!
 //! Prints the two scores of a release. It then lists each wrong, missing, or open figure, and each figure
 //! that we show although the key has none. With a third argument, it also writes every figure with its source to that
-//! CSV file.
+//! CSV file. With a fourth argument, it also writes an HTML page that shows the run to a person.
 //!
 //! ```sh
-//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv]
+//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
 //! ```
 //!
 //! The repository is public, so keep the key and this output outside it.
@@ -51,6 +51,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(path) = arguments.next() {
         fs::File::create(&path)
             .and_then(|file| report.write_csv(file))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    if let Some(path) = arguments.next() {
+        fs::File::create(&path)
+            .and_then(|file| report.write_html(file))
             .map_err(|error| format!("{}: {error}", path.display()))?;
     }
 

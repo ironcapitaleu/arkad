@@ -38,6 +38,8 @@ pub struct KeyEntry {
     pub figure: String,
     /// What the report says about the figure.
     pub answer: Answer,
+    /// A remark for the person who reads the report of a run, or a blank text.
+    pub note: String,
 }
 
 /// What the report says about a figure.
@@ -91,6 +93,8 @@ struct KeyRow {
     answer: AnswerName,
     #[serde(deserialize_with = "finite_amount")]
     filed_value: Option<f64>,
+    #[serde(default)]
+    note: String,
 }
 
 /// The values of the column `answer`.
@@ -105,7 +109,7 @@ enum AnswerName {
 
 impl AnswerKey {
     /// Reads the key from CSV text with a header row. The reader skips a column that it does not
-    /// know, such as notes.
+    /// know. The column `note` can be absent.
     ///
     /// # Errors
     ///
@@ -181,6 +185,7 @@ impl TryFrom<KeyRow> for KeyEntry {
             period: row.period,
             figure: row.figure,
             answer,
+            note: row.note,
         })
     }
 }
@@ -247,6 +252,7 @@ mod tests {
             period: date(2025, 12, 31),
             figure: figure.to_owned(),
             answer,
+            note: String::new(),
         }
     }
 
@@ -262,7 +268,10 @@ mod tests {
 
         let expected_result = Ok(AnswerKey {
             entries: vec![
-                entry("Revenue", Answer::Filed(1_000.0)),
+                KeyEntry {
+                    note: "a note".to_owned(),
+                    ..entry("Revenue", Answer::Filed(1_000.0))
+                },
                 entry("Assets", Answer::Open),
                 entry("OperatingIncome", Answer::NoSuchLine),
                 entry("CashAndEquivalents", Answer::NoSingleValue),

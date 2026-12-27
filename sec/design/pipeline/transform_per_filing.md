@@ -500,7 +500,8 @@ pub struct FilingRows {
 - The same linkbase can prove a part of the pretax income
   ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A unit of
   `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full
-  replay writes the unit again.
+  replay writes the unit again. A line that the filer names itself can also be the pretax income (Amendment 2 of the
+  same ADR). A unit of `transform_version` 49 or later holds these values.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay.
@@ -508,9 +509,14 @@ pub struct FilingRows {
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
+- The earnings per share of continuing operations stand for the earnings per share of a filing that reports no income
+  outside the continuing operations
+  ([ADR 0191](../../../docs/adr/0191-earnings-per-share-of-continuing-operations.md)). A unit of
+  `transform_version` 50 or later holds these values. A unit of an older version has no value there, until a replay
+  writes the unit again.
 - A proven revenue part replaces a filed total that the income statement does not use
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
-  `transform_version` 49 or later holds these values. A unit of an older version holds the filed total there, until a
+  `transform_version` 51 or later holds these values. A unit of an older version holds the filed total there, until a
   replay writes the unit again.
 - `BuildFilingRows` adds the run columns to each row, and the ingestion provenance to each row of
   `as_is_facts` and `filings`. It computes `entity_bucket` as "Entity Buckets" of the job design

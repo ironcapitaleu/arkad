@@ -53,7 +53,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      part counts if it is the only addition on the way to the operating income, apart from gains after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. A blocked
-     pretax income part counts if the filer subtracts the income tax from it ("Lines of the Bank")
+     pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
+     count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank")
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). By
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the
