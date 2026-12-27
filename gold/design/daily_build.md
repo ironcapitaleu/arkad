@@ -156,7 +156,7 @@ is one file `deploy/tofu/bigquery/gold/<table>.json`. Each file is a JSON object
 object has `name`, `type`, `mode`, and `description`.
 
 No step creates or replaces a table at run time. The procedures write rows with DML only. No table
-has a partition, because the largest table holds about 20 million rows.
+has a partition, because the largest table holds about 25 million rows.
 
 `cik` is the CIK with ten digits as `STRING`, such as `0000320193`. Every gold table names the
 company `cik`, the staging tables too. The SQL of a staging table renames the silver column
