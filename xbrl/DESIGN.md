@@ -2631,8 +2631,8 @@ tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
 If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
-McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`. If two such lines pass, neither counts
-(Amendment 2 of the same ADR).
+McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`. If the filer also adds a gain after the tax, or if two
+such lines pass, none counts (Amendment 2 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3873,8 +3873,8 @@ year-to-date only. The result has confidence `Derived`.
   nine months. The Q4 can then mix two bases.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
-  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
-  income of equity method investments.
+  The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
+  part leaves out the income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

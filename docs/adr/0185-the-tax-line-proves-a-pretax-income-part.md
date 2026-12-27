@@ -119,7 +119,8 @@ their own. No list of elements can hold these names, so `PretaxIncome` stays emp
 2. **The name of the element must hold `BeforeIncomeTaxes`.** Arbor Realty Trust names its line
    `...BeforeEquityMethodInvestmentsExtinguishmentOfDebtSaleOfRealEstateIncomeTaxes...`. Its name says that other income
    is not in the line, although the linkbase shows none (0001253986-26-000063).
-3. **If two such lines pass, neither counts.**
+3. **If two such lines pass, neither counts.** A sum that also adds a gain with a value stops the line too. A name such as
+   `IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate` says that the gain is not in it.
 4. **The rule still only fills a gap, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the proof is the
    same.
 
@@ -133,13 +134,17 @@ their own. No list of elements can hold these names, so `PretaxIncome` stays emp
 
 **Check.** In 14 of the 107 cases, the filing also reports the domestic and the foreign pretax income. Their sum equals the
 line in all 14. In the release of 2026-12-26, the values fill 59 empty quarters and years of 11 companies. Another 11 equal the
-value of the release, and none differs.
+value of the release, and none differs. The other 37 cover six or nine months, repeat a period of an older filing, or
+belong to a company without a file in the release.
 
 **Consequences.**
 
 - Oracle has 19,554 million USD for its fiscal year 2026 (0001193125-26-277521), and McDonald's has 10,897 million USD for 2025
   (0000063908-26-000035).
 - The line can hold the income of equity method investments, if the filer counts it in its operating income, as Flowserve
-  does. Decision 5 still keeps the line and the alias apart in a derived quarter.
+  does. Decision 5 still keeps the line and the alias apart in a derived quarter. It does not keep the line and the wider
+  part apart, because both have the same rule. This matters only if a filer changes its element within a year.
+- A line with another spelling, such as `BeforeIncomeTax`, `BeforeTaxes`, or `BeforeProvisionForIncomeTaxes`, gives no
+  value.
 - Arbor, Welltower, and Hexcel still get no value from their own lines.
 - `TRANSFORM_VERSION` goes to 49. Stored units get the values only after a full replay.

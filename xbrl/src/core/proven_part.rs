@@ -86,7 +86,8 @@ impl Proof {
 /// investments before the tax gets no value.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
-/// tests, and its name must hold `BeforeIncomeTaxes`. If two such lines pass, neither counts.
+/// tests, and its name must hold `BeforeIncomeTaxes`. A sum that also adds a gain with a value stops it, because the
+/// line can then leave the gain out. If two such lines pass, neither counts.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -125,7 +126,10 @@ pub fn add_proven_parts(
                             is_first_part(part, whole) && bears(part, targets, &sums, values)
                         })
                         .or_else(|| {
-                            own_line(registry, values, |line| bears(line, targets, &sums, values))
+                            own_line(registry, values, |line| {
+                                bears(line, targets, &sums, values)
+                                    && !leaves_out_a_gain(line, targets, &sums, values)
+                            })
                         }),
                     }?;
                     candidate(plugin, whole, key, part, reported)
@@ -258,6 +262,20 @@ fn bears(
         && taxed
             .iter()
             .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
+}
+
+/// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also adds a gain with a value.
+fn leaves_out_a_gain(
+    line: &ConceptName,
+    expenses: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    sums.by_role
+        .values()
+        .flatten()
+        .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
+        .any(|(_, arcs)| other_additions(line, arcs, values).any(|(_, other)| is_gain(other)))
 }
 
 /// Returns `true` if `arcs` add `line` and subtract one of `expenses`, both with their whole value.
@@ -996,7 +1014,81 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_pretax_income_when_the_filer_taxes_a_total_above_the_part() {
+    fn should_give_no_pretax_income_when_the_filer_adds_a_gain_after_the_tax_of_its_own_line() {
+        let line = "abc:IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate";
+        let gain = "abc:GainOnSaleOfRealEstate";
+        let facts = [(line, 100), (TAX, 5), (gain, 50), ("ProfitLoss", 145)];
+        let sums = [
+            ("ProfitLoss", line, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", gain, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_line_of_the_filer_when_it_is_a_total_above_the_part() {
+        let line = "abc:IncomeBeforeIncomeTaxes";
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (line, 100),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+        ];
+        let sums = [
+            (line, BEFORE_EQUITY_INCOME, 1),
+            (line, EQUITY_INCOME, 1),
+            ("ProfitLoss", line, 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/proven-part/pretax-income@2".to_string(),
+        )];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_part_when_the_filer_also_taxes_a_line_of_its_own() {
+        let line = "abc:ParentIncomeBeforeIncomeTaxes";
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 90),
+            (EQUITY_INCOME, 10),
+            (line, 80),
+            (TAX, 25),
+            ("ProfitLoss", 75),
+            ("NetIncomeLoss", 55),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("NetIncomeLoss", line, 1),
+            ("NetIncomeLoss", TAX, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(90),
+            "us-gaap/proven-part/pretax-income@2".to_string(),
+        )];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_name_of_the_taxed_total_does_not_say_income_taxes() {
         let facts = [
             (BEFORE_EQUITY_INCOME, 90),
             (EQUITY_INCOME, 10),
