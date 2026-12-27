@@ -67,7 +67,10 @@ Measured on 2026-12-27 on the same silver values, with the old and the new SQL:
 
 - 3,946 quarterly values are new, among them 474 of `OperatingCashFlow` at 261 companies. None is lost, and none
   changes.
-- The screener gains 15 values of `free_cash_flow_ttm`, such as the one of YETI Holdings. None changes.
+- With the periods of [ADR 0165](0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 1, 4,093 quarterly
+  values are new. None is lost, and none changes.
+- With the twelve months from the year to date too, the screener gains 8 values of `free_cash_flow_ttm`, such as the
+  one of Rosetta Resources. None is lost, and none changes.
 - 14 of the 402 new `CapitalExpenditures` and one of the 22 new `Revenue` values are negative. With the same start,
   such values exist too.
 
