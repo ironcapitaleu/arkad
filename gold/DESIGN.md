@@ -1175,8 +1175,9 @@ A count has no row in two cases:
 - Silver subtracts the treasury shares from the issued shares, so two facts give the total.
 - Gold has no text for its rule.
 
-The list **`share_counts`** is optional. It names the filing and the element of each value of `share_counts.counts`,
-which is the count as filed. So an entry repeats no value and names no rule. It has one entry per concept, place, member,
+The list **`share_counts`** is optional. It names the filing and the element of each value of `share_counts.counts`
+that copies one filed fact. A count without a known element has no entry. The value in `share_counts.counts` is the
+count as filed, so an entry repeats no value and names no rule. It has one entry per concept, place, member,
 axis, and element, with the arrays `period_starts`, `period_ends`, and `accession_numbers` of equal length. The
 `period_starts` hold null for a balance, and for a flow whose start the source does not give.
 

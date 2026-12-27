@@ -658,6 +658,8 @@ mod tests {
 
     /// Returns a body with a count of the company, a count of a class, and the filed fact of each. A split of
     /// 20 for 1 came after both facts.
+    ///
+    /// `share_counts` holds two buybacks with one last day, two classes, and a component with the member of a class.
     fn body_with_shares() -> Value {
         let rule = "us-gaap/alias/shares-outstanding@1";
         json!({

@@ -285,7 +285,7 @@
           }
         },
         "share_counts": {
-          "description": "The filing and the element of each value of `share_counts.counts`. The key is optional. One entry per concept, place, member, axis, and element. A value of `share_counts` is the count as filed, so an entry does not repeat it.",
+          "description": "The filing and the element of each value of `share_counts.counts` that copies one filed fact. A value without a known element has no entry. The key is optional. One entry per concept, place, member, axis, and element. A value of `share_counts` is the count as filed, so an entry does not repeat it.",
           "type": "array",
           "minItems": 1,
           "items": {
