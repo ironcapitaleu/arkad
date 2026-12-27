@@ -1,7 +1,8 @@
 # Connect Claude to the MCP Server
 
 The MCP server gives an AI client our figures of companies that file with the SEC. It runs in dev
-only, at `<api address>/mcp`. `<api address>` is the output `api_url` of `deploy/tofu/`.
+only, at `<api address>/mcp`. To get `<api address>`, run `tofu output -raw api_url` in
+`deploy/tofu/`. If you cannot read the state, ask a maintainer.
 [The design](../design/mcp.md) describes the tools.
 
 A key belongs to one account. Never write a key or a login token into a chat, a ticket, or a file of
@@ -10,12 +11,13 @@ the repository.
 ## Create a Key
 
 You need a computer with a browser and a shell, and an account whose plan has API access.
-`get_segments` needs a plan with the full history. The website cannot create a key yet, so a request
-creates the key.
+`get_segments` needs a plan with the full history. The website cannot create a key, so a request
+creates it.
 
 1. Sign in on `https://arkadic.dev`.
 2. Open the developer tools of the browser on that page, then the console. Run this line. It copies
-   the login token of your session, which ends after a short time.
+   the login token of your session, which ends after a short time. If the browser blocks the paste,
+   type the words that it asks for, such as `allow pasting`.
 
    ```js
    copy(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((key) => key.endsWith("-auth-token")))).access_token)
@@ -28,6 +30,13 @@ creates the key.
    read -rs LOGIN_TOKEN
    ```
 
+   On macOS, run this command instead. It reads the clipboard, because the terminal can cut a long
+   line.
+
+   ```bash
+   LOGIN_TOKEN="$(pbpaste)"
+   ```
+
 4. Create the key.
 
    ```bash
@@ -37,13 +46,20 @@ creates the key.
      -d '{ "name": "Claude" }'
    ```
 
-   If the answer is `401`, the token ended. Do steps 1 to 3 again.
+   If the answer is `401`, the token expired or is incomplete. Do steps 1 to 3 again.
 
 5. Copy the value of `data.key` into your password manager. The server never shows it again.
 6. Close the shell, so it forgets the token.
 
-If a person who must not have the key sees it, revoke it with a fresh login token. `data.key_id` of
-step 4 names the key:
+If a person who must not have the key sees it, revoke it. Do steps 1 to 3 again, then list your keys
+to find its `key_id`:
+
+```bash
+curl -sS "<api address>/v1/account/api-keys" -H "Authorization: Bearer $LOGIN_TOKEN"
+```
+
+Then revoke the key. If the command prints nothing, the server revoked it. The key can work for 60
+more seconds.
 
 ```bash
 curl -sS -X POST "<api address>/v1/account/api-keys/<key_id>/revoke" \
@@ -61,7 +77,7 @@ read -rs ARKADIC_API_KEY
 Then add the server. Claude Code stores the key in its configuration on your computer.
 
 ```bash
-claude mcp add --transport http arkadic "<api address>/mcp" \
+claude mcp add --transport http --scope user arkadic "<api address>/mcp" \
   --header "Authorization: Bearer $ARKADIC_API_KEY"
 ```
 
@@ -72,8 +88,8 @@ claude mcp add --transport http arkadic "<api address>/mcp" \
 1. Open the settings for connectors, and add a custom connector.
 2. Enter the address `<api address>/mcp`. Never put the key into the address.
 3. Select the sign-in with an API key, sent as `Authorization: Bearer`. Enter the key alone.
-   If the dialog shows `Request headers` instead, pick `authorization`, and enter `Bearer `, then the
-   key.
+   If the dialog offers no API key, select `No sign-in` and open `Request headers`. Pick
+   `authorization`, and enter `Bearer `, then the key.
 
 On a Team or Enterprise plan, an owner adds the connector, and every member shares its key.
 
