@@ -452,6 +452,56 @@ Items 3 and 4 of Amendment 9 hold for the new bounds.
   `line_facts` and `mirror_filed_amounts` in development. The part of the segments and the share counts is the
   least certain, at about 0.6 GB.
 
+## Amendment 11: The Standardized Facts Are Clustered by Concept First
+
+Date: 2026-12-27. Decided by: the agent of STA-1060
+([STA-1060](https://linear.app/state-machine/issue/STA-1060), accessed 2026-12-27). By estimate, a daily build then
+stays below the bound of Amendment 10.
+
+### Reason
+
+The first run with the filed facts of all four groups of charts billed 45.53 GB without `refresh_mirror`. The same steps
+billed 40.80 GB one day before, so they grew by 4.7 GB, not by the estimate of 1.3 GB of Amendment 10. Later changes to
+`screener` and `statement_lines` are part of it. On a day with new filings, `refresh_mirror` adds 3.1 to 5.9 GB, so
+the build bills 49 to 51 GB, above the bound of 48 GB.
+
+Four steps read `mirror_standardized_facts` for at most two concepts each: `companies`, `statement_periods`, `shares`,
+and `segments`. The table is clustered by `cik`, then `concept`. A filter on the second column alone skips no block, so
+these steps bill 8.2 GB for all rows of their columns.
+
+### Decision
+
+`mirror_standardized_facts` is clustered by `concept`, then `cik`, as `mirror_share_counts` is. This is an exception to
+item 1 of [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md), "Each table is clustered by company".
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **`concept`, then `cik` (chosen)** | An estimate of 5 to 6 GB less per build. No SQL changes and no row changes |
+| Raise the bound to about 52 GB | The money of a month grows, and the four steps still read rows that they drop |
+| Leave out the facts of the segments | 1.5 GB less. A user cannot check the segment charts |
+
+### Consequences
+
+- No step of the build filters this table by a fixed company, so no step reads more.
+- A person who asks for one company reads the blocks of all concepts. Such a query costs at most the 4 GB of the table.
+- The next run of `gold-daily` writes the whole table, so it needs no run in the mode `full`.
+- The first run after the change measures the result. If it saves less than 3.4 GB, a day with new filings can
+  still pass the bound. If a daily build passes it, item 4 of Amendment 9 opens the decision again.
+
+### Sources
+
+- The 45.53 GB and the 40.80 GB: the workflow results of the runs `52f3b223` and `c5934f5f` of `gold-daily` in
+  `arkad-dev-516509`, read on 2026-12-27.
+- The 8.2 GB: a dry run of the read of each step on 2026-12-27, with 3.85 GB, 1.82 GB, 1.66 GB, and 0.84 GB.
+- The 3.1 GB: `refresh_mirror` in the run `0971f019` in the mode `daily`, with 2 changed units. The 5.9 GB is an
+  estimate: the 3.83 GB of `mirror_filed_amounts` and 2.1 GB for the tables of the candidates.
+- The 5 to 6 GB: an estimate. It takes 25% to 40% of the bytes as the part of these concepts, because the segment values
+  sit under `Revenue` and `OperatingIncome`.
+- The clustering of BigQuery: [Introduction to clustered tables](https://docs.cloud.google.com/bigquery/docs/clustered-tables),
+  accessed 2026-12-27.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.
