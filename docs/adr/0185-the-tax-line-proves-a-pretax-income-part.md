@@ -212,4 +212,4 @@ others hold the income of equity method investments, which the wider part leaves
 
 - A filer whose label has another wording, such as "Pretax income", still gets no value.
 - The Notes files hold only the labels of the statements. An instance filing also has the standard label of the element.
-- `TRANSFORM_VERSION` goes to 57. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 58. Stored units get the values only after a full replay.
