@@ -354,10 +354,12 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
    word such as `trustaccount`, `realestateloan`, or `milestone` leaves it out. If two of them disagree, the line stays unclear.
 4. **A label that can hide a purchase stays unclear.** This holds for each unclear word of a name, such as "purchase of
    assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
+   If one label has a word such as "miners", no second label leaves the line out.
 5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
    minerals. Neither does a label that names only the seller, such as "affiliate".
 6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer
-   equipment" counts, and "purchase of servers and licenses" stays unclear, whatever another label of the line says.
+   equipment" counts, and "purchase of servers and licenses" stays unclear. A second label that leaves the line out does not
+   change this. A second label with a counted word counts the line.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
 `2026_08`. The program was not committed.
@@ -382,6 +384,8 @@ is a purchase of property.
 - A business with a counted word in its name, such as "Acme Equipment", counts if the label names it. Amendment 5 accepts
   this for a name.
 - A deposit on equipment counts if the label names the equipment, as it does for a clear name.
+- If one label has a general word of a name, such as "purchase of assets", a second label can still leave the line out,
+  because many element names hold such a word.
 - A label that names a purchase no list knows, next to a word of `other_labels`, gives a false zero. An example is
   "purchase of trucks and licenses". None of the 63 zeros shows this case.
 - "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
