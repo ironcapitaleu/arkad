@@ -25,8 +25,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use assay::PlausibilityReport;
 use bytes::Bytes;
+use data_quality::PlausibilityReport;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use storage::shared::Sha256Digest;

@@ -7,8 +7,8 @@
 //!
 //! - [`last_report_error`]: The [`LastReportError`] of a failed read.
 
-use assay::PlausibilityReport;
 use bytes::Bytes;
+use data_quality::PlausibilityReport;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 

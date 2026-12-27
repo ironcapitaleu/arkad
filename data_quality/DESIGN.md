@@ -1,6 +1,6 @@
-# Assay
+# Data Quality
 
-The crate `assay` holds the plausibility checks of the data of arkad. A plausibility check finds the
+The crate `data_quality` holds the plausibility checks of the data of arkad. A plausibility check finds the
 values of a company file that contradict each other. A **hit** is a date of the file with such a
 value. It is a suspect, not a proven fault. A check stops no release and changes no value
 ([ADR 0180](../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
