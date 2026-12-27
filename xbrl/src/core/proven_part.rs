@@ -119,9 +119,10 @@ impl Proof {
 ///
 /// A **smaller part** is a revenue that the part rule took, but that is only one line of the proven part. For example,
 /// `NiSource` adds other revenue of 119.4 million USD to its contract revenue of 6,522.8 million. The result is its
-/// `RegulatedOperatingRevenue`. The proven part replaces the smaller part if one sum adds the smaller part to it with the
-/// weight 1, no line with a value has a weight below zero, and the lines give its value. Both lines are parts of the revenue in the
-/// taxonomy, so a sum of the filer with other income does not count.
+/// `RegulatedOperatingRevenue`. The proven part replaces the smaller part if one sum adds it with the weight 1. No line of
+/// the sum with a value has a weight below zero, and the lines give the value of the proven part. Another line can have a
+/// negative value, so the proven part can also be lower. Both lines are parts of the revenue in the taxonomy, so a sum
+/// of the filer with other income does not count.
 ///
 /// The first part of the pretax income is proven if one sum adds it with the weight 1, subtracts the income tax
 /// with the weight -1, and passes test 3. The filer then taxes the part itself. In each such sum, no other line with
@@ -265,7 +266,8 @@ fn is_other_total(present: &Candidate, proven: &Candidate, whole: &ConceptAliase
 }
 
 /// Returns `true` if `present` comes from the part rule of `whole`, and a sum of the filer adds its line to the line of
-/// `proven`. The lines of the sum must give the value of `proven`, and each one with a value must add to it.
+/// `proven`. The lines of the sum must give the value of `proven`, and no line with a value has a weight below zero. A
+/// line with a negative value passes, so `proven` can be lower than `present`.
 fn is_line_of(
     present: &Candidate,
     proven: &Candidate,
@@ -1393,14 +1395,99 @@ mod tests {
 
     #[test]
     fn should_keep_the_contract_revenue_when_no_sum_adds_it_to_the_proven_part() {
-        let facts = NISOURCE_FACTS;
+        let own_line = "abc:ElectricAndGasRevenue";
+        let facts = [
+            (CONTRACT, 6500),
+            (own_line, 6523),
+            (OTHER_REGULATED, 119),
+            (REGULATED, 6642),
+            (COSTS, 4807),
+            (INCOME, 1835),
+        ];
         let sums = [
+            (REGULATED, own_line, 1),
             (REGULATED, OTHER_REGULATED, 1),
             (INCOME, REGULATED, 1),
             (INCOME, COSTS, -1),
         ];
 
+        let expected_result = from_part_rule(6500);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_contract_revenue_when_the_other_revenue_is_negative() {
+        let facts = [
+            (CONTRACT, 6523),
+            (OTHER_REGULATED, -50),
+            (REGULATED, 6473),
+            (COSTS, 4807),
+            (INCOME, 1666),
+        ];
+        let sums = NISOURCE;
+
+        let expected_result = proven(6473);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_contract_revenue_when_the_calculation_proves_it_and_the_sum_above_it() {
+        let facts = [
+            (CONTRACT, 6523),
+            (OTHER_REGULATED, 119),
+            (REGULATED, 6642),
+            (COSTS, 4807),
+            (INCOME, 1835),
+            ("OperatingExpenses", 4688),
+        ];
+        let sums = [
+            (REGULATED, CONTRACT, 1),
+            (REGULATED, OTHER_REGULATED, 1),
+            (INCOME, REGULATED, 1),
+            (INCOME, COSTS, -1),
+        ];
+        let note = [(INCOME, CONTRACT, 1), (INCOME, "OperatingExpenses", -1)];
+        let mut roles = arcs(&sums);
+        roles.extend(arcs(&note).into_iter().map(|arc| CalculationArc {
+            role: "Note".to_string(),
+            ..arc
+        }));
+
         let expected_result = from_part_rule(6523);
+
+        let result = candidates_of(IncomeStatementConcept::Revenue, &facts, &roles);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_it_is_a_line_of_the_proven_part_and_gives_the_pretax_income()
+     {
+        let facts = [
+            ("Revenues", 800),
+            (OTHER_REVENUE, 100),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+            ("OperatingExpenses", 600),
+            (PRETAX_INCOME, 200),
+        ];
+        let sums = [
+            (CONTRACT, "Revenues", 1),
+            (CONTRACT, OTHER_REVENUE, 1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+            (PRETAX_INCOME, "Revenues", 1),
+            (PRETAX_INCOME, "OperatingExpenses", -1),
+        ];
+
+        let expected_result = filed_total(800);
 
         let result = revenue(&facts, &sums);
 
@@ -1426,22 +1513,25 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_contract_revenue_when_the_proven_part_subtracts_a_line_from_it() {
+    fn should_keep_the_contract_revenue_when_the_sum_also_subtracts_a_line() {
+        let refunds = "abc:RefundsToCustomers";
         let facts = [
-            (CONTRACT, 6761),
+            (CONTRACT, 6623),
             (OTHER_REGULATED, 119),
+            (refunds, 100),
             (REGULATED, 6642),
             (COSTS, 4807),
             (INCOME, 1835),
         ];
         let sums = [
             (REGULATED, CONTRACT, 1),
-            (REGULATED, OTHER_REGULATED, -1),
+            (REGULATED, OTHER_REGULATED, 1),
+            (REGULATED, refunds, -1),
             (INCOME, REGULATED, 1),
             (INCOME, COSTS, -1),
         ];
 
-        let expected_result = from_part_rule(6761);
+        let expected_result = from_part_rule(6623);
 
         let result = revenue(&facts, &sums);
 

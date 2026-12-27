@@ -522,7 +522,7 @@ pub struct FilingRows {
   values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
 - A proven part of the revenue replaces a part that is one line of it
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2). A unit of
-  `transform_version` 58 or later holds these values. A unit of an older version has the lower value, until a full replay
+  `transform_version` 58 or later holds these values. A unit of an older version has the value of the line, until a full replay
   writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of

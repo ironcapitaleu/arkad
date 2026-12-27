@@ -169,7 +169,8 @@ of decision 5 for the case of two parts. It adds the test for a sum above the li
 2. One sum of the filing adds the first part to it with the weight 1, and the lines give its value.
 3. No line of this sum with a value has a weight below zero.
 
-If two parts pass, the first one in the order of the lists counts, as in ADR 0183. The rule names no company.
+The rule tests only the first proven part in the order of the lists. If this part fails point 2 or 3, the value stays.
+The rule names no company.
 
 **Options.** Measured on 2026-12-27 on 8 Notes files of 2026. A script looked for each sum that adds the revenue of the part
 rule to other lines and leads to the operating income:
@@ -189,6 +190,10 @@ rule to other lines and leads to the operating income:
 **Consequences.**
 
 - The rule of a replaced value is `us-gaap/proven-part/revenue@2`.
+- Another line of the sum can have a negative value. The proven part is then lower than the smaller part. No measured
+  value shows this case.
+- The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract the contract revenue of a
+  stored quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part.
 - The 10-K of NiSource also files its yearly contract revenue with the dates of the fourth quarter. The revenue of that quarter
   stays wrong, because no proof covers the period.
 - The gross margin and other ratios of these periods use the higher revenue.
@@ -198,7 +203,6 @@ rule to other lines and leads to the operating income:
 ## Sources
 
 - The Notes files that Amendment 2 names, read on 2026-12-27. The program and the script were not committed.
-
 - The Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10` of the SEC with their files `cal.tsv` and `pre.tsv`, and the
   filings that Amendment 1 names, read on 2026-12-27.
 - The Notes files `2026_02` to `2026_08` and `2026_10` of the SEC with their file `cal.tsv`, read on 2026-12-26.
