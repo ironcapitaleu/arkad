@@ -3157,8 +3157,8 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 /// [`CashFlowConcept::CapitalExpenditures`].
 ///
 /// The counted lines are the purchases of property, plant, equipment, real estate, and software. A purchase of
-/// intangible assets does not count and does not stop the zero. If the filer has a line "Capital expenditures", a purchase
-/// of real estate next to it is an investment and does not count.
+/// intangible assets does not count and does not stop the zero. If the filer has a line "Capital expenditures" or
+/// "Capital expenditures, net", the purchases of real estate, its development, and the deposits on it do not count.
 ///
 /// Source: the lines of the annual reports in the Notes file `2024q1`. The words for labels come from the Notes files
 /// `2025_10` to `2026_11`.
@@ -3372,5 +3372,5 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "tangibleandintangible",
     ],
     own_total_labels: &["capitalexpenditures", "capitalexpendituresnet"],
-    beside_own_total: &["realestate"],
+    beside_own_total: &["realestateproperties", "realestateproperty", "realestate"],
 };

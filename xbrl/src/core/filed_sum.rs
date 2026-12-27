@@ -52,9 +52,9 @@ use super::unit::Unit;
 ///    also splits the counted line, if no line below the counted line is unclear or an assumed debt.
 ///    [`LineWords::sort_labeled`](super::taxonomy::filed_sum::LineWords::sort_labeled) then sorts each line that is
 ///    not zero, by its name and by `labels`, the labels of the filer.
-/// 3. **Value.** If the filer itself calls a counted line the standard concept, the lines that count only through a word
-///    of [`LineWords::beside_own_total`](super::taxonomy::filed_sum::LineWords::beside_own_total) leave the sum. The
-///    value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
+///    If the filer itself calls a line of the statement the standard concept, a line next to it that counts only through a
+///    word of [`LineWords::beside_own_total`](super::taxonomy::filed_sum::LineWords::beside_own_total) does not count.
+/// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
 /// A counted line that is cash in is a net sale. It adds nothing, and it is unclear, because it can hide a
@@ -88,41 +88,40 @@ pub fn add_filed_sums(
             })
             .collect();
         let member_totals = member_totals(copies);
+        let sorters: Vec<(&dyn FiledSumRules, LineSorter<'_>)> = plugins
+            .iter()
+            .flat_map(|plugin| plugin.filed_sum_rules().iter().map(|rule| (*plugin, rule)))
+            .map(|(plugin, rule)| (plugin, LineSorter::new(rule, &sums, labels)))
+            .collect();
         for (key, values) in &values_by_period(copies) {
-            for plugin in &plugins {
-                for rule in plugin.filed_sum_rules() {
-                    let sorter = LineSorter { rule, labels };
-                    let with_members = || {
-                        member_totals
-                            .get(key)
-                            .into_iter()
-                            .flat_map(BTreeMap::values)
-                            .find_map(|totals| {
-                                let values = with_member_lines(rule, &sums, values, totals);
-                                let filled = with_only_lines(rule, &sums, &values);
-                                counted_lines(sorter, &sums, &filled)
-                            })
-                    };
-                    let Some(lines) = counted_lines(sorter, &sums, values)
-                        .or_else(|| {
-                            counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values))
+            for &(plugin, sorter) in &sorters {
+                let rule = sorter.rule;
+                let with_members = || {
+                    member_totals
+                        .get(key)
+                        .into_iter()
+                        .flat_map(BTreeMap::values)
+                        .find_map(|totals| {
+                            let values = with_member_lines(rule, &sums, values, totals);
+                            let filled = with_only_lines(rule, &sums, &values);
+                            counted_lines(sorter, &sums, &filled)
                         })
-                        .or_else(with_members)
-                    else {
-                        continue;
-                    };
-                    let sum = candidate(rule, *plugin, key, values, &lines);
-                    match places.get(&(key.clone(), rule.element)) {
-                        Some(&place)
-                            if !lines.is_empty() || sorter.rules_out(&candidates[place]) =>
-                        {
-                            confirm_or_replace(&mut candidates[place], sum);
-                        }
-                        Some(_) => {}
-                        None => {
-                            places.insert((key.clone(), rule.element), candidates.len());
-                            candidates.push(sum);
-                        }
+                };
+                let Some(lines) = counted_lines(sorter, &sums, values)
+                    .or_else(|| counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values)))
+                    .or_else(with_members)
+                else {
+                    continue;
+                };
+                let sum = candidate(rule, plugin, key, values, &lines);
+                match places.get(&(key.clone(), rule.element)) {
+                    Some(&place) if !lines.is_empty() || sorter.rules_out(&candidates[place]) => {
+                        confirm_or_replace(&mut candidates[place], sum);
+                    }
+                    Some(_) => {}
+                    None => {
+                        places.insert((key.clone(), rule.element), candidates.len());
+                        candidates.push(sum);
                     }
                 }
             }
@@ -224,23 +223,57 @@ impl Line<'_> {
 struct LineSorter<'a> {
     rule: &'a FiledSumRule,
     labels: &'a LineLabels,
+    /// `true` if the filer itself calls a line of the statement the standard concept.
+    has_own_total: bool,
 }
 
-impl LineSorter<'_> {
+impl<'a> LineSorter<'a> {
+    /// Creates the sorter of `rule` for the filing with `sums` and `labels`.
+    ///
+    /// The own total counts for every period of the filing, also for one without a value for it. A line with a purchase
+    /// of [`LineWords::beside_own_total`](super::taxonomy::filed_sum::LineWords::beside_own_total) below it is no own
+    /// total, because it holds that purchase.
+    fn new(rule: &'a FiledSumRule, sums: &FiledSums<'_>, labels: &'a LineLabels) -> Self {
+        let mut sorter = Self {
+            rule,
+            labels,
+            has_own_total: false,
+        };
+        sorter.has_own_total = sums.by_role.values().any(|sums| {
+            let holds_the_statement = sums.iter().any(|(parent, arcs)| {
+                rule.section_totals.contains(parent) || is_statement(rule, parent, arcs)
+            });
+            let holds_an_investment = |line: &ConceptName| {
+                sums.get(line)
+                    .into_iter()
+                    .flatten()
+                    .any(|arc| rule.words.is_beside_own_total(arc.child.local_name()))
+            };
+            holds_the_statement
+                && sums.values().flatten().any(|arc| {
+                    sorter.is_own_total(&arc.child)
+                        && sorter.sort(&arc.child, true) == LineSort::Counted
+                        && !holds_an_investment(&arc.child)
+                })
+        });
+        sorter
+    }
+
     fn sort(&self, line: &ConceptName, is_cash_out: bool) -> LineSort {
-        self.rule
-            .words
-            .sort_labeled(line.local_name(), self.labels.of(line), is_cash_out)
+        let words = &self.rule.words;
+        if self.has_own_total
+            && words.is_beside_own_total(line.local_name())
+            && !self.is_own_total(line)
+        {
+            LineSort::NotCounted
+        } else {
+            words.sort_labeled(line.local_name(), self.labels.of(line), is_cash_out)
+        }
     }
 
     /// Returns `true` if the filer itself calls `line` the standard concept.
     fn is_own_total(&self, line: &ConceptName) -> bool {
         self.rule.words.is_own_total(self.labels.of(line))
-    }
-
-    /// Returns `true` if `line` is an investment next to a line of [`is_own_total`](Self::is_own_total).
-    fn is_beside_own_total(&self, line: &ConceptName) -> bool {
-        !self.is_own_total(line) && self.rule.words.is_beside_own_total(line.local_name())
     }
 
     /// Returns `true` if `candidate` has inputs, and each one counts by its name but not by its labels.
@@ -455,10 +488,7 @@ fn counted_lines<'v>(
         proven = sums.proven(sorter, values, is_statement);
     }
     let longest = proven.iter().max_by_key(|lines| lines.len())?;
-    let mut counted: Vec<Line<'v>> = counted_cash_out(sorter, longest).cloned().collect();
-    if counted.iter().any(|line| sorter.is_own_total(line.concept)) {
-        counted.retain(|line| !sorter.is_beside_own_total(line.concept));
-    }
+    let counted: Vec<Line<'v>> = counted_cash_out(sorter, longest).cloned().collect();
     if !counted.is_empty() {
         return Some(counted);
     }
@@ -849,16 +879,11 @@ mod tests {
         let rows = [
             (INVESTING, -120),
             (PRODUCTIVE_ASSETS, 100),
-            ("PaymentsToAcquireAndDevelopRealEstate", 20),
+            (REAL_ESTATE, 20),
         ];
         let sums = [
             ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
-            (
-                "cash",
-                INVESTING,
-                "PaymentsToAcquireAndDevelopRealEstate",
-                -1,
-            ),
+            ("cash", INVESTING, REAL_ESTATE, -1),
         ];
         let labels = [(PRODUCTIVE_ASSETS, "Capital expenditures")];
 
@@ -877,16 +902,11 @@ mod tests {
         let rows = [
             (INVESTING, -120),
             (PRODUCTIVE_ASSETS, 100),
-            ("PaymentsToAcquireAndDevelopRealEstate", 20),
+            (REAL_ESTATE, 20),
         ];
         let sums = [
             ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
-            (
-                "cash",
-                INVESTING,
-                "PaymentsToAcquireAndDevelopRealEstate",
-                -1,
-            ),
+            ("cash", INVESTING, REAL_ESTATE, -1),
         ];
         let labels = [(
             PRODUCTIVE_ASSETS,
@@ -894,6 +914,87 @@ mod tests {
         )];
 
         let expected_result = sum_of(120);
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_own_line_of_the_filer_is_zero_and_real_estate_is_next_to_it() {
+        let rows = [(INVESTING, -20), (PRODUCTIVE_ASSETS, 0), (REAL_ESTATE, 20)];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            ("cash", INVESTING, REAL_ESTATE, -1),
+        ];
+        let labels = [(PRODUCTIVE_ASSETS, "Capital expenditures")];
+
+        let expected_result = vec![BigDecimal::zero()];
+
+        let result: Vec<BigDecimal> = labeled_values(&rows, &sums, &labels)
+            .into_iter()
+            .map(|(value, _)| value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_own_line_of_the_filer_has_no_value_and_real_estate_is_next_to_it()
+    {
+        let rows = [(INVESTING, -20), (REAL_ESTATE, 20)];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            ("cash", INVESTING, REAL_ESTATE, -1),
+        ];
+        let labels = [(PRODUCTIVE_ASSETS, "Capital expenditures")];
+
+        let expected_result = none_reported();
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_real_estate_when_the_filer_calls_it_capital_expenditures() {
+        let rows = [(INVESTING, -120), (REAL_ESTATE, 100), (SECURITIES, 20)];
+        let sums = [
+            ("cash", INVESTING, REAL_ESTATE, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+        ];
+        let labels = [(REAL_ESTATE, "Capital expenditures, net")];
+
+        let expected_result = sum_of(100);
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_real_estate_when_it_stands_below_the_own_line_of_the_filer() {
+        let rows = [
+            (INVESTING, -120),
+            (PRODUCTIVE_ASSETS, 120),
+            (PROPERTY, 130),
+            (REAL_ESTATE, 20),
+            ("ProceedsFromSaleOfPropertyPlantAndEquipment", 30),
+        ];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            ("cash", PRODUCTIVE_ASSETS, PROPERTY, 1),
+            ("cash", PRODUCTIVE_ASSETS, REAL_ESTATE, 1),
+            (
+                "cash",
+                PRODUCTIVE_ASSETS,
+                "ProceedsFromSaleOfPropertyPlantAndEquipment",
+                -1,
+            ),
+        ];
+        let labels = [(PRODUCTIVE_ASSETS, "Capital expenditures")];
+
+        let expected_result = sum_of(150);
 
         let result = labeled_values(&rows, &sums, &labels);
 

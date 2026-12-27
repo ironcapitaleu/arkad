@@ -2504,8 +2504,9 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   such a sum. Each member adds half a unit of its last place to the allowed difference.
 - **A subtotal without a value.** If the filed values give no result, and the investing total has one line only, that line can take
   the value of the total. Its own lines must give this value, with their members if a line has no value.
-- **The own line of the filer.** If the label of a counted line is only "Capital expenditures", the lines that count only through
-  the word `realestate` leave the sum. The filer shows them as investments
+- **The own line of the filer.** If the label of a counted line is only "Capital expenditures" or "Capital expenditures, net", the
+  lines next to it that count only through the word `realestate` do not count. The filer shows them as investments. The structure
+  of the statement decides, so the rule holds in every period of the filing
   ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 4).
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.

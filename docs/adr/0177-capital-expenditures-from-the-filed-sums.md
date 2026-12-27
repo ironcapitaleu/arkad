@@ -221,11 +221,14 @@ not report (0001138118-26-000005).
 
 **Decision.**
 
-1. **If the label of a counted line is only "Capital expenditures" or "Capital expenditures, net", the lines that count only
-   through the word `realestate` leave the sum.** The label must match as a whole.
+1. **If the label of a counted line is only "Capital expenditures" or "Capital expenditures, net", the lines next to it that count
+   only through the word `realestate` do not count.** The label must match as a whole. The lines are purchases of real estate, its
+   development, and deposits on it.
 2. **A label that says more does not start the rule.** "Capital expenditures - non-real estate assets" of AvalonBay names only a
    part, so its real estate lines still count (0000915912-26-000004).
-3. **A line with another counted word stays.** A purchase of equipment, software, or oil and gas property next to the line
+3. **The structure of the statement decides, once for the filing.** So the rule also holds in a period where the filer's own line is
+   zero or has no value. Real estate below the own line still counts, because the own line holds it.
+4. **A line with another counted word stays.** A purchase of equipment, software, or oil and gas property next to the line
    still counts, as for Devon Energy in Amendment 1.
 
 **Options.**
@@ -234,6 +237,7 @@ not report (0001138118-26-000005).
 | ------ | ------ |
 | **The filer's own line decides (chosen)** | 25 companies change |
 | Count both lines | A figure that the filer does not report |
+| Leave out only purchases, and count development | CBRE has one line for both, so its value stays 756 million USD |
 | Leave out real estate for every filer | A filer without a line "Capital expenditures" loses its capital spending. Not measured |
 | Leave it out only for filers that are not real estate companies | Needs a list of industries, and CBRE has the industry code 6500 for real estate |
 
@@ -245,8 +249,12 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - Most of the 25 are real estate companies. Ventas has 364 million USD in 2025 in place of 2,938 million
   (0000740260-26-000006), and Cousins Properties has 267 million in place of 515 million (0000025232-26-000014).
 - **Two real estate companies can differ.** The purchases count for one without a line "Capital expenditures", and not for one with it.
+- Development spending leaves the sum too, as for Ventas, with 281 million USD of "Development project expenditures".
 - Deposits on real estate leave the sum too. Verisk has 244.1 million in place of 246.8 million (0001437749-26-004452).
-- If the 10-K has the line and the 10-Q does not, the derived fourth quarter can be too low.
+- If the 10-K has the line and the 10-Q does not, the derived fourth quarter can be too low. In the reverse case, it can be too high.
+- **The two lanes decide alike.** An instance filing gives the labels of every role, and a Notes filing only the label of the
+  statement. For 187 companies with a line of real estate, a script compared the Notes filing with the label file of the
+  newest instance filing. All 187 give the same decision.
 - `TRANSFORM_VERSION` goes to 54. The stored values change only after a full replay.
 
 ## Options Considered

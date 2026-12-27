@@ -78,7 +78,8 @@ pub struct LineWords {
     pub counted_labels: &'static [&'static str],
     /// The whole labels, without spaces and signs, of a line that the filer itself calls the standard concept.
     pub own_total_labels: &'static [&'static str],
-    /// The words of `counted` that name an investment if the filer has a line with a label of `own_total_labels`.
+    /// The words that name an investment if the filer has a line with a label of `own_total_labels`. A longer word stands
+    /// before a word that it holds.
     pub beside_own_total: &'static [&'static str],
 }
 
@@ -157,6 +158,7 @@ impl LineWords {
     }
 
     /// Returns `true` if one of `labels`, the labels of the filer for a line, is a label of `own_total_labels`.
+    #[must_use]
     pub fn is_own_total<'a>(&self, mut labels: impl Iterator<Item = &'a str>) -> bool {
         labels.any(|label| {
             self.own_total_labels
@@ -169,11 +171,11 @@ impl LineWords {
     #[must_use]
     pub fn is_beside_own_total(&self, name: &str) -> bool {
         let name = self.without_ignored(name);
-        has_a_word(&name, self.beside_own_total)
-            && !self
-                .counted
-                .iter()
-                .any(|word| !self.beside_own_total.contains(word) && name.contains(word))
+        let rest = self
+            .beside_own_total
+            .iter()
+            .fold(name.clone(), |rest, word| rest.replace(word, ""));
+        rest != name && !has_a_word(&rest, self.counted)
     }
 
     /// Returns `true` if `label` has a word of `counted_labels`, or a counted word outside the words of
