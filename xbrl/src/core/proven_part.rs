@@ -49,7 +49,7 @@ const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority"
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
 /// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
-/// interests, so the filing then gets no value.
+/// interests, so this rule then gives no value.
 const NO_SHARE_OF_OTHERS: [&str; 6] = [
     "accretion",
     "redemption",
@@ -297,7 +297,11 @@ fn is_other_total(present: &Candidate, proven: &Candidate, whole: &ConceptAliase
     }
 }
 
-fn aliases_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> Option<&ConceptAliases> {
+/// Returns the alias list of `element`.
+pub(super) fn aliases_of(
+    plugin: &dyn Taxonomy,
+    element: CanonicalElementKind,
+) -> Option<&ConceptAliases> {
     plugin
         .aliases()
         .iter()
@@ -321,7 +325,7 @@ fn first_part<'a>(
 
 /// Returns the only line that the filer named itself and that `is_proven` accepts, with its
 /// value. A concept is one of the filer if no plug-in resolves its family.
-fn own_line<'a>(
+pub(super) fn own_line<'a>(
     registry: &Registry<'_>,
     values: &Values<'a>,
     is_proven: impl Fn(&ConceptName) -> bool,
@@ -344,7 +348,7 @@ fn only_line<'a>(
 }
 
 /// Returns the candidate of `whole` with the value of `part`.
-fn candidate(
+pub(super) fn candidate(
     plugin: &dyn Taxonomy,
     whole: &ConceptAliases,
     key: &PeriodKey,
@@ -510,19 +514,24 @@ fn is_left_of(
 /// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`], and none holds a text of
 /// [`NO_SHARE_OF_OTHERS`]. If one of them names preferred stock, one of them must name a subsidiary, because the parent can
 /// also have preferred stock.
-fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
-    let texts: Vec<String> = std::iter::once(line.local_name())
+pub(super) fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &OTHER_OWNERS)
+        && !names_one_of(line, labels, &NO_SHARE_OF_OTHERS)
+        && (!names_one_of(line, labels, &["prefer"]) || names_one_of(line, labels, &["subsidiar"]))
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`]. Unlike [`belongs_to_other_owners`],
+/// it is also `true` if the owners of the parent can have a part of the amount.
+pub(super) fn names_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &OTHER_OWNERS)
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of `words`.
+fn names_one_of(line: &ConceptName, labels: &LineLabels, words: &[&str]) -> bool {
+    std::iter::once(line.local_name())
         .chain(labels.of(line))
         .map(str::to_lowercase)
-        .collect();
-    let names_one_of = |words: &[&str]| {
-        texts
-            .iter()
-            .any(|text| words.iter().any(|word| text.contains(word)))
-    };
-    names_one_of(&OTHER_OWNERS)
-        && !names_one_of(&NO_SHARE_OF_OTHERS)
-        && (!names_one_of(&["prefer"]) || names_one_of(&["subsidiar"]))
+        .any(|text| words.iter().any(|word| text.contains(word)))
 }
 
 /// Returns `true` if the name of `line` holds [`PRETAX_NAME`] and names no gain or loss after it. For example,
