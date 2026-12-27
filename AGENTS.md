@@ -64,7 +64,8 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 
 ### Missing or Wrong Figures
 
-The resolution of a figure is automated, and a person can follow each rule. Our rules name the line, and the calculation
+Every figure in the product is 100% reproducible: data from an API or a published data file, then fixed rules that a person
+can follow. No machine learning and no scraping takes part. Our rules name the line, and the calculation
 linkbase of the filing fills gaps and proves the sums. The ground truth can come from any source, and the test against it is
 automated. If a figure is missing or wrong, follow the [`data-quality` skill](.claude/skills/data-quality/SKILL.md).
 

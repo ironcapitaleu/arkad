@@ -23,7 +23,8 @@ benchmark.
 | Ground truth | Says what the correct figure is | Any way: by hand, by an agent, or from a page for people |
 | Test | Compares our figures with the ground truth | Automated. The same release and key always give the same scores |
 
-- The resolution never uses a language model, a guess, or an HTML page (`AGENTS.md`, "No Scraping").
+- Every figure in the product is 100% reproducible. The data comes from an API or a published data file, and fixed rules do
+  the rest. No machine learning, no language model, no guess, and no HTML page (`AGENTS.md`, "No Scraping") takes part.
 - The resolution never reads the answer key. A rule holds because a filing proves it, not because it raises a score.
 
 ## Fix a Missing or Wrong Figure
