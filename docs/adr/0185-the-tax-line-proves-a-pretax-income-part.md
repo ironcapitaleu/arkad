@@ -217,4 +217,4 @@ others hold the income of equity method investments, which the wider part leaves
   ID. If a filer changes from one to the other within a year, the fourth quarter is wrong, as in Amendment 2.
 - No value of a line that the filer names itself is lost in the three Notes files, although more lines now pass the proof.
 - The Notes files hold only the labels of the statements. An instance filing also has the standard label of the element.
-- `TRANSFORM_VERSION` goes to 58. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
