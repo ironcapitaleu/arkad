@@ -1,0 +1,6 @@
+{
+  "description": "The interest expense of a fourth quarter has the rule of the year. The stock-based compensation and the debt due in the first year have the rule of their total.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

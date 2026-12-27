@@ -1,0 +1,38 @@
+[
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "DebtDueInYearOne",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "annual",
+    "period_end": "2026-01-31",
+    "concept": "ShareBasedCompensation",
+    "value": 60,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  },
+  {
+    "cik": "0001640147",
+    "block": "quarterly",
+    "period_end": "2026-01-31",
+    "concept": "InterestExpense",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0001640147-26-000010",
+    "filed": null,
+    "trailing_value": null,
+    "sources": []
+  }
+]

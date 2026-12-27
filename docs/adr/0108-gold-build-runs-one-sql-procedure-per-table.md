@@ -412,6 +412,44 @@ day with new filings, `refresh_mirror` also replaces rows, so the estimate for s
   without the 0.25 GB of `mirror_average_shares`.
 - The 17 years: the Notes files from `2009q1` in `silver.unit_manifests`, on 2026-12-26.
 
+## Amendment 10: The Bound Is 48 GB per Daily Build, and 50 GB on the Day of a Notes Unit
+
+Date: 2026-12-27. The project lead decided items 1 and 2 in the chat. The agent of STA-1143
+([STA-1143](https://linear.app/state-machine/issue/STA-1143), accessed 2026-12-27) derived item 3.
+
+### Reason
+
+The charts of the debt, the stock-based compensation, the segments, and the share counts show no filed facts. These facts
+add an estimate of 1.3 GB to a daily build, and of 1.7 GB on a day with new filings.
+
+### Decision
+
+1. **The bound of a daily build is 48 GB.** On the day of a new monthly Notes unit, it is 50 GB. Both replace the
+   45 GB of Amendment 9.
+2. **One run in the mode `full` fills the rows of the old units.** It starts after the merge of all of these facts.
+3. **The bound of a month is 1,500 GB**, 31 daily builds of 48 GB and the 2 GB of one Notes unit, rounded up.
+
+Items 3 and 4 of Amendment 9 hold for the new bounds.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **These four groups of charts (chosen)** | An estimate of 46 to 48 GB on a day with new filings |
+| All other lines of the statements too | An estimate of 53 to 55 GB. The step `build_line_facts` comes near its cap of 10 GB |
+| No new facts | 45 to 46 GB. A user cannot check these charts against the filings |
+
+### Consequences
+
+- The room below the bound is small. The growth of the history uses it in some months.
+
+### Sources
+
+- The 1.3 GB and the 1.7 GB: an estimate of 2026-12-27. It counts the inputs of each line in 8 files of
+  `standardized_facts` and the facts of each element in 8 files of `as_is_facts`. It scales them with the rows of
+  `line_facts` and `mirror_filed_amounts` in development. The part of the segments and the share counts is the
+  least certain, at about 0.6 GB.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

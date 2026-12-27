@@ -627,6 +627,61 @@ rule_texts AS (
       'The filing reports the total, so the value needs no calculation.'
     ),
     STRUCT(
+      'us-gaap/alias/share-based-compensation@1',
+      'Stock-based compensation of the cash flow statement as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/interest-expense@1',
+      'Interest expense as filed',
+      'The filing reports the total, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/part/interest-expense@2',
+      'Nonoperating or operating interest expense',
+      'The filing reports no total and no line that adds to this one, so this line is the whole expense. The interest on debt can be a part of it.'
+    ),
+    STRUCT(
+      'us-gaap/narrow-part/interest-expense@2',
+      'Interest expense on debt',
+      'The filing reports no total and no line that adds to this one. So the interest on debt is the whole expense.'
+    ),
+    STRUCT(
+      'us-gaap/alias/long-term-debt-including-current-maturities@1',
+      'Long-term debt with its current part as filed',
+      'The filing reports the total, so the value needs no calculation. If the filing names finance leases in this total, the value holds them too.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-in-year-one@1',
+      'Long-term debt due in the first year after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-in-year-two@1',
+      'Long-term debt due in the second year after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-in-year-three@1',
+      'Long-term debt due in the third year after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-in-year-four@1',
+      'Long-term debt due in the fourth year after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-in-year-five@1',
+      'Long-term debt due in the fifth year after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
+      'us-gaap/alias/debt-due-after-year-five@1',
+      'Long-term debt due later than five years after the balance sheet date, as filed',
+      'The filing reports this amount in its debt note, so the value needs no calculation.'
+    ),
+    STRUCT(
       'us-gaap/part/equity@1',
       'Equity of the shareholders of the parent company',
       'The filing reports no total and no noncontrolling interest, so this line is the whole equity.'
@@ -786,6 +841,11 @@ line_rules AS (
       -- are the same.
       WHEN 'PaymentsForRepurchaseOfCommonStock' THEN 'us-gaap/part/share-repurchases@3'
       WHEN 'TreasuryStockValueAcquiredCostMethod' THEN 'us-gaap/narrow-part/share-repurchases@3'
+      WHEN 'ShareBasedCompensation' THEN 'us-gaap/alias/share-based-compensation@1'
+      WHEN 'InterestExpense' THEN 'us-gaap/alias/interest-expense@1'
+      WHEN 'InterestExpenseNonoperating' THEN 'us-gaap/part/interest-expense@2'
+      WHEN 'InterestExpenseOperating' THEN 'us-gaap/part/interest-expense@2'
+      WHEN 'InterestExpenseDebt' THEN 'us-gaap/narrow-part/interest-expense@2'
       -- The dividends on common stock count alone, or next to the dividends on preferred stock.
       WHEN 'PaymentsOfDividendsCommonStock' THEN IF(
         COUNTIF(element = 'PaymentsOfDividendsPreferredStockAndPreferenceStock')
