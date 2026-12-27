@@ -38,7 +38,7 @@ At start, the binary also reads the limits and the depth of each plan from `$PLA
 
 The binary keeps the API keys and the quota counts in the Postgres database of the Supabase project at `$DATABASE_URL`. The URL sets `sslmode=require`, or `sslmode=disable` for the local stack, which has no TLS. With `sslmode=require`, the binary trusts only the root certificate "Supabase Root 2021 CA", which it holds compiled in. `$API_KEY_ENVIRONMENT` is `live` in production and `test` elsewhere. It sets the environment of the keys that the binary creates and accepts. If either variable is missing or invalid, the binary does not start. The binary opens a database connection when a request needs one, so an unreachable database fails the request, not the start.
 
-`$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. If the variable is missing or invalid, the binary does not start.
+`$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. A browser lets only pages of this site read the answers of the routes under `/v1/account` ([ADR 0203](docs/adr/0203-only-our-website-calls-the-api-from-a-browser.md)). If the variable is missing or invalid, the binary does not start.
 
 To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
 

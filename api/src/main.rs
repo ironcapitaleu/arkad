@@ -23,6 +23,7 @@ use api::logging::{ApiEvent, init_logger};
 use api::routes::McpServer;
 use api::routes::v1::account::api_keys::ApiKeys;
 use api::shared::key_environment::KeyEnvironment;
+use axum::http::HeaderValue;
 use serde_json::json;
 use storage::implementations::repository::postgres::{PgConfig, PgPool};
 use tokio::net::TcpListener;
@@ -146,7 +147,8 @@ async fn run() -> ExitCode {
             &format!("{}/data", config.site_url()),
         )),
         config.site_url(),
-    ));
+    ))
+    .with_website_origin(website_origin(config.site_url()));
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -284,6 +286,14 @@ fn with_database_stores(
         .with_api_keys(api_keys)
         .with_account_plans(Arc::new(PgAccountPlanRepository))
         .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
+}
+
+/// Returns `site_url` as the value of the header `Origin` that a browser sends from our website.
+///
+/// [`Config::site_url`] has no path and no trailing `/`, so it is an origin.
+fn website_origin(site_url: &str) -> HeaderValue {
+    HeaderValue::from_str(site_url)
+        .expect("Given a parsed URL, which holds only visible ASCII, the header value should always be valid")
 }
 
 /// Completes on `Ctrl+C` or on `SIGTERM`.
