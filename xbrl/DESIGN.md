@@ -3469,6 +3469,12 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     filing reports no cash equivalents, no `InterestBearingDepositsInBanks`, and no
     `FederalFundsSold`. Each also has its own other parts
     ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)).
+  - The earnings per share of the continuing operations stand for `EarningsPerShareBasic` and
+    `EarningsPerShareDiluted` only if the filing reports no income of discontinued operations, no
+    extraordinary item, and no effect of a change in an accounting principle. A figure per share
+    other than zero stops them in its period. A total, such as `IncomeLossFromDiscontinuedOperationsNetOfTax`, or a
+    line below it stops them in the whole filing, zero included. The gain on a disposal before tax does not
+    ([ADR 0191](../docs/adr/0191-earnings-per-share-of-continuing-operations.md)).
   - For `Equity`, `NetIncome`, `OtherComprehensiveIncome`, and `ComprehensiveIncome`, the total is
     also an other part. A filer can tag the total only with a member, such as the noncontrolling
     interest. Then the parent part is not the whole.
