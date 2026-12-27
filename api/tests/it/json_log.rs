@@ -1,6 +1,6 @@
 //! # JSON Log Tests
 //!
-//! Runs the JSON logger of the `api` binary into a buffer, and parses the first line it writes.
+//! Runs the JSON logger of the `api` binary into a buffer, and parses the lines it writes.
 //!
 //! ## External Dependencies
 //!
