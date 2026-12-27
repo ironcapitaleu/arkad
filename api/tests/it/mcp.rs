@@ -15,6 +15,7 @@ use api::logging::api_subscriber;
 use api::routes::McpServer;
 use api::routes::v1::account::ApiKeys;
 use api::shared::account_id::AccountId;
+use api::shared::account_plan::AccountPlan;
 use api::shared::api_key_id::ApiKeyId;
 use api::shared::api_key_name::ApiKeyName;
 use api::shared::api_key_record::ApiKeyRecord;
@@ -45,6 +46,9 @@ use crate::json_log::Buffer;
 const API_KEY: &str = "ak_test_0000000000000000000000000000000000000000000_0JaaOf";
 const LOGIN_TOKEN: &str = "valid-token";
 
+/// The company file of Apple, with the data of the release of 2026-12-04.
+const APPLE: &str = include_str!("../../../gold/fixtures/companies/0000320193.json");
+
 /// The server under test, with the fakes that the tests read back.
 struct Server {
     state: AppState,
@@ -53,8 +57,10 @@ struct Server {
 }
 
 /// Returns a state without an MCP server, and its count of the calls. The state knows [`API_KEY`]
-/// and [`LOGIN_TOKEN`] of one account on the free plan.
-async fn state_without_mcp_server() -> (AppState, Arc<FakeQuotaStore>) {
+/// and [`LOGIN_TOKEN`] of one account, whose plan is in `account_plans` or is the free plan.
+async fn state_without_mcp_server(
+    account_plans: FakeAccountPlanRepository,
+) -> (AppState, Arc<FakeQuotaStore>) {
     let account_id = AccountId::from_uuid(Uuid::from_u128(1));
     let api_keys = Arc::new(FakeApiKeyRepository::default());
     let record = ApiKeyRecord {
@@ -82,17 +88,25 @@ async fn state_without_mcp_server() -> (AppState, Arc<FakeQuotaStore>) {
     let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
     let state = AppState::new(Arc::new(verifier), sample_plan_limits())
         .with_api_keys(ApiKeys::new(api_keys, KeyEnvironment::Test))
-        .with_account_plans(Arc::new(FakeAccountPlanRepository::default()))
+        .with_account_plans(Arc::new(account_plans))
         .with_quota_store(Arc::clone(&quota_store) as _);
     (state, quota_store)
 }
 
-/// Returns a server whose tools read `company_data`.
+/// Returns a server whose tools read `company_data` for an account on the free plan.
 async fn server(company_data: FakeCompanyDataSource) -> Server {
+    server_with_plans(company_data, FakeAccountPlanRepository::default()).await
+}
+
+async fn server_with_plans(
+    company_data: FakeCompanyDataSource,
+    account_plans: FakeAccountPlanRepository,
+) -> Server {
     let company_data = Arc::new(company_data);
-    let (state, quota_store) = state_without_mcp_server().await;
+    let (state, quota_store) = state_without_mcp_server(account_plans).await;
+    let mcp_server = McpServer::new(Arc::clone(&company_data) as _, "https://example.com");
     Server {
-        state: state.with_mcp_server(McpServer::new(Arc::clone(&company_data) as _)),
+        state: state.with_mcp_server(mcp_server),
         company_data,
         quota_store,
     }
@@ -152,6 +166,26 @@ fn call_find_company(query: &str) -> Value {
     })
 }
 
+fn call_get_segments(arguments: &Value) -> Value {
+    json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "get_segments", "arguments": arguments }
+    })
+}
+
+/// Returns a server that holds the file of Apple. The plan of the account has the full history.
+async fn apple_server() -> Server {
+    let apple = serde_json::from_str(APPLE)
+        .expect("Given a company file of the supported schema, reading it should succeed");
+    let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+    let plans = [(account_id, AccountPlan::ApiBusiness)];
+    server_with_plans(
+        FakeCompanyDataSource::holding([apple]),
+        FakeAccountPlanRepository::initialized(plans),
+    )
+    .await
+}
+
 async fn body_of(response: Response) -> Value {
     let body = response
         .into_body()
@@ -180,7 +214,7 @@ async fn should_list_the_tools_when_a_client_asks_for_them() {
     let server = sample_server().await;
     let message = list_tools();
 
-    let expected_result = json!(["find_company"]);
+    let expected_result = json!(["find_company", "get_segments"]);
 
     let answer = body_of(server.post(&message).await).await;
     let result = json!(
@@ -332,7 +366,7 @@ async fn should_write_no_log_line_when_a_client_asks_for_the_tools() {
 
 #[tokio::test]
 async fn should_answer_with_not_implemented_when_the_state_has_no_mcp_server() {
-    let (state, _) = state_without_mcp_server().await;
+    let (state, _) = state_without_mcp_server(FakeAccountPlanRepository::default()).await;
     let message = list_tools();
     let request = request(Some(API_KEY), &message);
 
@@ -515,6 +549,120 @@ async fn should_answer_with_the_code_of_json_rpc_when_the_method_is_unknown() {
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["error"]["code"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_return_the_filed_figures_for_the_business_segments_of_apple() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "cik": "320193", "periods": 1, "axis": "business" }));
+
+    let expected_result = json!({
+        "company": { "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] },
+        "currency": "USD",
+        "data_date": "2026-12-04",
+        "company_page": "https://example.com/companies/0000320193",
+        "fiscal_year_ends": ["2026-09-26"],
+        "segments": [
+            {
+                "axis": "business", "name": "Americas", "part_of": null,
+                "revenue": [198_083_000_000_i64], "operating_income": [86_008_000_000_i64]
+            },
+            {
+                "axis": "business", "name": "Europe", "part_of": null,
+                "revenue": [127_604_000_000_i64], "operating_income": [58_098_000_000_i64]
+            },
+            {
+                "axis": "business", "name": "Greater China", "part_of": null,
+                "revenue": [82_378_000_000_i64], "operating_income": [35_326_000_000_i64]
+            },
+            {
+                "axis": "business", "name": "Japan", "part_of": null,
+                "revenue": [30_908_000_000_i64], "operating_income": [14_650_000_000_i64]
+            },
+            {
+                "axis": "business", "name": "Rest of Asia Pacific", "part_of": null,
+                "revenue": [39_861_000_000_i64], "operating_income": [18_386_000_000_i64]
+            }
+        ],
+        "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it. Entries of one axis can overlap too, so their sum can differ from the revenue of the company."],
+    });
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_name_the_search_when_the_company_is_unknown() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "cik": "2" }));
+
+    let expected_result =
+        json!("[UnknownCompany] We have no company with this CIK, call find_company to get one");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_name_the_rule_when_the_cik_is_a_ticker() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "cik": "AAPL" }));
+
+    let expected_result =
+        json!("[InvalidCik] A CIK has 1 to 10 digits, call find_company to get it");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_give_no_segments_when_the_plan_has_recent_years_only() {
+    let server = sample_server().await;
+    let message = call_get_segments(&json!({ "cik": "1" }));
+
+    let expected_result = json!("[SegmentsNotInPlan] The plan of this API key has no segments");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_read_no_file_when_the_plan_has_no_segments() {
+    let server = sample_server().await;
+    let message = call_get_segments(&json!({ "cik": "1" }));
+
+    let expected_result = 0;
+
+    server.post(&message).await;
+    let result = server.company_data.reads();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_a_tool_error_when_the_axis_is_not_in_the_list() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "cik": "320193", "axis": "planet" }));
+
+    let expected_result = json!({ "isError": true, "names_the_axes": true });
+
+    let answer = body_of(server.post(&message).await).await;
+    let answer = &answer["result"];
+    let text = answer["content"][0]["text"].to_string();
+    let names_the_axes = ["business", "geographic", "product", "subsegment"]
+        .iter()
+        .all(|axis| text.contains(axis));
+    let result = json!({ "isError": answer["isError"], "names_the_axes": names_the_axes });
 
     assert_eq!(result, expected_result);
 }

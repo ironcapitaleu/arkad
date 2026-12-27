@@ -140,10 +140,13 @@ async fn run() -> ExitCode {
         pool,
         config.key_environment(),
     )
-    .with_mcp_server(McpServer::new(Arc::new(HttpCompanyDataSource::new(
-        client,
-        &format!("{}/data", config.site_url()),
-    ))));
+    .with_mcp_server(McpServer::new(
+        Arc::new(HttpCompanyDataSource::new(
+            client,
+            &format!("{}/data", config.site_url()),
+        )),
+        config.site_url(),
+    ));
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {

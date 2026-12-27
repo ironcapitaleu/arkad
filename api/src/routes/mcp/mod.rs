@@ -5,16 +5,20 @@
 //!
 //! ## Modules
 //!
+//! - [`answer_header`]: The [`AnswerHeader`] of each answer with figures of a company.
 //! - [`call_count`]: The [`count_tool_calls`] middleware, which counts tool calls toward the quota.
 //! - [`mod@find_company`]: The search of a company by name, ticker, or CIK.
+//! - [`mod@get_segments`]: The figures of the segments of one company.
 //! - [`tool_error`]: The [`ToolError`] that a client reads in the answer of a tool.
 
 use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::FromRef;
+use axum::http::request::Parts;
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::routing::{any, any_service};
+use rmcp::handler::server::common::Extension;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
@@ -24,17 +28,23 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::error::ApiError;
-use crate::middleware::authentication::{check_access, require_api_key};
+use crate::middleware::authentication::{AuthenticatedAccount, check_access, require_api_key};
 use crate::middleware::log_failure;
 use crate::routes::AppState;
+use crate::shared::company_file::CompanyFile;
+use crate::shared::depth::Depth;
 use crate::traits::company_data_source::{CompanyDataError, CompanyDataSource};
 
+pub mod answer_header;
 pub mod call_count;
 pub mod find_company;
+pub mod get_segments;
 pub mod tool_error;
 
+pub use answer_header::{AnswerHeader, parse_cik};
 pub use call_count::count_tool_calls;
 pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company};
+pub use get_segments::{GetSegmentsAnswer, GetSegmentsInput, get_segments};
 pub use tool_error::ToolError;
 
 /// The path of the MCP server.
@@ -79,14 +89,19 @@ fn service(server: McpServer) -> StreamableHttpService<McpServer, NeverSessionMa
 #[derive(Clone)]
 pub struct McpServer {
     source: Arc<dyn CompanyDataSource>,
+    site_url: Arc<str>,
 }
 
 #[tool_router]
 impl McpServer {
-    /// Creates a server whose tools read from `source`.
+    /// Creates a server whose tools read from `source`. The answers link to the company pages on
+    /// `site_url`, which ends without a slash.
     #[must_use]
-    pub fn new(source: Arc<dyn CompanyDataSource>) -> Self {
-        Self { source }
+    pub fn new(source: Arc<dyn CompanyDataSource>, site_url: &str) -> Self {
+        Self {
+            source,
+            site_url: site_url.into(),
+        }
     }
 
     #[tool(
@@ -106,6 +121,47 @@ impl McpServer {
             .and_then(|companies| find_company(&companies, &input.query));
         tool_result(answer)
     }
+
+    #[tool(
+        description = "Returns the revenue and the operating income of the business segments, \
+            products, and regions of one company, per fiscal year. Give the CIK from find_company. \
+            Read the notes of the answer before you add figures.",
+        annotations(read_only_hint = true)
+    )]
+    async fn get_segments(
+        &self,
+        Extension(request): Extension<Parts>,
+        Parameters(input): Parameters<GetSegmentsInput>,
+    ) -> CallToolResult {
+        tool_result(self.segments(&request, &input).await)
+    }
+}
+
+impl McpServer {
+    /// Returns the segments of one company. A plan without segments reads no file.
+    async fn segments(
+        &self,
+        request: &Parts,
+        input: &GetSegmentsInput,
+    ) -> Result<GetSegmentsAnswer, ToolError> {
+        if depth(request)? != Depth::Full {
+            return Err(ToolError::SegmentsNotInPlan);
+        }
+        let file = self.company(&input.cik).await?;
+        get_segments(&file, input, &self.site_url)
+    }
+
+    /// Reads the file of the company with the CIK `cik`.
+    async fn company(&self, cik: &str) -> Result<Arc<CompanyFile>, ToolError> {
+        let cik = parse_cik(cik)?;
+        self.source
+            .company(&cik)
+            .await
+            .map_err(|error| match error {
+                CompanyDataError::UnknownCompany { .. } => ToolError::UnknownCompany,
+                error => unavailable_data(&error),
+            })
+    }
 }
 
 #[expect(
@@ -119,6 +175,18 @@ impl ServerHandler for McpServer {
             .with_server_info(Implementation::new("arkadic", env!("CARGO_PKG_VERSION")))
             .with_instructions(INSTRUCTIONS)
     }
+}
+
+/// Returns the data that the plan of the caller gives.
+///
+/// [`check_access`] puts the account into each request, so a request without one is a fault of the
+/// router. The tool then gives no data.
+fn depth(request: &Parts) -> Result<Depth, ToolError> {
+    let account = request.extensions.get::<AuthenticatedAccount>();
+    account.map(AuthenticatedAccount::depth).ok_or_else(|| {
+        log_failure("[MissingAccount] A tool call has no account", MCP_PATH);
+        ToolError::UnavailableData
+    })
 }
 
 /// Returns `answer` as JSON, or its error as a text that the client reads.
