@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-26 |
-| Decided by | The owner. The agent of STA-1107 decided that the change in cash still only fills a gap, and that the cash gets its own test |
+| Decided by | The owner. The agent of STA-1107 decided that the change in cash still only fills a gap, that the cash gets its own test, and that a filed total of the cash goes first |
 | Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105), [STA-1107](https://linear.app/state-machine/issue/STA-1107), and [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-26 |
 
 ## Context
