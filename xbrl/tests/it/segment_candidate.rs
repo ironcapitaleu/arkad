@@ -443,14 +443,18 @@ fn inputs(facts: &[AsIsFact]) -> Vec<Vec<FactKey>> {
 }
 
 #[test]
-fn should_name_the_filed_fact_as_the_only_input_when_operating_income_carries_the_cloud_segment() {
-    let facts = vec![fact_with(
-        "OperatingIncomeLoss",
-        "7000000000",
-        &[("BusinessSegments", "Cloud")],
-    )];
+fn should_name_the_filed_fact_as_the_only_input_when_the_company_and_a_segment_have_an_operating_income()
+ {
+    let facts = vec![
+        fact_with("OperatingIncomeLoss", "9000000000", &[]),
+        fact_with(
+            "OperatingIncomeLoss",
+            "7000000000",
+            &[("BusinessSegments", "Cloud")],
+        ),
+    ];
 
-    let expected_result = vec![vec![facts[0].key()]];
+    let expected_result = vec![vec![facts[0].key()], vec![facts[1].key()]];
 
     let result = inputs(&facts);
 
