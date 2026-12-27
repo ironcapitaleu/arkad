@@ -59,6 +59,9 @@ use super::unit::Unit;
 ///    If the filer itself calls a line of the statement the standard concept, a line next to it that counts only through a
 ///    word of [`LineWords::beside_own_total`](super::taxonomy::filed_sum::LineWords::beside_own_total) does not count.
 ///    Neither do the lines below it, unless the line of the filer stands there.
+///    If the lines give no value and `resolved` has no candidate,
+///    [`LineWords::sort_unclear`](super::taxonomy::filed_sum::LineWords::sort_unclear) also sorts the lines with an
+///    unclear name. So it fills only a gap and changes no value.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
@@ -101,40 +104,24 @@ pub fn add_filed_sums(
             .map(|(plugin, rule)| (plugin, LineSorter::new(rule, &sums, labels)))
             .collect();
         for (key, values) in &values_by_period(copies) {
-            for &(plugin, ref sorter) in &sorters {
+            for (plugin, sorter) in &sorters {
                 let rule = sorter.rule;
-                let with_members = || {
-                    member_totals
-                        .get(key)
-                        .into_iter()
-                        .flat_map(BTreeMap::values)
-                        .find_map(|totals| {
-                            let values = with_member_lines(rule, &sums, values, totals);
-                            let filled = with_only_lines(rule, &sums, &values);
-                            counted_lines(sorter, &sums, &filled)
-                        })
+                let place = places.get(&(key.clone(), rule.element)).copied();
+                let totals = member_totals.get(key);
+                let prove = |sorter: &LineSorter<'_>| {
+                    prove_lines(sorter, &sums, || &unweighted, values, totals)
                 };
-                let Some(lines) = counted_lines(sorter, &sums, values)
-                    .or_else(|| counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values)))
-                    .or_else(with_members)
-                    .or_else(|| {
-                        let has_section_total = rule
-                            .section_totals
-                            .iter()
-                            .any(|total| values.contains_key(total));
-                        let shows_direction_by_sign = has_section_total
-                            && !sums.prove_a_section(sorter, values)
-                            && unweighted.prove_a_section(sorter, values);
-                        shows_direction_by_sign
-                            .then(|| counted_lines(sorter, &unweighted, values))?
-                            .filter(|lines| !lines.is_empty())
-                    })
-                else {
+                let Some(lines) = prove(sorter).or_else(|| {
+                    // A line with an unclear name can only fill a gap, so it changes no value.
+                    place
+                        .is_none()
+                        .then(|| prove(&sorter.with_unclear_names()))?
+                }) else {
                     continue;
                 };
-                let sum = candidate(rule, plugin, key, values, &lines);
-                match places.get(&(key.clone(), rule.element)) {
-                    Some(&place) if !lines.is_empty() || sorter.rules_out(&candidates[place]) => {
+                let sum = candidate(rule, *plugin, key, values, &lines);
+                match place {
+                    Some(place) if !lines.is_empty() || sorter.rules_out(&candidates[place]) => {
                         confirm_or_replace(&mut candidates[place], sum);
                     }
                     Some(_) => {}
@@ -150,6 +137,41 @@ pub fn add_filed_sums(
         candidates,
         findings,
     }
+}
+
+/// Returns the counted lines of the statement by the first proof of [`add_filed_sums`] that gives a result. `totals` are
+/// the sums of the members of each axis.
+fn prove_lines<'v>(
+    sorter: &LineSorter<'_>,
+    sums: &FiledSums<'v>,
+    unweighted: impl Fn() -> &'v FiledSums<'v>,
+    values: &Values<'v>,
+    totals: Option<&'v BTreeMap<&str, TotalsOfAxis<'v>>>,
+) -> Option<Vec<Line<'v>>> {
+    let rule = sorter.rule;
+    counted_lines(sorter, sums, values)
+        .or_else(|| counted_lines(sorter, sums, &with_only_lines(rule, sums, values)))
+        .or_else(|| {
+            totals
+                .into_iter()
+                .flat_map(BTreeMap::values)
+                .find_map(|totals| {
+                    let values = with_member_lines(rule, sums, values, totals);
+                    counted_lines(sorter, sums, &with_only_lines(rule, sums, &values))
+                })
+        })
+        .or_else(|| {
+            let has_section_total = rule
+                .section_totals
+                .iter()
+                .any(|total| values.contains_key(total));
+            let shows_direction_by_sign = has_section_total
+                && !sums.prove_a_section(sorter, values)
+                && unweighted().prove_a_section(sorter, values);
+            shows_direction_by_sign
+                .then(|| counted_lines(sorter, unweighted(), values))?
+                .filter(|lines| !lines.is_empty())
+        })
 }
 
 /// Returns `arcs` with the weight 1, for a filer that reports each line as cash in or cash out. For example, Sonic Automotive
@@ -256,6 +278,9 @@ struct LineSorter<'a> {
     labels: &'a LineLabels,
     /// The investments next to the filer's own total, and the lines below them.
     investments: BTreeSet<&'a ConceptName>,
+    /// `true` if [`LineWords::sort_unclear`](super::taxonomy::filed_sum::LineWords::sort_unclear) sorts the lines with an
+    /// unclear name.
+    reads_unclear_names: bool,
 }
 
 impl<'a> LineSorter<'a> {
@@ -270,6 +295,7 @@ impl<'a> LineSorter<'a> {
             rule,
             labels,
             investments: BTreeSet::new(),
+            reads_unclear_names: false,
         };
         let statements: Vec<&SumsOfRole<'a>> = sums
             .by_role
@@ -317,13 +343,25 @@ impl<'a> LineSorter<'a> {
         sorter
     }
 
+    /// Returns this sorter, but it also sorts the lines with an unclear name.
+    fn with_unclear_names(&self) -> Self {
+        Self {
+            reads_unclear_names: true,
+            ..self.clone()
+        }
+    }
+
     fn sort(&self, line: &ConceptName, is_cash_out: bool) -> LineSort {
         if self.investments.contains(line) {
-            LineSort::NotCounted
-        } else {
-            self.rule
-                .words
-                .sort_labeled(line.local_name(), self.labels.of(line), is_cash_out)
+            return LineSort::NotCounted;
+        }
+        let words = &self.rule.words;
+        let name = line.local_name();
+        match words.sort_labeled(name, self.labels.of(line), is_cash_out) {
+            LineSort::Unclear if self.reads_unclear_names => {
+                words.sort_unclear(name, self.labels.of(line), is_cash_out)
+            }
+            sort => sort,
         }
     }
 
@@ -1309,6 +1347,52 @@ mod tests {
         let labels = [(PRODUCTIVE_ASSETS, "Renewals and replacements")];
 
         let expected_result = sum_of(120);
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_label_of_an_unclear_line_names_another_asset() {
+        let rows = [(INVESTING, -50), (OTHER, 50)];
+        let sums = [("cash", INVESTING, OTHER, -1)];
+        let labels = [(OTHER, "Cash placed in Trust Account")];
+
+        let expected_result = none_reported();
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_when_the_label_of_an_unclear_line_names_property() {
+        let rows = [(INVESTING, -50), (OTHER, 50)];
+        let sums = [("cash", INVESTING, OTHER, -1)];
+        let labels = [(OTHER, "Purchases of equipment")];
+
+        let expected_result = sum_of(50);
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_proven_value_when_the_label_of_an_unclear_line_also_names_property() {
+        let rows = [
+            (INVESTING, -80),
+            ("filer:PurchaseOfMachinery", 30),
+            (OTHER, 50),
+        ];
+        let sums = [
+            ("cash", INVESTING, "filer:PurchaseOfMachinery", -1),
+            ("cash", INVESTING, OTHER, -1),
+        ];
+        let labels = [(OTHER, "Purchases of equipment")];
+
+        let expected_result = sum_of(30);
 
         let result = labeled_values(&rows, &sums, &labels);
 
