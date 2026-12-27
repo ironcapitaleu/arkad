@@ -173,6 +173,6 @@ cash. Examples in million USD:
 
 - The label counts only if the linkbase has the line, because the reader keeps no other labels.
 - A label with a name, such as the name of the sold business, does not count.
-- Gold does not know an element of the filer. The company file shows the value, but it does not name the filed facts behind it.
+- Gold does not know such a line if it has an element of the filer. The company file shows the value, but it does not name the filed facts behind it.
   Gold knows `NetCashProvidedByUsedInDiscontinuedOperations`, so only a fourth quarter with this element lacks its facts.
 - The other archives were not measured. A full replay runs the rule on all of them.

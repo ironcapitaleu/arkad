@@ -1563,6 +1563,22 @@ mod tests {
     }
 
     #[test]
+    fn should_add_the_labeled_flow_to_the_continuing_flow_when_only_the_linkbase_proves_it() {
+        let rows = [(CONTINUING, 500), (ALL_DISCONTINUED, -30)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, CONTINUING, 1),
+            ("cash", CHANGE_IN_CASH, ALL_DISCONTINUED, 1),
+        ];
+        let labels = [(ALL_DISCONTINUED, LINE_LABEL)];
+
+        let expected_result = one(470, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_correct_the_total_when_the_linkbase_separates_only_the_flow_within_the_rounding() {
         let rows = [
             (TOTAL, 500),
