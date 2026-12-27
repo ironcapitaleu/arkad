@@ -146,8 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash, and the
-  `pre` rows of the cash flow statement that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, or cash with restricted cash, and the
+  `pre` rows of the cash flow statement, the income statement, and the statement of comprehensive income that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -894,7 +894,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -2514,7 +2514,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
   bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
   with a word of `general` repeats the name of the element, so it names no other purchase. The
-  caller passes the labels as `LineLabels`: from the `pre` rows of the cash flow statement, or from the label file.
+  caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2636,6 +2636,21 @@ derivation and for `check_roll_ups`. So the group that stops another one also ge
 To test the groups, each filed value was removed and derived again. The result equals the filed value in 278 of 281 cases for `NoninterestIncome`, 304 of 306
 for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:
 `bank-pretax-income` holds in 423 of 447.
+
+**A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
+linkbase:
+
+- The sum adds the net income with its whole value.
+- Each other line with a value names a noncontrolling interest, a minority, or a subsidiary, in its name or in a label.
+- The lines give the filed value, within the rounding.
+
+A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
+subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
+deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
 
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
@@ -3771,6 +3786,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
+  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
