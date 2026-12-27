@@ -118,7 +118,7 @@ The root configuration takes these variables:
 | `plan_limits` | `{"login":{…},"plans":{…}}` | The limits and the depth of each plan of `api` |
 | `api_key_environment` | `test` | The environment of the API keys of `api` |
 | `api_internal_docs_enabled` | `true` | Whether `api` serves the Swagger UI |
-| `site_url` | `https://arkadic.dev` | The website whose company data `api` reads |
+| `site_url` | `https://arkadic.dev` | The website whose company data `api` reads, and whose pages can call the routes under `/v1/account` |
 | `api_max_instances` | `2` | The most instances of the service `api` |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
