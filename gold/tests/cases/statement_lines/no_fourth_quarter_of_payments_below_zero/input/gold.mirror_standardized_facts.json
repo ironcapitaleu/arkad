@@ -1,0 +1,72 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-01-01",
+    "period_end": "2025-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 200,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "filing_id": "sec:0000000001-25-000003",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000003",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-09-30",
+        "quarters": 3,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 155,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "filing_id": "sec:0000000001-25-000004",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000004",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-10-01",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": -45,
+    "rule": "core/period/q4-from-fy@2",
+    "filing_id": "sec:0000000001-25-000004",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000004",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-12-31",
+        "quarters": 4,
+        "copy_rank": 0
+      },
+      {
+        "filing_id": "sec:0000000001-25-000003",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-09-30",
+        "quarters": 3,
+        "copy_rank": 0
+      }
+    ]
+  }
+]

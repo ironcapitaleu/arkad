@@ -1,0 +1,6 @@
+{
+  "description": "Silver derives capital expenditures of -45 for the fourth quarter, because the year is on another basis than the nine months. The quarter has no value, but -45 stays in the trailing value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

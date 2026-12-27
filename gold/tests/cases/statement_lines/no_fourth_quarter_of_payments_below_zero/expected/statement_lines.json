@@ -1,0 +1,25 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": null,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000004",
+    "filed": "2026-02-13",
+    "trailing_value": -45,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 155,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000004",
+    "filed": "2026-02-13",
+    "sources": []
+  }
+]

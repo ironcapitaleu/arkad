@@ -444,6 +444,12 @@ quarter of silver:
 4. The quarter is the first value minus the second. If several pairs exist, the shortest first
    value wins.
 
+**Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value, also a fourth quarter
+of silver. The two values are then on two bases, or the filer got a refund, and the filings do not say which. For example, Honeywell
+reports 416 million USD for the six months of 2025 and 375 million for the nine months. The TTM value still counts the
+difference, because the quarters of a year add up to the year. A filed quarter below zero keeps its value
+([ADR 0197](../docs/adr/0197-no-derived-capital-expenditures-below-zero.md)).
+
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
 the previous period end up to the period end, so a quarter of 14 weeks in a 53-week year needs no

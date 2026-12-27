@@ -1,0 +1,107 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-01-01",
+    "period_end": "2025-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": -5,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000001",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-03-31",
+        "quarters": 1,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-01-01",
+    "period_end": "2025-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 416,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "filing_id": "sec:0000000001-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000002",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-06-30",
+        "quarters": 2,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-01-01",
+    "period_end": "2025-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 375,
+    "rule": "us-gaap/total/capital-expenditures@1",
+    "filing_id": "sec:0000000001-25-000003",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000003",
+        "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+        "period_end": "2025-09-30",
+        "quarters": 3,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-01-01",
+    "period_end": "2025-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 900,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000001-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000002",
+        "element": "NetCashProvidedByUsedInOperatingActivities",
+        "period_end": "2025-06-30",
+        "quarters": 2,
+        "copy_rank": 0
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-01-01",
+    "period_end": "2025-09-30",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 800,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000001-25-000003",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-25-000003",
+        "element": "NetCashProvidedByUsedInOperatingActivities",
+        "period_end": "2025-09-30",
+        "quarters": 3,
+        "copy_rank": 0
+      }
+    ]
+  }
+]

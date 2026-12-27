@@ -218,17 +218,27 @@ WITH
   reported_lines AS (
     -- A quarterly line without a row in `newest_fourth_quarters` keeps its value as the
     -- `trailing_value`. An annual line has none.
+    -- Capital expenditures below zero in a derived quarter show that its two values are on two bases. The quarter then has
+    -- no value. Its `trailing_value` stays, because the quarters of a year add up to the year.
     SELECT
-      line.*,
+      line.* EXCEPT (is_on_two_bases) REPLACE (
+        IF(line.is_on_two_bases, NULL, line.value) AS value,
+        IF(line.is_on_two_bases, [], line.sources) AS sources
+      ),
       CASE
         WHEN line.block = 'annual' THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value
     FROM (
-      SELECT * FROM filed_lines
-      UNION ALL
-      SELECT * FROM year_to_date_lines
+      SELECT
+        *,
+        block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases
+      FROM (
+        SELECT * FROM filed_lines
+        UNION ALL
+        SELECT * FROM year_to_date_lines
+      )
     ) AS line
     LEFT JOIN newest_fourth_quarters AS fourth
       ON fourth.cik = line.cik
