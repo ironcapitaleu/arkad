@@ -3,10 +3,10 @@ name: xbrl-standardization
 description: >
   Use when work on the xbrl crate turns filed facts into standardized facts: mapping US GAAP
   concepts to standard concepts, alias lists, resolution tiers and confidence levels, identity
-  checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, a
-  missing or wrong figure of a company, or adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
+  checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
+  adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.4.0
+version: 0.3.9
 ---
 
 # XBRL Standardization
@@ -40,44 +40,6 @@ The finding of a failed check carries the weakest confidence of its inputs.
 A fact with the axis `LegalEntity` belongs to one registrant of a combined report. Never map it to the filer by the name
 of its member. `adapter::edgar::registrant::FilerFacts` does it only if the filing proves the member
 (`xbrl/DESIGN.md`, "Coregistrants").
-
-## Order of Work for a Missing or Wrong Figure
-
-Follow these steps for every figure and every company. If a step gives no answer, go to the next step. If a synonym rule
-gives a value, still do step 3. Rules name the line, and the linkbase of the filing decides if the line is the total or only a
-part ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md)).
-
-1. **Look for an existing rule.** Search the resolution rules, the ADRs, and the open PRs. The ADR names the
-   `TRANSFORM_VERSION` of the rule. The Linear project "Data Quality" names the version of the last full replay. If the rule
-   is newer, it waits for a replay, so build nothing.
-2. **Check the synonym rules.** If an element does not always mean the figure, never add it to a list. If it does, add it
-   as "Resolution Procedure" says.
-3. **Let the filing prove the line.** In its calculation linkbase, find a line whose place is known, such as the income tax
-   for the pretax income, or the operating income for the revenue. The lines must add up to the filed value, and no other
-   line of the same kind can stand next to the line. For example, a second revenue makes the first one a part. ADR 0183 and
-   ADR 0185 hold the exact tests. If the line is only a part, use the proven total (ADR 0188, decision 2 and Amendment 1).
-   This step also finds an element of the filer, and a standard element that usually has another meaning. A filing without
-   a linkbase, such as most filings before `2013q3`, gives no answer here.
-4. **Prove that the figure is rightly empty.** This needs a named reason, such as a fund without revenue. "The filing has no
-   such line" needs two facts: the statement shows no such line, and no standard element of the figure is in the
-   filing. Read the lines and their labels from the presentation and label linkbases, never from an HTML page. Write the
-   reason and the accession number into the ticket. Exception: if the complete statement has no line of capital
-   expenditures and no unclear line, such as "other investing activities", the value is 0
-   ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), decisions 3 and 4).
-5. **If nothing decides, change nothing.** A present value stays and counts as not proven. An empty figure stays empty.
-   Name it in the ticket as an open gap, never as a success.
-
-For each new rule:
-
-- Write one rule for all companies. The only exception is an entry in `EXTENSION_CONCEPTS`, which the owner approves
-  ([ADR 0174](../../../docs/adr/0174-an-approved-extension-concept-of-one-company.md)).
-- Before you build it, count the companies that it reaches. Name the filings that prove it, with their accession numbers.
-- If more than one line passes the proof, fill no gap. A present value stays.
-- If the rule replaces or removes a present figure, also one from another filing, run the benchmark first (ADR 0188,
-  decision 4).
-
-The linkbase cannot prove every figure. It holds no division, so it proves few earnings per share. It also does not say
-which subtotal is the operating income of a filer that uses no known element for it.
 
 ## Resolution Procedure
 
