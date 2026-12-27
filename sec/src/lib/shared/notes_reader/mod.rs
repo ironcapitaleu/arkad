@@ -1,7 +1,7 @@
 //! # Notes Reader
 //!
-//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables and the filed sums of `cal` of one
-//! Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
+//! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables, the filed sums of `cal`, and the labels of their
+//! lines in `pre` of one Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
 //! [`bucket_filings`], which send one filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
@@ -68,7 +68,8 @@ const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCas
 const CASH_FLOW_STATEMENT: &str = "CF";
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
-/// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
+/// and `version`, the `tag` rows of its members, and the filed sums of its selected filings with the labels
+/// that the cash flow statement gives their lines.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.

@@ -495,7 +495,7 @@ pub struct FilingRows {
   (Amendment 1 of the same ADR). A unit of `transform_version` 42 or later holds the replaced and the confirmed values. A
   unit of an older version has the value of the other rules, until a full replay writes the unit again.
 - The label of a line decides if a payment for productive assets is a capital expenditure (Amendment 2 of the same ADR). A
-  unit of `transform_version` 48 or later leaves out the takeovers. A unit of an older version counts them, until a full
+  unit of `transform_version` 48 or later leaves out the purchases of businesses, intangible assets, and digital assets. A unit of an older version counts them, until a full
   replay writes the unit again.
 - A line that the filing reports only by member can prove the filed sum too (Amendment 3 of the same ADR). A unit of
   `transform_version` 49 or later holds these values. A unit of an older version has no value there, or one that is not

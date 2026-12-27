@@ -124,10 +124,10 @@ of property, and theirs is capital spending.
 **Decision.**
 
 1. **If a name counts only through the word `productiveasset`, the label of the filer sorts the line.** The line does not count if
-   a label names a purchase of a business or of another asset, with a word such as `acquisition`, `business`, `merger`, or
-   `digitalasset`.
-2. **It still counts if a label has a counted word**, such as "Acquisition of property and equipment", if no label has such a
-   word, or if the filing gives no label.
+   a label names a purchase of a business or of another asset, with a word such as `acquisition`, `business`, `merger`,
+   `intangible`, or `digitalasset`.
+2. **It still counts in three cases.** A label names a counted line, such as "Acquisition of property and equipment". Or no label
+   names another purchase. Or the filing gives no label.
 3. **If no other line counts, the zero replaces the value of an element whose label names another purchase.** Without this, the alias keeps
    the amount that the label rules out.
 4. **The labels come from the filing.** A Notes filing gives the label of its cash flow statement (`pre.tsv`). An instance filing
@@ -152,7 +152,10 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
   8,583 million USD in 2025, without the 3,453 million of "Acquisitions of Generation Facilities" (0000004904-26-000013). Norfolk
   Southern leaves out its purchase of a railway line (0001628280-25-046128). Brookdale and Sonida leave out purchases of senior
   homes. A filer that reports the same purchase under `PaymentsToAcquireRealEstate` still counts it, so two such companies can differ.
-- A takeover with a label that has none of the words still counts.
+- A takeover with a label that has none of the words still counts. So does one in a filing that proves no sum.
+- If the 10-K names the takeover and the 10-Q does not, the derived fourth quarter is too low.
+- **The two lanes can sort one line differently**, because the label file does not say which label the statement shows. Of
+  210 lines in 205 filings, one differs: NextNav (0001554855-25-001955).
 - The Notes lane reads `pre.tsv`, so a replay reads more.
 - `TRANSFORM_VERSION` goes to 48. The stored values change only after a full replay.
 
