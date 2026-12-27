@@ -49,6 +49,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    `OPTIONAL_CONCEPTS`), use it (Tier 1: Exact)
 2. If it is a later concept of that alias list, a part that the filing reports with no other part
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
+   - A filed revenue of zero gives way to the only revenue that the calculation linkbase of the filer adds to its gross profit
+     or income (`core::zero_revenue`)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
      part counts if it is the only addition on the way to the operating income, apart from gains after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this

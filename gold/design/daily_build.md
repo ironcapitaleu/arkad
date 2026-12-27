@@ -203,7 +203,7 @@ still counts.
 | `metrics` | Value of a metric | `cik`, `block`, `period_end`, `metric`, `value` (`FLOAT64`), `amount` (`BIGNUMERIC`) | `financials.*.metrics` |
 | `screener` | Company | `cik` and each column of `screener.json` except `ticker`, `name`, `currency`, `active`, `latest_filed`, and `template` | `screener.json` |
 | `segments` | Segment and fiscal year | `cik`, `axis` (`business`, `geographic`, `product`, or `subsegment`), `parent_member` (null except for a part or a product inside a business segment), `member`, `name`, `full_name`, `name_source` (`filed` or `rule`), `fiscal_year_end`, `revenue`, `operating_income`, `template`, `revenue_fact`, `operating_income_fact` | `segments`, `provenance.segments` |
-| `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed` | `share_counts.counts` |
+| `share_counts` | Share count as filed | `cik`, `concept`, `kind`, `measure`, `place`, `member`, `name`, `period_start`, `period_end`, `value` (`BIGNUMERIC`), `filed`, `filing_id`, `axis`, `element` | `share_counts.counts`, `provenance.share_counts` |
 | `line_facts` | Value of a line with facts and filed fact | `cik`, `block`, `period_end`, `concept`, `rule`, `year_to_date_difference`, `sign`, `reason`, `element`, `value`, `fact_period_start`, `fact_period_end`, `filing_id` | `provenance` |
 | `customers` | Company, fiscal year, and customer | `cik`, `fiscal_year`, `fiscal_year_end`, `member`, `name`, `share` (`BIGNUMERIC`), `customer_cik`, `accession_number`, `filed`, `is_group` (`BOOLEAN`) | `large_customers`, `dependent_companies` |
 | `files` | Gold file | `path`, `cik` (null for the two list files), `kind` (`companies`, `screener`, or `company`), `schema_version`, `body` (the JSON text) | The release |
@@ -266,9 +266,9 @@ alias rule and a part rule, because no other rule that copies one fact gives a s
 `operating_income_fact` hold it. A value with two or more inputs has none, because `mirror_filed_amounts` holds no
 amount with dimensions.
 
-The counts of `shares` do not pass through `line_facts` either. `mirror_share_totals` holds the `element` of each total
-and class with one input. `shares.sql` passes it on in the column `fact`, with the filing, the count as filed, and the
-splits after it.
+The counts of shares do not pass through `line_facts` either. `mirror_share_totals` and `mirror_share_counts` hold the
+`element` of each candidate with one input. `shares.sql` and `share_counts.sql` pass it on with the filing. The column
+`fact` of `shares` also holds the count as filed and the splits after it.
 
 A fact that the value leaves out comes from the same filing and period as a fact that counts. Its `reason`
 says why it does not count:
@@ -445,7 +445,7 @@ totals.
 `mirror_share_counts` holds one row per candidate of a share-count concept, as filed
 ([ADR 0144](../../docs/adr/0144-one-concept-per-filed-share-count.md)). It has the columns
 `filing_id`, `cik`, `concept`, `kind`, `measure`, `place`, `axis`, `member`, `period_start`,
-`period_end`, `value`, `rule`, `filed`, `accepted`, `source`, and `unit_key`:
+`period_end`, `value`, `rule`, `element`, `filed`, `accepted`, `source`, and `unit_key`:
 
 - **`kind` and `measure`** come from one list in `refresh_mirror.sql`, which names each standard
   concept of a share count. The test `gold/tests/it/share_count_list.rs` compares the list with
@@ -816,8 +816,9 @@ error names the file and the check:
 7. `segment_years`: each date of `segments.fiscal_year_ends` is a date of
    `financials.annual.period_ends`.
 8. `provenance`: each fact of `provenance.segments` is the value of its segment, and each fact of
-   `provenance.shares` times its later splits is the count, rounded to a whole share. A value of these two parts
-   has at most one fact. The facts of each entry of `provenance.values` give the value of its line, and the file
+   `provenance.shares` times its later splits is the count, rounded to a whole share. Each period of
+   `provenance.share_counts` is a period of the same count in `share_counts`. A value of these three parts has at most
+   one fact. The facts of each entry of `provenance.values` give the value of its line, and the file
    holds each fact and each rule that an entry names. An entry names each fact once. It names at least
    one fact, unless it has the rule `us-gaap/none-reported/capital-expenditures@1` and its value is 0. A
    value has at most one entry, and a rule has one text.
@@ -1028,9 +1029,9 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-The estimate for a daily run with changed units and without a new Notes unit is 45.9 to 47.5 GB: the 40.80 GB of the
+The estimate for a daily run with changed units and without a new Notes unit is 46.3 to 47.9 GB: the 40.80 GB of the
 other steps, 3.9 to 5.5 GB for step 4, 1.1 GB for the debt, the interest expense, and the stock-based compensation, and
-0.1 GB for the facts of `shares`. The measured runs hold none of these facts. 30 runs of 47.5 GB bill about 1,430 GB, about 330 GB above
+0.5 GB for the facts of the shares. The measured runs hold none of these facts. 30 runs of 47.9 GB bill about 1,440 GB, about 340 GB above
 the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new
 filing.
 

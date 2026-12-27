@@ -1,4 +1,4 @@
--- Table: share_counts. Inputs: gold.mirror_share_counts, gold.mirror_filings, gold.mirror_member_labels. Tickets: STA-898.
+-- Table: share_counts. Inputs: gold.mirror_share_counts, gold.mirror_filings, gold.mirror_member_labels. Tickets: STA-898, STA-1147.
 -- One row per share count of a company as filed: per CIK, concept, place, member, and period.
 -- gold/DESIGN.md, "`share_counts`", holds the rules. No step adds up counts or adjusts a value for a
 -- split.
@@ -14,7 +14,9 @@ WITH
       share_count.kind,
       share_count.measure,
       share_count.place,
+      share_count.axis,
       share_count.member,
+      share_count.element,
       share_count.period_start,
       share_count.period_end,
       share_count.value,
@@ -94,6 +96,9 @@ SELECT
   latest.period_start,
   latest.period_end,
   latest.value,
-  latest.filed
+  latest.filed,
+  latest.filing_id,
+  latest.axis,
+  latest.element
 FROM latest
 LEFT JOIN filed_labels USING (cik, member)
