@@ -35,6 +35,12 @@ weakest confidence of the inputs of a failed check tells what the failure means:
 
 The finding of a failed check carries the weakest confidence of its inputs.
 
+## Combined Reports
+
+A fact with the axis `LegalEntity` belongs to one registrant of a combined report. Never map it to the filer by the name
+of its member. `adapter::edgar::registrant::FilerFacts` does it only if the filing proves the member
+(`xbrl/DESIGN.md`, "Coregistrants").
+
 ## Resolution Procedure
 
 When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
