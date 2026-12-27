@@ -47,7 +47,7 @@ use super::unit::Unit;
 ///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one
 ///    of its lines is not, because the section is then not proven. A line without a value counts as zero, and at
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
-///    proves nothing. The lines of a section total can add up only without the weights of the linkbase. The filer then
+///    proves nothing. For some filers, the lines of a section total add up only without the weights of the linkbase. The filer then
 ///    reports each line as cash in or cash out, so the sign of the value gives the direction. This case needs a
 ///    counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
@@ -118,7 +118,12 @@ pub fn add_filed_sums(
                     .or_else(|| counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values)))
                     .or_else(with_members)
                     .or_else(|| {
-                        let shows_direction_by_sign = !sums.prove_a_section(sorter, values)
+                        let has_section_total = rule
+                            .section_totals
+                            .iter()
+                            .any(|total| values.contains_key(total));
+                        let shows_direction_by_sign = has_section_total
+                            && !sums.prove_a_section(sorter, values)
                             && unweighted.prove_a_section(sorter, values);
                         shows_direction_by_sign
                             .then(|| counted_lines(sorter, &unweighted, values))?
@@ -377,13 +382,13 @@ impl<'a> FiledSums<'a> {
             .collect()
     }
 
-    /// Returns `true` if the lines of a section total of the rule give its filed value.
+    /// Returns `true` if the lines of a section total of the rule give its filed value. A sum with another section total
+    /// as a line does not count, because it says nothing about the lines of that total.
     fn prove_a_section(&self, sorter: &LineSorter<'_>, values: &Values<'_>) -> bool {
-        self.proven(sorter, values, |parent, _| {
-            sorter.rule.section_totals.contains(parent)
-        })
-        .iter()
-        .any(|lines| !lines.is_empty())
+        let is_section = |concept: &ConceptName| sorter.rule.section_totals.contains(concept);
+        self.proven(sorter, values, |parent, _| is_section(parent))
+            .iter()
+            .any(|lines| !lines.is_empty() && !lines.iter().any(|line| is_section(line.concept)))
     }
 
     /// Returns `true` if a counted line that is cash out or has a conflict stands below a sum that `is_root`
@@ -1719,6 +1724,53 @@ mod tests {
         )];
 
         let result = values(&rows, &SONIC);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_positive_value_when_the_purchases_below_zero_stand_below_a_subtotal() {
+        let rows = [
+            (INVESTING, -508),
+            (CONTINUING, -508),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+            (PROPERTY_SALE, 82),
+        ];
+        let sums = [
+            ("cash", INVESTING, CONTINUING, 1),
+            ("cash", CONTINUING, PROPERTY, -1),
+            ("cash", CONTINUING, ACQUISITIONS, -1),
+            ("cash", CONTINUING, PROPERTY_SALE, 1),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_below_zero_when_the_filing_has_no_investing_total() {
+        let rows = [
+            (CHANGE_IN_CASH, -90),
+            (OPERATING, 500),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, PROPERTY, -1),
+            ("cash", CHANGE_IN_CASH, ACQUISITIONS, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(-150),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &sums);
 
         assert_eq!(result, expected_result);
     }

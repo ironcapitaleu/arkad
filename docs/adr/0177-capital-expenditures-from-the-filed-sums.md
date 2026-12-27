@@ -311,9 +311,9 @@ It adds one case to the proof of decision 1.
 cash flow was 299.8 million too high. The fourth quarter was -262.5 million, because the 10-Qs report the purchases above
 zero.
 
-**Decision.** The lines of the investing total can add up only without the weights of the linkbase. The sign of each value
-then gives the direction of its cash, and the filed sum takes the lines below zero as cash out. If the lines also add up with
-the weights, the weights decide. The case gives a value only if a line is counted, so it never gives the zero of decision 3.
+**Decision.** For some filers, the lines of the investing total add up only without the weights of the linkbase. The sign
+of each value then gives the direction of its cash, and the filed sum takes the lines below zero as cash out. If the lines
+also add up with the weights, the weights decide. The case gives a value only if a line is counted, so it never gives the zero of decision 3.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2024q1`, `2026_02`, and `2026_08`.
 The program was not committed.
