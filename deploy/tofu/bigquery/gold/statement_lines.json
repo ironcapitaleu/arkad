@@ -32,7 +32,7 @@
       "name": "value",
       "type": "BIGNUMERIC",
       "mode": "NULLABLE",
-      "description": "The value of the line"
+      "description": "The value of the line. NULL for a derived quarter of `CapitalExpenditures` below zero"
     },
     {
       "name": "derived",
@@ -62,7 +62,7 @@
       "name": "sources",
       "type": "RECORD",
       "mode": "REPEATED",
-      "description": "The standardized facts behind the value: one, two for a quarter from year-to-date values, or those of the revenue and of the cost for a gross profit that the build derives. Empty for a line without facts",
+      "description": "The standardized facts behind the value: one, two for a quarter from year-to-date values, or those of the revenue and of the cost for a gross profit that the build derives. Empty for a line without facts or without a value",
       "fields": [
         {
           "name": "sign",

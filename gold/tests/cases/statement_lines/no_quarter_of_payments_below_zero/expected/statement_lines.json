@@ -1,0 +1,128 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "CapitalExpenditures",
+    "value": -5,
+    "derived": false,
+    "filing_id": "sec:0000000001-25-000001",
+    "filed": "2025-04-29",
+    "trailing_value": -5,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/total/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000001",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-03-31",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-06-30",
+    "concept": "CapitalExpenditures",
+    "value": 421,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000002",
+    "filed": "2025-07-24",
+    "trailing_value": 421,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/total/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000002",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-06-30",
+            "quarters": 2,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/total/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000001",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-03-31",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "CapitalExpenditures",
+    "value": null,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000003",
+    "filed": "2025-10-23",
+    "trailing_value": -41,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "OperatingCashFlow",
+    "value": -100,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000003",
+    "filed": "2025-10-23",
+    "trailing_value": -100,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/alias/operating-cash-flow@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000003",
+            "element": "NetCashProvidedByUsedInOperatingActivities",
+            "period_end": "2025-09-30",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "OperatingCashFlow",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/alias/operating-cash-flow@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000002",
+            "element": "NetCashProvidedByUsedInOperatingActivities",
+            "period_end": "2025-06-30",
+            "quarters": 2,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "OperatingCashFlow",
+        "year_to_date_difference": true
+      }
+    ]
+  }
+]

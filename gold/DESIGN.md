@@ -76,7 +76,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 - **Windows of days.** If more than one value lies in a window of days, such as 355 to 375 days
   earlier, the value nearest to 365 days counts. On a tie, the later value counts. The same months of the
   year before in a TTM value follow their own order ("`screener.json`").
-- **`null`** means that silver has no value. A reader shows "no value" for it, never 0.
+- **`null`** means that silver has no value, or that gold shows none, as "Quarters From Year-to-Date Values" says. A reader shows "no value" for it, never 0.
 - **Periods** run oldest first.
 
 ## Current Rows
@@ -451,6 +451,11 @@ quarter of silver:
    `proven-part`.
 4. The quarter is the first value minus the second. If several pairs exist, a pair with the same start wins,
    then the shortest first value, then the pair with the nearest starts.
+
+**Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value. This includes a
+fourth quarter that silver derives. The two values are then on two bases, or the filer got a refund, and the filings do not say which. The TTM value still counts the
+difference, because the quarters of a year add up to the year. A filed quarter below zero keeps its value
+([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
 
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
