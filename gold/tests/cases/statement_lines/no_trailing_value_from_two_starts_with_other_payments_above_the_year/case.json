@@ -1,0 +1,6 @@
+{
+  "description": "Silver holds no fourth quarter, because the year and the nine months start one day apart. Gold derives it. The nine months also count a purchase of real estate and are 400, and the year is 100. So the quarter has no trailing value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

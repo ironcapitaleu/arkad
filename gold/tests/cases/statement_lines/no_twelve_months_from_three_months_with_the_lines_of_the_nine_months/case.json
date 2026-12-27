@@ -1,0 +1,6 @@
+{
+  "description": "The three months of 2025 are 90 and stay below the year of 100. But they have the filed lines of the nine months, which are 400. So the three months and the year count different payments, and the twelve months that end at 2026-03-31 have no value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
