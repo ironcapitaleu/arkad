@@ -11,5 +11,18 @@
     "latest_filed": "2026-12-03",
     "template": null,
     "template_rule": null
+  },
+  {
+    "cik": "0001652044",
+    "name": "Alphabet Inc.",
+    "tickers": [
+      "GOOGL"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": null,
+    "latest_filed": "2026-12-03",
+    "template": null,
+    "template_rule": null
   }
 ]

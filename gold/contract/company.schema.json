@@ -298,7 +298,7 @@
               "member": { "type": ["string", "null"], "minLength": 1 },
               "axis": { "description": "The axis of the class or the component, as in `dimensions` of `shares`. Null for the place `company`.", "type": ["string", "null"], "minLength": 1 },
               "element": { "type": "string", "pattern": "^\\S+$" },
-              "period_starts": { "description": "The first day of each period, null for a balance.", "type": "array", "items": { "$ref": "#/$defs/nullable_date" } },
+              "period_starts": { "description": "The first day of each period, null for a balance, and for a flow whose start the source does not give.", "type": "array", "items": { "$ref": "#/$defs/nullable_date" } },
               "period_ends": { "$ref": "#/$defs/dates" },
               "accession_numbers": { "type": "array", "items": { "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" } }
             }

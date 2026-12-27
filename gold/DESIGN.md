@@ -1178,7 +1178,7 @@ A count has no row in two cases:
 The list **`share_counts`** is optional. It names the filing and the element of each value of `share_counts.counts`,
 which is the count as filed. So an entry repeats no value and names no rule. It has one entry per concept, place, member,
 axis, and element, with the arrays `period_starts`, `period_ends`, and `accession_numbers` of equal length. The
-`period_starts` hold null for a balance.
+`period_starts` hold null for a balance, and for a flow whose start the source does not give.
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
 are in `left_out` with the reason `not_capital_expenditure`.

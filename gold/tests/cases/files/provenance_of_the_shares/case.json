@@ -1,5 +1,5 @@
 {
-  "description": "The provenance names the filed fact of each count of `shares` with the splits that the fact does not hold yet: the total of a date with no member, then the count of a class. The count of `CommonClassB` and the total of 2026-07-31 name no fact, so they have no row. Each value of `share_counts` names its filing and its element, in one entry per concept, place, member, axis, and element. The issued shares have no element, so they have no entry.",
+  "description": "The provenance names the filed fact of each count of `shares` with the splits that the fact does not hold yet: the total of a date with no member, then the count of a class. The count of `CommonClassB` and the total of 2026-07-31 name no fact, so they have no row. Each value of `share_counts` names its filing and its element, in one entry per concept, place, member, axis, and element. The issued shares have no element, so they have no entry. Alphabet has a count in `share_counts` and none in `shares`, so its section has an entry and no rule.",
   "sql": "files.sql",
   "mode": "select",
   "args": {}

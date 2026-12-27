@@ -78,5 +78,21 @@
     "filing_id": "sec:0001640147-26-000010",
     "axis": null,
     "element": null
+  },
+  {
+    "cik": "0001652044",
+    "concept": "SharesOutstanding",
+    "kind": "common",
+    "measure": "outstanding",
+    "place": "company",
+    "member": null,
+    "name": null,
+    "period_start": null,
+    "period_end": "2026-09-30",
+    "value": 12294,
+    "filed": "2026-10-28",
+    "filing_id": "sec:0001652044-26-000084",
+    "axis": null,
+    "element": "CommonStockSharesOutstanding"
   }
 ]

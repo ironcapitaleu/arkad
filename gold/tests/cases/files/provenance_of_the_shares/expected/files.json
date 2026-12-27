@@ -1,6 +1,6 @@
 [
   {
-    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\"],\"name\":[\"Snowflake Inc.\"],\"tickers\":[[\"SNOW\"]]}}",
+    "body": "{\"schema_version\":2,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\",\"0001652044\"],\"name\":[\"Snowflake Inc.\",\"Alphabet Inc.\"],\"tickers\":[[\"SNOW\"],[\"GOOGL\"]]}}",
     "kind": "companies",
     "path": "companies.json",
     "schema_version": "2"
@@ -13,7 +13,14 @@
     "schema_version": "4"
   },
   {
-    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\"],\"ticker\":[\"SNOW\"],\"name\":[\"Snowflake Inc.\"],\"currency\":[\"USD\"],\"latest_quarter_end\":[null],\"active\":[true],\"latest_filed\":[\"2026-12-03\"],\"template\":[null],\"revenue_ttm\":[null],\"revenue_growth_ttm\":[null],\"gross_margin_ttm\":[null],\"operating_margin_ttm\":[null],\"pretax_margin_ttm\":[null],\"net_income_ttm\":[null],\"net_margin_ttm\":[null],\"research_development_share_ttm\":[null],\"free_cash_flow_ttm\":[null],\"free_cash_flow_margin_ttm\":[null],\"cash_and_investments\":[null],\"long_term_debt\":[null],\"net_debt\":[null],\"equity\":[null],\"shares_outstanding\":[null],\"shares_change_1y\":[null]}}",
+    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-23\",\"company\":{\"cik\":\"0001652044\",\"name\":\"Alphabet Inc.\",\"tickers\":[\"GOOGL\"],\"currency\":\"USD\",\"fiscal_year_end_month\":12,\"sic\":null,\"template\":null,\"template_rule\":null},\"financials\":{\"annual\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}},\"quarterly\":{\"period_ends\":[],\"lines\":{},\"derived\":{},\"metrics\":{\"gross_margin\":[],\"operating_margin\":[],\"net_margin\":[],\"research_development_share\":[],\"free_cash_flow\":[],\"free_cash_flow_margin\":[],\"shareholder_returns\":[],\"cash_and_investments\":[],\"revenue_growth\":[]}}},\"shares\":{\"period_ends\":[],\"shares_outstanding\":[],\"split_factor\":[],\"classes\":[]},\"share_counts\":{\"counts\":[{\"concept\":\"SharesOutstanding\",\"kind\":\"common\",\"measure\":\"outstanding\",\"place\":\"company\",\"member\":null,\"name\":null,\"period_starts\":null,\"period_ends\":[\"2026-09-30\"],\"values\":[12294],\"filed\":[\"2026-10-28\"]}],\"splits\":[]},\"segments\":{\"fiscal_year_ends\":[],\"segments\":[]},\"filings\":{\"accession_number\":[],\"form\":[],\"filed\":[],\"period_of_report\":[],\"fiscal_year\":[],\"fiscal_period\":[]},\"provenance\":{\"rules\":[],\"facts\":{\"element\":[],\"value\":[],\"period_start\":[],\"period_end\":[],\"accession_number\":[]},\"values\":[],\"share_counts\":[{\"concept\":\"SharesOutstanding\",\"place\":\"company\",\"member\":null,\"axis\":null,\"element\":\"CommonStockSharesOutstanding\",\"period_starts\":[null],\"period_ends\":[\"2026-09-30\"],\"accession_numbers\":[\"0001652044-26-000084\"]}]}}",
+    "cik": "0001652044",
+    "kind": "company",
+    "path": "companies/0001652044.json",
+    "schema_version": "4"
+  },
+  {
+    "body": "{\"schema_version\":4,\"as_of\":\"2026-12-23\",\"columns\":{\"cik\":[\"0001640147\",\"0001652044\"],\"ticker\":[\"SNOW\",\"GOOGL\"],\"name\":[\"Snowflake Inc.\",\"Alphabet Inc.\"],\"currency\":[\"USD\",\"USD\"],\"latest_quarter_end\":[null,null],\"active\":[true,true],\"latest_filed\":[\"2026-12-03\",\"2026-12-03\"],\"template\":[null,null],\"revenue_ttm\":[null,null],\"revenue_growth_ttm\":[null,null],\"gross_margin_ttm\":[null,null],\"operating_margin_ttm\":[null,null],\"pretax_margin_ttm\":[null,null],\"net_income_ttm\":[null,null],\"net_margin_ttm\":[null,null],\"research_development_share_ttm\":[null,null],\"free_cash_flow_ttm\":[null,null],\"free_cash_flow_margin_ttm\":[null,null],\"cash_and_investments\":[null,null],\"long_term_debt\":[null,null],\"net_debt\":[null,null],\"equity\":[null,null],\"shares_outstanding\":[null,null],\"shares_change_1y\":[null,null]}}",
     "kind": "screener",
     "path": "screener.json",
     "schema_version": "4"

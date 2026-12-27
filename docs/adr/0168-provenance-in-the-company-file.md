@@ -309,9 +309,10 @@ against the filings.
 
 | Option | Result |
 | ------ | ------ |
-| **The filing and the element per count, grouped (chosen)** | No value twice. The lists grow with the 2.4 million counts |
+| **The filing and the element per count, grouped (chosen)** | No value twice. A count adds about 45 bytes, so the files grow by about 0.1 GB in total, before compression. This is an estimate |
 | One row per count with the full fact, as for `segments` | Repeats the value, the dates, and the element of each of the 2.4 million counts |
-| New columns in `share_counts.counts` | The company page loads them with each visit, but reads them only on a click |
+| New columns in `share_counts.counts` | The company page loads them with each visit, but reads them only on a click. The build of the site moves only `provenance` out of the company file |
+| A fixed element per concept in SQL | Needs no run in the mode `full`, because each concept has one alias today. It names a wrong element as soon as a concept gets a second alias |
 
 ### Consequences
 
@@ -323,3 +324,9 @@ against the filings.
 - `gold.mirror_share_counts` in dev on 2026-12-27: each count has an alias rule, `core/share-total/class@3`, or
   `core/share-total/component@1`. Each of these rules copies one fact.
 - `gold.share_counts` in dev holds 2,393,288 counts on 2026-12-26.
+- `scripts/gold-files/factsFiles.mjs` of `ironcapitaleu/frontend` at commit `b45e62b` moves `provenance` into a facts
+  file per group of companies, which the page loads on a click
+  ([factsFiles.mjs](https://github.com/ironcapitaleu/frontend/blob/b45e62b/scripts/gold-files/factsFiles.mjs), accessed
+  2026-12-27).
+- `gold.share_counts` in dev on 2026-12-27: no count of a balance has a `period_start`, so the comparison of the periods
+  finds each balance.

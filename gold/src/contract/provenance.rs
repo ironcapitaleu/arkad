@@ -45,6 +45,9 @@ const MAX_PRODUCT_ERROR: f64 = 1e-15;
 /// It also fails if a fact of a segment differs from the value of the segment, names no value of
 /// `segments`, names a rule that the section does not explain, or if two facts name one value. A fact of
 /// the shares fails for the same reasons, but its value times the later splits must give the count.
+///
+/// It also fails if an entry of `provenance.share_counts` names a period without a count in
+/// `share_counts`, or if two entries name one period of a count.
 pub fn check_provenance(body: &Value) -> Result<(), CheckFailure> {
     let provenance = &body["provenance"];
     let mut seen_rules = BTreeSet::new();
@@ -667,6 +670,15 @@ mod tests {
                 "concept": "SharesBoughtBack", "place": "company", "member": null,
                 "period_starts": ["2021-01-01", "2021-10-01"],
                 "period_ends": ["2021-12-31", "2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "class", "member": "CommonClassA",
+                "period_starts": null, "period_ends": ["2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "class", "member": "CommonClassB",
+                "period_starts": null, "period_ends": ["2021-12-31"]
+            }, {
+                "concept": "SharesOutstanding", "place": "component", "member": "CommonClassA",
+                "period_starts": null, "period_ends": ["2021-12-31"]
             }]},
             "provenance": {
                 "rules": [{"rule": rule}],
@@ -681,6 +693,15 @@ mod tests {
                     "concept": "SharesBoughtBack", "place": "company", "member": null,
                     "period_starts": ["2021-01-01", "2021-10-01"],
                     "period_ends": ["2021-12-31", "2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "class", "member": "CommonClassA",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "class", "member": "CommonClassB",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
+                }, {
+                    "concept": "SharesOutstanding", "place": "component", "member": "CommonClassA",
+                    "period_starts": [null], "period_ends": ["2021-12-31"]
                 }]
             }
         })
