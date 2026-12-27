@@ -312,8 +312,7 @@ mod tests {
     fn file_with_42_products() -> CompanyFile {
         let mut file = sample_company_file();
         let first = entry(SegmentAxis::Product, "0", [Some(1), None]);
-        let others =
-            (1..42).map(|n| entry(SegmentAxis::Product, &n.to_string(), [None, Some(n)]));
+        let others = (1..42).map(|n| entry(SegmentAxis::Product, &n.to_string(), [None, Some(n)]));
         file.segments.segments = std::iter::once(first).chain(others).collect();
         file
     }
@@ -326,7 +325,11 @@ mod tests {
         let expected_result = Ok((40, "41".to_owned(), "2".to_owned()));
 
         let result = call(&file, &input).map(|answer| {
-            let names: Vec<_> = answer.segments.into_iter().map(|entry| entry.name).collect();
+            let names: Vec<_> = answer
+                .segments
+                .into_iter()
+                .map(|entry| entry.name)
+                .collect();
             (names.len(), names[0].clone(), names[39].clone())
         });
 

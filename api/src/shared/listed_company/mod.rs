@@ -2,10 +2,12 @@
 //!
 //! Provides [`ListedCompany`], one entry of the list of companies.
 
+use serde::Serialize;
+
 use crate::shared::cik::Cik;
 
 /// One entry of the list of companies: the names by which a user can find a company.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct ListedCompany {
     /// The CIK, the key of the company file.
     pub cik: Cik,
