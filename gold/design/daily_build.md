@@ -340,8 +340,8 @@ measured bills with and without the variables.
   - `IncludesUnpaidClaims`. Some insurers report one line for the future policy benefits and the unpaid
     claims, and no line for the benefits alone
     ([ADR 0151](../../docs/adr/0151-statement-lines-per-template.md), Amendment 4).
-  - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with an element that
-    can also hold other amounts, such as restricted cash ([ADR 0187](../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
+  - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with another
+    element, such as the one for cash with restricted cash ([ADR 0187](../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.
 - It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, `unit`, and
