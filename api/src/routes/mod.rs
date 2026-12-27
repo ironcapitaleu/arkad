@@ -194,13 +194,6 @@ impl FromRef<AppState> for Option<McpServer> {
     }
 }
 
-impl FromRef<AppState> for Option<HeaderValue> {
-    /// Returns the origin of our website from the [`AppState`], or `None` if it holds none.
-    fn from_ref(state: &AppState) -> Self {
-        state.website_origin.clone()
-    }
-}
-
 /// Builds the router with `GET /health`, `/mcp`, and every `/v1` route, and gives the routes `state`.
 ///
 /// The router answers a path that no route matches with a `404` problem body. If

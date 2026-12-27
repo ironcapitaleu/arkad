@@ -17,7 +17,6 @@
 //! - [`openapi`]: `GET /v1/openapi.json`, the spec.
 //! - [`rate_limit_headers`]: Declares in the spec the headers that the quota step sets.
 
-use axum::extract::FromRef;
 use axum::middleware::{from_fn, from_fn_with_state};
 use utoipa::{Modify, OpenApi};
 use utoipa_axum::router::OpenApiRouter;
@@ -47,8 +46,7 @@ pub struct V1Spec;
 
 /// Builds the router of every `/v1` route together with its spec.
 ///
-/// The account routes check the credential and count the call with the ports of `state`. A browser
-/// lets a page of our website read their answers.
+/// The account routes check the credential and count the call with the ports of `state`.
 #[must_use]
 pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
     build(|account| {
@@ -56,7 +54,7 @@ pub fn router(state: &AppState) -> OpenApiRouter<AppState> {
             .route_layer(from_fn_with_state(state.clone(), enforce_quota))
             .route_layer(from_fn_with_state(state.clone(), check_access))
             .route_layer(from_fn(require_login_token))
-            .layer(website_access(FromRef::from_ref(state)))
+            .layer(website_access(state.website_origin.clone()))
     })
 }
 

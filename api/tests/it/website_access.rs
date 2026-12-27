@@ -129,3 +129,15 @@ async fn should_allow_no_origin_when_the_website_sends_a_preflight_to_mcp() {
 
     assert_eq!(result, expected_result);
 }
+
+#[tokio::test]
+async fn should_allow_no_origin_when_the_website_reads_a_route_outside_the_account() {
+    let path = "/v1/concepts";
+
+    let expected_result = None;
+
+    let response = send(Method::GET, path, WEBSITE).await;
+    let result = header(&response, ACCESS_CONTROL_ALLOW_ORIGIN);
+
+    assert_eq!(result, expected_result);
+}
