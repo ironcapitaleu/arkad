@@ -201,6 +201,8 @@ mod tests {
             "operating_income_above_revenue": {"version": 1, "count": 0, "companies": {}},
             "balance_mismatch": {"version": 1, "count": 0, "companies": {}},
             "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "cash_flow_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "comprehensive_income_mismatch": {"version": 1, "count": 0, "companies": {}},
         }});
 
         let result = json!(report);
@@ -240,6 +242,8 @@ mod tests {
             "operating_income_above_revenue": {"version": 1, "count": 0, "companies": {}},
             "balance_mismatch": {"version": 1, "count": 0, "companies": {}},
             "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "cash_flow_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "comprehensive_income_mismatch": {"version": 1, "count": 0, "companies": {}},
         }});
 
         report.add_company("0000320193", &body);

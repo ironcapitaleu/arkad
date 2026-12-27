@@ -30,6 +30,8 @@ the basis of the latest split.
 | FIG-2 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
 | FIG-1 | `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
 | STM-1 | `balance_mismatch` | `Assets` and `LiabilitiesAndEquity` differ by more than 0.5% of the larger one, and by more than 1 million |
+| STM-2 | `cash_flow_mismatch` | The sum of the operating, the investing, and the financing cash flow differs from `NetChangeInCash` by more than 0.5% of the largest of the four, and by more than 1 million. It does so with `ExchangeRateEffect` and without it |
+| STM-3 | `comprehensive_income_mismatch` | The sum of `NetIncome` and `OtherComprehensiveIncome` differs from `ComprehensiveIncome` by more than 0.5% of the largest of the three, and by more than 1 million |
 | STM-5 | `gross_profit_mismatch` | `Revenue` less `CostOfRevenue` differs from `GrossProfit` by more than 0.5% of the revenue, and by more than 1 million |
 | STM-6 | `operating_income_above_revenue` | `OperatingIncome` of a year or a quarter is above `Revenue`, and at least 1 million |
 
@@ -54,8 +56,17 @@ figures together. So if quarters stop but the year has figures, the company is a
 it shows if the company still files. It does not show when the figures stopped.
 
 The `STM` checks read the lines of each fiscal year and of each quarter. A period without one of the lines of a check is
-not tested. For `balance_mismatch` and `gross_profit_mismatch`, a gap at a threshold is no hit. The 1 million is in the
-currency of the file.
+not tested. For the checks whose name ends in `_mismatch`, a gap at a threshold is no hit. The 1 million is in the currency
+of the file.
+
+`cash_flow_mismatch` accepts either sum, because the file does not tell if the change in cash holds the exchange rate
+effect. Most of its companies have a hit period without `ExchangeRateEffect`, but have one in other periods. An example is
+Microsoft at 2019-09-30. The check finds nothing where silver calculates one of the lines from the others, with the rule
+`core/roll-up/net-change-in-cash@1`.
+
+`comprehensive_income_mismatch` skips a period with a noncontrolling interest. One line can then hold the share of the
+parent and another one the whole group, and the file does not tell which. The check finds nothing where silver calculates
+one of the lines from the others, with the rule `core/roll-up/comprehensive-income@1`.
 
 A frequent cause of a hit of `balance_mismatch` is a period with figures from two filings. A later filing changes one
 figure, and the file keeps the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from
@@ -157,6 +168,11 @@ script. The page needs no network.
   shares. The likely cause is a company that leaves its treasury shares out of its issued shares.
 - `missing_buyback`: treasury shares also rise without a buyback for cash, for example if a company
   keeps shares for the tax of its employees.
+- `cash_flow_mismatch`: a period can lack `ExchangeRateEffect` although the company has one. The other lines can then be
+  right, and only the effect is missing. For Microsoft, the gaps of the first three quarters of the fiscal year 2020 and
+  the effect of the fourth quarter add up to the effect of the year.
+- `cash_flow_mismatch`: a company with discontinued operations can file their cash flows in lines that gold does not have.
+  No such hit is traced to a filing.
 - The two checks of share counts: the filing date alone decides which splits a count holds. If a filing after a split
   repeats a count from before it, `missing_buyback` can give a false hit, and
   `issued_shown_as_outstanding` can miss one.
@@ -168,6 +184,8 @@ script. The page needs no network.
   0001835681-24-000069 is of May 2024 and names 2024-12-31.
 - `missing_newest_period`: a `10-KT` or a `10-QT` can cover a period that is neither a quarter nor a year.
   Gold has no figures for it, so the company can be a hit until its next report.
+- `comprehensive_income_mismatch`: a redeemable noncontrolling interest is in `TemporaryEquity`, which the check does not
+  read. No such hit is traced to a filing.
 - `gross_profit_mismatch`: a company can leave costs, such as an amortization, out of the cost line and still subtract
   them from its gross profit. No such hit is traced to a filing.
 - `operating_income_above_revenue`: a gain can be larger than the revenue. The usual case is a company that holds
