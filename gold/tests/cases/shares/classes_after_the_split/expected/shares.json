@@ -71,7 +71,7 @@
       }
     ],
     "fact": {
-      "filing_id": "sec:0000000002-21-000003",
+      "filing_id": "sec:0000000002-20-000002",
       "rule": "us-gaap/alias/shares-outstanding@1",
       "element": "CommonStockSharesOutstanding",
       "value": 2000000000,

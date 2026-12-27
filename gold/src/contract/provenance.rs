@@ -658,9 +658,9 @@ mod tests {
     #[test]
     fn should_pass_when_gold_rounds_the_product_to_a_whole_share() {
         let mut body = body_with_shares();
-        body["shares"]["shares_outstanding"][0] = json!(33);
-        body["provenance"]["shares"]["value"][0] = json!(100);
-        body["provenance"]["shares"]["later_splits"][0] = json!(0.333_333_333_333_333_3);
+        body["shares"]["shares_outstanding"][0] = json!(51);
+        body["provenance"]["shares"]["value"][0] = json!(101);
+        body["provenance"]["shares"]["later_splits"][0] = json!(0.5);
 
         let expected_result = Ok(());
 
@@ -672,12 +672,10 @@ mod tests {
     #[test]
     fn should_fail_when_the_product_is_one_share_off() {
         let mut body = body_with_shares();
-        body["shares"]["shares_outstanding"][0] = json!(101);
-        body["provenance"]["shares"]["value"][0] = json!(100);
-        body["provenance"]["shares"]["later_splits"][0] = json!(1);
+        body["shares"]["shares_outstanding"][0] = json!(13_240_000_001_i64);
 
         let expected_result = failed_provenance(
-            "The shares of 'all classes' at '2021-12-31' are 101, but the fact gives 100",
+            "The shares of 'all classes' at '2021-12-31' are 13240000001, but the fact gives 13240000000",
         );
 
         let result = check_provenance(&body);
