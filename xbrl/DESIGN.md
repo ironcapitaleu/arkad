@@ -2704,7 +2704,7 @@ the only line of the filing that passes the proof, with no gain or loss in the s
 the word `before` must say that it is the income before the income tax, such as "Income before income taxes". A label that names something else after `before`,
 such as "and other items", does not count. A noncontrolling interest can stand there, because the pretax income always holds
 it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
-taxonomy decides only if the filer has no other label with `before` (Amendment 3 of the same ADR).
+taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

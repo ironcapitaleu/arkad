@@ -158,8 +158,8 @@ impl Proof {
 /// with the weight -1, and passes test 3. The filer then taxes the part itself. In each such sum, no other line with
 /// a value stands before the tax, in the order of the linkbase. So a filer that adds the income of equity method
 /// investments before the tax gets no value. Two cases need no order, because some filers list the tax first. Either no other
-/// line of the sum has a value, or a label of the filer names the tax first after `before`, such as "Income before income taxes
-/// and equity in earnings of affiliates".
+/// line of the sum has a value, or each label of the filer with the word `before` names the tax first, such as "Income before
+/// income taxes and equity in earnings of affiliates".
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
 /// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
@@ -167,8 +167,8 @@ impl Proof {
 /// then leave that amount out.
 ///
 /// If no such line counts, a standard element with another meaning can take the place. It must be the only line of the filing that
-/// passes the same tests, without a gain or a loss in the sum. One of its labels must say that it is the income before the
-/// income tax and name nothing else that the line leaves out. For example, Broadridge reports
+/// passes the same tests, without a gain or a loss in the sum. Each label of the filer with the word `before` must
+/// say that it is the income before the income tax, and name nothing else that the line leaves out. For example, Broadridge reports
 /// `IncomeLossAttributableToParent` with the label "Earnings before income taxes".
 ///
 /// The net income available to common shareholders is the net income of the parent if one sum gives it from the net income
@@ -219,7 +219,7 @@ pub fn add_proven_parts(
                             is_first_part(part, whole)
                                 && (bears(part, targets, &sums, values)
                                     || (is_taxed(part, targets, &sums, values)
-                                        && says_the_tax_comes_first(part, labels)))
+                                        && says_the_tax_comes_first(part, labels, plugin)))
                         })
                         .or_else(|| {
                             own_line(registry, values, |line| bears(line, targets, &sums, values))
@@ -233,7 +233,7 @@ pub fn add_proven_parts(
                                 |(line, _)| {
                                     registry.resolver(line.family()).is_some()
                                         && !is_another_income(line)
-                                        && says_before_the_income_tax(line, labels)
+                                        && says_before_the_income_tax(line, labels, plugin)
                                         && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
                                 },
                             )
@@ -605,43 +605,65 @@ fn names_the_pretax_income(line: &ConceptName) -> bool {
 }
 
 /// Returns `true` if each label of the filer for `line` with the word `before` passes [`names_income_before_the_tax`]. If the
-/// filer has no such label, the label of the taxonomy decides. The filer then uses the element with its standard meaning, as
-/// Energy Transfer does.
-fn says_before_the_income_tax(line: &ConceptName, labels: &LineLabels) -> bool {
-    let (of_taxonomy, of_filer) = labels_with_before(line, labels);
+/// filer has no label of its own, the label of the taxonomy decides. The filer then uses the element with its standard
+/// meaning, as Energy Transfer does.
+fn says_before_the_income_tax(
+    line: &ConceptName,
+    labels: &LineLabels,
+    plugin: &dyn Taxonomy,
+) -> bool {
+    let (of_taxonomy, of_filer) = labels_by_owner(line, labels, plugin);
     let deciding = if of_filer.is_empty() {
         of_taxonomy
     } else {
         of_filer
     };
-    !deciding.is_empty() && deciding.into_iter().all(names_income_before_the_tax)
+    each_with_before(&deciding, names_income_before_the_tax)
 }
 
 /// Returns `true` if the filer has a label for `line` with the word `before`, and each one passes [`names_the_tax_first`]. The
 /// label of the taxonomy says nothing about the order of the filer, so it does not count.
-fn says_the_tax_comes_first(line: &ConceptName, labels: &LineLabels) -> bool {
-    let (_, of_filer) = labels_with_before(line, labels);
-    !of_filer.is_empty() && of_filer.into_iter().all(names_the_tax_first)
+fn says_the_tax_comes_first(
+    line: &ConceptName,
+    labels: &LineLabels,
+    plugin: &dyn Taxonomy,
+) -> bool {
+    let (_, of_filer) = labels_by_owner(line, labels, plugin);
+    each_with_before(&of_filer, names_the_tax_first)
 }
 
-/// Returns the labels of `line` with the word `before`: first the ones of the taxonomy, then the ones of the filer. A label of
-/// the taxonomy repeats the name of the element.
-fn labels_with_before<'a>(
+/// Returns `true` if one of `labels` holds the word `before`, and `accepts` is `true` for each such label.
+fn each_with_before(labels: &[&str], accepts: impl Fn(&str) -> bool) -> bool {
+    let mut deciding = labels
+        .iter()
+        .filter(|label| label.to_lowercase().contains("before"))
+        .peekable();
+    deciding.peek().is_some() && deciding.all(|label| accepts(label))
+}
+
+/// Returns the labels of `line`: first the ones of the taxonomy, then the ones of the filer. A label file holds both, also if
+/// the statements show only the label of the filer.
+fn labels_by_owner<'a>(
     line: &ConceptName,
     labels: &'a LineLabels,
+    plugin: &dyn Taxonomy,
 ) -> (Vec<&'a str>, Vec<&'a str>) {
-    let name = line.local_name().to_lowercase();
     labels
         .of(line)
-        .filter(|label| label.to_lowercase().contains("before"))
-        .partition(|label| {
-            label
-                .to_lowercase()
-                .chars()
-                .filter(|letter| letter.is_alphabetic())
-                .collect::<String>()
-                .starts_with(&name)
-        })
+        .partition(|label| is_label_of_the_taxonomy(line, label, plugin))
+}
+
+/// Returns `true` if `label` is the standard label of `line` in the release of `plugin`, or if it repeats the name of the
+/// element. The label can end with `, Total`.
+fn is_label_of_the_taxonomy(line: &ConceptName, label: &str, plugin: &dyn Taxonomy) -> bool {
+    let letters: String = label
+        .to_lowercase()
+        .chars()
+        .filter(|letter| letter.is_alphabetic())
+        .collect();
+    let standard = plugin.element(line).map(|element| element.label.as_str());
+    standard == Some(label.strip_suffix(", Total").unwrap_or(label))
+        || letters.starts_with(&line.local_name().to_lowercase())
 }
 
 /// Returns `true` if `label` names an income before the income tax, for example `Income before income taxes`. After `before`,
@@ -2089,12 +2111,14 @@ mod tests {
     fn should_keep_the_filed_pretax_income_when_a_labeled_element_differs() {
         // Snap One, 0001856430-24-000016, reports both.
         let labels = ["Loss before income taxes"];
+        let facts = [(PRETAX_INCOME, 99)];
+
         let expected_result = vec![(
             BigDecimal::from(99),
             "us-gaap/alias/pretax-income@1".to_string(),
         )];
 
-        let result = pretax_income_labeled(&labels, &[(PRETAX_INCOME, 99)], &[]);
+        let result = pretax_income_labeled(&labels, &facts, &[]);
 
         assert_eq!(result, expected_result);
     }
@@ -2102,16 +2126,14 @@ mod tests {
     #[test]
     fn should_give_no_pretax_income_when_the_label_names_the_income_of_discontinued_operations() {
         let line = "DiscontinuedOperationIncomeLossFromDiscontinuedOperationBeforeIncomeTax";
-        let labels = LineLabels::from_iter([(concept(line), "Loss before income tax".to_owned())]);
+        let labels = labels_of(line, &["Loss before income tax"]);
+        let facts = [(line, 100), (TAX, 25), ("NetIncomeLoss", 75)];
+        let sums = arcs(&[("NetIncomeLoss", line, 1), ("NetIncomeLoss", TAX, -1)]);
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result = labeled_candidates_of(
-            IncomeStatementConcept::PretaxIncome,
-            &[(line, 100), (TAX, 25), ("NetIncomeLoss", 75)],
-            &arcs(&[("NetIncomeLoss", line, 1), ("NetIncomeLoss", TAX, -1)]),
-            &labels,
-        );
+        let result =
+            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
 
         assert_eq!(result, expected_result);
     }
@@ -2120,19 +2142,17 @@ mod tests {
     fn should_take_the_part_when_the_calculation_names_the_tax_first_and_no_other_line() {
         // Caterpillar, 2025, 0000018230-26-000008.
         let subtotal = "cat:ProfitOfConsolidatedCompanies";
+        let facts = [
+            (BEFORE_EQUITY_INCOME, 11541),
+            (TAX, 2768),
+            (subtotal, 8773),
+            (EQUITY_INCOME, 42),
+        ];
+        let sums = arcs(&[(subtotal, TAX, -1), (subtotal, BEFORE_EQUITY_INCOME, 1)]);
 
         let expected_result = proven_pretax_income(11541);
 
-        let result = candidates_of(
-            IncomeStatementConcept::PretaxIncome,
-            &[
-                (BEFORE_EQUITY_INCOME, 11541),
-                (TAX, 2768),
-                (subtotal, 8773),
-                (EQUITY_INCOME, 42),
-            ],
-            &arcs(&[(subtotal, TAX, -1), (subtotal, BEFORE_EQUITY_INCOME, 1)]),
-        );
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums);
 
         assert_eq!(result, expected_result);
     }
@@ -2215,6 +2235,32 @@ mod tests {
         let expected_result = proven_pretax_income(100);
 
         let result = pretax_income_labeled(&labels, &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_own_label_of_the_filer_does_not_name_the_tax() {
+        let labels = [TAXONOMY_LABEL, "Income from operations"];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = pretax_income_labeled(&labels, &[], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_part_when_the_filing_also_has_the_label_of_the_taxonomy() {
+        // The label file of Fiserv, 0000798354-26-000009, holds both labels.
+        let labels = [
+            "Income (Loss) from Continuing Operations before Equity Method Investments, Income Taxes, Noncontrolling Interest",
+            "Income before income taxes and income (loss) from investments in unconsolidated affiliates",
+        ];
+
+        let expected_result = proven_pretax_income(4264);
+
+        let result = pretax_income_of_fiserv(&labels);
 
         assert_eq!(result, expected_result);
     }
@@ -2332,18 +2378,16 @@ mod tests {
     fn should_give_no_pretax_income_when_a_gain_stands_after_the_tax_of_the_labeled_element() {
         let labels = ["Income before income taxes"];
         let gain = "GainLossOnSaleOfProperties";
+        let facts = [(gain, 5), ("ProfitLoss", 80)];
+        let sums = [
+            ("ProfitLoss", PAYPAL, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", gain, 1),
+        ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result = pretax_income_labeled(
-            &labels,
-            &[(gain, 5), ("ProfitLoss", 80)],
-            &[
-                ("ProfitLoss", PAYPAL, 1),
-                ("ProfitLoss", TAX, -1),
-                ("ProfitLoss", gain, 1),
-            ],
-        );
+        let result = pretax_income_labeled(&labels, &facts, &sums);
 
         assert_eq!(result, expected_result);
     }
