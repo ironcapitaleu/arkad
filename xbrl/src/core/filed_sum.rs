@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::{BigDecimal, Signed, Zero};
+use bigdecimal::{BigDecimal, One, Signed, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
@@ -31,7 +31,7 @@ use super::unit::Unit;
 ///
 /// Only values without dimensions count, with one exception. If they do not prove the statement, a line without a value
 /// can take the sum of its members on one axis. The proof then shows that the members are the whole line. A total
-/// never takes such a sum. If `resolved` already holds a candidate of the concept and the period, the
+/// never takes such a sum. A subtotal without a value takes the value of the section total whose only line it is. If `resolved` already holds a candidate of the concept and the period, the
 /// filed sum decides what happens to it:
 ///
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
@@ -90,6 +90,7 @@ pub fn add_filed_sums(
             for plugin in &plugins {
                 for rule in plugin.filed_sum_rules() {
                     let sorter = LineSorter { rule, labels };
+                    let values = &with_only_lines(rule, &sums, values);
                     let with_members = || {
                         member_totals
                             .get(key)
@@ -351,6 +352,28 @@ fn values_in<'a>(
         }
     }
     periods
+}
+
+/// Returns `values` with the value of each section total of `rule` also for its only line, if that line is a subtotal and
+/// the filing gives no value for it.
+fn with_only_lines<'v>(
+    rule: &FiledSumRule,
+    sums: &FiledSums<'v>,
+    values: &Values<'v>,
+) -> Values<'v> {
+    let mut filled = values.clone();
+    for sums in sums.by_role.values() {
+        for total in &rule.section_totals {
+            if let (Some([line]), Some(value)) =
+                (sums.get(total).map(Vec::as_slice), values.get(total))
+                && line.weight.is_one()
+                && sums.contains_key(&line.child)
+            {
+                filled.entry(&line.child).or_insert(*value);
+            }
+        }
+    }
+    filled
 }
 
 /// Returns `values` with the total of `totals` for each concept without a value. The totals of the statement get none.
@@ -634,6 +657,7 @@ mod tests {
     use crate::us_gaap::UsGaap;
 
     const INVESTING: &str = "NetCashProvidedByUsedInInvestingActivities";
+    const CONTINUING: &str = "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations";
     const OPERATING: &str = "NetCashProvidedByUsedInOperatingActivities";
     const FINANCING: &str = "NetCashProvidedByUsedInFinancingActivities";
     const CHANGE_IN_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect";
@@ -823,6 +847,52 @@ mod tests {
             all.append(&mut line);
         }
         all
+    }
+
+    /// The sums of a statement whose investing total has one line only, the total of the continuing operations.
+    const CONTINUING_SUMS: [Arc<'_>; 3] = [
+        ("cash", INVESTING, CONTINUING, 1),
+        ("cash", CONTINUING, REAL_ESTATE, -1),
+        ("cash", CONTINUING, SECURITIES, -1),
+    ];
+
+    #[test]
+    fn should_add_the_lines_when_the_only_line_of_the_total_has_no_value() {
+        let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 30)];
+
+        let expected_result = sum_of(70);
+
+        let result = values(&rows, &CONTINUING_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_lines_do_not_give_the_only_line_of_the_total() {
+        let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 20)];
+
+        let expected_result: Vec<(BigDecimal, String)> = Vec::new();
+
+        let result = values(&rows, &CONTINUING_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_the_statement_when_another_role_gives_the_total_one_line_without_a_value() {
+        let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 30)];
+        let sums = [
+            ("cash", INVESTING, REAL_ESTATE, -1),
+            ("cash", INVESTING, SECURITIES, -1),
+            ("cash", INVESTING, OTHER, 1),
+            ("parent company", INVESTING, OTHER, 1),
+        ];
+
+        let expected_result = sum_of(70);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
     }
 
     /// Returns the values of the candidates in million USD, for an investing total of -100 with the lines property and

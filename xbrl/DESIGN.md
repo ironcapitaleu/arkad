@@ -2486,6 +2486,8 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Lines filed only by member.** If the values without dimensions prove nothing, each line without a value takes the sum of its
   members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
   such a sum.
+- **A subtotal without a value.** If the investing total has one line only, and the filing gives no value for that line, the line
+  has the value of the total.
 - **Whole statement.** If the filing reports no investing total, or 0 with no line other than 0, the sum with the
   operating cash flow as a line takes the place of the investing total.
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
