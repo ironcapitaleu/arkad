@@ -12,7 +12,11 @@
     "inputs": [
       {
         "item": {
-          "filing_id": "sec:0001628280-26-008131"
+          "filing_id": "sec:0001628280-26-008131",
+          "concept_name": "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities",
+          "period_end": "2025-12-31",
+          "quarters": 0,
+          "copy_rank": 0
         }
       }
     ],
