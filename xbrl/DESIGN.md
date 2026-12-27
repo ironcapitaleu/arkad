@@ -4958,6 +4958,7 @@ Some combined reports give the facts of the filer only under a member too, as Ci
 - One proof is enough. If the proofs name different members, or if there is none, no fact changes.
 - If more values of the member differ from the values without dimensions than agree with them, no fact changes. Two zeros do not count. So the column of a parent alone, next to consolidated statements, does not become the filer.
 - A value without the member wins over a value of the member with the same key.
+- If a line of a sum stands only without the member, the other lines of this sum keep the member. The two lines can show one amount. For example, the 10-Q of MGE Energy 0001161728-11-000034 gives one issue of debt under two elements.
 - The as-is facts and the `inputs` of a candidate keep the member, so each input names a fact as filed.
 
 [ADR 0189](../docs/adr/0189-the-filer-of-a-combined-report-by-its-cover-page-and-values.md) records the decision.

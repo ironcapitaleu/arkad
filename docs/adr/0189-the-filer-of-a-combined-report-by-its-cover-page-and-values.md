@@ -38,8 +38,11 @@ and `sec`, silver, and gold.
 
    A filing of one registrant can give the column of its parent alone in a note. This column can share the equity
    and the net income with the consolidated statements, but not most other values.
-4. **The rule runs only if the filing reports total assets under members alone.** Every other filing keeps its facts.
-5. **The as-is layer and the inputs of a candidate keep the member.** So each input names a fact as filed.
+4. **No sum adds a value without a member to a value of the member.** The two lines can show one amount. For example, the
+   10-Q of MGE Energy 0001161728-11-000034 gives one issue of debt of 30 million USD under two elements, one of them under
+   its member. If a line of a sum stands only without a member, the other lines of the sum keep the member.
+5. **The rule runs only if the filing reports total assets under members alone.** Every other filing keeps its facts.
+6. **The as-is layer and the inputs of a candidate keep the member.** So each input names a fact as filed.
 
 ## Options Considered
 
@@ -47,11 +50,12 @@ Measured on 2026-12-26 on the 46 combined reports without total assets in 7 Note
 
 | Option | Result |
 | ------ | ------ |
-| **Cover page or values (chosen)** | 29 filings of 13 companies gain 2,769 values. 6 change, 0 are lost |
+| **Cover page or values (chosen)** | 29 filings of 13 companies gain 2,769 values. 5 change, 0 are lost |
 | Cover page only | Misses the 10-K of Cinemark 0001193125-26-056015. Its cover page names `Cusa`, its statements `CinemarkUsaInc` |
 | Values only | Misses filings with no value outside the members, such as 0000910606-11-000018 |
 | Cover page or values, also if the cover page names no other registrant | 5 more filings gain values: four of WGL Holdings and the 10-K of CBL for 2013. Nothing shows that the filing has two registrants, so the column of a parent alone can pass |
 | One different value rejects the member | Loses the 10-K of Cinemark 0001193125-26-056015. It agrees in 79 values and differs in one |
+| Also add the two kinds of lines in one sum | Doubles the debt issued by MGE Energy, 60 instead of 30 million USD. It is the only such sum in the 46 filings |
 | Name of the member, such as `ParentCompany` | A guess. `Cnk` and `TangerInc` are names of the filer |
 | The member with the highest total assets | A guess. A subsidiary can have more assets. `CinemarkUsaInc` has 4,472.0 million USD, `Cnk` 4,433.9 million |
 
@@ -63,9 +67,6 @@ In 12 of the 46 filings, values without a member name a member. Each of these va
 - 17 of the 46 filings give no proof and stay empty, such as the funds, WGL Holdings, and Tanger from 2011 to 2014.
 - The limit of half stopped none of the 46 filings. It guards against a case that these filings do not show.
 - Gold shows such a value without its filed lines, because `mirror_filed_amounts` holds only facts without dimensions.
-- **Known error.** The 10-Q of MGE Energy 0001161728-11-000034 gives one issue of debt under two elements, one of them under
-  its member. The line total of `DebtIssued` adds both, so the value is 60 instead of 30 million USD.
-  [STA-1115](https://linear.app/state-machine/issue/STA-1115), accessed 2026-12-26, tracks the fix.
 
 ## Sources
 
