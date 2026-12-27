@@ -47,6 +47,7 @@
 //! - [`proven_part`]: The part that the calculation linkbase of the filer proves to be the whole.
 //! - [`release`]: The taxonomy release of a plug-in.
 //! - [`required_check`]: The check for required standard concepts without a value.
+//! - [`restored_year`]: The dates of the year for an amount that a filing gives the dates of the fourth quarter.
 //! - [`roll_up_check`]: The checks of the roll-up tree on a standardized series.
 //! - [`rule`]: The ID of a rule.
 //! - [`scope`]: How the coverage of a value differs from its standard concept.
@@ -104,6 +105,7 @@ pub mod product_level;
 pub mod proven_part;
 pub mod release;
 pub mod required_check;
+pub mod restored_year;
 pub mod roll_up_check;
 pub mod rule;
 pub mod scope;
