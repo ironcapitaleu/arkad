@@ -133,8 +133,7 @@ decision 1 in two places. The other decisions stay.
    `Revenue`. The line must stand in the sum of the operating income, after a cost line with a value other than zero,
    in the order of the linkbase. The name of the line only decides that it is no revenue. The value still comes from
    an element of the parts. A gain inside a revenue total of the filer stops the proof, because the filer counts it as
-   revenue. Neither this limit nor the word `Revenue` removes a
-   period of the table below.
+   revenue. Neither this limit nor the word `Revenue` removes a period of the table below.
 2. **`RegulatedOperatingRevenue` counts only with the proof.** The part rule never picks it, because a utility with
    other businesses reports it for one of them.
 
@@ -153,16 +152,16 @@ decision 1 in two places. The other decisions stay.
 - In 16 of the 68 periods, the value of the chosen option differs from the filed total. In each of them, the proven part
   leads to the operating income within the rounding, and the filed total is not the revenue of the income statement:
 
-  | Company | Periods | Example, in million USD | Filed total | Proven part |
-  | ------- | ------: | ----------------------- | ----------: | ----------: |
+  | Company | Periods | Example | Filed total, in million USD | Proven part, in million USD |
+  | ------- | ------: | ------- | --------------------------: | --------------------------: |
   | Republic Services | 10 | 2019, 0001060391-20-000016 | 12,193.0 | 10,299.4 |
   | Cooper-Standard | 2 | 2019, 0001320461-20-000009 | 0 | 3,108.4 |
-  | EnerSys | 2 | Last quarter of 2018, 0001289308-20-000010 | 46.4 | 680.0 |
+  | EnerSys | 2 | Quarter that ends on 2018-12-30, 0001289308-20-000010 | 46.4 | 680.0 |
   | Perma-Fix | 2 | 2019, 0001493152-20-004463 | 60.0 | 73.5 |
 
   The filed total of Republic Services holds 1,893.6 million USD of revenue between its own units.
 
-  The filed total still goes first there. This decision does not change those values.
+  In all 16 periods, the filed total still goes first. This decision does not change those values.
 - `RegulatedOperatingRevenue` passes the proof in 57 periods of 8 companies. In 22 quarters or years of them, the
   release of 2026-12-27 has no revenue. Among these companies are ONE Gas and York Water.
 
@@ -181,6 +180,9 @@ The comparison does not cover the other files from before December 2025.
 
 - A filer that gives a second revenue a name with `Gain`, after its costs, gets a revenue that is too low. No case is
   known.
+- A linkbase can name the costs before the revenue. A gain that the filer shows among its revenue then stands after a
+  cost, and the revenue is too low. No case is known. A test that reads only the costs after the revenue removes 169 of
+  the 880 periods, among them ViacomCBS for 2019 and Murphy USA for 2025. So the rule reads each cost before the gain.
 - A contract revenue part still goes first. NiSource has 5,347.8 million USD for 2023 from that part, and its
   regulated revenue is 5,505.4 million USD (0001111711-26-000027). The revenue step of [ADR
   0188](0188-names-from-our-rules-sums-from-the-filing.md) covers this case.
