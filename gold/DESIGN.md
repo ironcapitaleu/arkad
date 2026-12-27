@@ -160,6 +160,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
+- For capital expenditures, the same months do not exceed the year with other filed lines, also if both values are confirmed.
+  Example: the six months of Ventas count purchases of real estate, and its year does not. With the same filed lines, a
+  refund can explain the difference, so the TTM stays. The fourth quarter then has no `trailing_value` either
+  ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5).
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
@@ -454,7 +458,8 @@ quarter of silver:
 
 **Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value. This includes a
 fourth quarter that silver derives. The two values are then on two bases, or the filer got a refund, and the filings do not say which. The TTM value still counts the
-difference, because the quarters of a year add up to the year. A filed quarter below zero keeps its value
+difference, because the quarters of a year add up to the year. It does not count if the nine months exceed the year with other
+filed lines ("`screener.json`"). A filed quarter below zero keeps its value
 ([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
 
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out

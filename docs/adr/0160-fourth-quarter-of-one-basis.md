@@ -123,6 +123,31 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** 74 of 1,684,486 values of the block `trailing` change. One figure of the screener changes:
   `net_income_ttm` of CIK 0001412068, from 81,293 to -53,116 USD.
 
+## Amendment 5: Capital Expenditures of Other Filed Lines Do Not Fit
+
+- **Date:** 2026-12-27
+- **Decided by:** the agent of [STA-1162](https://linear.app/state-machine/issue/STA-1162) (accessed 2026-12-27)
+- **Reason:** two confirmed values always fit (Amendment 3, decision 2). But a filer can change its lines between two
+  reports. The year 2025 of Ventas has the line "Capital expenditures" and counts 364 million USD (0000740260-26-000006).
+  The report for June 2026 calls the line "Other capital expenditures", so the real estate next to it counts too, by
+  [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 4. The six months of 2025 are then 1,220 million
+  (0000740260-26-000024). The TTM mixed both and was below zero.
+- **Decision:**
+  1. If the same months exceed the year, and the two values come from different filed elements, the year to date
+     gives no TTM of the capital expenditures.
+  2. If the nine months exceed the year in the same way, the fourth quarter has no `trailing_value`. This limits decision 2
+     of [ADR 0201](0201-no-derived-capital-expenditures-below-zero.md).
+  3. The year itself stays the TTM at its own end.
+- **Why not every pair of different elements:** a filer can rename a line and count the same payments. Only a part above its
+  year shows that the two values differ.
+- **Why not the same elements:** a refund can lower the year. Regions Financial has 155 million USD in 2025 and 200 million in
+  its nine months, from one element.
+- **Evidence:** the gold release of 2026-12-27. The nine months exceed the latest year at 146 active companies. At 38, the
+  elements differ. 34 of them have a quarter after that year and a free cash flow for the TTM.
+- **Limit:** a mix that stays below the year does not show.
+- **Consequence:** most of the 34 companies lose a wrong TTM. If their later months fit, they keep one. No replay is
+  needed.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

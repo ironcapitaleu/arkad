@@ -1,4 +1,4 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141, STA-1155.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141, STA-1155, STA-1162.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- A derived quarter of `CapitalExpenditures` below zero also has a row, but no value.
 -- The block `trailing` holds the twelve months that end at a quarter end, from the values of a year and of the
@@ -35,6 +35,13 @@ WITH
         filings.filed,
         facts.rule,
         facts.inputs,
+        -- The filed lines behind capital expenditures. If they differ and a part of the year exceeds the year, the two
+        -- values count different payments, also if both are confirmed. With the same lines, it can be a refund.
+        IF(
+          facts.concept = 'CapitalExpenditures',
+          (SELECT STRING_AGG(DISTINCT input.element, ',' ORDER BY input.element) FROM UNNEST(facts.inputs) AS input),
+          NULL
+        ) AS payment_elements,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
@@ -123,7 +130,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      zero_without_facts, computed_at
+      payment_elements, zero_without_facts, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -190,7 +197,8 @@ WITH
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
   -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
-  -- for a pretax income of the alias rule and one of a proven part.
+  -- for a pretax income of the alias rule and one of a proven part, and for capital expenditures whose nine months exceed
+  -- the year with other filed lines.
   newest_fourth_quarters AS (
     SELECT
       fourth.cik,
@@ -201,7 +209,8 @@ WITH
           nine_months.value_kind IN (year.value_kind, 'none_reported')
           OR (nine_months.is_confirmed AND year.is_confirmed)
         )
-        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE),
+        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE)
+        AND (nine_months.value <= year.value OR nine_months.payment_elements IS NOT DISTINCT FROM year.payment_elements),
         year.value - nine_months.value,
         NULL
       ) AS trailing_value
@@ -359,6 +368,7 @@ WITH
           OR (last_year.is_confirmed AND year.is_confirmed)
         )
         AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+        AND (last_year.value <= year.value OR last_year.payment_elements IS NOT DISTINCT FROM year.payment_elements)
     )
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, period_end, concept
