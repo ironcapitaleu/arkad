@@ -688,7 +688,7 @@ fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
 }
 
 /// Returns the rule that takes the cash line of the balance sheet, if the filer reports it with another element than
-/// the one for cash and cash equivalents.
+/// the one for cash and cash equivalents, or only per group of entities.
 fn cash_balance_line() -> BalanceLineRule {
     BalanceLineRule {
         element: BalanceSheetConcept::CashAndEquivalents.element(),

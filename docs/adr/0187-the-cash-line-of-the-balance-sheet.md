@@ -145,8 +145,9 @@ example, Artisan Partners reports 214.446 million USD without the funds and 41.0
 1. **The member without the funds counts as the cash.** Its name starts with `ConsolidatedEntityExcluding`.
 2. **The filing must prove the split.** All members and the filed restricted cash must add up to the wider element, within the
    rounding of the values. The member `ParentCompany` does not count, because it is a part of the filer.
-   If the linkbase adds the wider element to `AssetsCurrent` or `Assets`, the rule gives no value. Then the balance sheet has
-   one cash line for all entities, and the members come from a note.
+   The linkbase must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and not the wider element.
+   Otherwise the balance sheet can have one cash line for all entities, and the members can come from a note. Without a
+   linkbase, the sum decides alone.
 3. **The rule only fills a gap**, and it runs after the rules above.
 4. **The rule has its own ID, `us-gaap/entity-split/cash-and-equivalents@1`, and its value has no scope.** The member is the
    cash line on the balance sheet of these filers. The cash of the funds is another line. Other filers report the same line

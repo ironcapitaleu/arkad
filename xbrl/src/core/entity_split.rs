@@ -11,6 +11,7 @@ use bigdecimal::BigDecimal;
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
+use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::fact::{AsIsFact, Dimensions, FactValue};
@@ -36,8 +37,9 @@ use super::taxonomy::registry::Registry;
 ///
 /// So a member that overlaps with another one gives no value. A conflict on one of these amounts gives none either.
 ///
-/// `sums` is the calculation linkbase of the filer. If it adds one of [`BalanceLineRule::lines`] to one of
-/// [`BalanceLineRule::totals`], the balance sheet has one line for all entities. Then the rule gives no value.
+/// `sums` is the calculation linkbase of the filer. It must add [`EntitySplit::concept`] to one of
+/// [`BalanceLineRule::totals`], and none of [`BalanceLineRule::lines`]. Otherwise the balance sheet can have one line for all
+/// entities, and the rule gives no value. Without a linkbase, the three tests decide alone.
 ///
 /// The value is the one of the member of test 1. A filer that shows the line of the entities apart on its balance sheet
 /// has this amount as its own line. The candidate has the confidence [`Confidence::Synonym`], the rule
@@ -56,9 +58,12 @@ pub fn add_split_lines(
     let mut taken: BTreeSet<SeriesKey> = candidates.iter().map(Candidate::series_key).collect();
     for plugin in registry.attached_balance_line_rules() {
         for rule in plugin.balance_line_rules() {
-            let Some(split) = rule.split.as_ref().filter(|_| !has_wider_line(rule, sums)) else {
+            let Some(split) = &rule.split else {
                 continue;
             };
+            if !is_line_of_the_balance_sheet(rule, split, sums) {
+                continue;
+            }
             let groups = members_by_instant(copies, split);
             if groups.is_empty() {
                 continue;
@@ -77,10 +82,20 @@ pub fn add_split_lines(
     }
 }
 
-/// Returns `true` if `sums` adds a wider element of `rule` to a total of the balance sheet.
-fn has_wider_line(rule: &BalanceLineRule, sums: &[CalculationArc]) -> bool {
-    sums.iter()
-        .any(|arc| rule.totals.contains(&arc.parent) && rule.lines.contains(&arc.child))
+/// Returns `true` if `sums` adds the element of `split`, and no wider element, to the totals of the balance sheet. Without a
+/// linkbase, it also returns `true`.
+fn is_line_of_the_balance_sheet(
+    rule: &BalanceLineRule,
+    split: &EntitySplit,
+    sums: &[CalculationArc],
+) -> bool {
+    let has_line = |is_wanted: &dyn Fn(&ConceptName) -> bool| {
+        sums.iter()
+            .any(|arc| rule.totals.contains(&arc.parent) && is_wanted(&arc.child))
+    };
+    sums.is_empty()
+        || (has_line(&|line| *line == split.concept)
+            && !has_line(&|line| rule.lines.contains(line)))
 }
 
 /// A value of one member of the axis. The value is `None` if a conflict blocks it.
@@ -182,7 +197,7 @@ mod tests {
 
     use super::*;
     use crate::core::alias::resolve_aliases;
-    use crate::core::concept::{ConceptName, NamespaceFamily};
+    use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::elements::BalanceSheetConcept;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
@@ -191,6 +206,8 @@ mod tests {
     const CASH: &str = "CashAndCashEquivalentsAtCarryingValue";
     const RESTRICTED_CASH: &str = "RestrictedCashAndCashEquivalentsAtCarryingValue";
     const WIDER_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+    const WIDER_CASH_OF_THE_CONTINUING_OPERATIONS: &str =
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations";
     const WITHOUT_FUNDS: &str = "ConsolidatedEntityExcludingVie";
     const FUNDS: &str = "VariableInterestEntityPrimaryBeneficiary";
     const SPLIT_RULE: &str = "us-gaap/entity-split/cash-and-equivalents@1";
@@ -386,6 +403,23 @@ mod tests {
             (CASH, Some(WITHOUT_FUNDS), 214),
             (CASH, Some(FUNDS), 41),
         ]);
+        let sums = [assets_with(&facts[0]), assets_with(&facts[1])].concat();
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_balance_sheet_adds_only_another_cash_line() {
+        let facts = facts(&[
+            ("OtherCash", None, 255),
+            (CASH, Some(WITHOUT_FUNDS), 214),
+            (CASH, Some(FUNDS), 41),
+            (WIDER_CASH, None, 255),
+        ]);
         let sums = assets_with(&facts[0]);
 
         let expected_result = Vec::new();
@@ -449,6 +483,7 @@ mod tests {
             (CASH, Some(FUNDS), 41),
             (WIDER_CASH, None, 255),
             (WIDER_CASH, None, 266),
+            (WIDER_CASH_OF_THE_CONTINUING_OPERATIONS, None, 255),
         ]);
 
         let expected_result = Vec::new();

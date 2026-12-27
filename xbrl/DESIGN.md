@@ -993,8 +993,9 @@ same ADR).
 axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
 `CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
 restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
-this sum. If the sum does not fit, or if the linkbase adds the wider element to
-`AssetsCurrent` or `Assets`, the line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
+this sum. The linkbase, if the filing has one, must add
+`CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider element. If a test fails, the
+line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
 #### Revenue of Banks, Utilities, and Producers
