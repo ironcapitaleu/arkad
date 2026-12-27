@@ -68,10 +68,10 @@ impl Proof {
 ///
 /// 1. The weight of the part, or of the sum below, is 1.
 /// 2. No other line with a weight above zero has a value other than zero or a conflict. The one exception is a
-///    gain in the sum of the operating income: a line with the word `Gain` and without the word `Revenue` in its
-///    name. It stands after a cost line with a value other than zero, in the order of the linkbase. For example,
-///    Air T adds the gain on the sale of an aircraft after its operating expenses. The rule does not see a second
-///    revenue that a cost line nets, or that a cost line holds as a negative value.
+///    gain in the sum of the operating income. Its name holds the word `Gain` and not the word `Revenue`. It stands
+///    after a cost line with a value other than zero, in the order of the linkbase. For example, Air T adds the gain
+///    on the sale of an aircraft after its operating expenses. The rule does not see a second revenue that a cost
+///    line nets, or that a cost line holds as a negative value.
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
 ///
@@ -478,6 +478,32 @@ mod tests {
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_a_subtotal_stands_before_the_gain() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            ("CostOfRevenue", 500),
+            ("GrossProfit", 400),
+            ("OperatingExpenses", 200),
+            ("GainLossOnSaleOfProperties", 100),
+            (INCOME, 300),
+        ];
+        let sums = [
+            ("GrossProfit", CONTRACT, 1),
+            ("GrossProfit", "CostOfRevenue", -1),
+            (INCOME, "GrossProfit", 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "GainLossOnSaleOfProperties", 1),
+        ];
+
+        let expected_result = proven(900);
 
         let result = revenue(&facts, &sums);
 
