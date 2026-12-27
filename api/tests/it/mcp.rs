@@ -205,7 +205,7 @@ async fn should_list_the_tools_when_a_client_asks_for_them() {
     let server = sample_server().await;
     let message = list_tools();
 
-    let expected_result = json!(["find_company", "get_segments"]);
+    let expected_result = json!(["find_company", "get_financials", "get_segments"]);
 
     let answer = body_of(server.post(&message).await).await;
     let result = json!(
@@ -560,6 +560,37 @@ async fn should_answer_with_a_tool_error_when_the_axis_is_not_in_the_list() {
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["result"]["isError"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_return_the_filed_figures_for_two_lines_of_apple() {
+    let server = apple_server().await;
+    let message = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {
+            "name": "get_financials",
+            "arguments": { "cik": "320193", "periods": 1, "lines": ["Revenue", "gross_margin"] }
+        }
+    });
+
+    let expected_result = json!({
+        "company": { "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] },
+        "currency": "USD",
+        "data_date": "2026-12-04",
+        "company_page": "https://example.com/companies/0000320193",
+        "period": "annual",
+        "period_ends": ["2026-09-26"],
+        "lines": [
+            { "name": "Revenue", "unit": "USD", "values": [478_834_000_000_i64] },
+            { "name": "gross_margin", "unit": "ratio", "values": [0.487_856] }
+        ],
+        "notes": [],
+    });
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"].clone();
 
     assert_eq!(result, expected_result);
 }
