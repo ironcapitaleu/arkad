@@ -247,8 +247,11 @@ mod tests {
     const PRETAX_INCOME: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest";
     const SERVICES: &str = "SalesRevenueServicesNet";
 
+    /// One line of a sum: the sum, the line, and the weight.
+    type Arc = (&'static str, &'static str, i64);
+
     /// The calculation of Flowserve: the contract revenue leads to the gross profit.
-    const FLOWSERVE: [(&str, &str, i64); 5] = [
+    const FLOWSERVE: [Arc; 5] = [
         (GROSS_PROFIT, CONTRACT, 1),
         (GROSS_PROFIT, COST, -1),
         (INCOME, GROSS_PROFIT, 1),
@@ -279,14 +282,14 @@ mod tests {
 
     /// Returns the value in million USD and the rule of each revenue, with all `sums` in one role. A blocked candidate
     /// has the value -1.
-    fn revenue(facts: &[AsIsFact], sums: &[(&str, &str, i64)]) -> Vec<(BigDecimal, String)> {
+    fn revenue(facts: &[AsIsFact], sums: &[Arc]) -> Vec<(BigDecimal, String)> {
         revenue_with_roles(facts, &[("IncomeStatement", sums)])
     }
 
     /// Returns the same as [`revenue`], with the sums of each role.
     fn revenue_with_roles(
         facts: &[AsIsFact],
-        roles: &[(&str, &[(&str, &str, i64)])],
+        roles: &[(&str, &[Arc])],
     ) -> Vec<(BigDecimal, String)> {
         let sums: Vec<CalculationArc> = roles
             .iter()
