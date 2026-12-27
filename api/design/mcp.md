@@ -9,7 +9,7 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
-calls count toward the quota.
+calls count toward the quota. [The guide](../docs/mcp.md) says how to connect Claude.
 
 Status: `/mcp` offers `find_company` and `get_segments`. No code implements `get_financials` yet.
 
