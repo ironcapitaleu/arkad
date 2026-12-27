@@ -5,6 +5,7 @@
 //!
 //! The rules come from [`FiledSumRules::filed_sum_rules`], so this module names no concept of a taxonomy.
 
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use bigdecimal::{BigDecimal, One, Signed, Zero};
@@ -46,7 +47,9 @@ use super::unit::Unit;
 ///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one
 ///    of its lines is not, because the section is then not proven. A line without a value counts as zero, and at
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
-///    proves nothing.
+///    proves nothing. For some filers, the lines of a section total add up only without the weights of the linkbase. The filer then
+///    reports each line as cash in or cash out, so the sign of the value gives the direction. This case needs a
+///    counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
 ///    its own lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted
@@ -77,6 +80,8 @@ pub fn add_filed_sums(
     } = resolved;
     let plugins = plugins_of(sums, registry);
     if !plugins.is_empty() {
+        let unweighted_arcs = LazyCell::new(|| without_weights(sums));
+        let unweighted = LazyCell::new(|| FiledSums::new(&unweighted_arcs));
         let sums = FiledSums::new(sums);
         let mut places: BTreeMap<(PeriodKey, CanonicalElementKind), usize> = candidates
             .iter()
@@ -112,6 +117,18 @@ pub fn add_filed_sums(
                 let Some(lines) = counted_lines(sorter, &sums, values)
                     .or_else(|| counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values)))
                     .or_else(with_members)
+                    .or_else(|| {
+                        let has_section_total = rule
+                            .section_totals
+                            .iter()
+                            .any(|total| values.contains_key(total));
+                        let shows_direction_by_sign = has_section_total
+                            && !sums.prove_a_section(sorter, values)
+                            && unweighted.prove_a_section(sorter, values);
+                        shows_direction_by_sign
+                            .then(|| counted_lines(sorter, &unweighted, values))?
+                            .filter(|lines| !lines.is_empty())
+                    })
                 else {
                     continue;
                 };
@@ -133,6 +150,18 @@ pub fn add_filed_sums(
         candidates,
         findings,
     }
+}
+
+/// Returns `arcs` with the weight 1, for a filer that reports each line as cash in or cash out. For example, Sonic Automotive
+/// reports its purchases below zero, although the linkbase subtracts them.
+fn without_weights(arcs: &[CalculationArc]) -> Vec<CalculationArc> {
+    arcs.iter()
+        .cloned()
+        .map(|arc| CalculationArc {
+            weight: BigDecimal::one(),
+            ..arc
+        })
+        .collect()
 }
 
 /// Marks the rule of `present` as confirmed if its value agrees with the value of `sum`. Otherwise `sum` replaces it.
@@ -351,6 +380,15 @@ impl<'a> FiledSums<'a> {
             .filter(|(_, parent, arcs)| is_root(parent, arcs) && adds_up(parent, arcs, values))
             .map(|(sums, parent, _)| lines_below(parent, sums, values, sorter))
             .collect()
+    }
+
+    /// Returns `true` if the lines of a section total of the rule give its filed value. A sum with another section total
+    /// as a line does not count, because it says nothing about the lines of that total.
+    fn prove_a_section(&self, sorter: &LineSorter<'_>, values: &Values<'_>) -> bool {
+        let is_section = |concept: &ConceptName| sorter.rule.section_totals.contains(concept);
+        self.proven(sorter, values, |parent, _| is_section(parent))
+            .iter()
+            .any(|lines| !lines.is_empty() && !lines.iter().any(|line| is_section(line.concept)))
     }
 
     /// Returns `true` if a counted line that is cash out or has a conflict stands below a sum that `is_root`
@@ -1605,6 +1643,145 @@ mod tests {
         let expected_result = sum_of(30);
 
         let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const ACQUISITIONS: &str = "PaymentsToAcquireBusinessesNetOfCashAcquired";
+    const PROPERTY_SALE: &str = "ProceedsFromSaleOfPropertyPlantAndEquipment";
+
+    /// The investing section of Sonic Automotive. The linkbase subtracts the purchases.
+    const SONIC: [Arc<'_>; 3] = [
+        ("cash", INVESTING, PROPERTY, -1),
+        ("cash", INVESTING, ACQUISITIONS, -1),
+        ("cash", INVESTING, PROPERTY_SALE, 1),
+    ];
+
+    #[test]
+    fn should_give_a_positive_value_when_the_filer_reports_each_purchase_below_zero() {
+        // 0001628280-26-010570, year 2025.
+        let rows = [
+            (INVESTING, -508),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+            (PROPERTY_SALE, 82),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &SONIC);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_line_total_when_the_lines_add_up_neither_with_nor_without_their_weights() {
+        let rows = [
+            (INVESTING, -400),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+            (PROPERTY_SALE, 82),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(-150),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &SONIC);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_below_zero_when_the_lines_add_up_with_their_weights() {
+        // Tango Therapeutics, 0001193125-26-343424: a refund of 22 thousand USD.
+        let rows = [(INVESTING, 22), (PROPERTY, -22)];
+        let sums = [("cash", INVESTING, PROPERTY, -1)];
+
+        let expected_result = vec![(
+            BigDecimal::from(-22),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_below_zero_when_the_lines_add_up_with_and_without_their_weights() {
+        let rows = [
+            (INVESTING, 100),
+            (PROPERTY_SALE, 100),
+            (PROPERTY, -22),
+            (ACQUISITIONS, 22),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(-22),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &SONIC);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_positive_value_when_the_purchases_below_zero_stand_below_a_subtotal() {
+        let rows = [
+            (INVESTING, -508),
+            (CONTINUING, -508),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+            (PROPERTY_SALE, 82),
+        ];
+        let sums = [
+            ("cash", INVESTING, CONTINUING, 1),
+            ("cash", CONTINUING, PROPERTY, -1),
+            ("cash", CONTINUING, ACQUISITIONS, -1),
+            ("cash", CONTINUING, PROPERTY_SALE, 1),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_below_zero_when_the_filing_has_no_investing_total() {
+        let rows = [
+            (CHANGE_IN_CASH, -90),
+            (OPERATING, 500),
+            (PROPERTY, -150),
+            (ACQUISITIONS, -440),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, PROPERTY, -1),
+            ("cash", CHANGE_IN_CASH, ACQUISITIONS, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(-150),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_lines_without_weights_hold_no_purchase_of_property() {
+        let rows = [(INVESTING, -440), (ACQUISITIONS, -440)];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = values(&rows, &SONIC);
 
         assert_eq!(result, expected_result);
     }
