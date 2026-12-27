@@ -3,9 +3,9 @@
 //! Provides [`standardize_series`], which runs the rules that need every filing of one entity, and
 //! its output [`SeriesOutcome`].
 //!
-//! The rules run in the order that [`standardize_series`] lists: [`without_contradicted_totals`],
-//! [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`], [`sum_segments`], the checks, the
-//! check of the required concepts, then chronology. Values with dimensions pass [`newest_filing`] and
+//! The rules run in the order that [`standardize_series`] lists: [`without_years_as_quarters`],
+//! [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`],
+//! [`sum_segments`], the checks, the check of the required concepts, then chronology. Values with dimensions pass [`newest_filing`] and
 //! reach the output. Of the later rules, only [`sum_segments`] reads values with dimensions. No rule here
 //! builds the segment reconciliation, so the output holds no line of it.
 
@@ -26,6 +26,7 @@ use super::standardized::StandardizedFact;
 use super::sum_check::check_all_sums;
 use super::taxonomy::registry::Registry;
 use super::template::TemplateAssignment;
+use super::year_as_quarter::without_years_as_quarters;
 
 /// The standardized facts and the findings of one entity after [`standardize_series`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,11 +39,12 @@ pub struct SeriesOutcome {
     pub findings: Vec<Finding>,
 }
 
-/// Runs [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`], [`derive_from_closed_groups`],
-/// [`sum_segments`], the checks, and chronology on the candidates of one entity.
+/// Runs [`without_years_as_quarters`], [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`],
+/// [`derive_from_closed_groups`], [`sum_segments`], the checks, and chronology on the candidates of one entity.
 ///
-/// First, [`without_contradicted_totals`] drops the wrong totals from `candidates`. Steps 1, 2, 4, and 9
-/// read the candidates that are left. Step 8 reads all of them, because a dropped total still has a tag in
+/// First, [`without_years_as_quarters`] drops each fourth quarter that holds the amount of the year from
+/// `candidates`. Then [`without_contradicted_totals`] drops the wrong totals. Steps 1, 2, 4, and 9
+/// read the candidates that are left. Step 8 reads all of them, because a dropped value still has a tag in
 /// its filing. The function then calls, in this order:
 ///
 /// 1. [`newest_filing`] on `candidates`, which gives the series.
@@ -77,7 +79,8 @@ pub fn standardize_series(
     registry: &Registry<'_>,
 ) -> SeriesOutcome {
     let templates = PeriodTemplates::new(filings, assignments);
-    let kept = without_contradicted_totals(candidates, &templates);
+    let without_years = without_years_as_quarters(candidates);
+    let kept = without_contradicted_totals(&without_years, &templates);
     let series = newest_filing(&kept);
     let mut added = derive_q4(&series, &kept);
     let roll_ups = derive_from_closed_groups(&series, &added, &templates);
@@ -358,6 +361,61 @@ mod tests {
         ];
 
         let result = derived_summaries(&outcome_of(&candidates, &filings, &[], conflicts, &[]));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_fourth_quarter_when_a_filing_gives_the_year_the_dates_of_the_quarter() {
+        let candidates = [
+            (nine_months(), "300000000"),
+            (fiscal_year(), "400000000"),
+            (fourth_quarter(), "400000000"),
+        ]
+        .map(|(period, amount)| {
+            let revenue = IncomeStatementConcept::Revenue.element();
+            value(&annual_report(), revenue, period, amount)
+        });
+        let quarter = fourth_quarter();
+
+        let expected_result = vec!["100000000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.period == quarter)
+            .map(|fact| fact.value.to_string())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_quarter_of_an_older_filing_when_the_newest_gives_it_the_amount_of_the_year()
+    {
+        let later = source("0000320193-25-000079", date(2025, 11, 1));
+        let revenue = IncomeStatementConcept::Revenue.element();
+        let candidates = vec![
+            value(&annual_report(), revenue, nine_months(), "300000000"),
+            value(&annual_report(), revenue, fiscal_year(), "400000000"),
+            value(&annual_report(), revenue, fourth_quarter(), "98000000"),
+            value(&later, revenue, fiscal_year(), "400000000"),
+            value(&later, revenue, fourth_quarter(), "400000000"),
+        ];
+        let quarter = fourth_quarter();
+
+        let expected_result = vec!["98000000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.period == quarter)
+            .map(|fact| fact.value.to_string())
+            .collect();
 
         assert_eq!(result, expected_result);
     }
