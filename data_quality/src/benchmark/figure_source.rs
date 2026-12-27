@@ -44,8 +44,8 @@ pub struct FiledFact {
 }
 
 impl FigureSource {
-    /// Returns the source of the yearly `figure` with the period end `period_end`, or `None` if the company file names
-    /// no source for it or does not hold one of the facts or rules.
+    /// Returns the source of the yearly `figure` with the period end `period_end`. Returns `None` if the company file
+    /// names no source for it or lacks one of the facts or rules.
     pub(super) fn of(body: &Value, figure: &str, period_end: &str) -> Option<Self> {
         let provenance = &body["provenance"];
         let source = items(&provenance["values"]).find(|value| {

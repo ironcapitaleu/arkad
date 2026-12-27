@@ -30,7 +30,8 @@ pub struct FigureResult {
     pub company: Option<String>,
     /// The yearly figure of the company file, or `None` if the file shows none.
     pub our_value: Option<f64>,
-    /// The filed facts and the rules behind our figure, or `None` if the company file names none.
+    /// The filed facts and the rules behind our figure, or `None` if the company file names none or
+    /// lacks one of the facts or rules.
     pub source: Option<FigureSource>,
 }
 
@@ -150,6 +151,7 @@ impl BenchmarkReport {
         let mut csv = csv::Writer::from_writer(writer);
         csv.write_record([
             "ticker",
+            "cik",
             "figure",
             "outcome",
             "answer",
@@ -185,7 +187,7 @@ impl FigureResult {
     }
 
     /// Returns the cells of the CSV row. A figure without a value or a source has blank cells for them.
-    fn csv_cells(&self) -> [String; 12] {
+    fn csv_cells(&self) -> [String; 13] {
         let number = |value: Option<f64>| value.map_or_else(String::new, |value| value.to_string());
         let list = |facts: fn(&FigureSource) -> &[FiledFact]| {
             let facts = self.source.as_ref().map_or(&[][..], facts);
@@ -202,6 +204,7 @@ impl FigureResult {
             .map(|(fact, reason)| format!("{fact}: {reason}"));
         [
             self.entry.ticker.clone(),
+            self.entry.cik.to_string(),
             self.entry.figure.clone(),
             self.outcome().to_string(),
             self.entry.answer.to_string(),
@@ -513,10 +516,10 @@ mod tests {
             release: None,
         };
 
-        let expected_result = "ticker,figure,outcome,answer,filed_value,our_value,period,accession,rules,added,subtracted,left_out_facts\n\
-             TEST,Revenue,wrong,filed,1000,900,2025-12-31,0000000001-26-000001,us-gaap/total/revenue@1,\
+        let expected_result = "ticker,cik,figure,outcome,answer,filed_value,our_value,period,accession,rules,added,subtracted,left_out_facts\n\
+             TEST,1,Revenue,wrong,filed,1000,900,2025-12-31,0000000001-26-000001,us-gaap/total/revenue@1,\
              Sales 700 (A); Rent 250 (A),Discounts 50 (A),Taxes 100 (A): excise_tax\n\
-             TEST,Revenue,missing,open,,,2025-12-31,0000000001-26-000001,,,,\n";
+             TEST,1,Revenue,missing,open,,,2025-12-31,0000000001-26-000001,,,,\n";
 
         let mut csv = Vec::new();
         report

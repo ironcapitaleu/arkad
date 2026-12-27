@@ -114,8 +114,8 @@ a row holds:
 - The filed facts that the rules add or subtract
 - The facts that the rules leave out, each with the reason
 
-The company file names these sources in `provenance`. If it names none, the
-cells are blank.
+The company file names these sources in `provenance`. If it names none, or
+lacks one of the facts or rules, the cells are blank.
 
 With a fourth path, the example also writes an HTML page for people. The page shows the scores, the score of each figure,
 the figures that fail with their `note`, and the source of every figure. `page.html` holds its layout and its
