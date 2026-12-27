@@ -124,7 +124,7 @@ impl ConceptDefinition {
 /// none of its other parts in the period. The other parts of a part are the other parts of all
 /// parts and its own other parts. A part never blocks itself, so two parts can each be an other
 /// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
-/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exception for the
+/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exceptions for the
 /// revenue and the pretax income.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PartDefinition {
