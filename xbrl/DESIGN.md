@@ -1049,6 +1049,16 @@ Some filers report their own revenue lines and no concept of the alias list or t
   can also be lower. The proven part is an element of the lists, so a total of
   the filer with other income does not count
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
+- **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero
+  and `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven
+  part, on durations without dimensions. A concept of the alias list, or a part, takes the place of the zero if the
+  calculation adds it to a result with the weight 1. A result is the gross profit, the operating income, or the pretax
+  income. The line must be the only revenue with a value that the calculation adds to a result, and each role of the
+  linkbase must agree. No other concept of the revenue can stand on the way, because the line is then only one line of that
+  revenue. A part must also be the only addition in each sum, apart from gains after the costs. The sums do not have to add
+  up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
+  business that it sold only in a note
+  ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
