@@ -2648,7 +2648,8 @@ linkbase:
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
-deemed dividend, or participating securities, because it is no share of the net income. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
 
 **`PretaxIncome` gets one more part.**

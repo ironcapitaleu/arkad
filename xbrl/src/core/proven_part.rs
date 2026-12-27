@@ -48,7 +48,8 @@ const PROOFS: [(CanonicalElementKind, Proof); 3] = [
 const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority", "subsidiar"];
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
-/// shareholders of the parent also hold a part of it, in lowercase.
+/// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
+/// interests, so the filing then gets no value.
 const NO_SHARE_OF_OTHERS: [&str; 6] = [
     "accretion",
     "redemption",
@@ -2152,6 +2153,23 @@ mod tests {
         let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
         let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
         let labels = labels(&[(line, "Net income of non-controlling interests")]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_the_label_names_a_minority_interest() {
+        let line = "abc:NetIncomeOfPartners";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Minority interest in net income")]);
 
         let expected_result = vec![(
             BigDecimal::from(75),
