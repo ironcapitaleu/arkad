@@ -583,7 +583,7 @@ QUALIFY RANK() OVER (
 -- of a part, so such a fact stays out. The exception is the segment axis of a company in `segment_tag_companies`.
 -- Silver sorts the dimensions of a fact by axis, and `BusinessSegments` comes first. So the three axes have fixed
 -- places after it. A share with a segment also stays out if the filing holds a total share of the customer for the
--- year, or a share with another segment. The share is then only a part of the total.
+-- year. So does a share with one of several segments. Each is then only a part of the total.
 CREATE OR REPLACE TEMP TABLE refresh_new_customers AS
 SELECT
   filing_id,

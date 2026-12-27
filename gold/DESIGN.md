@@ -882,7 +882,8 @@ does not have the key.
 - A company does not have to name its customers. So a missing entry does not mean that the company has no large
   customer.
 - `is_group` is true if the member is a group, such as `TopTenCustomers`. The rule reads the name of the member
-  only, so it can miss a group. The shares of a year can overlap, so a reader never adds them up.
+  only, so it can miss a group, or mark a company with a plural in its name. The shares of a year can overlap, so
+  a reader never adds them up.
 
 ### `dependent_companies`
 

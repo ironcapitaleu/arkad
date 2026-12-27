@@ -252,7 +252,7 @@ WITH
             )
             AND NOT REGEXP_CONTAINS(
               REGEXP_REPLACE(member, r'\.?Member$', ''),
-              r'(s|Customer|Client)([A-Z]|[0-9]|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)$|Customer$|(Inc|LLC|Ltd)\.?$'
+              r'(s|Customer|Client)([A-Z]|[0-9]|One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten)$|Customer$|(Inc|Incorporated|LLC|Ltd|LP|Corp|Corporation|Co|Company)\.?$'
             )
           )
         ) AS is_group,
