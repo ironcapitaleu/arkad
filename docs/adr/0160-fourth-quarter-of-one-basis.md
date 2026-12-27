@@ -80,7 +80,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:**
   1. If the four quarters give no sum, the TTM is the latest year, plus the year to date, less the same months of
      that year. At the end of a fiscal year, it is the year.
-  2. The year fits each shorter value that starts on the same day, by the rule of Amendment 1. Two confirmed values also
+  2. The year fits its longest part, such as its nine months, and the same months that the formula subtracts, by the rule
+     of Amendment 1. Two confirmed values also
      fit ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A year that does not fit gives
      no TTM, also at its own end. It can be lower than its own nine months.
   3. The sum of the four quarters stays the first choice, so no present TTM value changes.

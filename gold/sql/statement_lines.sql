@@ -235,33 +235,38 @@ WITH
       AND fourth.period_end = line.period_end
       AND fourth.concept = line.concept
   ),
+  longest_parts AS (
+    -- The longest value below one year for each start.
+    SELECT *
+    FROM cumulative
+    WHERE quarters < 4
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, concept, period_start
+      ORDER BY quarters DESC, computed_at DESC, period_end DESC, filing_id DESC
+    ) = 1
+  ),
   full_years AS (
     -- The one-year values of the lines that the screener adds up. A transition period of eleven months also has
-    -- four quarters, so the days decide. A year that does not fit a shorter value of the same start, by the rule of
+    -- four quarters, so the days decide. A year that does not fit its longest part, by the rule of
     -- `newest_fourth_quarters`, can miss an amount, so it stays out.
     SELECT year.*
     FROM facts AS year
+    LEFT JOIN longest_parts AS part
+      ON part.cik = year.cik
+      AND part.concept = year.concept
+      AND part.period_start = year.period_start
     WHERE year.quarters = 4
       AND DATE_DIFF(year.period_end, year.period_start, DAY) BETWEEN 350 AND 380
       AND year.concept IN (
         'Revenue', 'GrossProfit', 'OperatingIncome', 'PretaxIncome', 'NetIncome', 'ResearchDevelopment',
         'OperatingCashFlow', 'CapitalExpenditures'
       )
-      AND NOT EXISTS (
-        SELECT 1
-        FROM cumulative AS part
-        WHERE part.cik = year.cik
-          AND part.concept = year.concept
-          AND part.period_start = year.period_start
-          AND part.quarters < 4
-          AND NOT (
-            (
-              part.value_kind IN (year.value_kind, 'none_reported')
-              OR (part.is_confirmed AND year.is_confirmed)
-            )
-            AND IFNULL(part.equity_income = year.equity_income, TRUE)
-          )
+      AND (
+        part.cik IS NULL
+        OR part.value_kind IN (year.value_kind, 'none_reported')
+        OR (part.is_confirmed AND year.is_confirmed)
       )
+      AND IFNULL(part.equity_income = year.equity_income, TRUE)
   ),
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
@@ -296,6 +301,11 @@ WITH
         AND last_year.period_start = year.period_start
         AND last_year.quarters = this_year.quarters
         AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
+        AND (
+          last_year.value_kind IN (year.value_kind, 'none_reported')
+          OR (last_year.is_confirmed AND year.is_confirmed)
+        )
+        AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
     )
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, period_end, concept

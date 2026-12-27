@@ -1,0 +1,13 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000001-26-000001",
+    "trailing_value": 30,
+    "sources": []
+  }
+]
