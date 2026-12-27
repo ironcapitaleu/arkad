@@ -38,7 +38,7 @@ At start, the binary also reads the limits and the depth of each plan from `$PLA
 
 The binary keeps the API keys and the quota counts in the Postgres database of the Supabase project at `$DATABASE_URL`. The URL sets `sslmode=require`, or `sslmode=disable` for the local stack, which has no TLS. With `sslmode=require`, the binary trusts only the root certificate "Supabase Root 2021 CA", which it holds compiled in. `$API_KEY_ENVIRONMENT` is `live` in production and `test` elsewhere. It sets the environment of the keys that the binary creates and accepts. If either variable is missing or invalid, the binary does not start. The binary opens a database connection when a request needs one, so an unreachable database fails the request, not the start.
 
-`$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. If the variable is missing or invalid, the binary does not start.
+`$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. A browser lets only pages of this site read the answers of the routes under `/v1/account` ([ADR 0203](docs/adr/0203-only-our-website-calls-the-api-from-a-browser.md)). If the variable is missing or invalid, the binary does not start.
 
 To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
 
@@ -58,7 +58,8 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE
 - Every response carries an `X-Request-Id` header.
 - A path that no route matches answers `404` with an RFC 9457 problem body, sent as `application/problem+json`, with the code `not_found`.
 - The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards `/mcp` and the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
-  - Without the header, the request gets `401` with the code `missing_credentials`.
+  - An `OPTIONS` request to a route under `/v1/account` needs no credential and costs no call.
+  - Without the header, every other request gets `401` with the code `missing_credentials`.
   - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
