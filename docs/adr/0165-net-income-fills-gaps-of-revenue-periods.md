@@ -59,7 +59,8 @@ with 738 values, such as the two newest quarters of Southwest Gas. L3Harris miss
 **Options.** Without item 4 of this amendment, the screener loses 26 values and moves 111 companies to another latest quarter.
 A screener that skips each derived `Revenue` moves CECO Environmental back by two quarters.
 
-**Consequences.** Measured on 2026-12-27 on the silver values of that day, with the old and the new SQL:
+**Consequences.** Measured on 2026-12-27, with the old and the new SQL, on the gold tables of the build
+`0971f019-98d6-4c28-be9b-6398074bd4bd`:
 
 | Rows | Gained | Lost | Changed |
 | ---- | ------ | ---- | ------- |

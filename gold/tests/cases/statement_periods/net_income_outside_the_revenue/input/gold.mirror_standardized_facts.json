@@ -178,5 +178,41 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0001000011-26-000001",
     "computed_at": "2026-12-27T07:00:00Z"
+  },
+  {
+    "cik": "0001000012",
+    "concept": "NetIncome",
+    "period_start": "2021-04-26",
+    "period_end": "2021-06-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000012-26-000001",
+    "computed_at": "2026-12-27T07:00:00Z"
+  },
+  {
+    "cik": "0001000012",
+    "concept": "NetIncome",
+    "period_start": "2021-05-01",
+    "period_end": "2021-07-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000012-26-000001",
+    "computed_at": "2026-12-27T07:00:00Z"
+  },
+  {
+    "cik": "0001000012",
+    "concept": "Revenue",
+    "period_start": "2021-08-01",
+    "period_end": "2021-10-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000012-26-000001",
+    "computed_at": "2026-12-27T07:00:00Z"
   }
 ]

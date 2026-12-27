@@ -1,5 +1,5 @@
 {
-  "description": "Outside the Revenue values, a NetIncome period end counts only if it lies at least 75 days from the nearest Revenue period end and from each other such end, and if its period spans at least 75 days. Company 7: 2024-09-30 and 2025-12-31 count. 2024-12-30, one day before the first Revenue period end, and 2025-10-31, 31 days after the latest one, do not. Company 8: the first 66 days of a new company are no quarter. Company 9: 2025-06-29 and 2025-06-30 lie one day apart, so neither counts. Company 10: a first period of 74 days is no quarter. Company 11: one of 75 days is a quarter.",
+  "description": "Outside the Revenue values, a NetIncome period end counts only if it lies at least 75 days from the nearest Revenue period end and from each other such end, and if its period spans at least 75 days. Company 7: 2024-09-30 and 2025-12-31 count. 2024-12-30, one day before the first Revenue period end, and 2025-10-31, 31 days after the latest one, do not. Company 8: the first 66 days of a new company are no quarter. Company 9: 2025-06-29 and 2025-06-30 lie one day apart, so neither counts. Company 10: a first period of 74 days is no quarter. Company 11: one of 75 days is a quarter. Company 12: a first period of 66 days does not remove the quarter that ends 31 days later.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

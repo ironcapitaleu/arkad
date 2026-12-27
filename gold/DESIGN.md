@@ -287,9 +287,9 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
     ends of the company in the block
     ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)). Three conditions hold:
     - The end lies at least 75 days from the nearest `Revenue` period end on each side that has one.
-    - If two such ends lie less than 75 days apart, neither counts.
     - Before the first and after the latest `Revenue` period end, the `NetIncome` value spans at least 75
       days. So the first weeks of a new company are no quarter.
+    - If two ends that meet these conditions lie less than 75 days apart, neither counts.
 
     In two cases, each `NetIncome` period end after the latest `Revenue` period end counts without these
     conditions. The company has no `Revenue` in the block, or its latest `NetIncome` period end lies more
