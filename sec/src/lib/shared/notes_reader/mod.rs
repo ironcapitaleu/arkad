@@ -67,20 +67,27 @@ const INCOME_TAX: &str = "IncomeTaxExpenseBenefit";
 /// line of the balance sheet, so a sum of the balance sheet has such a line.
 const CASH_WITH_RESTRICTED_CASH_PREFIX: &str = "CashCashEquivalentsRestrictedCash";
 
-/// The text of the column `stmt` of a row of the cash flow statement.
-const CASH_FLOW_STATEMENT: &str = "CF";
+/// The US GAAP element of the net income that is available to common shareholders. Its sum subtracts the shares
+/// of other owners and the preferred dividends from the net income.
+const INCOME_FOR_COMMON_SHAREHOLDERS: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
+
+/// The texts of the column `stmt` of the rows with labels that a rule reads: the cash flow statement, the income
+/// statement, and the statement of comprehensive income.
+const LABELED_STATEMENTS: [&str; 3] = ["CF", "IS", "CI"];
 
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
-/// It also holds the labels that the cash flow statement gives the lines of these sums.
+/// It also holds the labels of the lines of these sums. They come from the cash flow statement, the income statement, and
+/// the statement of comprehensive income.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
 /// amendment of one, and the accession numbers of the other filings.
 ///
 /// The filed sums hold a group of `cal.tsv` if one of these is true:
 ///
-/// - A parent is an investing total, the operating income, or the pretax income.
+/// - A parent is an investing total, the operating income, the pretax income, or the net income available to common
+///   shareholders.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NotesMaps {
@@ -94,14 +101,13 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
-    /// The labels of the children of the filed sums in the cash flow statement by `adsh`.
+    /// The labels of the children of the filed sums in [`LABELED_STATEMENTS`] by `adsh`.
     line_labels: HashMap<String, Vec<LineLabelRow>>,
 }
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines in the cash
-    /// flow statement.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -285,6 +291,7 @@ fn filed_sums(
         let has_total = ptag.starts_with(INVESTING_TOTAL_PREFIX)
             || ptag == OPERATING_INCOME
             || ptag.starts_with(PRETAX_INCOME_PREFIX)
+            || ptag == INCOME_FOR_COMMON_SHAREHOLDERS
             || ctag.starts_with(OPERATING_TOTAL_PREFIX)
             || ctag == INCOME_TAX
             || ctag.starts_with(CASH_WITH_RESTRICTED_CASH_PREFIX);
@@ -309,7 +316,7 @@ fn filed_sums(
     Ok(sums)
 }
 
-/// Returns the `pre` rows of the cash flow statements whose tag is a child of the filed sums `sums`, by `adsh`.
+/// Returns the `pre` rows of [`LABELED_STATEMENTS`] whose tag is a child of the filed sums `sums`, by `adsh`.
 ///
 /// # Errors
 ///
@@ -331,7 +338,7 @@ fn line_labels(
                     .any(|arc| arc.ctag == tag && arc.cversion == version)
             })
         };
-        if stmt == CASH_FLOW_STATEMENT && is_line() {
+        if LABELED_STATEMENTS.contains(&stmt) && is_line() {
             labels
                 .entry(adsh.to_owned())
                 .or_default()
@@ -668,7 +675,23 @@ mod tests {
     }
 
     #[test]
-    fn should_leave_out_the_label_when_another_statement_shows_the_line() {
+    fn should_keep_the_label_when_the_income_statement_shows_a_line_of_the_sum() {
+        let row = (
+            SELECTED_ADSH,
+            "IS",
+            "CapitalExpenditures",
+            "Capital spending",
+        );
+
+        let expected_result = vec!["Capital spending"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_label_when_the_balance_sheet_shows_the_line() {
         let row = (
             SELECTED_ADSH,
             "BS",
@@ -824,6 +847,32 @@ mod tests {
         ]);
 
         let expected_result = vec!["Revenues", "CostsAndExpenses"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_whole_group_when_the_income_for_common_shareholders_is_its_sum() {
+        let maps = maps_with_cal(&[
+            (
+                SELECTED_ADSH,
+                "7",
+                "1",
+                INCOME_FOR_COMMON_SHAREHOLDERS,
+                "ProfitLoss",
+            ),
+            (
+                SELECTED_ADSH,
+                "7",
+                "2",
+                INCOME_FOR_COMMON_SHAREHOLDERS,
+                "PreferredStockDividends",
+            ),
+        ]);
+
+        let expected_result = vec!["ProfitLoss", "PreferredStockDividends"];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 

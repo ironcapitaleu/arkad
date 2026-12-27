@@ -108,7 +108,13 @@ impl State for StandardizeFiling {
         let registrant = FilerFacts::new(&self.input.facts, &self.input.filing.entity, registry);
         let copies = more_precise(registrant.facts());
         let resolved = resolve_aliases(&copies, registry);
-        let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
+        let proven = add_proven_parts(
+            resolved,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
         let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(lined, &copies, registry);
@@ -535,6 +541,48 @@ mod tests {
         )];
 
         let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_income_for_common_shareholders_when_the_label_names_a_subsidiary() {
+        let net_income = since(7, "ProfitLoss", "1555");
+        let noncontrolling = since(7, "NetIncomeLossAttributableToNoncontrollingInterest", "-3");
+        let preferred = since(7, "PreferredStockDividendsIncomeStatementImpact", "1");
+        let for_common = since(7, "NetIncomeLossAvailableToCommonStockholdersBasic", "1557");
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: for_common.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![
+                arc(&net_income, 1),
+                arc(&noncontrolling, -1),
+                arc(&preferred, -1),
+            ],
+            line_labels: LineLabels::from_iter([(
+                preferred.concept.clone(),
+                "Preferred stock dividends of subsidiary".to_owned(),
+            )]),
+            ..quarterly_report(
+                "4931",
+                vec![net_income, noncontrolling, preferred, for_common.clone()],
+            )
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_owned(),
+            BigDecimal::from(1557),
+        )];
+
+        let result = values_of(
+            input,
+            IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+        )
+        .await;
 
         assert_eq!(result, expected_result);
     }

@@ -545,7 +545,7 @@ pub struct CalRow {
     pub cversion: String,
 }
 
-/// The columns of one `pre` row of a line of the cash flow statement: its label.
+/// The columns of one `pre` row of a line of a statement: its label.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LineLabelRow {
     /// The local name of the line.
