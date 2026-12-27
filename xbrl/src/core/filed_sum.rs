@@ -52,8 +52,9 @@ use super::unit::Unit;
 ///    also splits the counted line, if no line below the counted line is unclear or an assumed debt.
 ///    [`LineWords::sort_labeled`](super::taxonomy::filed_sum::LineWords::sort_labeled) then sorts each line that is
 ///    not zero, by its name and by `labels`, the labels of the filer.
-/// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule
-///    [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
+/// 3. **Value.** If the filer itself calls a counted line the standard concept, the lines that count only through a word
+///    of [`LineWords::beside_own_total`](super::taxonomy::filed_sum::LineWords::beside_own_total) leave the sum. The
+///    value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
 /// A counted line that is cash in is a net sale. It adds nothing, and it is unclear, because it can hide a
@@ -230,6 +231,16 @@ impl LineSorter<'_> {
         self.rule
             .words
             .sort_labeled(line.local_name(), self.labels.of(line), is_cash_out)
+    }
+
+    /// Returns `true` if the filer itself calls `line` the standard concept.
+    fn is_own_total(&self, line: &ConceptName) -> bool {
+        self.rule.words.is_own_total(self.labels.of(line))
+    }
+
+    /// Returns `true` if `line` is an investment next to a line of [`is_own_total`](Self::is_own_total).
+    fn is_beside_own_total(&self, line: &ConceptName) -> bool {
+        !self.is_own_total(line) && self.rule.words.is_beside_own_total(line.local_name())
     }
 
     /// Returns `true` if `candidate` has inputs, and each one counts by its name but not by its labels.
@@ -444,7 +455,10 @@ fn counted_lines<'v>(
         proven = sums.proven(sorter, values, is_statement);
     }
     let longest = proven.iter().max_by_key(|lines| lines.len())?;
-    let counted: Vec<Line<'v>> = counted_cash_out(sorter, longest).cloned().collect();
+    let mut counted: Vec<Line<'v>> = counted_cash_out(sorter, longest).cloned().collect();
+    if counted.iter().any(|line| sorter.is_own_total(line.concept)) {
+        counted.retain(|line| !sorter.is_beside_own_total(line.concept));
+    }
     if !counted.is_empty() {
         return Some(counted);
     }
@@ -823,6 +837,63 @@ mod tests {
         let labels = [(PRODUCTIVE_ASSETS, "Purchases of restaurant businesses")];
 
         let expected_result = sum_of(100);
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The lines of the filing 0001138118-26-000005, with other amounts.
+    #[test]
+    fn should_leave_out_real_estate_when_the_filer_has_a_line_of_capital_expenditures() {
+        let rows = [
+            (INVESTING, -120),
+            (PRODUCTIVE_ASSETS, 100),
+            ("PaymentsToAcquireAndDevelopRealEstate", 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            (
+                "cash",
+                INVESTING,
+                "PaymentsToAcquireAndDevelopRealEstate",
+                -1,
+            ),
+        ];
+        let labels = [(PRODUCTIVE_ASSETS, "Capital expenditures")];
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/confirmed-alias/capital-expenditures@1".to_string(),
+        )];
+
+        let result = labeled_values(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_real_estate_when_the_label_names_only_a_part_of_the_capital_expenditures() {
+        let rows = [
+            (INVESTING, -120),
+            (PRODUCTIVE_ASSETS, 100),
+            ("PaymentsToAcquireAndDevelopRealEstate", 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            (
+                "cash",
+                INVESTING,
+                "PaymentsToAcquireAndDevelopRealEstate",
+                -1,
+            ),
+        ];
+        let labels = [(
+            PRODUCTIVE_ASSETS,
+            "Capital expenditures - non-real estate assets",
+        )];
+
+        let expected_result = sum_of(120);
 
         let result = labeled_values(&rows, &sums, &labels);
 

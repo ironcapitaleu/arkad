@@ -208,6 +208,47 @@ Measured on 2026-12-27 on the same Notes files as Amendment 2, against the value
 - **The company page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
 - `TRANSFORM_VERSION` goes to 52. The stored values change only after a full replay.
 
+## Amendment 4: The Filer's Own Line "Capital Expenditures" Leaves Out Real Estate
+
+Date: 2026-12-27. Decided by the owner for CBRE on [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed
+2026-12-27. The agent of that ticket chose the rule for all filers. It limits decision 2 and changes the value of CBRE in
+Amendment 1.
+
+**Reason.** Some filers have a line "Capital expenditures" and a separate line for real estate that they buy or develop. They
+call only the first line capital expenditures. Amendment 1 adds both. CBRE has 366 million USD of capital expenditures and 390
+million of "Acquisition and development of real estate assets" in 2025, and the sum of 756 million is a figure that CBRE does
+not report (0001138118-26-000005).
+
+**Decision.**
+
+1. **If the label of a counted line is only "Capital expenditures" or "Capital expenditures, net", the lines that count only
+   through the word `realestate` leave the sum.** The label must match as a whole.
+2. **A label that says more does not start the rule.** "Capital expenditures - non-real estate assets" of AvalonBay names only a
+   part, so its real estate lines still count (0000915912-26-000004).
+3. **A line with another counted word stays.** A purchase of equipment, software, or oil and gas property next to the line
+   still counts, as for Devon Energy in Amendment 1.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **The filer's own line decides (chosen)** | 25 companies change |
+| Count both lines | A figure that the filer does not report |
+| Leave out real estate for every filer | A filer without a line "Capital expenditures" loses its capital spending. Not measured |
+| Leave it out only for filers that are not real estate companies | Needs a list of industries, and CBRE has the industry code 6500 for real estate |
+
+**Consequences.**
+
+Measured on 2026-12-27 with a program that ran the pipeline on the Notes files of 2026-02 to 2026-08 and 2026-10:
+
+- 133 of 37,229 values change, at 25 companies. Every new value is lower. No value appears or disappears.
+- Most of the 25 are real estate companies. Ventas has 364 million USD in 2025 in place of 2,938 million
+  (0000740260-26-000006), and Cousins Properties has 267 million in place of 515 million (0000025232-26-000014).
+- **Two real estate companies can differ.** The purchases count for one without a line "Capital expenditures", and not for one with it.
+- Deposits on real estate leave the sum too. Verisk has 244.1 million in place of 246.8 million (0001437749-26-004452).
+- If the 10-K has the line and the 10-Q does not, the derived fourth quarter can be too low.
+- `TRANSFORM_VERSION` goes to 53. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
@@ -286,4 +327,4 @@ and have a full year of operating cash flow.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2024q1_notes.zip`, read on 2026-12-25. The
   scripts and the program that ran the pipeline on this file were not committed.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, the files `2025_10_notes.zip` to
-  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 and 3. The program that ran the pipeline on them was not committed.
+  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 to 4. The program that ran the pipeline on them was not committed.
