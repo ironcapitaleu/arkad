@@ -152,8 +152,8 @@ along the tree must not compute it.
   than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
-- `core::restored_year::with_restored_years` runs first. It gives an amount of a year the dates of the year, if another
-  line of the same filing proves that the filing gives the year the dates of the quarter.
+- `core::restored_year::with_restored_years` runs first. It corrects the dates of a year that a filing dates as its
+  fourth quarter. Another amount of money of the same filing must prove the error.
 - `core::year_as_quarter::without_years_as_quarters` runs next. It drops a fourth quarter that equals the year if
   the nine months prove it wrong. `core/period/q4-from-fy@2` can then derive the quarter. `xbrl/DESIGN.md`, "Year With the
   Dates of a Quarter", holds the tests.

@@ -109,14 +109,11 @@ fn misdated_years<'a>(
                     && amount.period.end() == quarter.period.end()
             });
         let Some(year) = year else { continue };
-        if flows.hold_the_year_of(candidate) {
-            if candidate.unit.is_currency() {
-                years.entry(report).or_insert(Some(year.period));
-            }
-        } else if is_amount(&candidate.unit)
-            && !numbers_agree(year.value, year.decimals, quarter.value, quarter.decimals)
-        {
+        let is_same = numbers_agree(year.value, year.decimals, quarter.value, quarter.decimals);
+        if !is_same && is_amount(&candidate.unit) {
             years.insert(report, None);
+        } else if is_same && candidate.unit.is_currency() && flows.hold_the_year_of(candidate) {
+            years.entry(report).or_insert(Some(year.period));
         }
     }
     years
@@ -441,6 +438,49 @@ mod tests {
         *decimals = Some(Decimals::Finite(1));
 
         let expected_result = vec![3, 4];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_the_same_filing_gives_the_year_another_amount() {
+        let mut rows = L3HARRIS.to_vec();
+        rows[4].2 = "1900";
+        rows.push((PRETAX_INCOME, YEAR, "1932"));
+        let mut candidates = candidates_of(&rows);
+        candidates[5].source = source("0000202058-27-000001", date(2027, 2, 12));
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_only_another_filing_gives_the_year_of_the_proof() {
+        let mut candidates = candidates_of(&L3HARRIS);
+        candidates[4].source = source("0000202058-27-000001", date(2027, 2, 12));
+
+        let expected_result = vec![3, 1];
+
+        let result = quarters_of(REVENUE, &with_restored_years(&candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_dates_when_the_line_with_the_quarter_comes_before_the_proof() {
+        let mut rows = vec![
+            (NET_INCOME, LAST_QUARTER, "300"),
+            (NET_INCOME, YEAR, "1606"),
+        ];
+        rows.extend(L3HARRIS);
+        let candidates = candidates_of(&rows);
+
+        let expected_result = vec![3, 1];
 
         let result = quarters_of(REVENUE, &with_restored_years(&candidates));
 
