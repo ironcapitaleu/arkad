@@ -14,14 +14,18 @@ use super::answer_header::{
     AnswerHeader, EMPTY_FIGURE_NOTE, has_an_empty_figure, latest, period_count,
 };
 use crate::shared::company_file::{CompanyFile, Figures, Segment, SegmentAxis};
-use crate::shared::depth::Depth;
 
 /// The most entries that one answer holds.
 pub const MAX_ENTRIES: usize = 40;
 
 /// Says which entries overlap.
-const OVERLAP_NOTE: &str =
-    "Never add entries of two axes. Never add an entry with part_of to one without it.";
+const OVERLAP_NOTE: &str = "Never add entries of two axes. \
+    Never add an entry with part_of to one without it. \
+    Entries of one axis can overlap too, so their sum can differ from the revenue of the company.";
+
+/// Says what an answer without an entry means.
+const NO_ENTRY_NOTE: &str =
+    "We have no entry for this call. It does not mean that the company reports none.";
 
 /// The input of the tool `get_segments`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
@@ -68,22 +72,16 @@ pub struct SegmentFigures {
 ///
 /// An entry without a figure in the years of the answer is left out. If more entries remain than the
 /// answer holds, the ones with the largest revenue in the latest year stay, and a note gives the
-/// number of the others.
+/// number of the others. The caller checks that the plan of the account holds segments.
 ///
 /// # Errors
 ///
-/// Returns:
-/// - [`ToolError::SegmentsNotInPlan`] if `depth` is not [`Depth::Full`].
-/// - [`ToolError::InvalidPeriods`] if the call asks for a number of years outside 1 to 12.
+/// Returns [`ToolError::InvalidPeriods`] if the call asks for a number of years outside 1 to 12.
 pub fn get_segments(
     file: &CompanyFile,
     input: &GetSegmentsInput,
-    depth: Depth,
     site_url: &str,
 ) -> Result<GetSegmentsAnswer, ToolError> {
-    if depth != Depth::Full {
-        return Err(ToolError::SegmentsNotInPlan);
-    }
     let years = period_count(input.periods)?;
     let all = &file.segments.segments;
     let mut segments: Vec<_> = all
@@ -93,17 +91,24 @@ pub fn get_segments(
         .filter(has_a_figure)
         .collect();
 
-    let mut notes = vec![OVERLAP_NOTE.to_owned()];
+    let first_note = if segments.is_empty() {
+        NO_ENTRY_NOTE
+    } else {
+        OVERLAP_NOTE
+    };
+    let mut notes = vec![first_note.to_owned()];
     if let Some(left_out) = segments.len().checked_sub(MAX_ENTRIES).filter(|&n| n > 0) {
+        let has_two_axes = segments.iter().any(|entry| entry.axis != segments[0].axis);
         segments.sort_by_key(|segment| Reverse(latest_revenue(segment)));
         segments.truncate(MAX_ENTRIES);
-        let advice = if input.axis.is_none() {
+        let advice = if has_two_axes {
             " Ask for one axis to see more of them."
         } else {
             ""
         };
         notes.push(format!(
-            "{left_out} entries with a smaller revenue are left out.{advice}"
+            "{left_out} entries are left out. Their revenue in the latest year is smaller or has no \
+             value.{advice}"
         ));
     }
     let is_empty = |segment: &SegmentFigures| {
@@ -185,7 +190,7 @@ mod tests {
     }
 
     fn call(file: &CompanyFile, input: &GetSegmentsInput) -> Result<GetSegmentsAnswer, ToolError> {
-        get_segments(file, input, Depth::Full, "https://example.com")
+        get_segments(file, input, "https://example.com")
     }
 
     /// Returns the name and the parent of each entry of the answer.
@@ -217,7 +222,7 @@ mod tests {
                 "axis": "business", "name": "Tools", "part_of": null,
                 "revenue": [70], "operating_income": [9]
             }],
-            "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it."],
+            "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it. Entries of one axis can overlap too, so their sum can differ from the revenue of the company."],
         }));
 
         let result = call(&file, &input).map(|answer| json!(answer));
@@ -337,12 +342,15 @@ mod tests {
     }
 
     #[test]
-    fn should_suggest_an_axis_when_the_answer_leaves_out_entries_of_every_axis() {
-        let file = file_with_42_products();
+    fn should_suggest_an_axis_when_the_answer_leaves_out_entries_of_two_axes() {
+        let mut file = file_with_42_products();
+        let region = entry(SegmentAxis::Geographic, "Europe", [None, Some(50)]);
+        file.segments.segments.push(region);
         let input = input();
 
         let expected_result = Ok(
-            "2 entries with a smaller revenue are left out. Ask for one axis to see more of them."
+            "3 entries are left out. Their revenue in the latest year is smaller or has no value. \
+             Ask for one axis to see more of them."
                 .to_owned(),
         );
 
@@ -352,16 +360,37 @@ mod tests {
     }
 
     #[test]
-    fn should_fail_when_the_plan_holds_recent_years_only() {
-        let file = sample_company_file();
-        let input = input();
-        let depth = Depth::Recent {
-            fiscal_years: std::num::NonZeroU16::MIN,
+    fn should_suggest_no_axis_when_the_call_names_one() {
+        let file = file_with_42_products();
+        let input = GetSegmentsInput {
+            axis: Some(SegmentAxis::Product),
+            ..input()
         };
 
-        let expected_result = Err(ToolError::SegmentsNotInPlan);
+        let expected_result = Ok(
+            "2 entries are left out. Their revenue in the latest year is smaller or has no value."
+                .to_owned(),
+        );
 
-        let result = get_segments(&file, &input, depth, "https://example.com");
+        let result = call(&file, &input).map(|answer| answer.notes[1].clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_explain_the_empty_answer_when_the_file_has_no_entry_for_the_call() {
+        let file = sample_company_file();
+        let input = GetSegmentsInput {
+            axis: Some(SegmentAxis::Product),
+            ..input()
+        };
+
+        let expected_result = Ok(json!([
+            [],
+            ["We have no entry for this call. It does not mean that the company reports none."]
+        ]));
+
+        let result = call(&file, &input).map(|answer| json!([answer.segments, answer.notes]));
 
         assert_eq!(result, expected_result);
     }

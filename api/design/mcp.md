@@ -164,7 +164,7 @@ and `Equity`.
 The answer leaves out an entry with no value in the chosen years, because most of these segments
 ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
 latest year, and an entry without a revenue in that year ranks last. A note gives the number of the
-others. If the call named no `axis`, the note suggests one.
+others. If the entries have two or more axes, the note suggests to ask for one.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }
@@ -186,7 +186,7 @@ others. If the call named no `axis`, the note suggests one.
       "operating_income": [72480000000, 86008000000]
     }
   ],
-  "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it."]
+  "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it. Entries of one axis can overlap too, so their sum can differ from the revenue of the company."]
 }
 ```
 
@@ -202,6 +202,7 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | ---- | ------ |
 | An empty figure | `null`, never 0. A note says: "null means that we have no value. It does not mean 0." |
 | A main line that the company does not have | `null` for each period, with the same note |
+| No segment entry for the call | An empty list. A note says: "We have no entry for this call. It does not mean that the company reports none." |
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | An unknown company | A tool error that asks the client to call `find_company` |
 | An unknown line | A tool error that names the lines and metrics of this company |

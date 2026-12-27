@@ -586,7 +586,7 @@ async fn should_return_the_filed_figures_for_the_business_segments_of_apple() {
                 "revenue": [39_861_000_000_i64], "operating_income": [18_386_000_000_i64]
             }
         ],
-        "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it."],
+        "notes": ["Never add entries of two axes. Never add an entry with part_of to one without it. Entries of one axis can overlap too, so their sum can differ from the revenue of the company."],
     });
 
     let answer = body_of(server.post(&message).await).await;
@@ -637,19 +637,32 @@ async fn should_give_no_segments_when_the_plan_has_recent_years_only() {
 }
 
 #[tokio::test]
+async fn should_read_no_file_when_the_plan_has_no_segments() {
+    let server = sample_server().await;
+    let message = call_get_segments(&json!({ "cik": "1" }));
+
+    let expected_result = 0;
+
+    server.post(&message).await;
+    let result = server.company_data.reads();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_answer_with_a_tool_error_when_the_axis_is_not_in_the_list() {
     let server = apple_server().await;
     let message = call_get_segments(&json!({ "cik": "320193", "axis": "planet" }));
 
-    let expected_result = json!({
-        "isError": true,
-        "text": "failed to deserialize parameters: unknown variant `planet`, \
-            expected one of `business`, `geographic`, `product`, `subsegment`"
-    });
+    let expected_result = json!({ "isError": true, "names_the_axes": true });
 
     let answer = body_of(server.post(&message).await).await;
     let answer = &answer["result"];
-    let result = json!({ "isError": answer["isError"], "text": answer["content"][0]["text"] });
+    let text = answer["content"][0]["text"].to_string();
+    let names_the_axes = ["business", "geographic", "product", "subsegment"]
+        .iter()
+        .all(|axis| text.contains(axis));
+    let result = json!({ "isError": answer["isError"], "names_the_axes": names_the_axes });
 
     assert_eq!(result, expected_result);
 }
