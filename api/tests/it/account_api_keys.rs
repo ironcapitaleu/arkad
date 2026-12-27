@@ -39,6 +39,8 @@ use uuid::Uuid;
 
 const API_KEYS_PATH: &str = "/v1/account/api-keys";
 const LOGIN_TOKEN: &str = "valid-token";
+/// The login token that an OAuth client, such as an AI client, got for the account.
+const OAUTH_TOKEN: &str = "oauth-token";
 const API_KEY: &str = "ak_test_003aUlTJC7tjlCTQj2uNU3MFagCXG9LRKRcwGkBIDlf_0gEjkX";
 
 const fn account_id() -> AccountId {
@@ -50,8 +52,15 @@ fn verifier() -> FakeTokenVerifier {
         account_id: account_id(),
         session_id: "session-1".to_owned(),
         expires_at: Timestamp::MAX,
+        oauth_client_id: None,
     };
-    FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token)
+    let oauth_token = VerifiedToken {
+        oauth_client_id: Some("client-1".to_owned()),
+        ..verified_token.clone()
+    };
+    FakeTokenVerifier::default()
+        .accepting(LOGIN_TOKEN, verified_token)
+        .accepting(OAUTH_TOKEN, oauth_token)
 }
 
 /// Returns a state with the plan store and a new quota store, and without the key store.
@@ -170,6 +179,33 @@ async fn should_answer_201_when_a_login_token_creates_a_key() {
 
     let response = post_api_key(state(&repository), "Bearer valid-token", body).await;
     let result = response.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_401_invalid_credentials_when_an_oauth_client_creates_a_key() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let authorization = format!("Bearer {OAUTH_TOKEN}");
+    let body = r#"{ "name": "CI pipeline" }"#;
+
+    let expected_result = (StatusCode::UNAUTHORIZED, json!("invalid_credentials"));
+
+    let response = post_api_key(state(&repository), &authorization, body).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_401_invalid_credentials_when_an_oauth_client_lists_the_keys() {
+    let repository = Arc::new(FakeApiKeyRepository::default());
+    let authorization = format!("Bearer {OAUTH_TOKEN}");
+
+    let expected_result = (StatusCode::UNAUTHORIZED, json!("invalid_credentials"));
+
+    let response = get_api_keys(state(&repository), &authorization).await;
+    let result = status_and_code(response).await;
 
     assert_eq!(result, expected_result);
 }

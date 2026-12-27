@@ -25,6 +25,9 @@ pub use token_error::TokenError;
 pub trait TokenVerifier: Send + Sync {
     /// Verifies the signature and the claims of a login token.
     ///
+    /// A token that an OAuth client got passes too, and [`VerifiedToken::oauth_client_id`] names the
+    /// client. The caller decides whether it accepts such a token.
+    ///
     /// # Errors
     ///
     /// Returns a [`TokenError`] if the token is malformed, expired, signed by an unknown key, or
@@ -42,6 +45,9 @@ pub struct VerifiedToken {
     pub session_id: String,
     /// The time the token expires, from its `exp` claim.
     pub expires_at: Timestamp,
+    /// The OAuth client that got the token, from its `client_id` claim, or `None` for a token of a
+    /// sign-in on our website.
+    pub oauth_client_id: Option<String>,
 }
 
 #[cfg(test)]
@@ -68,6 +74,7 @@ mod tests {
             expires_at: TimeZone::UTC
                 .to_timestamp(date(2026, 11, 15).at(11, 0, 0, 0))
                 .expect("Given a valid hardcoded UTC time, building it should always succeed"),
+            oauth_client_id: None,
         }
     }
 

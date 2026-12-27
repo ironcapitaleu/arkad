@@ -90,6 +90,7 @@ mod tests {
             expires_at: TimeZone::UTC
                 .to_timestamp(date(2100, 1, 1).at(0, 0, 0, 0))
                 .expect("Given a valid hardcoded UTC time, building it should always succeed"),
+            oauth_client_id: None,
         }
     }
 

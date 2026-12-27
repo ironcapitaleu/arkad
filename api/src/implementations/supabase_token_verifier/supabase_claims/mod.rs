@@ -34,6 +34,8 @@ pub struct SupabaseClaims {
     pub sub: Option<String>,
     /// The Supabase session of the token.
     pub session_id: Option<String>,
+    /// The OAuth client that got the token. A token of a sign-in on our website lacks the claim.
+    pub client_id: Option<String>,
 }
 
 /// The `aud` claim, which a JWT holds as one string or as a list.
@@ -91,6 +93,7 @@ impl JwtClaims for SupabaseClaims {
             account_id,
             session_id,
             expires_at,
+            oauth_client_id: self.client_id,
         })
     }
 }
@@ -153,6 +156,7 @@ mod tests {
             is_anonymous: Some(false),
             sub: Some(SUB.to_owned()),
             session_id: Some("session-1".to_owned()),
+            client_id: None,
         }
     }
 
@@ -163,6 +167,7 @@ mod tests {
             )),
             session_id: "session-1".to_owned(),
             expires_at: time(10, 0, 0),
+            oauth_client_id: None,
         }
     }
 
@@ -179,6 +184,24 @@ mod tests {
         let now = time(9, 30, 0);
 
         let expected_result = Ok(verified_token());
+
+        let result = claims.check(ISSUER, now);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_oauth_client_when_the_token_has_a_client_id() {
+        let claims = SupabaseClaims {
+            client_id: Some("client-1".to_owned()),
+            ..valid_claims()
+        };
+        let now = time(9, 30, 0);
+
+        let expected_result = Ok(VerifiedToken {
+            oauth_client_id: Some("client-1".to_owned()),
+            ..verified_token()
+        });
 
         let result = claims.check(ISSUER, now);
 

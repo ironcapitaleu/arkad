@@ -83,6 +83,7 @@ async fn state_without_mcp_server(
         account_id,
         session_id: "session-1".to_owned(),
         expires_at: Timestamp::MAX,
+        oauth_client_id: None,
     };
     let verifier = FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token);
     let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
