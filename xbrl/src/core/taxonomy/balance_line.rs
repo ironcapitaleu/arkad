@@ -1,7 +1,7 @@
 //! # Balance Line Rules
 //!
 //! Provides the [`BalanceLineRules`] trait, which a plug-in implements next to [`Taxonomy`] to find a line of the
-//! balance sheet that the filer reports with a wider element.
+//! balance sheet that the filer reports with another element.
 //!
 //! The rules are data. The core runs them, so it names no concept of a taxonomy.
 
@@ -13,7 +13,7 @@ use crate::core::elements::CanonicalElementKind;
 use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
 
-/// The rules that find a line of the balance sheet that the filer reports with a wider element.
+/// The rules that find a line of the balance sheet that the filer reports with another element.
 ///
 /// A plug-in without such rules does not implement this trait.
 ///
@@ -26,7 +26,7 @@ pub trait BalanceLineRules: Taxonomy {
     fn balance_line_rules(&self) -> &[BalanceLineRule];
 }
 
-/// The rule that takes a wider element as one standard concept, if the balance sheet has it as a line.
+/// The rule that takes a line of the balance sheet with another element as one standard concept.
 ///
 /// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]

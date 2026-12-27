@@ -8,8 +8,8 @@
 //!
 //! ## Modules
 //!
-//! - [`balance_line`]: The [`balance_line::BalanceLineRules`] trait that finds a line of the balance sheet with a
-//!   wider element.
+//! - [`balance_line`]: The [`balance_line::BalanceLineRules`] trait that finds a line of the balance sheet with
+//!   another element.
 //! - [`family`]: How a plug-in declares a namespace family.
 //! - [`filed_sum`]: The [`filed_sum::FiledSumRules`] trait that finds the lines of a standard concept in the
 //!   calculation linkbase of the filer.

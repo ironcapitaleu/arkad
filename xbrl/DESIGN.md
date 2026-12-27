@@ -3835,7 +3835,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
   proves to be the equity of the parent. It counts as a filed total.
-- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
+- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.

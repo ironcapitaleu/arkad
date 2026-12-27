@@ -1,7 +1,7 @@
 //! # Balance Line
 //!
 //! Provides [`add_balance_lines`], which takes a line of the balance sheet as a standard concept, although the filer
-//! reports it with a wider element.
+//! reports it with another element.
 //!
 //! The rules come from [`BalanceLineRules::balance_line_rules`], so this module names no concept of a taxonomy.
 
@@ -24,8 +24,8 @@ use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
-/// Adds one candidate for each instant in which `sums`, the calculation linkbase of the filer, has a wider element as
-/// a line of the balance sheet.
+/// Adds one candidate for each instant in which `sums`, the calculation linkbase of the filer, shows that another element
+/// is the line of the balance sheet for the standard concept.
 ///
 /// Only instants without dimensions count. An instant with a candidate of the standard concept, blocked or not, stays
 /// as it is. The first line of [`BalanceLineRule::lines`] counts that passes these tests:
@@ -37,10 +37,11 @@ use super::taxonomy::registry::Registry;
 /// 3. The filing reports no extra amount other than zero at any instant and in any dimensions. So the
 ///    filer gives no sign that the line holds more than the standard concept.
 ///
-/// If no such line exists, a line with another element can count. Tests 1 and 3 stay, and these two tests replace test 2:
+/// If no such line exists, a line with another element can count. Tests 1 and 3 stay, and these three tests replace test 2:
 ///
 /// - The sum has no other cash line with a value other than zero or a conflict. A cash line has [`BalanceLineRule::word`] in
 ///   its name, or is one of [`BalanceLineRule::shares`].
+/// - The line itself has this word in its name.
 /// - Its value equals the one of a wider element, which the cash flow statement ends with. For example, Target reports both
 ///   with 5,411 million USD, and the element of its cash line can also hold short-term investments.
 ///
@@ -171,8 +172,8 @@ fn is_line_of_a_total(
         })
 }
 
-/// Returns the only cash line of a total of `rule` if its value is `closing`. A cash line has a value other than zero. It
-/// also has [`BalanceLineRule::word`] in its name, or is one of [`BalanceLineRule::shares`].
+/// Returns the only cash line of a total of `rule` if its value is `closing` and its name has [`BalanceLineRule::word`].
+/// A cash line has a value other than zero. It has this word in its name, or is one of [`BalanceLineRule::shares`].
 /// The lines must give the filed value of the total.
 fn only_line_of_a_total<'a>(
     rule: &BalanceLineRule,
@@ -180,15 +181,17 @@ fn only_line_of_a_total<'a>(
     closing: &BigDecimal,
     values: &Values<'a>,
 ) -> Option<Reported<'a>> {
+    let has_word = |concept: &ConceptName| concept.local_name().to_lowercase().contains(rule.word);
     sums.iter()
         .filter(|(total, arcs)| rule.totals.contains(total) && adds_up(total, arcs, values))
         .find_map(|(_, arcs)| {
             let mut lines = arcs.iter().filter(|arc| {
-                (arc.child.local_name().to_lowercase().contains(rule.word)
-                    || rule.shares.contains(&arc.child))
+                (has_word(&arc.child) || rule.shares.contains(&arc.child))
                     && is_not_zero(&arc.child, values)
             });
-            let line = lines.next().filter(|arc| arc.weight.is_one())?;
+            let line = lines
+                .next()
+                .filter(|arc| arc.weight.is_one() && has_word(&arc.child))?;
             if lines.next().is_some() {
                 return None;
             }
@@ -532,6 +535,24 @@ mod tests {
             (TOTAL, 6411),
         ]);
         let sums = [(TOTAL, TARGET_LINE), (TOTAL, deposits)];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_equal_line_is_a_deposit_in_a_bank() {
+        let deposits = "InterestBearingDepositsInBanks";
+        let facts = rows(&[
+            (deposits, 500),
+            (RECEIVABLES, 9500),
+            (WIDER_CASH, 500),
+            (TOTAL, 10000),
+        ]);
+        let sums = [(TOTAL, deposits), (TOTAL, RECEIVABLES)];
 
         let expected_result: Vec<Cash> = vec![];
 
