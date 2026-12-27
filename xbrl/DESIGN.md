@@ -989,6 +989,15 @@ If the wider element is no line of the balance sheet, a line with another elemen
 must equal the wider element, with which most filers end the cash flow statement. The other tests stay (Amendment 2 of the
 same ADR).
 
+**The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
+axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
+`CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
+restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
+this sum. The linkbase, if the filing has one, must add
+`CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider element. If a test fails, the
+line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
+the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
@@ -3850,6 +3859,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   proves to be the equity of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total.
+- `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
+  proves the split. It counts as a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a
