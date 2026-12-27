@@ -176,13 +176,14 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
 
 **Decision.**
 
-1. **If the values without dimensions prove no sum, each line without a value takes the sum of its members on one axis.** All lines
+1. **If the values without dimensions give no result, each line without a value takes the sum of its members on one axis.** All lines
    use the same axis. The first axis that proves the sum counts.
-2. **The filed total must then agree, as before.** It shows that the members are the whole line. The totals of the statement never
+2. **The filed total must then agree, as before.** Each member adds half a unit of its last place to the allowed difference. The
+   total shows that the members are the whole line. The totals of the statement never
    take such a sum. So the lines of a subsidiary in a combined report prove nothing.
 3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
-4. **A subtotal without a value takes the value of the investing total** if it is the only line of the total, with the weight 1, and
-   the filed values prove no sum without it.
+4. **A subtotal without a value takes the value of the investing total** if it is the only line of the total, with the weight 1, its
+   own lines give this value, and the filed values give no result without it.
 5. **A name that says "including discontinued operations" counts by its other words.** The word `discontinued` made such a line
    unclear. Terex (0000097216-26-000035) and Zurn (0001628280-26-006372) label it "Capital expenditures" and "Expenditures for
    property, plant and equipment".

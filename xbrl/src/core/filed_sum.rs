@@ -31,8 +31,9 @@ use super::unit::Unit;
 ///
 /// Only values without dimensions count, with one exception. If they give no result, a line without a value
 /// can take the sum of its members on one axis. The proof then shows that the members are the whole line. A total
-/// never takes such a sum. A subtotal without a value takes the value of the section total whose only line it is. If `resolved` already holds a candidate of the concept and the period, the
-/// filed sum decides what happens to it:
+/// never takes such a sum. In the same case, a subtotal without a value takes the value of the section total whose only
+/// line it is, if its own lines give this value. If `resolved` already holds a candidate of the concept and the period,
+/// the filed sum decides what happens to it:
 ///
 /// - The two values agree: the candidate stays, and [`RuleId::confirmed`] marks its rule.
 /// - They disagree, or the candidate is blocked: the filed sum replaces the candidate. A higher candidate also gives
@@ -97,8 +98,9 @@ pub fn add_filed_sums(
                             .into_iter()
                             .flat_map(BTreeMap::values)
                             .find_map(|totals| {
-                                let values = with_member_lines(rule, &sums, &filled, totals);
-                                counted_lines(sorter, &sums, &values)
+                                let values = with_member_lines(rule, &sums, values, totals);
+                                let filled = with_only_lines(rule, &sums, &values);
+                                counted_lines(sorter, &sums, &filled)
                             })
                     };
                     let Some(lines) = counted_lines(sorter, &sums, values)
@@ -356,8 +358,8 @@ fn values_in<'a>(
     periods
 }
 
-/// Returns `values` with the value of each section total of `rule` also for its only line, if that line is a subtotal and
-/// the filing gives no value for it.
+/// Returns `values` with the value of each section total of `rule` also for its only line, if the filing gives no value for
+/// that line and the lines below it give this value.
 fn with_only_lines<'v>(
     rule: &FiledSumRule,
     sums: &FiledSums<'v>,
@@ -369,9 +371,13 @@ fn with_only_lines<'v>(
             if let (Some([line]), Some(value)) =
                 (sums.get(total).map(Vec::as_slice), values.get(total))
                 && line.weight.is_one()
-                && sums.contains_key(&line.child)
+                && let Some(arcs) = sums.get(&line.child)
             {
-                filled.entry(&line.child).or_insert(*value);
+                let mut with_line = filled.clone();
+                with_line.entry(&line.child).or_insert(*value);
+                if adds_up(&line.child, arcs, &with_line) {
+                    filled = with_line;
+                }
             }
         }
     }
@@ -385,17 +391,14 @@ fn with_member_lines<'v>(
     values: &Values<'v>,
     totals: &'v TotalsOfAxis<'v>,
 ) -> Values<'v> {
-    let is_statement = |concept: &ConceptName| {
-        sums.by_role
-            .values()
-            .filter_map(|sums| sums.get(concept))
-            .flatten()
-            .any(|arc| rule.statement_marks.contains(&arc.child))
-    };
     let is_total = |concept: &ConceptName| {
         rule.section_totals.contains(concept)
             || rule.statement_marks.contains(concept)
-            || is_statement(concept)
+            || sums
+                .by_role
+                .values()
+                .filter_map(|sums| sums.get(concept))
+                .any(|arcs| is_statement(rule, concept, arcs))
     };
     let mut filled = values.clone();
     for (concept, total) in totals {
@@ -404,6 +407,14 @@ fn with_member_lines<'v>(
         }
     }
     filled
+}
+
+/// Returns `true` if `arcs` are the lines of the whole statement: `parent` is no statement mark, and one line is.
+fn is_statement(rule: &FiledSumRule, parent: &ConceptName, arcs: &[&CalculationArc]) -> bool {
+    !rule.statement_marks.contains(parent)
+        && arcs
+            .iter()
+            .any(|arc| rule.statement_marks.contains(&arc.child))
 }
 
 /// Returns the counted lines of the statement, empty if it has none, or `None` if the filing does not prove
@@ -415,12 +426,8 @@ fn counted_lines<'v>(
 ) -> Option<Vec<Line<'v>>> {
     let rule = sorter.rule;
     let is_section = |parent: &ConceptName| rule.section_totals.contains(parent);
-    let is_statement = |parent: &ConceptName, arcs: &[&CalculationArc]| {
-        !rule.statement_marks.contains(parent)
-            && arcs
-                .iter()
-                .any(|arc| rule.statement_marks.contains(&arc.child))
-    };
+    let is_statement =
+        |parent: &ConceptName, arcs: &[&CalculationArc]| is_statement(rule, parent, arcs);
     let mut proven = sums.proven(sorter, values, |parent, _| is_section(parent));
     // A total of zero without a line proves nothing about the rest of the statement.
     proven.retain(|lines| !lines.is_empty());
@@ -895,6 +902,23 @@ mod tests {
     }
 
     #[test]
+    fn should_give_nothing_when_the_lines_of_a_clear_subtotal_do_not_give_the_total() {
+        let subtotal = "filer:NetCashUsedInInvestingActivitiesBeforeDiscontinuedOperations";
+        let rows = [(INVESTING, -100), (SECURITIES, 20)];
+        let sums = [
+            ("cash", INVESTING, subtotal, 1),
+            ("cash", subtotal, SECURITIES, -1),
+            ("cash", subtotal, REAL_ESTATE, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_prove_the_statement_when_another_role_gives_the_total_one_line_without_a_value() {
         let rows = [(INVESTING, -100), (REAL_ESTATE, 70), (SECURITIES, 30)];
         let sums = [
@@ -1040,10 +1064,9 @@ mod tests {
             (INVESTING, "LegalEntity", "Subsidiary", -70),
             (PROPERTY, "LegalEntity", "Subsidiary", 70),
         ];
+        let rows = [(OPERATING, 5)];
 
         let expected_result: Vec<BigDecimal> = Vec::new();
-
-        let rows = [(OPERATING, 5)];
 
         let result = values_with_members(&rows, &members);
 
@@ -1067,6 +1090,26 @@ mod tests {
         let expected_result: Vec<Candidate> = Vec::new();
 
         let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fill_the_empty_subtotal_when_one_of_its_lines_has_only_members() {
+        let facts = facts_with_members(
+            &[(INVESTING, -100), (SECURITIES, 30)],
+            &[
+                (REAL_ESTATE, "LegalEntity", "Parent", 50),
+                (REAL_ESTATE, "LegalEntity", "Venture", 20),
+            ],
+        );
+
+        let expected_result = vec![facts[2].key(), facts[3].key()];
+
+        let result: Vec<FactKey> = capital_expenditures_of(&facts, &CONTINUING_SUMS)
+            .into_iter()
+            .flat_map(|candidate| candidate.inputs)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1097,10 +1140,9 @@ mod tests {
                 (PROPERTY, "ConsolidatedEntities", "Venture", 20),
             ],
         );
-
         let sums = [("cash", INVESTING, PROPERTY, -1)];
 
-        let expected_result: Vec<FactKey> = facts[1..].iter().map(AsIsFact::key).collect();
+        let expected_result = vec![facts[1].key(), facts[2].key()];
 
         let result: Vec<FactKey> = capital_expenditures_of(&facts, &sums)
             .into_iter()
