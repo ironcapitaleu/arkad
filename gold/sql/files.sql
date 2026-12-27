@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144, STA-1145.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144, STA-1145, STA-1147.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -1167,6 +1167,38 @@ share_fact_lists AS (
   GROUP BY cik
 ),
 
+-- The filing and the element of each value of `share_counts` with a known element, one entry per concept, place,
+-- member, axis, and element. Such a value is one filed fact, so `share_counts` already holds the amount.
+share_count_facts AS (
+  SELECT
+    cik,
+    CONCAT('[', STRING_AGG(entry_json, ',' ORDER BY concept, place, member, axis, element), ']') AS share_counts_json
+  FROM (
+    SELECT
+      cik,
+      concept,
+      place,
+      member,
+      axis,
+      element,
+      CONCAT(
+        '{"concept":', TO_JSON_STRING(concept),
+        ',"place":', TO_JSON_STRING(place),
+        ',"member":', TO_JSON_STRING(member),
+        ',"axis":', TO_JSON_STRING(axis),
+        ',"element":', TO_JSON_STRING(element),
+        ',"period_starts":[', STRING_AGG(TO_JSON_STRING(period_start), ',' ORDER BY period_end, period_start),
+        '],"period_ends":[', STRING_AGG(TO_JSON_STRING(period_end), ',' ORDER BY period_end, period_start),
+        '],"accession_numbers":[', STRING_AGG(TO_JSON_STRING(SUBSTR(filing_id, 5)), ',' ORDER BY period_end, period_start),
+        ']}'
+      ) AS entry_json
+    FROM `${gold}.share_counts`
+    WHERE element IS NOT NULL
+    GROUP BY cik, concept, place, member, axis, element
+  )
+  GROUP BY cik
+),
+
 rule_lists AS (
   SELECT
     cik,
@@ -1191,7 +1223,7 @@ provenance AS (
   SELECT
     cik,
     CONCAT(
-      '{"rules":[', rules_json,
+      '{"rules":[', IFNULL(rules_json, ''),
       '],"facts":', IFNULL(
         facts_json,
         '{"element":[],"value":[],"period_start":[],"period_end":[],"accession_number":[]}'
@@ -1199,9 +1231,11 @@ provenance AS (
       ',"values":[', IFNULL(values_json, ''),
       ']', IFNULL(CONCAT(',"segments":', segments_json), ''),
       IFNULL(CONCAT(',"shares":', shares_json), ''),
+      IFNULL(CONCAT(',"share_counts":', share_counts_json), ''),
       '}'
     ) AS provenance_json
   FROM rule_lists
+  FULL JOIN share_count_facts USING (cik)
   LEFT JOIN value_lists USING (cik)
   LEFT JOIN fact_lists USING (cik)
   LEFT JOIN segment_fact_lists USING (cik)

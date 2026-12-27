@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137, STA-1145.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137, STA-1145, STA-1147.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
@@ -392,6 +392,8 @@ SELECT
   period_end,
   value,
   rule,
+  -- The element of the one filed fact that the count copies.
+  IF(ARRAY_LENGTH(inputs) = 1, inputs[OFFSET(0)].item.concept_name, NULL) AS element,
   filed,
   accepted,
   source,
@@ -733,11 +735,11 @@ BEGIN
 
     INSERT INTO `${gold}.mirror_share_counts` (
       filing_id, cik, concept, kind, measure, place, axis, member, period_start, period_end, value,
-      rule, filed, accepted, source, unit_key
+      rule, element, filed, accepted, source, unit_key
     )
     SELECT
       filing_id, cik, concept, kind, measure, place, axis, member, period_start, period_end, value,
-      rule, filed, accepted, source, unit_key
+      rule, element, filed, accepted, source, unit_key
     FROM refresh_new_counts;
 
     DELETE FROM `${gold}.mirror_average_shares` AS fact

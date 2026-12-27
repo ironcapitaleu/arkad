@@ -69,6 +69,24 @@
       "type": "DATE",
       "mode": "NULLABLE",
       "description": "The filing date of the filing that gives the value"
+    },
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing that gives the value"
+    },
+    {
+      "name": "axis",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The axis of the class or the component, such as `ClassOfStock`. Null for the place `company`"
+    },
+    {
+      "name": "element",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The element of the filed fact that the count copies, such as `CommonStockSharesOutstanding`. Null if silver names no input or more than one"
     }
   ]
 }

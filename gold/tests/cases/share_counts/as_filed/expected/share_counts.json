@@ -7,7 +7,8 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "1000",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001"
   },
   {
     "cik": "0000000001",
@@ -19,7 +20,9 @@
     "name": "Common Class A",
     "period_end": "2019-12-31",
     "value": "700",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000001",
@@ -31,7 +34,9 @@
     "name": "Series A Preferred Stock",
     "period_end": "2019-12-31",
     "value": "0",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000001",
@@ -41,7 +46,8 @@
     "place": "company",
     "period_end": "2019-12-31",
     "value": "-50",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001"
   },
   {
     "cik": "0000000001",
@@ -53,7 +59,9 @@
     "name": "Treasury Stock Common",
     "period_end": "2019-12-31",
     "value": "50",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "EquityComponents"
   },
   {
     "cik": "0000000001",
@@ -63,7 +71,8 @@
     "period_start": "2019-01-01",
     "period_end": "2019-12-31",
     "value": "30",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001"
   },
   {
     "cik": "0000000001",
@@ -73,7 +82,8 @@
     "period_start": "2019-10-01",
     "period_end": "2019-12-31",
     "value": "10",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001"
   },
   {
     "cik": "0000000001",
@@ -83,6 +93,7 @@
     "place": "company",
     "period_end": "2014-01-01",
     "value": "901",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001"
   }
 ]
