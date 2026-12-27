@@ -10,6 +10,7 @@ mod companies;
 mod concepts;
 mod env_file;
 mod health;
+mod http_company_data_source;
 mod internal_docs;
 mod json_log;
 mod not_found;
