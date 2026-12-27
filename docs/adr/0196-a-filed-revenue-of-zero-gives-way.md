@@ -63,7 +63,7 @@ the 58 filings show the result.
 - A bank that reports `Revenues` of zero, such as Commerce Bancshares, keeps the zero.
 - A fourth quarter still mixes two elements if a filing reports a part as `Revenues`, with a value above zero. Lands' End and
   Verra Mobility are such companies.
-- `TRANSFORM_VERSION` goes to 58. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
 
 ## Open Questions
 

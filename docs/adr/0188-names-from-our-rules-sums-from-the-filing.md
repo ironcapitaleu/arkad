@@ -158,8 +158,57 @@ The comparison does not cover the other files from before November 2025. The scr
   quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part, as for
   Lands' End.
 
+## Amendment 2 (2026-12-27): A Proven Part Replaces a Smaller Part
+
+Decided by the agent of [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-27. This is the revenue step
+of decision 5 for the case of two parts. It adds the test for a sum above the line.
+
+**Decision.** A revenue that the part rule took gives way to another part of our lists if all of these hold:
+
+1. The calculation proves the other part, as [ADR 0183](0183-a-calculation-proves-a-revenue-part.md) says.
+2. One sum of the filing adds the first part to it with the weight 1, and the lines give its value.
+3. No line of this sum with a value has a weight below zero.
+
+The rule tests only the first proven part in the order of the lists. If this part fails point 2 or 3, the value stays.
+The rule names no company.
+
+**Options.** Measured on 2026-12-27 on 8 Notes files of 2026. A script looked for each sum that adds the revenue of the part
+rule to other lines and leads to the operating income:
+
+| Option for the sum | Values | Companies | Why it won or lost |
+| ------------------ | -----: | --------: | ------------------ |
+| **A part of our lists (chosen)** | 13 | NiSource | Each value is the "Total Operating Revenues" of the income statement |
+| Any element, also one of the filer | 21 | NiSource, Marathon Petroleum, and Brand Engagement Network | Marathon adds 230 million USD of income from equity method investments and 103 million of other income (0001510295-26-000042). Brand Engagement Network adds to its gross profit |
+
+**Comparison for decision 4.** The transform rules ran before and after on the Notes files `2017q3`, `2020q1`, `2025_11`,
+`2025_12`, `2026_02` to `2026_08`, and `2026_10`:
+
+- Only the 13 values of NiSource change. For 2025, the revenue goes from 6,522.8 to 6,642.2 million USD
+  (0001111711-26-000027).
+- **Benchmark.** NiSource is the only one of the 50 companies that changes. No score falls, and no correct figure changes.
+
+**Consequences.**
+
+- The rule of a replaced value is `us-gaap/proven-part/revenue@2`.
+- Another line of the sum can have a negative value. The proven part can then be lower than the smaller part. No measured
+  value shows this case.
+- The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract the contract revenue of a
+  stored quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part.
+- The 10-K of NiSource also files its yearly contract revenue with the dates of the fourth quarter. The revenue of that quarter
+  stays wrong, because no proof covers the period.
+- The gross margin and other ratios of these periods use the higher revenue.
+- Silver keeps each segment value. The check of [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) runs before
+  this rule, so it compares a checked part with the smaller part. A segment can then keep a value that is only a part. No
+  measured value shows this case.
+- Gold compares the sum of the segments with the revenue of the company
+  ([ADR 0170](0170-leave-out-a-segment-that-contains-others.md)). A yearly segment can then appear or disappear in the
+  published file. No run measured this effect.
+- A filer can put taxes that it collects for a state into a proven part. The revenue then includes these taxes. No measured value shows this case.
+- `TRANSFORM_VERSION` goes to 58. The stored values change only after a full replay.
+
 ## Sources
 
+- The Notes files that Amendment 2 names, read on 2026-12-27. The program and the script were not committed.
 - The Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10` of the SEC with their files `cal.tsv` and `pre.tsv`, and the
   filings that Amendment 1 names, read on 2026-12-27.
 - The Notes files `2026_02` to `2026_08` and `2026_10` of the SEC with their file `cal.tsv`, read on 2026-12-26.

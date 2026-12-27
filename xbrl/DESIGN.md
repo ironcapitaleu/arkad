@@ -1042,6 +1042,13 @@ Some filers report their own revenue lines and no concept of the alias list or t
   filed total stays. If one filing proves the part and another one does not, a fourth quarter can subtract two different
   revenues
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
+- **Smaller part.** The part rule can take a line that is only one part of the revenue. NiSource reports a contract revenue of
+  6,522.8 million USD for 2025. Its calculation adds other revenue of 119.4 million, and the result is `RegulatedOperatingRevenue`.
+  A proven part replaces the value of the part rule if one sum adds that line to it with the weight 1. No line of the sum with a
+  value has a weight below zero, and the lines give the proven part. A line can have a negative value, so the proven part
+  can also be lower. The proven part is an element of the lists, so a total of
+  the filer with other income does not count
+  ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
 - **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero and
   `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven part,
   on durations without dimensions. The first concept of the alias list, or then the first part, takes the place of the zero
@@ -2665,7 +2672,8 @@ out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-i
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
 two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
 
-- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
+- The line adds the retained earnings. No line of its sum with a value names other owners, in its name or in a label. None has a name
+  of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
