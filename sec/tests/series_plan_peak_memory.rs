@@ -14,6 +14,10 @@
 //! entities per unit, or the `inputs` of every unit, has a peak more than twice as high on the
 //! second store.
 //!
+//! The store of the test decides when a read completes. On real files, the threads decide how many
+//! of the 16 list files are in memory at the peak, so the peak of one store depends on the load of
+//! the machine. The test reads through [`FullWindowReads`], so all 16 are in memory in each run.
+//!
 //! A global allocator applies to a whole test binary, so this file holds one test.
 //!
 //! ## External Dependencies
@@ -23,11 +27,16 @@
 
 use std::num::{NonZeroU32, NonZeroUsize};
 
+use async_trait::async_trait;
+use futures_core::stream::BoxStream;
 use jiff::SignedDuration;
 use pretty_assertions::assert_eq;
-use storage::JobKind;
+use storage::implementations::repository::filesystem::{DocumentKey, KeyPrefix};
 use storage::implementations::repository::lease::FilesystemLeaseRepository;
-use storage::implementations::repository::write_once::WriteOnceFilesystemRepository;
+use storage::implementations::repository::write_once::{
+    Blob, ListedBlob, WriteOnceFilesystemRepository,
+};
+use storage::{JobKind, ListRepository, ReadError, ReadRepository};
 use tempfile::TempDir;
 
 use sec::jobs::plan::LeaseTerms;
@@ -39,21 +48,66 @@ static ALLOCATOR: dhat::Alloc = dhat::Alloc;
 
 /// The units of the first store. The second store holds four times the units of each kind.
 ///
-/// The list files of the older series units are the largest. The first store holds as many of them
-/// as the reader reads at once, so both stores reach the same bytes in flight.
-/// If `LIST_FILES_IN_FLIGHT` changes, set `older_series_units` to the same value.
+/// The list files of the older series units are the largest. The reader takes the list files in
+/// groups of `LIST_FILES_IN_FLIGHT`. With twice as many older series units, one group of the first
+/// store holds only their files, so both stores reach the same bytes in flight.
+/// If `LIST_FILES_IN_FLIGHT` changes, set `older_series_units` to twice its value.
 const HISTORY: SeriesHistory = SeriesHistory {
     candidates_units: 6,
     entities_per_unit: 2_000,
-    older_series_units: 16,
+    older_series_units: 32,
     inputs_per_unit: 1_000,
 };
 
+/// The units of the store that the test plans once before it measures.
+const WARM_UP: SeriesHistory = SeriesHistory {
+    candidates_units: 1,
+    entities_per_unit: 1,
+    older_series_units: 1,
+    inputs_per_unit: 1,
+};
+
+/// A data store in which reads that start together also complete together.
+///
+/// A read takes the bytes at once on the thread of the caller, and completes only when the runtime
+/// polls it again. So a caller that starts 16 reads has the bytes of all 16 in memory before the
+/// first read completes. No other thread takes part in a read.
+struct FullWindowReads {
+    root: TempDir,
+    store: WriteOnceFilesystemRepository,
+}
+
+#[async_trait]
+impl ReadRepository for FullWindowReads {
+    type Record = Blob;
+    type Key = DocumentKey;
+
+    async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
+        let bytes = std::fs::read(self.root.path().join(key.as_path()))
+            .expect("Given a key that the store listed or named, the read should always succeed");
+        tokio::task::yield_now().await;
+        Ok(Some(Blob::new(key, bytes)))
+    }
+}
+
+impl ListRepository for FullWindowReads {
+    type Key = DocumentKey;
+    type Entry = ListedBlob;
+    type Filter = KeyPrefix;
+
+    fn list_keys(&self, filter: KeyPrefix) -> BoxStream<'_, Result<DocumentKey, ReadError>> {
+        self.store.list_keys(filter)
+    }
+
+    fn list(&self, filter: KeyPrefix) -> BoxStream<'_, Result<ListedBlob, ReadError>> {
+        self.store.list(filter)
+    }
+}
+
 /// A data store and a control store with the lease repository of the control store.
 struct Stores {
-    _data_root: TempDir,
     _control_root: TempDir,
-    data: WriteOnceFilesystemRepository,
+    data: FullWindowReads,
     control: WriteOnceFilesystemRepository,
     leases: FilesystemLeaseRepository,
 }
@@ -72,13 +126,15 @@ async fn stores(history: SeriesHistory) -> Stores {
         "Given a writable system temp directory, creating a directory in it should always succeed",
     );
     let stores = Stores {
-        data: WriteOnceFilesystemRepository::new(data_root.path()),
+        data: FullWindowReads {
+            store: WriteOnceFilesystemRepository::new(data_root.path()),
+            root: data_root,
+        },
         control: WriteOnceFilesystemRepository::new(control_root.path()),
         leases: FilesystemLeaseRepository::new(control_root.path()),
-        _data_root: data_root,
         _control_root: control_root,
     };
-    write_series_history(&stores.data, &stores.control, &series(), history).await;
+    write_series_history(&stores.data.store, &stores.control, &series(), history).await;
     stores
 }
 
@@ -112,7 +168,7 @@ async fn should_peak_within_half_when_the_store_holds_four_times_the_units() {
         older_series_units: HISTORY.older_series_units * 4,
         ..HISTORY
     };
-    let warm_up = stores(HISTORY).await;
+    let warm_up = stores(WARM_UP).await;
     let store = stores(HISTORY).await;
     let store_with_four_times_the_units = stores(four_times).await;
     // Starts the blocking threads of the runtime, so neither measured step pays for them.
