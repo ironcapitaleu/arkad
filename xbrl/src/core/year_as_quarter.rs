@@ -28,7 +28,7 @@ const PARTS_PER_SHARE: u32 = 3;
 
 /// The lines that a filer reports as an amount in one direction. If such a line has a year below its nine
 /// months, the year or the nine months are wrong.
-const ONE_DIRECTION: [CanonicalElementKind; 22] = [
+const ONE_DIRECTION: [CanonicalElementKind; 30] = [
     IncomeStatementConcept::Revenue.element(),
     IncomeStatementConcept::CustomerRevenue.element(),
     IncomeStatementConcept::LeaseIncome.element(),
@@ -42,10 +42,18 @@ const ONE_DIRECTION: [CanonicalElementKind; 22] = [
     IncomeStatementConcept::OccupancyExpense.element(),
     IncomeStatementConcept::InterestExpense.element(),
     IncomeStatementConcept::OperatingInterestExpense.element(),
+    IncomeStatementConcept::NoninterestExpense.element(),
+    IncomeStatementConcept::BenefitsLossesAndExpenses.element(),
+    IncomeStatementConcept::PolicyholderBenefitsAndClaims.element(),
+    IncomeStatementConcept::PolicyAcquisitionCostAmortization.element(),
+    IncomeStatementConcept::InterestCreditedToPolicyholders.element(),
     CashFlowConcept::DepreciationAmortization.element(),
     CashFlowConcept::ShareBasedCompensation.element(),
     CashFlowConcept::CapitalExpenditures.element(),
     CashFlowConcept::InvestmentPurchases.element(),
+    CashFlowConcept::InvestmentProceeds.element(),
+    CashFlowConcept::PolicyholderDeposits.element(),
+    CashFlowConcept::PolicyholderWithdrawals.element(),
     CashFlowConcept::DividendsPaid.element(),
     CashFlowConcept::ShareRepurchases.element(),
     CashFlowConcept::DebtIssued.element(),
@@ -64,8 +72,9 @@ const ONE_DIRECTION: [CanonicalElementKind; 22] = [
 ///   months.
 /// - If the line has one direction, such as a revenue or a cost, the year that equals the quarter is not lower
 ///   than the nine months. Otherwise that year can be the wrong value, and nothing proves the quarter wrong.
-/// - If the amount is per share, the nine months are more than a third of the quarter. The count of shares
-///   changes in a year, so a correct quarter can equal the year if the nine months are small.
+/// - If the amount is per share, the nine months are more than a third of the quarter, and more than 1.5
+///   cents. The count of shares changes in a year, so a correct quarter can equal the year if the nine months
+///   are small.
 ///
 /// If another filing gives a correct quarter the dates of the year, the quarter stays. The rule also keeps
 /// each quarter without nine months, because nothing proves it wrong.
@@ -176,9 +185,12 @@ fn is_below(year: &Amount<'_>, nine_months: &Amount<'_>) -> bool {
     !rest.is_zero() && rest.is_negative() != nine_months.value.is_negative()
 }
 
-/// Returns `true` if `nine_months` is more than a third of `quarter`. Both are amounts per share.
+/// Returns `true` if `nine_months` is more than a third of `quarter`, and more than the rounding of three
+/// amounts to the cent. Both are amounts per share.
 fn is_large_per_share(nine_months: &Amount<'_>, quarter: &Amount<'_>) -> bool {
-    nine_months.value.abs() * BigDecimal::from(PARTS_PER_SHARE) > quarter.value.abs()
+    let nine_months = nine_months.value.abs();
+    nine_months > BigDecimal::new(15.into(), 3)
+        && nine_months * BigDecimal::from(PARTS_PER_SHARE) > quarter.value.abs()
 }
 
 /// Returns `true` if `unit` is a currency or a ratio, such as an amount per share, and no count.
@@ -525,6 +537,41 @@ mod tests {
         let candidates = candidates_of(&rows, "USD/shares", Decimals::Finite(2));
 
         let expected_result = vec!["1.00".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_loss_per_share_when_each_value_is_one_cent() {
+        let rows = [
+            (YEAR_START, NINE_MONTHS_END, "-0.01"),
+            (YEAR_START, YEAR_END, "-0.01"),
+            (LAST_QUARTER_START, YEAR_END, "-0.01"),
+        ];
+        let candidates = candidates_of(&rows, "USD/shares", Decimals::Infinite);
+
+        let expected_result = vec!["-0.01".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_quarter_when_the_year_of_the_proceeds_is_lower_than_its_nine_months() {
+        let rows = [
+            (YEAR_START, NINE_MONTHS_END, "1318"),
+            (YEAR_START, YEAR_END, "462"),
+            (LAST_QUARTER_START, YEAR_END, "462"),
+        ];
+        let mut candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
+        for candidate in &mut candidates {
+            candidate.concept = CashFlowConcept::InvestmentProceeds.element();
+        }
+
+        let expected_result = vec!["462".to_owned()];
 
         let result = kept_quarters(&candidates);
 

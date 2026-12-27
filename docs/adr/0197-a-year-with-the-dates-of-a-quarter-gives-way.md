@@ -17,9 +17,12 @@ gives the quarter. So the wrong quarter stayed.
 
 ## Assumptions
 
-- A line with nine months other than zero has no fourth quarter that equals the year.
-- The nine months of the quarterly report have the correct dates.
-- An amount per share does not add exactly, but it adds well enough to tell a quarter from a year.
+- For an amount of money, a line with nine months other than zero has no fourth quarter that equals the year. A report
+  with such a line and a correct quarter shows that this is false.
+- The nine months of the quarterly report have the correct dates. A quarterly report that gives another period the dates
+  of the nine months shows that this is false.
+- An amount per share does not add exactly, but it adds well enough to tell a quarter from a year. A report with an
+  unchanged count of shares and another sum shows that this is false.
 
 ## Decision
 
@@ -29,8 +32,8 @@ gives the quarter. So the wrong quarter stayed.
    gives a correct quarter the dates of the year, the quarter stays.
 3. **A line with one direction needs a year that is not lower than its nine months**, such as a revenue or a cost.
    Otherwise the year can be the wrong value, and nothing proves the quarter wrong.
-4. **An amount per share needs nine months of more than a third of the quarter.** The count of shares changes in a year, so
-   a correct quarter can equal the year if the nine months are small.
+4. **An amount per share needs nine months of more than a third of the quarter, and of more than 1.5 cents.** The
+   count of shares changes in a year, so a correct quarter can equal the year if the nine months are small.
 5. **The rule runs across filings, before `core/dedup/newest-filing@1`.** The nine months are in another filing than the
    year. If another filing gives the quarter, that value counts again. Otherwise `core/period/q4-from-fy@2` can derive it.
 6. **A quarter with no other value stays empty**, such as an amount per share or a value of a segment.
@@ -51,8 +54,9 @@ counts after a series run can differ.
   quarter, and 439 become empty. Of the empty ones, 331 are segment values and 101 are amounts per share. The other 7 have
   no nine months that `core/period/q4-from-fy@2` can subtract. No value of a year changes. No line with one direction
   gets a negative quarter.
-- **Check against other filings.** For 53 of the values, another filing of the same company reports the quarter itself. None
-  of them equals the year. In 43 cases of 18 companies, it lies within 1% of the year less the nine months.
+- **Check against other filings.** For 53 of the values, another filing of the same company reports the quarter itself. In 43
+  cases of 18 companies, it lies within 1% of the year less the nine months. In the other 10, the filings give the year
+  or the nine months different values. For example, a later filing restates one of them.
 - **Check of the amounts per share.** The net income and the count of shares give an estimate for 117 of the 123 quarters
   that change. In 9 cases, the dropped quarter could be the correct one. 8 of them are a loss of one cent.
 - **Every quarter that equals the year.** A line can have all of its amount in the fourth quarter, such as an acquisition or
@@ -65,9 +69,9 @@ counts after a series run can differ.
 - A quarter whose nine months no filing reports keeps the amount of the year.
 - A quarter with the amount of the year also stays if no filing gives the year its own dates. The revenue of L3Harris for
   2025 is such a case.
-- If the year of a line with both directions is wrong, such as a net income, the derived quarter is wrong too.
+- If the year is wrong, the derived quarter can be wrong too.
 - `TRANSFORM_VERSION` goes to 61, so the next series run computes every company again.
-- A loss per share of a few cents stays if its filing states the precision, because rounding can explain it.
+- An amount of one cent per share stays, because the rounding can explain it.
 
 ## Sources
 

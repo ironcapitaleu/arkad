@@ -153,7 +153,8 @@ along the tree must not compute it.
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
 - `core::year_as_quarter::without_years_as_quarters` runs first. It drops a fourth quarter that equals the year if
-  the nine months are not zero. `core/period/q4-from-fy@2` then derives the quarter.
+  the nine months prove it wrong. `core/period/q4-from-fy@2` can then derive the quarter. `xbrl/DESIGN.md`, "Year With the
+  Dates of a Quarter", holds the tests.
 - `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
   total of costs that its parts and the income contradict.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
