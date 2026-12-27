@@ -139,11 +139,12 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
      months, and that part exceeds the year in this way. Other months still count. The three months of Ventas have
      the line "Capital expenditures", as the year does, but another element: `PaymentsToAcquireOtherProductiveAssets`
      (0000740260-26-000018).
-  3. A derived quarter has no `trailing_value` if its earlier value exceeds the later one, and the two come from different
+  3. Months below the year also give no TTM if they exceed the longest part and come from other elements than that part.
+  4. A derived quarter has no `trailing_value` if its earlier value exceeds the later one, and the two come from different
      elements. Such a quarter can be the second, the third, or the fourth. This limits decision 2
      of [ADR 0201](0201-no-derived-capital-expenditures-below-zero.md).
-  4. An older value of the same months does not take the place of a value that does not fit.
-  5. The year itself stays the TTM at its own end.
+  5. An older value of the same months does not take the place of a value that does not fit.
+  6. The year itself stays the TTM at its own end.
 - **Why not every pair of different elements:** a filer can rename a line and count the same payments. Only a part above its
   year shows that the two values differ.
 - **Why not the same elements:** a refund can lower the year. Regions Financial has 155 million USD in 2025 and 200 million in
@@ -152,7 +153,7 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   elements differ. With the second and the third quarters, and the quarters after that year, 62 companies have a derived
   quarter whose earlier value exceeds the later one with other elements. 55 of them have a quarter after that year and a
   free cash flow for the TTM.
-- **Limits:** if no part exceeds the year, a mix does not show. For months below the year, the test reads only the longest
+- **Limits:** if each part is at most as large as every longer part and the year, a mix does not show. For months below the year, the test reads only the longest
   part and needs exactly the same elements. If a line was zero in the first months, or only a shorter part exceeds the
   year, a mix can pass. The test also does not compare the year to date with the same
   months of the year before. If a filer renames its line and gets a refund, the TTM is lost.

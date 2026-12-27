@@ -36,7 +36,7 @@ In the release of 2026-12-27, 4,461 of 204,142 derived quarters are below zero (
 - **Decided by:** the agent of [STA-1162](https://linear.app/state-machine/issue/STA-1162) (accessed 2026-12-27)
 - **Reason:** decision 2 lets a sum mix two bases if the twelve months start inside the year. The free cash flow of the twelve
   months at Ventas was wrong for this reason.
-- **Decision:** if the two values of such a quarter come from different filed elements, the quarter adds nothing to the
+- **Decision:** if the two values of a derived quarter below zero come from different filed elements, the quarter adds nothing to the
   twelve months. [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 5, holds the test. This limits decision 2.
 - **Consequence:** such a sum of four quarters has no value. "No TTM value changes" does not hold for it.
 

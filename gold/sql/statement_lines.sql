@@ -304,7 +304,9 @@ WITH
         part.value > year.value AND part.payment_elements IS DISTINCT FROM year.payment_elements,
         part.payment_elements,
         NULL
-      ) AS other_payment_elements
+      ) AS other_payment_elements,
+      part.value AS longest_part_value,
+      part.payment_elements AS longest_part_elements
     FROM facts AS year
     LEFT JOIN longest_parts AS part
       ON part.cik = year.cik
@@ -364,12 +366,16 @@ WITH
             DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
           ) AS ends_on_same_day,
           last_year.filed AS last_year_filed, last_year.period_end AS last_year_end,
-          -- With other filed lines, the same months do not fit if they exceed the year, or if they have exactly the lines
-          -- of the longest part and that part does.
+          -- With other filed lines, the same months do not fit if they exceed the year or the longest part, or if they
+          -- have exactly the lines of the longest part and that part exceeds the year.
           last_year.payment_elements IS NOT DISTINCT FROM year.payment_elements
             OR (
               last_year.value <= year.value
               AND IFNULL(last_year.payment_elements != year.other_payment_elements, TRUE)
+              AND (
+                last_year.value <= year.longest_part_value
+                OR last_year.payment_elements IS NOT DISTINCT FROM year.longest_part_elements
+              )
             ) AS fits
         FROM quarter_ends
         JOIN cumulative AS this_year
