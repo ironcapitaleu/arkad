@@ -181,7 +181,11 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
 2. **The filed total must then agree, as before.** It shows that the members are the whole line. The totals of the statement never
    take such a sum. So the lines of a subsidiary in a combined report prove nothing.
 3. **A member is a fact with exactly one dimension.** Each member of a counted line is an input of the value.
-4. **A subtotal without a value takes the value of the investing total** if it is the only line of the total, with the weight 1.
+4. **A subtotal without a value takes the value of the investing total** if it is the only line of the total, with the weight 1, and
+   the filed values prove no sum without it.
+5. **A name that says "including discontinued operations" counts by its other words.** The word `discontinued` made such a line
+   unclear. Terex (0000097216-26-000035) and Zurn (0001628280-26-006372) label it "Capital expenditures" and "Expenditures for
+   property, plant and equipment".
 
 **Options.**
 
@@ -195,10 +199,11 @@ total. The lines of the subtotal then prove nothing. One is Trane Technologies (
 
 Measured on 2026-12-27 on the same Notes files as Amendment 2, against the values with Amendment 2:
 
-- 754 values change, at 165 companies. 317 of them were empty before. In most of the others, the filing now confirms the value.
+- 751 values change, at 163 companies. 314 of them were empty before. The filing now confirms 403 others, and 34 take another value.
+- The trailing free cash flow changes for 6 active companies. The largest is FTAI Aviation, from -1,056 to -1,098 million USD.
 - Eleven filers leave the subtotal without a value, such as PPL, Brunswick, and TriMas. Only Trane Technologies gains a trailing
   value from decision 4.
-- **The page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
+- **The company page shows no facts behind such a value.** Gold keeps only filed amounts without dimensions, so `line_facts` has no row for it.
 - `TRANSFORM_VERSION` goes to 50. The stored values change only after a full replay.
 
 ## Options Considered
