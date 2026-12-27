@@ -2518,6 +2518,10 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
   and at least one line needs a value. A line with a conflict proves nothing.
+- **Lines filed as cash in or cash out.** For some filers, the lines of the investing total add up only without their weights, as
+  for Sonic Automotive, which reports its purchases below zero. The sign of each value then gives the direction of its cash.
+  If the lines also add up with their weights, the weights decide. A total that adds up only from its subtotal for continuing
+  operations is no such proof. This case needs a counted line, so it never gives a zero (Amendment 6 of the same ADR).
 - **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
   members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
   such a sum. Each member adds half a unit of its last place to the allowed difference.
