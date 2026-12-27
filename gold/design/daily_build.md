@@ -537,9 +537,9 @@ files ([`../DESIGN.md`, "`large_customers`"](../DESIGN.md#large_customers)).
   report. If there is none, it is the date of the report, which a Notes file rounds to the end of a month.
 - **Unit.** The instance unit of a report wins over its Notes unit.
 - **Two shares.** If a report gives one customer two different shares of one year, the customer has no row.
-- **Two members.** If a report gives two members the same share and their names differ only in the spelling, the
-  longer member keeps its row. `USGovernment` and `UnitedStatesGovernment` are such a pair. If the shares differ, both
-  keep their rows ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 3).
+- **Two members.** If a report gives two members the same share and their names differ only in the spelling, one row
+  stays. A member with a link wins, then the longer member. The case, the punctuation, a final `Member`, and `US` for
+  `UnitedStates` count as spelling. If the shares differ, both keep their rows ([ADR 0181](../../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 3).
 - **No customer.** Some companies tag the limit of 10% itself, as a share of `NoCustomers` or
   `NoSingleCustomer`. These members name no customer, so they give no row.
 - **Group.** A member can be a group of customers, such as `TopTenCustomers`. The table keeps it, so a reader

@@ -119,7 +119,8 @@ U.S. government twice, as `USGovernment` with a segment and as `UnitedStatesGove
 both shares enter, and the company page shows two customers.
 
 1. **Two members of one report give one row if their shares are equal and their names differ only in the spelling.**
-   The names are equal if only the case, the punctuation, or `US` for `UnitedStates` differs. The longer member stays.
+   The names are equal if they differ only in the case, the punctuation, a final `Member`, or `US` for `UnitedStates`.
+   A member with a `customer_cik` stays, else the longer member.
 
 The removal of Kratos from the checked list was rejected. It loses the share of fiscal year 2023, which the report tags
 with a segment only.
@@ -130,6 +131,8 @@ Consequences:
 
 - Two members with equal shares and different words keep both rows, such as `WirelessCarrier` and `WirelessProvider`.
   They can be one customer or two, and no step guesses.
+- Two different names of one listed company, such as `Walmart` and `WalmartInc`, keep both rows too. A rule by the
+  `customer_cik` would also merge a company with its subsidiary. No report in dev has such a pair with equal shares.
 
 ## Options Considered
 

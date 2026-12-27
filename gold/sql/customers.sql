@@ -319,12 +319,13 @@ LEFT JOIN `${gold}.companies` AS companies
     OR customer_shares.fiscal_year >= first_fiscal_years.first_fiscal_year
   )
 -- A report can name one customer with two members, such as `USGovernment` and `UnitedStatesGovernment` of Kratos. If the
--- shares are equal and the names differ only in the spelling, the longer member keeps its row.
+-- shares are equal and the names differ only in the spelling, one row stays: a row with a link first, then the longer
+-- member.
 QUALIFY ROW_NUMBER() OVER (
   PARTITION BY
     customer_shares.cik,
     customer_shares.filing_id,
     customer_shares.share,
     REPLACE(customer_shares.name_key, 'unitedstates', 'us')
-  ORDER BY LENGTH(customer_shares.member) DESC, customer_shares.member
+  ORDER BY companies.cik IS NULL, LENGTH(customer_shares.member) DESC, customer_shares.member
 ) = 1
