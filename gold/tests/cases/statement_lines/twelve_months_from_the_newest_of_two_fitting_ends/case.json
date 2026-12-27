@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the first months of 2025, and both ends fit 2026-09-30: 2025-09-30 is a month end, and 2025-10-01 lies 52 weeks earlier. The value to 2025-10-01 comes from the newer filing, so it counts: 100 + 90 - 70. The older value is the one of a shell company before a merger.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
