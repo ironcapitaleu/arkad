@@ -161,8 +161,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
 - For capital expenditures, the same months do not exceed the year with other filed lines, also if both values are confirmed.
-  Example: the six months of Ventas count purchases of real estate, and its year does not. With the same filed lines, a
-  refund can explain the difference, so the TTM stays. The fourth quarter then has no `trailing_value` either
+  Example: the six months of Ventas count purchases of real estate, and its year does not. If the nine
+  months exceed the year in this way, the fourth quarter has no `trailing_value` either. With the same filed lines, a refund
+  can explain the difference, so the TTM stays
   ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5).
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
