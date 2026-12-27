@@ -148,11 +148,13 @@ needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives t
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
-([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also gives a missing net income of the parent
+([ADR 0192](../../../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
-`NotesMaps::read` also reads `pre.tsv`. It keeps the labels of the cash flow statement for the lines of the kept `cal` rows.
-`add_filed_sums` needs them to sort a line with a general name
-([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
+`NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
+statement, the income statement, and the statement of comprehensive income. `add_filed_sums` needs them to sort a line
+with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
+`add_proven_parts` needs them to find preferred stock of a subsidiary.
 
 ### The Split
 
@@ -503,6 +505,10 @@ pub struct FilingRows {
 - Next to a line "Capital expenditures", a purchase of real estate, its development, or a deposit on it does not count
   (Amendment 4 of the same ADR). A unit of
   `transform_version` 54 or later holds these values. A unit of an older version has the higher value, until a full replay
+  writes the unit again.
+- The net income available to common shareholders can give the net income of the parent
+  ([ADR 0192](../../../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
+  or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay
   writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of

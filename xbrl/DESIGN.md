@@ -894,7 +894,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -2637,6 +2637,20 @@ To test the groups, each filed value was removed and derived again. The result e
 for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fiscal year 2014 agree:
 `bank-pretax-income` holds in 423 of 447.
 
+**A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
+linkbase:
+
+- The sum adds the net income with its whole value.
+- Each other line with a value names a noncontrolling interest, a minority, or a subsidiary, in its name or in a label.
+- The lines give the filed value, within the rounding.
+
+A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
+subsidiary". A preferred dividend of the parent stops the rule, and so does a change in a redemption value. The rule only fills a
+gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+out some owners ([ADR 0192](../docs/adr/0192-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
@@ -3771,6 +3785,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
+  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing

@@ -22,13 +22,13 @@ use super::fact::Dimensions;
 use super::filed_sum::{
     FiledSums, PeriodKey, Reported, SumsOfRole, Values, adds_up, is_not_zero, values_by_period,
 };
-
+use super::line_labels::LineLabels;
 use super::taxonomy::Taxonomy;
 use super::taxonomy::reference::{CalculationArc, ConceptAliases};
 use super::taxonomy::registry::Registry;
 
 /// Each standard concept whose part a calculation can prove, with its proof.
-const PROOFS: [(CanonicalElementKind, Proof); 2] = [
+const PROOFS: [(CanonicalElementKind, Proof); 3] = [
     (
         IncomeStatementConcept::Revenue.element(),
         Proof::LeadsTo(IncomeStatementConcept::OperatingIncome.element()),
@@ -37,7 +37,19 @@ const PROOFS: [(CanonicalElementKind, Proof); 2] = [
         IncomeStatementConcept::PretaxIncome.element(),
         Proof::Bears(IncomeStatementConcept::IncomeTaxExpense.element()),
     ),
+    (
+        IncomeStatementConcept::NetIncomeAttributableToParent.element(),
+        Proof::LeftOf(IncomeStatementConcept::NetIncome.element()),
+    ),
 ];
+
+/// The texts in the name or the label of a line that say that the amount belongs to the owners of a subsidiary, in
+/// lowercase.
+const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority", "subsidiar"];
+
+/// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
+/// shareholders of the parent also hold a part of it, in lowercase.
+const NO_SHARE_OF_OTHERS: [&str; 4] = ["accretion", "redemption", "adjustment", "participating"];
 
 /// The text in the name of an element of the filer that says that the line is the income before the income tax.
 /// A name that puts other income between the two words, such as `BeforeEquityMethodInvestmentsIncomeTaxes`,
@@ -51,19 +63,23 @@ enum Proof {
     LeadsTo(CanonicalElementKind),
     /// The filer subtracts this expense from the part itself.
     Bears(CanonicalElementKind),
+    /// The part is this income after the shares of the other owners, and nothing else.
+    LeftOf(CanonicalElementKind),
 }
 
 impl Proof {
     /// Returns the concept that the proof looks for in the calculation.
     const fn target(self) -> CanonicalElementKind {
         match self {
-            Self::LeadsTo(element) | Self::Bears(element) => element,
+            Self::LeadsTo(element) | Self::Bears(element) | Self::LeftOf(element) => element,
         }
     }
 }
 
-/// Adds each proven part of the revenue or of the pretax income as a candidate, or puts it in place of a stray
-/// total. `sums` is the calculation linkbase of the filer. It proves that the part is the whole.
+/// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total.
+///
+/// The concepts are the revenue, the pretax income, and the net income of the parent. `sums` is the calculation linkbase
+/// of the filer. It proves that the part is the whole. `labels` holds the labels of its lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
 /// stays as it is, apart from a stray total. The parts are tried in their order, then the parts of
@@ -103,6 +119,12 @@ impl Proof {
 /// gain or loss after it. A sum that also holds a gain or a loss with a value stops the line too, because the line can
 /// then leave that amount out.
 ///
+/// The net income available to common shareholders is the net income of the parent if one sum gives it from the net income
+/// with the weight 1, and passes test 3. Each other line with a value must be a share of the owners of a subsidiary, by
+/// its name or by one of its labels. If one of these texts names preferred stock, one of them must name a subsidiary. For example, WEC
+/// Energy subtracts "Preferred stock dividends of subsidiary". A preferred dividend of the parent stops the rule, and so
+/// does a change in the redemption value.
+///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
 #[must_use]
@@ -110,6 +132,7 @@ pub fn add_proven_parts(
     resolved: FilingCandidates,
     copies: &Copies<'_>,
     sums: &[CalculationArc],
+    labels: &LineLabels,
     registry: &Registry<'_>,
 ) -> FilingCandidates {
     let FilingCandidates {
@@ -148,6 +171,9 @@ pub fn add_proven_parts(
                                     names_the_pretax_income(line)
                                         && !leaves_out_a_gain_or_loss(line, targets, &sums, values)
                                 })
+                        }),
+                        Proof::LeftOf(_) => first_part(whole, values, |part| {
+                            is_left_of(part, targets, &sums, values, labels)
                         }),
                     };
                     let Some(candidate) = proven
@@ -397,6 +423,47 @@ fn bears(
             .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
 }
 
+/// Returns `true` if a sum of `sums` gives `part` from one of `incomes`, and each other line with a value belongs to other
+/// owners.
+fn is_left_of(
+    part: &ConceptName,
+    incomes: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+    labels: &LineLabels,
+) -> bool {
+    sums.by_role
+        .values()
+        .filter_map(|role| role.get(part))
+        .any(|arcs| {
+            incomes.iter().any(|income| has_whole_value(income, arcs))
+                && arcs
+                    .iter()
+                    .map(|arc| &arc.child)
+                    .filter(|line| !incomes.contains(line) && is_not_zero(line, values))
+                    .all(|line| belongs_to_other_owners(line, labels))
+                && adds_up(part, arcs, values)
+        })
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`], and none holds a text of
+/// [`NO_SHARE_OF_OTHERS`]. If one of them names preferred stock, one of them must name a subsidiary, because the parent can
+/// also have preferred stock.
+fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    let texts: Vec<String> = std::iter::once(line.local_name())
+        .chain(labels.of(line))
+        .map(str::to_lowercase)
+        .collect();
+    let names_one_of = |words: &[&str]| {
+        texts
+            .iter()
+            .any(|text| words.iter().any(|word| text.contains(word)))
+    };
+    names_one_of(&OTHER_OWNERS)
+        && !names_one_of(&NO_SHARE_OF_OTHERS)
+        && (!names_one_of(&["prefer"]) || names_one_of(&["subsidiar"]))
+}
+
 /// Returns `true` if the name of `line` holds [`PRETAX_NAME`] and names no gain or loss after it. For example,
 /// `IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate` leaves out the gain.
 fn names_the_pretax_income(line: &ConceptName) -> bool {
@@ -579,6 +646,16 @@ mod tests {
         facts: &[(&str, i64)],
         sums: &[CalculationArc],
     ) -> Vec<(BigDecimal, String)> {
+        labeled_candidates_of(element, facts, sums, &LineLabels::default())
+    }
+
+    /// Returns the candidates as [`candidates_of`] does, for a filing with `labels`.
+    fn labeled_candidates_of(
+        element: IncomeStatementConcept,
+        facts: &[(&str, i64)],
+        sums: &[CalculationArc],
+        labels: &LineLabels,
+    ) -> Vec<(BigDecimal, String)> {
         let filing = source("0000798354-26-000018", date(2026, 5, 5));
         let facts: Vec<AsIsFact> = facts
             .iter()
@@ -593,7 +670,7 @@ mod tests {
             .expect("Given one plug-in, the creation should always succeed");
         let copies = more_precise(&facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_proven_parts(resolved, &copies, sums, &registry)
+        add_proven_parts(resolved, &copies, sums, labels, &registry)
             .candidates
             .into_iter()
             .filter(|candidate| candidate.concept == element.element())
@@ -1313,12 +1390,13 @@ mod tests {
 
         let expected_result = vec!["us-gaap/alias/revenue@1".to_string()];
 
-        let result: Vec<String> = add_proven_parts(resolved, &copies, &sums, &registry)
-            .candidates
-            .into_iter()
-            .filter(|candidate| candidate.concept == IncomeStatementConcept::Revenue.element())
-            .map(|candidate| candidate.rule.to_string())
-            .collect();
+        let result: Vec<String> =
+            add_proven_parts(resolved, &copies, &sums, &LineLabels::default(), &registry)
+                .candidates
+                .into_iter()
+                .filter(|candidate| candidate.concept == IncomeStatementConcept::Revenue.element())
+                .map(|candidate| candidate.rule.to_string())
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1863,6 +1941,267 @@ mod tests {
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
         let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    const FOR_COMMON: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
+    const NONCONTROLLING: &str = "NetIncomeLossAttributableToNoncontrollingInterest";
+    const PREFERRED: &str = "PreferredStockDividendsIncomeStatementImpact";
+
+    fn labels(rows: &[(&str, &str)]) -> LineLabels {
+        rows.iter()
+            .map(|(line, label)| (concept(line), (*label).to_string()))
+            .collect()
+    }
+
+    /// Returns the value in million USD and the rule of each candidate of the net income of the parent.
+    fn parent_income(
+        facts: &[(&str, i64)],
+        sums: &[Arc<'_>],
+        labels: &LineLabels,
+    ) -> Vec<(BigDecimal, String)> {
+        labeled_candidates_of(
+            IncomeStatementConcept::NetIncomeAttributableToParent,
+            facts,
+            &arcs(sums),
+            labels,
+        )
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_the_preferred_stock_belongs_to_a_subsidiary()
+     {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 1),
+            (FOR_COMMON, 1557),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[(PREFERRED, "Preferred stock dividends of subsidiary")]);
+
+        let expected_result = vec![(
+            BigDecimal::from(1557),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_label_names_no_subsidiary() {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 1),
+            (FOR_COMMON, 1557),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[(PREFERRED, "Preferred stock dividends")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_preferred_stock_has_no_label() {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 1),
+            (FOR_COMMON, 1557),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_the_preferred_dividend_of_the_parent_is_zero()
+     {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 0),
+            (FOR_COMMON, 1558),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(1558),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_an_owner_holds_a_redeemable_interest() {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 5),
+            (
+                "NetIncomeLossAttributableToRedeemableNoncontrollingInterest",
+                10,
+            ),
+            (FOR_COMMON, 75),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (
+                FOR_COMMON,
+                "NetIncomeLossAttributableToRedeemableNoncontrollingInterest",
+                -1,
+            ),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_a_change_in_the_redemption_value()
+    {
+        let facts = [
+            ("ProfitLoss", 90),
+            ("MinorityInterestChangeInRedemptionValue", 15),
+            (FOR_COMMON, 75),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, "MinorityInterestChangeInRedemptionValue", -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_label_also_names_participating_securities() {
+        let facts = [("ProfitLoss", 90), (NONCONTROLLING, 15), (FOR_COMMON, 75)];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[(
+            NONCONTROLLING,
+            "Noncontrolling interests and participating securities",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_label_also_names_preferred_stock() {
+        let facts = [("ProfitLoss", 90), (NONCONTROLLING, 15), (FOR_COMMON, 75)];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[(
+            NONCONTROLLING,
+            "Noncontrolling interests and preferred dividends",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_lines_do_not_give_the_income_for_common_shareholders()
+     {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 1),
+            (FOR_COMMON, 1500),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[(PREFERRED, "Preferred stock dividends of subsidiary")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_filing_also_has_the_income_for_common_shareholders()
+     {
+        let facts = [
+            ("ProfitLoss", 1555),
+            (NONCONTROLLING, -3),
+            (PREFERRED, 1),
+            (FOR_COMMON, 1557),
+            ("NetIncomeLoss", 1558),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[(PREFERRED, "Preferred stock dividends of subsidiary")]);
+
+        let expected_result = vec![(
+            BigDecimal::from(1558),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
 
         assert_eq!(result, expected_result);
     }

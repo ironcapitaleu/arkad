@@ -108,7 +108,13 @@ impl State for StandardizeFiling {
         let registrant = FilerFacts::new(&self.input.facts, &self.input.filing.entity, registry);
         let copies = more_precise(registrant.facts());
         let resolved = resolve_aliases(&copies, registry);
-        let proven = add_proven_parts(resolved, &copies, &self.input.filed_sums, registry);
+        let proven = add_proven_parts(
+            resolved,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
         let flows = add_flow_parts(proven, &copies, &self.input.filed_sums, registry);
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(lined, &copies, registry);
