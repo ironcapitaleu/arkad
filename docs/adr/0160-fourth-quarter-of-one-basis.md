@@ -145,18 +145,24 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
      of [ADR 0201](0201-no-derived-capital-expenditures-below-zero.md).
   5. An older value of the same months does not take the place of a value that does not fit.
   6. The year itself stays the TTM at its own end.
-- **Why not every pair of different elements:** a filer can rename a line and count the same payments. Only a part above its
-  year shows that the two values differ.
+- **Why not every pair of different elements:** a filer can rename a line and count the same payments. Only a part above a
+  longer part or above its year shows that the two values differ.
 - **Why not the same elements:** a refund can lower the year. Regions Financial has 155 million USD in 2025 and 200 million in
   its nine months, from one element.
 - **Evidence:** the gold release of 2026-12-27. The nine months exceed the latest year at 146 active companies. At 38, the
   elements differ. With the second and the third quarters, and the quarters after that year, 62 companies have a derived
   quarter whose earlier value exceeds the later one with other elements. 55 of them have a quarter after that year and a
   free cash flow for the TTM.
-- **Limits:** if each part is at most as large as every longer part and the year, a mix does not show. For months below the year, the test reads only the longest
-  part and needs exactly the same elements. If a line was zero in the first months, or only a shorter part exceeds the
-  year, a mix can pass. The test also does not compare the year to date with the same
-  months of the year before. If a filer renames its line and gets a refund, the TTM is lost.
+- **Limits:** if each part is at most as large as every longer part and the year, a mix does not show. For months below
+  the year, the test reads only the longest part. So a mix can pass in three cases:
+  - The longest part exceeds the year, and a line was zero in the first months. The elements then differ from those of
+    the longest part.
+  - Only a shorter part exceeds the year.
+  - The months exceed a longer part, but not the longest one. The quarter then has no `trailing_value`, but the year and
+    its months still give the TTM.
+
+  The test also does not compare the year to date with the same months of the year before. If a filer renames its line
+  and gets a refund, the TTM is lost.
 - **Consequence:** the 55 companies lose the TTM, unless the year and its months fit. No one has measured how many keep one.
   No replay is needed.
 

@@ -35,7 +35,7 @@ WITH
         filings.filed,
         facts.rule,
         facts.inputs,
-        -- The filed lines behind capital expenditures. If they differ and a part of the year exceeds the year, the two
+        -- The filed lines behind capital expenditures. If they differ and a shorter value exceeds a longer one, the two
         -- values count different payments, also if both are confirmed. With the same lines, it can be a refund.
         IF(
           facts.concept = 'CapitalExpenditures',
