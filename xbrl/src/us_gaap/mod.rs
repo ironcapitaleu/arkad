@@ -10923,6 +10923,77 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Returns the sort of a payment for productive assets with each label.
+    fn sorts_of_productive_assets(labels: &[&str]) -> Vec<LineSort> {
+        labels
+            .iter()
+            .map(|label| {
+                mappings::CAPITAL_EXPENDITURES_WORDS.sort_labeled(
+                    "PaymentsToAcquireProductiveAssets",
+                    std::iter::once(*label),
+                    true,
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn should_not_count_productive_assets_when_the_label_names_another_purchase() {
+        let labels = [
+            "Purchases of cable systems, net",
+            "Acquisition of VectivBio Holding AG, net of cash acquired",
+            "Purchases of restaurant businesses",
+            "Cash paid for asset acquisitions",
+            "Net cash paid in merger",
+            "Contingent consideration related to Fumapharm AG acquisition",
+            "Acquisitions of Generation Facilities",
+            "Purchase of digital assets",
+            "Purchase of intangible assets",
+            "Acquisition of intellectual property",
+            "Assets acquired",
+            "Payments, net of cash acquired",
+            "Contingent consideration paid",
+            "Purchase of crypto assets",
+            "Purchase of licenses",
+            "Purchase of patents",
+        ];
+
+        let expected_result = vec![LineSort::NotCounted; 16];
+
+        let result = sorts_of_productive_assets(&labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_productive_assets_when_the_label_names_no_other_purchase() {
+        let labels = [
+            "Capital expenditures",
+            "Capital expenditures - Business operations",
+            "Net capital additions - property and equipment",
+            "Acquisition of rental properties and other assets",
+            "Acquisition of Software and Long-lived Assets",
+            "Additions to rental fleet, excluding acquisitions",
+            "Payments to acquire fixed and intangible assets",
+            "Capital spending",
+            "Capitalized preacquisition costs",
+            "Payments to Acquire Productive Assets",
+            "Payments to acquire data centers",
+            "Acquisition of productive assets",
+            "Acquisition of PP&E",
+            "Acquisition of long-lived assets",
+            "Purchase of tangible and intangible assets",
+            "Purchase of intangible and tangible assets",
+            "Purchase of capital and intangible assets",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 17];
+
+        let result = sorts_of_productive_assets(&labels);
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_not_count_the_line_when_its_name_is_certainly_something_else() {
         let names = [
@@ -10986,6 +11057,9 @@ mod tests {
             words.not_counted,
             words.unclear,
             words.known,
+            words.general,
+            words.other_purchases,
+            words.counted_labels,
         ]
         .concat()
         .into_iter()

@@ -545,6 +545,17 @@ pub struct CalRow {
     pub cversion: String,
 }
 
+/// The columns of one `pre` row of a line of the cash flow statement: its label.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LineLabelRow {
+    /// The local name of the line.
+    pub tag: String,
+    /// The taxonomy version, or the accession number for an extension.
+    pub version: String,
+    /// The label that the statement shows.
+    pub plabel: String,
+}
+
 /// A row of `tag.tsv` whose tag is a member: its label.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MemberTagRow {

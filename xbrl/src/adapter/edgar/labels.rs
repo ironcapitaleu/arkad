@@ -1,20 +1,24 @@
 //! # Label File
 //!
-//! Reads the [`MemberLabel`] values of the label file `lab.xml` of one SEC filing.
+//! Reads the [`MemberLabel`] and [`LineLabels`] values of the label file `lab.xml` of one SEC filing.
 //!
 //! A label file holds label links. Each link has locators that point to elements, label
 //! resources, and label arcs from a locator to a label. The parser follows each arc, and keeps the
-//! labels of members in the roles of [`LabelRole`] and in the language [`LABEL_LANGUAGE`]. It
-//! reads no file.
+//! labels of members in the roles of [`LabelRole`], and the labels of the lines of the filed sums in every role
+//! but the documentation. It keeps only the language [`LABEL_LANGUAGE`]. It reads no file.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use roxmltree::{Document, Node};
 
+use crate::adapter::edgar::calculations::concept;
 use crate::adapter::edgar::instance::LINK_NAMESPACE;
 use crate::adapter::edgar::linkbase::{name, split_href, split_id, xlink};
+use crate::core::concept::ConceptName;
 use crate::core::filing::FilingId;
+use crate::core::line_labels::LineLabels;
 use crate::core::member_label::{LabelRole, MemberLabel};
+use crate::core::taxonomy::reference::CalculationArc;
 use crate::error::parsing::ParseErrorKind;
 
 /// The language of the labels that the parser keeps. The EDGAR Filer Manual requires it on every
@@ -33,6 +37,9 @@ const ROLES: [(&str, LabelRole); 2] = [
     ),
 ];
 
+/// The end of the URI of the role that explains an element. Its text is no label of a line.
+const DOCUMENTATION_ROLE: &str = "/documentation";
+
 /// The name of a label link.
 const LABEL_LINK: &str = "labelLink";
 
@@ -42,47 +49,83 @@ const LABEL_ARC: &str = "labelArc";
 /// The name of the `xml:lang` attribute.
 const LANG: &str = "lang";
 
-/// Returns the labels of the members of the label file `text` of the filing `filing`, sorted by
-/// member, then by role.
+/// The labels of one label file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilingLabels {
+    /// The labels of the members, sorted by member, then by role.
+    pub members: Vec<MemberLabel>,
+    /// The labels of the lines of the filed sums.
+    pub lines: LineLabels,
+}
+
+/// Returns the labels of the members and of the children of `sums` in the label file `text` of the filing `filing`.
 ///
-/// The parser keeps a label if its arc starts at a locator of a member, its role is one of
+/// The parser keeps the label of a member if its arc starts at a locator of a member, its role is one of
 /// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`] in any letter case, as BCP 47 tags
 /// are. A member is an element that [`member_name`](crate::core::member_label::member_name) gives
 /// a name. If two labels share a member and a role, the label of the first arc counts, with the
 /// links in document order and the arcs of a link in document order.
 ///
+/// A child of `sums` keeps its label in each role but the documentation. The label file does not say which role the
+/// statement shows.
+///
 /// # Errors
 ///
 /// Returns [`ParseErrorKind::InvalidLabelXml`] if the text is not well-formed XML.
-pub fn parse(text: &str, filing: &FilingId) -> Result<Vec<MemberLabel>, ParseErrorKind> {
+pub fn parse(
+    text: &str,
+    filing: &FilingId,
+    sums: &[CalculationArc],
+) -> Result<FilingLabels, ParseErrorKind> {
     let document = Document::parse(text).map_err(|error| ParseErrorKind::InvalidLabelXml {
         filing: filing.clone(),
         reason: error.to_string(),
     })?;
-    let mut labels = BTreeMap::new();
+    let children: HashSet<&ConceptName> = sums.iter().map(|arc| &arc.child).collect();
+    let mut members = BTreeMap::new();
+    let mut line_labels = Vec::new();
     let links = document
         .descendants()
         .filter(|node| node.has_tag_name((LINK_NAMESPACE, LABEL_LINK)));
     for link in links {
-        for label in link_labels(link) {
-            labels
-                .entry((label.member.clone(), label.role))
-                .or_insert(label);
+        for (href, role_uri, text) in link_labels(link) {
+            if let Some(label) = member_label(href, role_uri, text) {
+                members
+                    .entry((label.member.clone(), label.role))
+                    .or_insert(label);
+            }
+            if !role_uri.ends_with(DOCUMENTATION_ROLE)
+                && let Ok(line) = concept(href, filing)
+                && children.contains(&line)
+            {
+                line_labels.push((line, text.to_owned()));
+            }
         }
     }
-    Ok(labels.into_values().collect())
+    Ok(FilingLabels {
+        members: members.into_values().collect(),
+        lines: line_labels.into_iter().collect(),
+    })
 }
 
-/// Returns the member labels that the arcs of one label link give, in the order of the arcs.
-fn link_labels(link: Node<'_, '_>) -> Vec<MemberLabel> {
+/// Returns the label of the member that `href` points to, or `None` if it is no member or the parser does not keep the
+/// role.
+fn member_label(href: &str, role_uri: &str, text: &str) -> Option<MemberLabel> {
+    let (_, role) = ROLES.iter().find(|(uri, _)| *uri == role_uri)?;
+    MemberLabel::of_element(local_name(href), *role, text)
+}
+
+/// Returns the `href` of the element, the role, and the text of each label that the arcs of one label link give, in the
+/// order of the arcs.
+fn link_labels<'a>(link: Node<'a, '_>) -> Vec<(&'a str, &'a str, &'a str)> {
     let mut elements: HashMap<&str, Vec<&str>> = HashMap::new();
-    let mut resources: HashMap<&str, Vec<(LabelRole, &str)>> = HashMap::new();
+    let mut resources: HashMap<&str, Vec<(&str, &str)>> = HashMap::new();
     for child in link.children().filter(Node::is_element) {
         let Some(label) = xlink(child, name::LABEL) else {
             continue;
         };
         if child.has_tag_name((LINK_NAMESPACE, name::LOC)) {
-            if let Some(element) = xlink(child, name::HREF).map(local_name) {
+            if let Some(element) = xlink(child, name::HREF) {
                 elements.entry(label).or_default().push(element);
             }
         } else if child.has_tag_name((LINK_NAMESPACE, name::LABEL))
@@ -106,21 +149,20 @@ fn link_labels(link: Node<'_, '_>) -> Vec<MemberLabel> {
             labels.extend(
                 resources
                     .iter()
-                    .filter_map(|&(role, text)| MemberLabel::of_element(element, role, text)),
+                    .map(|&(role_uri, text)| (*element, role_uri, text)),
             );
         }
     }
     labels
 }
 
-/// Returns the role and the text of a label resource, or `None` if the parser does not keep its
-/// role or its language.
-fn resource<'a>(node: Node<'a, '_>) -> Option<(LabelRole, &'a str)> {
+/// Returns the role and the text of a label resource, or `None` if it has no role or the parser does not keep its
+/// language.
+fn resource<'a>(node: Node<'a, '_>) -> Option<(&'a str, &'a str)> {
     let role_uri = xlink(node, name::ROLE)?;
-    let (_, role) = ROLES.iter().find(|(uri, _)| *uri == role_uri)?;
     node.attribute((XML_NAMESPACE, LANG))
         .is_some_and(|lang| lang.eq_ignore_ascii_case(LABEL_LANGUAGE))
-        .then(|| (*role, node.text().unwrap_or_default()))
+        .then(|| (role_uri, node.text().unwrap_or_default()))
 }
 
 /// Returns the local name of the element that a locator `href` points to: the ID after `#`,
@@ -135,6 +177,7 @@ mod tests {
     use std::fmt::Write;
     use std::str::FromStr;
 
+    use bigdecimal::BigDecimal;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -173,7 +216,9 @@ mod tests {
     }
 
     fn parsed(text: &str) -> Vec<MemberLabel> {
-        parse(text, &filing()).expect("Given a well-formed label file, the parse should succeed")
+        parse(text, &filing(), &[])
+            .expect("Given a well-formed label file, the parse should succeed")
+            .members
     }
 
     fn label(member: &str, role: LabelRole, text: &str) -> MemberLabel {
@@ -200,6 +245,58 @@ mod tests {
         ];
 
         let result = parsed(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the labels of `PurchaseOfShips` in `text`, if a filed sum has the line `child`.
+    fn line_labels(text: &str, child: &str) -> Vec<String> {
+        let line = |name| {
+            concept(&format!("aapl-20250927.xsd#aapl_{name}"), &filing())
+                .expect("Given a hardcoded locator, the creation should always succeed")
+        };
+        let sums = [CalculationArc {
+            role: "cash".to_owned(),
+            parent: line("InvestingCashFlow"),
+            child: line(child),
+            weight: BigDecimal::from(-1),
+        }];
+        parse(text, &filing(), &sums)
+            .expect("Given a well-formed label file, the parse should succeed")
+            .lines
+            .of(&line("PurchaseOfShips"))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn should_give_each_label_but_the_documentation_when_the_element_is_a_line_of_a_sum() {
+        let text = label_file(&member(
+            "PurchaseOfShips",
+            &[
+                ("label", "en-US", "Purchase of Ships"),
+                ("negatedTerseLabel", "en-US", "Ships"),
+                ("documentation", "en-US", "The payment for an acquisition."),
+            ],
+        ));
+
+        let expected_result = vec!["Purchase of Ships", "Ships"];
+
+        let result = line_labels(&text, "PurchaseOfShips");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_line_label_when_the_element_is_no_line_of_a_sum() {
+        let text = label_file(&member(
+            "PurchaseOfShips",
+            &[("label", "en-US", "Purchase of Ships")],
+        ));
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = line_labels(&text, "PurchaseOfTrucks");
 
         assert_eq!(result, expected_result);
     }
@@ -318,7 +415,7 @@ mod tests {
             reason: "the document does not have a root node".to_owned(),
         });
 
-        let result = parse(text, &filing());
+        let result = parse(text, &filing(), &[]);
 
         assert_eq!(result, expected_result);
     }
