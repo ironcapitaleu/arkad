@@ -1032,10 +1032,8 @@ cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
 The estimate for a daily run with changed units and without a new Notes unit is 43 to 46 GB: the 45.53 GB of the
-other steps, 3.1 to 5.9 GB for step 4, less 5 to 6 GB. Steps 9, 11, 14, and 18 read `mirror_standardized_facts` for at
-most two concepts each. In the measured runs, the table was clustered by `cik` first, so these steps billed all rows of
-their columns, 8.2 GB. With `concept` first, BigQuery reads only the blocks of these concepts. No run has measured this
-yet. 30 runs of 46 GB bill about 1,380 GB, about 280 GB above the free tier of 1,100 GB. A new Notes unit adds the read
+other steps, 3.1 to 5.9 GB for step 4, less an estimate of 5 to 6 GB in steps 9, 11, 14, and 18 for the clustering by
+`concept`. 30 runs of 46 GB bill about 1,380 GB, about 280 GB above the free tier of 1,100 GB. A new Notes unit adds the read
 of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
