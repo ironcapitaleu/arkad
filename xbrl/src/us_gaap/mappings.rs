@@ -3045,7 +3045,8 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
 /// The counted lines are the purchases of property, plant, equipment, real estate, and software. A purchase of
 /// intangible assets does not count and does not stop the zero.
 ///
-/// Source: the lines of the annual reports in the Notes file `2024q1`.
+/// Source: the lines of the annual reports in the Notes file `2024q1`. The words for labels come from the Notes files
+/// `2025_10` to `2026_11`.
 pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
     ignored: &[
         "excludingacquisition",
@@ -3249,6 +3250,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
     counted_labels: &[
         "capitalandintangible",
         "fixedandintangible",
+        "intangibleandtangible",
         "longlived",
         "pp&e",
         "tangibleandintangible",

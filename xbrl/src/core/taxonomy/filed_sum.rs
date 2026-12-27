@@ -49,7 +49,8 @@ pub struct FiledSumRule {
 /// The words that sort a line of a filed sum by the name of its element.
 ///
 /// Every word is in lowercase and matches any part of the name in lowercase. So the words sort the elements
-/// of the taxonomy and the elements of the filer alike.
+/// of the taxonomy and the elements of the filer alike. `general`, `other_purchases`, and `counted_labels` sort by the
+/// labels of the filer.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct LineWords {
     /// The words that the sort removes from a name or a label first, because they name the section or a purchase that
@@ -124,7 +125,7 @@ impl LineWords {
     /// counts only through a word of `general`.
     ///
     /// Such a line is not counted if a label names another purchase and no label names a counted line. A label with a
-    /// word of `general` repeats the name of the element and says nothing. The words also match across the spaces of a
+    /// word of `general` repeats the name of the element, so it names no other purchase. The words also match across the spaces of a
     /// label.
     #[must_use]
     pub fn sort_labeled<'a>(
@@ -146,11 +147,10 @@ impl LineWords {
                     .collect();
                 self.without_ignored(&letters)
             })
-            .filter(|label| !has_a_word(label, self.general))
             .collect();
-        let names_another_purchase = labels
-            .iter()
-            .any(|label| has_a_word(label, self.other_purchases));
+        let names_another_purchase = labels.iter().any(|label| {
+            !has_a_word(label, self.general) && has_a_word(label, self.other_purchases)
+        });
         if names_another_purchase && !labels.iter().any(|label| self.labels_a_counted_line(label)) {
             LineSort::NotCounted
         } else {
@@ -369,6 +369,17 @@ mod tests {
         let labels = ["Acquisition of Acme", "Purchase of gear"];
 
         let expected_result = LineSort::NotCounted;
+
+        let result = labeled_sort("PurchaseOfGear", &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_label_has_the_general_word_and_a_counted_word() {
+        let labels = ["Purchase of tools and gear", "Acquisition of Acme"];
+
+        let expected_result = LineSort::Counted;
 
         let result = labeled_sort("PurchaseOfGear", &labels);
 
