@@ -17,7 +17,8 @@ const AUTHENTICATED: &str = "authenticated";
 
 /// The claims of a Supabase login token that the checks read.
 ///
-/// Every field is optional, so a missing claim fails its own check with a named claim.
+/// Every field is optional. If a claim that a check needs is missing, the check fails and names the
+/// claim. A missing `client_id` fails no check.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct SupabaseClaims {
     /// The issuer, `<supabase url>/auth/v1`.

@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-27 |
-| Decided by | The owner chose that an AI client never reaches the API keys. The agent of STA-1165 chose the place of the check |
+| Decided by | The agent that leads the MCP project chose the rule. The agent of STA-1165 chose the place of the check. The owner approved the build of the OAuth sign-in on 2026-12-27, not this rule |
 | Ticket | [STA-1165](https://linear.app/state-machine/issue/STA-1165), accessed 2026-12-27 |
 
 ## Context
@@ -13,7 +13,8 @@ them. Supabase signs the token of the client with the same issuer, audience, and
 sign-in on our website. Only the claim `client_id` tells them apart. The OAuth server is off on
 2026-12-27, and STA-1165 prepares `api` for it.
 
-The routes under `/v1/account` create, list, and revoke API keys, and accept a login token only. An API
+The routes under `/v1/account` create, list, and revoke API keys, and accept a login token only
+([ADR 0080](0080-key-routes-under-v1-account.md)). This ADR says which login tokens they accept. An API
 key works until a person revokes it. So a client that creates a key keeps its access after the person
 disconnects the client.
 
@@ -33,7 +34,7 @@ disconnects the client.
 
 | Option for the place of the check | Effect on a route that accepts OAuth tokens |
 | --------------------------------- | ------------------------------------------- |
-| **A (chosen): the access check** | It changes the check of that route only |
+| **A (chosen): the access check** | `check_access` needs a setting per route, because `/mcp` and `/v1/account` share it. The verifier stays as it is |
 | B: the verifier refuses the token | It needs a second verifier with the same keys |
 | C: a middleware on the routes under `/v1/account` | None, but a new route without the middleware accepts the token |
 
@@ -44,6 +45,12 @@ disconnects the client.
 - The text of the `401` names no OAuth client. The answers of `/v1` stay as they are for the callers of
   today.
 - The decision covers `api` only. The token also works on Supabase itself, such as on its Auth API.
+
+## Open Questions
+
+- Whether a real OAuth token has the claim `client_id`. A real new token and a real refreshed token
+  must show the claim before people use the OAuth sign-in. If one of them lacks it, this decision
+  protects nothing.
 
 ## Sources
 

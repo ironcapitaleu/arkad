@@ -60,7 +60,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE
 - The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards `/mcp` and the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
   - An `OPTIONS` request to a route under `/v1/account` needs no credential and costs no call.
   - Without the header, every other request gets `401` with the code `missing_credentials`.
-  - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. So does a login token with the claim `client_id`, which an OAuth client such as an AI client got. A malformed key and a key of another environment fail before any store read.
+  - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. So does the login token of an OAuth client, such as an AI client. Such a token has the claim `client_id`. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
