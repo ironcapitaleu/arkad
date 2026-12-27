@@ -300,8 +300,8 @@ WITH
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
     -- the latest year, plus the year to date, less the same months of that year. If several values cover these
-    -- months, the one that ends on the same day of the fiscal calendar counts, then the newest filing. An older one
-    -- can be the value of a shell company before a merger.
+    -- months, the one that ends on the same day of the fiscal calendar counts, then the newest filing. An older
+    -- value can be that of a shell company before a merger.
     SELECT cik, period_end, concept, value, filing_id, filed
     FROM (
       SELECT
