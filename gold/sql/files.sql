@@ -538,8 +538,8 @@ rule_texts AS (
     ),
     STRUCT(
       'us-gaap/proven-part/revenue@2',
-      'Revenue from contracts with customers, from goods, from services, or from one industry',
-      'The filing reports no total and also names another revenue. The calculation of its income statement shows that the other revenue does not add to this value.'
+      'Revenue from contracts with customers, from goods, from services, from regulated operations, or from one industry',
+      'The filing reports no total. The calculation of its income statement shows that no other revenue adds to this value.'
     ),
     STRUCT(
       'us-gaap/total/revenue@1',
@@ -763,6 +763,8 @@ line_rules AS (
       WHEN 'UtilityRevenue' THEN 'us-gaap/part/revenue@2'
       WHEN 'ElectricUtilityRevenue' THEN 'us-gaap/part/revenue@2'
       WHEN 'OilAndGasRevenue' THEN 'us-gaap/part/revenue@2'
+      -- This element counts only with the proof.
+      WHEN 'RegulatedOperatingRevenue' THEN 'us-gaap/proven-part/revenue@2'
       WHEN 'InterestIncomeExpenseNet' THEN 'us-gaap/total/revenue@1'
       WHEN 'NoninterestIncome' THEN 'us-gaap/total/revenue@1'
       WHEN 'CostOfRevenue' THEN 'us-gaap/alias/cost-of-revenue@1'
