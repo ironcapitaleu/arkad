@@ -48,17 +48,21 @@ flowchart TB
 
 ## Protocol
 
-The library `rmcp`, version 3.17, handles the protocol. It accepts the revisions of MCP from 2024-11-05
-to 2026-07-28, the list `ProtocolVersion::KNOWN_VERSIONS` of `rmcp`. A client of a revision before 2026-07-28 starts with `initialize`.
+The library `rmcp`, version 3.17, handles the protocol
+([ADR 0200](../../docs/adr/0200-rmcp-handles-the-model-context-protocol.md)). It accepts the revisions
+of MCP from 2024-11-05 to 2026-07-28. A client of a revision before 2026-07-28 starts with
+`initialize`. The server does not offer the transport HTTP+SSE of revision 2024-11-05.
 
 | Message | Answer |
 | ------- | ------ |
 | A request | One JSON body, no stream |
 | A notification | `202` with no body |
-| An array of messages | `400`. No tool runs, and the body costs one call |
+| An array of messages | `400`. No tool runs, and the body costs one call. This holds for revision 2025-03-26 too, which allows arrays |
 | An unknown method | The error `-32601` of JSON-RPC, with `404` for revision 2026-07-28 and `200` for an older one |
-| A missing or wrong header of the protocol | `400` |
-| An unknown revision | `400`, with the supported revisions |
+| A missing or wrong header, revision 2026-07-28 | `400` with the error `-32020` of JSON-RPC |
+| No header `MCP-Protocol-Version`, older revision | The normal answer |
+| An unknown revision in the header | `400` |
+| An unknown revision in `initialize` | `200` with a revision that the server supports |
 | An unknown tool | The error `-32602` of JSON-RPC |
 | `GET` or `DELETE` | `405`, because the server has no session |
 | A header `Origin` | `403`. A browser sends this header, and no web page calls the server |
@@ -91,8 +95,9 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
 name, then a name that starts with the text, then a name that holds it. In each group, a company with a
-ticker comes first, then the shorter name. The search ignores case and signs, so `coca-cola` finds
-`COCA COLA CO`.
+ticker comes first, then the shorter name. The search compares only letters and digits, and
+ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds
+`MCDONALDS CORP`.
 
 ```json
 { "query": "AAPL" }
@@ -152,8 +157,8 @@ and `Equity`.
 
 The answer leaves out an entry with no value in the chosen years, because most of these segments
 ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
-latest year, and a note gives the number of the others and suggests one `axis`. An entry without a
-revenue in that year ranks last.
+latest year, and an entry without a revenue in that year ranks last. A note gives the number of the
+others. If the call named no `axis`, the note suggests one.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }

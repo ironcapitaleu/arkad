@@ -3,7 +3,7 @@
 | Field | Value |
 | ----- | ----- |
 | Date | 2026-12-27 |
-| Decided by | The owner chose the route of `api` and the company files as the source. The agent of STA-1148 chose the server without state and the library |
+| Decided by | The owner chose the route of `api` and the company files as the source. The agent of STA-1148 chose the server without state |
 | Ticket | [STA-1148](https://linear.app/state-machine/issue/STA-1148), accessed 2026-12-27 |
 
 ## Context
@@ -35,8 +35,6 @@ The choice binds STA-1149 to STA-1152.
    figures come from a database, only the adapter changes.
 3. **The server keeps no state between two calls.** It opens no session. It answers a request with one
    JSON body, and a notification with `202` and no body.
-4. **The library `rmcp` handles the protocol.** It is the official MCP library for Rust. `api` uses it
-   without its default features, because one of them needs `chrono`, which has a known vulnerability.
 
 ## Options Considered
 
@@ -56,11 +54,6 @@ Read on 2026-12-27 on `main` at `12d41cf`.
 | -------------------- | ------ |
 | **No state (chosen)** | Any instance can answer any call |
 | Sessions in memory | A stop of the instance ends the session, and a second instance does not know it |
-
-| Option for the protocol | Revisions of MCP | Code of our own | Links OpenSSL |
-| ----------------------- | ---------------- | --------------- | ------------- |
-| **`rmcp` 3.17 (chosen)** | 2024-11-05 to 2026-07-28 | The tools | No |
-| Our own code | The ones we write | The tools, the handshake, the headers, and the errors of each revision | No |
 
 ## Consequences
 
@@ -85,8 +78,5 @@ Read on 2026-12-27 on `main` at `12d41cf`.
   accessed 2026-12-27): a custom connector can send a fixed header.
 - ([Connect Claude Code to tools via MCP](https://code.claude.com/docs/en/mcp), accessed
   2026-12-27): `claude mcp add` takes a header.
-- Source of `rmcp` 3.17.0 on crates.io, `src/model.rs`, `KNOWN_VERSIONS`, and `cargo tree -i
-  openssl-sys` on a build of `api` with `rmcp`, run on 2026-12-27.
-- [ADR 0047](0047-jiff-for-dates-and-time-zones.md), for the advisory RUSTSEC-2026-0543 on `chrono`.
 - Linear document ([MCP server: comparison and recommendation](https://linear.app/state-machine/document/mcp-server-comparison-and-recommendation-e23df1842ca3),
   accessed 2026-12-27).
