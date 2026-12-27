@@ -2506,7 +2506,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Proof.** The lines of an investing total, each times its weight, must give the filed value of the total. The
   difference is at most the sum of half a unit of the last place of each value. A line without a value counts as 0,
   and at least one line needs a value. A line with a conflict proves nothing.
-- **Lines filed as cash in or cash out.** If no other proof holds, the lines can also give the total without their weights, as
+- **Lines filed as cash in or cash out.** The lines of an investing total can add up only without their weights, as
   for Sonic Automotive, which reports its purchases below zero. The sign of each value then gives the direction of its cash.
   This case needs a counted line, so it never gives a zero (Amendment 6 of the same ADR).
 - **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its

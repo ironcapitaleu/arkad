@@ -5,6 +5,7 @@
 //!
 //! The rules come from [`FiledSumRules::filed_sum_rules`], so this module names no concept of a taxonomy.
 
+use std::cell::LazyCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use bigdecimal::{BigDecimal, One, Signed, Zero};
@@ -46,8 +47,8 @@ use super::unit::Unit;
 ///    of the section, or zero, the sum of the whole statement can take its place. It cannot if the total is zero and one
 ///    of its lines is not, because the section is then not proven. A line without a value counts as zero, and at
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
-///    proves nothing. If the lines only add up without the weights of the linkbase, the filer reports each line as
-///    cash in or cash out. The value of the line then gives the direction, not its weight, and the statement needs a
+///    proves nothing. The lines of a section total can add up only without the weights of the linkbase. The filer then
+///    reports each line as cash in or cash out, so the sign of the value gives the direction. This case needs a
 ///    counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
@@ -79,8 +80,8 @@ pub fn add_filed_sums(
     } = resolved;
     let plugins = plugins_of(sums, registry);
     if !plugins.is_empty() {
-        let unweighted = without_weights(sums);
-        let unweighted = FiledSums::new(&unweighted);
+        let unweighted_arcs = LazyCell::new(|| without_weights(sums));
+        let unweighted = LazyCell::new(|| FiledSums::new(&unweighted_arcs));
         let sums = FiledSums::new(sums);
         let mut places: BTreeMap<(PeriodKey, CanonicalElementKind), usize> = candidates
             .iter()
@@ -117,7 +118,11 @@ pub fn add_filed_sums(
                     .or_else(|| counted_lines(sorter, &sums, &with_only_lines(rule, &sums, values)))
                     .or_else(with_members)
                     .or_else(|| {
-                        counted_lines(sorter, &unweighted, values).filter(|lines| !lines.is_empty())
+                        let shows_direction_by_sign = !sums.prove_a_section(sorter, values)
+                            && unweighted.prove_a_section(sorter, values);
+                        shows_direction_by_sign
+                            .then(|| counted_lines(sorter, &unweighted, values))?
+                            .filter(|lines| !lines.is_empty())
                     })
                 else {
                     continue;
@@ -370,6 +375,15 @@ impl<'a> FiledSums<'a> {
             .filter(|(_, parent, arcs)| is_root(parent, arcs) && adds_up(parent, arcs, values))
             .map(|(sums, parent, _)| lines_below(parent, sums, values, sorter))
             .collect()
+    }
+
+    /// Returns `true` if the lines of a section total of the rule give its filed value.
+    fn prove_a_section(&self, sorter: &LineSorter<'_>, values: &Values<'_>) -> bool {
+        self.proven(sorter, values, |parent, _| {
+            sorter.rule.section_totals.contains(parent)
+        })
+        .iter()
+        .any(|lines| !lines.is_empty())
     }
 
     /// Returns `true` if a counted line that is cash out or has a conflict stands below a sum that `is_root`
@@ -1656,7 +1670,7 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_line_total_when_the_lines_add_up_with_no_sign() {
+    fn should_keep_the_line_total_when_the_lines_add_up_neither_with_nor_without_their_weights() {
         let rows = [
             (INVESTING, -400),
             (PROPERTY, -150),
@@ -1686,6 +1700,25 @@ mod tests {
         )];
 
         let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_value_below_zero_when_the_lines_add_up_with_and_without_their_weights() {
+        let rows = [
+            (INVESTING, 100),
+            (PROPERTY_SALE, 100),
+            (PROPERTY, -22),
+            (ACQUISITIONS, 22),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(-22),
+            "us-gaap/total/capital-expenditures@1".to_string(),
+        )];
+
+        let result = values(&rows, &SONIC);
 
         assert_eq!(result, expected_result);
     }
