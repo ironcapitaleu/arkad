@@ -526,7 +526,7 @@ pub struct FilingRows {
   `transform_version` 58 or later holds these values. A unit of an older version has the value of the line, until a full replay
   writes the unit again.
 - A filed revenue of zero gives way to the revenue that the calculation of the filer uses
-  ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 59 or later holds these
+  ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 60 or later holds these
   values. A unit of an older version has the zero until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of

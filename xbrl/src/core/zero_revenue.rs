@@ -29,16 +29,17 @@ use super::taxonomy::registry::Registry;
 /// concept of the alias list, or then the first part, that passes these tests:
 ///
 /// 1. It has a value other than zero in the same filing, period, and unit.
-/// 2. One role of the linkbase adds it to the gross profit, the operating income, or the pretax income with the weight 1,
-///    directly or through subtotals.
-/// 3. No other concept of the revenue is a sum on the way. The line is then only one line of that revenue. For example,
-///    Core Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`.
-/// 4. That role adds no other revenue with a value, neither on the way nor in the sums above the gross profit. A gross
-///    profit or an income next to the line counts as another revenue, because it already holds one.
-/// 5. A part is also the only addition in each sum on the way. The last sum can add gains after a cost.
-///
-/// If a role adds the element of the zero to such a result without the line, the zero stays. The line can then belong to
-/// a table of a note. Tupperware adds both elements to its gross profit, so its net sales take the place of the zero.
+/// 2. One role of the linkbase adds it to a result. A role adds a line to a result if it adds the line to the gross profit,
+///    the operating income, or the pretax income with the weight 1, directly or through subtotals. No other concept of
+///    the revenue is a sum on the way, because the line is then only one line of that revenue. For example, Core
+///    Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`. No sum on the way holds a result as another line,
+///    because that result already holds a revenue.
+/// 3. No role adds another revenue with a value to a result.
+/// 4. No role adds the element of the zero to a result without the line. The line can then belong to a table of a note.
+///    Tupperware adds both elements to its gross profit, so its net sales take the place of the zero.
+/// 5. A part is also the only addition in each sum on the way, in each role that adds it to a result. The last sum can add
+///    gains after a cost. The same holds for a concept of the list that some filers report for one line only, as
+///    [`PartAliases::parts_checked_for_segments`](super::taxonomy::reference::PartAliases::parts_checked_for_segments) names it.
 ///
 /// The sums do not have to add up, because an older period often has no value for each line. If the first line that passes
 /// is below zero or has a conflict, the zero stays. The zero also stays if no line passes. For example, Logiq shows a
@@ -105,48 +106,33 @@ fn used_revenue(
     let incomes = incomes_of(plugin);
     let gross_profit = aliases_of(plugin, IncomeStatementConcept::GrossProfit.element());
     let calculation = Calculation {
-        targets: gross_profit
+        results: gross_profit
             .iter()
             .flat_map(|aliases| &aliases.concepts)
             .chain(&incomes)
             .cloned()
             .collect(),
-        incomes,
         revenues: whole
             .concepts
             .iter()
             .chain(&parts.parts)
             .chain(&parts.parts_only_proven)
             .collect(),
+        zeros: zero.inputs.iter().map(|input| &input.concept).collect(),
         values,
-    };
-    let is_used = |line: &ConceptName, is_part: bool| {
-        is_not_zero(line, values)
-            && sums
-                .by_role
-                .values()
-                .any(|role| calculation.is_revenue_of(line, is_part, role))
-            && !sums.by_role.values().any(|role| {
-                !calculation.adds_to_target(line, false, role, &mut BTreeSet::new())
-                    && zero.inputs.iter().any(|input| {
-                        calculation.adds_to_target(
-                            &input.concept,
-                            false,
-                            role,
-                            &mut BTreeSet::new(),
-                        )
-                    })
-            })
     };
     let totals = whole
         .concepts
         .iter()
-        .filter(|total| is_used(total, false))
+        .filter(|total| {
+            let can_be_one_line = parts.parts_checked_for_segments.contains(total);
+            calculation.uses_only(total, can_be_one_line, sums)
+        })
         .map(|total| (total, whole.rule.clone()));
     let used_parts = parts
         .parts
         .iter()
-        .filter(|part| is_used(part, true))
+        .filter(|part| calculation.uses_only(part, true, sums))
         .map(|part| (part, parts.rule_of(part)));
     let (line, rule) = totals.chain(used_parts).next()?;
     let reported = (*values.get(line)?).filter(|reported| reported.value.is_positive())?;
@@ -159,67 +145,84 @@ fn used_revenue(
 /// The concepts and values that decide which line the calculation of one period uses as the revenue.
 struct Calculation<'a> {
     /// The gross profit and the incomes, where a chain of sums ends.
-    targets: BTreeSet<ConceptName>,
-    incomes: Vec<ConceptName>,
+    results: BTreeSet<ConceptName>,
     revenues: BTreeSet<&'a ConceptName>,
+    /// The elements that give the zero.
+    zeros: BTreeSet<&'a ConceptName>,
     values: &'a Values<'a>,
 }
 
 impl Calculation<'_> {
-    /// Returns `true` if `role` adds `line` to one of the targets and adds no other revenue.
-    fn is_revenue_of<'r>(
-        &self,
-        line: &'r ConceptName,
-        is_part: bool,
-        role: &SumsOfRole<'r>,
-    ) -> bool {
-        self.adds_to_target(line, is_part, role, &mut BTreeSet::new())
-            && !self.adds_other_revenue(line, role, &mut BTreeSet::new())
+    /// Returns `true` if `line` has a value other than zero and is the only revenue that `sums` add to a result. If
+    /// `can_be_one_line` is `true`, `line` must also be the only addition on the way.
+    fn uses_only(&self, line: &ConceptName, can_be_one_line: bool, sums: &FiledSums<'_>) -> bool {
+        let mut roles = sums
+            .by_role
+            .values()
+            .filter(|role| self.adds_a_revenue(role))
+            .peekable();
+        is_not_zero(line, self.values)
+            && roles.peek().is_some()
+            && roles.all(|role| {
+                self.adds_only(line, can_be_one_line, role) && !self.adds_other_revenue(line, role)
+            })
     }
 
-    /// Returns `true` if sums of `role` add `line` to one of the targets. If `is_part` is `true`, `line` must be the only
-    /// addition of each sum. `seen` holds the lines of the chain, so a circle in the linkbase ends.
-    fn adds_to_target<'r>(
+    /// Returns `true` if `role` adds a revenue with a value, or an element of the zero, to a result.
+    fn adds_a_revenue(&self, role: &SumsOfRole<'_>) -> bool {
+        self.revenues
+            .iter()
+            .filter(|revenue| is_not_zero(revenue, self.values))
+            .chain(&self.zeros)
+            .any(|revenue| {
+                self.adds_to_result(revenue, role, &|_, _, _| true, &mut BTreeSet::new())
+            })
+    }
+
+    /// Returns `true` if `role` adds a revenue with a value other than `line` to a result.
+    fn adds_other_revenue(&self, line: &ConceptName, role: &SumsOfRole<'_>) -> bool {
+        self.revenues
+            .iter()
+            .filter(|other| **other != line && is_not_zero(other, self.values))
+            .any(|other| self.adds_to_result(other, role, &|_, _, _| true, &mut BTreeSet::new()))
+    }
+
+    /// Returns `true` if `role` adds `line` to a result and no sum on the way adds another result. If `can_be_one_line`
+    /// is `true`, `line` must also be the only addition on the way, apart from gains after a cost in the last sum.
+    fn adds_only(&self, line: &ConceptName, can_be_one_line: bool, role: &SumsOfRole<'_>) -> bool {
+        let accepts = |line: &ConceptName, sum: &ConceptName, arcs: &[&CalculationArc]| {
+            let adds_other_result = arcs.iter().any(|arc| {
+                arc.child != *line && arc.weight.is_positive() && self.results.contains(&arc.child)
+            });
+            let is_only_line = if self.results.contains(sum) {
+                is_only_revenue_apart_from_gains
+            } else {
+                is_only_addition
+            };
+            !adds_other_result && (!can_be_one_line || is_only_line(line, arcs, self.values))
+        };
+        self.adds_to_result(line, role, &accepts, &mut BTreeSet::new())
+    }
+
+    /// Returns `true` if sums of `role` add `line` to a result, and `accepts` returns `true` for the line, the sum, and
+    /// the lines of each of these sums. `seen` holds the lines of the chain, so a circle in the linkbase ends.
+    fn adds_to_result<'r>(
         &self,
         line: &'r ConceptName,
-        is_part: bool,
         role: &SumsOfRole<'r>,
+        accepts: &dyn Fn(&ConceptName, &ConceptName, &[&CalculationArc]) -> bool,
         seen: &mut BTreeSet<&'r ConceptName>,
     ) -> bool {
         seen.insert(line)
             && role
                 .iter()
-                .filter(|(sum, arcs)| !self.revenues.contains(*sum) && has_whole_value(line, arcs))
-                .any(|(sum, arcs)| {
-                    if self.targets.contains(*sum) {
-                        !is_part || is_only_revenue_apart_from_gains(line, arcs, self.values)
-                    } else {
-                        (!is_part || is_only_addition(line, arcs, self.values))
-                            && self.adds_to_target(sum, is_part, role, seen)
-                    }
+                .filter(|(sum, arcs)| {
+                    !self.revenues.contains(*sum)
+                        && has_whole_value(line, arcs)
+                        && accepts(line, sum, arcs)
                 })
-    }
-
-    /// Returns `true` if a sum above `line`, up to the incomes, adds another revenue with a value, or a target. A target
-    /// already holds a revenue. `seen` holds the lines of the chain, so a circle in the linkbase ends.
-    fn adds_other_revenue<'r>(
-        &self,
-        line: &'r ConceptName,
-        role: &SumsOfRole<'r>,
-        seen: &mut BTreeSet<&'r ConceptName>,
-    ) -> bool {
-        seen.insert(line)
-            && role
-                .iter()
-                .filter(|(sum, arcs)| !self.revenues.contains(*sum) && has_whole_value(line, arcs))
-                .any(|(sum, arcs)| {
-                    arcs.iter().any(|arc| {
-                        arc.child != *line
-                            && arc.weight.is_positive()
-                            && (self.targets.contains(&arc.child)
-                                || self.revenues.contains(&arc.child)
-                                    && is_not_zero(&arc.child, self.values))
-                    }) || (!self.incomes.contains(sum) && self.adds_other_revenue(sum, role, seen))
+                .any(|(sum, _)| {
+                    self.results.contains(*sum) || self.adds_to_result(sum, role, accepts, seen)
                 })
     }
 }
@@ -510,6 +513,89 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_zero_when_the_utility_revenue_stands_next_to_another_line() {
+        let facts = facts_of(&[
+            ("Revenues", 0),
+            ("RegulatedAndUnregulatedOperatingRevenue", 500),
+            ("RevenueNotFromContractWithCustomer", 300),
+        ]);
+        let sums = [
+            (INCOME, "RegulatedAndUnregulatedOperatingRevenue", 1),
+            (INCOME, "RevenueNotFromContractWithCustomer", 1),
+            (INCOME, COST, -1),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_zero_when_another_subtotal_holds_another_revenue() {
+        let facts = facts_of(&[("Revenues", 0), (NET_SALES, 500), (CONTRACT, 300)]);
+        let sums = [
+            ("First", NET_SALES, 1),
+            ("Second", CONTRACT, 1),
+            (INCOME, "First", 1),
+            (INCOME, "Second", 1),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_zero_when_only_a_note_leaves_out_the_other_revenue() {
+        let facts = facts_of(&[("Revenues", 0), (NET_SALES, 500), (CONTRACT, 300)]);
+        let roles = [
+            (
+                "IncomeStatement",
+                &[(INCOME, NET_SALES, 1), (INCOME, CONTRACT, 1)][..],
+            ),
+            (
+                "Note",
+                &[(GROSS_PROFIT, NET_SALES, 1), (GROSS_PROFIT, COST, -1)][..],
+            ),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue_with_roles(&facts, &roles);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_zero_when_only_a_note_leaves_out_another_addition_to_the_part() {
+        let facts = facts_of(&[("Revenues", 0), (GOODS, 500), ("OtherIncome", 300)]);
+        let roles = [
+            (
+                "IncomeStatement",
+                &[
+                    (INCOME, GOODS, 1),
+                    (INCOME, "OtherIncome", 1),
+                    (INCOME, COST, -1),
+                ][..],
+            ),
+            (
+                "Note",
+                &[(GROSS_PROFIT, GOODS, 1), (GROSS_PROFIT, COST, -1)][..],
+            ),
+        ];
+
+        let expected_result = from_list(0);
+
+        let result = revenue_with_roles(&facts, &roles);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_zero_when_the_filing_has_no_calculation() {
         let facts = facts_of(&[("Revenues", 0), (NET_SALES, 20855)]);
         let sums = [];
@@ -556,7 +642,7 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_zero_when_a_circle_in_the_calculation_reaches_no_target() {
+    fn should_keep_the_zero_when_a_circle_in_the_calculation_reaches_no_result() {
         let facts = facts_of(&[("Revenues", 0), (NET_SALES, 20855)]);
         let sums = [
             ("First", NET_SALES, 1),

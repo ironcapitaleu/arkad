@@ -28,19 +28,21 @@ business that it sold (0001575872-24-000488).
   revenue that the income statement does not show would disprove this.
 - The calculation holds each revenue line that has a value. A filing whose calculation leaves out a line of its income statement
   would disprove this. The new value is then too low.
+- `SalesRevenueNet` is the whole revenue, also next to an element of the filer. A filing that adds it and its own revenue element
+  to one result would disprove this.
 
 ## Decision
 
-1. **A filed revenue of zero gives way to the first revenue line that the calculation adds to a result.** The result is the
-   gross profit, the operating income, or the pretax income. The order is the alias list, then the parts.
-2. **One line of a larger revenue never counts.** Core Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`, so the
-   goods alone are not its revenue. If the calculation adds another revenue with a value to the same results, also above the
-   gross profit, no line counts.
-3. **A part must also be the only addition on the way**, as in [ADR 0183](0183-a-calculation-proves-a-revenue-part.md). The sums do
-   not have to add up, because a filing often has no value for each line of an older period.
-4. **Without such a line, the zero stays.** It also stays if one role of the linkbase adds the element of the zero to a result
-   without the line, because the line can belong to a table of a note. The same holds without a calculation linkbase, for a value below zero, and for a
-   conflict.
+1. **A filed revenue of zero gives way to the only revenue line that the calculation adds to a result.** The result is the
+   gross profit, the operating income, or the pretax income. The order of the search is the alias list, then the parts.
+2. **One line of a larger revenue does not count.** Core Laboratories adds `SalesRevenueGoodsNet` to `SalesRevenueNet`, so the
+   goods alone are not its revenue. If a role of the linkbase adds two revenues with a value to a result, the zero stays.
+3. **A part must also be the only addition on the way**, as in [ADR 0183](0183-a-calculation-proves-a-revenue-part.md). The same
+   holds for `RegulatedAndUnregulatedOperatingRevenue`, because some filers report it for one line only. The sums do not have to
+   add up, because a filing often has no value for each line of an older period.
+4. **Each role of the linkbase must agree.** A table of a note can add a line to its own gross profit. If the income statement
+   adds the element of the zero, or another revenue, the zero stays. The zero also stays without a calculation linkbase, for a
+   value below zero, and for a conflict.
 5. **The value keeps the ID of the alias rule or of the part rule.** Its inputs name the element, so a reader sees which line
    gave it.
 
@@ -67,7 +69,7 @@ committed.
 - A bank that reports `Revenues` of zero, such as Commerce Bancshares, keeps the zero.
 - A fourth quarter still mixes two elements if a filing reports a part as `Revenues`, with a value above zero. Lands' End and
   Verra Mobility are such companies.
-- `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 60. Stored units get the values only after a full replay.
 
 ## Open Questions
 
