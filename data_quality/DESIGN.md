@@ -23,11 +23,18 @@ A date without one of the counts is not tested.
 A split with a later filing date than a count multiplies the count by its ratio. So all counts have
 the basis of the latest split.
 
-| Check | Hits a date if |
-| ----- | -------------- |
-| `issued_shown_as_outstanding` | `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
-| `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
-| `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
+| ID | Check | Hits a date if |
+| -- | ----- | -------------- |
+| SHR-1 | `issued_shown_as_outstanding` | `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
+| FIG-2 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
+| FIG-1 | `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
+| STM-1 | `balance_mismatch` | `Assets` and `LiabilitiesAndEquity` differ by more than 0.5% of the larger one, and by more than 1 million |
+| STM-5 | `gross_profit_mismatch` | `Revenue` less `CostOfRevenue` differs from `GrossProfit` by more than 0.5% of the revenue, and by more than 1 million |
+
+The letters of an ID name the group of the check: figures of a company (`FIG`), share counts (`SHR`), or financial
+statements (`STM`). The Linear document
+["Data Checks: Categories, Groups, and IDs"](https://linear.app/state-machine/document/bbc740d0-b974-4038-9b27-54c1e33f63ec),
+accessed 2026-12-27, lists every group.
 
 A value at a threshold of the two checks of share counts is a hit. Their thresholds are a first choice,
 not calibrated, and ADR 0180 gives their counts of companies. For `missing_newest_period`, a gap of
@@ -43,6 +50,13 @@ figures together. So if quarters stop but the year has figures, the company is a
 
 `missing_newest_period` has no rule on age. The date of a hit is the period end of the newest report, so
 it shows if the company still files. It does not show when the figures stopped.
+
+The `STM` checks read the lines of each fiscal year and of each quarter. A period without one of the lines of a check is
+not tested. A gap at a threshold is no hit. The 1 million is in the currency of the file.
+
+A frequent cause of a hit is a period with figures from two filings. A later filing changes one figure, and the file keeps
+the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from 0000040533-26-000032, and
+the other total comes from 0000040533-25-000035.
 
 ## Benchmark
 
@@ -76,6 +90,8 @@ The read stops at:
   shares. The likely cause is a company that leaves its treasury shares out of its issued shares.
 - `missing_buyback`: treasury shares also rise without a buyback for cash, for example if a company
   keeps shares for the tax of its employees.
+- `gross_profit_mismatch`: a company can leave costs, such as an amortization, out of the cost line and still subtract
+  them from its gross profit. No such hit is traced to a filing.
 - The two checks of share counts: the filing date alone decides which splits a count holds. If a filing after a split
   repeats a count from before it, `missing_buyback` can give a false hit, and
   `issued_shown_as_outstanding` can miss one.

@@ -198,6 +198,8 @@ mod tests {
             "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
             "missing_buyback": {"version": 1, "count": 0, "companies": {}},
             "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
+            "balance_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
         }});
 
         let result = json!(report);
@@ -234,6 +236,8 @@ mod tests {
             },
             "missing_buyback": {"version": 1, "count": 0, "companies": {}},
             "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
+            "balance_mismatch": {"version": 1, "count": 0, "companies": {}},
+            "gross_profit_mismatch": {"version": 1, "count": 0, "companies": {}},
         }});
 
         report.add_company("0000320193", &body);
