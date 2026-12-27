@@ -53,6 +53,8 @@ with 738 values, such as the two newest quarters of Southwest Gas. L3Harris miss
 3. Decision 4 stays next to this rule, so no existing period is lost.
 4. The latest quarter of the screener is the latest one that a `Revenue` value sets. The column `has_revenue`
    of `statement_periods` marks it. So a late `Revenue` still does not empty the TTM values.
+   If no `Revenue` sets a quarter, or the latest one lies more than 400 days before the newest quarter, the newest
+   quarter counts.
 5. A quarter needs no report of its own. A comparative value of a later report is enough. Seaport Entertainment
    has four such quarters. A year still needs an annual report within 7 days of its end.
 

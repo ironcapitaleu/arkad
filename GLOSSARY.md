@@ -412,9 +412,9 @@ The lines that a statement shows for an industry template, in their order.
 
 ### Trailing Twelve Months
 
-Four quarters of a company in a row, as one period. They end with the latest quarter that has a
-revenue. [`gold/DESIGN.md`](gold/DESIGN.md), "Latest Quarter", names two exceptions. A flow over the
-trailing twelve months is the sum of its four quarterly values.
+Four quarters of a company in a row, as one period. The screener ends them with its latest quarter,
+which [`gold/DESIGN.md`](gold/DESIGN.md), "Latest Quarter", defines. A flow over the trailing twelve
+months is the sum of its four quarterly values.
 
 - **Synonyms:** TTM.
 - **Related:** Derived Quarter.
