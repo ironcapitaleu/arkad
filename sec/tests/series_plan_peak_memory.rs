@@ -16,7 +16,7 @@
 //!
 //! The store of the test decides when a read completes. On real files, the threads decide how many
 //! of the 16 list files are in memory at the peak, so the peak of one store depends on the load of
-//! the machine. The test reads through [`FullWindowReads`], so all 16 are in memory in each run.
+//! the machine. The test reads through [`FullGroupReads`], so all 16 are in memory in each run.
 //!
 //! A global allocator applies to a whole test binary, so this file holds one test.
 //!
@@ -48,9 +48,10 @@ static ALLOCATOR: dhat::Alloc = dhat::Alloc;
 
 /// The units of the first store. The second store holds four times the units of each kind.
 ///
-/// The list files of the older series units are the largest. The reader takes the list files in
-/// groups of `LIST_FILES_IN_FLIGHT`. With twice as many older series units, one group of the first
-/// store holds only their files, so both stores reach the same bytes in flight.
+/// The list files of the older series units are the largest. The step holds the bytes of up to
+/// `LIST_FILES_IN_FLIGHT` list files, and [`FullGroupReads`] makes it read them in groups of that
+/// size. With twice as many older series units, one group of the first store holds only their
+/// files, so both stores reach the same bytes in flight.
 /// If `LIST_FILES_IN_FLIGHT` changes, set `older_series_units` to twice its value.
 const HISTORY: SeriesHistory = SeriesHistory {
     candidates_units: 6,
@@ -72,25 +73,25 @@ const WARM_UP: SeriesHistory = SeriesHistory {
 /// A read takes the bytes at once on the thread of the caller, and completes only when the runtime
 /// polls it again. So a caller that starts 16 reads has the bytes of all 16 in memory before the
 /// first read completes. No other thread takes part in a read.
-struct FullWindowReads {
-    root: TempDir,
+struct FullGroupReads {
+    _root: TempDir,
     store: WriteOnceFilesystemRepository,
 }
 
 #[async_trait]
-impl ReadRepository for FullWindowReads {
+impl ReadRepository for FullGroupReads {
     type Record = Blob;
     type Key = DocumentKey;
 
     async fn get(&self, key: DocumentKey) -> Result<Option<Blob>, ReadError> {
-        let bytes = std::fs::read(self.root.path().join(key.as_path()))
+        let bytes = std::fs::read(self.store.blob_path(&key))
             .expect("Given a key that the store listed or named, the read should always succeed");
         tokio::task::yield_now().await;
         Ok(Some(Blob::new(key, bytes)))
     }
 }
 
-impl ListRepository for FullWindowReads {
+impl ListRepository for FullGroupReads {
     type Key = DocumentKey;
     type Entry = ListedBlob;
     type Filter = KeyPrefix;
@@ -107,7 +108,7 @@ impl ListRepository for FullWindowReads {
 /// A data store and a control store with the lease repository of the control store.
 struct Stores {
     _control_root: TempDir,
-    data: FullWindowReads,
+    data: FullGroupReads,
     control: WriteOnceFilesystemRepository,
     leases: FilesystemLeaseRepository,
 }
@@ -126,9 +127,9 @@ async fn stores(history: SeriesHistory) -> Stores {
         "Given a writable system temp directory, creating a directory in it should always succeed",
     );
     let stores = Stores {
-        data: FullWindowReads {
+        data: FullGroupReads {
             store: WriteOnceFilesystemRepository::new(data_root.path()),
-            root: data_root,
+            _root: data_root,
         },
         control: WriteOnceFilesystemRepository::new(control_root.path()),
         leases: FilesystemLeaseRepository::new(control_root.path()),
