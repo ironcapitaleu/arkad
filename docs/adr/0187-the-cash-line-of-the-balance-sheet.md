@@ -84,3 +84,49 @@ total still goes first, because the cash line can hold restricted cash.
 
 The limit of decision 4 holds until the step of ADR 0188 for the cash merges. Then the consequence that a narrow part keeps
 its place ends too.
+
+## Amendment 2 (2026-12-27): A Cash Line That Equals the Wider Element
+
+Decided by the agent of STA-1107.
+
+**Context.** Some filers report the cash line of the balance sheet with an element that is neither the standard concept nor the
+wider element. For Target it is `CashCashEquivalentsAndShortTermInvestments`, with 5,411 million USD
+(0000027419-26-000042). The definition of this element also covers short-term investments, so it is no alias. The cash flow
+statement of Target ends with the wider element, also with 5,411 million USD. So the line holds cash and cash equivalents only.
+
+**Decision.**
+
+1. **A line with another element counts as the cash if its value equals the wider element.** The name of the line must hold
+   `Cash`. The linkbase must add the line to `AssetsCurrent` or `Assets`, and the lines must give the filed total.
+2. **It must be the only cash line of the sum with a value.** A line counts as another one if its name holds `Cash`, or if it is
+   one of the shares of cash, for example `InterestBearingDepositsInBanks`.
+3. **An amount of restricted cash still blocks the rule** (decision 2 above). Otherwise the line of Antero Resources would
+   count: its only cash line is `RestrictedCashCurrent` (0001104659-26-013386).
+4. **The wider element as a line goes first.** The rule ID, the scope, and the limit "only fills a gap" stay.
+5. **The Notes reader also keeps each group of `cal.tsv` in which `AssetsCurrent` or `Assets` has a line with `Cash` in its name.**
+
+**Options.** Measured on 2026-12-27 with a script that models the rule, on the Notes files `2026_02` and `2026_08`:
+
+| Option | Companies without a cash value that get one |
+| ------ | ------------------------------------------- |
+| **A (chosen): the only cash line equals the wider element** | 49 of 246, for example Target, 3M, KeyCorp, and Henry Schein |
+| B: also with a second cash line in the sum | 14 more, all of them banks. Their second line is mostly a deposit in another bank, and the filing does not say why it is no cash |
+| C: an alias for each such element | Wrong for each filer whose line also holds short-term investments |
+
+A run of the pipeline on the two files also gives a value for 49 of the 246 companies. Neither program was committed.
+
+**Check.** In `2026_08`, 22 companies pass the tests and also report the standard concept outside the balance sheet with another
+value. For most of them that value is zero or a rounded text of a note. For the others, such as Aether Holdings
+(0001493152-26-037828), it is a smaller amount. The line of the balance sheet equals the closing cash in each of them. The
+rule leaves these filings as they are, because the standard concept goes first.
+
+An element such as `CashSegregatedUnderOtherRegulations` has a limited use, but no `RestrictedCash` in its name. In the two
+files, no filing that the rule reaches has such an element as its cash line.
+
+**Consequences.**
+
+- `TRANSFORM_VERSION` goes to 64. Stored units get the values only after a full replay.
+- `mirror_filed_amounts` in gold has no amount of an element such as `CashCashEquivalentsAndShortTermInvestments`. So the
+  company file shows the value, but it does not name the filed fact behind it
+  ([STA-1157](https://linear.app/state-machine/issue/STA-1157), accessed 2026-12-27).
+- The Notes reader keeps more rows, so a broken row in one more sum can stop the rules that read the sums of a filing.

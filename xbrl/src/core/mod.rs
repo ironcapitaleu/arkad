@@ -9,7 +9,7 @@
 //! ## Modules
 //!
 //! - [`alias`]: Tiers 1 and 2 of resolution on one filing.
-//! - [`balance_line`]: The line of the balance sheet that the filer reports with a wider element.
+//! - [`balance_line`]: The line of the balance sheet that the filer reports with another element.
 //! - [`cadence_filter`]: The filter that keeps a candidate only at the dates its concept has
 //!   values.
 //! - [`candidate`]: The value one filing gives for one standard concept.
