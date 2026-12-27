@@ -158,7 +158,7 @@ fn first_part<'a>(
 }
 
 /// Returns the only line that the filer named itself as a pretax income and that `is_proven` accepts, with its
-/// value. A concept is one of the filer if no plug-in declares its family.
+/// value. A concept is one of the filer if no plug-in resolves its family.
 fn own_line<'a>(
     registry: &Registry<'_>,
     values: &Values<'a>,
