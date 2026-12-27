@@ -27,6 +27,31 @@ pub enum ToolError {
     #[error("[UnknownCompany] We have no company with this CIK, call find_company to get one")]
     UnknownCompany,
 
+    /// The company has no figures for a fiscal year and none for a fiscal quarter.
+    #[error("[MissingFinancials] We have no annual and no quarterly figures of this company")]
+    MissingFinancials,
+
+    /// The company has no figures for the kind of period of the call, but some for the other kind.
+    #[error(
+        "[MissingPeriods] We have no figures of this company for this kind of period, ask for the \
+        other one: annual or quarterly"
+    )]
+    MissingPeriods,
+
+    /// The call names no line, or too many.
+    #[error("[InvalidLineCount] Name 1 to 15 lines, or leave lines out to get the main lines")]
+    InvalidLineCount,
+
+    /// The company has no line and no metric of the name.
+    #[error("[UnknownLine] This company has no line '{name}' for these periods, it has: {known}")]
+    UnknownLine {
+        /// The name in the call.
+        name: String,
+        /// Every line and metric that the company has for the kind of period of the call, separated
+        /// by commas.
+        known: String,
+    },
+
     /// The plan of the account holds no segments.
     #[error("[SegmentsNotInPlan] The plan of this API key has no segments")]
     SegmentsNotInPlan,

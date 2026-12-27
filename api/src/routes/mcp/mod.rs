@@ -8,6 +8,7 @@
 //! - [`answer_header`]: The [`AnswerHeader`] of each answer with figures of a company.
 //! - [`call_count`]: The [`count_tool_calls`] middleware, which counts tool calls toward the quota.
 //! - [`mod@find_company`]: The search of a company by name, ticker, or CIK.
+//! - [`mod@get_financials`]: The lines of the statements and the metrics of one company.
 //! - [`mod@get_segments`]: The figures of the segments of one company.
 //! - [`tool_error`]: The [`ToolError`] that a client reads in the answer of a tool.
 
@@ -38,12 +39,14 @@ use crate::traits::company_data_source::{CompanyDataError, CompanyDataSource};
 pub mod answer_header;
 pub mod call_count;
 pub mod find_company;
+pub mod get_financials;
 pub mod get_segments;
 pub mod tool_error;
 
 pub use answer_header::{AnswerHeader, parse_cik};
 pub use call_count::count_tool_calls;
 pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company};
+pub use get_financials::{GetFinancialsAnswer, GetFinancialsInput, get_financials};
 pub use get_segments::{GetSegmentsAnswer, GetSegmentsInput, get_segments};
 pub use tool_error::ToolError;
 
@@ -123,6 +126,22 @@ impl McpServer {
     }
 
     #[tool(
+        description = "Returns lines of the financial statements and metrics of one company, per \
+            fiscal year or fiscal quarter. Give the CIK from find_company. A figure marked as \
+            derived comes from other filed figures, such as a fourth quarter. Earnings per \
+            share are adjusted for later stock splits, so an older figure can differ from its \
+            filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%.",
+        annotations(read_only_hint = true)
+    )]
+    async fn get_financials(
+        &self,
+        Extension(request): Extension<Parts>,
+        Parameters(input): Parameters<GetFinancialsInput>,
+    ) -> CallToolResult {
+        tool_result(self.financials(&request, &input).await)
+    }
+
+    #[tool(
         description = "Returns the revenue and the operating income of the business segments, \
             products, and regions of one company, per fiscal year. Give the CIK from find_company. \
             Read the notes of the answer before you add figures.",
@@ -138,6 +157,17 @@ impl McpServer {
 }
 
 impl McpServer {
+    /// Returns the financials of one company, as far as the plan gives them.
+    async fn financials(
+        &self,
+        request: &Parts,
+        input: &GetFinancialsInput,
+    ) -> Result<GetFinancialsAnswer, ToolError> {
+        let depth = depth(request)?;
+        let file = self.company(&input.cik).await?;
+        get_financials(&file, input, depth, &self.site_url)
+    }
+
     /// Returns the segments of one company. A plan without segments reads no file.
     async fn segments(
         &self,
