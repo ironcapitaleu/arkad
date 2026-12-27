@@ -197,9 +197,12 @@ rule to other lines and leads to the operating income:
 - The 10-K of NiSource also files its yearly contract revenue with the dates of the fourth quarter. The revenue of that quarter
   stays wrong, because no proof covers the period.
 - The gross margin and other ratios of these periods use the higher revenue.
-- Segment values do not change. The check of [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) runs before this
-  rule, so it compares a checked part with the smaller part. A segment can then keep a value that is only a part. No measured
-  value shows this case.
+- Silver keeps each segment value. The check of [ADR 0116](0116-segment-revenue-from-a-part-needs-the-whole.md) runs before
+  this rule, so it compares a checked part with the smaller part. A segment can then keep a value that is only a part. No
+  measured value shows this case.
+- Gold compares the sum of the segments with the revenue of the company
+  ([ADR 0170](0170-leave-out-a-segment-that-contains-others.md)). A yearly segment can then appear or disappear in the
+  published file. No run measured this effect.
 - A filer can put taxes that it collects for a state into a proven part. The revenue then includes these taxes. No measured value shows this case.
 - `TRANSFORM_VERSION` goes to 58. The stored values change only after a full replay.
 
