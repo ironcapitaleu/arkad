@@ -301,6 +301,31 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - `gold/sql/refresh_mirror.sql` holds the same words, so the mirror also keeps the facts of these lines.
 - `TRANSFORM_VERSION` goes to 57. The stored values change only after a full replay.
 
+## Amendment 6: A Filer Can Report Each Line as Cash In or Cash Out
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It adds one case to the proof of decision 1.
+
+**Reason.** The 10-K of Sonic Automotive reports its purchases below zero, although its linkbase subtracts them
+(0001628280-26-010570). The capital expenditures of 2025 were -149.9 million USD in the release of 2026-12-27, so the free
+cash flow was 299.8 million too high. The fourth quarter was -262.5 million, because the 10-Qs report the purchases above
+zero.
+
+**Decision.** If the lines of the investing total do not add up with the weights of the linkbase, but they do without
+them, the sign of each value gives the direction of its cash. The filed sum then takes the lines below zero as cash out. It
+gives a value only if a line is counted, so this case never gives the zero of decision 3.
+
+**Options.** Measured on 2026-12-27 with a script on the Notes files `2024q1`, `2026_02`, and `2026_08`:
+
+| Option | Result |
+| ------ | ------ |
+| **The sum without the weights (chosen)** | Holds for 11 periods of 6 filings, next to 24,465 periods that add up with the weights |
+| Turn each value below zero around | Wrong for a refund, such as the 22 thousand USD of Tango Therapeutics (0001193125-26-343424). Its sum adds up as filed |
+| Leave the figure empty | Hides a figure that the filing proves |
+
+**Consequences.** `TRANSFORM_VERSION` goes to 60. The stored values change only after a full replay. A filing without a
+proven sum, such as most filings before the third quarter of 2013, keeps a value below zero.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
