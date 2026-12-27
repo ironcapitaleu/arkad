@@ -30,13 +30,17 @@ use constants::{
     READ_TIMEOUT,
 };
 
+/// The reason of a read whose file the server does not have.
+const MISSING_FILE: &str = "the server has no such file";
+
 /// The file that lists every company.
 const COMPANIES_FILE: &str = "companies.json";
 
 /// A [`CompanyDataSource`] that reads `companies.json` and `companies/{cik}.json` over HTTP.
 ///
 /// - It keeps a file for [`FILE_TIME_TO_LIVE`] at most, and [`FILE_CAPACITY`] company files at most.
-/// - It does not cache a failed read or an unknown company.
+/// - It does not cache a failed read.
+/// - It does not cache an unknown company, but the list of companies in the cache answers for one.
 /// - Reads of one file at the same time share one request.
 #[derive(Debug, Clone)]
 pub struct HttpCompanyDataSource {
@@ -71,17 +75,26 @@ impl HttpCompanyDataSource {
         let body = self
             .fetch(COMPANIES_FILE)
             .await?
-            .ok_or_else(|| failed_read(COMPANIES_FILE, "the server has no such file"))?;
+            .ok_or_else(|| failed_read(COMPANIES_FILE, MISSING_FILE))?;
         parse_companies(&body)
     }
 
     async fn read_company(&self, cik: &Cik) -> Result<Arc<CompanyFile>, CompanyDataError> {
         let file = format!("companies/{cik}.json");
+        // A wrong address answers "not found" for each file, so the list tells the two cases apart.
+        let companies = self.companies().await?;
+        if !companies.iter().any(|company| company.cik == *cik) {
+            return Err(CompanyDataError::UnknownCompany { cik: cik.clone() });
+        }
         let body = self
             .fetch(&file)
             .await?
-            .ok_or_else(|| CompanyDataError::UnknownCompany { cik: cik.clone() })?;
-        parse_company(&file, &body).map(Arc::new)
+            .ok_or_else(|| failed_read(&file, MISSING_FILE))?;
+        let company = parse_company(&file, &body)?;
+        if company.company.cik != *cik {
+            return Err(failed_read(&file, "the file holds another company"));
+        }
+        Ok(Arc::new(company))
     }
 
     /// Fetches `file`, or `None` if the server does not have it.
@@ -89,8 +102,7 @@ impl HttpCompanyDataSource {
     /// A web host can answer an unknown path with an HTML page and the status 200, so an HTML page
     /// counts as a missing file too.
     async fn fetch(&self, file: &str) -> Result<Option<Vec<u8>>, CompanyDataError> {
-        // `without_url` keeps the address of the files out of the error.
-        let failed = |error: reqwest::Error| failed_read(file, error.without_url());
+        let failed = |error| failed_request(file, error);
         let response = self
             .client
             .get(format!("{}/{file}", self.base_url))
@@ -138,7 +150,10 @@ fn is_html(response: &reqwest::Response) -> bool {
 fn parse_company(file: &str, body: &[u8]) -> Result<CompanyFile, CompanyDataError> {
     let company: CompanyFile = parse(file, body, COMPANY_SCHEMA_VERSION)?;
     if !company.has_a_figure_per_period() {
-        return Err(failed_read(file, "a list has not one figure per period"));
+        return Err(failed_read(
+            file,
+            "a list does not have one figure per period",
+        ));
     }
     Ok(company)
 }
@@ -171,6 +186,18 @@ fn parse<T: DeserializeOwned>(
         });
     }
     serde_json::from_slice(body).map_err(failed)
+}
+
+/// Returns the error of a request that failed. It names no address, and it tells a slow server from
+/// one that accepts no connection, which the text of [`reqwest::Error`] does not.
+fn failed_request(file: &str, error: reqwest::Error) -> CompanyDataError {
+    if error.is_timeout() {
+        failed_read(file, "the server did not answer in time")
+    } else if error.is_connect() {
+        failed_read(file, "the server accepted no connection")
+    } else {
+        failed_read(file, error.without_url())
+    }
 }
 
 fn failed_read(file: &str, reason: impl Display) -> CompanyDataError {
@@ -253,6 +280,26 @@ mod tests {
         });
 
         let result = parse_company("companies/0000320193.json", body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_a_line_of_a_company_file_lacks_a_period() {
+        let body = br#"{ "schema_version": 4, "as_of": "2026-12-27",
+            "company": { "cik": "0000000001", "name": "Sample", "tickers": [], "currency": "USD" },
+            "financials": {
+                "annual": { "period_ends": ["2025-12-31"], "lines": { "Revenue": [] },
+                    "derived": {}, "metrics": {} },
+                "quarterly": { "period_ends": [], "lines": {}, "derived": {}, "metrics": {} } },
+            "segments": { "fiscal_year_ends": [], "segments": [] } }"#;
+
+        let expected_result = Err(failed_read(
+            "companies/0000000001.json",
+            "a list does not have one figure per period",
+        ));
+
+        let result = parse_company("companies/0000000001.json", body);
 
         assert_eq!(result, expected_result);
     }

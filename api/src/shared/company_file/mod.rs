@@ -1,6 +1,6 @@
 //! # Company File
 //!
-//! Provides [`CompanyFile`], the figures of one company as our data files hold them.
+//! Provides [`CompanyFile`], the figures of one company as a published data file holds them.
 
 use std::collections::BTreeMap;
 
@@ -12,12 +12,12 @@ use crate::shared::cik::Cik;
 
 /// One figure per period, oldest first.
 ///
-/// `None` means that we have no value, never 0. A [`Number`] keeps the figure as the file writes it.
+/// `None` means that the file has no value, never 0. A [`Number`] keeps the text of the file.
 pub type Figures = Vec<Option<Number>>;
 
-/// The figures of one company as our data files hold them.
+/// The figures of one company as a published data file holds them.
 ///
-/// It names only the parts of the file that a route reads, so a new key in the file changes nothing.
+/// It holds some keys of the file and ignores the others, so a new key changes nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct CompanyFile {
     /// The date of the data.
@@ -81,8 +81,8 @@ pub struct StatementTable {
     pub period_ends: Vec<Date>,
     /// The figures of each statement line, such as `Revenue`.
     pub lines: BTreeMap<String, Figures>,
-    /// For each line with a derived figure: `true` for each period whose figure we computed from
-    /// filed figures, such as a fourth quarter.
+    /// For each line with a derived figure: `true` for each period whose figure comes from
+    /// other filed figures, such as a fourth quarter.
     pub derived: BTreeMap<String, Vec<bool>>,
     /// The figures of each metric computed from the lines, such as `gross_margin`.
     pub metrics: BTreeMap<String, Figures>,
@@ -165,6 +165,45 @@ mod tests {
         let expected_result = false;
 
         let result = file.has_a_figure_per_period();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_false_when_a_quarterly_metric_lacks_a_period() {
+        let mut file = sample_company_file();
+        let metrics = &mut file.financials.quarterly.metrics;
+        metrics.insert("net_margin".to_owned(), Vec::new());
+
+        let expected_result = false;
+
+        let result = file.has_a_figure_per_period();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_false_when_the_derived_flags_lack_a_period() {
+        let mut file = sample_company_file();
+        let derived = &mut file.financials.annual.derived;
+        derived.insert("Revenue".to_owned(), vec![true]);
+
+        let expected_result = false;
+
+        let result = file.has_a_figure_per_period();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_text_of_a_figure_when_reading_it() {
+        let text = "[0.10, null]";
+
+        let expected_result = "[0.10,null]";
+
+        let figures: Figures = serde_json::from_str(text)
+            .expect("Given a hardcoded list of figures, reading it should succeed");
+        let result = serde_json::json!(figures).to_string();
 
         assert_eq!(result, expected_result);
     }

@@ -55,6 +55,15 @@ class SelectTest(unittest.TestCase):
 
         self.assertEqual(result, expected_result)
 
+    def test_should_select_every_crate_when_a_fixture_of_gold_changes(self):
+        changed_files = ["gold/fixtures/companies.json"]
+
+        expected_result = ALL
+
+        result = select(changed_files, WORKSPACE)
+
+        self.assertEqual(result, expected_result)
+
     def test_should_select_sec_alone_when_only_sec_changes(self):
         changed_files = ["sec/src/main.rs"]
 
