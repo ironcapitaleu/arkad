@@ -1,0 +1,6 @@
+{
+  "description": "The nine months of 2025 are 400 and count more than the year of 100. The three months have a third filed line and stay below the year, as at Ventas. Nothing shows a difference to the year, so the twelve months that end at 2026-03-31 are 100 + 30 - 20.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

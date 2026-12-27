@@ -2,10 +2,5 @@
   "description": "The nine months of 2025 are 400 and the year is 100, from the same filed line. A refund can explain it, so the twelve months that end at 2026-09-30 are 100 + 500 - 400.",
   "sql": "statement_lines.sql",
   "mode": "select",
-  "args": {},
-  "ignore": {
-    "statement_lines": [
-      "sources"
-    ]
-  }
+  "args": {}
 }

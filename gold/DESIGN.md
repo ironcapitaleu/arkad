@@ -160,10 +160,11 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
-- For capital expenditures, the same months do not exceed the year with other filed lines, also if both values are confirmed.
-  Example: the six months of Ventas count purchases of real estate, and its year does not. If the nine
-  months exceed the year in this way, the fourth quarter has no `trailing_value` either. With the same filed lines, a refund
-  can explain the difference, so the TTM stays
+- For capital expenditures, a second test applies, also if both values are confirmed. If the same months exceed the year
+  and come from other filed lines, they do not fit. Months below the year do not fit either if they have the filed lines of
+  nine months that fail this test. Example: the six months of Ventas count purchases of real estate, and its year does not.
+  If the nine months fail the test, the fourth quarter has no `trailing_value`. With the same filed lines, a refund can
+  explain the difference, so the TTM stays
   ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5).
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
@@ -172,8 +173,8 @@ For a fourth quarter that silver derived with a rule `core/period/` or `core/rol
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** always fit: the calculation
-linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** fit, whatever their kinds: the calculation
+linkbase of each filing proves the sum of that filing. The one exception is the second test of the capital expenditures above
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
 
