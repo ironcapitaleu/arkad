@@ -148,7 +148,7 @@ variable "api_internal_docs_enabled" {
 }
 
 variable "site_url" {
-  description = "The base URL of our website. `api` reads the company data below `/data` of it."
+  description = "The base URL of our website. `api` reads the company data below `/data` of it, and only its pages can call the routes under `/v1/account` from a browser."
   type        = string
   nullable    = false
 

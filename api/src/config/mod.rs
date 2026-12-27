@@ -43,8 +43,9 @@ pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 
 /// The environment variable that holds the base URL of our website, such as `https://arkadic.dev`.
 ///
-/// The website serves the company data below `/data`. The variable is required. Its value follows
-/// the rules of [`SUPABASE_URL_ENV_VAR`].
+/// The website serves the company data below `/data`. It is also the only site whose pages can call
+/// the routes under `/v1/account` from a browser. The variable is required. Its value follows the
+/// rules of [`SUPABASE_URL_ENV_VAR`].
 pub const SITE_URL_ENV_VAR: &str = "SITE_URL";
 
 /// The environment variable that holds the limits and the depth of each plan, as JSON.

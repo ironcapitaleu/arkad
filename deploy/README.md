@@ -497,7 +497,7 @@ value with `env()`.
 | ---- | ---- | ------- |
 | `SUPABASE_ACCESS_TOKEN` | Secret | A personal access token of Supabase, of a member of the organization |
 | `SUPABASE_PROJECT_REF` | Variable | The reference of the project, the output `project_ref` of [`tofu/supabase/`](tofu/supabase/README.md) |
-| `SUPABASE_AUTH_SITE_URL` | Variable | The site URL, such as `https://arkadic.dev`, without a path or a trailing slash. The mails link to `<site URL>/auth/confirm`. `api` reads the company data below `<site URL>/data` ([`tofu/README.md`](tofu/README.md), "GitHub Environments") |
+| `SUPABASE_AUTH_SITE_URL` | Variable | The site URL, such as `https://arkadic.dev`, without a path or a trailing slash. The mails link to `<site URL>/auth/confirm`. `api` reads the company data below `<site URL>/data`, and only the pages of this site can call the routes under `/v1/account` from a browser ([`tofu/README.md`](tofu/README.md), "GitHub Environments") |
 | `SUPABASE_AUTH_REDIRECT_URL` | Variable | The allowed redirect URL, such as `https://arkadic.dev/**` |
 | `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` | Variable | `true`, to send through `SUPABASE_AUTH_EMAIL_SMTP_*`. On the Free plan, Supabase rejects the mail templates without a custom SMTP server ([ADR 0127](../docs/adr/0127-supabase-free-plan.md), Amendment 1) |
 | `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_ADMIN_EMAIL`, `_SENDER_NAME` | Variables | The mail server |
