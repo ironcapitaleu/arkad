@@ -125,7 +125,8 @@ files, no filing that the rule reaches has such an element as its cash line.
 
 **Consequences.**
 
-- `TRANSFORM_VERSION` goes to 62. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 63. Stored units get the values only after a full replay.
 - `mirror_filed_amounts` in gold has no amount of an element such as `CashCashEquivalentsAndShortTermInvestments`. So the
-  company file shows the value, but it does not name the filed fact behind it.
+  company file shows the value, but it does not name the filed fact behind it
+  ([STA-1157](https://linear.app/state-machine/issue/STA-1157), accessed 2026-12-27).
 - The Notes reader keeps more rows, so a broken row in one more sum can stop the rules that read the sums of a filing.
