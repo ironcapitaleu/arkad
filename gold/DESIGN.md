@@ -450,7 +450,7 @@ quarter of silver:
 **Capital expenditures below zero.** A derived quarter of `CapitalExpenditures` below zero has no value. This includes a
 fourth quarter that silver derives. The two values are then on two bases, or the filer got a refund, and the filings do not say which. The TTM value still counts the
 difference, because the quarters of a year add up to the year. A filed quarter below zero keeps its value
-([ADR 0198](../docs/adr/0198-no-derived-capital-expenditures-below-zero.md)).
+([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
 
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
