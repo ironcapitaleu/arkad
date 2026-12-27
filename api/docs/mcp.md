@@ -86,7 +86,8 @@ claude mcp add --transport http --scope user arkadic "<api address>/mcp" \
 
 `/mcp` in Claude Code shows the server and its three tools.
 
-To change the key later, run `claude mcp remove --scope user arkadic`, then add the server again.
+To change the key later, run `claude mcp remove --scope user arkadic`. Then do this section again with
+the new key.
 
 ## Connect Claude on the Web
 
