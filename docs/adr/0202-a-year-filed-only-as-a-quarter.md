@@ -47,15 +47,17 @@ build has a later version, so the counts after a series run can differ.
 
 | Option | Companies |
 | ------ | --------- |
-| **Proof from another line of the filing (chosen)** | 18 |
+| **Proof from another line of the filing (chosen)** | 17 |
 | No proof from another line, only an amount larger than the nine months | 813, without segment values |
 
 - **No proof from another line.** This option also changes a company that earns most of its revenue in the last quarter.
 - **The sum of the income statement as the proof.** For L3Harris, the revenue less the cost of revenue and the general
   expenses is 2,195 million USD, and the operating income is 2,110 million USD. The sum does not close, so it proves
   nothing.
-- **Effect.** 116 values of a year appear, and 116 quarters lose the amount of the year. 19 of the years at 7 companies are
-  values of the company, and 97 are segment values. No filed value of a year changes.
+- **Effect.** 109 values of a year appear, and 109 quarters lose the amount of the year. 19 of the years at 7 companies are
+  values of the company, and 90 are segment values. No filed value of a year changes.
+- **An amount per share as a proof.** This option also corrects the entity 0001385849 for 2016. An amount per share does
+  not add over the year, so a wrong year of it looks like a proof.
 - **Check against the same filing.** The restored segment values add up to the filed total of the year. The 8 segments of
   SunTrust for 2011 give 8,486 million USD, and the segments of L3Harris for 2025 give 21,865 million USD.
 
