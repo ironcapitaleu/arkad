@@ -140,11 +140,35 @@ A company file adjusts the earnings per share for each later stock split, and th
 So after a split, a correct figure counts as `Wrong` until a person updates the key. The same can hold if a
 later 10-K restates the year, because the company file usually shows the newest amount.
 
+The bucket `<project_id>-benchmarks` is private and holds the files of each benchmark in its own folder:
+
+| Object | Holds |
+| ------ | ----- |
+| `benchmark-<n>/template.csv` | The questions and the true answers, which is the answer key |
+| `benchmark-<n>/runs/<date>-<build>/report.csv` | One row per figure, with our answer in that run |
+| `benchmark-<n>/runs/<date>-<build>/report.html` | The same run as a page for a person |
+
+`<date>` is the day of the run, not the `as_of` of the release. `<build>` is the first 8 characters of the
+build ID of the release. For a change of the rules without a release, it is the short commit ID.
+
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:
 
 ```sh
 cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
+```
+
+The answer key is the `template.csv` of the bucket:
+
+```sh
+gcloud storage cp gs://<project_id>-benchmarks/benchmark-<n>/template.csv <answer key>.csv
+```
+
+After the run, store both reports:
+
+```sh
+gcloud storage cp <figures>.csv gs://<project_id>-benchmarks/benchmark-<n>/runs/<date>-<build>/report.csv
+gcloud storage cp <page>.html gs://<project_id>-benchmarks/benchmark-<n>/runs/<date>-<build>/report.html
 ```
 
 With a third path, the example also writes a CSV file with one row per figure. Next to the entry of the key,

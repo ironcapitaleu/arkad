@@ -8,14 +8,36 @@
       {
         "member": "CommonClassA",
         "name": "Class A Common",
-        "shares": 200000000
+        "shares": 200000000,
+        "fact": {
+          "filing_id": "sec:0000000001-20-000001",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 100000000,
+          "later_splits": 2
+        }
       },
       {
         "member": "CommonClassB",
         "name": "Common Class B",
-        "shares": 400000000
+        "shares": 400000000,
+        "fact": {
+          "filing_id": "sec:0000000001-20-000001",
+          "axis": "ClassOfStock",
+          "element": "CommonStockSharesOutstanding",
+          "value": 200000000,
+          "later_splits": 2
+        }
       }
-    ]
+    ],
+    "fact": {
+      "filing_id": "sec:0000000001-20-000003",
+      "rule": "us-gaap/alias/shares-outstanding@1",
+      "element": "CommonStockSharesOutstanding",
+      "value": 600000000,
+      "later_splits": 1,
+      "dimensions": []
+    }
   },
   {
     "cik": "0000000001",

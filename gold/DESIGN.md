@@ -1093,8 +1093,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of 26 lines and behind the values of `segments`, so a user can check a value
-against the filings. The lines are:
+The filed facts behind each value of 26 lines and behind the values of `segments` and `shares`, so a user can
+check a value against the filings. The lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
   `InterestExpense`, `PretaxIncome`, and `NetIncome`.
@@ -1107,7 +1107,7 @@ against the filings. The lines are:
 
 The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
-section holds two lists and two tables:
+section holds two lists and three tables:
 
 - **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and the `reason` of the
   rule in one to three sentences.
@@ -1159,6 +1159,25 @@ or another amount. It does not read the filed amount a second time.
 A segment value has no row in two cases:
 
 - Silver adds it from two or more facts, such as the net interest income and the noninterest income of a bank segment.
+- Gold has no text for its rule.
+
+The table **`shares`** is optional. It has one row per count of `shares` that comes from one filed fact, sorted by
+member and period end:
+
+| Column | Value |
+| ------ | ----- |
+| `period_end`, `member` | The count in `shares`. `member` is null for the total of the date, and names a class of `classes` for the count of a class |
+| `rule` | The rule that picks the element |
+| `element`, `value`, `accession_number` | The filed fact, as in `facts` |
+| `later_splits` | The product of the ratios of the splits that the filed count does not hold yet |
+| `dimensions` | Each axis and member of the fact, as in `segments`. Empty for a fact of the whole company |
+
+The `value` times `later_splits`, rounded to a whole share, is the count in `shares`. The export stops the release if
+they differ. It does not read the filed count a second time: silver copies it under each rule with a text.
+
+A count has no row in two cases:
+
+- Silver subtracts the treasury shares from the issued shares, so two facts give the total.
 - Gold has no text for its rule.
 
 Example: the capital expenditures of Snowflake add up two facts of its 10-K. The purchased intangible assets
