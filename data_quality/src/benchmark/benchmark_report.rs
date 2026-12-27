@@ -10,13 +10,15 @@ use jiff::civil::Date;
 use serde_json::Value;
 
 use super::answer_key::is_same_year_end;
-use super::{Answer, AnswerKey, FigureSource, FiledFact, KeyEntry};
+use super::{Answer, AnswerKey, AppliedRule, FigureSource, FiledFact, KeyEntry};
 use crate::values::numbers_by_date;
 
 /// The result of each figure of the answer key in one release.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BenchmarkReport {
     figures: Vec<FigureResult>,
+    /// The date of the release in the last company file, or `None` if no file names one.
+    pub(super) release: Option<String>,
 }
 
 /// An entry of the answer key with our figure.
@@ -24,6 +26,8 @@ pub struct BenchmarkReport {
 pub struct FigureResult {
     /// The entry of the answer key.
     pub entry: KeyEntry,
+    /// The name in the company file, or `None` if there is no file.
+    pub company: Option<String>,
     /// The yearly figure of the company file, or `None` if the file shows none.
     pub our_value: Option<f64>,
     /// The filed facts and the rules behind our figure, or `None` if the company file names none.
@@ -87,11 +91,15 @@ impl BenchmarkReport {
             .iter()
             .map(|entry| FigureResult {
                 entry: entry.clone(),
+                company: None,
                 our_value: None,
                 source: None,
             })
             .collect();
-        Self { figures }
+        Self {
+            figures,
+            release: None,
+        }
     }
 
     /// Takes our figures of the company from its company file. A company that the key does not
@@ -102,6 +110,8 @@ impl BenchmarkReport {
             .iter_mut()
             .filter(|figure| figure.entry.cik == cik)
         {
+            figure.company = body["company"]["name"].as_str().map(str::to_owned);
+            self.release = body["as_of"].as_str().map(str::to_owned);
             let name = &figure.entry.figure;
             let year = annual_figure(body, name, figure.entry.period);
             figure.our_value = year.map(|(_, value)| value);
@@ -199,7 +209,10 @@ impl FigureResult {
             number(self.our_value),
             self.entry.period.to_string(),
             self.entry.accession.clone(),
-            source.map_or_else(String::new, |source| source.rules.join("; ")),
+            source.map_or_else(String::new, |source| {
+                let rules = source.rules.iter().map(AppliedRule::to_string);
+                rules.collect::<Vec<_>>().join("; ")
+            }),
             list(|source| &source.added),
             list(|source| &source.subtracted),
             left_out.collect::<Vec<_>>().join("; "),
@@ -264,6 +277,14 @@ mod tests {
         }}})
     }
 
+    fn rule(id: &str) -> AppliedRule {
+        AppliedRule {
+            id: id.to_owned(),
+            formula: "As filed".to_owned(),
+            reason: "None.".to_owned(),
+        }
+    }
+
     fn result_of(answer: Answer, our_value: Option<f64>) -> FigureResult {
         FigureResult {
             entry: KeyEntry {
@@ -273,7 +294,9 @@ mod tests {
                 period: date(2025, 12, 31),
                 figure: "Revenue".to_owned(),
                 answer,
+                note: String::new(),
             },
+            company: None,
             our_value,
             source: None,
         }
@@ -377,6 +400,7 @@ mod tests {
     fn should_take_no_figure_when_the_file_is_of_another_company() {
         let mut report = BenchmarkReport {
             figures: vec![result_of(Answer::Filed(1_000.0), None)],
+            release: None,
         };
 
         let expected_result = vec![result_of(Answer::Filed(1_000.0), None)];
@@ -397,6 +421,7 @@ mod tests {
                 result_of(Answer::NoSuchLine, Some(1.0)),
                 result_of(Answer::NoSingleValue, Some(1.0)),
             ],
+            release: None,
         };
 
         let expected_result = Scores {
@@ -440,6 +465,7 @@ mod tests {
     fn should_take_the_source_of_the_year_in_the_file_when_its_end_differs_from_the_key() {
         let mut company = company();
         company["provenance"] = json!({
+            "rules": [{"rule": "us-gaap/alias/revenue@1", "formula": "As filed", "reason": "None."}],
             "facts": {"element": ["Revenues"], "value": [1_000], "accession_number": ["A"]},
             "values": [{
                 "block": "annual", "concept": "Revenue", "period_end": "2025-12-27",
@@ -448,10 +474,11 @@ mod tests {
         });
         let mut report = BenchmarkReport {
             figures: vec![result_of(Answer::Filed(1_000.0), None)],
+            release: None,
         };
 
         let expected_result = Some(FigureSource {
-            rules: vec!["us-gaap/alias/revenue@1".to_owned()],
+            rules: vec![rule("us-gaap/alias/revenue@1")],
             added: vec![FiledFact {
                 element: "Revenues".to_owned(),
                 value: 1_000.0,
@@ -476,13 +503,14 @@ mod tests {
         };
         let mut wrong = result_of(Answer::Filed(1_000.0), Some(900.0));
         wrong.source = Some(FigureSource {
-            rules: vec!["us-gaap/total/revenue@1".to_owned()],
+            rules: vec![rule("us-gaap/total/revenue@1")],
             added: vec![fact("Sales", 700.0), fact("Rent", 250.0)],
             subtracted: vec![fact("Discounts", 50.0)],
             left_out: vec![(fact("Taxes", 100.0), "excise_tax".to_owned())],
         });
         let report = BenchmarkReport {
             figures: vec![wrong, result_of(Answer::Open, None)],
+            release: None,
         };
 
         let expected_result = "ticker,figure,outcome,answer,filed_value,our_value,period,accession,rules,added,subtracted,left_out_facts\n\

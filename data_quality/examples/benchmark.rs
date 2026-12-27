@@ -5,7 +5,7 @@
 //! CSV file.
 //!
 //! ```sh
-//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv]
+//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
 //! ```
 //!
 //! The repository is public, so keep the key and this output outside it.
@@ -51,6 +51,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     if let Some(path) = arguments.next() {
         fs::File::create(&path)
             .and_then(|file| report.write_csv(file))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    if let Some(path) = arguments.next() {
+        fs::File::create(&path)
+            .and_then(|file| report.write_html(file))
             .map_err(|error| format!("{}: {error}", path.display()))?;
     }
 
