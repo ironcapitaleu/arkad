@@ -108,10 +108,11 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:** these keys decide, in this order:
   1. The value ends on the same day of the fiscal calendar. For a month end, that is a month end, or the same weekday 52
      weeks earlier. For any other end, it is the same weekday 52 or 53 weeks earlier.
-  2. The value comes from the newest filing.
+  2. The value comes from the newest filing. An older one can be the value of a shell company before a merger.
   3. The value has the latest end.
-- **Why not the value nearest to 365 days:** the ends of a company with weeks can lie 371 days apart. Then a value that ends
-  at the month end is nearer, but it is the value of a shell company, as at Holley, or an older value, as at Perrigo.
+- **Why not the value nearest to 365 days:** in a 52-53 week year, the right ends can lie 371 days apart. A value that
+  ends at the month end is then nearer, but it can be wrong. At Holley, it is the value of a shell company. At Perrigo,
+  it is an older value.
 - **Why not the newest filing alone:** a later annual report can give a part of the months, up to an IPO, or a value with a
   mistyped end or without its thousands.
 - **Evidence:** the gold tables of 2026-12-27. In 570 cases at 133 companies, more than one value covers the months. In 135
@@ -119,6 +120,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   The agent read the other 67, without the filings. The rule takes the plausible value in each.
 - **Limits:** for a month end, a value 53 weeks earlier does not fit, also if the year has 53 weeks. A period that ends at the
   same date inside a month does not fit either. None of the 135 cases is of these two kinds.
+- **Consequence:** 74 of 1,684,486 values of the block `trailing` change. One figure of the screener changes:
+  `net_income_ttm` of CIK 0001412068, from 81,293 to -53,116 USD.
 
 ## Options Considered
 
