@@ -9,7 +9,9 @@
     "name": "Class A",
     "period_end": "2019-12-31",
     "value": "100",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000001",
@@ -21,7 +23,9 @@
     "name": "Class A",
     "period_end": "2020-03-31",
     "value": "101",
-    "filed": "2020-05-01"
+    "filed": "2020-05-01",
+    "filing_id": "sec:0000000001-20-000002",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000001",
@@ -33,7 +37,9 @@
     "name": "Class A",
     "period_end": "2019-12-31",
     "value": "7",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   },
   {
     "cik": "0000000001",
@@ -45,6 +51,8 @@
     "name": "Series B 2",
     "period_end": "2019-12-31",
     "value": "9",
-    "filed": "2020-02-01"
+    "filed": "2020-02-01",
+    "filing_id": "sec:0000000001-20-000001",
+    "axis": "ClassOfStock"
   }
 ]

@@ -21,7 +21,7 @@ describes the domains.
 | `turnstile.tf` | The Turnstile widget of the contact page and the feedback panel |
 | `feedback.tf` | The KV namespace that counts the feedback reports of each visitor |
 | `outputs.tf` | The URL of the frontend, the site key and the secret of the Turnstile widget, and the ID of the KV namespace |
-| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test` |
+| `tests/` | The `tofu test` files, with a mock provider. Run `tofu init -backend=false` and `tofu test`. The job `tofu` of [`ci.yaml`](../../../.github/workflows/ci.yaml) runs them |
 
 The configuration manages none of the zones, not the Pages project or its bindings and variables, and not the Bulk Redirect list
 `arkad_frontend` or its account rule. The zones exist in the

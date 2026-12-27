@@ -1,5 +1,6 @@
 # Checks the project, the version of the secret, and the variables. The mock providers need no
-# credentials: run `tofu init -backend=false` and `tofu test` in `deploy/tofu/supabase/`.
+# credentials: run `tofu init -backend=false` and `tofu test` in `deploy/tofu/supabase/`, with
+# OpenTofu 1.12 or later.
 
 mock_provider "google" {}
 

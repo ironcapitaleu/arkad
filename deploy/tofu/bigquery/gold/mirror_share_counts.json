@@ -100,6 +100,12 @@
       "type": "STRING",
       "mode": "NULLABLE",
       "description": "The key of the silver unit that holds the count"
+    },
+    {
+      "name": "element",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The element of the filed fact that the count copies, such as `CommonStockSharesOutstanding`. Null if silver names no input or more than one"
     }
   ]
 }
