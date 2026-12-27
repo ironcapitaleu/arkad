@@ -86,8 +86,8 @@ impl Proof {
 /// investments before the tax gets no value.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
-/// tests, and its name must hold `BeforeIncomeTaxes`. A sum that also adds a gain with a value stops it, because the
-/// line can then leave the gain out. If two such lines pass, neither counts.
+/// tests, and its name must hold `BeforeIncomeTaxes`. A sum that also holds a gain or a loss with a value
+/// stops it, because the line can then leave that amount out. If two such lines pass, neither counts.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -126,10 +126,10 @@ pub fn add_proven_parts(
                             is_first_part(part, whole) && bears(part, targets, &sums, values)
                         })
                         .or_else(|| {
-                            own_line(registry, values, |line| {
-                                bears(line, targets, &sums, values)
-                                    && !leaves_out_a_gain(line, targets, &sums, values)
-                            })
+                            own_line(registry, values, |line| bears(line, targets, &sums, values))
+                                .filter(|(line, _)| {
+                                    !leaves_out_a_gain_or_loss(line, targets, &sums, values)
+                                })
                         }),
                     }?;
                     candidate(plugin, whole, key, part, reported)
@@ -264,8 +264,9 @@ fn bears(
             .all(|(_, arcs)| is_alone_before(line, expenses, arcs, values))
 }
 
-/// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also adds a gain with a value.
-fn leaves_out_a_gain(
+/// Returns `true` if a sum of `sums` that subtracts one of `expenses` from `line` also holds a gain or a loss with
+/// a value.
+fn leaves_out_a_gain_or_loss(
     line: &ConceptName,
     expenses: &[ConceptName],
     sums: &FiledSums<'_>,
@@ -275,7 +276,10 @@ fn leaves_out_a_gain(
         .values()
         .flatten()
         .filter(|(_, arcs)| subtracts_from(line, expenses, arcs))
-        .any(|(_, arcs)| other_additions(line, arcs, values).any(|(_, other)| is_gain(other)))
+        .flat_map(|(_, arcs)| arcs)
+        .map(|arc| &arc.child)
+        .filter(|other| *other != line && is_not_zero(other, values))
+        .any(|other| is_gain(other) || is_loss(other))
 }
 
 /// Returns `true` if `arcs` add `line` and subtract one of `expenses`, both with their whole value.
@@ -349,6 +353,12 @@ fn other_additions<'a>(
 fn is_gain(concept: &ConceptName) -> bool {
     let name = concept.local_name();
     name.contains("Gain") && !name.contains("Revenue")
+}
+
+/// Returns `true` if the name of `concept` says that the line is a loss, for example `LossOnExtinguishmentOfDebt`.
+fn is_loss(concept: &ConceptName) -> bool {
+    let name = concept.local_name();
+    name.contains("LossOn") || name.contains("LossesOn")
 }
 
 #[cfg(test)]
@@ -1022,6 +1032,53 @@ mod tests {
             ("ProfitLoss", line, 1),
             ("ProfitLoss", TAX, -1),
             ("ProfitLoss", gain, 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_the_filer_subtracts_a_loss_after_the_tax_of_its_own_line()
+    {
+        let line = "abc:IncomeBeforeIncomeTaxesAndLossOnExtinguishmentOfDebt";
+        let loss = "abc:LossOnExtinguishmentOfDebt";
+        let facts = [(line, 100), (TAX, 5), (loss, 20), ("ProfitLoss", 75)];
+        let sums = [
+            ("ProfitLoss", line, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", loss, -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_one_of_two_lines_of_the_filer_leaves_out_a_gain() {
+        let line = "abc:IncomeBeforeIncomeTaxesAndGainOnSaleOfRealEstate";
+        let other_line = "abc:ParentIncomeBeforeIncomeTaxes";
+        let gain = "abc:GainOnSaleOfRealEstate";
+        let facts = [
+            (line, 100),
+            (other_line, 140),
+            (TAX, 5),
+            (gain, 50),
+            ("ProfitLoss", 145),
+            ("NetIncomeLoss", 135),
+        ];
+        let sums = [
+            ("ProfitLoss", line, 1),
+            ("ProfitLoss", TAX, -1),
+            ("ProfitLoss", gain, 1),
+            ("NetIncomeLoss", other_line, 1),
+            ("NetIncomeLoss", TAX, -1),
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];

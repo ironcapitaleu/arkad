@@ -2631,8 +2631,8 @@ tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
 If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
-McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`. If the filer also adds a gain after the tax, or if two
-such lines pass, none counts (Amendment 2 of the same ADR).
+McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`. If the filer also adds a gain or subtracts a loss after
+the tax, or if two such lines pass, none counts (Amendment 2 of the same ADR).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

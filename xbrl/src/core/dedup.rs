@@ -360,7 +360,7 @@ impl Coverage {
     /// Returns `true` if a value with this coverage less an `earlier` value is a quarter: both are of one kind, or
     /// both are confirmed. An earlier zero of a statement without the line fits every value, because it subtracts
     /// nothing. The other way around, a year without such a line contradicts earlier months that have one. A pretax
-    /// income that can hold the income of equity method investments does not fit one that leaves it out.
+    /// income of the alias rule does not fit one of the proven part.
     pub(super) fn can_subtract(self, earlier: Self) -> bool {
         let is_one_basis = match (self.equity_income, earlier.equity_income) {
             (Some(own), Some(other)) => own == other,
