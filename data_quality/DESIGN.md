@@ -140,6 +140,14 @@ A company file adjusts the earnings per share for each later stock split, and th
 So after a split, a correct figure counts as `Wrong` until a person updates the key. The same can hold if a
 later 10-K restates the year, because the company file usually shows the newest amount.
 
+The bucket `<project_id>-benchmarks` is private and holds the files of each benchmark in its own folder:
+
+| Object | Holds |
+| ------ | ----- |
+| `benchmark-<n>/template.csv` | The questions and the true answers, which is the answer key |
+| `benchmark-<n>/runs/<date>/report.csv` | One row per figure, with our answer on that date |
+| `benchmark-<n>/runs/<date>/report.html` | The same run as a page for a person |
+
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:
 

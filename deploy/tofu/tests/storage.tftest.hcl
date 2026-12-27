@@ -1,4 +1,4 @@
-# Checks the data buckets and the roles on them. The mock provider needs no credentials: run
+# Checks the data buckets, the bucket of the benchmarks, and the roles on them. The mock provider needs no credentials: run
 # `tofu init -backend=false` and `tofu test` in `deploy/tofu/`.
 
 mock_provider "google" {
@@ -156,7 +156,7 @@ run "should_grant_no_bucket_role_when_agent_members_is_empty" {
   }
 }
 
-run "should_grant_object_admin_on_every_data_bucket_when_agent_members_has_one_member" {
+run "should_grant_object_admin_on_every_data_bucket_and_the_benchmarks_when_agent_members_has_one_member" {
   command = plan
 
   variables {
@@ -164,7 +164,7 @@ run "should_grant_object_admin_on_every_data_bucket_when_agent_members_has_one_m
   }
 
   assert {
-    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_bucket : "${binding.member} ${binding.role} ${binding.condition[0].title}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin control-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin datasets-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin raw-bucket-only"])
+    condition     = jsonencode(sort([for binding in google_project_iam_member.agent_bucket : "${binding.member} ${binding.role} ${binding.condition[0].title}"])) == jsonencode(["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin benchmarks-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin control-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin datasets-bucket-only", "serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com roles/storage.objectAdmin raw-bucket-only"])
     error_message = "Got '${jsonencode([for binding in google_project_iam_member.agent_bucket : "${binding.member} ${binding.role} ${binding.condition[0].title}"])}'."
   }
 }
@@ -177,8 +177,30 @@ run "should_grant_one_binding_per_bucket_when_agent_members_repeats_a_member" {
   }
 
   assert {
-    condition     = length(google_project_iam_member.agent_bucket) == 3
+    condition     = length(google_project_iam_member.agent_bucket) == 4
     error_message = "Got ${length(google_project_iam_member.agent_bucket)} bindings."
+  }
+}
+
+run "should_create_no_benchmarks_bucket_when_agent_members_is_empty" {
+  command = plan
+
+  assert {
+    condition     = length(google_storage_bucket.benchmarks) == 0
+    error_message = "Got ${length(google_storage_bucket.benchmarks)} buckets."
+  }
+}
+
+run "should_create_a_private_bucket_with_versions_for_the_benchmarks" {
+  command = plan
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = jsonencode([for bucket in google_storage_bucket.benchmarks : [bucket.name, bucket.location, bucket.public_access_prevention, bucket.uniform_bucket_level_access, bucket.versioning[0].enabled, bucket.force_destroy]]) == jsonencode([["arkad-dev-516509-benchmarks", "europe-west6", "enforced", true, true, false]])
+    error_message = "Got '${jsonencode([for bucket in google_storage_bucket.benchmarks : [bucket.name, bucket.location, bucket.public_access_prevention, bucket.uniform_bucket_level_access, bucket.versioning[0].enabled, bucket.force_destroy]])}'."
   }
 }
 

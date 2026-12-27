@@ -51,3 +51,18 @@ Decided by the agent of [STA-1105](https://linear.app/state-machine/issue/STA-11
 
 Decision 1 says that the benchmark does no I/O. `BenchmarkReport::write_csv` writes to a writer that the caller passes. The
 crate still opens no file, so a job and a local run can call the same code.
+
+## Amendment 2 (2026-12-27): A Private Bucket Holds the Key and the Reports
+
+Decided by the owner on 2026-12-27: a private bucket in development, with one template per benchmark and one report per
+run. The agent of [STA-1105](https://linear.app/state-machine/issue/STA-1105) (accessed 2026-12-27) chose the settings.
+
+- **`storage.tf` creates the bucket `<project_id>-benchmarks`.** Public access is off. Versioning is on, because no other
+  place keeps an older version of a key.
+- **The bucket exists only if `agent_members` has a member.** Only agent sessions write to it, so production has none.
+- **The template and the reports are separate files.** The template holds the questions and the true answers. A run adds
+  a report and leaves the template unchanged. [`DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark", lists the objects.
+
+The bucket replaces the ticket as the place of the key, so the key has versions. `gold-export` has no role on the bucket
+and still does not run the benchmark. As on every bucket of the project, an account with `roles/viewer` on the project,
+such as `planner`, can read the objects. So no workflow can print them, because the logs of this repository are public.
