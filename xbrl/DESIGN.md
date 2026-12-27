@@ -67,6 +67,7 @@ xbrl/
       alias.rs             <- tiers 1 and 2 on one filing
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
+      restored_year.rs     <- corrects the dates of a year that a filing dates as its fourth quarter
       year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
@@ -4260,10 +4261,29 @@ An annual report can show the year with the dates of its last three months.
 
 **Known limits.**
 
-- A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
+- A quarter stays if no filing reports the nine months. It also stays if no filing gives the year its own dates and
+  "Year Filed Only as a Quarter" does not apply.
 - If the year is wrong, the derived quarter can be wrong too.
 - If the only filed year is wrong, the rule can drop a correct quarter. A line with one direction keeps it only if that
   year is lower than the nine months.
+
+### Year Filed Only as a Quarter
+
+A filing can give an amount of the year only the dates of the last three months. Then the year has no value.
+`core::restored_year::with_restored_years` gives the amount the dates of the year. It runs before
+`core::year_as_quarter::without_years_as_quarters`
+([ADR 0202](../docs/adr/0202-a-year-filed-only-as-a-quarter.md)).
+
+- **Proof.** Another amount of money of the same filing has the same amount with the dates of the quarter and with the
+  dates of the year, and "Year With the Dates of a Quarter" proves its quarter wrong. That line gives the dates of the
+  year.
+- **Stop.** If an amount of money or an amount per share of the filing gives the quarter another number than the year,
+  the rule changes nothing.
+- **Lines.** The rule changes only amounts of money with one direction, such as a revenue or a cost. The amount must be
+  larger than each value of its nine months. No filing gives the line a value of the year. A year that a conflict blocks
+  counts as a value.
+- **Provenance.** The amount keeps its rule. Its inputs name the filed fact with the dates of the quarter.
+- **Fourth quarter.** `core/period/q4-from-fy@2` can then derive the quarter.
 
 ### Contradicted Total
 
