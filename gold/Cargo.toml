@@ -10,10 +10,10 @@ keywords = ["sec", "financial-data", "bigquery"]
 readme = "../README.md"
 
 [dependencies]
-# The plausibility checks of a company file.
-assay = { path = "../assay" }
 async-trait = "0.1.88"
 bytes = "1.11.1"
+# The plausibility checks of a company file.
+data_quality = { path = "../data_quality" }
 # Writes the gzip stream of the release archive.
 flate2 = "1"
 # No default features: `jiff` reads no zone file of the system (ADR 0047). The JSON logger writes

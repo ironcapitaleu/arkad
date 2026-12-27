@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "api",
-    "assay",
+    "data_quality",
     "gold",
     "state_maschine",
     "sec",
