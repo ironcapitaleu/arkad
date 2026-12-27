@@ -98,24 +98,30 @@ million. Only both together give the change in cash. Silver then shows the conti
 **Decision.** Inside one filing, the sum of the filed total and its discontinued flow replaces the filed total under these
 conditions:
 
-1. The totals, the effect of exchange rates, and all discontinued flows give the change in cash within the rounding.
-2. No selection of the discontinued flows without the flow of this total also gives the change in cash. The change in cash
+1. Each discontinued flow other than zero has a filed total, and no conflict blocks it.
+2. The totals, the effect of exchange rates, and all discontinued flows give the change in cash within the rounding.
+3. No selection of the discontinued flows without the flow of this total also gives the change in cash. The change in cash
    tests the three flows together. So this condition says which of the totals is only a part.
-3. No role of the linkbase places a discontinued flow below its total. Otherwise all filed totals of the period stay.
+4. No role of the linkbase places a discontinued flow below its total.
+
+If condition 1, 2, or 4 fails, all filed totals of the period stay.
 
 **Options.** Measured on 2026-12-27 on the facts of 15 Notes archives of the SEC from `2012q1` to `2026_10`, with a script that
 repeats the rule. The script was not committed.
 
 | Option | Result |
 | ------ | ------ |
-| **Conditions 1 to 3 (chosen)** | Corrects 239 periods of 84 companies |
-| Without condition 3 | Also changes 6 periods of 4 companies whose linkbase places the flow inside the total |
+| **Conditions 1 to 4 (chosen)** | Corrects 233 periods of 82 companies |
+| Without condition 4 | Also changes 6 periods of 4 companies whose linkbase places the flow inside the total |
 | Wait for the linkbase step of ADR 0188 | Leaves the error of Restaurant Brands, whose linkbase does not add the two flows up |
 
 **Consequences.**
 
-- The error is more frequent in older filings. The operating cash flow of Coca-Cola for 2017 in 0000021344-18-000008 is
+- 73 of the 120 corrected filings are in the archives `2012q1` and `2014q1`. The operating cash flow of Coca-Cola for 2017 in 0000021344-18-000008 is
   6,995 + 111 = 7,106 million USD.
 - A discontinued flow with an element of the filer does not count. The operating cash flow of Ryder in 0000085961-26-000007
   stays 1 million USD too high.
 - A newer filing still replaces the total of an older one.
+- A replay must run before the next annual reports. Otherwise a fourth quarter can subtract the continuing flow of a stored
+  quarterly report from a corrected year. After the replay, this can still happen if the quarterly report proves nothing.
+  The number of such quarters is not measured.

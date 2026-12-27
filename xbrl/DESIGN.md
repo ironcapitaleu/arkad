@@ -2512,8 +2512,9 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
 - **Contradiction.** If the linkbase places the discontinued flow below the continuing flow, but the flows match the change in
   cash only with both, the total stays empty.
 - **No proof.** The total stays empty.
-- **Total of the continuing operations.** Some filers give the continuing flow the concept of the total. The rule replaces
-  this filed value with its sum with the discontinued flow, `us-gaap/proven-sum/<flow>@1`. The totals, the effect of exchange
+- **Total of the continuing operations.** Some filers give the continuing flow the element of the total. The rule replaces
+  this filed value with its sum with the discontinued flow, `us-gaap/proven-sum/<flow>@1`. Each discontinued flow other than
+  zero must have a filed total, and no conflict blocks it. The totals, the effect of exchange
   rates, and all discontinued flows must give the change in cash. No selection of the discontinued flows without the flow of
   this total can also give it. If a role of the linkbase places a discontinued flow below its total, all filed totals of the
   period stay. In 0001618755-26-000009, the operating cash flow is 1,714 - 100 = 1,614 million USD.

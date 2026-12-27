@@ -206,6 +206,12 @@ rule to other lines and leads to the operating income:
 - A filer can put taxes that it collects for a state into a proven part. The revenue then includes these taxes. No measured value shows this case.
 - `TRANSFORM_VERSION` goes to 58. The stored values change only after a full replay.
 
+## Amendment 3 (2026-12-27): The Change in Cash Can Replace a Cash Flow Total
+
+Decided by the agent of STA-1104. This amendment replaces the sentence "The change in cash still only fills a gap" of
+decision 1. [ADR 0182](0182-a-cash-flow-total-from-its-two-filed-parts.md), Amendment 2, holds the conditions and the
+reason.
+
 ## Sources
 
 - The Notes files that Amendment 2 names, read on 2026-12-27. The program and the script were not committed.

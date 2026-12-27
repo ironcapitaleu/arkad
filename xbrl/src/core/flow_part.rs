@@ -48,9 +48,11 @@ use super::taxonomy::registry::Registry;
 ///
 /// # Totals of the Continuing Operations
 ///
-/// Some filers give the flow of the continuing operations the concept of the total. This function replaces such a
+/// Some filers give the flow of the continuing operations the element of the total. This function replaces such a
 /// candidate with the sum of the filed value and the discontinued flow, under these conditions:
 ///
+/// - Each discontinued flow other than zero has a filed total, and no conflict blocks it. Otherwise the filed totals of
+///   the period stay.
 /// - The totals, the effect of exchange rates, and all discontinued flows give the net change in cash, within the
 ///   rounding of the values.
 /// - No selection of the discontinued flows without the flow of this total also gives the net change in cash.
@@ -209,7 +211,7 @@ impl<'v> PeriodFlows<'_, 'v> {
                     .contains_key(&rule.discontinued)
             })
         };
-        if totals.iter().any(is_inside) {
+        if totals.len() != self.discontinued_flows(rules) || totals.iter().any(is_inside) {
             return Vec::new();
         }
         let flows: Vec<_> = totals.iter().map(|(_, parts)| parts.discontinued).collect();
@@ -219,6 +221,15 @@ impl<'v> PeriodFlows<'_, 'v> {
             .zip(is_missing)
             .filter_map(|(total, is_missing)| is_missing.then_some(total))
             .collect()
+    }
+
+    /// Returns how many rules have a discontinued flow that is not zero, or that a conflict blocks.
+    fn discontinued_flows(&self, rules: &[FlowPartRule]) -> usize {
+        rules
+            .iter()
+            .filter_map(|rule| self.values.get(&rule.discontinued))
+            .filter(|flow| flow.is_none_or(|flow| !flow.value.is_zero()))
+            .count()
     }
 
     /// Returns the filed value of the total of `rule` as the continuing flow, with the discontinued flow. Returns `None`
@@ -954,6 +965,84 @@ mod tests {
         let expected_result = one(1714, "us-gaap/alias/operating-cash-flow@1");
 
         let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_every_filed_total_when_the_linkbase_places_one_flow_below_its_total() {
+        let rows = RESTAURANT_BRANDS;
+        let sums = [("cash", INVESTING, INVESTING_DISCONTINUED, 1)];
+
+        let expected_result = one(1714, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_another_discontinued_flow_has_no_total() {
+        let rows = [
+            (TOTAL, 500),
+            (DISCONTINUED, -40),
+            (INVESTING_DISCONTINUED, 40),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 400),
+        ];
+
+        let expected_result = one(500, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = operating(&rows, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_a_conflict_blocks_another_discontinued_flow() {
+        let mut facts = facts(&[
+            (TOTAL, 500),
+            (DISCONTINUED, -40),
+            (INVESTING, -200),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 160),
+            (INVESTING_DISCONTINUED, 30),
+            (INVESTING_DISCONTINUED, 35),
+        ]);
+        facts[6].copy_rank = 1;
+
+        let expected_result = one(500, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::OperatingCashFlow, &facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_filing_gives_only_the_two_parts_of_another_flow() {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (DISCONTINUED, -40),
+            (INVESTING_CONTINUING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 190),
+        ]);
+
+        let expected_result = one(500, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::OperatingCashFlow, &facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_investing_total_when_its_discontinued_flow_is_the_smallest() {
+        let facts = facts(&RESTAURANT_BRANDS);
+
+        let expected_result = one(-324, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &[]);
 
         assert_eq!(result, expected_result);
     }
