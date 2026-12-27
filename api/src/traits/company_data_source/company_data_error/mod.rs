@@ -17,7 +17,7 @@ pub enum CompanyDataError {
         cik: Cik,
     },
 
-    /// The source did not answer, or its answer is not a file of the expected shape.
+    /// The source did not answer, lacks a file that it must have, or gave a file of another shape.
     #[error("[FailedCompanyDataRead] Reading '{file}' failed, Reason: '{reason}'")]
     FailedCompanyDataRead {
         /// The file that the source read, relative to its base.
