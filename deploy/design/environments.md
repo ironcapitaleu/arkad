@@ -10,7 +10,6 @@ projects.
 ```mermaid
 flowchart LR
     subgraph gh["GitHub: ironcapitaleu/arkad"]
-        pr["Pull request"]
         main["Merge to main"]
         tag["Tag vX.Y.Z"]
     end
@@ -33,7 +32,6 @@ flowchart LR
         prest["Same resources as development"]
     end
 
-    pr -- "tofu plan, planner account" --> dstate
     main -- "build and push images" --> dreg
     main -- "tofu apply, deployer account" --> djobs
     main -- "tofu apply, deployer account" --> dapi
@@ -162,7 +160,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
-| `planner` | `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
+| `planner` | `tofu plan -lock=false` on a pull request. No workflow uses the account | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
 | `deployer` | `tofu plan` and `tofu apply` in each environment, the image push, and the database migrations | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, `gold-export`, and `api-runtime`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
@@ -424,13 +422,13 @@ jobs keep the mount path until the planned value is set.
 
 ## Deploy Path
 
-1. A pull request that touches `deploy/tofu/` runs `tofu fmt -check`, `tofu validate`, `checkov`,
-   `tflint`, and `tofu plan -lock=false -out=tfplan` for development as `planner`. The job fails
-   on a delete of a resource that holds data, with the check of step 3, so such a change cannot
-   merge.
+1. A pull request that changes a file of `TOFU_PATHS` in `ci.yaml` runs `tofu fmt -check`,
+   `tofu validate`, and `tofu test` for each root configuration, in the job `tofu`. A red check
+   blocks the merge. The job has no credentials and makes no plan, so step 2 stops a delete of
+   data.
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, migrates the database of `api`,
-   runs `tofu apply` with the plan, and calls `/health` of `api`. So a change that reached `main` after the plan of its pull request cannot delete data. Before
+   runs `tofu apply` with the plan, and calls `/health` of `api`. So a merge cannot delete such data. Before
    it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
    with success, and sets an output that skips the migrate job and the apply job. The deploy of the

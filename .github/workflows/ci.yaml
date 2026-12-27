@@ -58,10 +58,11 @@ jobs:
         FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         E2E_PATHS: >-
           ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
-        # The configurations and their tests also read the workflows, the gold SQL, the schema snapshots of
-        # the datasets, and a constant of `daily_filings`.
+        # The configurations and their tests also read `deploy/workflows/`, the gold SQL, the schema
+        # snapshots of the datasets, and a constant of `daily_filings`. The job `tofu` reads its version from
+        # the two deploy files.
         TOFU_PATHS: >-
-          ^deploy/(tofu|workflows)/|^gold/sql/|^sec/src/lib/datasets/implementations/|^sec/src/bin/daily_filings/main\.rs$|^\.github/workflows/(ci\.yaml|deploy-tofu\.yml)$
+          ^deploy/(tofu|workflows)/|^gold/sql/|^sec/src/lib/datasets/implementations/.*/schema_v[0-9]+\.txt$|^sec/src/bin/daily_filings/main\.rs$|^\.github/workflows/(ci\.yaml|deploy-(tofu|cloudflare)\.yml)$
         # `cargo metadata` compiles nothing, so the stable toolchain of the runner image reads it.
         # The job installs no toolchain.
         RUSTUP_TOOLCHAIN: stable
@@ -167,21 +168,24 @@ jobs:
       matrix:
         include:
         - root: deploy/tofu
+          deploy_file: deploy-tofu.yml
         - root: deploy/tofu/cloudflare
+          deploy_file: deploy-cloudflare.yml
         # OpenTofu 1.11 crashes on a mock provider with an ephemeral resource, which this root has.
         - root: deploy/tofu/supabase
           version: 1.12.4
 
     steps:
     - uses: actions/checkout@v7
-    # A root without a version of its own uses the version that deploys it.
+    # A root with a deploy file uses the version that deploys it.
     - name: Read the OpenTofu Version
       id: version
       env:
         VERSION: ${{ matrix.version }}
+        DEPLOY_FILE: ${{ matrix.deploy_file }}
       run: |
-        version=${VERSION:-$(sed -n 's/^  TOFU_VERSION: //p' .github/workflows/deploy-tofu.yml)}
-        test -n "$version" || { echo "deploy-tofu.yml names no TOFU_VERSION"; exit 1; }
+        version=${VERSION:-$(sed -n 's/^  TOFU_VERSION: //p' ".github/workflows/$DEPLOY_FILE")}
+        test -n "$version" || { echo "$DEPLOY_FILE names no TOFU_VERSION"; exit 1; }
         echo "version=$version" >> "$GITHUB_OUTPUT"
     - uses: opentofu/setup-opentofu@v2
       with:
@@ -189,7 +193,7 @@ jobs:
         tofu_wrapper: false
     - name: Formatting Check
       working-directory: ${{ matrix.root }}
-      run: tofu fmt -check -diff
+      run: tofu fmt -check -diff . tests
     - name: Initialize
       working-directory: ${{ matrix.root }}
       run: tofu init -backend=false -input=false -lockfile=readonly

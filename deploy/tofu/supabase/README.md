@@ -16,7 +16,7 @@ projects.
 | `project.tf` | The Supabase project, its database password, and its shared pooler |
 | `secrets.tf` | The version of the secret `api-database-url`, with the connection string of `api`. The root of GCP creates the secret |
 | `outputs.tf` | The reference and the URL of the project |
-| `tests/` | The `tofu test` files, with mock providers. Run `tofu init -backend=false` and `tofu test` with OpenTofu 1.12 or later, because 1.11 crashes on the mock of an ephemeral resource. The job `tofu` of [`ci.yaml`](../../../.github/workflows/ci.yaml) runs them |
+| `tests/` | The `tofu test` files, with mock providers. Use OpenTofu 1.12 or later, because 1.11 crashes on the mock of an ephemeral resource. Run `tofu init -backend=false` and `tofu test`. The job `tofu` of [`ci.yaml`](../../../.github/workflows/ci.yaml) runs them |
 
 The configuration sets no setting of the project, such as Auth or the network. `supabase/config.toml`
 holds them, and `supabase config push` writes them
