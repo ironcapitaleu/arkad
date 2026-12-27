@@ -17,7 +17,7 @@ use crate::values::numbers_by_date;
 #[derive(Debug, Clone, PartialEq)]
 pub struct BenchmarkReport {
     figures: Vec<FigureResult>,
-    /// The date of the release in the last company file, or `None` if no file names one.
+    /// The date of the release in the last company file, or `None` if that file names none.
     pub(super) release: Option<String>,
 }
 
@@ -26,7 +26,7 @@ pub struct BenchmarkReport {
 pub struct FigureResult {
     /// The entry of the answer key.
     pub entry: KeyEntry,
-    /// The name in the company file, or `None` if there is no file.
+    /// The name in the company file, or `None` if there is no file or the file names none.
     pub company: Option<String>,
     /// The yearly figure of the company file, or `None` if the file shows none.
     pub our_value: Option<f64>,

@@ -2,7 +2,7 @@
 //!
 //! Prints the two scores of a release. It then lists each wrong, missing, or open figure, and each figure
 //! that we show although the key has none. With a third argument, it also writes every figure with its source to that
-//! CSV file.
+//! CSV file. With a fourth argument, it also writes an HTML page that shows the run to a person.
 //!
 //! ```sh
 //! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]

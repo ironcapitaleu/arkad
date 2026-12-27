@@ -27,11 +27,11 @@ th { font-weight: 600; color: var(--muted); }
 th.number, td.number { text-align: right; padding-right: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bar { margin-top: 5px; display: flex; gap: 2px; height: 12px; min-width: 180px; }
 .bar i { border-radius: 2px; }
-.outcome { white-space: nowrap; }
+.outcome, .period { white-space: nowrap; }
 .outcome::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px;
   margin-right: 6px; background: var(--color); }
 #map td, #map th { padding: 2px; border: 0; text-align: center; }
-#map tbody th { text-align: left; padding-right: 10px; }
+#map tbody th { text-align: left; padding-right: 10px; white-space: nowrap; }
 #map thead th { font-size: 12px; vertical-align: bottom; min-width: 64px; }
 #map button { display: block; width: 100%; height: 20px; border: 0; border-radius: 3px; background: var(--color); cursor: pointer;
   color: #0b0b0b; font: 600 12px/1 system-ui; padding: 0; }
@@ -92,8 +92,10 @@ const percent = (part, whole) => (whole ? `${((100 * part) / whole).toFixed(1)}%
 const outcomeOf = (row) => `<span class="outcome" style="--color:var(--${row.outcome})">${OUTCOMES[row.outcome]}</span>`;
 const amount = (value, row) => {
   if (value == null) return "–";
-  if (row.figure.startsWith("EarningsPerShare")) return value.toFixed(2);
-  return (value / 1e6).toLocaleString("en-US", { maximumFractionDigits: 1 });
+  // Two amounts that differ must look different, so the page does not round.
+  const perShare = row.figure.startsWith("EarningsPerShare");
+  return (perShare ? value : value / 1e6).toLocaleString("en-US",
+    { minimumFractionDigits: perShare ? 2 : 0, maximumFractionDigits: 6 });
 };
 const groups = (list, keyOf) => {
   const result = new Map();
@@ -113,16 +115,17 @@ const table = (id, heads, lines) => {
 
 const total = counts(rows);
 const names = [...new Set(rows.map((row) => row.figure))];
-const companies = groups(rows, (row) => row.ticker);
+const companies = new Set(rows.map((row) => row.ticker));
+const years = groups(rows, (row) => `${row.ticker} ${row.period}`);
 byId("title").textContent = `Benchmark: ${rows.length} yearly figures of ${companies.size} companies, release ${release}`;
 byId("scores").innerHTML = [
   ["Correct", percent(total.correct, total.shown), `${total.correct} of ${total.shown} shown figures`],
-  ["Complete", percent(total.correct, total.inKey), `${total.correct} of ${total.inKey} figures of the key`],
+  ["Complete", percent(total.correct, total.inKey), `${total.correct} of ${total.inKey} counted figures of the key`],
   ["Missing", total.missing, "figures without a value or not read yet"],
   ["Wrong", total.wrong, "figures that differ from the report"],
 ].map(([name, value, text]) => `<div>${name}<b>${value}</b><span class="muted">${text}</span></div>`).join("");
 
-const share = ([, list]) => counts(list).correct / (counts(list).inKey || 1);
+const share = ([, list]) => (counts(list).inKey ? counts(list).correct / counts(list).inKey : 2);
 table("by-figure", ["Figure", "Counted figures", "Correct", "Missing", "Wrong", "Complete"],
   [...groups(rows, (row) => row.figure)].sort((a, b) => share(a) - share(b)).map(([name, list]) => {
     const count = counts(list);
@@ -132,16 +135,16 @@ table("by-figure", ["Figure", "Counted figures", "Correct", "Missing", "Wrong", 
       percent(count.correct, count.inKey)];
   }));
 
-table("failures", ["Company", "Figure", "Filed", "Ours", "Outcome", "Note"],
+table("failures", ["Company", "Period", "Figure", "Filed", "Ours", "Outcome", "Note"],
   rows.filter((row) => row.outcome === "missing" || row.outcome === "wrong").map((row) => [escape(row.company),
-    escape(label(row.figure)), amount(row.filed, row), amount(row.ours, row), outcomeOf(row),
+    `<span class="period">${escape(row.period)}</span>`, escape(label(row.figure)), amount(row.filed, row), amount(row.ours, row), outcomeOf(row),
     escape(row.answer === "open" ? `Not read yet. ${row.note}` : row.note)]));
 
 byId("map").innerHTML = `<thead><tr><th></th>${names.map((name) => `<th>${escape(label(name))}</th>`).join("")}</tr></thead>`
-  + `<tbody>${[...companies].map(([ticker, list]) => `<tr><th>${escape(ticker)}</th>${names.map((name) => {
+  + `<tbody>${[...years].map(([year, list]) => `<tr><th>${escape(year)}</th>${names.map((name) => {
     const row = list.find((other) => other.figure === name);
     if (!row) return "<td></td>";
-    const text = escape(`${row.company}, ${label(name)}: ${OUTCOMES[row.outcome]}`);
+    const text = escape(`${row.company}, ${row.period}, ${label(name)}: ${OUTCOMES[row.outcome]}`);
     return `<td><button class="${row.outcome}" style="--color:var(--${row.outcome})" data-index="${rows.indexOf(row)}"
       title="${text}" aria-label="${text}">${LETTERS[row.outcome]}</button></td>`;
   }).join("")}</tr>`).join("")}</tbody>`;
@@ -155,8 +158,9 @@ table("by-rule", ["Kind of rule", "Figures", "Correct", "Wrong"],
 const facts = (title, list, row) => (list.length ? `<div><b>${title}:</b><br>${list.map((fact) =>
   `<code>${escape(fact.element)}</code> ${amount(fact.value, row)} (${escape(fact.accession)}) ${escape(fact.reason)}`)
   .join("<br>")}</div>` : "");
-const details = (row) => `<tr class="details"><td colspan="5">
+const details = (row) => `<tr class="details"><td colspan="6">
   <div><b>Report:</b> ${escape(row.accession)}, fiscal year to ${escape(row.period)}</div>
+  ${row.ours != null && !row.rules.length ? "<div>The company file does not name the origin of our figure.</div>" : ""}
   ${facts("Filed facts added", row.added, row)}${facts("Filed facts subtracted", row.subtracted, row)}
   ${row.rules.map((rule) => `<div><b>Rule:</b> ${escape(rule.formula)}. ${escape(rule.reason)}<br>
     <code>${escape(rule.id)}</code></div>`).join("")}
@@ -171,9 +175,9 @@ const draw = () => {
   const shown = rows.filter((row) => `${row.ticker} ${row.company}`.toLowerCase().includes(search)
     && (!byId("outcome").value || row.outcome === byId("outcome").value)
     && (!byId("figure").value || row.figure === byId("figure").value));
-  byId("figures").innerHTML = "<tr><th>Company</th><th>Figure</th><th class=number>Filed</th><th class=number>Ours</th>"
+  byId("figures").innerHTML = "<tr><th>Company</th><th>Period</th><th>Figure</th><th class=number>Filed</th><th class=number>Ours</th>"
     + `<th>Outcome</th></tr>${shown.map((row) => `<tr class="figure" tabindex="0" data-index="${rows.indexOf(row)}">
-      <td>${escape(row.company)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
+      <td>${escape(row.company)}</td><td>${escape(row.period)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
       <td class="number">${amount(row.ours, row)}</td><td>${outcomeOf(row)}</td></tr>`).join("")}`;
 };
 

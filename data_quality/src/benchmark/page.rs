@@ -89,13 +89,36 @@ mod tests {
     use super::*;
     use crate::benchmark::AnswerKey;
 
-    /// Returns the data of the page for one made-up figure with `note`.
-    fn data_of(note: &str) -> String {
+    /// Returns the report of one made-up figure with `note`, before it reads a company file.
+    fn report(note: &str) -> BenchmarkReport {
         let key = AnswerKey::from_csv(&format!(
             "ticker,cik,accession,period,figure,answer,filed_value,note\n\
              TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000,{note}\n"
         ))
         .expect("Given a key with every column, the read should always succeed");
+        BenchmarkReport::new(&key)
+    }
+
+    /// Returns the text of the page from the data on.
+    fn page_from_data(page: &[u8]) -> String {
+        let page = String::from_utf8_lossy(page);
+        let (_, data) = page
+            .split_once("const { release, rows } = ")
+            .expect("Given the template, the page should always hold the data");
+        data.to_owned()
+    }
+
+    /// Returns the data of the page.
+    fn data_of(page: &[u8]) -> Value {
+        serde_json::Deserializer::from_str(&page_from_data(page))
+            .into_iter()
+            .next()
+            .and_then(Result::ok)
+            .expect("Given data that serde_json wrote, the read should always succeed")
+    }
+
+    #[test]
+    fn should_hold_the_release_and_the_source_for_each_figure() {
         let company = json!({
             "as_of": "2026-01-31",
             "company": {"name": "Test Inc."},
@@ -115,23 +138,9 @@ mod tests {
                 }],
             },
         });
-        let mut report = BenchmarkReport::new(&key);
+        let mut report = report("Check");
         report.add_company(1, &company);
         let mut page = Vec::new();
-        report
-            .write_html(&mut page)
-            .expect("Given a vector, the write should always succeed");
-        let page = String::from_utf8_lossy(&page);
-        let data = page.lines().find_map(|line| {
-            let data = line.strip_prefix("const { release, rows } = ")?;
-            data.strip_suffix(';').map(str::to_owned)
-        });
-        data.expect("Given the template, one line should always hold the data")
-    }
-
-    #[test]
-    fn should_hold_the_release_and_the_source_for_each_figure() {
-        let note = "Check";
 
         let expected_result = json!({"release": "2026-01-31", "rows": [{
             "ticker": "TEST",
@@ -152,19 +161,57 @@ mod tests {
             ],
         }]});
 
-        let result: Value = serde_json::from_str(&data_of(note))
-            .expect("Given data that serde_json wrote, the read should always succeed");
+        report
+            .write_html(&mut page)
+            .expect("Given a vector, the write should always succeed");
+        let result = data_of(&page);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_hold_no_tag_of_a_note_when_the_note_ends_the_script() {
-        let note = "</script><b>";
+    fn should_show_the_ticker_as_the_name_when_there_is_no_company_file() {
+        let report = report("");
+        let mut page = Vec::new();
 
-        let expected_result = false;
+        let expected_result = json!({"release": null, "rows": [{
+            "ticker": "TEST",
+            "company": "TEST",
+            "figure": "Revenue",
+            "period": "2025-12-31",
+            "accession": "0000000001-26-000001",
+            "answer": "filed",
+            "filed": 1_000.0,
+            "ours": null,
+            "outcome": "missing",
+            "note": "",
+            "rules": [],
+            "added": [],
+            "subtracted": [],
+            "left_out": [],
+        }]});
 
-        let result = data_of(note).contains('<');
+        report
+            .write_html(&mut page)
+            .expect("Given a vector, the write should always succeed");
+        let result = data_of(&page);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_escape_the_tags_of_a_note_when_the_note_ends_the_script() {
+        let report = report("</script><b>");
+        let mut page = Vec::new();
+
+        let expected_result = Some(r"\u003c/script>\u003cb>".to_owned());
+
+        report
+            .write_html(&mut page)
+            .expect("Given a vector, the write should always succeed");
+        let result = page_from_data(&page)
+            .split_once(r#""note":""#)
+            .and_then(|(_, rest)| Some(rest.split_once('"')?.0.to_owned()));
 
         assert_eq!(result, expected_result);
     }

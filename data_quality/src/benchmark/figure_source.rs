@@ -203,6 +203,18 @@ mod tests {
     }
 
     #[test]
+    fn should_return_no_source_when_the_file_does_not_hold_one_of_its_rules() {
+        let mut body = company();
+        body["provenance"]["rules"] = json!([]);
+
+        let expected_result = None;
+
+        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_the_element_the_value_and_the_filing_when_displaying_a_fact() {
         let fact = fact("Revenues", 1_000.0, "0000000001-26-000001");
 
