@@ -373,6 +373,22 @@ mod tests {
     }
 
     #[test]
+    fn should_ask_for_the_other_kind_of_period_when_the_company_has_no_fiscal_quarter() {
+        let mut file = sample_company_file();
+        file.financials.quarterly.period_ends.clear();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Quarterly,
+            ..input(&["Revenue"])
+        };
+
+        let expected_result = Err(ToolError::MissingPeriods);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_no_other_kind_of_period_when_the_company_has_no_figures() {
         let mut file = sample_company_file();
         file.financials.annual.period_ends.clear();
