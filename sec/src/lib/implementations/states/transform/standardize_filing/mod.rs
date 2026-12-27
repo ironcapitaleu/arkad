@@ -3,19 +3,20 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs eleven rules of `xbrl` in this order:
+//! The state runs twelve rules of `xbrl` in this order:
 //!
 //! 1. The facts of the filer in a combined report.
 //! 2. The dedup of copy ranks.
 //! 3. The resolution of aliases with the registry of the context.
 //! 4. The proven part.
-//! 5. The flow parts.
-//! 6. The balance line.
-//! 7. The line sum.
-//! 8. The filed sum.
-//! 9. The share total.
-//! 10. The share places.
-//! 11. The cadence filter with the filing.
+//! 5. The equity of the parent.
+//! 6. The flow parts.
+//! 7. The balance line.
+//! 8. The line sum.
+//! 9. The filed sum.
+//! 10. The share total.
+//! 11. The share places.
+//! 12. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -97,9 +98,9 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the flow parts, the
-    /// balance line, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
-    /// assigns the industry template and stores the [`StandardizedFiling`].
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the equity of the
+    /// parent, the flow parts, the balance line, the line sum, the filed sum, the share total, the share places, and the
+    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///

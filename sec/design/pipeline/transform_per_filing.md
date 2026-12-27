@@ -155,7 +155,8 @@ missing revenue or pretax income, and it replaces a filed revenue that the incom
 `NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
 statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
-`add_proven_parts` and `add_parent_equity` need them to find preferred stock of a subsidiary.
+`add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
+such as preferred stock of a subsidiary.
 
 ### The Split
 

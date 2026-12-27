@@ -40,7 +40,7 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 /// its filed value:
 ///
 /// 1. A sum of the line adds the retained earnings with the weight 1. None of its lines with a value
-///    names other owners, a debt, a liability, or temporary equity.
+///    names other owners, by its name or a label. None has a name of a debt, a liability, or temporary equity.
 /// 2. A sum adds the line with the weight 1. Each other line with a value is a total of the liabilities or belongs to
 ///    other owners, such as "Preferred stock of subsidiary". So treasury stock or preferred stock of the parent next to
 ///    the line stops the rule, because the line is then only a part of the equity.
