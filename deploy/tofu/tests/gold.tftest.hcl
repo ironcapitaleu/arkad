@@ -98,6 +98,7 @@ variables {
   plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
   api_key_environment       = "test"
   api_internal_docs_enabled = true
+  site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
 }
 
@@ -171,7 +172,7 @@ run "should_wrap_the_select_of_its_file_in_truncate_and_insert_for_build_stateme
     condition = google_bigquery_routine.gold_build["statement_periods"].definition_body == templatefile("${path.module}/bigquery/gold_build.sql.tftpl", {
       gold    = "arkad-dev-516509.gold"
       table   = "statement_periods"
-      columns = "cik, block, period_end"
+      columns = "cik, block, period_end, has_revenue"
       select  = templatefile("${path.module}/../../gold/sql/statement_periods.sql", { gold = "arkad-dev-516509.gold", silver = "arkad-dev-516509.silver" })
       # `statement_periods` reads no silver table that can hold no file.
       optional_silver_table  = ""

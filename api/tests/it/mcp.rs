@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use api::AppState;
 use api::config::InternalDocs;
+use api::logging::api_subscriber;
 use api::routes::McpServer;
 use api::routes::v1::account::ApiKeys;
 use api::shared::account_id::AccountId;
@@ -28,7 +29,7 @@ use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::company_data_source::CompanyDataError;
 use api::traits::token_verifier::VerifiedToken;
 use axum::body::Body;
-use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN};
+use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
 use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::response::Response;
 use http_body_util::BodyExt;
@@ -38,6 +39,8 @@ use serde_json::{Value, json};
 use storage::{Sha256Digest, WriteRepository};
 use tower::ServiceExt;
 use uuid::Uuid;
+
+use crate::json_log::Buffer;
 
 /// A made-up key with a valid checksum.
 const API_KEY: &str = "ak_test_0000000000000000000000000000000000000000000_0JaaOf";
@@ -53,15 +56,11 @@ struct Server {
     quota_store: Arc<FakeQuotaStore>,
 }
 
-/// Returns a server that knows [`API_KEY`] and [`LOGIN_TOKEN`] of one account on the free plan.
-async fn server(company_data: FakeCompanyDataSource) -> Server {
-    server_with_plans(company_data, FakeAccountPlanRepository::default()).await
-}
-
-async fn server_with_plans(
-    company_data: FakeCompanyDataSource,
+/// Returns a state without an MCP server, and its count of the calls. The state knows [`API_KEY`]
+/// and [`LOGIN_TOKEN`] of one account, whose plan is in `account_plans` or is the free plan.
+async fn state_without_mcp_server(
     account_plans: FakeAccountPlanRepository,
-) -> Server {
+) -> (AppState, Arc<FakeQuotaStore>) {
     let account_id = AccountId::from_uuid(Uuid::from_u128(1));
     let api_keys = Arc::new(FakeApiKeyRepository::default());
     let record = ApiKeyRecord {
@@ -86,18 +85,28 @@ async fn server_with_plans(
         expires_at: Timestamp::MAX,
     };
     let verifier = FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token);
-    let company_data = Arc::new(company_data);
     let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
     let state = AppState::new(Arc::new(verifier), sample_plan_limits())
         .with_api_keys(ApiKeys::new(api_keys, KeyEnvironment::Test))
         .with_account_plans(Arc::new(account_plans))
-        .with_quota_store(Arc::clone(&quota_store) as _)
-        .with_mcp_server(McpServer::new(
-            Arc::clone(&company_data) as _,
-            "https://example.com",
-        ));
+        .with_quota_store(Arc::clone(&quota_store) as _);
+    (state, quota_store)
+}
+
+/// Returns a server whose tools read `company_data` for an account on the free plan.
+async fn server(company_data: FakeCompanyDataSource) -> Server {
+    server_with_plans(company_data, FakeAccountPlanRepository::default()).await
+}
+
+async fn server_with_plans(
+    company_data: FakeCompanyDataSource,
+    account_plans: FakeAccountPlanRepository,
+) -> Server {
+    let company_data = Arc::new(company_data);
+    let (state, quota_store) = state_without_mcp_server(account_plans).await;
+    let mcp_server = McpServer::new(Arc::clone(&company_data) as _, "https://example.com");
     Server {
-        state,
+        state: state.with_mcp_server(mcp_server),
         company_data,
         quota_store,
     }
@@ -256,6 +265,21 @@ async fn should_answer_with_a_tool_error_when_the_search_is_empty() {
 }
 
 #[tokio::test]
+async fn should_answer_with_a_tool_error_when_the_search_is_a_number() {
+    let server = sample_server().await;
+    let mut message = call_find_company("");
+    message["params"]["arguments"]["query"] = json!(320_193);
+
+    let expected_result = json!({ "isError": true, "text": "failed to deserialize parameters: invalid type: number, expected a string" });
+
+    let answer = body_of(server.post(&message).await).await;
+    let answer = &answer["result"];
+    let result = json!({ "isError": answer["isError"], "text": answer["content"][0]["text"] });
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_answer_without_the_cause_when_the_company_data_cannot_be_read() {
     let error = CompanyDataError::FailedCompanyDataRead {
         file: "companies.json".to_owned(),
@@ -295,6 +319,64 @@ async fn should_answer_with_unauthorized_and_read_no_data_when_the_credential_is
 
     let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
     let result = (response.status(), server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_ask_for_an_api_key_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = json!("api_key_required");
+
+    let answer = body_of(server.send(request(Some(LOGIN_TOKEN), &message)).await).await;
+    let result = answer["code"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_challenge_with_invalid_token_when_the_credential_is_a_login_token() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = Some(HeaderValue::from_static(r#"Bearer error="invalid_token""#));
+
+    let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
+    let result = response.headers().get(WWW_AUTHENTICATE).cloned();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_write_no_log_line_when_a_client_asks_for_the_tools() {
+    let server = sample_server().await;
+    let message = list_tools();
+    let buffer = Buffer::default();
+    let _guard = tracing::subscriber::set_default(api_subscriber(buffer.clone()));
+
+    let expected_result = "";
+
+    let _ = body_of(server.post(&message).await).await;
+    let result = buffer.text();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_not_implemented_when_the_state_has_no_mcp_server() {
+    let (state, _) = state_without_mcp_server(FakeAccountPlanRepository::default()).await;
+    let message = list_tools();
+    let request = request(Some(API_KEY), &message);
+
+    let expected_result = StatusCode::NOT_IMPLEMENTED;
+
+    let result = api::router(InternalDocs::Disabled, state)
+        .oneshot(request)
+        .await
+        .expect("Given the router's infallible service, calling it should always succeed")
+        .status();
 
     assert_eq!(result, expected_result);
 }
@@ -431,7 +513,8 @@ async fn should_answer_with_bad_request_when_the_body_has_more_than_64_kb() {
 #[tokio::test]
 async fn should_answer_with_forbidden_when_a_web_page_calls() {
     let server = sample_server().await;
-    let mut request = request(Some(API_KEY), &list_tools());
+    let message = list_tools();
+    let mut request = request(Some(API_KEY), &message);
     let origin = HeaderValue::from_static("https://example.com");
     request.headers_mut().insert(ORIGIN, origin);
 
@@ -443,14 +526,16 @@ async fn should_answer_with_forbidden_when_a_web_page_calls() {
 }
 
 #[tokio::test]
-async fn should_answer_with_method_not_allowed_when_a_client_opens_a_stream() {
+async fn should_answer_with_method_not_allowed_and_count_no_call_when_a_client_opens_a_stream() {
     let server = sample_server().await;
-    let mut request = request(Some(API_KEY), &json!(null));
+    let message = json!(null);
+    let mut request = request(Some(API_KEY), &message);
     *request.method_mut() = Method::GET;
 
-    let expected_result = StatusCode::METHOD_NOT_ALLOWED;
+    let expected_result = (StatusCode::METHOD_NOT_ALLOWED, 0);
 
-    let result = server.send(request).await.status();
+    let response = server.send(request).await;
+    let result = (response.status(), server.quota_store.consumes());
 
     assert_eq!(result, expected_result);
 }
@@ -556,10 +641,15 @@ async fn should_answer_with_a_tool_error_when_the_axis_is_not_in_the_list() {
     let server = apple_server().await;
     let message = call_get_segments(&json!({ "cik": "320193", "axis": "planet" }));
 
-    let expected_result = json!(true);
+    let expected_result = json!({
+        "isError": true,
+        "text": "failed to deserialize parameters: unknown variant `planet`, \
+            expected one of `business`, `geographic`, `product`, `subsegment`"
+    });
 
     let answer = body_of(server.post(&message).await).await;
-    let result = answer["result"]["isError"].clone();
+    let answer = &answer["result"];
+    let result = json!({ "isError": answer["isError"], "text": answer["content"][0]["text"] });
 
     assert_eq!(result, expected_result);
 }

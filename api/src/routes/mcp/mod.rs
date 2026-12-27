@@ -74,8 +74,8 @@ pub(super) fn router(state: &AppState) -> Router<AppState> {
 
 /// Serves `server` without a session, so any instance can answer any request, also after a restart.
 ///
-/// The service accepts every `Host`, because the server is public and each call needs a key. It
-/// refuses a request with an `Origin`, because no web page calls the server.
+/// The service refuses a request with an `Origin`, because no web page calls the server. It accepts
+/// every `Host`, because a web page that attacks through a false host name sends `Origin` too.
 fn service(server: McpServer) -> StreamableHttpService<McpServer, NeverSessionManager> {
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)

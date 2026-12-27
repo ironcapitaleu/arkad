@@ -348,8 +348,10 @@ second hash enters the code. The count 64 comes from "Cloud Run Sizing" of the c
 ### Per Entity
 
 `xbrl::core::series::standardize_series(candidates, filings, assignments, conflicts, required, registry) -> SeriesOutcome`
-runs the rules of one entity. First, `without_contradicted_totals(candidates, &templates)` drops each total that its
-parts and the income contradict ([ADR 0179](../../../docs/adr/0179-a-contradicted-total-gives-way.md)). The steps below
+runs the rules of one entity. First, `without_years_as_quarters(candidates)` drops each fourth quarter that holds the
+amount of the year ([ADR 0197](../../../docs/adr/0197-a-year-with-the-dates-of-a-quarter-gives-way.md)). Then
+`without_contradicted_totals(candidates, &templates)` drops each total that its parts and the income contradict
+([ADR 0179](../../../docs/adr/0179-a-contradicted-total-gives-way.md)). The steps below
 read the candidates that are left, except step 8, which reads all of them. The order is:
 
 1. `newest_filing(candidates)` gives the `Series`: step 3 of the dedup order.

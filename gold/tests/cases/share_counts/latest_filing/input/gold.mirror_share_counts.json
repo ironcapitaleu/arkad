@@ -12,7 +12,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000001-20-000001",
@@ -27,7 +28,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000001-20-000002",
@@ -42,7 +44,8 @@
     "filed": "2020-05-01",
     "accepted": "2020-05-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000002-20-000001",
@@ -57,7 +60,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000002-20-000002",
@@ -72,7 +76,8 @@
     "filed": "2020-05-01",
     "accepted": "2020-05-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000003-20-000001",
@@ -87,7 +92,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000003-20-000002",
@@ -101,7 +107,8 @@
     "filed": "2020-05-01",
     "accepted": "2020-05-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000004-20-000001",
@@ -115,7 +122,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T12:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000005-20-000001",
@@ -130,7 +138,8 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T18:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   },
   {
     "filing_id": "sec:0000000005-20-000002",
@@ -145,6 +154,7 @@
     "filed": "2020-02-01",
     "accepted": "2020-02-01T09:00:00Z",
     "source": "instance",
-    "unit_key": "2020"
+    "unit_key": "2020",
+    "element": "CommonStockSharesOutstanding"
   }
 ]

@@ -63,6 +63,7 @@ variables {
   plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
   api_key_environment       = "test"
   api_internal_docs_enabled = true
+  site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
 }
 
@@ -280,4 +281,24 @@ run "should_fail_when_api_max_instances_is_not_a_whole_number" {
   }
 
   expect_failures = [var.api_max_instances]
+}
+
+run "should_fail_when_site_url_is_empty" {
+  command = plan
+
+  variables {
+    site_url = ""
+  }
+
+  expect_failures = [var.site_url]
+}
+
+run "should_fail_when_site_url_ends_with_a_slash" {
+  command = plan
+
+  variables {
+    site_url = "https://arkadic.dev/"
+  }
+
+  expect_failures = [var.site_url]
 }
