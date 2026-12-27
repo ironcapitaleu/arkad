@@ -29,6 +29,7 @@ the basis of the latest split.
 | `issued_shown_as_outstanding` | `shares_outstanding` is within 0.5% of the issued shares, and the treasury shares are at least 2% of the issued shares |
 | `missing_buyback` | A fiscal year has no `ShareRepurchases`, and since the fiscal year end before it the treasury shares rise by at least 2%, and by at least 1% of the issued shares |
 | `missing_newest_period` | It is the latest `period_of_report` in `filings`, and the figures in `financials` end more than 20 days before it or are absent |
+| `operating_income_above_revenue` | `OperatingIncome` of a year or a quarter is above `Revenue`, and at least 1,000,000 |
 
 A value at a threshold of the two checks of share counts is a hit. Their thresholds are a first choice,
 not calibrated, and ADR 0180 gives their counts of companies. For `missing_newest_period`, a gap of
@@ -44,6 +45,13 @@ figures together. So if quarters stop but the year has figures, the company is a
 
 `missing_newest_period` has no rule on age. The date of a hit is the period end of the newest report, so
 it shows if the company still files. It does not show when the figures stopped.
+
+`operating_income_above_revenue` finds a revenue that holds only a part of the sales, such as a side amount
+from a note. A revenue of 0 or below zero can be a hit. An operating income equal to the revenue is no hit. The
+threshold of 1,000,000 applies in the currency of the file. It is a first choice, not calibrated.
+
+A revenue below zero can come from a derived quarter, usually the fourth. For example, the year and the nine months
+use different concepts, or the year corrects the earlier quarters. `derived` in the company file marks such a value.
 
 ## Benchmark
 
@@ -133,6 +141,10 @@ lacks one of the facts, the cells are blank.
   0001835681-24-000069 is of May 2024 and names 2024-12-31.
 - `missing_newest_period`: a `10-KT` or a `10-QT` can cover a period that is neither a quarter nor a year.
   Gold has no figures for it, so the company can be a hit until its next report.
+- `operating_income_above_revenue`: a gain can be larger than the revenue. The usual case is a company that holds
+  digital assets. Strategy Inc. has a gain of 14,048 million USD in the operating income of the second quarter of 2025
+  (0001050446-26-000044, which repeats the quarter for comparison). A real estate company that sells a property is another case, such as Centerspace with a gain
+  of 80 million USD in the third quarter of 2025 (0000798359-25-000111).
 
 ## Adding a Check
 
