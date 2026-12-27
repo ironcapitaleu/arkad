@@ -10979,10 +10979,10 @@ mod tests {
     }
 
     #[test]
-    fn should_not_count_the_line_when_it_is_cash_in_from_the_sale_of_power_plants() {
-        let name = "ProceedsfromSaleofIndependentPowerInvestments";
+    fn should_leave_the_line_unclear_when_a_sale_of_power_plants_names_no_proceeds() {
+        let name = "SaleOfIndependentPowerInvestments";
 
-        let expected_result = LineSort::NotCounted;
+        let expected_result = LineSort::Unclear;
 
         let result = mappings::CAPITAL_EXPENDITURES_WORDS.sort(name, false);
 

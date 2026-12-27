@@ -262,12 +262,13 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
   newest instance filing. All 187 give the same decision.
 - `TRANSFORM_VERSION` goes to 54. The stored values change only after a full replay.
 
-## Amendment 5: Power Plants and Energy Systems Count
+## Amendment 5: The Names of Power Plants and Energy Systems Count
 
 Date: 2026-12-27. Decided by the agent of [STA-1109](https://linear.app/state-machine/issue/STA-1109), accessed 2026-12-27.
 It adds words to decision 2.
 
-**Reason.** The words did not know a purchase of power plants. NextEra Energy names it "Independent power and other
+**Reason.** No word of the list matched the name of some purchases of power plants. NextEra Energy names them
+"Independent power and other
 investments of NEER", 15,332 million USD in 2025. The rule gave 9,274 million for the other lines. NextEra itself reports a
 total of 24,606 million, under its element `CapitalExpendituresIndependentPowerInvestmentsAndNuclearFuelPurchases`, and
 that is the sum with this line (0000753308-26-000015). Sunrun had 1.8 million of capital expenditures in 2025, without the
@@ -289,8 +290,13 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 
 - 19 values of three companies change: NextEra Energy, Sunrun, and Canadian Solar. Every new value is higher. No value appears or
   disappears.
-- **The free cash flow of these companies is far lower.** Canadian Solar has 1,391 million USD in 2025 in place of 962 million
-  (0001104659-26-041976).
+- The free cash flow of these companies is lower by the same amounts. For Canadian Solar, the capital expenditures of 2025
+  rise from 962 to 1,391 million USD (0001104659-26-041976).
+- **The name decides, not the kind of asset.** A purchase of power plants under a general name still follows its label, so the
+  value of American Electric Power in Amendment 2 stays.
+- A takeover counts if the name of the company holds one of the four words, such as "Acquisition of Acme Energy Systems".
+  No measured value shows this case.
+- A sale whose name does not start with `Proceeds`, such as `SaleOfSolarPowerSystems`, is unclear and stops the zero.
 - The line of NextEra also holds "other investments", and the filing does not split them.
 - `gold/sql/refresh_mirror.sql` holds the same words, so the mirror also keeps the facts of these lines.
 - `TRANSFORM_VERSION` goes to 57. The stored values change only after a full replay.
@@ -373,4 +379,4 @@ and have a full year of operating cash flow.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/2024q1_notes.zip`, read on 2026-12-25. The
   scripts and the program that ran the pipeline on this file were not committed.
 - `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, the files `2025_10_notes.zip` to
-  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 to 4. The program that ran the pipeline on them was not committed.
+  `2026_11_notes.zip`, read on 2026-12-27 for Amendments 2 to 5. The program that ran the pipeline on them was not committed.

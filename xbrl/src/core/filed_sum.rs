@@ -895,7 +895,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// The lines of the filing 0000063908-26-000035, with other amounts.
+    /// Some lines of the filing 0000753308-26-000015. The total fits these lines.
     #[test]
     fn should_add_the_investments_in_power_plants_when_they_stand_next_to_other_capital_expenditures()
      {
@@ -927,6 +927,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// The lines of the filing 0000063908-26-000035, with other amounts.
     #[test]
     fn should_leave_out_a_general_line_when_its_label_names_the_purchase_of_businesses() {
         let rows = [(INVESTING, -120), (PROPERTY, 100), (PRODUCTIVE_ASSETS, 20)];
