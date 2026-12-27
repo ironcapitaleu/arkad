@@ -1,4 +1,4 @@
--- Table: line_facts. Inputs: gold.statement_lines, gold.mirror_filed_amounts. Tickets: STA-1015, STA-1077, STA-1078.
+-- Table: line_facts. Inputs: gold.statement_lines, gold.mirror_filed_amounts. Tickets: STA-1015, STA-1077, STA-1078, STA-1143.
 -- One row per filed fact behind a value of a line that `statement_lines` gives `sources`: per CIK, block, period end, concept, and fact. A fact counts, or the value leaves it out for a `reason`.
 -- `gold/design/daily_build.md`, "Facts of a Line", gives the rules.
 WITH
@@ -114,6 +114,56 @@ WITH
       'PaymentsForRepurchaseOfCommonStock',
       'PaymentsForRepurchaseOfEquity',
       'TreasuryStockValueAcquiredCostMethod'
+    ]) AS element
+    UNION ALL
+    SELECT 'InterestExpense' AS concept, element
+    FROM UNNEST([
+      'InterestExpense',
+      'InterestExpenseDebt',
+      'InterestExpenseNonoperating',
+      'InterestExpenseOperating'
+    ]) AS element
+    UNION ALL
+    SELECT 'LongTermDebtIncludingCurrentMaturities' AS concept, element
+    FROM UNNEST([
+      'LongTermDebt',
+      'LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueInYearOne' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInNextRollingTwelveMonths',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInNextTwelveMonths'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueInYearTwo' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearTwo',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInYearTwo'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueInYearThree' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearThree',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInYearThree'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueInYearFour' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearFour',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFour'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueInYearFive' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingYearFive',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInYearFive'
+    ]) AS element
+    UNION ALL
+    SELECT 'DebtDueAfterYearFive' AS concept, element
+    FROM UNNEST([
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalAfterYearFive',
+      'LongTermDebtMaturitiesRepaymentsOfPrincipalInRollingAfterYearFive'
     ]) AS element
   ),
   -- Each input with its sign. A quarter that gold derives subtracts the inputs of its second source. A
