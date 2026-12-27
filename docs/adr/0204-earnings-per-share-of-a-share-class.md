@@ -27,7 +27,7 @@ report the same figure for every class with a value.
    period.
 2. **If two or more classes have a value and all are equal, this is the value.**
 3. **If they differ, the common stock counts.** Without it, class A counts if the filing reports only one other class. A
-   class that also holds class A, a class with redeemable shares, or a value of zero gives no value.
+   class that also holds class A, a class with redeemable shares, or a main class with a value of zero gives no value.
 4. **If the filing reports one class, it must be the common stock or class A.** A depositary share can stand for several shares.
 5. **Preferred stock and warrants are no class** of the common stock.
 6. **The value has the scope `PerShareClass`.** So it gives way to a value for the whole company from an older filing.
@@ -42,7 +42,7 @@ the release of the same day. The program was not committed.
 | **A (chosen):** all decisions | 385 companies get 654 values for years and 2,055 for quarters. No value of the release changes |
 | B: without the scope | The same new values. It also replaces 16 values of the release with another value |
 | C: only equal classes | Leaves out Hershey, Erie Indemnity, and each other company whose classes differ |
-| D: any single class | A script found that depositary shares and class B differ from the filed total in most filings with both. Futu reports 1.29 USD per share and 10.31 per depositary share for 2025 (0001104659-26-043451) |
+| D: any single class | In most filings that report a total and one of these classes, the value of a depositary share or of class B differs from the total. Futu reports 1.29 USD per share and 10.31 per depositary share for 2025 (0001104659-26-043451) |
 | E: no value | The gap stays |
 
 A check divides the net income by the average number of shares, for the company or for one class. It can test 2,639 of the 2,709
@@ -55,6 +55,8 @@ The rest belongs to 11 companies. Greif is an example: its two classes get unequ
 - Companies with three or more classes that differ, such as some funds, still have no value.
 - A fourth quarter has no value, because earnings per share do not add up over the quarters.
 - A company can move from one figure to another between two years, if it changes how it reports its classes.
+- Gold can miss a stock split of a company that files its average shares only per class. Its older values then stay on the
+  basis from before the split.
 - Stored filings get the values only after a full replay. The Notes files before 2026 were not measured.
 
 ## Sources

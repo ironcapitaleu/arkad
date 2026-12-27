@@ -98,9 +98,12 @@ const SEGMENT_AXES: &[SegmentAxis] = &[
 /// The axis of kind [`ShareClassAxisKind::EquityComponents`].
 const EQUITY_COMPONENTS_AXIS: &str = "EquityComponents";
 
+/// The axis of the classes of shares.
+const CLASS_OF_STOCK_AXIS: &str = "ClassOfStock";
+
 /// The share-class axes of the plug-in, as written in `dimensions`.
 const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
-    ShareClassAxis::new("ClassOfStock", ShareClassAxisKind::ClassOfStock),
+    ShareClassAxis::new(CLASS_OF_STOCK_AXIS, ShareClassAxisKind::ClassOfStock),
     ShareClassAxis::new(EQUITY_COMPONENTS_AXIS, ShareClassAxisKind::EquityComponents),
 ];
 
@@ -744,7 +747,7 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
         rule: RuleId::from_str(rule)
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         concepts: concepts(names),
-        axis: "ClassOfStock",
+        axis: CLASS_OF_STOCK_AXIS,
         common_stock: "CommonStock",
         first_class: "CommonClassA",
         first_class_word: "classa",

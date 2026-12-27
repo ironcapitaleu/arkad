@@ -184,6 +184,7 @@ mod tests {
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
+    const BASIC: &str = "EarningsPerShareBasic";
     const DILUTED: &str = "EarningsPerShareDiluted";
     const BASIC_AND_DILUTED: &str = "EarningsPerShareBasicAndDiluted";
     const CLASS_RULE: &str = "us-gaap/share-class/earnings-per-share-diluted@1";
@@ -420,6 +421,101 @@ mod tests {
         let expected_result = Vec::new();
 
         let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_the_common_stock_when_the_filing_reports_no_other_class() {
+        let rows = [(DILUTED, Some("CommonStock"), "1.19")];
+
+        let expected_result = one("1.19");
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_warrants_out_when_the_filing_reports_them_next_to_class_a() {
+        let rows = [
+            (DILUTED, Some("CommonClassA"), "0.96"),
+            (DILUTED, Some("PublicWarrants"), "0.10"),
+        ];
+
+        let expected_result = one("0.96");
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_common_stock_has_zero_and_another_class_has_not() {
+        let rows = [
+            (DILUTED, Some("CommonStock"), "0"),
+            (DILUTED, Some("CommonClassB"), "4.58"),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_a_class_next_to_the_common_stock_is_subject_to_redemption() {
+        let rows = [
+            (DILUTED, Some("CommonStock"), "0.46"),
+            (DILUTED, Some("CommonStockSubjectToRedemption"), "-0.30"),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_filed_values_of_the_company_have_a_conflict() {
+        let rows = [
+            (DILUTED, None, "1.73"),
+            (DILUTED, None, "2.95"),
+            (DILUTED, Some("CommonStock"), "1.03"),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_basic_element_for_the_basic_earnings_per_share() {
+        let facts = facts(&[
+            (BASIC, Some("CommonStock"), "4.46"),
+            (DILUTED, Some("CommonStock"), "4.34"),
+        ]);
+
+        let expected_result = vec![(
+            BigDecimal::new(446.into(), 2),
+            "us-gaap/share-class/earnings-per-share-basic@1".to_owned(),
+        )];
+
+        let result: Vec<_> = candidates_of(&facts)
+            .into_iter()
+            .filter(|candidate| {
+                candidate.concept == PerShareConcept::EarningsPerShareBasic.element()
+                    && candidate.dimensions.is_empty()
+            })
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some((value, candidate.rule.to_string())),
+                CandidateValue::Blocked => None,
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

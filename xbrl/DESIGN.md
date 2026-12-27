@@ -1009,12 +1009,12 @@ Some filers report the earnings per share only on the axis `ClassOfStock`. If no
 | Two or more, all equal | This value |
 | Only `CommonStock`, or only `CommonClassA` | The value of this class |
 | `CommonStock` and others | `CommonStock` |
-| `CommonClassA` and one other class | `CommonClassA` |
+| `CommonClassA` and one other class, whose name does not hold class A | `CommonClassA` |
 | Any other set | None |
 
 - Preferred stock and warrants do not count as a class.
-- If the values differ, a value of zero or a class with redeemable shares gives no value. The classes of a blank check
-  company are an example.
+- If the values differ, the main class must have a value other than zero, and no class can have redeemable shares. The
+  classes of a blank check company are an example of redeemable shares.
 - A conflict on one class gives no value.
 - The value has the scope `PerShareClass`, so it gives way to a value for the whole company from an older filing.
 - The rules come from the trait `PerShareClassRules`. A registry without them gives no such value.
