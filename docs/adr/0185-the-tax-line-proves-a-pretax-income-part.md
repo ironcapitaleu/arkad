@@ -142,4 +142,4 @@ value of the release, and none differs.
 - The line can hold the income of equity method investments, if the filer counts it in its operating income, as Flowserve
   does. Decision 5 still keeps the line and the alias apart in a derived quarter.
 - Arbor, Welltower, and Hexcel still get no value from their own lines.
-- `TRANSFORM_VERSION` goes to 48. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 49. Stored units get the values only after a full replay.

@@ -108,6 +108,7 @@ fn elements_of(aliases: &ConceptAliases) -> impl Iterator<Item = &ConceptName> {
         parts
             .parts
             .iter()
+            .chain(&parts.parts_only_proven)
             .chain(&parts.other_parts)
             .chain(parts.own_other_parts.iter().flat_map(|(_, others)| others))
             .chain(&parts.other_part_totals)
@@ -156,7 +157,10 @@ fn counting_elements(taxonomy: &UsGaap, line: CanonicalElementKind) -> Vec<Strin
         .iter()
         .filter(|aliases| aliases.element == line)
         .flat_map(|aliases| {
-            let parts = aliases.parts.iter().flat_map(|parts| &parts.parts);
+            let parts = aliases
+                .parts
+                .iter()
+                .flat_map(|parts| parts.parts.iter().chain(&parts.parts_only_proven));
             let lines = aliases
                 .totals()
                 .flat_map(LineTotal::added_and_subtracted_lines);

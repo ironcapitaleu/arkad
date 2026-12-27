@@ -35,6 +35,12 @@ weakest confidence of the inputs of a failed check tells what the failure means:
 
 The finding of a failed check carries the weakest confidence of its inputs.
 
+## Combined Reports
+
+A fact with the axis `LegalEntity` belongs to one registrant of a combined report. Never map it to the filer by the name
+of its member. `adapter::edgar::registrant::FilerFacts` does it only if the filing proves the member
+(`xbrl/DESIGN.md`, "Coregistrants").
+
 ## Resolution Procedure
 
 When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
@@ -44,10 +50,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
 2. If it is a later concept of that alias list, a part that the filing reports with no other part
    (the part rule), or an ESEF anchor (planned `ifrs` plug-in), use it (Tier 2: Synonym)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
-     part counts if it is the only addition on the way to the operating income (`xbrl/DESIGN.md`, "Revenue of
-     Banks, Utilities, and Producers"). A blocked pretax income part counts if the filer subtracts the income
-     tax from it. A line that the filer names itself can count too, if its name holds `BeforeIncomeTaxes`
-     ("Lines of the Bank")
+     part counts if it is the only addition on the way to the operating income, apart from gains after the costs
+     (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
+     proof. A blocked pretax income part counts if the filer subtracts the income tax from it. A line that the
+     filer names itself can count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank")
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
      line total of the plug-in, `us-gaap/total/<standard concept>@1` (`LINE_TOTAL_CONCEPTS`). By
      default, each line needs a value in the same period, unit, and dimensions. A blocking line of the

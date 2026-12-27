@@ -906,10 +906,10 @@ fn conflict(ranks: &[&AsIsFact], registry: &Registry<'_>) -> Finding {
                 .iter()
                 .find(|aliases| {
                     aliases.concepts.contains(&first.concept)
-                        || aliases
-                            .parts
-                            .as_ref()
-                            .is_some_and(|parts| parts.parts.contains(&first.concept))
+                        || aliases.parts.as_ref().is_some_and(|parts| {
+                            parts.parts.contains(&first.concept)
+                                || parts.parts_only_proven.contains(&first.concept)
+                        })
                         || aliases.totals().any(|total| {
                             total
                                 .added_and_subtracted_lines()
@@ -997,6 +997,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1046,6 +1047,7 @@ mod tests {
                     "NetCashProvidedByUsedInDiscontinuedOperations",
                 )],
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1090,6 +1092,7 @@ mod tests {
                 )],
                 other_part_totals: vec![concept_of("us-gaap", "OtherSalesRevenueNet")],
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1129,6 +1132,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1180,6 +1184,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: Vec::new(),
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1241,6 +1246,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],
@@ -1384,6 +1390,7 @@ mod tests {
                 own_other_parts: vec![],
                 other_part_totals: vec![],
                 parts_checked_for_segments: vec![goods],
+                parts_only_proven: vec![],
                 narrow_parts: vec![],
                 parts_proven_on_axis: vec![],
                 parts_only_without: vec![],

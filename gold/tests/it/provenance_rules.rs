@@ -243,6 +243,12 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
                     .parts
                     .iter()
                     .map(|concept| (concept, parts.rule_of(concept)))
+                    .chain(
+                        parts
+                            .parts_only_proven
+                            .iter()
+                            .map(|concept| (concept, parts.proven_rule())),
+                    )
             });
             // A list of parts gives the rules of the two sums of the capital expenditures.
             let lines = aliases

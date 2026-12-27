@@ -45,6 +45,7 @@ WITH
       'NoninterestIncome',
       'OilAndGasRevenue',
       'RegulatedAndUnregulatedOperatingRevenue',
+      'RegulatedOperatingRevenue',
       'RevenueFromContractWithCustomerExcludingAssessedTax',
       'RevenueFromContractWithCustomerIncludingAssessedTax',
       'Revenues',
