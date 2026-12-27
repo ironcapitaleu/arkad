@@ -356,6 +356,8 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
    assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
 5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
    minerals. Neither does a label that names only the seller, such as "affiliate".
+6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer
+   equipment" counts, and "purchase of servers and licenses" stays unclear.
 
 **Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
 `2026_08`. The program was not committed.
@@ -380,6 +382,8 @@ is a purchase of property.
 - A business with a counted word in its name, such as "Acme Equipment", counts if the label names it. Amendment 5 accepts
   this for a name.
 - A deposit on equipment counts if the label names the equipment, as it does for a clear name.
+- A label that names a purchase no list knows, next to a word of `other_labels`, gives a false zero. An example is
+  "purchase of trucks and licenses". None of the 63 zeros shows this case.
 - "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
   (0000804269-26-000029).
 - `TRANSFORM_VERSION` goes to 67. The stored values change only after a full replay.

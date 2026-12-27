@@ -86,6 +86,9 @@ pub struct LineWords {
     pub other_labels: &'static [&'static str],
     /// The words that keep a label unclear, next to `unclear`. A word inside a word of `other_labels` does not count.
     pub unclear_labels: &'static [&'static str],
+    /// The words of a label that can name a purchase next to a word of `other_labels`. They stop the zero, but not a counted
+    /// word.
+    pub possible_purchases: &'static [&'static str],
     /// The whole labels, without spaces and signs, of a line that the filer itself calls the standard concept.
     pub own_total_labels: &'static [&'static str],
     /// The words that name an investment if the filer has a line with a label of `own_total_labels`. A longer word stands
@@ -214,7 +217,7 @@ impl LineWords {
             } else {
                 LineSort::Counted
             }
-        } else if rest == label {
+        } else if rest == label || has_a_word(&rest, self.possible_purchases) {
             LineSort::Unclear
         } else {
             LineSort::NotCounted
@@ -323,6 +326,7 @@ mod tests {
         counted_unclear_labels: &["workshop"],
         other_labels: &["toolshare", "trust"],
         unclear_labels: &["various"],
+        possible_purchases: &["device"],
         own_total_labels: &["totaltools"],
         beside_own_total: &["gear"],
     };
@@ -582,6 +586,42 @@ mod tests {
     fn should_leave_the_line_unclear_when_the_label_of_an_unclear_name_says_too_little() {
         let name = "OtherPayments";
         let labels = ["Tools and various payments"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_the_label_of_an_unclear_name_has_a_word_that_counts_only_there() {
+        let name = "OtherPayments";
+        let labels = ["Workshop costs"];
+
+        let expected_result = LineSort::Counted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_the_line_when_a_possible_purchase_stands_next_to_a_counted_word() {
+        let name = "OtherPayments";
+        let labels = ["Purchase of device tools"];
+
+        let expected_result = LineSort::Counted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_possible_purchase_stands_next_to_another_purchase() {
+        let name = "OtherPayments";
+        let labels = ["Devices and cash placed in trust"];
 
         let expected_result = LineSort::Unclear;
 

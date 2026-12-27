@@ -11153,9 +11153,16 @@ mod tests {
                 "PaymentsToAcquireAssetsInvestingActivities",
                 "Purchases of property and equipment",
             ),
+            ("OtherCashPayments", "Campus renovation"),
+            ("OtherCashPayments", "Purchases of computer equipment"),
+            ("OtherCashPayments", "Purchase of tangible fixed assets"),
+            (
+                "OtherCashPayments",
+                "Purchase of tangible and intangible assets",
+            ),
         ];
 
-        let expected_result = vec![LineSort::Counted; 4];
+        let expected_result = vec![LineSort::Counted; 8];
 
         let result = sorts_of_unclear_lines(&lines);
 
@@ -11262,6 +11269,7 @@ mod tests {
             words.counted_unclear_labels,
             words.other_labels,
             words.unclear_labels,
+            words.possible_purchases,
             words.own_total_labels,
             words.beside_own_total,
         ]
