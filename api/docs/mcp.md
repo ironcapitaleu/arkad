@@ -10,7 +10,7 @@ the repository.
 ## Create a Key
 
 You need a computer with a browser and a shell, and an account whose plan has API access.
-`get_segments` needs a plan with the full history. The website has no page for keys, so a request
+`get_segments` needs a plan with the full history. The website cannot create a key yet, so a request
 creates the key.
 
 1. Sign in on `https://arkadic.dev`.
