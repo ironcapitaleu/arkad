@@ -142,7 +142,7 @@ run "should_set_the_plain_variables_for_api" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" }) == jsonencode({ API_KEY_ENVIRONMENT = "test", INTERNAL_DOCS_ENABLED = "true", PLAN_LIMITS = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}", SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co" })
+    condition     = jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" }) == jsonencode({ API_KEY_ENVIRONMENT = "test", INTERNAL_DOCS_ENABLED = "true", PLAN_LIMITS = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}", SITE_URL = "https://arkadic.dev", SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co" })
     error_message = "Got '${jsonencode({ for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name => env.value if env.name != "DATABASE_URL" })}'."
   }
 }

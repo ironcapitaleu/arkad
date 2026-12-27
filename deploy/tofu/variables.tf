@@ -147,6 +147,18 @@ variable "api_internal_docs_enabled" {
   nullable    = false
 }
 
+variable "site_url" {
+  description = "The base URL of our website. `api` reads the company data below `/data` of it."
+  type        = string
+  default     = "https://arkadic.dev"
+  nullable    = false
+
+  validation {
+    condition     = can(regex("^https://[a-z0-9.-]+$", var.site_url))
+    error_message = "The variable `site_url` must be an `https` URL without a path or a trailing slash. Got '${var.site_url}'."
+  }
+}
+
 variable "api_max_instances" {
   description = "The most instances of the service `api`, over all its revisions."
   type        = number

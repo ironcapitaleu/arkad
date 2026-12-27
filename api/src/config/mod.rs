@@ -41,6 +41,12 @@ pub const INTERNAL_DOCS_ENABLED_ENV_VAR: &str = "INTERNAL_DOCS_ENABLED";
 /// Its scheme must be `http` or `https`, and it has no path, query, or fragment.
 pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 
+/// The environment variable that holds the base URL of our website, such as `https://arkadic.dev`.
+///
+/// The website serves the company data below `/data`. The variable is required. Its value follows
+/// the rules of [`SUPABASE_URL_ENV_VAR`].
+pub const SITE_URL_ENV_VAR: &str = "SITE_URL";
+
 /// The environment variable that holds the limits and the depth of each plan, as JSON.
 ///
 /// The variable is required. [`plan_limits`] describes the shape of the value. The repository
@@ -83,6 +89,7 @@ pub struct Config {
     port: NonZeroU16,
     internal_docs: InternalDocs,
     supabase_url: String,
+    site_url: String,
     plan_limits: PlanLimits,
     database_url: DatabaseUrl,
     key_environment: KeyEnvironment,
@@ -101,7 +108,8 @@ impl Config {
     fn from_lookup(lookup: impl Fn(&str) -> Option<OsString>) -> Result<Self, ConfigError> {
         let port = parse_port(lookup(PORT_ENV_VAR))?;
         let internal_docs = parse_internal_docs(lookup(INTERNAL_DOCS_ENABLED_ENV_VAR).as_deref())?;
-        let supabase_url = parse_supabase_url(lookup(SUPABASE_URL_ENV_VAR))?;
+        let supabase_url = parse_base_url(SUPABASE_URL_ENV_VAR, lookup(SUPABASE_URL_ENV_VAR))?;
+        let site_url = parse_base_url(SITE_URL_ENV_VAR, lookup(SITE_URL_ENV_VAR))?;
         let plan_limits = parse_plan_limits(lookup(PLAN_LIMITS_ENV_VAR))?;
         let database_url = parse_database_url(lookup(DATABASE_URL_ENV_VAR))?;
         let key_environment = parse_key_environment(lookup(API_KEY_ENVIRONMENT_ENV_VAR))?;
@@ -109,6 +117,7 @@ impl Config {
             port,
             internal_docs,
             supabase_url,
+            site_url,
             plan_limits,
             database_url,
             key_environment,
@@ -132,6 +141,12 @@ impl Config {
     #[must_use]
     pub fn supabase_url(&self) -> &str {
         &self.supabase_url
+    }
+
+    /// Returns the base URL of our website from [`SITE_URL_ENV_VAR`], without a trailing `/`.
+    #[must_use]
+    pub fn site_url(&self) -> &str {
+        &self.site_url
     }
 
     /// Returns the limits and the depth of each plan from [`PLAN_LIMITS_ENV_VAR`].
@@ -180,22 +195,23 @@ fn parse_internal_docs(value: Option<&OsStr>) -> Result<InternalDocs, ConfigErro
     }
 }
 
-fn parse_supabase_url(value: Option<OsString>) -> Result<String, ConfigError> {
-    let value = value.ok_or_else(|| ConfigError::missing_env_var(SUPABASE_URL_ENV_VAR))?;
-    let text = value.into_string().map_err(|_| {
-        ConfigError::invalid_env_var(SUPABASE_URL_ENV_VAR, "the value is not valid UTF-8")
-    })?;
-    let url = Url::parse(&text)
-        .map_err(|error| ConfigError::invalid_env_var(SUPABASE_URL_ENV_VAR, error.to_string()))?;
+/// Reads the variable `name` as the base URL of a site, without a trailing `/`.
+fn parse_base_url(name: &str, value: Option<OsString>) -> Result<String, ConfigError> {
+    let value = value.ok_or_else(|| ConfigError::missing_env_var(name))?;
+    let text = value
+        .into_string()
+        .map_err(|_| ConfigError::invalid_env_var(name, "the value is not valid UTF-8"))?;
+    let url =
+        Url::parse(&text).map_err(|error| ConfigError::invalid_env_var(name, error.to_string()))?;
     if !matches!(url.scheme(), "http" | "https") {
         return Err(ConfigError::invalid_env_var(
-            SUPABASE_URL_ENV_VAR,
+            name,
             "the scheme is neither 'http' nor 'https'",
         ));
     }
     if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
         return Err(ConfigError::invalid_env_var(
-            SUPABASE_URL_ENV_VAR,
+            name,
             "the URL has a path, a query, or a fragment",
         ));
     }
@@ -263,7 +279,7 @@ mod tests {
     }
 
     /// Returns a lookup that holds `port`, `supabase_url`, `plan_limits`, the URL of the local
-    /// database, and the key environment `test`, and no other variable.
+    /// database, the URL of a website, and the key environment `test`, and no other variable.
     fn lookup_with_plan_limits(
         port: Option<&'static str>,
         supabase_url: Option<&'static str>,
@@ -273,6 +289,7 @@ mod tests {
             match name {
                 PORT_ENV_VAR => port,
                 SUPABASE_URL_ENV_VAR => supabase_url,
+                SITE_URL_ENV_VAR => Some("https://arkadic.dev/"),
                 PLAN_LIMITS_ENV_VAR => plan_limits,
                 DATABASE_URL_ENV_VAR => Some(LOCAL_DATABASE_URL),
                 API_KEY_ENVIRONMENT_ENV_VAR => Some("test"),
@@ -446,6 +463,17 @@ mod tests {
     }
 
     #[test]
+    fn should_read_the_site_url_without_its_slash_when_site_url_is_an_http_url() {
+        let lookup = lookup_port(Some("8080"));
+
+        let expected_result = Ok("https://arkadic.dev".to_owned());
+
+        let result = Config::from_lookup(lookup).map(|config| config.site_url().to_owned());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_with_missing_env_var_when_supabase_url_is_unset() {
         let lookup = lookup(Some("8080"), None);
 
@@ -460,7 +488,7 @@ mod tests {
     fn should_fail_with_invalid_env_var_when_supabase_url_is_not_a_url() {
         let value = Some(OsString::from("supabase.local"));
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         // The test leaves out the reason, which holds the text of the `url` crate.
         assert!(matches!(
@@ -478,7 +506,7 @@ mod tests {
             "the scheme is neither 'http' nor 'https'",
         ));
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         assert_eq!(result, expected_result);
     }
@@ -489,7 +517,7 @@ mod tests {
 
         let expected_result = Ok("https://project.supabase.co".to_owned());
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         assert_eq!(result, expected_result);
     }
@@ -503,7 +531,7 @@ mod tests {
             "the URL has a path, a query, or a fragment",
         ));
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         assert_eq!(result, expected_result);
     }
@@ -517,7 +545,7 @@ mod tests {
             "the URL has a path, a query, or a fragment",
         ));
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         assert_eq!(result, expected_result);
     }
@@ -531,7 +559,7 @@ mod tests {
             "the URL has a path, a query, or a fragment",
         ));
 
-        let result = parse_supabase_url(value);
+        let result = parse_base_url(SUPABASE_URL_ENV_VAR, value);
 
         assert_eq!(result, expected_result);
     }

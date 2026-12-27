@@ -120,6 +120,7 @@ The root configuration takes these variables:
 | `plan_limits` | `{"login":{…},"plans":{…}}` | The limits and the depth of each plan of `api` |
 | `api_key_environment` | `test` | The environment of the API keys of `api` |
 | `api_internal_docs_enabled` | `true` | Whether `api` serves the Swagger UI |
+| `site_url` | `https://arkadic.dev`, the default | The website whose company data `api` reads |
 | `api_max_instances` | `2` | The most instances of the service `api` |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
@@ -507,6 +508,7 @@ output `api_url` holds its address.
 | `PLAN_LIMITS` | `plan_limits` ([ADR 0186](../../docs/adr/0186-plan-limits-as-a-github-variable.md)) |
 | `API_KEY_ENVIRONMENT` | `api_key_environment` |
 | `INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` |
+| `SITE_URL` | `site_url` |
 
 The service needs an image `api` that answers `/health`, the reference of the Supabase project, and
 a version of the secret `api-database-url`. The root of Supabase gives the last two, and it needs

@@ -7,6 +7,7 @@
 //!
 //! - [`access_check`]: The [`check_access`] middleware, which builds the
 //!   [`AuthenticatedAccount`].
+//! - [`api_key_only`]: The [`require_api_key`] middleware of the routes that accept an API key only.
 //! - [`authenticated_account`]: The [`AuthenticatedAccount`] extractor.
 //! - [`login_only`]: The [`require_login_token`] middleware of the routes that accept a login token
 //!   only.
@@ -15,10 +16,12 @@ use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 
 pub mod access_check;
+pub mod api_key_only;
 pub mod authenticated_account;
 pub mod login_only;
 
 pub use access_check::{ApiKeyLookup, check_access};
+pub use api_key_only::require_api_key;
 pub use authenticated_account::AuthenticatedAccount;
 pub use login_only::require_login_token;
 

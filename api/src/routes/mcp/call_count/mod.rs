@@ -1,0 +1,132 @@
+//! # Call Count
+//!
+//! Provides [`count_tool_calls`], the middleware that decides which messages to `/mcp` count toward
+//! the quota.
+
+use std::sync::Arc;
+
+use axum::body::{Body, to_bytes};
+use axum::extract::{Request, State};
+use axum::middleware::Next;
+use axum::response::Response;
+use serde::Deserialize;
+
+use crate::config::PlanLimits;
+use crate::error::ApiError;
+use crate::middleware::quota::enforce_quota;
+use crate::traits::quota_store::QuotaStore;
+
+/// The most bytes that the body of a message can have: 64 KB. A tool call has less than 1 KB.
+pub const MAX_BODY_BYTES: usize = 64 * 1024;
+
+/// The methods that a client calls on its own to connect and to learn the tools.
+const FREE_METHODS: [&str; 4] = ["initialize", "ping", "server/discover", "tools/list"];
+
+/// The start of the method of every notification.
+const NOTIFICATION_PREFIX: &str = "notifications/";
+
+/// Counts a message with [`enforce_quota`], unless it is one that a client sends on its own.
+///
+/// The free messages are `initialize`, `ping`, `server/discover`, `tools/list`, and the
+/// notifications. Every other message counts, including one whose body is not a single message, so
+/// a new method is never free by accident.
+///
+/// # Errors
+///
+/// Returns [`ApiError::InvalidParameter`] if the body cannot be read or has more than
+/// [`MAX_BODY_BYTES`]. Returns the errors of [`enforce_quota`] for a message that counts.
+pub async fn count_tool_calls(
+    quota_store: State<Option<Arc<dyn QuotaStore>>>,
+    plan_limits: State<Arc<PlanLimits>>,
+    request: Request,
+    next: Next,
+) -> Result<Response, ApiError> {
+    let (parts, body) = request.into_parts();
+    let body = to_bytes(body, MAX_BODY_BYTES)
+        .await
+        .map_err(|_| ApiError::InvalidParameter {
+            parameter: "body",
+            reason: "The body cannot be read, or it has more than 64 KB.",
+        })?;
+    let is_free = is_free(&body);
+    let request = Request::from_parts(parts, Body::from(body));
+    if is_free {
+        Ok(next.run(request).await)
+    } else {
+        enforce_quota(quota_store, plan_limits, request, next).await
+    }
+}
+
+/// Returns `true` if `body` is one message with a free method.
+fn is_free(body: &[u8]) -> bool {
+    /// The part of a message that names what it asks for.
+    #[derive(Deserialize)]
+    struct Message {
+        method: String,
+    }
+    serde_json::from_slice(body).is_ok_and(|Message { method }| {
+        FREE_METHODS.contains(&method.as_str()) || method.starts_with(NOTIFICATION_PREFIX)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_be_free_for_the_list_of_tools() {
+        let body = br#"{ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }"#;
+
+        let expected_result = true;
+
+        let result = is_free(body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_be_free_for_a_notification() {
+        let body = br#"{ "jsonrpc": "2.0", "method": "notifications/initialized" }"#;
+
+        let expected_result = true;
+
+        let result = is_free(body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_for_a_tool_call() {
+        let body = br#"{ "jsonrpc": "2.0", "id": 1, "method": "tools/call" }"#;
+
+        let expected_result = false;
+
+        let result = is_free(body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_when_a_second_method_follows_a_free_one() {
+        let body = br#"{ "method": "ping", "method": "tools/call" }"#;
+
+        let expected_result = false;
+
+        let result = is_free(body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_for_a_batch_of_messages() {
+        let body = br#"[{ "jsonrpc": "2.0", "id": 1, "method": "ping" }]"#;
+
+        let expected_result = false;
+
+        let result = is_free(body);
+
+        assert_eq!(result, expected_result);
+    }
+}
