@@ -23,6 +23,9 @@
 //!   one API key.
 //! - [`channel`]: The [`Channel`](channel::Channel), the kind of credential of a `/v1` call, and
 //!   the [`InvalidChannel`](channel::InvalidChannel) for a string that is not a channel.
+//! - [`cik`]: The [`Cik`](cik::Cik), the number that the SEC gives a company, and the
+//!   [`InvalidCik`](cik::InvalidCik) for a string that is not a CIK.
+//! - [`company_file`]: The [`CompanyFile`](company_file::CompanyFile), the figures of one company.
 //! - [`concept_id`]: The `snake_case` identifier of a canonical concept.
 //! - [`confidence`]: The resolution tier that produced a fact.
 //! - [`daily_usage`]: The [`DailyUsage`](daily_usage::DailyUsage), the calls of one account,
@@ -33,6 +36,8 @@
 //! - [`key_environment`]: The [`KeyEnvironment`](key_environment::KeyEnvironment) an API key
 //!   works in, and the [`InvalidKeyEnvironment`](key_environment::InvalidKeyEnvironment) for a
 //!   string that is not an environment.
+//! - [`listed_company`]: The [`ListedCompany`](listed_company::ListedCompany), one entry of the
+//!   list of companies.
 //! - [`pascal_case`]: The [`PascalCase`](pascal_case::PascalCase) name and its conversion to
 //!   `snake_case`.
 //! - [`period`]: The period that a fact covers.
@@ -54,6 +59,8 @@ pub mod api_key_id;
 pub mod api_key_name;
 pub mod api_key_record;
 pub mod channel;
+pub mod cik;
+pub mod company_file;
 pub mod concept_id;
 pub mod confidence;
 pub mod daily_usage;
@@ -61,6 +68,7 @@ pub mod depth;
 pub mod exact_decimal;
 pub mod fiscal_period;
 pub mod key_environment;
+pub mod listed_company;
 pub mod pascal_case;
 pub mod period;
 pub mod quota;
