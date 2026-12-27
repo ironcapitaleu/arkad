@@ -73,8 +73,8 @@ counts after a series run can differ.
 - If the year is wrong, the derived quarter can be wrong too.
 - `TRANSFORM_VERSION` goes to 61, so the next series run computes every company again.
 - One correct amount becomes empty: the earnings per share of the entity 0001672754 for the fourth quarter of 2016, 0.08
-  USD. The four quarters in its report 0001144204-17-036865 show this amount. The report also gives the year 0.079 USD per
-  share next to a net loss, so the year is wrong. The answer key holds only values of a year, so decision 4 of
+  USD. Its report 0001144204-17-036865 gives each quarter of 2016 an amount, and the fourth quarter has 0.08 USD. The
+  report also gives the year 0.079 USD per share next to a net loss, so the year is wrong. The answer key holds only values of a year, so decision 4 of
   [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) does not stop the change.
 - If the nine months are at most 1.5 cents per share, the quarter stays, because the rounding can explain them.
 
