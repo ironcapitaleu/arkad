@@ -1,10 +1,11 @@
 //! # Benchmark
 //!
 //! Prints the two scores of a release. It then lists each wrong, missing, or open figure, and each figure
-//! that we show although the key has none.
+//! that we show although the key has none. With a third argument, it also writes every figure with its source to that
+//! CSV file. With a fourth argument, it also writes an HTML page that shows the run to a person.
 //!
 //! ```sh
-//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
+//! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
 //! ```
 //!
 //! The repository is public, so keep the key and this output outside it.
@@ -47,6 +48,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err(format!("no company file of the key in {}", companies.display()).into());
     }
 
+    if let Some(path) = arguments.next() {
+        fs::File::create(&path)
+            .and_then(|file| report.write_csv(file))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+    if let Some(path) = arguments.next() {
+        fs::File::create(&path)
+            .and_then(|file| report.write_html(file))
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+    }
+
     println!("{}", report.scores());
     for figure in report.figures() {
         let outcome = match figure.outcome() {
@@ -56,10 +68,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             Outcome::LeftOut if figure.our_value.is_some() => "not in key",
             Outcome::Correct | Outcome::LeftOut => continue,
         };
-        let filed = match figure.entry.answer {
-            Answer::Filed(amount) => Some(amount),
-            Answer::Open | Answer::NoSuchLine | Answer::NoSingleValue => None,
-        };
         let show = |value: Option<f64>| value.map_or_else(|| "none".to_owned(), |v| v.to_string());
         let entry = &figure.entry;
         println!(
@@ -67,7 +75,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             entry.ticker,
             entry.figure,
             entry.period,
-            show(filed),
+            show(entry.answer.filed_value()),
             show(figure.our_value),
             entry.accession,
         );

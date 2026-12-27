@@ -3,6 +3,8 @@
 //! Provides the [`AnswerKey`], the yearly figures that a person or an agent read from the original
 //! reports.
 
+use std::fmt::{self, Display, Formatter};
+
 use jiff::civil::Date;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
@@ -36,6 +38,8 @@ pub struct KeyEntry {
     pub figure: String,
     /// What the report says about the figure.
     pub answer: Answer,
+    /// A remark for the person who reads the report of a run, or a blank text.
+    pub note: String,
 }
 
 /// What the report says about a figure.
@@ -52,6 +56,29 @@ pub enum Answer {
     NoSingleValue,
 }
 
+impl Answer {
+    /// Returns the amount of the report, or `None` if the answer holds none.
+    #[must_use]
+    pub const fn filed_value(self) -> Option<f64> {
+        match self {
+            Self::Filed(amount) => Some(amount),
+            Self::Open | Self::NoSuchLine | Self::NoSingleValue => None,
+        }
+    }
+}
+
+impl Display for Answer {
+    /// Writes the name of the answer as in the key, such as `no_such_line`.
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Filed(_) => "filed",
+            Self::Open => "open",
+            Self::NoSuchLine => "no_such_line",
+            Self::NoSingleValue => "no_single_value",
+        })
+    }
+}
+
 /// A row of the CSV text.
 #[derive(Deserialize)]
 struct KeyRow {
@@ -66,6 +93,8 @@ struct KeyRow {
     answer: AnswerName,
     #[serde(deserialize_with = "finite_amount")]
     filed_value: Option<f64>,
+    #[serde(default)]
+    note: String,
 }
 
 /// The values of the column `answer`.
@@ -80,7 +109,7 @@ enum AnswerName {
 
 impl AnswerKey {
     /// Reads the key from CSV text with a header row. The reader skips a column that it does not
-    /// know, such as notes.
+    /// know. The column `note` can be absent.
     ///
     /// # Errors
     ///
@@ -156,6 +185,7 @@ impl TryFrom<KeyRow> for KeyEntry {
             period: row.period,
             figure: row.figure,
             answer,
+            note: row.note,
         })
     }
 }
@@ -222,6 +252,7 @@ mod tests {
             period: date(2025, 12, 31),
             figure: figure.to_owned(),
             answer,
+            note: String::new(),
         }
     }
 
@@ -237,7 +268,10 @@ mod tests {
 
         let expected_result = Ok(AnswerKey {
             entries: vec![
-                entry("Revenue", Answer::Filed(1_000.0)),
+                KeyEntry {
+                    note: "a note".to_owned(),
+                    ..entry("Revenue", Answer::Filed(1_000.0))
+                },
                 entry("Assets", Answer::Open),
                 entry("OperatingIncome", Answer::NoSuchLine),
                 entry("CashAndEquivalents", Answer::NoSingleValue),
@@ -439,6 +473,17 @@ mod tests {
             &result,
             Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
         ));
+    }
+
+    #[test]
+    fn should_write_the_name_of_the_key_when_displaying_an_answer() {
+        let answer = Answer::NoSuchLine;
+
+        let expected_result = "no_such_line";
+
+        let result = answer.to_string();
+
+        assert_eq!(result, expected_result);
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}

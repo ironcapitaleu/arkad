@@ -160,7 +160,7 @@ Measured on 2026-12-27 with a program that ran the pipeline on the Notes files o
 - **The two lanes can sort one line differently**, because the label file does not say which label the statement shows. Of
   210 lines in 205 filings, one differs: NextNav (0001554855-25-001955).
 - The Notes lane reads `pre.tsv`, so a replay reads more.
-- `TRANSFORM_VERSION` goes to 49. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 50. The stored values change only after a full replay.
 
 ## Amendment 3: A Line Without a Value Can Take One From the Filing
 

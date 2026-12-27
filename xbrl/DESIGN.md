@@ -2641,6 +2641,12 @@ must be the only line with a value before the tax. The part then counts with the
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
+If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
+McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`, with no gain or loss after
+these words.
+A gain or a loss with a value in the sum of the tax also stops the line. The rule does not see one in a sum above, unless
+the name of the line says it. If two lines of the filer pass the proof, neither counts (Amendment 2 of the same ADR).
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
@@ -3742,7 +3748,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/narrow-part/interest-expense@2`: the part rule for a narrow part (see "Weaker Value of a
   Newer Filing"). It has the name and the version of the part rule of its concept.
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
-  linkbase of the filer proves to be the whole. It has
+  linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself. It has
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
@@ -3880,8 +3886,8 @@ year-to-date only. The result has confidence `Derived`.
   nine months. The Q4 can then mix two bases.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
-  The same holds for a pretax income of the alias rule and one of the proven part, because only the first can hold the
-  income of equity method investments.
+  The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
+  part leaves out the income of equity method investments.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

@@ -520,6 +520,7 @@ mod tests {
                 "issued_shown_as_outstanding": {"version": 1, "count": 0, "companies": {}},
                 "missing_buyback": {"version": 1, "count": 0, "companies": {}},
                 "missing_newest_period": {"version": 1, "count": 0, "companies": {}},
+                "operating_income_above_revenue": {"version": 1, "count": 0, "companies": {}},
             }}),
         ));
 
