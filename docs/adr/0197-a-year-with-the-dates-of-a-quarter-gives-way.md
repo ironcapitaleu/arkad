@@ -47,18 +47,19 @@ counts after a series run can differ.
 
 | Option | Quarters that change | Companies |
 | ------ | -------------------- | --------- |
-| **Equal to the year, with nine months that prove the error (chosen)** | 1,101 | 275 |
+| **Equal to the year, with nine months that prove the error (chosen)** | 1,087 | 272 |
 | Every quarter that equals a value of the year | 2,576 | 959 |
 
-- **Effect.** With the segment values, 1,436 quarters of 293 companies change. 991 get another value, 6 fill an empty
-  quarter, and 439 become empty. Of the empty ones, 331 are segment values and 101 are amounts per share. The other 7 have
-  no nine months that `core/period/q4-from-fy@2` can subtract. No value of a year changes. No line with one direction
-  gets a negative quarter.
+- **Effect.** With the segment values, 1,422 quarters of 290 companies change. 990 get another value, 6 fill an empty
+  quarter, and 426 become empty. Of the empty ones, 331 are segment values and 88 are amounts per share. The other 7 have
+  no nine months that `core/period/q4-from-fy@2` can subtract. No value of a year changes. One line with one
+  direction gets a negative quarter: the investment purchases of the entity 0001396814 for 2014, because its first report
+  of the year is lower than its nine months.
 - **Check against other filings.** For 53 of the values, another filing of the same company reports the quarter itself. In 43
   cases of 18 companies, it lies within 1% of the year less the nine months. In the other 10, the filings give the year
   or the nine months different values. For example, a later filing restates one of them.
-- **Check of the amounts per share.** The net income and the count of shares give an estimate for 117 of the 123 quarters
-  that change. In 9 cases, the dropped quarter could be the correct one. 8 of them are a loss of one cent.
+- **Check of the amounts per share.** The net income and the count of shares give an estimate for 104 of the 110 quarters
+  that change. In 1 case, the dropped quarter could be the correct one: the entity 0001672754 for 2016.
 - **Every quarter that equals the year.** A line can have all of its amount in the fourth quarter, such as an acquisition or
   a new loan. This option drops these correct values too.
 - **One filing at a time.** An annual report seldom holds the nine months, so the step that reads one filing cannot see
