@@ -653,17 +653,22 @@ fn labels_by_owner<'a>(
         .partition(|label| is_label_of_the_taxonomy(line, label, plugin))
 }
 
-/// Returns `true` if `label` is the standard label of `line` in the release of `plugin`, or if it repeats the name of the
-/// element. The label can end with `, Total`.
+/// Returns `true` if `label` is the standard label of `line` in the release of `plugin`, with or without `, Total` at the end.
+/// If the standard label does not repeat the name of the element, a label that does counts too, because an older release can
+/// have it.
 fn is_label_of_the_taxonomy(line: &ConceptName, label: &str, plugin: &dyn Taxonomy) -> bool {
-    let letters: String = label
-        .to_lowercase()
-        .chars()
-        .filter(|letter| letter.is_alphabetic())
-        .collect();
+    let name = line.local_name().to_lowercase();
+    let repeats_the_name = |text: &str| {
+        let letters: String = text
+            .to_lowercase()
+            .chars()
+            .filter(|letter| letter.is_alphabetic())
+            .collect();
+        letters.starts_with(&name)
+    };
     let standard = plugin.element(line).map(|element| element.label.as_str());
     standard == Some(label.strip_suffix(", Total").unwrap_or(label))
-        || letters.starts_with(&line.local_name().to_lowercase())
+        || (repeats_the_name(label) && !standard.is_some_and(repeats_the_name))
 }
 
 /// Returns `true` if `label` names an income before the income tax, for example `Income before income taxes`. After `before`,
@@ -2266,6 +2271,42 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_part_when_the_filing_also_has_the_total_label_of_the_taxonomy() {
+        let labels = [
+            "Income (Loss) from Continuing Operations before Equity Method Investments, Income Taxes, Noncontrolling Interest, Total",
+            "Income before income taxes and income (loss) from investments in unconsolidated affiliates",
+        ];
+
+        let expected_result = proven_pretax_income(4264);
+
+        let result = pretax_income_of_fiserv(&labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_pretax_income_when_a_label_of_the_filer_starts_with_the_name_of_the_element()
+    {
+        let line = "OperatingIncomeLoss";
+        let labels = labels_of(
+            line,
+            &[
+                "Operating income (loss) before income taxes and other items",
+                "Income before income taxes",
+            ],
+        );
+        let facts = [(line, 100), (TAX, 25), ("NetIncomeLoss", 75)];
+        let sums = arcs(&[("NetIncomeLoss", line, 1), ("NetIncomeLoss", TAX, -1)]);
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result =
+            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_pretax_income_when_one_of_two_labels_names_other_income_before_the_tax() {
         let labels = [
             "Income before income taxes",
@@ -2395,16 +2436,15 @@ mod tests {
     #[test]
     fn should_give_no_pretax_income_when_the_filer_also_taxes_another_element() {
         let labels = ["Income before income taxes"];
+        let facts = [("OperatingIncomeLoss", 60), ("ProfitLoss", 35)];
+        let sums = [
+            ("ProfitLoss", "OperatingIncomeLoss", 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result = pretax_income_labeled(
-            &labels,
-            &[("OperatingIncomeLoss", 60), ("ProfitLoss", 35)],
-            &[
-                ("ProfitLoss", "OperatingIncomeLoss", 1),
-                ("ProfitLoss", TAX, -1),
-            ],
-        );
+        let result = pretax_income_labeled(&labels, &facts, &sums);
 
         assert_eq!(result, expected_result);
     }

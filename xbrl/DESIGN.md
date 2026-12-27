@@ -2687,7 +2687,7 @@ Banner is one of the 15. The rule ID is `us-gaap/part/pretax-income@2`.
 part itself if one sum of its calculation linkbase adds the part and subtracts the income tax. Both must have their
 whole value. The lines must give the filed value of the sum, within the rounding. In the order of the linkbase, the part
 must be the only line with a value before the tax. Two cases need no order (Amendment 3 of the ADR below). Either no other line
-of the sum has a value, as for Caterpillar, or each label of the filer names the tax first, as for Fiserv: "Income before income
+of the sum has a value, as for Caterpillar, or each label of the filer with the word `before` names the tax first, as for Fiserv: "Income before income
 taxes and income from investments in unconsolidated affiliates". The part then counts with the rule
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule

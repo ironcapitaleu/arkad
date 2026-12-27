@@ -176,7 +176,8 @@ shows the pretax income first. So decision 1 leaves the wider part of Caterpilla
    the word `before`, the label can hold only the tax, words such as `provision for`, and the noncontrolling interest.
    So "before income taxes and other items" and "before interest and income taxes" do not count. The label
    of the taxonomy decides only if the filer has no label of its own, as for Energy Transfer (0001276187-26-000013). It
-   is the standard label of the release in use, or a label that repeats the name of the element.
+   is the standard label of the release in use. If that label does not repeat the name of the element, a label that does
+   counts too.
 3. **A label with the word `investment` or `discontinued` before `before` does not count.** Funds such as Rand Capital
    tax their net investment income, and their gains on investments come after the tax (0000950170-24-025396).
 4. **The order of decision 1 has two exceptions.** If a label of the wider part names the tax first after `before`, another
@@ -218,6 +219,6 @@ others hold the income of equity method investments, which the wider part leaves
 - No value of a line that the filer names itself is lost in the three Notes files, although more lines now pass the proof.
 - The Notes files hold only the labels of the statements. An instance filing also has the standard label of the
   element. The label file of Fiserv holds both, so a test has these two labels.
-- An older filing can have a standard label of another release. If that label does not repeat the name of the element, it counts
-  as a label of the filer, and the wider part can stay empty.
+- An older filing can have a standard label of another release. The rule can take it for a
+  label of the filer, and the wider part can then stay empty.
 - `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
