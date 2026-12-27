@@ -24,11 +24,13 @@ use std::str::FromStr;
 use bigdecimal::BigDecimal;
 
 use crate::core::concept::{ConceptName, NamespaceFamily};
-use crate::core::elements::{CanonicalElementKind, CashFlowConcept};
+use crate::core::elements::{BalanceSheetConcept, CanonicalElementKind, CashFlowConcept};
 use crate::core::filing::EntityId;
 use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
+use crate::core::scope::Scope;
 use crate::core::taxonomy::Taxonomy;
+use crate::core::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
@@ -276,6 +278,7 @@ pub struct UsGaap {
     aliases: Vec<ConceptAliases>,
     filed_sum_rules: Vec<FiledSumRule>,
     flow_part_rules: Vec<FlowPartRule>,
+    balance_line_rules: Vec<BalanceLineRule>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
@@ -317,6 +320,7 @@ impl UsGaap {
                 &calculation_tree,
             ),
             filed_sum_rules: vec![capital_expenditures_filed_sum()],
+            balance_line_rules: vec![cash_balance_line()],
             flow_part_rules: mappings::FLOW_PARTS.iter().map(flow_part_rule).collect(),
             calculation_tree,
             elements: taxonomy::ELEMENTS
@@ -447,6 +451,12 @@ impl FiledSumRules for UsGaap {
 impl FlowPartRules for UsGaap {
     fn flow_part_rules(&self) -> &[FlowPartRule] {
         &self.flow_part_rules
+    }
+}
+
+impl BalanceLineRules for UsGaap {
+    fn balance_line_rules(&self) -> &[BalanceLineRule] {
+        &self.balance_line_rules
     }
 }
 
@@ -673,6 +683,21 @@ fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
         discontinued: concept(US_GAAP_FAMILY, definition.discontinued),
         sum_rule: rule(definition.sum_rule),
         part_rule: rule(definition.part_rule),
+    }
+}
+
+/// Returns the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+fn cash_balance_line() -> BalanceLineRule {
+    BalanceLineRule {
+        element: BalanceSheetConcept::CashAndEquivalents.element(),
+        rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE)
+            .expect("Given a rule ID of the definitions, the parse should always succeed"),
+        lines: concepts(mappings::CASH_WITH_RESTRICTED_CASH),
+        scope: Scope::CanIncludeRestrictedCash,
+        totals: concepts(mappings::TOTALS_WITH_CASH),
+        shares: concepts(mappings::SHARES_OF_CASH),
+        extra_word: "restrictedcash",
+        ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
     }
 }
 

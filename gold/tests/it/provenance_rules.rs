@@ -20,6 +20,7 @@ use xbrl::core::elements::{
 };
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
+use xbrl::core::taxonomy::balance_line::BalanceLineRules;
 use xbrl::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use xbrl::core::taxonomy::reference::{ConceptAliases, NeededLines};
 use xbrl::us_gaap::UsGaap;
@@ -443,7 +444,13 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             let proven = aliases
                 .parts
                 .iter()
-                .filter(|_| aliases.element == IncomeStatementConcept::Revenue.element())
+                .filter(|_| {
+                    [
+                        IncomeStatementConcept::Revenue.element(),
+                        IncomeStatementConcept::PretaxIncome.element(),
+                    ]
+                    .contains(&aliases.element)
+                })
                 .map(|parts| parts.proven_rule().to_string());
             alias
                 .into_iter()
@@ -463,6 +470,12 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             .map(str::to_owned),
         )
         .chain(confirmed_rules(&taxonomy))
+        .chain(
+            taxonomy
+                .balance_line_rules()
+                .iter()
+                .map(|rule| rule.rule.to_string()),
+        )
         .chain([
             operating_cash_flow_parts(&taxonomy).sum_rule.to_string(),
             operating_cash_flow_parts(&taxonomy).part_rule.to_string(),

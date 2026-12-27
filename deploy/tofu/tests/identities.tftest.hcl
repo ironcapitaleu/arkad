@@ -34,6 +34,12 @@ variables {
     gold-export   = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/gold-export@sha256:5555555555555555555555555555555555555555555555555555555555555555"
     api           = "europe-west6-docker.pkg.dev/arkad-dev-516509/arkad/api@sha256:6666666666666666666666666666666666666666666666666666666666666666"
   }
+
+  supabase_project_ref      = "abcdefghijklmnopqrst"
+  plan_limits               = "{\"login\":{\"daily_limit\":40,\"minute_limit\":4},\"plans\":{\"free\":{},\"screener_pro\":{},\"api_developer\":{},\"api_business\":{}}}"
+  api_key_environment       = "test"
+  api_internal_docs_enabled = true
+  api_max_instances         = 2
 }
 
 run "should_build_the_principal_set_from_the_pool_name_for_deployer" {

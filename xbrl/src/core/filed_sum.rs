@@ -137,11 +137,8 @@ pub(super) struct PeriodKey {
 }
 
 impl PeriodKey {
-    /// Returns the key of `fact`, or `None` if it is an instant, has dimensions, or has no unit.
+    /// Returns the key of `fact`, or `None` if it has dimensions or no unit.
     fn of(fact: &AsIsFact) -> Option<Self> {
-        let Period::Duration(_) = fact.context.period else {
-            return None;
-        };
         if !fact.context.dimensions.is_empty() {
             return None;
         }
@@ -263,10 +260,24 @@ fn plugins_of<'a>(sums: &[CalculationArc], registry: &Registry<'a>) -> Vec<&'a d
         .collect()
 }
 
+/// Returns the values without dimensions of each duration.
 pub(super) fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
+    values_in(copies, |period| matches!(period, Period::Duration(_)))
+}
+
+/// Returns the values without dimensions of each instant.
+pub(super) fn instant_values<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, Values<'a>> {
+    values_in(copies, |period| matches!(period, Period::Instant { .. }))
+}
+
+fn values_in<'a>(
+    copies: &Copies<'a>,
+    is_wanted: impl Fn(Period) -> bool,
+) -> BTreeMap<PeriodKey, Values<'a>> {
+    let key_of = |fact: &AsIsFact| PeriodKey::of(fact).filter(|key| is_wanted(key.period));
     let mut periods: BTreeMap<PeriodKey, Values<'a>> = BTreeMap::new();
     for fact in copies.facts.iter().copied() {
-        if let (Some(key), FactValue::Numeric(value)) = (PeriodKey::of(fact), &fact.value) {
+        if let (Some(key), FactValue::Numeric(value)) = (key_of(fact), &fact.value) {
             periods
                 .entry(key)
                 .or_default()
@@ -274,7 +285,7 @@ pub(super) fn values_by_period<'a>(copies: &Copies<'a>) -> BTreeMap<PeriodKey, V
         }
     }
     for ranks in &copies.conflicts {
-        if let Some(key) = PeriodKey::of(ranks[0]) {
+        if let Some(key) = key_of(ranks[0]) {
             periods
                 .entry(key)
                 .or_default()

@@ -47,6 +47,9 @@ impl RuleId {
     /// The number of parts of the path: owner, kind, and name.
     pub const PATH_PARTS: usize = 3;
 
+    /// The kind of a rule that picks a concept of an alias list, as in `us-gaap/alias/revenue@1`.
+    pub const ALIAS_KIND: &'static str = "alias";
+
     /// The kind of a rule that picks a narrow part, as in
     /// `us-gaap/narrow-part/interest-expense@2`.
     pub const NARROW_PART_KIND: &'static str = "narrow-part";
@@ -55,6 +58,10 @@ impl RuleId {
     /// as in `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/operating-cash-flow@1`. Its value counts as
     /// a filed total.
     pub const PROVEN_PART_KIND: &'static str = "proven-part";
+
+    /// The kind of a rule that takes a line of the balance sheet with a wider element, as in
+    /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
+    pub const BALANCE_LINE_KIND: &'static str = "balance-line";
 
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";

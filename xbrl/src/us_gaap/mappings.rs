@@ -124,7 +124,8 @@ impl ConceptDefinition {
 /// none of its other parts in the period. The other parts of a part are the other parts of all
 /// parts and its own other parts. A part never blocks itself, so two parts can each be an other
 /// part of the other. [`resolve_aliases`](crate::core::alias::resolve_aliases) gives the full rule.
-/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exception for the revenue.
+/// [`add_proven_parts`](crate::core::proven_part::add_proven_parts) gives the exception for the
+/// revenue and the pretax income.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PartDefinition {
     /// The standard concept the parts stand for.
@@ -2161,8 +2162,8 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         PRETAX_INCOME_PART_RULE,
     )
     // `IncomeLossFromEquityMethodInvestments` counts with the income of affordable housing projects
-    // below it, although some filers report this income after income tax. Such a filer gets no value
-    // from the first part. Without it, a filer that reports the income of equity method investments
+    // below it, although some filers report this income after income tax. Such a filer gets a value
+    // from the first part only if its calculation proves the part. Without this block, a filer that reports the income of equity method investments
     // before income tax gets a value that leaves it out. The first part also blocks the domestic
     // part, because a split by country often leaves that income out. A filer that reports only the
     // domestic amount usually includes the income, so the income does not block the domestic part.
@@ -2698,6 +2699,39 @@ pub const DEBT_REPAID_TOTAL_RULE: &str = "us-gaap/total/debt-repaid@1";
 /// The ID of the line total rule of [`IncomeStatementConcept::ProvisionForCreditLosses`].
 pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
     "us-gaap/total/provision-for-credit-losses@1";
+
+/// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with restricted cash.
+pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
+    "us-gaap/balance-line/cash-and-equivalents@1";
+
+/// The elements that hold cash with restricted cash and that a filer uses for the cash line of its balance sheet.
+///
+/// The element with the cash of disposal groups is not in the list, because it holds two extra amounts.
+pub const CASH_WITH_RESTRICTED_CASH: &[&str] = &[
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations",
+];
+
+/// The totals of the balance sheet that can hold the cash line.
+pub const TOTALS_WITH_CASH: &[&str] = &["AssetsCurrent", "Assets"];
+
+/// The elements that hold a share of the cash next to another line of cash.
+pub const SHARES_OF_CASH: &[&str] = &[
+    "Cash",
+    "CashAndDueFromBanks",
+    "CashEquivalentsAtCarryingValue",
+    "InterestBearingDepositsInBanks",
+    "FederalFundsSold",
+];
+
+/// The starts of the names of elements that hold cash with restricted cash, so they report no restricted cash alone.
+///
+/// The second start covers elements of filers, for example
+/// `CashAndCashEquivalentsRestrictedCashAndRestrictedCashEquivalents`.
+pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
+    "CashCashEquivalentsRestrictedCash",
+    "CashAndCashEquivalentsRestrictedCashAnd",
+];
 
 /// The line totals of the standard concepts. Each element has an alias list in
 /// [`REQUIRED_CONCEPTS`] or [`OPTIONAL_CONCEPTS`].

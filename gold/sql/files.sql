@@ -562,6 +562,11 @@ rule_texts AS (
       'The filing reports no total and no line that adds to this one. If it reports both lines, the income before equity method investments counts.'
     ),
     STRUCT(
+      'us-gaap/proven-part/pretax-income@2',
+      'Income before income taxes and equity method investments',
+      'The filing reports no total. The calculation of its income statement subtracts the income tax from this line, and has no other income before the tax.'
+    ),
+    STRUCT(
       'us-gaap/part/net-income@1',
       'Net income of the parent company',
       'The filing reports no total and no noncontrolling interest, so this line is the whole net income.'
@@ -635,6 +640,11 @@ rule_texts AS (
       'us-gaap/narrow-part/cash-and-equivalents@2',
       'Cash and due from banks, or cash',
       'The filing reports no total and no line that adds to this one. If it reports both lines, cash and due from banks counts.'
+    ),
+    STRUCT(
+      'us-gaap/balance-line/cash-and-equivalents@1',
+      'The cash line of the balance sheet, from an element that can also hold restricted cash',
+      'The balance sheet has no other cash line, and the filing reports no amount of restricted cash.'
     ),
     STRUCT(
       'us-gaap/total/cash-and-equivalents@1',
