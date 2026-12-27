@@ -148,11 +148,15 @@ needs them. `StandardizeFiling` passes them to `add_filed_sums`. Its sum gives t
 confirms the value of another rule. It also passes them to `add_flow_parts`, which reads how the two parts of a cash
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
-([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
+([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also gives a missing net income of the parent
+([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_parent_equity` gives a missing equity of the parent
+([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
-`NotesMaps::read` also reads `pre.tsv`. It keeps the labels of the cash flow statement for the lines of the kept `cal` rows.
-`add_filed_sums` needs them to sort a line with a general name
-([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
+`NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
+statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
+with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
+`add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
+such as preferred stock of a subsidiary.
 
 ### The Split
 
@@ -311,7 +315,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -504,6 +508,13 @@ pub struct FilingRows {
   (Amendment 4 of the same ADR). A unit of
   `transform_version` 54 or later holds these values. A unit of an older version has the higher value, until a full replay
   writes the unit again.
+- The net income available to common shareholders can give the net income of the parent
+  ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
+  or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay
+  writes the unit again.
+- A line that the filer named itself can give the equity of the parent
+  ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
+  values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
   `transform_version` 43 or later holds these values. A unit of an older version has a contract revenue or no value

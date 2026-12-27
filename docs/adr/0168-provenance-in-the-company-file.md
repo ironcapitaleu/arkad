@@ -178,3 +178,26 @@ Decision 5 stops the release at an entry without a fact.
 
 - The frontend, read on 2026-12-25 on `main` at `b6700f2`: `src/lib/company/parseCompanyFile.ts` accepts an empty list,
   and `src/components/company/ValueFactsSheet.tsx` shows the heading "Facts that count" for each line.
+
+## Amendment 4: The Debt, the Interest Expense, and the Stock-Based Compensation
+
+Date: 2026-12-27. Decided by the agent of STA-1143
+([STA-1143](https://linear.app/state-machine/issue/STA-1143), accessed 2026-12-27). The project owner approved
+the lines in the chat.
+
+### Reason
+
+The charts of the capital structure and of the shareholder returns show these lines. A user must be able to check each
+of their values against the filings.
+
+### Decision
+
+1. **The section covers 26 lines.** It adds the interest expense, the stock-based compensation, the long-term debt with
+   its current part, and the six amounts of the debt maturities. The decisions of Amendment 1 hold for them.
+2. **The text of the long-term debt with its current part names finance leases.** Two elements can give the line under
+   one rule, and only one of them can hold finance leases. The entry names the element, so a user sees which one counts.
+
+### Consequences
+
+- The amounts of the new elements reach the rows of old units only through one run in the mode `full`. Before that run,
+  most values of the nine lines have no provenance, and no value is wrong.

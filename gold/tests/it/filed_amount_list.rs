@@ -8,7 +8,8 @@ use std::collections::BTreeSet;
 use pretty_assertions::assert_eq;
 use xbrl::core::concept::ConceptName;
 use xbrl::core::elements::{
-    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
+    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
+    IncomeStatementConcept,
 };
 use xbrl::core::taxonomy::Taxonomy;
 use xbrl::core::taxonomy::balance_line::BalanceLineRules;
@@ -37,7 +38,7 @@ const FLOWS: [CashFlowConcept; 6] = [
 ];
 
 /// The lines that more than one element can give. A value of such a line can leave one of them out.
-const LINES_WITH_LEFT_OUT_ELEMENTS: [CanonicalElementKind; 10] = [
+const LINES_WITH_LEFT_OUT_ELEMENTS: [CanonicalElementKind; 18] = [
     IncomeStatementConcept::Revenue.element(),
     IncomeStatementConcept::CostOfRevenue.element(),
     IncomeStatementConcept::ResearchDevelopment.element(),
@@ -48,15 +49,24 @@ const LINES_WITH_LEFT_OUT_ELEMENTS: [CanonicalElementKind; 10] = [
     BalanceSheetConcept::Equity.element(),
     CashFlowConcept::DividendsPaid.element(),
     CashFlowConcept::ShareRepurchases.element(),
+    IncomeStatementConcept::InterestExpense.element(),
+    DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+    DebtMaturityConcept::DebtDueInYearOne.element(),
+    DebtMaturityConcept::DebtDueInYearTwo.element(),
+    DebtMaturityConcept::DebtDueInYearThree.element(),
+    DebtMaturityConcept::DebtDueInYearFour.element(),
+    DebtMaturityConcept::DebtDueInYearFive.element(),
+    DebtMaturityConcept::DebtDueAfterYearFive.element(),
 ];
 
 /// The lines that only one element can give.
-const LINES_WITH_ONE_ELEMENT: [CanonicalElementKind; 5] = [
+const LINES_WITH_ONE_ELEMENT: [CanonicalElementKind; 6] = [
     IncomeStatementConcept::GrossProfit.element(),
     IncomeStatementConcept::OperatingIncome.element(),
     BalanceSheetConcept::Assets.element(),
     BalanceSheetConcept::Liabilities.element(),
     BalanceSheetConcept::LongTermDebt.element(),
+    CashFlowConcept::ShareBasedCompensation.element(),
 ];
 
 /// The concepts that are no line with facts, but count in a roll-up. The net income can be the sum of
@@ -289,6 +299,7 @@ fn should_give_one_element_for_the_lines_without_a_list() {
         "Assets",
         "Liabilities",
         "LongTermDebtNoncurrent",
+        "ShareBasedCompensation",
     ];
 
     let result = LINES_WITH_ONE_ELEMENT
