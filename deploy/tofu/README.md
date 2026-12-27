@@ -204,8 +204,8 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `SUPABASE_DATABASE_PASSWORD_VERSION` | `1` on the first apply, then the current version of the password (see [`supabase/README.md`](supabase/README.md), "Variables") |
 
 `production` requires an approval by the owner, with no bypass for admins, and accepts only tags
-`v*` as deployment refs. `development` has no protection rule, because the plan of a pull request
-uses it.
+`v*` as deployment refs. `development` has no protection rule, so a merge to `main` deploys
+without an approval.
 
 To set a variable, run this command on a machine with a `gh` login as an admin of the repository:
 

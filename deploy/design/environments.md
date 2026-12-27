@@ -160,7 +160,7 @@ GitHub Actions logs in through Workload Identity Federation. No GitHub secret ho
 
 | Account | Used by | Roles |
 | ------- | ------- | ----- |
-| `planner` | `tofu plan -lock=false` on a pull request. No workflow uses the account | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
+| `planner` | No workflow. Its roles cover `tofu plan -lock=false` on a pull request | `roles/viewer` on the project, `roles/storage.objectViewer` on the state bucket, and the custom role `bucketPolicyReader`, with `storage.buckets.getIamPolicy` only, on the bucket of the gold files |
 | `deployer` | `tofu plan` and `tofu apply` in each environment, the image push, and the database migrations | `roles/storage.objectAdmin` on the state bucket, the admin role of each resource kind the configuration manages (for BigQuery, `roles/bigquery.dataOwner`), `roles/iam.serviceAccountUser` on the runtime accounts, the workflow account, the scheduler account, `gold-build`, `gold-export`, and `api-runtime`, `roles/resourcemanager.projectIamAdmin`. For each entry of `image_source_repositories`, as in production, also `roles/artifactregistry.reader` on that repository, to copy the digests |
 | `extract-runtime` | `backfill`, `daily-filings` | `roles/storage.objectUser` on the raw store |
 | `transform-runtime` | `transform-*`, `series-*` | `roles/storage.objectViewer` on the raw store, `roles/storage.objectUser` on the datasets and the control store |
@@ -242,8 +242,7 @@ release combines it with the config
   development, copies that digest to production, and tags it with the git tag, such as
   `transform:v1.4.0`. Then CD passes the references in production. If a binary has neither image,
   the copy fails.
-- **On a pull request,** no image is built. The plan job passes the references that the last apply
-  stored, from `tofu output -json images`.
+- **On a pull request,** no image is built and no plan runs.
 
 `registry.tf` creates the Docker repository `arkad` in `region`. The output `image_repository`
 names its path, such as `europe-west6-docker.pkg.dev/<project_id>/arkad`. Each image is named after
@@ -423,13 +422,15 @@ jobs keep the mount path until the planned value is set.
 ## Deploy Path
 
 1. A pull request that changes a file of `TOFU_PATHS` in `ci.yaml` runs `tofu fmt -check`,
-   `tofu validate`, and `tofu test` for each root configuration, in the job `tofu`. A red check
-   blocks the merge. The job has no credentials and makes no plan, so step 2 stops a delete of
-   data.
+   `tofu validate`, and `tofu test` for each root configuration, in the job `tofu`
+   ([ADR 0133](../../docs/adr/0133-test-tiers-and-a-nightly-end-to-end-run.md), Amendment 4). A red
+   check blocks the merge. The job has no credentials and makes no plan against the state, so only
+   step 2 stops a delete of a bucket or a registry repository. No check stops a delete of a BigQuery
+   dataset or table.
 2. A merge to `main` builds and pushes the images. Then, as the `deployer` of development, it runs
    `tofu plan -out=tfplan`, runs the check of step 3 on that plan, migrates the database of `api`,
-   runs `tofu apply` with the plan, and calls `/health` of `api`. So a merge cannot delete such data. Before
-   it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
+   runs `tofu apply` with the plan, and calls `/health` of `api`. So a merge
+   cannot delete a bucket or a registry repository. Before it plans, the plan job of `deploy-tofu.yml` compares its commit with the head of `main`. If
    the head of `main` is a newer commit, the plan job logs "skipped, `main` is at `<sha>`", ends
    with success, and sets an output that skips the migrate job and the apply job. The deploy of the
    newer merge applies both changes, or the next merge that passes does. The plan job copies the plan to

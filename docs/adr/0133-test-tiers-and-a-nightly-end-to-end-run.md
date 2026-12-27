@@ -102,8 +102,8 @@ paths and the versions. Reason: [ironcapitaleu/arkad#1114](https://github.com/ir
    crashed on its mock of an ephemeral resource. The other two roots run on the version that deploys
    them.
 
-Consequences: `tofu test` of the GCP root takes about 3 minutes. A test that reads a new path outside
-`deploy/tofu/` must add the path to `TOFU_PATHS`. Otherwise only the nightly run finds a break.
+Consequences: if a test reads a new path outside `deploy/tofu/`, its PR must add the path to
+`TOFU_PATHS`. Otherwise only the nightly run finds a break.
 
 ## Options Considered
 
