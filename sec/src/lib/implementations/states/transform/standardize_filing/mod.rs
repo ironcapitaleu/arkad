@@ -526,6 +526,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_take_the_net_sales_when_the_filer_reports_a_revenue_of_zero() {
+        // Eaton, year 2015, as a quarter.
+        let zero = since(7, "Revenues", "0");
+        let net_sales = since(7, "SalesRevenueNet", "20855");
+        let income = since(7, "OperatingIncomeLoss", "2000");
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "4".to_owned(),
+                parent: income.concept.clone(),
+                child: net_sales.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("3590", vec![zero, net_sales, income])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/alias/revenue@1".to_owned(),
+            BigDecimal::from(20855),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::Revenue.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_take_the_pretax_income_when_the_calculation_of_the_filer_taxes_it() {
         let pretax = since(
             7,

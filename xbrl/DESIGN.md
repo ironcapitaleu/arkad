@@ -1049,14 +1049,15 @@ Some filers report their own revenue lines and no concept of the alias list or t
   can also be lower. The proven part is an element of the lists, so a total of
   the filer with other income does not count
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
-- **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero and
-  `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven part,
-  on durations without dimensions. The first concept of the alias list, or then the first part, takes the place of the zero
-  if the calculation adds it to the gross profit, the operating income, or the pretax income with the weight 1. No other
-  concept of the revenue can stand on the way, because the line is then only one line of that revenue. A part must also be
-  the only addition in each sum, apart from gains after the costs. The sums do not have to add up. If the calculation uses
-  no such line, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the business that
-  it sold only in a note
+- **Zero revenue.** A filer can report `Revenues` of zero next to the revenue of its income statement. Eaton reports zero
+  and `SalesRevenueNet` of 20,855 million USD for 2015. `core::zero_revenue::replace_zero_revenues` runs after the proven
+  part, on durations without dimensions. The first concept of the alias list, or then the first part, takes the place of the
+  zero if the calculation adds it to the gross profit, the operating income, or the pretax income with the weight 1. No
+  other concept of the revenue can stand on the way, because the line is then only one line of that revenue. The calculation
+  adds no other revenue with a value, neither on the way nor above the gross profit. A part must also be the only addition
+  in each sum, apart from gains after the costs. The sums do not have to add up. If the calculation uses no such line, the
+  zero stays. The zero also stays if one role adds the element of the zero to a result without the line. Logiq shows a
+  revenue of zero in its income statement, and the revenue of the business that it sold only in a note
   ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
