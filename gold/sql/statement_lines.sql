@@ -1,4 +1,4 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141, STA-1155.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- A derived quarter of `CapitalExpenditures` below zero also has a row, but no value.
 -- The block `trailing` holds the twelve months that end at a quarter end, from the values of a year and of the
@@ -310,12 +310,15 @@ WITH
   ),
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
-    -- the latest year, plus the year to date, less the same months of that year.
+    -- the latest year, plus the year to date, less the same months of that year. If several values cover these
+    -- months, the one that ends on the same day of the fiscal calendar counts, then the newest filing. An older
+    -- value can be that of a shell company before a merger.
     SELECT cik, period_end, concept, value, filing_id, filed
     FROM (
       SELECT
         quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
-        year.period_end AS year_end, year.computed_at, year.period_start AS year_start
+        year.period_end AS year_end, year.computed_at, year.period_start AS year_start,
+        CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed, CAST(NULL AS DATE) AS last_year_end
       FROM quarter_ends
       JOIN full_years AS year
         ON year.cik = quarter_ends.cik
@@ -325,7 +328,17 @@ WITH
         quarter_ends.cik, quarter_ends.period_end, year.concept,
         year.value + this_year.value - last_year.value AS value,
         this_year.filing_id, this_year.filed,
-        year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start
+        year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start,
+        -- The same day of the fiscal calendar one year earlier: a month end for a month end, or the same weekday 52
+        -- weeks earlier. If the later period ends at no month end, 53 weeks also fit. For a month end, such a value can
+        -- be a part of the months, up to an IPO.
+        IF(
+          this_year.period_end = LAST_DAY(this_year.period_end),
+          last_year.period_end = LAST_DAY(last_year.period_end)
+            OR DATE_DIFF(this_year.period_end, last_year.period_end, DAY) = 364,
+          DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
+        ) AS ends_on_same_day,
+        last_year.filed AS last_year_filed, last_year.period_end AS last_year_end
       FROM quarter_ends
       JOIN cumulative AS this_year
         ON this_year.cik = quarter_ends.cik
@@ -349,7 +362,9 @@ WITH
     )
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY cik, period_end, concept
-      ORDER BY year_end DESC, computed_at DESC, year_start DESC, filing_id DESC
+      ORDER BY
+        year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
+        ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC
     ) = 1
   ),
   gross_profit AS (
