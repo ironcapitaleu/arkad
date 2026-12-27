@@ -1,9 +1,8 @@
 //! # Benchmark
 //!
-//! Provides the [`AnswerKey`], the true figures that the benchmark compares the company files with.
-//!
-//! A plausibility check finds suspects in all companies and knows no true value. The benchmark
-//! covers a few companies and knows the true value of each figure.
+//! Provides the [`AnswerKey`], the figures that a person or an agent read from the original reports.
+//! The benchmark compares the company files of a few companies with it. A plausibility check knows
+//! no true value and finds suspects in all companies.
 //!
 //! ## Modules
 //!

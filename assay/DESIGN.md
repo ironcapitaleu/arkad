@@ -53,10 +53,11 @@ the repository, because the repository is public
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
+It stops at a duplicate row, a blank text, and a value that does not fit its answer.
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
-| `filed` | The report holds the figure | The amount |
+| `filed` | The report holds the figure | The amount in full units, not in thousands or millions |
 | `open` | Nobody has read the figure yet | Empty |
 | `no_such_line` | The report has no such line | Empty |
 | `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
