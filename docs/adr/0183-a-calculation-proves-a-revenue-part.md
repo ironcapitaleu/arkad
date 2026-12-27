@@ -112,3 +112,80 @@ Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.
 the linkbase shows to be only a part. The limit "only fills a gap" of decision 2 holds for the revenue until the step
 of ADR 0188 for this figure merges. After that, a proven part still never
 replaces a filed total. A proven total can, if the linkbase shows that the filed line is only a part.
+
+## Amendment 3 (2026-12-27): Gains, and the Revenue of a Regulated Utility
+
+Decided by the agent of [#1097](https://github.com/ironcapitaleu/arkad/pull/1097), accessed 2026-12-27. It widens
+decision 1 in two places. The other decisions stay.
+
+**Reason.** Gold hides the newest periods of two active companies, because they have no revenue there:
+
+- **Air T.** The 10-K for fiscal year 2026 reports a revenue of 327.1 million USD (0000353184-26-000054). Its
+  calculation also adds a gain of 7.0 million USD on the sale of an aircraft, after the operating expenses. Decision 1
+  accepts no other line that adds, so the proof fails.
+- **Southwest Gas.** Since the sale of its other business, the company reports its whole revenue as
+  `RegulatedOperatingRevenue`: 358.2 million USD for the second quarter of 2026 (0001692115-26-000112). No list held
+  this element.
+
+**Decision.**
+
+1. **A gain after the costs does not stop the proof.** The name of the line must hold the word `Gain` and not the word
+   `Revenue`. The line must stand in the sum of the operating income, after a cost line with a value other than zero,
+   in the order of the linkbase. The name of the line only decides that it is no revenue. The value still comes from
+   an element of the parts. A gain inside a revenue total of the filer stops the proof, because the filer counts it as
+   revenue. Neither this limit nor the word `Revenue` removes a period of the table below.
+2. **`RegulatedOperatingRevenue` counts only with the proof.** The part rule never picks it, because a utility with
+   other businesses reports it for one of them.
+
+**Options.** Measured on 2026-12-27 on the Notes files `2017q3`, `2020q1`, `2025_11`, `2026_02`, and `2026_05` to
+`2026_08`. A script models each option:
+
+| Option for the other line | Periods that it adds | Companies | Equal to the filed total of the same filing |
+| ------------------------- | -------------------: | --------: | ------------------------------------------- |
+| **A gain after the costs (chosen)** | 880 | 202 | 52 of 68 |
+| Any line after the costs | 2,224 | 370 | 138 of 165 |
+
+- The second option also accepts license revenue and royalties that a filer shows after its costs, as Carter's,
+  Columbia Sportswear, and Oxford Industries do. The value then leaves out revenue. So it lost, although it adds more
+  periods and has a higher share of equal values.
+- The contract revenue proof of decision 1 gives 1,567 equal values of 1,845.
+- In 16 of the 68 periods, the value of the chosen option differs from the filed total. In each of them, the proven part
+  leads to the operating income within the rounding, and the filed total is not the revenue of the income statement:
+
+  | Company | Periods | Example | Filed total, in million USD | Proven part, in million USD |
+  | ------- | ------: | ------- | --------------------------: | --------------------------: |
+  | Republic Services | 10 | 2019, 0001060391-20-000016 | 12,193.0 | 10,299.4 |
+  | Cooper-Standard | 2 | 2019, 0001320461-20-000009 | 0 | 3,108.4 |
+  | EnerSys | 2 | Quarter that ends on 2018-12-30, 0001289308-20-000010 | 46.4 | 680.0 |
+  | Perma-Fix | 2 | 2019, 0001493152-20-004463 | 60.0 | 73.5 |
+
+  The filed total of Republic Services holds 1,893.6 million USD of revenue between its own units.
+
+  In all 16 periods, the filed total still goes first. This decision does not change those values.
+- `RegulatedOperatingRevenue` passes the proof in 57 periods of 8 companies. In 22 quarters or years of them, the
+  release of 2026-12-27 has no revenue. Among these companies are ONE Gas and York Water.
+
+**Comparison for decision 4 of ADR 0188.** A local script applied the rule to the 8 files above and to `2025_12`,
+`2026_01`, `2026_03`, `2026_04`, `2026_09`, and `2026_10`. It compared each result with the release of 2026-12-27:
+
+- **Benchmark.** Of the 50 companies of the answer key, only Celanese and Dole have such periods. Each of their
+  quarters and years equals the value of the release. No score falls, and no correct figure changes.
+- **All companies.** One present figure changes: the revenue of Paramount Skydance for the first quarter of 2025 goes
+  from 0 to 7,192 million USD (0002041610-26-000026). In every other case with a different value, the release does not
+  use the filing, or a newer filing or another rule goes first.
+
+The comparison does not cover the other files from before December 2025.
+
+**Consequences.**
+
+- A filer that gives a second revenue a name with `Gain`, after its costs, gets a revenue that is too low. No case is
+  known.
+- A linkbase can name the costs before the revenue. A gain that the filer shows among its revenue then stands after a
+  cost, and the revenue is too low. No case is known, but only 17 of the 169 periods below have a filed total to compare. A test
+  that reads only the costs after the revenue removes 169 of the 880 periods, and 26 companies lose every period. In 13
+  of the 17 periods, the filed total equals the proven part. The other 4 belong to EnerSys and Perma-Fix, where the
+  proven part is right. So a cost before the revenue also counts.
+- A contract revenue part still goes first. NiSource has 5,347.8 million USD for 2023 from that part, and its
+  regulated revenue is 5,505.4 million USD (0001111711-26-000027). The revenue step of [ADR
+  0188](0188-names-from-our-rules-sums-from-the-filing.md) covers this case.
+- `TRANSFORM_VERSION` goes to 48. Stored units get the values only after a replay of their filings.

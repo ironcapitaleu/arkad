@@ -151,6 +151,8 @@ pub struct PartDefinition {
     detail_axes: &'static [(&'static str, &'static [&'static str])],
     /// The parts that do not replace a higher filed total of an older filing.
     narrow_parts: &'static [&'static str],
+    /// The parts that count only if the calculation linkbase of the filer proves them.
+    parts_only_proven: &'static [&'static str],
     /// The ID of the part rule, for example `us-gaap/part/equity@1`.
     part_rule: &'static str,
     /// The scope of each part that covers less or more than the standard concept.
@@ -179,6 +181,7 @@ impl PartDefinition {
             parts_only_without: &[],
             detail_axes: &[],
             narrow_parts: &[],
+            parts_only_proven: &[],
             part_rule,
             scopes: &[],
         }
@@ -197,6 +200,16 @@ impl PartDefinition {
     pub const fn with_other_part_totals(self, other_part_totals: &'static [&'static str]) -> Self {
         Self {
             other_part_totals,
+            ..self
+        }
+    }
+
+    /// Returns the definition with `parts_only_proven`. The part rule never picks such a part. It counts only if the
+    /// calculation linkbase of the filer proves that it is the whole.
+    #[must_use]
+    pub const fn with_parts_only_proven(self, parts_only_proven: &'static [&'static str]) -> Self {
+        Self {
+            parts_only_proven,
             ..self
         }
     }
@@ -315,6 +328,12 @@ impl PartDefinition {
     #[must_use]
     pub const fn own_other_parts(&self) -> &'static [(&'static str, &'static [&'static str])] {
         self.own_other_parts
+    }
+
+    /// Returns the parts that count only if the calculation linkbase of the filer proves them.
+    #[must_use]
+    pub const fn parts_only_proven(&self) -> &'static [&'static str] {
+        self.parts_only_proven
     }
 
     /// Returns the parts that give a segment value only if the filing shows that the part is the
@@ -1937,7 +1956,10 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         "UtilityRevenue",
         "ElectricUtilityRevenue",
         "OilAndGasRevenue",
-    ]),
+    ])
+    // The whole revenue of a regulated utility, such as Southwest Gas since the sale of its other business. A
+    // utility with other businesses reports it for one of them, so only the calculation of the filer decides.
+    .with_parts_only_proven(&["RegulatedOperatingRevenue"]),
     PartDefinition::new(
         IncomeStatementConcept::NetIncome.element(),
         &["NetIncomeLoss"],
