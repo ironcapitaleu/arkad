@@ -95,7 +95,7 @@ const amount = (value, row) => {
   // Two amounts that differ must look different, so the page does not round.
   const perShare = row.figure.startsWith("EarningsPerShare");
   return (perShare ? value : value / 1e6).toLocaleString("en-US",
-    { minimumFractionDigits: perShare ? 2 : 0, maximumFractionDigits: 6 });
+    { minimumFractionDigits: perShare ? 2 : 0, maximumFractionDigits: perShare ? 20 : 6 });
 };
 const groups = (list, keyOf) => {
   const result = new Map();
@@ -177,7 +177,7 @@ const draw = () => {
     && (!byId("figure").value || row.figure === byId("figure").value));
   byId("figures").innerHTML = "<tr><th>Company</th><th>Period</th><th>Figure</th><th class=number>Filed</th><th class=number>Ours</th>"
     + `<th>Outcome</th></tr>${shown.map((row) => `<tr class="figure" tabindex="0" data-index="${rows.indexOf(row)}">
-      <td>${escape(row.company)}</td><td>${escape(row.period)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
+      <td>${escape(row.company)}</td><td class="period">${escape(row.period)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
       <td class="number">${amount(row.ours, row)}</td><td>${outcomeOf(row)}</td></tr>`).join("")}`;
 };
 
