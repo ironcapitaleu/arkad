@@ -10506,9 +10506,15 @@ mod tests {
             "Purchase of digital assets",
             "Purchase of intangible assets",
             "Acquisition of intellectual property",
+            "Assets acquired",
+            "Payments, net of cash acquired",
+            "Contingent consideration paid",
+            "Purchase of crypto assets",
+            "Purchase of licenses",
+            "Purchase of patents",
         ];
 
-        let expected_result = vec![LineSort::NotCounted; 10];
+        let expected_result = vec![LineSort::NotCounted; 16];
 
         let result = sorts_of_productive_assets(&labels);
 
@@ -10533,9 +10539,11 @@ mod tests {
             "Acquisition of PP&E",
             "Acquisition of long-lived assets",
             "Purchase of tangible and intangible assets",
+            "Purchase of intangible and tangible assets",
+            "Purchase of capital and intangible assets",
         ];
 
-        let expected_result = vec![LineSort::Counted; 15];
+        let expected_result = vec![LineSort::Counted; 17];
 
         let result = sorts_of_productive_assets(&labels);
 
