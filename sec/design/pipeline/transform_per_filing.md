@@ -521,7 +521,7 @@ pub struct FilingRows {
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
   values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
 - A filed revenue of zero gives way to a revenue above zero of the same filing
-  ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 57 or later holds these
+  ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 58 or later holds these
   values. A unit of an older version has the zero until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of

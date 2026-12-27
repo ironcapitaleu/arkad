@@ -48,12 +48,12 @@ Measured on 2026-12-27 on the release of the gold build `2388641f-a6df-4f3f-a888
 ## Consequences
 
 - The years of Eaton, Alaska Air, SCANA, Flowserve, Cooper-Standard, and Tupperware get their revenue.
-- Alaska Air is a company of the benchmark. Its revenue of 2014 and 2015 was zero, and becomes 5,368 and 5,598 million USD. No
-  other company of the benchmark changes, so no score falls.
+- The benchmark was compared before the merge ([ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4). No
+  score falls, and no correct figure changes.
 - A bank that reports `Revenues` of zero, such as Commerce Bancshares, keeps the zero.
 - A fourth quarter still mixes two elements if a filing reports a part as `Revenues`, with a value above zero. Lands' End and
   Verra Mobility are such companies.
-- `TRANSFORM_VERSION` goes to 57. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 58. Stored units get the values only after a full replay.
 
 ## Open Questions
 

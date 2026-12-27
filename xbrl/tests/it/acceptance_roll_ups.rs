@@ -543,7 +543,7 @@ roll_up_tests! {
         "Liabilities: Derived core/roll-up/liabilities-and-equity@1 41421000000.0000",
         "Equity: Exact us-gaap/alias/equity@1 27924000000.0000",
         "LiabilitiesAndEquity: Exact us-gaap/alias/liabilities-and-equity@1 69501000000.0000",
-        "Revenue: Exact us-gaap/alias/revenue@1 0",
+        "Revenue: Synonym us-gaap/alias/revenue@1 57080000000.0000",
         "NetIncome: Exact us-gaap/alias/net-income@1 4816000000.0000",
         "NetIncomeAttributableToParent: Exact us-gaap/alias/net-income-attributable-to-parent@1 4787000000.0000",
         "OperatingCashFlow: Exact us-gaap/alias/operating-cash-flow@1 7823000000.0000",
