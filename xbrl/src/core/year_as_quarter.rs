@@ -62,8 +62,8 @@ const ONE_DIRECTION: [CanonicalElementKind; 22] = [
 /// - Each value of the nine months is larger than the rounding of the values can explain.
 /// - The quarter lies nearer to each value of the year than to that value less each value of the nine
 ///   months.
-/// - If the line has one direction, such as a revenue or a cost, no value of the year is lower than its nine
-///   months. Otherwise the year can be the wrong value, and nothing proves the quarter wrong.
+/// - If the line has one direction, such as a revenue or a cost, the year that equals the quarter is not lower
+///   than the nine months. Otherwise that year can be the wrong value, and nothing proves the quarter wrong.
 /// - If the amount is per share, the nine months are more than a third of the quarter. The count of shares
 ///   changes in a year, so a correct quarter can equal the year if the nine months are small.
 ///
@@ -138,9 +138,9 @@ impl<'a> Flows<'a> {
                     && amount.period.end() == quarter.period.end()
             })
             .collect();
-        let equals_a_year = years
-            .iter()
-            .any(|year| numbers_agree(year.value, year.decimals, quarter.value, quarter.decimals));
+        let is_equal = |year: &Amount<'_>| {
+            numbers_agree(year.value, year.decimals, quarter.value, quarter.decimals)
+        };
         let mut pairs = years
             .iter()
             .flat_map(|year| {
@@ -150,11 +150,13 @@ impl<'a> Flows<'a> {
                     .map(move |nine_months| (*year, nine_months))
             })
             .peekable();
-        equals_a_year
+        years.iter().any(|year| is_equal(year))
             && pairs.peek().is_some()
             && pairs.all(|(year, nine_months)| {
                 is_year_not_rest(&quarter, year, nine_months)
-                    && !(ONE_DIRECTION.contains(&candidate.concept) && is_below(year, nine_months))
+                    && !(ONE_DIRECTION.contains(&candidate.concept)
+                        && is_equal(year)
+                        && is_below(year, nine_months))
                     && (candidate.unit.is_currency() || is_large_per_share(nine_months, &quarter))
             })
     }
@@ -490,6 +492,23 @@ mod tests {
         }
 
         let expected_result = vec!["462".to_owned()];
+
+        let result = kept_quarters(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_drop_the_quarter_when_only_another_value_of_the_year_is_lower_than_the_nine_months() {
+        let rows = [
+            (YEAR_START, NINE_MONTHS_END, "37432"),
+            (YEAR_START, YEAR_END, "52829"),
+            (LAST_QUARTER_START, YEAR_END, "52829"),
+            (YEAR_START, YEAR_END, "15397"),
+        ];
+        let candidates = candidates_of(&rows, "USD", Decimals::Finite(0));
+
+        let expected_result: Vec<String> = vec![];
 
         let result = kept_quarters(&candidates);
 
