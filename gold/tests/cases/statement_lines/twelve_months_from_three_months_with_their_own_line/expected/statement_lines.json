@@ -1,0 +1,49 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000001-26-000002",
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/filed-sum/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-26-000002",
+            "element": "PaymentsToAcquireOtherProductiveAssets",
+            "period_end": "2026-03-31",
+            "quarters": 1,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
+      }
+    ],
+    "trailing_value": 30
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 100,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000001",
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 110,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000002",
+    "sources": []
+  }
+]

@@ -23,6 +23,7 @@ use api::logging::{ApiEvent, init_logger};
 use api::routes::McpServer;
 use api::routes::v1::account::api_keys::ApiKeys;
 use api::shared::key_environment::KeyEnvironment;
+use axum::http::HeaderValue;
 use serde_json::json;
 use storage::implementations::repository::postgres::{PgConfig, PgPool};
 use tokio::net::TcpListener;
@@ -139,14 +140,8 @@ async fn run() -> ExitCode {
         AppState::new(verifier, config.plan_limits().clone()),
         pool,
         config.key_environment(),
-    )
-    .with_mcp_server(McpServer::new(
-        Arc::new(HttpCompanyDataSource::new(
-            client,
-            &format!("{}/data", config.site_url()),
-        )),
-        config.site_url(),
-    ));
+    );
+    let state = with_website(state, client, config.site_url());
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -286,6 +281,25 @@ fn with_database_stores(
         .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
 }
 
+/// Returns `state` with the two parts that depend on our website at `site_url`.
+///
+/// The tools of `/mcp` read the company data of the website through `client`. A page of the website
+/// can call the account routes from a browser.
+fn with_website(state: AppState, client: reqwest::Client, site_url: &str) -> AppState {
+    let source = HttpCompanyDataSource::new(client, &format!("{site_url}/data"));
+    state
+        .with_mcp_server(McpServer::new(Arc::new(source), site_url))
+        .with_website_origin(website_origin(site_url))
+}
+
+/// Returns `site_url` as the value of the header `Origin` that a browser sends from our website.
+///
+/// [`Config::site_url`] has no path and no trailing `/`, so it is an origin if it holds no user name.
+fn website_origin(site_url: &str) -> HeaderValue {
+    HeaderValue::from_str(site_url)
+        .expect("Given a parsed URL, which holds only visible ASCII, the header value should always be valid")
+}
+
 /// Completes on `Ctrl+C` or on `SIGTERM`.
 async fn shutdown_signal() {
     let mut terminate = signal(SignalKind::terminate())
@@ -301,9 +315,13 @@ mod tests {
     use api::tests::fixtures::fake_app_state::fake_app_state;
     use api::traits::account_plan_repository::AccountPlanRepository;
     use api::traits::quota_store::QuotaStore;
+    use axum::body::Body;
     use axum::extract::FromRef;
+    use axum::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_REQUEST_METHOD, ORIGIN};
+    use axum::http::{Method, Request};
     use base64::Engine;
     use pretty_assertions::assert_eq;
+    use tower::ServiceExt;
 
     use super::*;
 
@@ -466,6 +484,29 @@ mod tests {
 
         let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
         let result = Option::<Arc<dyn QuotaStore>>::from_ref(&state).map(|_store| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_allow_the_site_url_when_the_website_sends_a_preflight() {
+        let site_url = "https://arkadic.dev";
+        let state = with_website(fake_app_state(), reqwest::Client::new(), site_url);
+        let preflight = Request::builder()
+            .method(Method::OPTIONS)
+            .uri("/v1/account/api-keys")
+            .header(ORIGIN, site_url)
+            .header(ACCESS_CONTROL_REQUEST_METHOD, "POST")
+            .body(Body::empty())
+            .expect("Given hardcoded parts, building the request should always succeed");
+
+        let expected_result = Some(HeaderValue::from_static("https://arkadic.dev"));
+
+        let response = api::router(InternalDocs::Disabled, state)
+            .oneshot(preflight)
+            .await
+            .expect("Given the router's infallible service, calling it should always succeed");
+        let result = response.headers().get(ACCESS_CONTROL_ALLOW_ORIGIN).cloned();
 
         assert_eq!(result, expected_result);
     }
