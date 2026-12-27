@@ -177,8 +177,10 @@ mod tests {
 
     use pretty_assertions::assert_eq;
     use xbrl::adapter::edgar::notes::NotesFiling;
-    use xbrl::adapter::edgar::notes::row::CalRow;
+    use xbrl::adapter::edgar::notes::row::{CalRow, LineLabelRow};
+    use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::invalid_value::{InvalidValue, InvalidValueReason};
+    use xbrl::core::line_labels::LineLabels;
     use xbrl::error::parsing::ParseErrorKind;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
 
@@ -257,6 +259,25 @@ mod tests {
         let expected_result = 1;
 
         let result = output_of(rows).await.filed_sums.len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_line_labels_of_the_parser_when_the_filing_has_a_pre_row() {
+        let mut rows = notes_fixture_rows();
+        rows.line_labels = vec![LineLabelRow {
+            tag: "PaymentsToAcquireProductiveAssets".to_owned(),
+            version: "us-gaap/2026".to_owned(),
+            plabel: "Asset acquisitions".to_owned(),
+        }];
+        let line = NamespaceFamily::new("us-gaap")
+            .and_then(|family| ConceptName::new(family, "PaymentsToAcquireProductiveAssets"))
+            .expect("Given a hardcoded family and name, the creation should always succeed");
+
+        let expected_result = LineLabels::from_iter([(line, "Asset acquisitions".to_owned())]);
+
+        let result = output_of(rows).await.line_labels;
 
         assert_eq!(result, expected_result);
     }

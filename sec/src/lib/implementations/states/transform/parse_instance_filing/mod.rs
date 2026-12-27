@@ -5,8 +5,8 @@
 //!
 //! The state decodes the stored bytes as UTF-8, calls the instance parser of `xbrl`, and copies
 //! the counts of the parser into [`SourceCounts`]. It sets the industry of the company from the
-//! input, since the instance has no industry code. It reads the member labels of the
-//! stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
+//! input, since the instance has no industry code. It reads the labels of the members and of the lines of
+//! the filed sums of the stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
 //! no label. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
 //! and gets a [`Finding::InvalidLabelFile`]. It reads the arcs of the stored calculation file
 //! `cal.xml` with the calculation parser of `xbrl`. A filing without a calculation file, or with a
@@ -54,8 +54,8 @@ pub use constants::STATE_NAME;
 
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
-/// A successful output holds the facts, the filing, and the findings of the parser, the member
-/// labels of the label file, the arcs of the calculation file, the industry of the input, and the fact elements
+/// A successful output holds the facts, the filing, and the findings of the parser, the labels
+/// of the members and of the lines from the label file, the arcs of the calculation file, the industry of the input, and the fact elements
 /// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
@@ -280,6 +280,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::filing::IndustryCode;
+    use xbrl::core::line_labels::LineLabels;
     use xbrl::core::member_label::{LabelRole, MemberLabel};
     use xbrl::tests::fixtures::data::instance::INSTANCE_DOCUMENT;
 
@@ -537,6 +538,44 @@ mod tests {
             .await
             .expect("Given a real instance, the label file should never fail the parse");
         let result = label_outcome(state);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_the_label_of_a_line_when_the_store_holds_both_linkbases() {
+        let calculations = br#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:calculationLink xlink:type="extended" xlink:role="http://www.fedex.com/role/CashFlows">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
+</link:calculationLink>
+</link:linkbase>"#;
+        let labels = br#"<link:linkbase xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<link:labelLink xlink:type="extended">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:labelArc xlink:type="arc" xlink:from="line" xlink:to="text"/>
+<link:label xlink:type="resource" xlink:label="text" xlink:role="http://www.xbrl.org/2003/role/label" xml:lang="en-US">Asset acquisitions</link:label>
+</link:labelLink>
+</link:linkbase>"#;
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(calculations.to_vec());
+        state.input.labels = Some(labels.to_vec());
+        let line = NamespaceFamily::new("us-gaap")
+            .and_then(|family| ConceptName::new(family, "PaymentsToAcquireProductiveAssets"))
+            .expect("Given a hardcoded family and name, the creation should always succeed");
+
+        let expected_result = LineLabels::from_iter([(line, "Asset acquisitions".to_owned())]);
+
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance and valid linkbases, the parse should succeed");
+        let result = state
+            .into_parts()
+            .1
+            .map(|parsed| parsed.line_labels)
+            .unwrap_or_default();
 
         assert_eq!(result, expected_result);
     }

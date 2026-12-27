@@ -10503,9 +10503,11 @@ mod tests {
             "Contingent consideration related to Fumapharm AG acquisition",
             "Acquisitions of Generation Facilities",
             "Purchase of digital assets",
+            "Purchase of intangible assets",
+            "Acquisition of intellectual property",
         ];
 
-        let expected_result = vec![LineSort::NotCounted; 8];
+        let expected_result = vec![LineSort::NotCounted; 10];
 
         let result = sorts_of_productive_assets(&labels);
 
@@ -10525,9 +10527,14 @@ mod tests {
             "Capital spending",
             "Capitalized preacquisition costs",
             "Payments to Acquire Productive Assets",
+            "Payments to acquire data centers",
+            "Acquisition of productive assets",
+            "Acquisition of PP&E",
+            "Acquisition of long-lived assets",
+            "Purchase of tangible and intangible assets",
         ];
 
-        let expected_result = vec![LineSort::Counted; 10];
+        let expected_result = vec![LineSort::Counted; 15];
 
         let result = sorts_of_productive_assets(&labels);
 
@@ -10599,6 +10606,7 @@ mod tests {
             words.known,
             words.general,
             words.other_purchases,
+            words.counted_labels,
         ]
         .concat()
         .into_iter()
