@@ -30,7 +30,7 @@ Review every open Dependabot PR in `ironcapitaleu/arkad`. Review, approve, and s
 - GitHub access: use the `mcp__github__*` tools. No `gh` CLI, with one exception: to read the events of a PR, use the read-only `gh api "repos/ironcapitaleu/arkad/issues/<n>/events?per_page=100&page=<N>"`. Load missing tools with ToolSearch. Where a skill shows a `gh` command, use the matching MCP tool.
 - Required checks (from `.github/workflows/ci.yaml`):
   - Each Rust job reads the Rust version from the `channel` of `rust-toolchain.toml` on the PR head.
-  - `ci` (ubuntu-22.04) passes when each of the jobs `lint`, `tests`, `e2e`, and `migrations` passes or is skipped. `e2e` and `migrations` run only on the label `full-ci` or a change to the paths of `E2E_PATHS` in `ci.yaml`, such as `ci.yaml` itself.
+  - `ci` (ubuntu-22.04) passes when each of the jobs `lint`, `tests`, `tofu`, `e2e`, and `migrations` passes or is skipped. `tofu` runs only on the label `full-ci` or a change to the paths of `TOFU_PATHS` in `ci.yaml`. `e2e` and `migrations` run only on the label `full-ci` or a change to the paths of `E2E_PATHS` in `ci.yaml`, such as `ci.yaml` itself.
   - `lint`: "Rust Version Check" (the `Dockerfile` build stage uses the same version), "Code Formatting Check" (`cargo fmt --check`), "Security Check" (`cargo audit`), "Documentation Check" (`cargo doc --all-features`), "Linting" (`cargo clippy --all-features`).
   - `tests`: "Tests" (`python3 scripts/affected.py test --profile ci`: nextest with the profile `ci`, then the doctests).
   - `lint` and `tests` check the crates that the job `changes` selects with `scripts/affected.py`. A Dependabot PR changes `Cargo.lock`, so they check the whole workspace.
