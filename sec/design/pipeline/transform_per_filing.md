@@ -483,7 +483,8 @@ pub struct FilingRows {
 - `StandardizeFiling` gives a cash flow total also from the flows of the continuing and the discontinued operations
   ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). A unit of `transform_version` 45 or
   later holds these values. A unit of an older version has no value there, until a full replay writes the unit
-  again. The project lead starts the replay.
+  again. The project lead starts the replay. A unit of `transform_version` 65 or later also holds the corrected total of
+  a filer that gives the continuing flow the concept of the total (Amendment 2 of the same ADR).
 - `ParseInstanceFiling` finds the namespace of the filer by the date of its schema file
   ([ADR 0178](../../../docs/adr/0178-namespace-of-the-filer-by-the-date-of-its-schema-file.md)). An instance unit of
   `transform_version` 38 or later holds the filing ID as the family of the facts and the members in this

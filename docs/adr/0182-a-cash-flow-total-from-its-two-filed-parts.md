@@ -86,3 +86,36 @@ shows to be only a part. The rule covers only filings without a total until the 
 
 Inside one filing, the change in cash never replaces a filed total. It tests the three cash flows together, so it does not
 say which of them is only a part. A newer filing can still replace the total of an older one, as "Consequences" says.
+
+## Amendment 2 (2026-12-27): The Change in Cash Can Replace a Filed Total
+
+Decided by the agent of STA-1104. This amendment replaces the second paragraph of Amendment 1.
+
+**Context.** Some filers give the continuing flow the element of the total. The annual report of Restaurant Brands
+0001618755-26-000009 files 1,714 million USD as `NetCashProvidedByUsedInOperatingActivities`, and a discontinued flow of -100
+million. Only both together give the change in cash. Silver then shows the continuing flow as the total.
+
+**Decision.** Inside one filing, the sum of the filed total and its discontinued flow replaces the filed total under these
+conditions:
+
+1. The totals, the effect of exchange rates, and all discontinued flows give the change in cash within the rounding.
+2. No selection of the discontinued flows without the flow of this total also gives the change in cash. The change in cash
+   tests the three flows together. So this condition says which of the totals is only a part.
+3. No role of the linkbase places a discontinued flow below its total. Otherwise all filed totals of the period stay.
+
+**Options.** Measured on 2026-12-27 on the facts of 15 Notes archives of the SEC from `2012q1` to `2026_10`, with a script that
+repeats the rule. The script was not committed.
+
+| Option | Result |
+| ------ | ------ |
+| **Conditions 1 to 3 (chosen)** | Corrects 239 periods of 84 companies |
+| Without condition 3 | Also changes 6 periods of 4 companies whose linkbase places the flow inside the total |
+| Wait for the linkbase step of ADR 0188 | Leaves the error of Restaurant Brands, whose linkbase does not add the two flows up |
+
+**Consequences.**
+
+- The error is more frequent in older filings. The operating cash flow of Coca-Cola for 2017 in 0000021344-18-000008 is
+  6,995 + 111 = 7,106 million USD.
+- A discontinued flow with an element of the filer does not count. The operating cash flow of Ryder in 0000085961-26-000007
+  stays 1 million USD too high.
+- A newer filing still replaces the total of an older one.

@@ -2500,7 +2500,7 @@ with an element below it in the calculation tree. For these filings,
 **Flow parts.** Some filers report no cash flow total, only the flow of the continuing and the flow of the discontinued
 operations. `core::flow_part` gives such a filing the total of the operating, the investing, or the financing cash flow
 ([ADR 0182](../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). It runs after tiers 1 and 2, before the line sum. A total with a
-candidate, blocked or not, stays as it is.
+candidate, blocked or not, stays as it is, unless "Total of the continuing operations" replaces it.
 
 - **Linkbase.** If the calculation linkbase of the filer adds both flows up to one parent, `us-gaap/proven-sum/<flow>@1` gives
   their sum with the confidence `Computed`. If it places the discontinued flow below the continuing flow,
@@ -2512,6 +2512,12 @@ candidate, blocked or not, stays as it is.
 - **Contradiction.** If the linkbase places the discontinued flow below the continuing flow, but the flows match the change in
   cash only with both, the total stays empty.
 - **No proof.** The total stays empty.
+- **Total of the continuing operations.** Some filers give the continuing flow the concept of the total. The rule replaces
+  this filed value with its sum with the discontinued flow, `us-gaap/proven-sum/<flow>@1`. The totals, the effect of exchange
+  rates, and all discontinued flows must give the change in cash. No selection of the discontinued flows without the flow of
+  this total can also give it. If a role of the linkbase places a discontinued flow below its total, all filed totals of the
+  period stay. In 0001618755-26-000009, the operating cash flow is 1,714 - 100 = 1,614 million USD.
+- **Known limit.** A discontinued flow with an element of the filer, as in 0000085961-26-000007, does not count.
 - **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
 
 **Filed sum of the capital expenditures.** After the rules above, `core::filed_sum` reads

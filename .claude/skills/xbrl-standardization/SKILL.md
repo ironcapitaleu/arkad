@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.11
+version: 0.3.12
 ---
 
 # XBRL Standardization
@@ -73,7 +73,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      under the line and under the part
    - If a cash flow total has no value, `core::flow_part` reads the flows of the continuing and the discontinued
      operations. It gives a total only if the linkbase or the change in cash of the filing proves how the two relate
-     (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof
+     (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof. It also corrects a filed
+     total that holds only the continuing operations, if the change in cash proves it
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
