@@ -56,8 +56,8 @@ const DISCONTINUED_FLOW_WORDS: [&str; 22] = [
 ///
 /// It also corrects a filed total that holds only the continuing operations.
 ///
-/// A total with a candidate without dimensions, blocked or not, gets no other one, except as the last section says.
-/// Only values without dimensions count, and the flow of the discontinued operations must not be zero.
+/// A total with a candidate without dimensions, blocked or not, gets no other one, except as "Totals of the Continuing
+/// Operations" says. Only values without dimensions count, and the flow of the discontinued operations must not be zero.
 ///
 /// A filer can put the discontinued operations next to the flow of the continuing operations, or inside it. So
 /// the filing must say which of the two it does:
@@ -1207,6 +1207,28 @@ mod tests {
         let expected_result = one(-324, "us-gaap/proven-sum/investing-cash-flow@1");
 
         let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_investing_total_when_the_linkbase_separates_the_flow_that_cancels_its_own()
+     {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (DISCONTINUED, -30),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (CHANGE_IN_CASH, 300),
+        ]);
+        let sums = [
+            ("cash", CHANGE_IN_CASH, TOTAL, 1),
+            ("cash", CHANGE_IN_CASH, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(-170, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &sums);
 
         assert_eq!(result, expected_result);
     }

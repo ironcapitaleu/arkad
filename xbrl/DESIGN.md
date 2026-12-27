@@ -2525,8 +2525,8 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
   this filed value with its sum with the discontinued flow, `us-gaap/proven-sum/<flow>@1`. Each discontinued flow other than
   zero must have a filed total, and no conflict blocks it. The totals, the effect of exchange rates, and all discontinued
   flows must give the change in cash. No selection of the discontinued
-  flows without the flow of this total can also give it. If the linkbase adds the total and its discontinued flow up to one
-  parent, this condition does not apply. If a role of the linkbase places a
+  flows without the flow of this total can also give it. If the linkbase adds a total and its discontinued flow up to one
+  parent, only the selections with this flow count. If a role of the linkbase places a
   discontinued flow below its total, all filed totals of the period stay. In 0001618755-26-000009, the operating cash flow
   is 1,714 - 100 = 1,614 million USD.
 - **Discontinued flow of the filer.** Some filers report a discontinued flow with another element, for example an element
