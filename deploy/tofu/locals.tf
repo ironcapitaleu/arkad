@@ -16,9 +16,12 @@ locals {
   # The bucket of the releases of the gold files. `gold.tf` creates it, with public read.
   gold_files_bucket = "${var.project_id}-gold-files"
 
+  # The bucket of the benchmarks. `storage.tf` creates it if `agent_members` has a member.
+  benchmarks_bucket = "${var.project_id}-benchmarks"
+
   # For each bucket, an IAM condition that limits a project role to the bucket and its objects.
   bucket_conditions = {
-    for key, name in merge(local.data_buckets, { state = local.state_bucket, gold-files = local.gold_files_bucket }) :
+    for key, name in merge(local.data_buckets, { state = local.state_bucket, gold-files = local.gold_files_bucket, benchmarks = local.benchmarks_bucket }) :
     key => "resource.name == \"projects/_/buckets/${name}\" || resource.name.startsWith(\"projects/_/buckets/${name}/\")"
   }
 
@@ -50,9 +53,9 @@ locals {
   # 07:13 UTC, the time of the daily run in `sec/design/pipeline/ingestion_paths.md`, "Deployment".
   daily_run_schedule = "13 7 * * *"
 
-  # `roles/storage.objectAdmin` on every data bucket for each entry of `agent_members`.
+  # `roles/storage.objectAdmin` on every data bucket and on the bucket of the benchmarks for each entry of `agent_members`.
   agent_bucket_roles = {
-    for pair in setproduct(toset(var.agent_members), keys(local.data_buckets)) :
+    for pair in setproduct(toset(var.agent_members), concat(keys(local.data_buckets), ["benchmarks"])) :
     "${pair[0]} ${pair[1]}" => { member = pair[0], bucket = pair[1] }
   }
 
