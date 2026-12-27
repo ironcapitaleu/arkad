@@ -20,8 +20,8 @@ type Table<'a> = (String, Vec<(String, &'a Value)>);
 /// `derived`, and `metrics`), `shares` (`period_ends`, `shares_outstanding`, `split_factor`, and
 /// the `shares_outstanding` of each class), each entry of `share_counts.counts` (`period_ends`,
 /// `values`, `filed`, and `period_starts` unless it is null), `segments` (`fiscal_year_ends` and the `revenue` and
-/// `operating_income` of each segment), `filings`, and the tables `facts`, `segments`, and `shares` of
-/// `provenance`. `layouts.json` holds no table.
+/// `operating_income` of each segment), `filings`, and the tables of `provenance`: `facts`,
+/// `segments`, `shares`, and each entry of `share_counts`. `layouts.json` holds no table.
 ///
 /// Run it on a body that passed its schema: an absent array counts as empty.
 ///
@@ -100,6 +100,12 @@ fn tables(kind: FileKind, body: &Value) -> Vec<Table<'_>> {
                 "provenance.shares".to_owned(),
                 columns(&body["provenance"]["shares"], "period_end"),
             ));
+            let counts = body["provenance"]["share_counts"].as_array();
+            for (index, count) in counts.into_iter().flatten().enumerate() {
+                let arrays = ["period_ends", "period_starts", "accession_numbers"]
+                    .map(|column| (column.to_owned(), &count[column]));
+                tables.push((format!("provenance.share_counts.{index}"), arrays.to_vec()));
+            }
             tables
         }
         FileKind::Layouts => Vec::new(),
@@ -211,6 +217,24 @@ mod tests {
         let expected_result = Err(CheckFailure::new(
             FileCheck::TableLengths,
             "Table 'provenance.shares' has 2 entries in 'period_end' and 1 in 'value'",
+        ));
+
+        let result = check_table_lengths(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_share_count_when_a_period_has_no_filing() {
+        let body = json!({"provenance": {"share_counts": [{
+            "period_ends": ["2025-12-31", "2026-03-31"],
+            "period_starts": [null, null],
+            "accession_numbers": ["0001640147-26-000010"]
+        }]}});
+
+        let expected_result = Err(CheckFailure::new(
+            FileCheck::TableLengths,
+            "Table 'provenance.share_counts.0' has 2 entries in 'period_ends' and 1 in 'accession_numbers'",
         ));
 
         let result = check_table_lengths(FileKind::Company, &body);
