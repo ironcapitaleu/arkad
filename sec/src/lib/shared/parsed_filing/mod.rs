@@ -34,10 +34,10 @@ pub struct ParsedFiling {
     pub member_labels: Vec<MemberLabel>,
     /// The arcs of the calculation linkbase of the filer. A Notes filing has only the groups with a
     /// cash flow total, the operating income, the pretax income, the income tax, the net income available to common
-    /// shareholders, or cash with restricted cash. An instance filing has every group. Empty if the filing has none, or if one row or arc of its linkbase breaks a rule.
+    /// shareholders, cash with restricted cash, or the total of the liabilities and the equity. An instance filing has every group. Empty if the filing has none, or if one row or arc of its linkbase breaks a rule.
     pub filed_sums: Vec<CalculationArc>,
     /// The labels of the children of `filed_sums`. A Notes filing has only the labels of its cash flow statement, its income
-    /// statement, and its statement of comprehensive income.
+    /// statement, its statement of comprehensive income, and its balance sheet.
     pub line_labels: LineLabels,
     /// The raw document of the facts and the filing.
     pub source: SourceDocument,

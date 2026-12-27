@@ -139,15 +139,30 @@ then the highest accession number.
 
 One entry per company. The screener filters and sorts these columns in the browser.
 
-The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
-of the four quarterly values. It is `null` if one of the four values is missing, or if the first
-and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+The trailing twelve months (TTM) are the four quarters up to the latest quarter, as "Latest Quarter" says. A
+TTM value is the sum of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days
+apart. Three quarters of twelve weeks, as PepsiCo reports them, span 252 days.
+
+If the four quarters give no sum, the TTM value comes from the year and the year to date
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):
+
+- At the end of a fiscal year, it is the value of the year.
+- At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
+  2025, plus the nine months of 2026, less the nine months of 2025.
+- The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
+  months lie 355 to 375 days apart.
+- The year must fit two values: its longest part, such as its nine months, and the same months that the formula subtracts.
+  A shorter value fits if it has the kind of the year, if both are confirmed, or if it is `none-reported`.
+  A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
+- No shorter value of another kind exceeds the year, unless both are confirmed.
+
+If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the newest two values are of
-two kinds, the TTM is `null`, because its quarters can be of two kinds. Two **confirmed values** always fit: the calculation
+two kinds, the four quarters give no sum, because they can be of two kinds. The year does not fit either, so the TTM is `null`. Two **confirmed values** always fit: the calculation
 linkbase of each filing proves the sum of that filing. No rule compares the lines of the two filings
 ([ADR 0177](../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 1). A value is confirmed if its rule is of the kind
 `filed-sum`, or of a kind that starts with `confirmed-`. The rest of such a kind counts as the kind. The kind follows from the rule of the value:
@@ -166,11 +181,17 @@ quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
+**Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
+`Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
+`Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. In two cases, the
+latest quarter of the company file counts. No quarter has such a `Revenue`, or the latest one lies more than
+400 days before the latest quarter.
+
 | Column | Value |
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the latest quarter of the company file |
+| `latest_quarter_end` | The end of the latest quarter, as "Latest Quarter" says |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one |
 | `template` | The industry template, as in the company file |
@@ -277,15 +298,18 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
-  - `NetIncome` values add period ends by the same rules in two places:
-    - **In a gap**: between two `Revenue` period ends of the company in the block. The end must lie at
-      least 75 days from the nearest `Revenue` period end on both sides. If two such ends lie less than
-      75 days apart, neither counts
-      ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)).
-    - **After the latest `Revenue` period end**, in two cases. The company has no `Revenue` in the
-      block, or its latest `NetIncome` period end lies more than 400 days after its latest `Revenue`
-      period end. A distance of more than 400 days means five quarters or two
-      years.
+  - `NetIncome` values add period ends by the same rules, before, between, and after the `Revenue` period
+    ends of the company in the block
+    ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)). Three conditions hold:
+    - The end lies at least 75 days from the nearest `Revenue` period end on each side that has one.
+    - Before the first and after the latest `Revenue` period end, the `NetIncome` value spans at least 75
+      days. So the first weeks of a new company are no quarter.
+    - If two ends that meet these conditions lie less than 75 days apart, neither counts.
+
+    In two cases, each `NetIncome` period end after the latest `Revenue` period end counts without these
+    conditions. The company has no `Revenue` in the block, or its latest `NetIncome` period end lies more
+    than 400 days after its latest `Revenue` period end. A distance of more than 400 days means five
+    quarters or two years.
 
     A bank, a fund, or a company without sales reports net income but no revenue. Some companies stop
     tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their

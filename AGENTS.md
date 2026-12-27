@@ -62,6 +62,12 @@ Example: `ListRepository` is a standalone trait with its own `Key`, so a caller 
 `get`, and `ReadRepository` stays unchanged. The marker `ReadListRepository` combines the two
 ([`repository_listing.md`](storage/design/data_model/repository_listing.md), "The Trait").
 
+### Missing or Wrong Figures
+
+Fixed rules make every figure in the product, from an API or a published data file. No machine learning and no scraping
+takes part ([ADR 0195](docs/adr/0195-fixed-rules-make-every-figure.md)). If a figure is missing or wrong, follow the
+[`data-quality` skill](.claude/skills/data-quality/SKILL.md).
+
 ### Architecture Decision Records
 
 An ADR records one decision that later work must follow, with the facts and assumptions behind it

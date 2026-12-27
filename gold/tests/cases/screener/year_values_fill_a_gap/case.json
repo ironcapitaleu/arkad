@@ -1,0 +1,6 @@
+{
+  "description": "The quarter of 2025-12-31 is missing, so the latest four quarters give no sum. The block `trailing` gives the revenue of 50 and the free cash flow of 30 - 20.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

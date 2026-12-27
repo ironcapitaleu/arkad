@@ -194,7 +194,7 @@ Each output table has one SQL file of the same name, and each is clustered by `c
 | `tickers` | Company in the SEC file | `cik`, `tickers` (`ARRAY<STRING>`, the main ticker first), `name` (the SEC title) | `companies` |
 | `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
-| `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end` | `financials.*.period_ends` |
+| `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end`, `has_revenue` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value`, `sources` | `financials.*.lines`, `financials.*.derived` |
 | `split_events` | Split that a company reported | `cik`, `filing_id`, `filed`, `ratio` | `shares`, `per_share_lines`, `share_counts.splits` |
 | `shares` | Balance sheet date | `cik`, `period_end`, `shares_outstanding` (`INT64`), `split_factor` (`FLOAT64`) | `shares` |
@@ -215,6 +215,10 @@ value. It fills both lines of Amazon, Meta, and Alphabet, and `OperatingExpenses
 reads it. [`../DESIGN.md`, "`screener.json`"](../DESIGN.md#screenerjson) defines it. `statement_lines`
 holds it because that step already reads each fact
 ([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
+
+The block `trailing` of `statement_lines` holds the twelve months that end at a quarter end, from the value of a year and
+the values of the year to date. `screener` reads it if the four quarters give no sum. `statement_periods`
+has no such block, so no other table and no file shows these rows.
 
 `statement_lines.filed` is the filing date of the value. `per_share_lines` uses it to apply each
 split filed after the value. A row of `metrics` sets exactly one of `value` and `amount`. An amount

@@ -1,0 +1,46 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-27",
+    "concept": "Revenue",
+    "value": 16,
+    "derived": false,
+    "trailing_value": 16
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-21",
+    "concept": "Revenue",
+    "value": 12,
+    "derived": false,
+    "trailing_value": 12
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-13",
+    "concept": "Revenue",
+    "value": 12,
+    "derived": false,
+    "trailing_value": 12
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-09-05",
+    "concept": "Revenue",
+    "value": 12,
+    "derived": false,
+    "trailing_value": 12
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-05",
+    "concept": "Revenue",
+    "value": 99,
+    "derived": true
+  }
+]

@@ -146,8 +146,8 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, or cash with restricted cash, and the
-  `pre` rows of the cash flow statement, the income statement, and the statement of comprehensive income that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
+  `num` rows name through `tag` and `version`, the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, the net income available to common shareholders, cash with restricted cash, or the total of the liabilities and the equity, and the
+  `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet that name a line of these groups. The parser turns the `pre` rows into `NotesFacts::line_labels`. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -2652,6 +2652,18 @@ deemed dividend, or participating securities. Such an amount is no share of the 
 have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
 
+**A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
+their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
+two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
+
+- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
+- A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
+
+So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
+A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
+The rule only fills a gap, and if two lines pass, neither counts
+([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
+
 **`PretaxIncome` gets one more part.**
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic` counts if the filing reports no
 `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign`. It comes after the existing part. A
@@ -3428,9 +3440,10 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   `PolicyholderWithdrawals` are separate lines.
 - Apart from `DebtChange`, `StockIssued`, and `ReinsuranceRecoverables`, a part stands for the whole
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
-  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A part of `Revenue` or `PretaxIncome` that
-  the calculation linkbase of the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>` (see
-  "Revenue of Banks, Utilities, and Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
+  `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
+  the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
+  `PretaxIncome`, `NetIncomeAttributableToParent`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
   concept between the part and the total, in the 2026 calculation tree.
@@ -3788,6 +3801,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
+  proves to be the equity of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with a wider
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing

@@ -2436,6 +2436,7 @@ mod tests {
             BalanceSheetConcept::IntangibleAssets.element(),
             BalanceSheetConcept::TemporaryEquity.element(),
             BalanceSheetConcept::ShortTermDebt.element(),
+            BalanceSheetConcept::EquityAttributableToParent.element(),
             BalanceSheetConcept::AdditionalPaidInCapital.element(),
             BalanceSheetConcept::TreasuryStock.element(),
             IncomeStatementConcept::CostOfRevenue.element(),
@@ -5787,6 +5788,22 @@ mod tests {
                         concept("us-gaap", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
                         concept("us-gaap", "ShortTermBorrowings"),
                     ],
+                },
+            ),
+            (
+                BalanceSheetConcept::EquityAttributableToParent.element(),
+                PartAliases {
+                    rule: rule("us-gaap/part/equity-attributable-to-parent@1"),
+                    parts: vec![],
+                    own_other_parts: vec![],
+                    other_part_totals: vec![],
+                    parts_checked_for_segments: vec![],
+                    parts_only_proven: vec![],
+                    narrow_parts: vec![],
+                    parts_proven_on_axis: vec![],
+                    parts_only_without: vec![],
+                    detail_axes: vec![],
+                    other_parts: vec![],
                 },
             ),
             (
@@ -10944,6 +10961,34 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_count_the_line_when_its_name_is_a_purchase_of_power_plants_or_energy_systems() {
+        let names = [
+            "IndependentPowerInvestments",
+            "PaymentsForCostOfEnergySystemsToBeLeased",
+            "CostsOfSolarEnergySystemsLeased",
+            "PaymentsToAcquireSolarPowerSystems",
+            "PaymentsToAcquireBatteryEnergyStorage",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 5];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_sale_of_power_plants_names_no_proceeds() {
+        let name = "SaleOfIndependentPowerInvestments";
+
+        let expected_result = LineSort::Unclear;
+
+        let result = mappings::CAPITAL_EXPENDITURES_WORDS.sort(name, false);
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Returns the sort of a payment for productive assets with each label.
     fn sorts_of_productive_assets(labels: &[&str]) -> Vec<LineSort> {
         labels
@@ -11040,7 +11085,6 @@ mod tests {
             "DisposalAcquisitionOfFixedAssets",
             "AcquisitionOfShips",
             "InvestmentInShips",
-            "CostsOfSolarEnergySystemsLeased",
             "RepaymentsOfAdvancesForConstruction",
             "RepaymentsOfCustomerAdvancesForConstruction",
             "InvestmentsInUnconsolidatedRealEstateEntities",
@@ -11056,7 +11100,7 @@ mod tests {
             "PurchasesOfAssetsFromRelatedParty",
         ];
 
-        let expected_result = vec![LineSort::Unclear; 20];
+        let expected_result = vec![LineSort::Unclear; 19];
 
         let result = sorts(&names);
 

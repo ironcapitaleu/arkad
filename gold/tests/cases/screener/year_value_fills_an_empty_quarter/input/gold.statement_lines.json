@@ -1,0 +1,81 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "CapitalExpenditures",
+    "value": 4,
+    "derived": false,
+    "trailing_value": 4
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "CapitalExpenditures",
+    "value": 4,
+    "derived": false,
+    "trailing_value": 4
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-09-30",
+    "concept": "CapitalExpenditures",
+    "value": 4,
+    "derived": false,
+    "trailing_value": 4
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 99,
+    "derived": true
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "CapitalExpenditures",
+    "value": 20,
+    "derived": true
+  }
+]
