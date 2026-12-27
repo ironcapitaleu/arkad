@@ -95,3 +95,10 @@ the Notes files. For 68 sums with the part and the tax in raw filings of 2026, t
 - The Notes file `2026_06`, read on 2026-12-26, only for the count of the empty fourth quarters.
 - The filings that this ADR names by accession number.
 - The release of the gold files of 2026-12-26.
+
+## Amendment 1 (2026-12-26): The Limit "Only Fills a Gap" Ends Later
+
+Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a value that
+the linkbase shows to be only a part. The limit "only fills a gap" of decision 2 holds for the pretax income until the step
+of ADR 0188 for this figure merges. After that, a proven part still never
+replaces a filed total. A proven total can, if the linkbase shows that the filed line is only a part.

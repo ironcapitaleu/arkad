@@ -401,3 +401,34 @@ sum of its four quarterly values.
 
 - **Synonyms:** TTM.
 - **Related:** Derived Quarter.
+
+## Data Quality
+
+### Answer Key
+
+The figures that a person or an agent read from the original reports, without reading the values of arkad.
+
+- **Related:** Benchmark, Figure.
+
+### Benchmark
+
+A comparison of the figures of a few companies with the answer key.
+
+- **Not to confuse with:** a plausibility check, which finds suspects in all companies and knows no true value. Also
+  not a performance benchmark, which measures the speed or the memory of a program.
+- **Related:** Answer Key.
+
+### Figure
+
+One amount of one line of a company for one period or date, as a reader of the company file sees it.
+
+- **Example:** the revenue of Apple for fiscal year 2025.
+- **Related:** Standardized Fact.
+
+### Proven Figure
+
+A figure for which the filing itself shows that the amount is the whole line, not a part. The proof is a sum of
+the filing that gives the amount, or that contains it.
+
+- **Example:** the capital expenditures that the lines of a proven investing cash flow give.
+- **Related:** Figure.

@@ -106,7 +106,14 @@ Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-11
 A calculation can also prove a part of `PretaxIncome`, with its own test and its own rule ID
 ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md)). Decision 4 holds for the revenue.
 
-## Amendment 2 (2026-12-27): Gains, and the Revenue of a Regulated Utility
+## Amendment 2 (2026-12-26): The Limit "Only Fills a Gap" Ends Later
+
+Decided by the owner. [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md) lets a proven total replace a value that
+the linkbase shows to be only a part. The limit "only fills a gap" of decision 2 holds for the revenue until the step
+of ADR 0188 for this figure merges. After that, a proven part still never
+replaces a filed total. A proven total can, if the linkbase shows that the filed line is only a part.
+
+## Amendment 3 (2026-12-27): Gains, and the Revenue of a Regulated Utility
 
 Decided by the agent of [#1097](https://github.com/ironcapitaleu/arkad/pull/1097), accessed 2026-12-27. It widens
 decision 1 in two places. The other decisions stay.
@@ -148,5 +155,6 @@ decision 1 in two places. The other decisions stay.
 - A filer that gives a second revenue a name with `Gain`, after its costs, gets a revenue that is too low. No case is
   known.
 - A contract revenue part still goes first. NiSource has 5,347.8 million USD for 2023 from that part, and its regulated
-  revenue is 5,505.4 million USD (0001111711-26-000027). The rule only fills a gap, so this value stays.
+  revenue is 5,505.4 million USD (0001111711-26-000027). The revenue step of [ADR
+  0188](0188-names-from-our-rules-sums-from-the-filing.md) covers this case.
 - `TRANSFORM_VERSION` goes to 48. Stored units get the values only after a replay of their filings.

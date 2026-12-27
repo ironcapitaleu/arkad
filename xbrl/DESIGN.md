@@ -1032,7 +1032,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
-  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 2).
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
 - The new parts follow the existing parts, in the order `UtilityRevenue`,
   `ElectricUtilityRevenue`, `OilAndGasRevenue`.
 - **Own other parts.** The own other parts of each new part are its siblings, and the siblings of
