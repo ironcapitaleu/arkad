@@ -25,7 +25,8 @@ tools on its own, so the user does not see these calls. This document names them
 2. **A protocol call needs a valid API key and costs nothing.** The list of free methods is fixed:
    `initialize`, `ping`, `tools/list`, `server/discover`, and the notifications.
 3. **Every other message counts, including one that the server cannot read.** So a new method is
-   never free by accident.
+   never free by accident. One `POST` holds one message. An array of messages costs one call and
+   runs nothing.
 
 ## Options Considered
 

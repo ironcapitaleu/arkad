@@ -41,20 +41,24 @@ flowchart TB
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
   client sends them on its own. A body that the server cannot read, or with another method, costs
   one call.
-- **A body has 64 KB at most.** The server reads the whole body before it counts the call.
+- **A body has 64 KB at most.** The server reads the whole body before it counts the call. A larger
+  body gets `400` and costs nothing.
 - **The server keeps no state between two calls.** Cloud Run can stop the service and start it again
   without a break for the client.
 
 ## Protocol
 
-The library `rmcp` handles the protocol. It knows the revisions of MCP up to 2026-07-28, and an older
-client starts with `initialize`.
+The library `rmcp`, version 3.17, handles the protocol. It accepts the revisions of MCP from 2024-11-05
+to 2026-07-28, the list `ProtocolVersion::KNOWN_VERSIONS` of `rmcp`. A client of a revision before 2026-07-28 starts with `initialize`.
 
 | Message | Answer |
 | ------- | ------ |
 | A request | One JSON body, no stream |
 | A notification | `202` with no body |
-| An unknown method | The error `-32601` of JSON-RPC |
+| An array of messages | `400`. No tool runs, and the body costs one call |
+| An unknown method | The error `-32601` of JSON-RPC, with `404` for revision 2026-07-28 and `200` for an older one |
+| A missing or wrong header of the protocol | `400` |
+| An unknown revision | `400`, with the supported revisions |
 | An unknown tool | The error `-32602` of JSON-RPC |
 | `GET` or `DELETE` | `405`, because the server has no session |
 | A header `Origin` | `403`. A browser sends this header, and no web page calls the server |
@@ -86,7 +90,9 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 | `query` | text | A name, a part of a name, a ticker, or a CIK. Not empty |
 
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
-name, then a name that starts with the text, then a name that holds it.
+name, then a name that starts with the text, then a name that holds it. In each group, a company with a
+ticker comes first, then the shorter name. The search ignores case and signs, so `coca-cola` finds
+`COCA COLA CO`.
 
 ```json
 { "query": "AAPL" }
@@ -108,8 +114,9 @@ name, then a name that starts with the text, then a name that holds it.
 | `periods` | number | 1 to 12, counted back from the latest. Default 5 |
 | `lines` | list of text | 1 to 15 names of a line or a metric. Default: the main lines |
 
-A line with a figure that gold computed from filed figures, such as a fourth quarter, has the key
-`derived`, with one `true` or `false` per period.
+If the file marks a value of a line as derived, such as a fourth quarter, the line has the key
+`derived`, with one `true` or `false` per period. A metric never has the key, because our rules
+compute every metric. The description of the tool says so.
 
 The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
@@ -145,7 +152,8 @@ and `Equity`.
 
 The answer leaves out an entry with no value in the chosen years, because most of these segments
 ended. It holds 40 entries at most. If more remain, it holds the 40 with the largest revenue in the
-latest year, and a note gives the number of the others.
+latest year, and a note gives the number of the others and suggests one `axis`. An entry without a
+revenue in that year ranks last.
 
 ```json
 { "cik": "0000320193", "periods": 2, "axis": "business" }
@@ -171,9 +179,11 @@ latest year, and a note gives the number of the others.
 }
 ```
 
-The example shows one entry of the answer. `name` is the `full_name` of the file. `part_of` is the name
-of the business segment that holds the entry. The value of the entry is already in the value of that
-segment.
+The example shows one entry of the answer. `name` is the `full_name` of the file, or its `name`
+if the file has no `full_name`. `part_of` is the name of the business segment that holds the entry,
+and `null` if none does. The value of the entry is already in the value of that segment. The tool
+looks for the segment in the whole file. If the file has no entry for it, `part_of` is the
+`parent_member` of the file.
 
 ## Answers Without a Figure
 
@@ -181,6 +191,7 @@ segment.
 | ---- | ------ |
 | An empty figure | `null`, never 0. A note says: "null means that we have no value. It does not mean 0." |
 | A main line that the company does not have | `null` for each period, with the same note |
+| Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | An unknown company | A tool error that asks the client to call `find_company` |
 | An unknown line | A tool error that names the lines and metrics of this company |
 | An empty search, or an input outside its rule | A tool error that names the rule |
