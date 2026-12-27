@@ -72,16 +72,17 @@ says "sales to one direct customer represented 22% of total revenue", and tags t
 
 1. **A share with the axis `BusinessSegments` enters only for a company on a checked list.** The list
    `segment_tag_companies` in `gold/sql/refresh_mirror.sql` holds 12 companies. The report of each one states the
-   tagged shares as shares of the total or consolidated revenue. Any other fourth axis still stops the row.
+   tagged shares as shares of the total or consolidated revenue. Any other fourth axis still stops the row. If the
+   filing holds another share of the same customer for the year, the share with the segment stays out.
 2. **Such a share enters only for a year that ends on or after 2023-12-01.** The checked reports state the shares of
-   three years, so nobody checked an older one.
+   three years. An older year has no checked report at all.
 3. **`gold.customers` marks a group of customers by the name of the member.** `is_group` is true for a count with a
    rank, such as `TopTenCustomers`, and for a plural, such as `TwoCustomers`. A page can then show "Ten Largest
-   Customers" apart from the single customers.
+   Customers" apart from the single customers. The company file holds the mark as an optional key, so
+   `schema_version` stays 4.
 
-A rule without a list was rejected, because the tags of both kinds look the same. Of the companies with this axis in
-the SEC Notes file of February 2026, Oshkosh, CVR Energy, Otter Tail, Roku, BWX Technologies, and Callaway tag a share
-of the segment.
+A rule without a list was rejected, because the tags of both kinds look the same. Six companies in the SEC Notes file
+of February 2026 tag a share of the segment: Oshkosh, CVR Energy, Otter Tail, Roku, BWX Technologies, and Callaway.
 
 Measured on 2026-12-27 on the annual reports in the SEC Notes file of February 2026: 30 companies tag 74 shares of
 their own year with this axis. 21 of them have no share without it. The rule for groups was
@@ -92,6 +93,10 @@ Consequences:
 - A company outside the list still has no such share, even if its report states a share of the total revenue. Atlas
   Energy Solutions is one, because it names its second customer `TwoCustomers`. Zebra Technologies and Valaris are
   others, because they give one share per segment and the sum only in the text.
+- Three companies of that file, such as Ginkgo Bioworks, tag one customer in two segments. Their shares stay out. The
+  text of the others, such as ConocoPhillips and Gibraltar, did not settle the meaning, so they are not on the list.
+- `customers` takes a share from the report of its own year. Nobody read the tags of the earlier reports of the 12
+  companies. If one of them tags a share of the segment, a wrong share enters for that year.
 - The companies of the other three Notes files, such as Cardinal Health and Warner Music, were not checked. No text of
   their reports was at hand.
 - If a company on the list starts to tag shares of a segment, a wrong share enters. No rule finds this case.

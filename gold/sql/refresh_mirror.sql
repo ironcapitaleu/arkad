@@ -1,4 +1,4 @@
--- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093.
+-- Table: mirror_share_totals, mirror_share_counts, mirror_average_shares, mirror_filed_amounts, mirror_customer_shares, built_units, build_lock, build_runs. Inputs: silver.unit_manifests, silver.candidates_all_units, silver.as_is_facts_all_units, gold.built_units, gold.build_lock. Tickets: STA-713, STA-772, STA-848, STA-904, STA-912, STA-979, STA-1014, STA-1093, STA-1137.
 -- A script: the body of the procedure `gold.refresh_mirror(mode STRING, build_id STRING)`.
 -- It replaces the rows of the changed units of `candidates` in `mirror_share_totals`,
 -- `mirror_share_counts`, and `mirror_average_shares`, and the rows of the changed units of
@@ -582,7 +582,8 @@ QUALIFY RANK() OVER (
 -- Each share of a customer in the total revenue of the company for one year. A fourth axis makes the share a share
 -- of a part, so such a fact stays out. The exception is the segment axis of a company in `segment_tag_companies`.
 -- Silver sorts the dimensions of a fact by axis, and `BusinessSegments` comes first. So the three axes have fixed
--- places after it.
+-- places after it. A share with a segment also stays out if the filing holds another share of the customer for the
+-- year, because it is then a share of one segment, or one of several parts.
 CREATE OR REPLACE TEMP TABLE refresh_new_customers AS
 SELECT
   filing_id,
@@ -617,7 +618,11 @@ WHERE ARRAY_LENGTH(dimensions) = first_axis + 3
   AND dimensions[SAFE_OFFSET(first_axis + 1)].item.member IN (
     'CustomerConcentrationRisk', 'GovernmentContractsConcentrationRisk'
   )
-  AND dimensions[SAFE_OFFSET(first_axis + 2)].item.axis = 'MajorCustomers';
+  AND dimensions[SAFE_OFFSET(first_axis + 2)].item.axis = 'MajorCustomers'
+QUALIFY first_axis = 0
+  OR COUNT(*) OVER (
+    PARTITION BY filing_id, cik, dimensions[SAFE_OFFSET(first_axis + 2)].item.member, period_end, source, unit_key
+  ) = 1;
 
 -- The first run finds no lock row. If first runs overlap, each can insert one.
 INSERT INTO `${gold}.build_lock` (build_id, locked_at)

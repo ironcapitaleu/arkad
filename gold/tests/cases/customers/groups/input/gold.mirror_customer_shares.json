@@ -11,5 +11,8 @@
   {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "TwoClients2022Client1", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
   {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "SecondCustomerFromTopThreeCustomer", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
   {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "USGovernmentAgencies", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
-  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "AmericanTireDistributorsInc.", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"}
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "AmericanTireDistributorsInc.", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "TopTenant", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "Top1Customer", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"},
+  {"filing_id": "sec:0001709164-26-000010", "cik": "0001709164", "member": "Top10Customers", "benchmark": "SalesRevenueNet", "period_end": "2025-12-31", "share": 0.2, "source": "instance", "unit_key": "2026-02-25"}
 ]

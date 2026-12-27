@@ -234,12 +234,12 @@ WITH
       REGEXP_REPLACE(REGEXP_REPLACE(LOWER(member), r'[^a-z0-9]', ''), r'member$', '') AS name_key,
       -- True if the member is several customers together. It has a count with a rank, such as `TopTenCustomers`, or a
       -- plural, such as `TwoCustomers`. A plural with a number or a letter is one customer, such as `CustomersOne`.
-      -- So is a plural in the name of a company, such as `AmericanTireDistributorsInc.`.
+      -- So are `Top1Customer`, `TopTenant`, and a plural in the name of a company, such as `AmericanTireDistributorsInc.`.
       NOT REGEXP_CONTAINS(member, r'^One[A-Z]|^(First|Second|Third)Customer')
         AND (
           REGEXP_CONTAINS(
             member,
-            r'Top(Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Twenty|Fifty|[0-9])'
+            r'Top((Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Twenty|Fifty)([^a-z]|$)|[2-9]|[1-9][0-9])'
           )
           OR REGEXP_CONTAINS(
             member,

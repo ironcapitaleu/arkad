@@ -43,12 +43,13 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Six keys are optional: `classes` of
+  a fact in `provenance` that an ADR names. Seven keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
-  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), and `large_customers` and
-  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)). A reader that finds
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers` and
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), and `is_group` of an
+  entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
