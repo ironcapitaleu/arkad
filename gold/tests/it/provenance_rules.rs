@@ -68,8 +68,12 @@ const LINES: [CanonicalElementKind; 26] = [
 /// The element that the part rule and the sum of the dividends share. The script picks one of the two rules.
 const ELEMENT_OF_TWO_RULES: &str = "PaymentsOfDividendsCommonStock";
 
-/// The parts of the operating cash flow. The script picks the rule of a fourth quarter from both.
-const OPERATING_CASH_FLOW_PARTS: [&str; 2] = [
+/// The total of the operating cash flow. The script picks its alias, or the sum if the discontinued flow counts too.
+const OPERATING_CASH_FLOW_TOTAL: &str = "NetCashProvidedByUsedInOperatingActivities";
+
+/// The elements of the operating cash flow. The script picks the rule of a fourth quarter from all of them.
+const OPERATING_CASH_FLOW_ELEMENTS: [&str; 3] = [
+    OPERATING_CASH_FLOW_TOTAL,
     "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
     "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
 ];
@@ -151,10 +155,11 @@ fn elements_after(start: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// Returns the rules of the dividends on common stock in a fourth quarter: the sum, then the part.
-fn rules_of_the_dividends_on_common_stock() -> Vec<&'static str> {
+/// Returns the two rules that the script can give `element` in a fourth quarter, in the order of its branch.
+fn rules_of_the_choice(element: &str) -> Vec<&'static str> {
+    let start = format!("WHEN '{element}' THEN IF(");
     let (_, after_start) = FILES
-        .split_once("WHEN 'PaymentsOfDividendsCommonStock' THEN IF(")
+        .split_once(&start)
         .expect("Given the script maps the element, the branch should always be in the text");
     let (branch, _) = after_start
         .split_once("\n      )")
@@ -279,7 +284,7 @@ fn should_map_each_counting_element_to_its_rule_for_fourth_quarters() {
         })
         .filter(|(concept, _)| {
             concept.local_name() != ELEMENT_OF_TWO_RULES
-                && !OPERATING_CASH_FLOW_PARTS.contains(&concept.local_name())
+                && !OPERATING_CASH_FLOW_ELEMENTS.contains(&concept.local_name())
         })
         .map(|(concept, rule)| (concept.local_name().to_owned(), rule.to_string()))
         .chain([(
@@ -318,7 +323,27 @@ fn should_name_the_sum_and_the_part_for_dividends_on_common_stock() {
 
     let expected_result: Vec<String> = total.chain(part).collect();
 
-    let result = rules_of_the_dividends_on_common_stock();
+    let result = rules_of_the_choice(ELEMENT_OF_TWO_RULES);
+
+    assert_eq!(result, expected_result);
+}
+
+#[test]
+fn should_name_the_sum_and_the_alias_for_the_total_operating_cash_flow() {
+    let taxonomy = UsGaap::new();
+    let flows = operating_cash_flow_parts(&taxonomy);
+    let alias = taxonomy
+        .aliases()
+        .iter()
+        .find(|aliases| aliases.element == flows.total)
+        .map(|aliases| aliases.rule.to_string())
+        .expect(
+            "Given the mappings of US GAAP, the operating cash flow should always have aliases",
+        );
+
+    let expected_result = vec![flows.sum_rule.to_string(), alias];
+
+    let result = rules_of_the_choice(OPERATING_CASH_FLOW_TOTAL);
 
     assert_eq!(result, expected_result);
 }

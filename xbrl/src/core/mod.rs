@@ -30,7 +30,7 @@
 //! - [`fiscal_period`]: The fiscal period of a filing as filed.
 //! - [`fiscal_year`]: The fiscal year of a filing as filed.
 //! - [`fiscal_year_end`]: The fiscal year end of a company as a filing states it.
-//! - [`flow_part`]: The cash flow totals of a filing that reports only their two parts.
+//! - [`flow_part`]: The cash flow totals from the flows of the continuing and the discontinued operations.
 //! - [`form`]: The form type of a filing as filed.
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
