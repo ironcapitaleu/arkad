@@ -69,6 +69,138 @@
       "type": "STRING",
       "mode": "NULLABLE",
       "description": "The industry template of the segment: `industrial`, `bank`, `insurer`, `broker_dealer`, or `real_estate`. The same in each fiscal year. Null if no filing gives the member one, and for an entry with a parent"
+    },
+    {
+      "name": "revenue_fact",
+      "type": "RECORD",
+      "mode": "NULLABLE",
+      "description": "The filed fact that the revenue copies. Null for a year without the value, and for a value that no alias rule or part rule copies from one fact",
+      "fields": [
+        {
+          "name": "filing_id",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The ID of the filing of the fact"
+        },
+        {
+          "name": "rule",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The rule that picks the element, such as `us-gaap/alias/revenue@1`"
+        },
+        {
+          "name": "element",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The element as filed, such as `Revenues`"
+        },
+        {
+          "name": "period_start",
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "The first day of the period of the fact"
+        },
+        {
+          "name": "period_end",
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "The last day of the period of the fact"
+        },
+        {
+          "name": "dimensions",
+          "type": "RECORD",
+          "mode": "REPEATED",
+          "description": "Each pair of an axis and a member of the fact",
+          "fields": [
+            {
+              "name": "item",
+              "type": "RECORD",
+              "mode": "NULLABLE",
+              "description": "One axis and its member",
+              "fields": [
+                {
+                  "name": "axis",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The axis, such as `BusinessSegments`"
+                },
+                {
+                  "name": "member",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The member of the axis"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "operating_income_fact",
+      "type": "RECORD",
+      "mode": "NULLABLE",
+      "description": "The filed fact that the operating income copies. Null for a year without the value, and for a value that no alias rule or part rule copies from one fact",
+      "fields": [
+        {
+          "name": "filing_id",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The ID of the filing of the fact"
+        },
+        {
+          "name": "rule",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The rule that picks the element, such as `us-gaap/alias/revenue@1`"
+        },
+        {
+          "name": "element",
+          "type": "STRING",
+          "mode": "NULLABLE",
+          "description": "The element as filed, such as `Revenues`"
+        },
+        {
+          "name": "period_start",
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "The first day of the period of the fact"
+        },
+        {
+          "name": "period_end",
+          "type": "DATE",
+          "mode": "NULLABLE",
+          "description": "The last day of the period of the fact"
+        },
+        {
+          "name": "dimensions",
+          "type": "RECORD",
+          "mode": "REPEATED",
+          "description": "Each pair of an axis and a member of the fact",
+          "fields": [
+            {
+              "name": "item",
+              "type": "RECORD",
+              "mode": "NULLABLE",
+              "description": "One axis and its member",
+              "fields": [
+                {
+                  "name": "axis",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The axis, such as `BusinessSegments`"
+                },
+                {
+                  "name": "member",
+                  "type": "STRING",
+                  "mode": "NULLABLE",
+                  "description": "The member of the axis"
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

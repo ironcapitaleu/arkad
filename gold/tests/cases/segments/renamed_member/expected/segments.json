@@ -21,7 +21,22 @@
     "name_source": "filed",
     "fiscal_year_end": "2025-01-26",
     "revenue": 300,
-    "operating_income": 30
+    "operating_income": 30,
+    "revenue_fact": {
+      "filing_id": "sec:0000000001-25-000023",
+      "rule": "us-gaap/alias/x@1",
+      "element": "Revenues",
+      "period_start": "2024-01-26",
+      "period_end": "2025-01-26",
+      "dimensions": [
+        {
+          "item": {
+            "axis": "BusinessSegments",
+            "member": "ComputeAndNetworkingSegment"
+          }
+        }
+      ]
+    }
   },
   {
     "cik": "0000000001",

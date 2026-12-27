@@ -1,0 +1,6 @@
+{
+  "description": "The provenance names the filed fact of each value of a segment: the element, the amount, the period, the filing, and the dimensions. The rows come in the order of the axis, the parent, the member, and the measure. The revenue of `Other` has no fact and its operating income has a rule without a text, so both have no row. The company has no line with facts, so `values` is empty.",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}
