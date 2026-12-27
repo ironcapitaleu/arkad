@@ -58,5 +58,17 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0001000003-25-000001",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0001000001",
+    "concept": "NetIncome",
+    "period_start": "2024-10-27",
+    "period_end": "2024-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000001-26-000001",
+    "computed_at": "2026-12-27T07:00:00Z"
   }
 ]

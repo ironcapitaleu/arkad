@@ -15,8 +15,8 @@ use xbrl::core::elements::statement::balance_sheet::BalanceSheetGroup;
 use xbrl::core::elements::statement::cash_flow::CashFlowGroup;
 use xbrl::core::elements::statement::income_statement::IncomeStatementGroup;
 use xbrl::core::elements::{
-    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
-    StatementConcept,
+    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, DebtMaturityConcept,
+    DisclosureConcept, IncomeStatementConcept, StatementConcept,
 };
 use xbrl::core::period_identity::Q4_FROM_FY;
 use xbrl::core::taxonomy::Taxonomy;
@@ -33,7 +33,7 @@ const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardi
 const STATEMENT_LINES: &str = include_str!("../../sql/statement_lines.sql");
 
 /// The lines with a section `provenance`.
-const LINES: [CanonicalElementKind; 17] = [
+const LINES: [CanonicalElementKind; 26] = [
     CashFlowConcept::OperatingCashFlow.element(),
     CashFlowConcept::CapitalExpenditures.element(),
     IncomeStatementConcept::Revenue.element(),
@@ -51,6 +51,15 @@ const LINES: [CanonicalElementKind; 17] = [
     BalanceSheetConcept::Liabilities.element(),
     BalanceSheetConcept::Equity.element(),
     BalanceSheetConcept::LongTermDebt.element(),
+    CashFlowConcept::ShareBasedCompensation.element(),
+    IncomeStatementConcept::InterestExpense.element(),
+    DebtMaturityConcept::LongTermDebtIncludingCurrentMaturities.element(),
+    DebtMaturityConcept::DebtDueInYearOne.element(),
+    DebtMaturityConcept::DebtDueInYearTwo.element(),
+    DebtMaturityConcept::DebtDueInYearThree.element(),
+    DebtMaturityConcept::DebtDueInYearFour.element(),
+    DebtMaturityConcept::DebtDueInYearFive.element(),
+    DebtMaturityConcept::DebtDueAfterYearFive.element(),
 ];
 
 /// The element that the part rule and the sum of the dividends share. The script picks one of the two rules.
@@ -114,11 +123,14 @@ fn rules_of_elements() -> BTreeSet<(String, String)> {
         .collect()
 }
 
-/// Returns `true` for a line of the balance sheet. A balance has no fourth quarter from a year and nine months.
+/// Returns `true` for a line of the balance sheet or of the debt note.
+///
+/// A balance has no fourth quarter from a year and nine months.
 const fn is_balance(line: CanonicalElementKind) -> bool {
     matches!(
         line,
         CanonicalElementKind::Statement(StatementConcept::BalanceSheet(_))
+            | CanonicalElementKind::Disclosure(DisclosureConcept::DebtMaturities(_))
     )
 }
 

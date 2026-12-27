@@ -1,10 +1,10 @@
--- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Tickets: STA-710, STA-998.
+-- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Tickets: STA-710, STA-998, STA-1140.
 -- One row per period of the statements of a company: per CIK, block, and period end.
 -- gold/DESIGN.md, "`financials`", defines the period ends of both blocks.
 WITH
   flows AS (
     -- The one-year and one-quarter Revenue and NetIncome values. An instant has no period_start.
-    SELECT cik, concept, period_end, quarters
+    SELECT cik, concept, period_end, quarters, DATE_DIFF(period_end, period_start, DAY) + 1 AS days
     FROM `${gold}.mirror_standardized_facts`
     WHERE concept IN ('Revenue', 'NetIncome')
       AND ARRAY_LENGTH(dimensions) = 0
@@ -22,16 +22,18 @@ WITH
   -- of report from a Notes file is the nearest month end, so it can differ from the exact end of a
   -- 52-53 week year by a few days.
   candidates AS (
-    SELECT DISTINCT flows.cik, 'annual' AS block, flows.concept, flows.period_end
+    SELECT flows.cik, 'annual' AS block, flows.concept, flows.period_end, MAX(flows.days) AS days
     FROM flows
     JOIN annual_reports
       ON annual_reports.cik = flows.cik
       AND ABS(DATE_DIFF(flows.period_end, annual_reports.period_of_report, DAY)) <= 7
     WHERE flows.quarters = 4
-    UNION DISTINCT
-    SELECT cik, 'quarterly' AS block, concept, period_end
+    GROUP BY flows.cik, flows.concept, flows.period_end
+    UNION ALL
+    SELECT cik, 'quarterly' AS block, concept, period_end, MAX(days) AS days
     FROM flows
     WHERE quarters = 1
+    GROUP BY cik, concept, period_end
   ),
   neighbors AS (
     -- The latest period end of each concept, and the nearest Revenue period ends on both sides.
@@ -50,35 +52,40 @@ WITH
     FROM candidates
     WINDOW company_block AS (PARTITION BY cik, block)
   ),
-  gap_ends AS (
-    -- The NetIncome period ends in a gap of the Revenue values: between two Revenue period ends, and
-    -- at least 75 days from both. The shortest quarter spans 84 days, so a nearer end is no quarter
-    -- of its own. If two such ends lie less than 75 days apart, this query does not decide which one is
-    -- right, so neither counts.
+  net_income_ends AS (
+    -- The NetIncome period ends at least 75 days from the nearest Revenue period end on each side that has
+    -- one. The shortest quarter spans 84 days, so a nearer end is no quarter of its own. If two such ends lie
+    -- less than 75 days apart, this query does not decide which one is right, so neither counts.
+    -- Before the first or after the latest Revenue period end, the NetIncome must also span 75 days. So the
+    -- first weeks of a new company, such as a shell company before a merger, are no quarter.
     SELECT cik, block, period_end
     FROM neighbors
     WHERE concept = 'NetIncome'
-      AND DATE_DIFF(period_end, previous_revenue_end, DAY) >= 75
-      AND DATE_DIFF(next_revenue_end, period_end, DAY) >= 75
+      AND (days >= 75 OR (previous_revenue_end IS NOT NULL AND next_revenue_end IS NOT NULL))
+      AND IFNULL(DATE_DIFF(period_end, previous_revenue_end, DAY) >= 75, TRUE)
+      AND IFNULL(DATE_DIFF(next_revenue_end, period_end, DAY) >= 75, TRUE)
     QUALIFY
       IFNULL(DATE_DIFF(period_end, LAG(period_end) OVER ends, DAY) >= 75, TRUE)
       AND IFNULL(DATE_DIFF(LEAD(period_end) OVER ends, period_end, DAY) >= 75, TRUE)
     WINDOW ends AS (PARTITION BY cik, block ORDER BY period_end)
   )
--- The Revenue values set the period ends of a block, and the NetIncome values add the ends in the gaps.
--- After the latest Revenue period end, the NetIncome values add period ends in two cases. The company
--- has no Revenue in the block, or its latest NetIncome period end lies more than 400 days after its
--- latest Revenue period end. Four quarters or one year span at most 371 days, and five quarters at
--- least 455. So a gap of five quarters or two years adds periods, and a shorter gap keeps the TTM
--- values of a quarter whose Revenue is late.
-SELECT cik, block, period_end
-FROM neighbors
-WHERE concept = 'Revenue'
-  OR latest_revenue_end IS NULL
-  OR (
-    period_end > latest_revenue_end
-    AND DATE_DIFF(latest_net_income_end, latest_revenue_end, DAY) > 400
-  )
-UNION DISTINCT
-SELECT cik, block, period_end
-FROM gap_ends
+-- The Revenue values set the period ends of a block, and the NetIncome values add the ends without Revenue.
+-- In two cases, each NetIncome period end after the latest Revenue period end counts, also one less than 75
+-- days from another. The company has no Revenue in the block, or its latest NetIncome period end lies more
+-- than 400 days after its latest Revenue period end.
+-- `has_revenue` is true if a Revenue value sets the period end.
+SELECT cik, block, period_end, LOGICAL_OR(concept = 'Revenue') AS has_revenue
+FROM (
+  SELECT cik, block, period_end, concept
+  FROM neighbors
+  WHERE concept = 'Revenue'
+    OR latest_revenue_end IS NULL
+    OR (
+      period_end > latest_revenue_end
+      AND DATE_DIFF(latest_net_income_end, latest_revenue_end, DAY) > 400
+    )
+  UNION ALL
+  SELECT cik, block, period_end, 'NetIncome' AS concept
+  FROM net_income_ends
+)
+GROUP BY cik, block, period_end

@@ -139,8 +139,8 @@ then the highest accession number.
 
 One entry per company. The screener filters and sorts these columns in the browser.
 
-The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
-of the four quarterly values. It is `null` if one of the four values is missing, or if the first
+The trailing twelve months (TTM) are the four quarters up to the latest quarter, as "Latest Quarter" says. A
+TTM value is the sum of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
@@ -166,11 +166,17 @@ quarter adds to the sum.
 
 A company without quarters still has an entry. Its TTM and balance columns are `null`.
 
+**Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
+`Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
+`Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. In two cases, the
+latest quarter of the company file counts. No quarter has such a `Revenue`, or the latest one lies more than
+400 days before the latest quarter.
+
 | Column | Value |
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the latest quarter of the company file |
+| `latest_quarter_end` | The end of the latest quarter, as "Latest Quarter" says |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one |
 | `template` | The industry template, as in the company file |
@@ -277,15 +283,18 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
-  - `NetIncome` values add period ends by the same rules in two places:
-    - **In a gap**: between two `Revenue` period ends of the company in the block. The end must lie at
-      least 75 days from the nearest `Revenue` period end on both sides. If two such ends lie less than
-      75 days apart, neither counts
-      ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)).
-    - **After the latest `Revenue` period end**, in two cases. The company has no `Revenue` in the
-      block, or its latest `NetIncome` period end lies more than 400 days after its latest `Revenue`
-      period end. A distance of more than 400 days means five quarters or two
-      years.
+  - `NetIncome` values add period ends by the same rules, before, between, and after the `Revenue` period
+    ends of the company in the block
+    ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)). Three conditions hold:
+    - The end lies at least 75 days from the nearest `Revenue` period end on each side that has one.
+    - Before the first and after the latest `Revenue` period end, the `NetIncome` value spans at least 75
+      days. So the first weeks of a new company are no quarter.
+    - If two ends that meet these conditions lie less than 75 days apart, neither counts.
+
+    In two cases, each `NetIncome` period end after the latest `Revenue` period end counts without these
+    conditions. The company has no `Revenue` in the block, or its latest `NetIncome` period end lies more
+    than 400 days after its latest `Revenue` period end. A distance of more than 400 days means five
+    quarters or two years.
 
     A bank, a fund, or a company without sales reports net income but no revenue. Some companies stop
     tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their
@@ -1060,21 +1069,23 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 
 ### `provenance`
 
-The filed facts behind each value of 17 lines, so a user can check a value against the filings. The lines are:
+The filed facts behind each value of 26 lines, so a user can check a value against the filings. The lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
-  `PretaxIncome`, and `NetIncome`.
+  `InterestExpense`, `PretaxIncome`, and `NetIncome`.
 - **Balance sheet:** `CashAndEquivalents`, `ShortTermInvestments`, `Assets`, `Liabilities`, `Equity`, and
   `LongTermDebt`.
-- **Cash flow statement:** `OperatingCashFlow`, `CapitalExpenditures`, `ShareRepurchases`, and
-  `DividendsPaid`.
+- **Cash flow statement:** `OperatingCashFlow`, `CapitalExpenditures`, `ShareBasedCompensation`,
+  `ShareRepurchases`, and `DividendsPaid`.
+- **Debt note:** `LongTermDebtIncludingCurrentMaturities`, `DebtDueInYearOne` to `DebtDueInYearFive`, and
+  `DebtDueAfterYearFive`.
 
- The key is optional in the schema
+The key is optional in the schema
 ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)). Gold writes the key in each file. The
 section holds two lists and one table:
 
-- **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and one sentence
-  for the `reason` of the rule.
+- **`rules`** has one entry per rule that a value of the file uses: `rule`, the `formula`, and the `reason` of the
+  rule in one to three sentences.
 - **`facts`** has one row per filed fact: the `element`, of US GAAP or of the filer, the `value` as filed, `period_start`,
   `period_end`, and the `accession_number` of the filing. A fact is in the currency of the company.
 - **`values`** has one entry per value, sorted by concept, block, and period end:
