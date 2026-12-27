@@ -64,7 +64,7 @@ filed sums confirm the year and the nine months, the two give a quarter, whateve
 ## Amendment 3: Two Zeros Fit, Whatever Their Kinds
 
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
-Decision 4 gets a third exception. If both values are 0, and no shorter value with the same start is above 0, they fit.
+Decision 4 gets a third exception. If both values are 0, and each shorter value with the same start is also 0, they fit.
 This holds for a quarter and for the twelve months from the year to date.
 
 **Reason.** A filer that buys no property can leave the line out of the year and show it with a 0 in the quarters. The year then

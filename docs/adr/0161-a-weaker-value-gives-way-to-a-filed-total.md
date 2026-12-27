@@ -86,8 +86,8 @@ filed sum, or a value that the filed sum of its filing confirms.
 ## Amendment 4: Two Zeros Fit in Gold
 
 Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
-It limits the last part of decision 7. In gold, two values of 0 fit, whatever their kinds, if no shorter value
-with the same start is above 0. This holds for every line except a pretax income of the kinds `alias` and `proven-part`.
+It limits the last part of decision 7. In gold, two values of 0 fit, whatever their kinds, if each shorter
+value with the same start is also 0. This holds for every line except a pretax income of the kinds `alias` and `proven-part`.
 [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the reason and the
 measurement.
 
