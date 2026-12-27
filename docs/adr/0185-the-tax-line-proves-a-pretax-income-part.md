@@ -152,3 +152,74 @@ belong to a company without a file in the release.
   value.
 - Arbor, Welltower, and Hexcel still get no value from their own lines.
 - `TRANSFORM_VERSION` goes to 49. Stored units get the values only after a full replay.
+
+## Amendment 3 (2026-12-27): The Label Names a Standard Element, and the Order Has Two Exceptions
+
+Decided by the agent of [STA-1107](https://linear.app/state-machine/issue/STA-1107), accessed 2026-12-27. The owner asked
+to close the gaps of the largest 1,000 companies with rules, and with the linkbase where the rules give nothing.
+
+**Reason.** Some filers show their pretax income with a standard element that has another meaning. PayPal uses
+`IncomeLossAttributableToParent` (0001633917-26-000024), Phillips 66 uses
+`IncomeLossIncludingPortionAttributableToNoncontrollingInterest`, and American Financial Group uses `OperatingIncomeLoss`
+(0001042046-26-000024). No list can hold these elements, because most filers use them for something else.
+
+Other filers list the tax or the income of equity method investments first in their linkbase, although the income statement
+shows the pretax income first. So decision 1 leaves the wider part of Caterpillar (0000018230-26-000008) and Fiserv
+(0000798354-26-000009) out.
+
+**Decision.**
+
+1. **If neither the wider part nor a line of the filer counts, a standard element can take the place.** It must pass the
+   proof of decision 1, and no other line of the filing can pass it. A gain or a loss with a value in the sum of the tax
+   stops the line, as in Amendment 2.
+2. **Each label of the filer with the word `before` must say that the line is the income before the income tax.** After
+   the word `before`, the label can hold only the tax, words such as `provision for`, and the noncontrolling interest.
+   So "before income taxes and other items" and "before interest and income taxes" do not count. The label
+   of the taxonomy decides only if the filer has no label of its own, as for Energy Transfer (0001276187-26-000013). It
+   is the standard label of the release in use. If that label does not repeat the name of the element, a label that does
+   counts too.
+3. **A label with the word `investment` or `discontinued` before `before` does not count.** Funds such as Rand Capital
+   tax their net investment income, and their gains on investments come after the tax (0000950170-24-025396).
+4. **The order of decision 1 has two exceptions.** If a label of the wider part names the tax first after `before`, another
+   line with a value can stand before the tax in the linkbase. An example is "Income before income taxes and equity in
+   earnings of affiliates". Each label of the filer with `before` must do so, and the label of the taxonomy does not count. The
+   order also says nothing if no other line of the sum has a value. This second exception holds for each line of the proof.
+5. **The rule still only fills a gap in its filing, and its ID stays `us-gaap/proven-part/pretax-income@2`,** because the
+   proof is the same.
+
+**Options.** Measured on 2026-12-27 with a script that models the rule, on the Notes files `2024q1`, `2026_02`, and `2026_08`:
+
+| Option | Result |
+| ------ | ------ |
+| **The proof and the label (chosen)** | Fills 597 empty quarters and years of 215 companies in the release of 2026-12-27 |
+| The proof without the order | Also takes the wider part of First Industrial and Sabra, which add the income of joint ventures before the tax |
+| The proof alone | Also accepts the operating income of filers without interest, and the income of equity method investments of Ball and Freeport-McMoRan |
+| A list of elements | Gives a wrong value for each filer that uses the element with its own meaning |
+
+**Check of the order.** The presentation linkbase shows the order of the income statement. The two exceptions add 367 periods
+of the wider part to the 899 of decision 1. In 364, no other line with a value stands between the wider part and the tax. The
+other three belong to Morningstar (0001289419-24-000010), whose label names the tax first. For other lines, the second
+exception adds 286 periods, all without such a line.
+
+**Check of the amounts.** In 226 periods, a filing reports the alias and also a line that passes the label test. 217 are
+equal. The other nine belong to Perspective Therapeutics, Connexa Sports, Keemo Fashion, and Snap One, and there the alias
+stays. In 116 of 119 periods, the line is the sum of the domestic and the foreign pretax income. In the other three, of
+Nelnet and Arbutus, the line is still the amount that the income statement taxes.
+
+**Present figures.** 996 quarters and years of the release already have the same value. 41 have another one, from another
+filing or from a calculation. In the larger ones, the new value less the tax gives the net income of the filing. For example,
+Driven Brands has a loss of 848 million USD for 2023 (0001804745-24-000008), and the release shows 41 million. Some of the
+others hold the income of equity method investments, which the wider part leaves out.
+
+**Consequences.**
+
+- A filer whose label has another wording, such as "Pretax income", still gets no value.
+- A labeled element can hold the income of equity method investments, and the wider part leaves it out. Both have the same rule
+  ID. If a filer changes from one to the other within a year, the fourth quarter is wrong, as in Amendment 2.
+- No value of a line that the filer names itself is lost in the three Notes files, although more lines now pass the proof.
+- The Notes files hold only the labels of the statements. An instance filing also has the standard label of the
+  element. The label file of Fiserv holds both, so a test has these two labels.
+- An older filing can have a standard label of another release. The rule can take it for a
+  label of the filer, and the wider part can then stay empty. For another element, such a label can
+  decide although the filer has its own label. No such label is known.
+- `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.

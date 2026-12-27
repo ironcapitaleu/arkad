@@ -300,8 +300,8 @@ pub(super) struct Coverage {
 enum EquityIncome {
     /// The filed total can hold the income.
     Possible,
-    /// The proven part leaves the income out. A line that the filer names itself has the same rule, and it can hold
-    /// the income. So the two can differ, but only if the filer changes its element within a year.
+    /// The proven part leaves the income out. A line that the filer names itself, or a standard element that
+    /// a label names, has the same rule, and it can hold the income. So the two can differ, but only if the filer changes its element within a year.
     LeftOut,
 }
 
