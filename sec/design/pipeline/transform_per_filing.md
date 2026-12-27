@@ -116,7 +116,7 @@ SHA-256 against the metadata on each read.
    by `adsh`, `dim` by `dimh`, and `tag` by `tag` and `version`. `sub.tsv` and `dim.tsv` hold about
    81 MB of text in `2025q3` (measured). The `dim.tsv` map takes most of the 463 MB peak of a read
    of `2024q1` (measured). Of `cal.tsv`, it keeps the rows of each selected filing whose
-   group sums up the investing cash flow or the operating income, or has the operating cash flow, the income tax, or
+   group sums up the investing cash flow, the operating income, or the pretax income, or has the operating cash flow, the income tax, or
    cash with restricted cash as a line. `sec::shared::notes_reader` holds this step and steps 3 to 5.
 3. **Select filings.** It keeps the `sub` rows whose form is in `SELECTED_FORMS`, with their
    amendments. This is the same rule as the daily path
@@ -127,7 +127,7 @@ SHA-256 against the metadata on each read.
    K passes over hash buckets after the first row out of order. See [The Split](#the-split).
 5. **Assemble.** For each selected filing, it builds an `xbrl::adapter::edgar::notes::NotesFiling`:
    the `sub` row, the `num` and `txt` rows, the `dim` rows that the rows name through `dimh`, the
-   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash. It adds the provenance of the raw document and sends
+   `tag` rows that the `num` rows name, and the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash. It adds the provenance of the raw document and sends
    the filing to the channel.
 
 `cal.tsv` holds the calculation linkbase of each filing, with the elements of the filer. `negative`

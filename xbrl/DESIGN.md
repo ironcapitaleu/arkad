@@ -146,7 +146,7 @@ Rules of the layout:
   ([`ingestion_paths.md`](../sec/design/pipeline/ingestion_paths.md), "Quoting"). It
   hands `adapter::edgar::notes` the rows of one filing: its `sub` row, its `num` and `txt` rows,
   the `dim` rows that its `num` and `txt` rows name through `dimh`, the `tag` rows that its
-  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, the income tax, or cash with restricted cash. The
+  `num` rows name through `tag` and `version`, and the `cal` rows of the groups with a cash flow total, the operating income, the pretax income, the income tax, or cash with restricted cash. The
   parser turns the `cal` rows into `NotesFacts::filed_sums`, or into none if one row breaks a rule ([ADR 0176](../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). Of the `tag` rows, the parser reads only `datatype`, to restore
   `/shares` (owner, 2026-11-08). In `2026_10`, 1,449 of 1,685 per-share tags are extension tags,
   so a taxonomy plug-in cannot give the data type.
@@ -1033,9 +1033,11 @@ Some filers report their own revenue lines and no concept of the alias list or t
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
 - **Stray total.** A filer can report `Revenues` for an amount that is not the revenue of its income statement. Burlington
   Northern Santa Fe reports 105 million USD for 2025 as a side amount. Its revenue is 23,421 million. A proven part replaces
-  the filed total of the period if both values differ, and if no filed total of the period passes the test of the proven
-  part. For this check, the chain can end at the operating income or at the pretax income. If the calculation proves no
-  part, the filed total stays
+  the filed total of the period if both values differ, and if the calculation uses no filed total of the period. It uses
+  a total in two cases. The total passes the test of the proven part, and the chain ends at the operating income or at
+  the pretax income. Or a sum of one of these incomes adds the total itself with the weight 1, whatever else it adds. The
+  lines give the filed value of the sum, and no line of it is an income. If the calculation proves no part, the
+  filed total stays
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them

@@ -79,7 +79,12 @@ impl Proof {
 /// A **stray total** is a revenue that the alias rule took from the filing, but that the income statement does not
 /// use. For example, Burlington Northern Santa Fe reports `Revenues` of 105 million USD as a side amount, next to a revenue
 /// of 23,421 million USD in the income statement. The proven part replaces the total if both values differ, and if
-/// no chain of sums with the three tests leads from a total to the operating income or to the pretax income.
+/// neither of these holds for a total of the period:
+///
+/// - A chain of sums with the three tests leads from it to the operating income or to the pretax income.
+/// - A sum of one of these incomes adds it with the weight 1 and passes test 3, whatever else the sum adds. A sum
+///   with another income as a line does not count, because a side amount can stand there.
+///
 /// Without a proven part, the total stays.
 ///
 /// The first part of the pretax income is proven if one sum adds it with the weight 1, subtracts the income tax
@@ -138,6 +143,7 @@ pub fn add_proven_parts(
                             if matches!(proof, Proof::LeadsTo(_))
                                 && is_other_total(present, &candidate, whole)
                                 && !leads_any(&whole.concepts, &incomes, &sums, values)
+                                && !stands_in_any(&whole.concepts, &incomes, &sums, values)
                             {
                                 *present = candidate;
                             }
@@ -241,6 +247,24 @@ fn leads_any<'a>(
         sums.by_role
             .values()
             .any(|role| leads_to(line, incomes, role, values, &mut BTreeSet::new()))
+    })
+}
+
+/// Returns `true` if a sum of `incomes` that adds up has one of `lines` with its whole value, and no line of the sum
+/// is an income.
+fn stands_in_any(
+    lines: &[ConceptName],
+    incomes: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    sums.by_role.values().flatten().any(|(sum, arcs)| {
+        incomes.contains(sum)
+            && !arcs.iter().any(|arc| incomes.contains(&arc.child))
+            && lines
+                .iter()
+                .any(|line| is_not_zero(line, values) && has_whole_value(line, arcs))
+            && adds_up(sum, arcs, values)
     })
 }
 
@@ -972,6 +996,55 @@ mod tests {
         ];
 
         let expected_result = filed_total(6411);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_another_income_stands_next_to_it_in_the_pretax_income() {
+        let facts = [
+            ("Revenues", 1000),
+            ("OperatingExpenses", 800),
+            (EQUITY_INCOME, 20),
+            (PRETAX_INCOME, 220),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+        ];
+        let sums = [
+            (PRETAX_INCOME, "Revenues", 1),
+            (PRETAX_INCOME, "OperatingExpenses", -1),
+            (PRETAX_INCOME, EQUITY_INCOME, 1),
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+        ];
+
+        let expected_result = filed_total(1000);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_total_when_it_stands_below_the_operating_income() {
+        let facts = [
+            ("Revenues", 105),
+            (CONTRACT, 900),
+            (COSTS, 700),
+            (INCOME, 200),
+            (PRETAX_INCOME, 305),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, COSTS, -1),
+            (PRETAX_INCOME, INCOME, 1),
+            (PRETAX_INCOME, "Revenues", 1),
+        ];
+
+        let expected_result = proven(900);
 
         let result = revenue(&facts, &sums);
 

@@ -89,8 +89,10 @@ is the operating income of 8,055 million. We show 105 million.
 
 1. The calculation proves the part, as [ADR 0183](0183-a-calculation-proves-a-revenue-part.md) says.
 2. The two values differ.
-3. No filed total of the period passes the same test, with a chain that ends at the operating income or at the pretax
-   income.
+3. The calculation uses no filed total of the period. It uses a total if one of these holds:
+   - The total passes the same test, with a chain that ends at the operating income or at the pretax income.
+   - A sum of one of these incomes adds the total itself, whatever else the sum adds. A sum with another income as a line
+     does not count, because a side amount can stand there.
 
 Only the standard elements of our lists count. The rule names no company. If the calculation proves no part, the filed
 total stays.
@@ -102,7 +104,7 @@ option:
 | ------ | ----------------------------: | ------------------ |
 | Replace each total that differs from a proven part | 380 | In 89 of them, the calculation also proves the total. Boston Beer and Molson Coors report the revenue with and without excise taxes |
 | Test the total only against the operating income | 291 | Apache subtracts all its costs from the total to get its pretax income, so its total is the revenue |
-| **Test the total against both incomes (chosen)** | 288 | Keeps the totals of Apache |
+| **Test the total against both incomes (chosen)** | 288 | Keeps the totals of Apache. The second test of point 3 changes no period of the measurement |
 | A list of the companies with a wrong total | None measured | A new filer with the same error stays wrong |
 
 **Comparison for decision 4.** The script compared each result with the release of 2026-12-27 and with the file `pre.tsv`:
@@ -122,6 +124,11 @@ option:
 | Verra Mobility | First quarter of 2026 | 0001193125-26-209227 | 27.3 | 223.6 |
 | Gaia | Year 2025 | 0001193125-26-096522 | 4.5 | 99.0 |
 
+- **Transform.** The `transform` job ran on the 14 files on a local disk. All 288 replaced periods have the proven part, and
+  the 3 periods of Apache keep the filed total.
+- **Fourth quarters.** In 7 fourth quarters, the year is a proven part and the nine months are a filed total. Each quarter
+  lies between 0.3 and 2.5 times the average quarter of the nine months. So the two kinds still fit in a difference.
+
 The comparison does not cover the other files from before November 2025. The script was not committed.
 
 **Consequences.**
@@ -129,6 +136,8 @@ The comparison does not cover the other files from before November 2025. The scr
 - The rule of a replaced value is `us-gaap/proven-part/revenue@2`. The value of a filed total keeps its rule.
 - A stray total in a filing without a proven part stays.
 - `TRANSFORM_VERSION` goes to 49. Stored units keep the stray totals until a replay of their filings.
+- The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract a stray total of a stored
+  quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part.
 
 ## Sources
 

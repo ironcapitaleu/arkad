@@ -54,7 +54,7 @@ lowers one, or changes a correct figure, it does not merge.
 
 | Part of this page | Today |
 | ----------------- | ----- |
-| Prove: revenue | The linkbase proves a part as the whole. The part gives a missing value. It also replaces a filed total that leads to no income in the linkbase |
+| Prove: revenue | The linkbase proves a part as the whole. The part gives a missing value. It also replaces a filed total that no sum of an income uses |
 | Prove: pretax income | The linkbase proves a part as the whole, only if the synonym rules give no value. It never corrects a value |
 | Prove: operating, investing, and financing cash flow | The linkbase or the change in cash relates the two filed parts, if the filing has no total |
 | Prove: cash | The linkbase shows that an element that can also hold restricted cash is the cash line of the balance sheet, only if the synonym rules give no value |
