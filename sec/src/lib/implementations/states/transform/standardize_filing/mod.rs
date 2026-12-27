@@ -127,7 +127,13 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let flows = add_flow_parts(equity, &copies, &self.input.filed_sums, registry);
+        let flows = add_flow_parts(
+            equity,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
         let summed = add_line_sums(split, &copies, registry);
@@ -669,6 +675,38 @@ mod tests {
             BalanceSheetConcept::EquityAttributableToParent.element(),
         )
         .await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_discontinued_flow_to_the_operating_cash_flow_when_only_the_label_names_it()
+     {
+        let operating = since(7, "NetCashProvidedByUsedInOperatingActivities", "500000000");
+        let line = since(
+            7,
+            "NetCashProvidedByUsedInDiscontinuedOperations",
+            "-40000000",
+        );
+        let change_in_cash = since(
+            7,
+            "CashAndCashEquivalentsPeriodIncreaseDecrease",
+            "460000000",
+        );
+        let input = ParsedFiling {
+            line_labels: LineLabels::from_iter([(
+                line.concept.clone(),
+                "Net cash used in operating activities of discontinued operations".to_owned(),
+            )]),
+            ..quarterly_report("7510", vec![operating, line, change_in_cash])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/proven-sum/operating-cash-flow@1".to_owned(),
+            BigDecimal::from(460_000_000),
+        )];
+
+        let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
 
         assert_eq!(result, expected_result);
     }

@@ -485,6 +485,8 @@ pub struct FilingRows {
   later holds these values. A unit of an older version has no value there, until a full replay writes the unit
   again. The project lead starts the replay. A unit of `transform_version` 65 or later also holds the corrected total of
   a filer that gives the continuing flow the element of the total (Amendment 2 of the same ADR).
+  A unit of `transform_version` 67 or later also holds the totals of a filer whose discontinued flow only the label names
+  (Amendment 3 of the same ADR).
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of
   `transform_version` 66 or later holds these values. A unit of an older version has no value there, until a full replay
