@@ -190,7 +190,7 @@ rule to other lines and leads to the operating income:
 **Consequences.**
 
 - The rule of a replaced value is `us-gaap/proven-part/revenue@2`.
-- Another line of the sum can have a negative value. The proven part is then lower than the smaller part. No measured
+- Another line of the sum can have a negative value. The proven part can then be lower than the smaller part. No measured
   value shows this case.
 - The replay must run before the next annual reports. Otherwise, a fourth quarter can subtract the contract revenue of a
   stored quarterly report from a proven year. After the replay, this can still happen if the quarterly report proves no part.
