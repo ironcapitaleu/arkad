@@ -553,6 +553,8 @@ fn concept_aliases(
             .iter()
             .map(|name| concept(US_GAAP_FAMILY, name))
             .collect(),
+        is_zero_replaced: mappings::ZERO_REPLACED_CONCEPTS
+            .contains(&definition.canonical_element()),
         parts: part_definition.map(|parts| part_aliases(parts, tree)),
         line_total,
         parts_total,
@@ -1139,6 +1141,40 @@ mod tests {
                 CandidateValue::Blocked => None,
             })
             .collect()
+    }
+
+    #[test]
+    fn should_take_the_net_sales_when_the_filed_revenues_are_zero() {
+        let facts = facts_of(&[("Revenues", "0"), ("SalesRevenueNet", "20855000000")]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/revenue@1"),
+            BigDecimal::from(20_855_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::Revenue.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_revenue_of_zero_when_the_company_only_earns_interest() {
+        let facts = facts_of(&[
+            ("Revenues", "0"),
+            ("InterestIncomeExpenseNet", "7151000"),
+            ("NoninterestIncome", "20000"),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/revenue@1"),
+            BigDecimal::from(0),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, IncomeStatementConcept::Revenue.element());
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
@@ -2598,6 +2634,7 @@ mod tests {
                 concept("us-gaap", "RevenuesNetOfInterestExpense"),
                 concept("us-gaap", "RegulatedAndUnregulatedOperatingRevenue"),
             ],
+            is_zero_replaced: true,
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/revenue@2"),
                 parts: vec![
@@ -3057,6 +3094,7 @@ mod tests {
             element: IncomeStatementConcept::NetIncome.element(),
             rule: rule("us-gaap/alias/net-income@1"),
             concepts: vec![concept("us-gaap", "ProfitLoss")],
+            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/net-income@1"),
                 parts: vec![concept("us-gaap", "NetIncomeLoss")],
@@ -3149,6 +3187,7 @@ mod tests {
                 "us-gaap",
                 "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
             )],
+            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/equity@1"),
                 parts: vec![concept("us-gaap", "StockholdersEquity")],
@@ -3785,6 +3824,7 @@ mod tests {
             element: IncomeStatementConcept::OtherComprehensiveIncome.element(),
             rule: rule("us-gaap/alias/other-comprehensive-income@1"),
             concepts: vec![concept("us-gaap", "OtherComprehensiveIncomeLossNetOfTax")],
+            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/other-comprehensive-income@1"),
                 parts: vec![concept(
@@ -3949,6 +3989,7 @@ mod tests {
                 "us-gaap",
                 "ComprehensiveIncomeNetOfTaxIncludingPortionAttributableToNoncontrollingInterest",
             )],
+            is_zero_replaced: false,
             parts: Some(PartAliases {
                 rule: rule("us-gaap/part/comprehensive-income@1"),
                 parts: vec![concept("us-gaap", "ComprehensiveIncomeNetOfTax")],

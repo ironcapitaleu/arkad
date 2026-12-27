@@ -1323,6 +1323,8 @@ mod tests {
     fn should_replace_the_filed_total_when_it_is_zero_in_the_sum_of_the_pretax_income() {
         let facts = [
             ("Revenues", 0),
+            // An other part stops the part rule, so the zero stays the filed total.
+            ("RevenueNotFromContractWithCustomer", 50),
             (PRETAX_INCOME, 200),
             (CONTRACT, 900),
             (COSTS, 700),

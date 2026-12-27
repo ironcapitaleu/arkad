@@ -1022,6 +1022,12 @@ Some filers report their own revenue lines and no concept of the alias list or t
   which a contract revenue part leaves out. `Revenues` goes first, because Alliant Energy and Portland
   General Electric report the element for one line of their revenue
   ([ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4).
+- **Zero next to a revenue.** Some filers report `Revenues` of zero next to the revenue of their income statement. Eaton
+  reports zero and `SalesRevenueNet` of 20,855 million USD for 2015. A zero without dimensions gives way to the first
+  value above zero, from the alias list or then from the parts that no other part blocks. The interest income and the
+  other lines of the line total never replace the zero, because a company without revenue also earns interest.
+  `ConceptAliases::is_zero_replaced` turns the rule on, and only `Revenue` has it
+  ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Proven part.** A filer can report its total under a part, such as the contract revenue, and name another
   revenue inside it in a note. The part rule then gives no value. `core::proven_part::add_proven_parts` runs after
   `resolve_aliases` and before the line sum, on durations without dimensions. It fills a period that has no candidate of
@@ -3496,8 +3502,8 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
     `AmortizationOfValueOfBusinessAcquiredVOBA`.
   - A concept can sit in two alias lists, as `EarningsPerShareBasicAndDiluted` does. A conflict
     finding then names the first of the two standard concepts, in the order of `aliases()`.
-  - The part rule runs only if no concept of the alias list resolves. Of the parts that the filing
-    reports, the first that no other part blocks wins, with confidence `Synonym`.
+  - The part rule runs only if no concept of the alias list resolves, or if the revenue is zero (see "Zero next
+    to a revenue"). Of the parts that the filing reports, the first that no other part blocks wins, with confidence `Synonym`.
   - An other part in the same period and unit blocks the part. For a value without dimensions, it
     blocks in any dimension. For a segment value, "Resolution of a Segment Value" gives the
     rule. Then the

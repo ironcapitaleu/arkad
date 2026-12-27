@@ -31,6 +31,10 @@ pub struct ConceptAliases {
     /// The taxonomy concepts in priority order. Empty if no concept equals the whole standard
     /// concept. Then only the parts and the line total give a value.
     pub concepts: Vec<ConceptName>,
+    /// `true` if a filed zero gives way to a value above zero of the same filing. The value comes from a later
+    /// concept of the list, or from a part that no other part blocks. The standard concept must be a sum of
+    /// lines that are not below zero, because a sum with an offset can be zero next to such a line.
+    pub is_zero_replaced: bool,
     /// The parts that stand for the whole standard concept when no concept of the list resolves.
     pub parts: Option<PartAliases>,
     /// The lines whose sum stands for the standard concept. [`LineTotal::order`] says whether the sum
