@@ -1042,6 +1042,12 @@ Some filers report their own revenue lines and no concept of the alias list or t
   filed total stays. If one filing proves the part and another one does not, a fourth quarter can subtract two different
   revenues
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1).
+- **Smaller part.** The part rule can take a line that is only one part of the revenue. NiSource reports a contract revenue of
+  6,522.8 million USD for 2025. Its calculation adds other revenue of 119.4 million, and the result is `RegulatedOperatingRevenue`.
+  A proven part replaces the value of the part rule if one sum adds that line to it with the weight 1. No line of the sum with a
+  value has a weight below zero, and the lines give the proven part. The proven part is an element of the lists, so a total of
+  the filer with other income does not count
+  ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
   rule never picks it, because a utility with other businesses reports it for one of them
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3).
@@ -2656,7 +2662,8 @@ out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-i
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
 two sums in one role of the calculation linkbase. Both must give their filed value, within the rounding:
 
-- The line adds the retained earnings, and no line of its sum names other owners, a debt, a liability, or temporary equity.
+- The line adds the retained earnings. No line of its sum names other owners, in its name or in a label. None has a name
+  of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
