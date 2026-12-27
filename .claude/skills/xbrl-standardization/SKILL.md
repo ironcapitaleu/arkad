@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.9
+version: 0.3.10
 ---
 
 # XBRL Standardization
@@ -150,6 +150,8 @@ along the tree must not compute it.
   than rank 0, it reports a `Conflict`. If the value key has 0 quarters, a rank with another start never conflicts by length. The conflict blocks the candidate of that filing only if tiers 1 and 2
   would pick the conflicting concept. If the blocked candidate is the newest, the standard concept
   has no value for that period.
+- `core::year_as_quarter::without_years_as_quarters` runs first. It drops a fourth quarter that equals the year if
+  the nine months are not zero. `core/period/q4-from-fy@2` then derives the quarter.
 - `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
   total of costs that its parts and the income contradict.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.

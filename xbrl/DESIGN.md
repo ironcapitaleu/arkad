@@ -67,6 +67,7 @@ xbrl/
       alias.rs             <- tiers 1 and 2 on one filing
       cadence_filter.rs    <- keep a candidate only at the dates its concept has values
       dedup.rs             <- dedup rules of the standardized layer
+      year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity
@@ -4215,6 +4216,28 @@ value is higher, this table decides:
   nine months. Without such a year, it derives nothing.
 
 [ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md) records why.
+
+### Year With the Dates of a Quarter
+
+An annual report can show the year with the dates of its last three months.
+`core::year_as_quarter::without_years_as_quarters` drops such a quarter from the candidates before
+`core::contradicted_total::without_contradicted_totals`
+([ADR 0197](../docs/adr/0197-a-year-with-the-dates-of-a-quarter-gives-way.md)).
+
+- **Test.** The quarter equals a value of the year that ends on the same day, and a filing reports the first nine months
+  of that year. The nine months are larger than the rounding of the values can explain. The quarter lies nearer to each
+  value of the year than to that value less the nine months.
+- **Same line.** All values have the same concept, unit, and dimensions.
+- **Units.** The rule reads amounts of money and amounts per share. An average count of shares can be the same for the
+  quarter and the year, so every count stays.
+- **Replacement.** If another filing gives the quarter, that value counts. Otherwise `core/period/q4-from-fy@2` derives an
+  amount of money without dimensions. Any other quarter stays empty.
+- **Values of a year** never change.
+
+**Known limits.**
+
+- A quarter stays if no filing reports the nine months, or if no filing gives the year its own dates.
+- If the year is wrong, the derived quarter is wrong too.
 
 ### Contradicted Total
 
