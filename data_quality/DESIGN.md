@@ -33,7 +33,7 @@ the basis of the latest split.
 | STM-2 | `cash_flow_mismatch` | The operating, the investing, and the financing cash flow differ from `NetChangeInCash` by more than 0.5% of the largest of the four, and by more than 1 million. They do so with `ExchangeRateEffect` and without it |
 | STM-3 | `comprehensive_income_mismatch` | `NetIncome` and `OtherComprehensiveIncome` differ from `ComprehensiveIncome` by more than 0.5% of the largest of the three, and by more than 1 million |
 | STM-5 | `gross_profit_mismatch` | `Revenue` less `CostOfRevenue` differs from `GrossProfit` by more than 0.5% of the revenue, and by more than 1 million |
-| STM-6 | `operating_income_above_revenue` | `OperatingIncome` of a year or a quarter is above `Revenue`, and at least 1,000,000 |
+| STM-6 | `operating_income_above_revenue` | `OperatingIncome` of a year or a quarter is above `Revenue`, and at least 1 million |
 
 The letters of an ID name the group of the check: figures of a company (`FIG`), share counts (`SHR`), or financial
 statements (`STM`). The Linear document
@@ -66,13 +66,16 @@ Microsoft at 2019-09-30.
 `comprehensive_income_mismatch` skips a period with a noncontrolling interest. One line can then hold the share of the
 parent and another one the whole group, and the file does not tell which.
 
-A frequent cause of a hit is a period with figures from two filings. A later filing changes one figure, and the file keeps
-the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from 0000040533-26-000032, and
+A frequent cause of a hit of `balance_mismatch` is a period with figures from two filings. A later filing changes one
+figure, and the file keeps the other one from the first filing. For General Dynamics at 2025-06-29, the assets come from 0000040533-26-000032, and
 the other total comes from 0000040533-25-000035.
+
+`gross_profit_mismatch` finds nothing where gold calculates `GrossProfit` from the other two lines, because the three
+lines then always add up. `derived` in the company file marks such a value.
 
 `operating_income_above_revenue` finds a revenue that holds only a part of the sales, such as a side amount
 from a note. A revenue of 0 or below zero can be a hit. An operating income equal to the revenue is no hit. The
-threshold of 1,000,000 applies in the currency of the file. It is a first choice, not calibrated.
+threshold of 1 million applies in the currency of the file. It is a first choice, not calibrated.
 
 A revenue below zero can come from a derived quarter, usually the fourth. For example, the year and the nine months
 use different concepts, or the year corrects the earlier quarters. `derived` in the company file marks such a value.
@@ -184,4 +187,6 @@ script. The page needs no network.
 1. Write the rule in a module of its own, with a function `latest_hit`.
 2. Add a variant to `PlausibilityCheck`. The compiler names each `match` that needs it.
 3. Add the variant to `PlausibilityCheck::ALL`. The compiler does not check this step.
-4. Trace a few hits to their filings, and describe the rule and its known false hits here.
+4. Take the ID of the check from the Linear document that the table of the checks names, and add it to the table. An ID
+   that the table skips belongs to a check that is planned.
+5. Trace a few hits to their filings, and describe the rule and its known false hits here.

@@ -7,13 +7,13 @@ use serde_json::Value;
 
 use crate::values::items;
 
-/// The smallest gap of a hit, in the currency of the file. The check allows a gap of this size, because
-/// a company rounds its figures.
+/// The largest gap that is no hit, in the currency of the file. A company rounds its figures, so a small
+/// gap is no fault.
 const TOLERATED_GAP: f64 = 1_000_000.0;
 
-/// The largest line of a comparison, divided by this number, is a gap that the check allows. 200 stands
-/// for 0.5%.
-const TOLERATED_FRACTION: f64 = 200.0;
+/// The base of a comparison, divided by this number, is the largest gap that is no hit. 200 stands for
+/// 0.5%.
+const TOLERANCE_DIVISOR: f64 = 200.0;
 
 /// The statement lines of one fiscal year or of one quarter.
 #[derive(Debug, Clone, Copy)]
@@ -55,7 +55,7 @@ pub fn latest_period(body: &Value, is_hit: impl Fn(Period) -> bool) -> Option<&s
 /// Returns `true` if two figures differ by more than 1 million and by more than 0.5% of the base.
 pub fn differ(left: f64, right: f64, base: f64) -> bool {
     let gap = (left - right).abs();
-    gap > TOLERATED_GAP && gap * TOLERATED_FRACTION > base.abs()
+    gap > TOLERATED_GAP && gap * TOLERANCE_DIVISOR > base.abs()
 }
 
 #[cfg(test)]
@@ -112,29 +112,56 @@ mod tests {
 
     #[test]
     fn should_return_false_when_the_gap_is_1_million() {
-        let result = differ(11_000_000.0, 10_000_000.0, 11_000_000.0);
+        let (left, right, base) = (11_000_000.0, 10_000_000.0, 11_000_000.0);
 
-        assert!(!result);
+        let expected_result = false;
+
+        let result = differ(left, right, base);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_return_true_when_the_gap_is_above_1_million() {
-        let result = differ(11_000_001.0, 10_000_000.0, 11_000_001.0);
+        let (left, right, base) = (11_000_001.0, 10_000_000.0, 11_000_001.0);
 
-        assert!(result);
+        let expected_result = true;
+
+        let result = differ(left, right, base);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_return_false_when_the_gap_is_half_a_percent_of_the_base() {
-        let result = differ(1_000_000_000.0, 995_000_000.0, 1_000_000_000.0);
+        let (left, right, base) = (1_000_000_000.0, 995_000_000.0, 1_000_000_000.0);
 
-        assert!(!result);
+        let expected_result = false;
+
+        let result = differ(left, right, base);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_return_true_when_the_gap_is_above_half_a_percent_of_the_base() {
-        let result = differ(1_000_000_000.0, 994_999_999.0, 1_000_000_000.0);
+        let (left, right, base) = (1_000_000_000.0, 994_999_999.0, 1_000_000_000.0);
 
-        assert!(result);
+        let expected_result = true;
+
+        let result = differ(left, right, base);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_false_when_the_gap_is_small_next_to_a_base_below_zero() {
+        let (left, right, base) = (-1_000_000_000.0, -998_000_000.0, -1_000_000_000.0);
+
+        let expected_result = false;
+
+        let result = differ(left, right, base);
+
+        assert_eq!(result, expected_result);
     }
 }
