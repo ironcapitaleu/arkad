@@ -11,63 +11,14 @@ the repository.
 
 ## Create a Key
 
-You need a computer with a browser and a shell, and an account whose plan has API access.
-`get_segments` needs a plan with the full history. The website cannot create a key, so a request
-creates it.
+You need an account whose plan has API access. `get_segments` needs a plan with the full history.
 
-1. Sign in on `https://arkadic.dev`.
-2. Open the developer tools of the browser on that page, then the console. Run this line. It copies
-   the login token of your session, which ends after a short time. If the browser blocks the paste,
-   type the words that it asks for, such as `allow pasting`.
+1. Sign in on `https://arkadic.dev`, and open `https://arkadic.dev/account/api-keys`.
+2. Select `Create key`, enter a name such as `Claude`, and confirm.
+3. Copy the key into your password manager. The website never shows it again.
 
-   ```js
-   copy(JSON.parse(localStorage.getItem(Object.keys(localStorage).find((key) => key.endsWith("-auth-token")))).access_token)
-   ```
-
-3. Type this command in a shell, and press Enter. Do not copy it, because a copy replaces the token
-   in the clipboard. Then paste the token, and press Enter. The shell does not show the token, and
-   its history does not hold it.
-
-   ```bash
-   read -rs LOGIN_TOKEN
-   ```
-
-   On macOS, type this command instead. It reads the clipboard, because the terminal can cut a long
-   line.
-
-   ```bash
-   LOGIN_TOKEN="$(pbpaste)"
-   ```
-
-4. Create the key.
-
-   ```bash
-   curl -sS -X POST "<api address>/v1/account/api-keys" \
-     -H "Authorization: Bearer $LOGIN_TOKEN" \
-     -H "Content-Type: application/json" \
-     -d '{ "name": "Claude" }'
-   ```
-
-   If the answer is `401`, the token expired or is incomplete. Do steps 1 to 3 again.
-
-5. Copy the value of `data.key` into your password manager. The server never shows it again.
-6. Close the shell, so it forgets the token.
-
-If a person who must not have the key sees it, revoke it. Do steps 1 to 3 again, then list your
-keys. The key to revoke starts with its `display_prefix`, and its `revoked_at` is `null`. Copy its
-`key_id`.
-
-```bash
-curl -sS "<api address>/v1/account/api-keys" -H "Authorization: Bearer $LOGIN_TOKEN"
-```
-
-Then revoke the key. If the command prints nothing, the server revoked it. The key can work for 60
-more seconds.
-
-```bash
-curl -sS -X POST "<api address>/v1/account/api-keys/<key_id>/revoke" \
-  -H "Authorization: Bearer $LOGIN_TOKEN"
-```
+If a person who must not have the key sees it, open the same page and select `Revoke` next to the
+key. The key can work for 60 more seconds.
 
 ## Connect Claude Code
 
