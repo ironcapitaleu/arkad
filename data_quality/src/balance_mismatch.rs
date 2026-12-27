@@ -5,7 +5,7 @@
 
 use serde_json::Value;
 
-use crate::statements::{Period, differ, latest_period};
+use crate::statements::{Period, differ, largest, latest_period};
 
 /// Returns the latest period end at which the assets differ from the liabilities and the equity.
 pub fn latest_hit(body: &Value) -> Option<&str> {
@@ -16,7 +16,7 @@ pub fn latest_hit(body: &Value) -> Option<&str> {
 fn is_hit(period: Period) -> Option<bool> {
     let assets = period.line("Assets")?;
     let claims = period.line("LiabilitiesAndEquity")?;
-    Some(differ(assets, claims, assets.abs().max(claims.abs())))
+    Some(differ(assets, claims, largest(&[assets, claims])))
 }
 
 #[cfg(test)]
