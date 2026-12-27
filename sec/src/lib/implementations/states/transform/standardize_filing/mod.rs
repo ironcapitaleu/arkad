@@ -621,6 +621,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_count_the_debt_issued_once_when_the_filer_gives_it_with_and_without_its_member()
+    {
+        let mut input = combined_report();
+        let mut with_member = since(7, "ProceedsFromIssuanceOfLongTermDebt", "30");
+        with_member.context.dimensions = Dimensions::new([("LegalEntity", "Parent")])
+            .expect("Given one hardcoded pair, the creation should always succeed");
+        input.facts.push(with_member);
+        input
+            .facts
+            .push(since(7, "ProceedsFromIssuanceOfSecuredDebt", "30"));
+
+        let expected_result = vec![(
+            "us-gaap/total/debt-issued@1".to_owned(),
+            BigDecimal::from(30),
+        )];
+
+        let result = values_of(input, CashFlowConcept::DebtIssued.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_give_the_total_assets_of_the_filer_when_a_combined_report_gives_them_under_its_member()
      {
         let input = combined_report();

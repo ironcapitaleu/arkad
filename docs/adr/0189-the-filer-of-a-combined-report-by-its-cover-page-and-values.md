@@ -38,9 +38,10 @@ and `sec`, silver, and gold.
 
    A filing of one registrant can give the column of its parent alone in a note. This column can share the equity
    and the net income with the consolidated statements, but not most other values.
-4. **No sum adds a value without a member to a value of the member.** The two lines can show one amount. For example, the
+4. **No line total or parts total adds a value without a member to a value of the member.** The two lines can show one amount. For example, the
    10-Q of MGE Energy 0001161728-11-000034 gives one issue of debt of 30 million USD under two elements, one of them under
-   its member. If a line of a sum stands only without a member, the other lines of the sum keep the member.
+   its member. If an amount for a line of a sum stands only without the member, the other lines of the sum keep the member.
+   A zero does not count. An upper line and the part that it replaces do not count either, because no sum adds both.
 5. **The rule runs only if the filing reports total assets under members alone.** Every other filing keeps its facts.
 6. **The as-is layer and the inputs of a candidate keep the member.** So each input names a fact as filed.
 
@@ -56,6 +57,7 @@ Measured on 2026-12-26 on the 46 combined reports without total assets in 7 Note
 | Cover page or values, also if the cover page names no other registrant | 5 more filings gain values: four of WGL Holdings and the 10-K of CBL for 2013. Nothing shows that the filing has two registrants, so the column of a parent alone can pass |
 | One different value rejects the member | Loses the 10-K of Cinemark 0001193125-26-056015. It agrees in 79 values and differs in one |
 | Also add the two kinds of lines in one sum | Doubles the debt issued by MGE Energy, 60 instead of 30 million USD. It is the only such sum in the 46 filings |
+| The sum takes only the lines of the member | Also gives 30 million USD for MGE Energy. It can change a present figure, and about 380 filings are not measured. STA-1138 tracks it |
 | Name of the member, such as `ParentCompany` | A guess. `Cnk` and `TangerInc` are names of the filer |
 | The member with the highest total assets | A guess. A subsidiary can have more assets. `CinemarkUsaInc` has 4,472.0 million USD, `Cnk` 4,433.9 million |
 
@@ -66,6 +68,9 @@ In 12 of the 46 filings, values without a member name a member. Each of these va
 - Cinemark and Tanger get statements again. The operating cash flow of Tanger for 2025 is 295.4 million USD.
 - 17 of the 46 filings give no proof and stay empty, such as the funds, WGL Holdings, and Tanger from 2011 to 2014.
 - The limit of half stopped none of the 46 filings. It guards against a case that these filings do not show.
+- **Known limit.** If an amount for a line of a sum stands only without the member, the sum holds only such lines. It can
+  then be too low. The value is the one from before this decision. [STA-1138](https://linear.app/state-machine/issue/STA-1138),
+  accessed 2026-12-27, measures more filings.
 - Gold shows such a value without its filed lines, because `mirror_filed_amounts` holds only facts without dimensions.
 
 ## Sources

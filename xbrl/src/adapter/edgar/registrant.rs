@@ -17,7 +17,7 @@ use crate::core::fact::{AsIsFact, Dimensions, FactKey, FactValue, MemberFamilies
 use crate::core::filing::EntityId;
 use crate::core::finding::Finding;
 use crate::core::taxonomy::Taxonomy;
-use crate::core::taxonomy::reference::ConceptAliases;
+use crate::core::taxonomy::reference::{ConceptAliases, LineTotal};
 use crate::core::taxonomy::registry::Registry;
 
 /// The family of the concepts of the cover page.
@@ -62,8 +62,8 @@ impl<'a> FilerFacts<'a> {
     /// - More values of the member differ from the values without the axis than agree with them. Two zeros do not count.
     ///
     /// A value of the member also stays as filed if the filing gives a value without the member for the same
-    /// concept, period, unit, and other dimensions. The same holds if the filing gives another line of one sum only
-    /// without the member. The two lines can show one amount, so no sum adds both. The plug-ins of `registry` name the
+    /// concept, period, unit, and other dimensions. The same holds if the filing gives an amount for another line
+    /// of one sum only without the member. The two lines can show one amount, so no such sum adds both. The plug-ins of `registry` name the
     /// lines of each sum ([`ConceptAliases::totals`]).
     ///
     /// # Examples
@@ -101,7 +101,7 @@ impl<'a> FilerFacts<'a> {
     /// another line of the same sum.
     fn without_member(facts: &[AsIsFact], member: &str, registry: &Registry<'_>) -> Self {
         let sums = sums_of(facts, registry);
-        let filed: HashSet<FactKey> = facts.iter().map(first_rank).collect();
+        let filed = FiledKeys::new(facts);
         let mut filed_keys = HashMap::new();
         let facts = facts
             .iter()
@@ -116,8 +116,10 @@ impl<'a> FilerFacts<'a> {
                             .filter(|(axis, _)| *axis != LEGAL_ENTITY_AXIS)
                             .map(|(axis, family)| (axis, family.clone())),
                     );
-                    if !filed.contains(&first_rank(&own))
-                        && !has_line_outside(&own, fact, &filed, &sums)
+                    if !filed.all.contains(&first_rank(&own))
+                        && !sums
+                            .iter()
+                            .any(|sum| filed.has_line_outside(&own, fact, sum))
                     {
                         filed_keys.insert(own.key(), fact.key());
                         return own;
@@ -406,38 +408,61 @@ fn without_legal_entity(dimensions: &Dimensions) -> Dimensions {
     .expect("Given the pairs of valid dimensions, a subset of them should always be valid")
 }
 
-/// Returns the lines of each sum of the plug-ins that resolve a concept of `facts`.
-fn sums_of<'r>(facts: &[AsIsFact], registry: &Registry<'r>) -> Vec<BTreeSet<&'r ConceptName>> {
+/// Returns the line totals and parts totals of the plug-ins that resolve a concept of `facts`.
+fn sums_of<'r>(facts: &[AsIsFact], registry: &Registry<'r>) -> Vec<&'r LineTotal> {
     let families: BTreeSet<_> = facts.iter().map(|fact| fact.concept.family()).collect();
     families
         .into_iter()
         .filter_map(|family| registry.resolver(family))
         .flat_map(Taxonomy::aliases)
         .flat_map(ConceptAliases::totals)
-        .map(|total| total.added_and_subtracted_lines().collect())
         .collect()
 }
 
-/// Returns `true` if a sum with the concept of `own` has another line that stands only without the member.
-///
-/// `own` is the fact `with_member` without the axis. A line that stands both with and without the member belongs to
-/// the statement of the member, so it does not count.
-fn has_line_outside(
-    own: &AsIsFact,
-    with_member: &AsIsFact,
-    filed: &HashSet<FactKey>,
-    sums: &[BTreeSet<&ConceptName>],
-) -> bool {
-    let holds = |fact: &AsIsFact, line: &ConceptName| {
-        filed.contains(&FactKey {
+/// The keys of the as-is facts of one filing, without the rank.
+struct FiledKeys {
+    all: HashSet<FactKey>,
+    /// The keys of the numbers other than zero.
+    amounts: HashSet<FactKey>,
+}
+
+impl FiledKeys {
+    fn new(facts: &[AsIsFact]) -> Self {
+        Self {
+            all: facts.iter().map(first_rank).collect(),
+            amounts: facts
+                .iter()
+                .filter(|fact| number(fact).is_some_and(|value| !value.is_zero()))
+                .map(first_rank)
+                .collect(),
+        }
+    }
+
+    /// Returns `true` if `sum` has another line with an amount that stands only without the member, so that the sum
+    /// can count one amount twice.
+    ///
+    /// `own` is the fact `with_member` without the axis. A line that stands both with and without the member belongs
+    /// to the statement of the member, so it does not count. A sum never adds an upper line and its replaced part, so
+    /// such a pair does not count either.
+    fn has_line_outside(&self, own: &AsIsFact, with_member: &AsIsFact, sum: &LineTotal) -> bool {
+        let key_of = |fact: &AsIsFact, line: &ConceptName| FactKey {
             concept: line.clone(),
             ..first_rank(fact)
-        })
-    };
-    sums.iter()
-        .filter(|lines| lines.contains(&own.concept))
-        .flatten()
-        .any(|line| holds(own, line) && !holds(with_member, line))
+        };
+        let replaces = |upper: &ConceptName, part: &ConceptName| {
+            sum.replaced_parts
+                .iter()
+                .any(|(line, parts)| line == upper && parts.contains(part))
+        };
+        sum.added_and_subtracted_lines()
+            .any(|line| *line == own.concept)
+            && sum.added_and_subtracted_lines().any(|line| {
+                self.amounts.contains(&key_of(own, line))
+                    && !self.all.contains(&key_of(with_member, line))
+                    && !replaces(&own.concept, line)
+                    && !replaces(line, &own.concept)
+            })
+    }
 }
 
 /// Returns the key of the fact without its rank, so that two copies share it.
@@ -460,6 +485,10 @@ mod tests {
 
     const FILER_CIK: &str = "0000320193";
     const OTHER_CIK: &str = "0000000002";
+    /// A replaced part of [`SECURITIES_SOLD_AND_MATURED`] in the sum of the proceeds from investments.
+    const SECURITIES_SOLD: &str = "ProceedsFromSaleOfAvailableForSaleSecuritiesDebt";
+    const SECURITIES_SOLD_AND_MATURED: &str =
+        "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities";
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
 
@@ -678,6 +707,83 @@ mod tests {
             ("Assets", "500"),
             ("ProceedsFromIssuanceOfSecuredDebt", "30"),
         ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_upper_line_of_the_member_when_only_its_replaced_part_stands_without_the_member()
+     {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        facts.push(amount(SECURITIES_SOLD, "", "40"));
+        facts.push(amount(SECURITIES_SOLD_AND_MATURED, "Parent", "500"));
+
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "40"),
+            (
+                "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities",
+                "500",
+            ),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_part_of_the_member_when_only_its_upper_line_stands_without_the_member() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        facts.push(amount(SECURITIES_SOLD, "Parent", "40"));
+        facts.push(amount(SECURITIES_SOLD_AND_MATURED, "", "500"));
+
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("ProceedsFromSaleOfAvailableForSaleSecuritiesDebt", "40"),
+            (
+                "ProceedsFromSaleAndMaturityOfAvailableForSaleSecurities",
+                "500",
+            ),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_line_of_the_member_when_the_line_outside_is_zero() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        facts.push(amount("RepaymentsOfConvertibleDebt", "", "0"));
+        facts.push(amount("RepaymentsOfLongTermDebt", "Parent", "500"));
+
+        let expected_result = values(&[
+            ("Assets", "500"),
+            ("RepaymentsOfConvertibleDebt", "0"),
+            ("RepaymentsOfLongTermDebt", "500"),
+        ]);
+
+        let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_line_of_the_member_when_the_line_outside_is_nil() {
+        let mut facts = combined_report();
+        facts.push(cover(REGISTRANT_CIK, "Sub", OTHER_CIK));
+        let mut nil = amount("RepaymentsOfConvertibleDebt", "", "0");
+        nil.value = FactValue::Nil;
+        facts.push(nil);
+        facts.push(amount("RepaymentsOfLongTermDebt", "Parent", "500"));
+
+        let expected_result = values(&[("Assets", "500"), ("RepaymentsOfLongTermDebt", "500")]);
 
         let result = numbers(&FilerFacts::new(&facts, &apple(), &us_gaap_registry()));
 
