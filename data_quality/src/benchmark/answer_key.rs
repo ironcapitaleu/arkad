@@ -369,6 +369,21 @@ mod tests {
     }
 
     #[test]
+    fn should_reject_the_row_when_the_accession_is_blank() {
+        let text = format!("{HEADER}\nTEST,1,,2025-12-31,Revenue,filed,1000,\n");
+
+        let expected_reason = "a required text is blank or has outer spaces";
+
+        let result = AnswerKey::from_csv(&text);
+
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
+    }
+
+    #[test]
     fn should_reject_the_row_when_the_figure_has_an_outer_space() {
         let text = format!("{HEADER}\n{START},Revenue ,filed,1000,\n");
 

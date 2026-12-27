@@ -53,7 +53,15 @@ their true figures. The key is not in the repository, because the repository is 
 
 The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns, such as notes.
-It stops at a duplicate row, a blank text or one with outer spaces, and a value that does not fit its answer.
+
+The read stops at:
+
+- A duplicate row, also with a year end up to 7 days apart, or a key without a row
+- An absent column, or a row with too few or too many cells
+- A value of the wrong type, such as an unknown `answer`
+- A blank text, or one with outer spaces
+- An amount that is not finite
+- A value that does not fit its answer
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
