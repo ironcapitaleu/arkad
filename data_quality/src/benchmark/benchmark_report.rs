@@ -199,11 +199,26 @@ mod tests {
 
     #[test]
     fn should_find_no_figure_when_the_year_has_none() {
-        let figure = "Assets";
+        let period = date(2025, 12, 31);
 
         let expected_result = None;
 
-        let result = annual_figure(&company(), figure, date(2025, 12, 31));
+        let result = annual_figure(&company(), "Assets", period);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_closest_year_when_two_years_end_within_seven_days() {
+        let company = json!({"financials": {"annual": {
+            "period_ends": ["2025-12-27", "2025-12-31"],
+            "lines": {"Revenue": [900, 1_000]},
+        }}});
+        let period = date(2025, 12, 31);
+
+        let expected_result = Some(1_000.0);
+
+        let result = annual_figure(&company, "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -252,6 +267,20 @@ mod tests {
     }
 
     #[test]
+    fn should_take_no_figure_when_the_file_is_of_another_company() {
+        let mut report = BenchmarkReport {
+            figures: vec![result_of(Answer::Filed(1_000.0), None)],
+        };
+
+        let expected_result = vec![result_of(Answer::Filed(1_000.0), None)];
+
+        report.add_company(2, &company());
+        let result = report.figures();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_count_a_missing_figure_only_in_the_complete_score() {
         let report = BenchmarkReport {
             figures: vec![
@@ -293,5 +322,20 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_benchmark_report() {
         implements_auto_traits::<BenchmarkReport>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_figure_result() {
+        implements_auto_traits::<FigureResult>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_outcome() {
+        implements_auto_traits::<Outcome>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_scores() {
+        implements_auto_traits::<Scores>();
     }
 }

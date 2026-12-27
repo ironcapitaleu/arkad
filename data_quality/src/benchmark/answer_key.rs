@@ -9,8 +9,8 @@ use serde::{Deserialize, Deserializer};
 
 use super::AnswerKeyError;
 
-/// The most days between two dates that end the same fiscal year. A year of 52 or 53 weeks ends on a
-/// weekday near the end of the month, and two sources can name either date.
+/// The most days between two dates that end the same fiscal year. A year of 52 or 53 weeks always ends
+/// on the same day of the week, near the end of a month. Two sources can name either date.
 const MAX_DAYS_APART: i32 = 7;
 
 /// The figures that the benchmark expects. It holds at least one entry, and one entry per company,
@@ -308,6 +308,34 @@ mod tests {
         });
 
         let result = AnswerKey::from_csv(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_both_rows_when_the_same_figure_is_of_two_years() {
+        let text = format!(
+            "{HEADER}\n{START},Revenue,filed,1000,\n\
+             TEST,1,0000000001-25-000001,2024-12-31,Revenue,filed,900,\n"
+        );
+
+        let expected_result = Ok(2);
+
+        let result = AnswerKey::from_csv(&text).map(|key| key.entries().len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_both_rows_when_the_same_figure_is_of_two_companies() {
+        let text = format!(
+            "{HEADER}\n{START},Revenue,filed,1000,\n\
+             OTHER,2,0000000002-26-000001,2025-12-31,Revenue,filed,900,\n"
+        );
+
+        let expected_result = Ok(2);
+
+        let result = AnswerKey::from_csv(&text).map(|key| key.entries().len());
 
         assert_eq!(result, expected_result);
     }

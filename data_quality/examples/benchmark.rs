@@ -1,4 +1,7 @@
-//! Prints the two scores of a release, and each figure that is wrong or missing.
+//! # Benchmark
+//!
+//! Prints the two scores of a release. It then lists each wrong, missing, or open figure, and each figure
+//! that we show although the key has none.
 //!
 //! ```sh
 //! cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies
@@ -7,6 +10,7 @@
 //! The repository is public, so keep the key and this output outside it.
 
 use std::error::Error;
+use std::io::ErrorKind;
 use std::path::PathBuf;
 use std::{env, fs};
 
@@ -22,15 +26,24 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut ciks: Vec<u64> = key.entries().iter().map(|entry| entry.cik).collect();
     ciks.dedup();
     for cik in ciks {
-        let file = fs::read(companies.join(format!("{cik:010}.json")))?;
-        report.add_company(cik, &serde_json::from_slice(&file)?);
+        let path = companies.join(format!("{cik:010}.json"));
+        match fs::read(&path) {
+            Ok(file) => report.add_company(cik, &serde_json::from_slice(&file)?),
+            // The figures of a company without a file stay missing.
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                eprintln!("no company file: {}", path.display());
+            }
+            Err(error) => return Err(format!("{}: {error}", path.display()).into()),
+        }
     }
 
     println!("{}", report.scores());
     for figure in report.figures() {
         let outcome = match figure.outcome() {
             Outcome::Wrong => "wrong",
+            Outcome::Missing if matches!(figure.entry.answer, Answer::Open) => "open",
             Outcome::Missing => "missing",
+            Outcome::LeftOut if figure.our_value.is_some() => "not in key",
             Outcome::Correct | Outcome::LeftOut => continue,
         };
         let filed = match figure.entry.answer {

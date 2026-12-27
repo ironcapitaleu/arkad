@@ -56,7 +56,8 @@ The key is a CSV file with one row per company, fiscal year, and figure. Its col
 
 The read stops at:
 
-- A duplicate row, also with a year end up to 7 days apart, or a key without a row
+- Two rows of one company and figure whose year ends are at most 7 days apart
+- A key without a row
 - An absent column, or a row with too few or too many cells
 - A value of the wrong type, such as an unknown `answer`
 - A blank text, or one with outer spaces
@@ -84,10 +85,16 @@ The scores:
 - **Correct:** `Correct` divided by `Correct` and `Wrong`.
 - **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
 
-Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key
-by up to 7 days, because a year of 52 or 53 weeks does not end on a month end. So two rows of the key are
-a duplicate if their year ends are at most 7 days apart. A company file leaves out a line that the company
-does not have, so a misspelled `figure` counts as `Missing`, and the example lists it.
+Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key by
+up to 7 days. A year of 52 or 53 weeks does not end on a month end. A company file leaves out a line that the
+company does not have. So a misspelled `figure` with a filed amount counts as `Missing`, and the example lists
+it.
+
+The example also lists each figure that we show although the answer is `no_such_line` or `no_single_value`. It
+is in no score, because the company file also holds subtotals that no report shows. A person checks it.
+
+A company file adjusts the earnings per share for each later stock split, and the key holds the amount as filed.
+So after a split, a correct figure counts as `Wrong` until a person updates the key.
 
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:
