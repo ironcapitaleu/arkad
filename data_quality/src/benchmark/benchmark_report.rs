@@ -53,6 +53,30 @@ pub struct Scores {
 
 impl BenchmarkReport {
     /// Creates a new [`BenchmarkReport`] in which we show no figure.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use data_quality::benchmark::{AnswerKey, BenchmarkReport};
+    ///
+    /// let key = AnswerKey::from_csv(
+    ///     "ticker,cik,accession,period,figure,answer,filed_value\n\
+    ///      TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000\n",
+    /// )?;
+    /// let company = serde_json::json!({"financials": {"annual": {
+    ///     "period_ends": ["2025-12-31"],
+    ///     "lines": {"Revenue": [1_000]},
+    /// }}});
+    /// let mut report = BenchmarkReport::new(&key);
+    ///
+    /// let expected_result = "correct 1 of 1, complete 1 of 1";
+    ///
+    /// report.add_company(1, &company);
+    /// let result = report.scores().to_string();
+    ///
+    /// assert_eq!(result, expected_result);
+    /// # Ok::<(), data_quality::benchmark::AnswerKeyError>(())
+    /// ```
     #[must_use]
     pub fn new(key: &AnswerKey) -> Self {
         let figures = key

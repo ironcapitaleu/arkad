@@ -25,16 +25,25 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut report = BenchmarkReport::new(&key);
     let mut ciks: Vec<u64> = key.entries().iter().map(|entry| entry.cik).collect();
     ciks.dedup();
+    let mut files_read = 0;
     for cik in ciks {
         let path = companies.join(format!("{cik:010}.json"));
         match fs::read(&path) {
-            Ok(file) => report.add_company(cik, &serde_json::from_slice(&file)?),
+            Ok(file) => {
+                let body = serde_json::from_slice(&file)
+                    .map_err(|error| format!("{}: {error}", path.display()))?;
+                report.add_company(cik, &body);
+                files_read += 1;
+            }
             // The figures of a company without a file stay missing.
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 eprintln!("no company file: {}", path.display());
             }
             Err(error) => return Err(format!("{}: {error}", path.display()).into()),
         }
+    }
+    if files_read == 0 {
+        return Err(format!("no company file of the key in {}", companies.display()).into());
     }
 
     println!("{}", report.scores());

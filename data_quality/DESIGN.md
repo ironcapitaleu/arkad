@@ -86,7 +86,7 @@ The scores:
 - **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
 
 Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key by
-up to 7 days. A year of 52 or 53 weeks does not end on a month end. A company file leaves out a line that the
+up to 7 days. A year of 52 or 53 weeks does not always end on a month end. A company file leaves out a line that the
 company does not have. So a misspelled `figure` with a filed amount counts as `Missing`, and the example lists
 it.
 
@@ -94,7 +94,8 @@ The example also lists each figure that we show although the answer is `no_such_
 is in no score, because the company file also holds subtotals that no report shows. A person checks it.
 
 A company file adjusts the earnings per share for each later stock split, and the key holds the amount as filed.
-So after a split, a correct figure counts as `Wrong` until a person updates the key.
+So after a split, a correct figure counts as `Wrong` until a person updates the key. The same holds if a later
+10-K restates the year, because the company file shows the newest amount.
 
 To score a release, unpack its archive and run the example. Keep the key and the output outside the
 repository:

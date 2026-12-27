@@ -61,4 +61,4 @@ lowers one, or changes a correct figure, it does not merge.
 | Prove: all others | The linkbase has no part in the value |
 | Show the source | The company file names the facts and the rule for 17 lines. For revenue, pretax income, operating cash flow, cash, and capital expenditures, the rule tells if a filed value is proven. For a derived fourth quarter, it can name the rule without the proof. No field says it for all lines |
 | Checks | They run on each build ([`daily_build.md`](../../gold/design/daily_build.md)) |
-| Benchmark | A local run of the crate `data_quality` gives both scores and lists each wrong or missing figure ([`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark"). It names no source and no cause. The key is not in the repository |
+| Benchmark | A local run of the crate `data_quality` gives both scores and lists each figure to check ([`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark"). It names no source and no cause. The key is not in the repository |
