@@ -1,4 +1,4 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015, STA-1077.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015, STA-1077, STA-1141.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
 -- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
@@ -126,8 +126,9 @@ WITH
   ),
   year_to_date_lines AS (
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end,
-    -- minus the year-to-date value of the same start that ends at the previous quarter end. The
-    -- shortest year-to-date value wins. Both values are of one kind, or both are
+    -- minus the year-to-date value of the same start that ends at the previous quarter end. A filer can
+    -- give the start of one fiscal year a few days apart in two filings, so the starts can differ by 4 days.
+    -- A pair with the same start wins, then the shortest year-to-date value, then the nearest start. Both values are of one kind, or both are
     -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
     -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
     SELECT
@@ -155,7 +156,7 @@ WITH
     JOIN cumulative AS earlier
       ON earlier.cik = later.cik
       AND earlier.concept = later.concept
-      AND earlier.period_start = later.period_start
+      AND ABS(DATE_DIFF(earlier.period_start, later.period_start, DAY)) <= 4
       AND earlier.period_end = quarter_ends.previous_end
       AND earlier.quarters = later.quarters - 1
       AND (
@@ -171,7 +172,12 @@ WITH
     WHERE filed_lines.cik IS NULL
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY quarter_ends.cik, quarter_ends.period_end, later.concept
-      ORDER BY later.quarters, later.period_start DESC
+      ORDER BY
+        earlier.period_start != later.period_start,
+        later.quarters,
+        ABS(DATE_DIFF(earlier.period_start, later.period_start, DAY)),
+        later.period_start DESC,
+        earlier.period_start DESC
     ) = 1
   ),
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period

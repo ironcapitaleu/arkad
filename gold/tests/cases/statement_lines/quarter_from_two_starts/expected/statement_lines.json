@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "OperatingCashFlow",
+    "value": -17648000,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": -17648000,
+    "sources": []
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2024-10-27",
+    "concept": "OperatingCashFlow",
+    "value": 400,
+    "derived": true,
+    "filing_id": "sec:0000000003-25-000002",
+    "filed": "2025-12-11",
+    "trailing_value": 400,
+    "sources": []
+  }
+]

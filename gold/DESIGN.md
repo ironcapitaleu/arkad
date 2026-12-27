@@ -410,15 +410,17 @@ Gold derives the quarter in each quarterly period where the line has no filed va
 quarter of silver:
 
 1. Take the year-to-date value of two, three, or four quarters that ends at the period end.
-2. Take the value of the same start, one quarter shorter, that ends at the previous quarterly
-   period end of the company.
+2. Take the value one quarter shorter that ends at the previous quarterly period end of the company. Its start
+   lies at most 4 days from the start of the first value, because a filer can give the start of one fiscal year
+   differently in two filings
+   ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md)).
 3. Skip the pair if the two values are of two kinds: a filed total, a `narrow-part` or `total`, a
    `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
    `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
    `proven-part`.
-4. The quarter is the first value minus the second. If several pairs exist, the shortest first
-   value wins.
+4. The quarter is the first value minus the second. If several pairs exist, a pair with the same start wins,
+   then the shortest first value, then the pair with the nearest starts.
 
 A per-share value gets no derived quarter. A per-share value of a rule `core/period/` stays out
 of the lines too. A derived quarter takes the filing of its first value. It covers the days after
