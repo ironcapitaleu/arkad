@@ -39,7 +39,7 @@ WITH
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
         -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
-        -- no reported line fits every kind as the earlier value.
+        -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds.
         CASE REGEXP_REPLACE(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)], '^confirmed-', '')
           WHEN 'narrow-part' THEN 'part_or_lines'
           WHEN 'total' THEN 'part_or_lines'
@@ -168,6 +168,7 @@ WITH
       AND (
         earlier.value_kind IN (later.value_kind, 'none_reported')
         OR (earlier.is_confirmed AND later.is_confirmed)
+        OR (earlier.value = 0 AND later.value = 0)
       )
       AND IFNULL(earlier.equity_income = later.equity_income, TRUE)
     LEFT JOIN filed_lines
@@ -200,6 +201,7 @@ WITH
         (
           nine_months.value_kind IN (year.value_kind, 'none_reported')
           OR (nine_months.is_confirmed AND year.is_confirmed)
+          OR (nine_months.value = 0 AND year.value = 0)
         )
         AND IFNULL(nine_months.equity_income = year.equity_income, TRUE),
         year.value - nine_months.value,
@@ -305,6 +307,7 @@ WITH
         part.cik IS NULL
         OR part.value_kind IN (year.value_kind, 'none_reported')
         OR (part.is_confirmed AND year.is_confirmed)
+        OR (part.value = 0 AND year.value = 0)
       )
       AND IFNULL(part.equity_income = year.equity_income, TRUE)
   ),
@@ -357,6 +360,7 @@ WITH
         AND (
           last_year.value_kind IN (year.value_kind, 'none_reported')
           OR (last_year.is_confirmed AND year.is_confirmed)
+          OR (last_year.value = 0 AND year.value = 0)
         )
         AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
     )

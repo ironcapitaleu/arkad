@@ -1,0 +1,6 @@
+{
+  "description": "The year 2025 reports no purchase line, so silver gives 0 with a kind of its own. The nine months of 2025 have a filed 70. The two values contradict each other, so there are no twelve months.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

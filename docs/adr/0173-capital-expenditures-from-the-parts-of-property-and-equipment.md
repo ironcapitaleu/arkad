@@ -61,6 +61,27 @@ Date: 2026-12-26. Decided by the agent of
 filed sums confirm the year and the nine months, the two give a quarter, whatever their kinds. Amendment 1 of
 [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) holds the reason and the measurement.
 
+## Amendment 3: Two Zeros Fit, Whatever Their Kinds
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+Decision 4 gets a third exception. If both values are 0, they fit. This holds for a quarter and for the twelve months from
+the year to date.
+
+**Reason.** A filer that buys no property can leave the line out of the year and show it with a 0 in the quarters. The year then
+has the kind `none-reported`, and the nine months have the kind of a filed total. Amendment 1 covers only the zero of the
+shorter period. HG Holdings, Picard Medical, and Olema Oncology have no trailing free cash flow for this reason. Each kind can miss
+an amount, but here both values say that there is none.
+
+**Measured** on 2026-12-27 in the gold tables of the companies without a trailing free cash flow: 80 of them have a year
+of 0 without a value for the twelve months at its end. For 48 of the 80, no known quarter of that year has another value than 0.
+
+The old and the new SQL on the same rows of all companies: 67 companies get a trailing free cash flow, and none loses one. No
+value changes. The quarters get 613 new values, all of them 0, also for lines such as the dividends paid. The scripts were not
+committed.
+
+**Limit.** If the year is 0 and its months are above 0, the two values still do not fit. The filing of the year then does not
+show the purchase.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the company facts of the 6,139 active companies, with the site data of
