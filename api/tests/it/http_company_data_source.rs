@@ -24,6 +24,14 @@ fn cik(value: &str) -> Cik {
     Cik::parse(value).expect("Given a hardcoded CIK of digits, parsing it should succeed")
 }
 
+/// Returns a client that ignores the proxy settings of the machine.
+fn local_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .no_proxy()
+        .build()
+        .expect("Given no TLS settings, building the client should succeed")
+}
+
 /// Serves `router` on a free local port, and returns a source that reads from it.
 async fn source_of(router: Router) -> HttpCompanyDataSource {
     let listener = TcpListener::bind("127.0.0.1:0")
@@ -33,11 +41,7 @@ async fn source_of(router: Router) -> HttpCompanyDataSource {
         .local_addr()
         .expect("Given a bound listener, its address should be known");
     tokio::spawn(async move { axum::serve(listener, router).await });
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .build()
-        .expect("Given no TLS settings, building the client should succeed");
-    HttpCompanyDataSource::new(client, &format!("http://{address}/data/"))
+    HttpCompanyDataSource::new(local_client(), &format!("http://{address}/data/"))
 }
 
 /// A server that holds the list of companies only.
@@ -174,16 +178,36 @@ async fn should_fail_without_the_address_when_the_server_answers_with_an_error()
 
 #[tokio::test]
 async fn should_read_the_company_when_the_list_cannot_be_read() {
-    let source = source_of(Router::new().fallback(async || APPLE)).await;
+    let broken_list = Router::new()
+        .route(
+            "/data/companies.json",
+            get(async || StatusCode::BAD_GATEWAY),
+        )
+        .route("/data/companies/0000320193.json", get(async || APPLE));
+    let source = source_of(broken_list).await;
     let apple = cik("320193");
 
     let expected_result = Ok("Apple Inc.".to_owned());
 
-    let _ = source.companies().await;
     let result = source
         .company(&apple)
         .await
         .map(|file| file.company.name.clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_fail_when_the_server_has_neither_the_file_nor_the_list() {
+    let source = source_of(Router::new()).await;
+    let apple = cik("320193");
+
+    let expected_result = Err(CompanyDataError::FailedCompanyDataRead {
+        file: "companies.json".to_owned(),
+        reason: "the server has no such file".to_owned(),
+    });
+
+    let result = source.company(&apple).await;
 
     assert_eq!(result, expected_result);
 }
@@ -198,11 +222,7 @@ async fn should_fail_without_the_address_when_no_server_listens() {
             .local_addr()
             .expect("Given a bound listener, its address should be known")
     };
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .build()
-        .expect("Given no TLS settings, building the client should succeed");
-    let source = HttpCompanyDataSource::new(client, &format!("http://{address}"));
+    let source = HttpCompanyDataSource::new(local_client(), &format!("http://{address}"));
 
     let expected_result = Err(CompanyDataError::FailedCompanyDataRead {
         file: "companies.json".to_owned(),

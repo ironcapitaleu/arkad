@@ -36,10 +36,12 @@ pub trait CompanyDataSource: Send + Sync {
     ///
     /// # Errors
     ///
-    /// - Returns [`CompanyDataError::UnknownCompany`] if the list of companies lacks `cik`.
+    /// - Returns [`CompanyDataError::UnknownCompany`] if the source has no file for `cik`, and the
+    ///   list of companies lacks it.
     /// - Returns [`CompanyDataError::FailedCompanyDataRead`] if the file cannot be read, or if the
-    ///   list names `cik` and the source has no file for it.
-    /// - Returns [`CompanyDataError::UnsupportedSchemaVersion`] if its schema is not known.
+    ///   source has no file for `cik` and the list names it or cannot be read.
+    /// - Returns [`CompanyDataError::UnsupportedSchemaVersion`] if the schema of a file that it
+    ///   reads is not known.
     async fn company(&self, cik: &Cik) -> Result<Arc<CompanyFile>, CompanyDataError>;
 }
 
