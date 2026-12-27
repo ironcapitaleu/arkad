@@ -320,6 +320,19 @@ async fn should_answer_409_api_key_limit_reached_when_the_account_holds_ten_acti
 }
 
 #[tokio::test]
+async fn should_answer_409_api_key_name_taken_when_an_active_key_has_the_name() {
+    let repository = repository_with(vec![stored_key(1)]).await;
+    let body = r#"{ "name": "key 1 " }"#;
+
+    let expected_result = (StatusCode::CONFLICT, json!("api_key_name_taken"));
+
+    let response = post_api_key(state(&repository), "Bearer valid-token", body).await;
+    let result = status_and_code(response).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_answer_400_invalid_parameter_problem_when_the_name_is_empty() {
     let repository = Arc::new(FakeApiKeyRepository::default());
     let body = r#"{ "name": "" }"#;

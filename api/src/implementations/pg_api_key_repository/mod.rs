@@ -27,16 +27,18 @@ use crate::traits::api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PE
 pub mod constants;
 
 use constants::{
-    ACCOUNT_LOCK_CLASS, COUNT_ACTIVE_KEYS, INSERT_KEY, LOCK_ACCOUNT, REVOKE_KEY,
-    SELECT_KEY_BY_DIGEST, SELECT_KEYS_BY_ACCOUNT, UPDATE_LAST_USED,
+    ACCOUNT_LOCK_CLASS, INSERT_KEY, LOCK_ACCOUNT, REVOKE_KEY, SELECT_KEY_BY_DIGEST,
+    SELECT_KEYS_BY_ACCOUNT, SELECT_OTHER_ACTIVE_NAMES, UPDATE_LAST_USED,
 };
 
 /// The [`ApiKeyRepository`] that stores the API keys in the Postgres table `access.api_keys`.
 ///
 /// - [`persist`](WriteRepository::persist) takes an advisory lock on the account, inserts the
-///   key, and counts the active keys of the account, in one transaction. If the count passes
-///   [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`], the transaction rolls back. The lock makes a second call
-///   for the account wait until the first one ends, so the count sees the key of the first call.
+///   key, and reads the names of the other active keys of the account, in one transaction. If the
+///   account already has [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] active keys, or one of them has an
+///   [equivalent name](ApiKeyName::is_equivalent_to), the transaction rolls back. The lock makes a
+///   second call for the account wait until the first one ends, so the read sees the key of the
+///   first call.
 /// - [`get`](ReadRepository::get) of an active key that no call used in the last hour starts a
 ///   task that sets `last_used_at`. `get` returns without waiting for the task. If the update
 ///   fails, the task logs a `warn` event, and the call goes on.
@@ -113,16 +115,26 @@ impl WriteRepository for PgApiKeyRepository {
             )
             .await?;
         if record.is_active() {
-            let active_keys: i64 = transaction
-                .query_one(COUNT_ACTIVE_KEYS, &[(&account_id, Type::UUID)])
-                .await?
-                .get("active_keys")?;
-            if usize::try_from(active_keys).unwrap_or(usize::MAX) > MAX_ACTIVE_API_KEYS_PER_ACCOUNT
-            {
+            let other_active_keys = transaction
+                .query(
+                    SELECT_OTHER_ACTIVE_NAMES,
+                    &[(&account_id, Type::UUID), (&key_id, Type::UUID)],
+                )
+                .await?;
+            if other_active_keys.len() >= MAX_ACTIVE_API_KEYS_PER_ACCOUNT {
                 return Err(WriteError::failed_integrity_check(format!(
                     "Account '{}' already has {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys",
                     record.account_id
                 )));
+            }
+            for row in &other_active_keys {
+                let name = ApiKeyName::new(row.get::<String>("name")?).map_err(invalid_column)?;
+                if name.is_equivalent_to(&record.name) {
+                    return Err(WriteError::duplicate_name(format!(
+                        "Account '{}' already has an active API key with the name",
+                        record.account_id
+                    )));
+                }
             }
         }
         transaction.commit().await?;
@@ -253,7 +265,7 @@ mod tests {
     use crate::logging::json_subscriber;
     use crate::shared::key_environment::KeyEnvironment;
     use crate::tests::contracts::api_key_repository as contract;
-    use crate::tests::postgres::test_database;
+    use crate::tests::postgres::{TestDatabase, test_database};
 
     /// Runs one contract check against the repository of a fresh test database.
     macro_rules! run_check {
@@ -331,6 +343,28 @@ mod tests {
             );
         }
         drop(clients);
+    }
+
+    /// Persists `keys` at the same time, and waits until each call ends.
+    async fn persist_at_the_same_time(database: &TestDatabase, keys: Vec<ApiKeyRecord>) {
+        open_connections(&database.pool, keys.len()).await;
+        let barrier = Arc::new(Barrier::new(keys.len()));
+        let creates: Vec<_> = keys
+            .into_iter()
+            .map(|key| {
+                let repository = PgApiKeyRepository::new(database.pool.clone());
+                let barrier = Arc::clone(&barrier);
+                tokio::spawn(async move {
+                    barrier.wait().await;
+                    repository.persist(key).await
+                })
+            })
+            .collect();
+        for create in creates {
+            let _created_or_rejected = create
+                .await
+                .expect("Given a persist that does not panic, the task should always finish");
+        }
     }
 
     /// A pool whose connections fail at once: nothing listens on the reserved port 1.
@@ -419,32 +453,41 @@ mod tests {
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_keep_ten_active_keys_when_creates_run_at_the_same_time() {
         let database = test_database().await;
-        let repository = Arc::new(PgApiKeyRepository::new(database.pool.clone()));
+        let repository = PgApiKeyRepository::new(database.pool.clone());
         for number in 1..=9 {
             repository
                 .persist(active_key(number))
                 .await
                 .expect("Given fewer than 10 active keys, the persist should always succeed");
         }
-        open_connections(&database.pool, 5).await;
-        let barrier = Arc::new(Barrier::new(5));
-        let creates: Vec<_> = (10..=14)
-            .map(|number| {
-                let repository = Arc::clone(&repository);
-                let barrier = Arc::clone(&barrier);
-                tokio::spawn(async move {
-                    barrier.wait().await;
-                    repository.persist(active_key(number)).await
-                })
-            })
-            .collect();
-        for create in creates {
-            let _created_or_rejected = create
-                .await
-                .expect("Given a persist that does not panic, the task should always finish");
-        }
+        let keys = (10..=14).map(active_key).collect();
+        persist_at_the_same_time(&database, keys).await;
 
         let expected_result = 10;
+
+        let result = repository
+            .list_by_account(&account(1))
+            .await
+            .expect("Given a reachable test database, the list should always succeed")
+            .len();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_keep_one_active_key_when_creates_with_one_name_run_at_the_same_time() {
+        let database = test_database().await;
+        let repository = PgApiKeyRepository::new(database.pool.clone());
+        let keys = (1..=5)
+            .map(|number| ApiKeyRecord {
+                name: active_key(1).name,
+                ..active_key(number)
+            })
+            .collect();
+        persist_at_the_same_time(&database, keys).await;
+
+        let expected_result = 1;
 
         let result = repository
             .list_by_account(&account(1))
@@ -619,6 +662,30 @@ mod tests {
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_persist_a_revoked_key_when_the_account_holds_ten_active_keys() {
         run_check!(should_persist_a_revoked_key_when_the_account_holds_ten_active_keys);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_return_a_duplicate_name_when_an_active_key_has_the_name_in_another_case() {
+        run_check!(should_return_a_duplicate_name_when_an_active_key_has_the_name_in_another_case);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_persist_a_key_when_only_a_revoked_key_has_the_name() {
+        run_check!(should_persist_a_key_when_only_a_revoked_key_has_the_name);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_persist_a_key_when_only_a_key_of_another_account_has_the_name() {
+        run_check!(should_persist_a_key_when_only_a_key_of_another_account_has_the_name);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit() {
+        run_check!(should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit);
     }
 
     #[tokio::test]

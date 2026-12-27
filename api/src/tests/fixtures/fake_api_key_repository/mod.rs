@@ -20,8 +20,8 @@ use crate::traits::api_key_repository::{ApiKeyRepository, MAX_ACTIVE_API_KEYS_PE
 /// An in-memory [`ApiKeyRepository`] that keeps every key it stores, active and revoked.
 ///
 /// It follows the contract of the trait and passes the checks in
-/// `tests::contracts::api_key_repository`. A `Mutex` makes each call atomic, so the limit holds
-/// for calls at the same time. [`FakeApiKeyRepository::failing`] creates one whose reads by digest
+/// `tests::contracts::api_key_repository`. A `Mutex` makes each call atomic, so the limit and
+/// the rule of the names hold for calls at the same time. [`FakeApiKeyRepository::failing`] creates one whose reads by digest
 /// fail. [`FakeApiKeyRepository::reads`] counts the reads by digest.
 #[derive(Debug, Default)]
 pub struct FakeApiKeyRepository {
@@ -87,13 +87,18 @@ impl WriteRepository for FakeApiKeyRepository {
                 record.key_id
             )));
         }
-        let active_keys = records
+        let mut active_keys = records
             .iter()
-            .filter(|stored| stored.account_id == record.account_id && stored.is_active())
-            .count();
-        if record.is_active() && active_keys >= MAX_ACTIVE_API_KEYS_PER_ACCOUNT {
+            .filter(|stored| stored.account_id == record.account_id && stored.is_active());
+        if record.is_active() && active_keys.clone().count() >= MAX_ACTIVE_API_KEYS_PER_ACCOUNT {
             return Err(WriteError::failed_integrity_check(format!(
                 "Account '{}' already has {MAX_ACTIVE_API_KEYS_PER_ACCOUNT} active API keys",
+                record.account_id
+            )));
+        }
+        if record.is_active() && active_keys.any(|key| key.name.is_equivalent_to(&record.name)) {
+            return Err(WriteError::duplicate_name(format!(
+                "Account '{}' already has an active API key with the name",
                 record.account_id
             )));
         }

@@ -30,6 +30,15 @@ pub enum WriteError {
         reason: String,
     },
 
+    /// The write gives a record a name that another record of the same owner holds.
+    ///
+    /// The store defines who the owner is and when two names are the same.
+    #[error("[DuplicateName] Another record of the owner holds the name, Reason: '{reason}'")]
+    DuplicateName {
+        /// Human-readable explanation of which name is a duplicate.
+        reason: String,
+    },
+
     /// The write violates a data-integrity invariant (check constraint, balance sheet identity).
     #[error("[FailedIntegrityCheck] Data integrity or invariant violated, Reason: '{reason}'")]
     FailedIntegrityCheck {
@@ -49,6 +58,14 @@ impl WriteError {
     #[must_use]
     pub fn conflicting_write(reason: impl Into<String>) -> Self {
         Self::ConflictingWrite {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a [`WriteError::DuplicateName`] from the given reason.
+    #[must_use]
+    pub fn duplicate_name(reason: impl Into<String>) -> Self {
+        Self::DuplicateName {
             reason: reason.into(),
         }
     }
@@ -211,6 +228,17 @@ mod tests {
 
         let expected_result =
             "[ConflictingWrite] Write conflicts with existing data, Reason: 'duplicate accession'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_format_display_with_bracketed_name_and_reason_when_the_name_is_a_duplicate() {
+        let error = WriteError::duplicate_name("two keys named 'CI'");
+
+        let expected_result = "[DuplicateName] Another record of the owner holds the name, Reason: 'two keys named 'CI''";
 
         let result = error.to_string();
 

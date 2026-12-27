@@ -71,6 +71,31 @@ impl ApiKeyName {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// Returns `true` if a person reads both names as the same name.
+    ///
+    /// The comparison ignores white space at both ends, and upper and lower case as
+    /// [`str::to_lowercase`] maps them. `==` compares the names as given.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use api::shared::api_key_name::ApiKeyName;
+    ///
+    /// let name = ApiKeyName::new("CI pipeline")?;
+    /// let other = ApiKeyName::new(" ci PIPELINE ")?;
+    ///
+    /// let expected_result = true;
+    ///
+    /// let result = name.is_equivalent_to(&other);
+    ///
+    /// assert_eq!(result, expected_result);
+    /// # Ok::<(), api::shared::api_key_name::InvalidApiKeyName>(())
+    /// ```
+    #[must_use]
+    pub fn is_equivalent_to(&self, other: &Self) -> bool {
+        self.0.trim().to_lowercase() == other.0.trim().to_lowercase()
+    }
 }
 
 impl Display for ApiKeyName {
@@ -171,6 +196,34 @@ mod tests {
         let expected_result = Ok(" CI pipeline ".to_owned());
 
         let result = ApiKeyName::new(value).map(|name| name.as_str().to_owned());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_be_equivalent_when_a_name_differs_only_in_the_case_of_a_non_ascii_letter() {
+        let name = ApiKeyName::new("Zürich")
+            .expect("Given a short hardcoded name, the creation should always succeed");
+        let other = ApiKeyName::new("ZÜRICH")
+            .expect("Given a short hardcoded name, the creation should always succeed");
+
+        let expected_result = true;
+
+        let result = name.is_equivalent_to(&other);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_equivalent_when_a_name_differs_in_a_space_between_words() {
+        let name = ApiKeyName::new("CI pipeline")
+            .expect("Given a short hardcoded name, the creation should always succeed");
+        let other = ApiKeyName::new("CIpipeline")
+            .expect("Given a short hardcoded name, the creation should always succeed");
+
+        let expected_result = false;
+
+        let result = name.is_equivalent_to(&other);
 
         assert_eq!(result, expected_result);
     }

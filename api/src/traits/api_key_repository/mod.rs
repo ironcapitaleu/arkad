@@ -48,8 +48,10 @@ pub use constants::MAX_ACTIVE_API_KEYS_PER_ACCOUNT;
 /// - [`persist`](WriteRepository::persist) stores a new key. It returns
 ///   [`WriteError::ConflictingWrite`] if a stored key has the same digest or the same key ID.
 ///   Otherwise, it returns [`WriteError::FailedIntegrityCheck`] if the record is active and the
-///   account already has [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] active keys. The limit holds when
-///   calls for one account run at the same time. On an error, the store changes nothing.
+///   account already has [`MAX_ACTIVE_API_KEYS_PER_ACCOUNT`] active keys. Otherwise, it returns
+///   [`WriteError::DuplicateName`] if the record is active and an active key of the account has an
+///   [equivalent name](crate::shared::api_key_name::ApiKeyName::is_equivalent_to). Both rules hold
+///   when calls for one account run at the same time. On an error, the store changes nothing.
 /// - [`list_by_account`](ApiKeyRepository::list_by_account) and
 ///   [`revoke`](ApiKeyRepository::revoke) work as their docs say.
 ///
@@ -143,6 +145,38 @@ mod tests {
     #[tokio::test]
     async fn should_persist_a_revoked_key_when_the_account_holds_ten_active_keys() {
         contract::should_persist_a_revoked_key_when_the_account_holds_ten_active_keys(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_return_a_duplicate_name_when_an_active_key_has_the_name_in_another_case() {
+        contract::should_return_a_duplicate_name_when_an_active_key_has_the_name_in_another_case(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_persist_a_key_when_only_a_revoked_key_has_the_name() {
+        contract::should_persist_a_key_when_only_a_revoked_key_has_the_name(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_persist_a_key_when_only_a_key_of_another_account_has_the_name() {
+        contract::should_persist_a_key_when_only_a_key_of_another_account_has_the_name(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit() {
+        contract::should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit(
             FakeApiKeyRepository::default(),
         )
         .await;
