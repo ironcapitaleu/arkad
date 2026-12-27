@@ -52,5 +52,29 @@
     "block": "quarterly",
     "period_end": "2024-09-30",
     "has_revenue": false
+  },
+  {
+    "cik": "0001000014",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000015",
+    "block": "quarterly",
+    "period_end": "2024-03-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0001000015",
+    "block": "quarterly",
+    "period_end": "2025-05-05",
+    "has_revenue": false
+  },
+  {
+    "cik": "0001000015",
+    "block": "quarterly",
+    "period_end": "2025-05-06",
+    "has_revenue": false
   }
 ]

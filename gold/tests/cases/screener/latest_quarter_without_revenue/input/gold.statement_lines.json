@@ -561,5 +561,41 @@
     "value": 100,
     "derived": false,
     "trailing_value": 100
+  },
+  {
+    "cik": "0000000005",
+    "block": "quarterly",
+    "period_end": "2025-05-26",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000005",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
+  },
+  {
+    "cik": "0000000006",
+    "block": "quarterly",
+    "period_end": "2025-05-25",
+    "concept": "Equity",
+    "value": 1000,
+    "derived": false,
+    "trailing_value": 1000
+  },
+  {
+    "cik": "0000000006",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Equity",
+    "value": 1005,
+    "derived": false,
+    "trailing_value": 1005
   }
 ]

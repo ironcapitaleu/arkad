@@ -1,5 +1,5 @@
 {
-  "description": "NetIncome adds the period ends before the first and after the latest Revenue period end of a block, whatever the distance: 90 days before, and 91, 366, or 548 days after. In a block without a Revenue period end, the company takes its NetIncome period ends.",
+  "description": "NetIncome adds the period ends before the first and after the latest Revenue period end of a block, whatever the distance: 90 days before, and 91, 366, or 548 days after. In a block without a Revenue period end, the company takes its NetIncome period ends. If two NetIncome period ends after the latest Revenue lie one day apart, both count at a distance of 401 days (company 15), and neither counts at 400 days (company 14).",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

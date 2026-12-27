@@ -139,8 +139,8 @@ then the highest accession number.
 
 One entry per company. The screener filters and sorts these columns in the browser.
 
-The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
-of the four quarterly values. It is `null` if one of the four values is missing, or if the first
+The trailing twelve months (TTM) are the four quarters up to the latest quarter, as "Latest Quarter" says. A
+TTM value is the sum of the four quarterly values. It is `null` if one of the four values is missing, or if the first
 and the last of the four quarter ends lie less than 260 or more than 290 days apart.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
@@ -286,7 +286,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
   - `NetIncome` values add period ends by the same rules, before, between, and after the `Revenue` period
     ends of the company in the block
     ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md)). Three conditions hold:
-    - The end lies at least 75 days from the nearest `Revenue` period end on both sides.
+    - The end lies at least 75 days from the nearest `Revenue` period end on each side that has one.
     - If two such ends lie less than 75 days apart, neither counts.
     - Before the first and after the latest `Revenue` period end, the `NetIncome` value spans at least 75
       days. So the first weeks of a new company are no quarter.

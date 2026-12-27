@@ -26,5 +26,15 @@
     "latest_quarter_end": "2026-06-30",
     "net_income_ttm": 94,
     "equity": 1005
+  },
+  {
+    "cik": "0000000005",
+    "latest_quarter_end": "2025-05-26",
+    "equity": 1000
+  },
+  {
+    "cik": "0000000006",
+    "latest_quarter_end": "2026-06-30",
+    "equity": 1005
   }
 ]

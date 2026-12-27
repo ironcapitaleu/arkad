@@ -42,5 +42,27 @@
     "fiscal_year_end_month": 12,
     "sic": "7372",
     "latest_filed": "2026-02-15"
+  },
+  {
+    "cik": "0000000005",
+    "name": "Example 5",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
+  },
+  {
+    "cik": "0000000006",
+    "name": "Example 6",
+    "tickers": [
+      "EXM"
+    ],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-15"
   }
 ]
