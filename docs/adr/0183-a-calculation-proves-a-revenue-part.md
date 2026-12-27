@@ -129,9 +129,11 @@ decision 1 in two places. The other decisions stay.
 
 **Decision.**
 
-1. **A gain after the costs does not stop the proof.** The name of the line must hold the word `Gain`, and the line
-   must stand after a cost line in the order of the linkbase. The name of the line only decides that it is no revenue.
-   The value still comes from an element of the parts.
+1. **A gain after the costs does not stop the proof.** The name of the line must hold the word `Gain` and not the word
+   `Revenue`. The line must stand in the sum of the operating income, after a cost line with a value other than zero,
+   in the order of the linkbase. The name of the line only decides that it is no revenue. The value still comes from
+   an element of the parts. A gain inside a revenue total of the filer stops the proof, because the filer counts it as
+   revenue. This limit removes none of the periods of the table below.
 2. **`RegulatedOperatingRevenue` counts only with the proof.** The part rule never picks it, because a utility with
    other businesses reports it for one of them.
 
@@ -146,8 +148,18 @@ decision 1 in two places. The other decisions stay.
 - The second option also accepts license revenue and royalties that a filer shows after its costs, as Carter's,
   Columbia Sportswear, and Oxford Industries do. The value then leaves out revenue. So it lost, although it adds more
   periods and has a higher share of equal values.
-- The contract revenue proof of decision 1 gives 1,567 equal values of 1,845. A filed total goes first, so a value that
-  differs from a filed total never counts.
+- The contract revenue proof of decision 1 gives 1,567 equal values of 1,845. A filed total goes first.
+- In 16 of the 68 periods, the value of the chosen option differs from the filed total. In each of them, the proven part
+  leads to the operating income within the rounding, and the filed total is not the revenue of the income statement:
+
+  | Company | Periods | Filed total |
+  | ------- | ------: | ----------- |
+  | Republic Services | 10 | The revenue before the elimination between its own units |
+  | Cooper-Standard | 2 | 0 |
+  | EnerSys | 2 | 46.4 and 142.9 million USD, next to revenues of 680.0 and 2,011.4 million USD |
+  | Perma-Fix | 2 | 60.0 and 35.9 million USD, next to revenues of 73.5 and 49.5 million USD |
+
+  The filed total still goes first there. This decision does not change those values.
 - `RegulatedOperatingRevenue` passes the proof in 57 periods of 8 companies. In 22 quarters or years of them, the
   release of 2026-12-27 has no revenue. Among these companies are ONE Gas and York Water.
 
