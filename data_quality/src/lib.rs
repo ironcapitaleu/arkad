@@ -53,7 +53,7 @@ pub enum PlausibilityCheck {
     /// The newest 10-K or 10-Q ends more than 20 days after the last period of the figures, or the
     /// company has no figures.
     MissingNewestPeriod,
-    /// The operating income of a period is above its revenue, and at least one million.
+    /// The operating income of a period is above its revenue, and at least 1 million.
     OperatingIncomeAboveRevenue,
     /// The assets of a period differ from the liabilities and the equity by more than 0.5% of the
     /// larger total, and by more than 1 million.

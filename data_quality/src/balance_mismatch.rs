@@ -70,6 +70,17 @@ mod tests {
     }
 
     #[test]
+    fn should_return_none_when_the_gap_is_half_a_percent_of_the_larger_assets() {
+        let body = company(Some(1_000_000_000), Some(995_000_000));
+
+        let expected_result = None;
+
+        let result = latest_hit(&body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_none_when_the_period_has_no_assets() {
         let body = company(None, Some(56_888_000_000));
 
