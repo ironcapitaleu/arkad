@@ -3,6 +3,8 @@
 //! Provides the [`AnswerKey`], the yearly figures that a person or an agent read from the original
 //! reports.
 
+use std::fmt::{self, Display, Formatter};
+
 use jiff::civil::Date;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
@@ -50,6 +52,29 @@ pub enum Answer {
     NoSuchLine,
     /// The report allows more than one figure, and none is the right one.
     NoSingleValue,
+}
+
+impl Answer {
+    /// Returns the amount of the report, or `None` if the answer holds none.
+    #[must_use]
+    pub const fn filed_value(self) -> Option<f64> {
+        match self {
+            Self::Filed(amount) => Some(amount),
+            Self::Open | Self::NoSuchLine | Self::NoSingleValue => None,
+        }
+    }
+}
+
+impl Display for Answer {
+    /// Writes the name of the answer as in the key, such as `no_such_line`.
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Filed(_) => "filed",
+            Self::Open => "open",
+            Self::NoSuchLine => "no_such_line",
+            Self::NoSingleValue => "no_single_value",
+        })
+    }
 }
 
 /// A row of the CSV text.
@@ -439,6 +464,17 @@ mod tests {
             &result,
             Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
         ));
+    }
+
+    #[test]
+    fn should_write_the_name_of_the_key_when_displaying_an_answer() {
+        let answer = Answer::NoSuchLine;
+
+        let expected_result = "no_such_line";
+
+        let result = answer.to_string();
+
+        assert_eq!(result, expected_result);
     }
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
