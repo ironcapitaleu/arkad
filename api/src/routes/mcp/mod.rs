@@ -128,8 +128,9 @@ impl McpServer {
     #[tool(
         description = "Returns lines of the financial statements and metrics of one company, per \
             fiscal year or fiscal quarter. Give the CIK from find_company. A figure marked as \
-            derived comes from other filed figures, such as a fourth quarter. Every metric is \
-            computed from the lines, and a ratio of 0.25 means 25%.",
+            derived comes from other filed figures, such as a fourth quarter. Earnings per \
+            share are adjusted for later stock splits, so an older figure can differ from its \
+            filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%.",
         annotations(read_only_hint = true)
     )]
     async fn get_financials(

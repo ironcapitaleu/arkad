@@ -129,6 +129,9 @@ If a value in the answer is derived, such as a fourth quarter, the line has the 
 one `true` or `false` per period. A metric never has the key, because our rules
 compute every metric. The description of the tool says so.
 
+Earnings per share are adjusted for later stock splits, as in the company file. So an older figure
+can differ from its filing. The line has no mark for it. The description of the tool says so.
+
 The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
