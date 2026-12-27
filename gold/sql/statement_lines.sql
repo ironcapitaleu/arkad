@@ -1,5 +1,7 @@
 -- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-999, STA-1015, STA-1077.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
+-- The block `trailing` holds the twelve months that end at a quarter end, from the values of a year and of the
+-- year to date. Only `screener` reads it.
 -- gold/DESIGN.md, "`financials`" and "Derived Subtotals", defines the lines and the derived values.
 -- `trailing_value` is what a flow of a quarter adds to a sum of four quarters. "`screener.json`" of the
 -- same file defines it. A balance and a per-share value keep their value. This query computes it for the screener, because it already reads each fact.
@@ -120,7 +122,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      zero_without_facts
+      zero_without_facts, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -233,6 +235,63 @@ WITH
       AND fourth.period_end = line.period_end
       AND fourth.concept = line.concept
   ),
+  full_years AS (
+    -- The one-year values of the lines that the screener adds up. A transition period of eleven months also has
+    -- four quarters, so the days decide.
+    SELECT *
+    FROM facts
+    WHERE quarters = 4
+      AND DATE_DIFF(period_end, period_start, DAY) BETWEEN 350 AND 380
+      AND concept IN (
+        'Revenue', 'GrossProfit', 'OperatingIncome', 'PretaxIncome', 'NetIncome', 'ResearchDevelopment',
+        'OperatingCashFlow', 'CapitalExpenditures'
+      )
+  ),
+  trailing_years AS (
+    -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
+    -- the latest year, plus the year to date, less the same months of that year. The year and those
+    -- months fit by the rule of `newest_fourth_quarters`.
+    SELECT cik, period_end, concept, value, filing_id, filed
+    FROM (
+      SELECT
+        quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
+        year.period_end AS year_end, year.computed_at, year.period_start AS year_start
+      FROM quarter_ends
+      JOIN full_years AS year
+        ON year.cik = quarter_ends.cik
+        AND year.period_end = quarter_ends.period_end
+      UNION ALL
+      SELECT
+        quarter_ends.cik, quarter_ends.period_end, year.concept,
+        year.value + this_year.value - last_year.value AS value,
+        this_year.filing_id, this_year.filed,
+        year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start
+      FROM quarter_ends
+      JOIN cumulative AS this_year
+        ON this_year.cik = quarter_ends.cik
+        AND this_year.period_end = quarter_ends.period_end
+        AND this_year.quarters BETWEEN 1 AND 3
+      JOIN full_years AS year
+        ON year.cik = this_year.cik
+        AND year.concept = this_year.concept
+        AND year.period_end = DATE_SUB(this_year.period_start, INTERVAL 1 DAY)
+      JOIN cumulative AS last_year
+        ON last_year.cik = year.cik
+        AND last_year.concept = year.concept
+        AND last_year.period_start = year.period_start
+        AND last_year.quarters = this_year.quarters
+        AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
+        AND (
+          last_year.value_kind IN (year.value_kind, 'none_reported')
+          OR (last_year.is_confirmed AND year.is_confirmed)
+        )
+        AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+    )
+    QUALIFY ROW_NUMBER() OVER (
+      PARTITION BY cik, period_end, concept
+      ORDER BY year_end DESC, computed_at DESC, year_start DESC, filing_id DESC
+    ) = 1
+  ),
   gross_profit AS (
     -- GrossProfit is Revenue minus CostOfRevenue where the line has no value. The value takes the
     -- filing of the input with the later filing date.
@@ -330,3 +389,6 @@ UNION ALL
 -- `OperatingExpenses` is no line with facts.
 SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, [] AS sources
 FROM operating_expenses
+UNION ALL
+SELECT cik, 'trailing' AS block, period_end, concept, value, TRUE AS derived, filing_id, filed, NULL AS trailing_value, [] AS sources
+FROM trailing_years

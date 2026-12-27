@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2014-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": true,
+    "filing_id": null,
+    "sources": []
+  }
+]

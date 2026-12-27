@@ -2,7 +2,8 @@
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
 -- the latest four quarters of the quarterly block. They sum the `trailing_value` of each line, which
--- `statement_lines.sql` computes. For a balance, it is the value of the line.
+-- `statement_lines.sql` computes. For a balance, it is the value of the line. If the four quarters give no sum,
+-- the block `trailing` of `statement_lines` gives the TTM value.
 WITH
   quarter_lines AS (
     SELECT
@@ -27,6 +28,23 @@ WITH
       AND line.period_end = period.period_end
     WHERE period.block = 'quarterly'
     GROUP BY period.cik, period.period_end
+  ),
+  -- The twelve months from the values of a year and of the year to date.
+  year_values AS (
+    SELECT
+      cik,
+      period_end,
+      MAX(IF(concept = 'Revenue', value, NULL)) AS revenue,
+      MAX(IF(concept = 'GrossProfit', value, NULL)) AS gross_profit,
+      MAX(IF(concept = 'OperatingIncome', value, NULL)) AS operating_income,
+      MAX(IF(concept = 'PretaxIncome', value, NULL)) AS pretax_income,
+      MAX(IF(concept = 'NetIncome', value, NULL)) AS net_income,
+      MAX(IF(concept = 'ResearchDevelopment', value, NULL)) AS research_development,
+      MAX(IF(concept = 'OperatingCashFlow', value, NULL)) AS operating_cash_flow,
+      MAX(IF(concept = 'CapitalExpenditures', value, NULL)) AS capital_expenditures
+    FROM `${gold}.statement_lines`
+    WHERE block = 'trailing'
+    GROUP BY cik, period_end
   ),
   -- The sums over each quarter and the three quarters before it, with the counts that tell
   -- whether all four values exist.
@@ -55,29 +73,33 @@ WITH
     FROM quarter_lines
     WINDOW four_quarters AS (PARTITION BY cik ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND CURRENT ROW)
   ),
-  -- A TTM value needs four quarters whose first and last ends lie 260 to 290 days apart, and a
-  -- value in each of them.
+  -- A TTM value needs four quarters whose first and last ends lie 250 to 290 days apart, and a
+  -- value in each of them. Three quarters of twelve weeks span 252 days. Without such a sum, the value comes from
+  -- `year_values`.
   quarter_ttm AS (
     SELECT
-      cik,
-      period_end,
-      recency,
-      cash_and_equivalents,
-      short_term_investments,
-      long_term_debt,
-      equity,
-      IF(four_quarters AND revenue_count = 4, revenue_sum, NULL) AS revenue,
-      IF(four_quarters AND gross_profit_count = 4, gross_profit_sum, NULL) AS gross_profit,
-      IF(four_quarters AND operating_income_count = 4, operating_income_sum, NULL) AS operating_income,
-      IF(four_quarters AND pretax_income_count = 4, pretax_income_sum, NULL) AS pretax_income,
-      IF(four_quarters AND net_income_count = 4, net_income_sum, NULL) AS net_income,
-      IF(four_quarters AND research_development_count = 4, research_development_sum, NULL) AS research_development,
-      IF(four_quarters AND operating_cash_flow_count = 4, operating_cash_flow_sum, NULL) AS operating_cash_flow,
-      IF(four_quarters AND capital_expenditures_count = 4, capital_expenditures_sum, NULL) AS capital_expenditures
+      quarters.cik,
+      quarters.period_end,
+      quarters.recency,
+      quarters.cash_and_equivalents,
+      quarters.short_term_investments,
+      quarters.long_term_debt,
+      quarters.equity,
+      IF(four_quarters AND revenue_count = 4, revenue_sum, year_values.revenue) AS revenue,
+      IF(four_quarters AND gross_profit_count = 4, gross_profit_sum, year_values.gross_profit) AS gross_profit,
+      IF(four_quarters AND operating_income_count = 4, operating_income_sum, year_values.operating_income) AS operating_income,
+      IF(four_quarters AND pretax_income_count = 4, pretax_income_sum, year_values.pretax_income) AS pretax_income,
+      IF(four_quarters AND net_income_count = 4, net_income_sum, year_values.net_income) AS net_income,
+      IF(four_quarters AND research_development_count = 4, research_development_sum, year_values.research_development) AS research_development,
+      IF(four_quarters AND operating_cash_flow_count = 4, operating_cash_flow_sum, year_values.operating_cash_flow) AS operating_cash_flow,
+      IF(four_quarters AND capital_expenditures_count = 4, capital_expenditures_sum, year_values.capital_expenditures) AS capital_expenditures
     FROM (
-      SELECT *, quarter_count = 4 AND span_days BETWEEN 260 AND 290 AS four_quarters
+      SELECT *, quarter_count = 4 AND span_days BETWEEN 250 AND 290 AS four_quarters
       FROM quarter_windows
-    )
+    ) AS quarters
+    LEFT JOIN year_values
+      ON year_values.cik = quarters.cik
+      AND year_values.period_end = quarters.period_end
   ),
   latest_quarter AS (
     SELECT * EXCEPT (recency)

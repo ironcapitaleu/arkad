@@ -14,7 +14,7 @@
       "name": "block",
       "type": "STRING",
       "mode": "NULLABLE",
-      "description": "The block of the statement: `annual` or `quarterly`"
+      "description": "The block of the statement: `annual` or `quarterly`. The block `trailing` holds twelve months that end at a quarter end, for the screener"
     },
     {
       "name": "period_end",

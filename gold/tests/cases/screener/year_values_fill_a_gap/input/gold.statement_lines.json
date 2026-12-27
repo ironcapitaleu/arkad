@@ -1,0 +1,98 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-09-30",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false,
+    "trailing_value": 10
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 5,
+    "derived": false,
+    "trailing_value": 5
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "OperatingCashFlow",
+    "value": 5,
+    "derived": false,
+    "trailing_value": 5
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "OperatingCashFlow",
+    "value": 5,
+    "derived": false,
+    "trailing_value": 5
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2026-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 5,
+    "derived": false,
+    "trailing_value": 5
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "Revenue",
+    "value": 50,
+    "derived": true
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "OperatingCashFlow",
+    "value": 30,
+    "derived": true
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "CapitalExpenditures",
+    "value": 20,
+    "derived": true
+  }
+]

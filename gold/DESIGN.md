@@ -140,8 +140,22 @@ then the highest accession number.
 One entry per company. The screener filters and sorts these columns in the browser.
 
 The trailing twelve months (TTM) are the latest four quarters of a company. A TTM value is the sum
-of the four quarterly values. It is `null` if one of the four values is missing, or if the first
-and the last of the four quarter ends lie less than 260 or more than 290 days apart.
+of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days apart. Three quarters
+of twelve weeks, as PepsiCo reports them, span 252 days.
+
+If one of the four values is missing, or if the ends lie nearer or further apart, the TTM value comes from the **twelve months
+of the year to date**
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):
+
+- At the end of a fiscal year, it is the value of the year.
+- At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
+  2025, plus the nine months of 2026, less the nine months of 2025.
+- The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
+  months lie 355 to 375 days apart.
+- The year and the same months of that year are of one kind, or both are confirmed, or the months are `none-reported`.
+  The list of the kinds follows below.
+
+If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive

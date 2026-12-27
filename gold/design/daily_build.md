@@ -216,6 +216,10 @@ reads it. [`../DESIGN.md`, "`screener.json`"](../DESIGN.md#screenerjson) defines
 holds it because that step already reads each fact
 ([ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 3).
 
+The block `trailing` of `statement_lines` holds the twelve months that end at a quarter end, from the value of a year and
+the values of the year to date. `screener` reads it if the four quarters give no sum. `statement_periods`
+has no such block, so no other table and no file shows these rows.
+
 `statement_lines.filed` is the filing date of the value. `per_share_lines` uses it to apply each
 split filed after the value. A row of `metrics` sets exactly one of `value` and `amount`. An amount
 metric, such as `free_cash_flow`, sets `amount`. `files.sql` takes the per-share lines from
