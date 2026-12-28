@@ -1,4 +1,4 @@
--- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1143, STA-1144, STA-1145, STA-1147.
+-- Table: files. Inputs: gold.build_runs, gold.companies, gold.filings, gold.statement_periods, gold.statement_lines, gold.per_share_lines, gold.metrics, gold.screener, gold.shares, gold.segments, gold.share_counts, gold.split_events, gold.line_facts, gold.customers, gold.mirror_not_reported. Tickets: STA-719, STA-848, STA-877, STA-898, STA-1008, STA-1093, STA-1137, STA-1142, STA-1143, STA-1144, STA-1145, STA-1147.
 -- One row per served file: companies.json, screener.json, and companies/<cik>.json for each company of gold.companies.
 --
 -- The body is the JSON text of the file, by the schemas of gold/contract/. The SQL writes the text
@@ -1342,6 +1342,64 @@ dependent_company_lists AS (
   GROUP BY cik
 ),
 
+-- Concepts without a line ----------------------------------------------------------------------
+
+-- The date of the latest annual report. An amendment can hold no statement, so the date decides, and
+-- each annual filing of that date can give the proof. A Notes file gives the nearest month end, so two
+-- filings of one year can differ by up to 15 days.
+latest_annual_dates AS (
+  SELECT cik, MAX(period_of_report) AS period_of_report
+  FROM `${gold}.filings`
+  WHERE form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
+  GROUP BY cik
+),
+
+-- A company with a value of the concept at that date or later gets no entry. For the same reason, a
+-- value up to 15 days earlier counts as one of that date.
+not_reported_entries AS (
+  SELECT
+    filings.cik,
+    not_reported.concept,
+    ARRAY_AGG(filings.accession_number ORDER BY filings.filed DESC, filings.accession_number DESC LIMIT 1)[OFFSET(0)]
+      AS accession_number
+  FROM `${gold}.mirror_not_reported` AS not_reported
+  JOIN `${gold}.filings` AS filings
+    ON filings.cik = not_reported.cik
+    AND filings.accession_number = REGEXP_REPLACE(not_reported.filing_id, r'^sec:', '')
+  JOIN latest_annual_dates
+    ON latest_annual_dates.cik = filings.cik
+    AND filings.period_of_report >= DATE_SUB(latest_annual_dates.period_of_report, INTERVAL 15 DAY)
+  LEFT JOIN (
+    SELECT cik, concept, MAX(period_end) AS period_end
+    FROM `${gold}.statement_lines`
+    WHERE value IS NOT NULL
+    GROUP BY cik, concept
+  ) AS latest_values
+    ON latest_values.cik = not_reported.cik
+    AND latest_values.concept = not_reported.concept
+  WHERE filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
+    AND (
+      latest_values.period_end IS NULL
+      OR latest_values.period_end < DATE_SUB(filings.period_of_report, INTERVAL 15 DAY)
+    )
+  GROUP BY filings.cik, not_reported.concept
+),
+
+not_reported_lists AS (
+  SELECT
+    cik,
+    STRING_AGG(
+      CONCAT(
+        '{"concept":', TO_JSON_STRING(concept),
+        ',"accession_number":', TO_JSON_STRING(accession_number),
+        '}'
+      ),
+      ',' ORDER BY concept
+    ) AS entries_json
+  FROM not_reported_entries
+  GROUP BY cik
+),
+
 -- The three kinds of file ----------------------------------------------------------------------
 
 company_files AS (
@@ -1361,6 +1419,8 @@ company_files AS (
       ',"template":', TO_JSON_STRING(companies.template),
       ',"template_rule":', TO_JSON_STRING(companies.template_rule),
       '},"financials":', financials.financials_json,
+      -- A company without an entry does not have the key.
+      IFNULL(CONCAT(',"not_reported":[', not_reported_lists.entries_json, ']'), ''),
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),
       '],"splits":[', IFNULL(split_lists.splits_json, ''),
@@ -1382,6 +1442,7 @@ company_files AS (
   FROM `${gold}.companies` AS companies
   CROSS JOIN header
   JOIN financials USING (cik)
+  LEFT JOIN not_reported_lists USING (cik)
   LEFT JOIN shares USING (cik)
   LEFT JOIN share_count_lists USING (cik)
   LEFT JOIN split_lists USING (cik)

@@ -535,6 +535,44 @@ mod tests {
     }
 
     #[test]
+    fn should_pass_the_schema_check_when_the_file_names_a_concept_without_a_line() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["not_reported"] = json!([{
+            "concept": "OperatingIncome",
+            "accession_number": "0000034088-24-000018"
+        }]);
+
+        let expected_result = Ok(());
+
+        let result = contract.check(FileKind::Company, &body);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_the_schema_check_when_a_concept_without_a_line_has_no_proof() {
+        let contract = Contract::new();
+        let mut body: Value = serde_json::from_str(include_str!(
+            "../../fixtures/companies/0000320193.json"
+        ))
+        .expect("Given the Apple fixture, which is valid JSON, the parse should always succeed");
+        body["not_reported"] = json!([{"concept": "OperatingIncome"}]);
+
+        let expected_result = Some(FileCheck::Schema);
+
+        let result = contract
+            .check(FileKind::Company, &body)
+            .err()
+            .map(|failure| failure.check);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_fail_the_schema_check_when_the_file_holds_more_than_ten_dependent_companies() {
         let contract = Contract::new();
         let mut body: Value = serde_json::from_str(include_str!(

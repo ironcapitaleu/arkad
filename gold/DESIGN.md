@@ -43,13 +43,14 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Seven keys are optional: `classes` of
+  a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
-  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers` and
-  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), and `is_group` of an
-  entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2). A reader that finds
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers`,
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), `is_group` of an
+  entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
+  `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -505,6 +506,22 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
+
+### `not_reported`
+
+The standard concepts that the company provably does not report, by concept. An entry holds the `concept`, such as
+`OperatingIncome`, and the `accession_number` of the annual report that proves it. A company without an entry does
+not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1).
+
+- Only the annual reports with the latest `period_of_report` count: the forms `10-K`, `10-KT`, and their amendments.
+  An amendment often holds no statement, so any filing of that date can give the proof. A Notes file gives the
+  nearest month end, so a filing up to 15 days earlier counts too.
+- If several of these filings give the proof, the entry names the one filed last.
+- A company with a value of the concept at the date of that report or later gets no entry. For the same reason, a
+  value up to 15 days earlier counts as one of that date.
+- A value of an earlier period stays in `financials` next to the entry.
+- A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
+  value is empty and no entry names the concept, gold does not know why.
 
 ### `shares`
 
