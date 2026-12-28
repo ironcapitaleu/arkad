@@ -48,7 +48,7 @@ pub struct SeriesOutcome {
 /// First, [`with_restored_years`] gives each amount of a year the dates of the year, if the filing gives it
 /// only the dates of the fourth quarter. Next, [`without_years_as_quarters`] drops each fourth quarter that
 /// holds the amount of the year from `candidates`. Then [`without_contradicted_totals`] drops the wrong totals of the costs, and
-/// [`without_mislabeled_totals`] drops each other comprehensive income that is a total. Steps 1, 2, 4, and 9
+/// [`without_mislabeled_totals`] drops each other comprehensive income that is a total or probably one. Steps 1, 2, 4, and 9
 /// read the candidates that are left. Step 8 reads all of them, because a dropped value still has a tag in
 /// its filing. The function then calls, in this order:
 ///
@@ -415,6 +415,37 @@ mod tests {
         .map(|(concept, amount)| value(&annual_report(), concept, fiscal_year(), amount));
 
         let expected_result = vec!["1276000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.concept == other_income)
+            .map(|fact| fact.value.to_string())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_fourth_quarter_when_the_year_is_corrected_and_the_nine_months_are_doubtful()
+    {
+        // M&T Bank for 2012, on the dates of the fixture. 0001193125-12-454853 gives the nine months,
+        // 0001193125-13-071824 the mislabeled year, and 0001193125-15-056342 its comprehensive income.
+        let net_income = IncomeStatementConcept::NetIncome.element();
+        let other_income = IncomeStatementConcept::OtherComprehensiveIncome.element();
+        let total = IncomeStatementConcept::ComprehensiveIncome.element();
+        let candidates = [
+            (net_income, nine_months(), "733305000"),
+            (other_income, nine_months(), "859671000"),
+            (net_income, fiscal_year(), "1029498000"),
+            (other_income, fiscal_year(), "1145675000"),
+            (total, fiscal_year(), "1145675000"),
+        ]
+        .map(|(concept, period, amount)| value(&annual_report(), concept, period, amount));
+
+        let expected_result = vec!["116177000".to_owned()];
 
         let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
         let result: Vec<String> = outcome
