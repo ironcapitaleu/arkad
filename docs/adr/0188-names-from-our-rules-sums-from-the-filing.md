@@ -249,6 +249,9 @@ The rule only fills a gap. Its ID is `us-gaap/proven-part/exchange-rate-effect@1
 - A filer can leave the effect on disposal groups out of its linkbase and hide it in a line without the text
   `ExchangeRate` in its name, such as `NetCashProvidedByUsedInDiscontinuedOperations`. The value then lacks this effect. No measured value shows this case.
 - `TRANSFORM_VERSION` goes to 70. The stored values change only after a full replay.
+- A replay must run before the next annual reports. Otherwise a fourth quarter can subtract the uncorrected cash flow of a
+  stored quarterly report from a corrected year. After the replay, this can still happen if the quarterly report proves
+  nothing. The number of such quarters is not measured.
 
 ## Sources
 

@@ -493,7 +493,7 @@ pub struct FilingRows {
 - `StandardizeFiling` gives `ExchangeRateEffect` also to a filer whose note repeats the effect
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 4). A unit of
   `transform_version` 70 or later holds these values, and the cash flow totals that they prove. A unit of an older version
-  has no value there, until a full replay writes the unit again.
+  has no effect there, and can hold a total without the discontinued operations, until a full replay writes the unit again.
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of
   `transform_version` 66 or later holds these values. A unit of an older version has no value there, until a full replay
