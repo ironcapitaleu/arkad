@@ -11,7 +11,10 @@
 //!   [`ApiKeyRepository`](crate::traits::api_key_repository::ApiKeyRepository) contract.
 //! - [`quota_store`]: The checks of the [`QuotaStore`](crate::traits::quota_store::QuotaStore)
 //!   contract.
+//! - [`usage_history`]: The checks of the
+//!   [`UsageHistory`](crate::traits::usage_history::UsageHistory) contract.
 
 pub mod account_plan_repository;
 pub mod api_key_repository;
 pub mod quota_store;
+pub mod usage_history;

@@ -8,7 +8,9 @@
 //! ## Modules
 //!
 //! - [`api_keys`]: The routes under `/v1/account/api-keys`, and the [`ApiKeys`] store they use.
+//! - [`usage`]: The route `GET /v1/account/usage`, the API calls and the limits of the caller.
 
 pub mod api_keys;
+pub mod usage;
 
 pub use api_keys::ApiKeys;

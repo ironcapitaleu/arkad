@@ -74,7 +74,8 @@ fn build(
             account::api_keys::create_api_key,
             account::api_keys::list_api_keys
         ))
-        .routes(routes!(account::api_keys::revoke_api_key));
+        .routes(routes!(account::api_keys::revoke_api_key))
+        .routes(routes!(account::usage::get_usage));
     RateLimitHeaders.modify(account.get_openapi_mut());
     let routes = OpenApiRouter::new()
         .merge(guard_account(account))
