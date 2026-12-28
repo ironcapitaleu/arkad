@@ -138,7 +138,7 @@ once with them:
 - 75 of the 960 filings now prove that they report no operating income
   ([ADR 0211](0211-a-filing-proves-that-it-has-no-operating-income.md)), because that proof needs a label. A script
   searched the names and labels of all lines of the 75 income statements for an operating result. The agent read each hit and each
-  subtotal. None is an operating income.
+  subtotal. The hits are lines of other income, one pretax income, and one heading. None is an operating income.
 - `TRANSFORM_VERSION` goes to 74. The stored values change only after a full replay.
 
 ### Sources
