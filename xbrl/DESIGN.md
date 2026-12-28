@@ -2587,6 +2587,9 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   for Sonic Automotive, which reports its purchases below zero. The sign of each value then gives the direction of its cash.
   If the lines also add up with their weights, the weights decide. A total that adds up only from its subtotal for continuing
   operations is no such proof. This case needs a counted line, so it never gives a zero (Amendment 6 of the same ADR).
+- **Some cash out filed below zero.** Other filers report only some of the subtracted lines below zero, as Olin does. If the lines
+  add up neither with nor without the weights, each subtracted line lowers the cash, whatever its sign. A subtotal that adds up as
+  the filer reports it keeps its weights. This case also needs a counted line (Amendment 11 of the same ADR).
 - **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
   members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
   such a sum. Each member adds half a unit of its last place to the allowed difference.
