@@ -175,7 +175,7 @@ async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<Benchm
 }
 
 /// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
-/// missing, or if the write fails.
+/// missing, if no figure of the key counts, or if the write fails.
 async fn finish_benchmark(
     store: &GcsReleaseStore,
     bucket: &str,
@@ -206,7 +206,7 @@ async fn finish_benchmark(
     } else {
         tracing::warn!(
             event = "benchmark_failed",
-            message = "A figure of the answer key is wrong, missing, or not read yet",
+            message = "A figure of the answer key is wrong, missing, or not read yet, or no figure counts",
             scores = %scores,
             bucket,
             report = %folder,
@@ -235,8 +235,9 @@ async fn run(
     let benchmarks = match &settings.benchmarks_bucket {
         Some(bucket) => {
             let token_source = Arc::clone(&token_source);
-            let store = GcsReleaseStore::new(bucket.clone(), storage_url.clone(), token_source)?;
-            Some((store, bucket))
+            let benchmark_store =
+                GcsReleaseStore::new(bucket.clone(), storage_url.clone(), token_source)?;
+            Some((benchmark_store, bucket))
         }
         None => None,
     };
@@ -244,7 +245,7 @@ async fn run(
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
     let mut benchmark = match &benchmarks {
-        Some((store, bucket)) => start_benchmark(store, bucket).await,
+        Some((benchmark_store, bucket)) => start_benchmark(benchmark_store, bucket).await,
         None => None,
     };
     let (manifest, report) =
@@ -257,8 +258,8 @@ async fn run(
             error = %error,
         );
     }
-    if let (Some((store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
-        finish_benchmark(store, bucket, &settings.build_id, benchmark).await;
+    if let (Some((benchmark_store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
+        finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await;
     }
     Ok(Release {
         manifest,

@@ -154,7 +154,8 @@ build ID of the release. For a change of the rules without a release, it is the 
 The job `gold-export` scores each release and writes both reports of the run
 ([`daily_build.md`](../gold/design/daily_build.md), "Benchmark of a Release"). It logs a warning if a figure is wrong or
 missing. To clear the warning, fix the rule. After a stock split or a restated year, update the key. If the
-`answer` of a row is `open`, read the figure in the report of the company and add it to the key.
+`answer` of a row is `open`, read the report of the company. Then set `answer` to `filed` and `filed_value` to the
+amount. If the report has no single figure, set the `answer` that fits, and leave `filed_value` empty.
 
 To score company files without a release, such as those of a change of the rules, run the example. It also scores the
 unpacked archive of a release. Keep the key and the output outside the repository:
