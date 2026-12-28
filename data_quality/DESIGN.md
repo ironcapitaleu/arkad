@@ -123,7 +123,8 @@ balance, such as `Assets`, holds the amount at the end of the quarter.
 If no report shows the amount of the quarter, subtract two filed amounts, such as the year less the first nine months.
 The answer is then `filed`, and `accession` names the later report. Never copy our derived quarter. Two limits apply:
 
-- Both amounts must have the same basis. If the later report changes the basis or corrects the earlier months, use the
+- Both amounts must have the same basis, which is the set of businesses and accounting rules that an amount covers
+  ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md)). If the later report changes the basis or corrects the earlier months, use the
   two amounts of the newest basis that has both. If no basis has both, the answer is `no_single_value`. A difference below zero
   for a payment, such as `CapitalExpenditures`, is a sign of such a change
   ([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
