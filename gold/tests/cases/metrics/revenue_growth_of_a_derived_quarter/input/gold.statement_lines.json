@@ -1,0 +1,74 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0000000001-26-000001"
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 50,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000001"
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000001"
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 150,
+    "derived": true,
+    "filing_id": "sec:0000000002-26-000001"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0000000003-26-000001"
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 150,
+    "derived": true,
+    "filing_id": "sec:0000000003-26-000001"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0000000004-26-000001"
+  },
+  {
+    "cik": "0000000004",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 150,
+    "derived": true,
+    "filing_id": "sec:0000000004-26-000001"
+  }
+]

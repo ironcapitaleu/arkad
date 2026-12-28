@@ -385,7 +385,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 | `free_cash_flow_margin` | `free_cash_flow` over `Revenue` |
 | `shareholder_returns` | `ShareRepurchases` plus `DividendsPaid`. `ShareRepurchases` can hold the cost of the shares in place of the cash paid ([ADR 0163](../docs/adr/0163-treasury-cost-as-share-repurchases.md)). A missing value counts as 0. `null` if both are missing |
 | `cash_and_investments` | `CashAndEquivalents` plus `ShortTermInvestments`. A missing `ShortTermInvestments` counts as 0. `null` if `CashAndEquivalents` is missing |
-| `revenue_growth` | `Revenue` against the `Revenue` of the period that ends 355 to 375 days earlier, minus 1 |
+| `revenue_growth` | `Revenue` against the `Revenue` of the period that ends 355 to 375 days earlier, minus 1. `null` if the lengths of the two periods differ by more than 10 days, as for a year against a transition period of 11 months. If a length is not known, the growth stays |
 
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.

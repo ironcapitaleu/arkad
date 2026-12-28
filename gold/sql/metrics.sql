@@ -1,4 +1,5 @@
--- Table: metrics. Inputs: gold.statement_lines, gold.statement_periods, gold.companies. Tickets: STA-711, STA-877.
+-- Table: metrics. Inputs: gold.statement_lines, gold.statement_periods, gold.companies, gold.mirror_standardized_facts.
+-- Tickets: STA-711, STA-850, STA-877.
 -- One row per value of a metric: per CIK, block, period end, and metric.
 -- `gold/DESIGN.md`, "financials", defines each metric. A ratio sets `value`, an amount sets
 -- `amount`. A metric without a value has no row.
@@ -26,8 +27,54 @@ WITH
       AND line.period_end = period.period_end
     GROUP BY period.cik, period.block, period.period_end
   ),
+  -- The days of the period behind each revenue. A quarter that `statement_lines` derives has no fact, so its days run from the
+  -- previous period end of the block. NULL if that end lies more than 137 days earlier, the longest period that silver counts
+  -- as one quarter.
+  revenue_periods AS (
+    SELECT
+      line.cik,
+      line.block,
+      line.period_end,
+      ANY_VALUE(line.value) AS revenue,
+      IFNULL(
+        MAX(DATE_DIFF(fact.period_end, fact.period_start, DAY) + 1),
+        ANY_VALUE(IF(line.derived AND line.days_since_previous_end <= 137, line.days_since_previous_end, NULL))
+      ) AS days
+    FROM (
+      SELECT
+        period.cik,
+        period.block,
+        period.period_end,
+        revenue_line.value,
+        revenue_line.derived,
+        revenue_line.filing_id,
+        DATE_DIFF(
+          period.period_end,
+          LAG(period.period_end) OVER (PARTITION BY period.cik, period.block ORDER BY period.period_end),
+          DAY
+        ) AS days_since_previous_end
+      FROM `${gold}.statement_periods` AS period
+      LEFT JOIN `${gold}.statement_lines` AS revenue_line
+        ON revenue_line.cik = period.cik
+        AND revenue_line.block = period.block
+        AND revenue_line.period_end = period.period_end
+        AND revenue_line.concept = 'Revenue'
+    ) AS line
+    LEFT JOIN `${gold}.mirror_standardized_facts` AS fact
+      ON fact.concept = 'Revenue'
+      AND fact.cik = line.cik
+      AND fact.period_end = line.period_end
+      AND fact.quarters = IF(line.block = 'annual', 4, 1)
+      AND fact.filing_id = line.filing_id
+      AND fact.value = line.value
+      AND ARRAY_LENGTH(fact.dimensions) = 0
+    WHERE line.value IS NOT NULL
+    GROUP BY line.cik, line.block, line.period_end
+  ),
   -- The revenue of the period that ends 355 to 375 days earlier in the same block. If more than
   -- one period ends in that window, the period nearest to 365 days counts, then the later one.
+  -- The two periods differ by at most 10 days, so a transition period of 11 months has no growth against a year. A year of 53
+  -- weeks is 7 days longer than one of 52 weeks. If the days of one period are not known, the growth stays.
   prior_revenue AS (
     SELECT
       current_period.cik,
@@ -40,12 +87,12 @@ WITH
           prior_period.period_end DESC
         LIMIT 1
       )[OFFSET(0)] AS revenue
-    FROM period_lines AS current_period
-    JOIN period_lines AS prior_period
+    FROM revenue_periods AS current_period
+    JOIN revenue_periods AS prior_period
       ON prior_period.cik = current_period.cik
       AND prior_period.block = current_period.block
       AND DATE_DIFF(current_period.period_end, prior_period.period_end, DAY) BETWEEN 355 AND 375
-    WHERE prior_period.revenue IS NOT NULL
+      AND IFNULL(ABS(current_period.days - prior_period.days) <= 10, TRUE)
     GROUP BY current_period.cik, current_period.block, current_period.period_end
   ),
   -- A bank has no gross margin and no operating margin, even if silver holds a value of the line.
