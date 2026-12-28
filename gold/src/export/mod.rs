@@ -94,7 +94,7 @@ pub struct Manifest {
 /// no file. [`write_plausibility_report`] writes the report.
 ///
 /// If the caller passes a [`BenchmarkReport`], the export adds each company file to it. No score
-/// stops the release.
+/// stops the release. If the export fails, the report can lack companies, so do not write it.
 ///
 /// Returns the [`Manifest`] and the [`PlausibilityReport`] of the written release.
 ///
@@ -325,6 +325,7 @@ impl<'report> ReleaseFiles<'report> {
         let cik = body_cik.unwrap_or_default();
         self.company_ciks.insert(cik.to_owned());
         self.report.add_company(cik, body);
+        // `check_path` accepts only a CIK of ten digits, so the parse always succeeds.
         if let (Some(benchmark), Ok(cik)) = (self.benchmark.as_deref_mut(), cik.parse()) {
             benchmark.add_company(cik, body);
         }

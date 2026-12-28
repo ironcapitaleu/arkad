@@ -58,6 +58,20 @@ mod tests {
     }
 
     #[test]
+    fn should_print_the_reason_when_displaying_an_invalid_text() {
+        let error = BenchmarkRunError::InvalidText {
+            object: "benchmark-1/template.csv".to_owned(),
+            reason: "invalid utf-8 sequence of 1 bytes from index 0".to_owned(),
+        };
+
+        let expected_result = "[InvalidText] Failed to read object 'benchmark-1/template.csv' as text, Reason: 'invalid utf-8 sequence of 1 bytes from index 0'";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_print_the_inner_error_when_displaying_an_invalid_answer_key() {
         let error = BenchmarkRunError::InvalidAnswerKey(AnswerKeyError::MissingKeyEntries);
 

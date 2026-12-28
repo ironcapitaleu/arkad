@@ -3,8 +3,8 @@
 //! Provides the two ends of a benchmark run on a release: [`new_benchmark_report()`] reads the
 //! answer key, and [`write_benchmark_report()`] writes the filled report.
 //!
-//! The key and the reports are private. So the store of this module is never the store of the
-//! releases, which anyone can read.
+//! The key and the reports are private, and anyone can read the store of the releases. So the caller
+//! must pass another store, whose bucket is private.
 //!
 //! ## Modules
 //!
@@ -59,6 +59,9 @@ where
 ///
 /// `<date>` is the day of the run, and `<build>` is the first 8 characters of the build ID.
 ///
+/// The report holds the answer key and the scores, which are private. Pass a store of a private
+/// bucket, never the store of the releases.
+///
 /// # Errors
 ///
 /// Returns a [`ReleaseStoreError`] if the store cannot write an object.
@@ -106,6 +109,7 @@ where
 
 #[cfg(test)]
 mod tests {
+    use data_quality::benchmark::Scores;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
 
@@ -139,9 +143,15 @@ mod tests {
     async fn should_return_a_report_without_our_figures_when_the_store_has_a_key() {
         let store = store_with_key(KEY.as_bytes()).await;
 
-        let expected_result = Ok(report());
+        let expected_result = Ok(Scores {
+            correct: 0,
+            shown: 0,
+            in_key: 1,
+        });
 
-        let result = new_benchmark_report(&store).await;
+        let result = new_benchmark_report(&store)
+            .await
+            .map(|report| report.scores());
 
         assert_eq!(result, expected_result);
     }
@@ -209,16 +219,52 @@ mod tests {
         let build_id = BuildId::new("5d0f6c1e-8a4b-4f43-9a51-0c6b2f3e7d21")
             .expect("Given a UUID, the build ID should always be valid");
         let day = date(2026, 12, 28);
-        write_benchmark_report(&store, &build_id, day, &report())
-            .await
-            .expect("Given a recording store, the write should always succeed");
+        let report = report();
 
         let expected_result = vec![
-            "benchmark-1/runs/2026-12-28-5d0f6c1e/report.csv".to_owned(),
-            "benchmark-1/runs/2026-12-28-5d0f6c1e/report.html".to_owned(),
+            (
+                "benchmark-1/runs/2026-12-28-5d0f6c1e/report.csv".to_owned(),
+                "text/csv; charset=utf-8",
+                "ticker,cik,fig".to_owned(),
+            ),
+            (
+                "benchmark-1/runs/2026-12-28-5d0f6c1e/report.html".to_owned(),
+                "text/html; charset=utf-8",
+                "<!DOCTYPE html".to_owned(),
+            ),
         ];
 
-        let result = store.names();
+        write_benchmark_report(&store, &build_id, day, &report)
+            .await
+            .expect("Given a recording store, the write should always succeed");
+        // The first 14 bytes tell the two formats apart.
+        let result: Vec<_> = store
+            .objects()
+            .into_iter()
+            .map(|object| {
+                let start = String::from_utf8_lossy(&object.bytes[..14]).into_owned();
+                (object.name, object.content_type, start)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_fail_when_the_store_cannot_write_the_page() {
+        let page = "benchmark-1/runs/2026-12-28-run_1/report.html";
+        let store = RecordingReleaseStore::failing_on(page);
+        let build_id = BuildId::new("run_1")
+            .expect("Given a hardcoded valid build ID, the creation should always succeed");
+        let day = date(2026, 12, 28);
+        let report = report();
+
+        let expected_result = Err(ReleaseStoreError::FailedObjectWrite {
+            object: "benchmark-1/runs/2026-12-28-run_1/report.html".to_owned(),
+            reason: "Simulated write error".to_owned(),
+        });
+
+        let result = write_benchmark_report(&store, &build_id, day, &report).await;
 
         assert_eq!(result, expected_result);
     }
@@ -229,10 +275,11 @@ mod tests {
         let build_id = BuildId::new("run_1")
             .expect("Given a hardcoded valid build ID, the creation should always succeed");
         let day = date(2026, 12, 28);
+        let report = report();
 
         let expected_result = Ok("benchmark-1/runs/2026-12-28-run_1".to_owned());
 
-        let result = write_benchmark_report(&store, &build_id, day, &report()).await;
+        let result = write_benchmark_report(&store, &build_id, day, &report).await;
 
         assert_eq!(result, expected_result);
     }
