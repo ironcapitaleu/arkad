@@ -684,6 +684,18 @@ mod tests {
 
     #[tokio::test]
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_persist_a_revoked_key_when_an_active_key_has_the_name() {
+        run_check!(should_persist_a_revoked_key_when_an_active_key_has_the_name);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_store_nothing_when_persisting_a_taken_name() {
+        run_check!(should_store_nothing_when_persisting_a_taken_name);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit() {
         run_check!(should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit);
     }

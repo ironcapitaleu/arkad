@@ -58,13 +58,17 @@ For the two causes of the `409`:
 | C: a new trait in `api` with its own error type | No | Yes. `persist` stays as a second way to store a key, without the rule |
 
 - `WriteError` is `#[non_exhaustive]`, so the new variant breaks no `match` of another crate.
+- [ADR 0075](0075-ports-with-one-user-live-in-that-crate.md) keeps the error types in `storage` and
+  the access rules in `api`. `DuplicateName` names no account and no API key, and `api` holds the
+  rule of when two names are the same.
 - `lower` of Postgres follows the locale of the database, and `str::to_lowercase` follows Unicode. So
   a rule in both places can give two answers for one name.
 
 ## Consequences
 
 - If the `COMMIT` of `persist` passes its time limit, the caller gets `500`, and the key can be
-  stored. A second try with the same name then gets `409`. The caller finds the key in the list.
+  stored. A second try with the same name then gets `409`. The caller never saw
+  the full key. So it revokes the listed key before it uses the name again.
 - Two names that look alike but use other code points, such as a composed and a decomposed `ü`, stay
   two names. So do `Straße` and `STRASSE`.
 

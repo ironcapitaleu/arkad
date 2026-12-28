@@ -279,6 +279,49 @@ pub(crate) async fn should_persist_a_key_when_only_a_key_of_another_account_has_
     assert_eq!(result, expected_result);
 }
 
+/// A revoked record does not take a name, so `persist` stores it next to an active key.
+pub(crate) async fn should_persist_a_revoked_key_when_an_active_key_has_the_name<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(Timestamp::UNIX_EPOCH),
+        ..key_with_the_name_of_key_1(2, account(1))
+    };
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(revoked_key).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A `persist` rejected for its name stores nothing.
+pub(crate) async fn should_store_nothing_when_persisting_a_taken_name<R: ApiKeyRepository>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let same_name = key_with_the_name_of_key_1(2, account(1));
+    let _rejected = repository.persist(same_name).await;
+
+    let expected_result = None;
+
+    let result = repository
+        .get(digest(2))
+        .await
+        .expect("Given a repository that holds a key, the read should always succeed");
+
+    assert_eq!(result, expected_result);
+}
+
 /// The limit wins over the name: a taken name at the limit gets `FailedIntegrityCheck`.
 pub(crate) async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit<
     R: ApiKeyRepository,

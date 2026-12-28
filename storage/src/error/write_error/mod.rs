@@ -35,7 +35,7 @@ pub enum WriteError {
     /// The store defines who the owner is and when two names are the same.
     #[error("[DuplicateName] Another record of the owner holds the name, Reason: '{reason}'")]
     DuplicateName {
-        /// Human-readable explanation of which name is a duplicate.
+        /// Human-readable explanation of the duplicate.
         reason: String,
     },
 

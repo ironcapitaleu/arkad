@@ -175,6 +175,19 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_persist_a_revoked_key_when_an_active_key_has_the_name() {
+        contract::should_persist_a_revoked_key_when_an_active_key_has_the_name(
+            FakeApiKeyRepository::default(),
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn should_store_nothing_when_persisting_a_taken_name() {
+        contract::should_store_nothing_when_persisting_a_taken_name(FakeApiKeyRepository::default()).await;
+    }
+
+    #[tokio::test]
     async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit() {
         contract::should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit(
             FakeApiKeyRepository::default(),

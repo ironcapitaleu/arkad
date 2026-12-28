@@ -72,10 +72,10 @@ impl ApiKeyName {
         &self.0
     }
 
-    /// Returns `true` if a person reads both names as the same name.
+    /// Returns `true` if both names are equal without white space at both ends and in lower case.
     ///
-    /// The comparison ignores white space at both ends, and upper and lower case as
-    /// [`str::to_lowercase`] maps them. `==` compares the names as given.
+    /// [`str::to_lowercase`] maps the case. Names that look alike but hold other code points are
+    /// not equivalent. `==` compares the names as given.
     ///
     /// # Examples
     ///
