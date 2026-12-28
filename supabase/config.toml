@@ -404,13 +404,14 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Turn it on only for a project that runs Supabase Auth v2.198.0 or later. An older version lets an
-# OAuth client change the account of a person (ADR 0207).
-enabled = false
+# Each environment has its own switch. Turn it on only for a project that runs Supabase Auth v2.198.0
+# or later. An older version lets an OAuth client change the account of a person (ADR 0207).
+enabled = "env(SUPABASE_AUTH_OAUTH_SERVER_ENABLED)"
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# If on, any OAuth client can register itself. It has its own switch, because it goes on only after the
+# safety tests of the project pass (`deploy/README.md`, "Switch On the OAuth Server").
+allow_dynamic_registration = "env(SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION)"
 
 [edge_runtime]
 enabled = true
