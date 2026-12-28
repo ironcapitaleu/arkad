@@ -248,7 +248,6 @@ async fn update_last_used(pool: &PgPool, key_id: ApiKeyId) -> Result<(), WriteEr
 #[allow(clippy::significant_drop_tightening)]
 mod tests {
     use std::io::{self, Write};
-    use std::num::NonZeroUsize;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -256,7 +255,6 @@ mod tests {
     use pretty_assertions::assert_eq;
     use serde_json::Value;
     use storage::BackendError;
-    use storage::implementations::repository::postgres::PgConfig;
     use tokio::sync::Barrier;
     use tracing_subscriber::fmt::MakeWriter;
     use uuid::Uuid;
@@ -265,7 +263,7 @@ mod tests {
     use crate::logging::json_subscriber;
     use crate::shared::key_environment::KeyEnvironment;
     use crate::tests::contracts::api_key_repository as contract;
-    use crate::tests::postgres::{TestDatabase, test_database};
+    use crate::tests::postgres::{TestDatabase, test_database, unreachable_pool};
 
     /// Runs one contract check against the repository of a fresh test database.
     macro_rules! run_check {
@@ -365,19 +363,6 @@ mod tests {
                 .await
                 .expect("Given a persist that does not panic, the task should always finish");
         }
-    }
-
-    /// A pool whose connections fail at once: nothing listens on the reserved port 1.
-    fn unreachable_pool() -> PgPool {
-        let max_size = NonZeroUsize::new(1)
-            .expect("Given a hardcoded size above zero, the creation should always succeed");
-        let config = PgConfig::new(
-            "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable",
-            max_size,
-        )
-        .expect("Given a valid hardcoded URL, the parse should always succeed");
-        PgPool::new(&config)
-            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed")
     }
 
     const LOCK_EXPECT: &str = "Given a writer that never panics while it holds the lock, the lock should never be poisoned";

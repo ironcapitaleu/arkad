@@ -19,15 +19,18 @@ use api::shared::account_plan::AccountPlan;
 use api::shared::api_key_id::ApiKeyId;
 use api::shared::api_key_name::ApiKeyName;
 use api::shared::api_key_record::ApiKeyRecord;
+use api::shared::call_source::CallSource;
 use api::shared::key_environment::KeyEnvironment;
 use api::shared::protected_resource::ProtectedResource;
 use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
 use api::tests::fixtures::fake_company_data_source::{FakeCompanyDataSource, sample_company_file};
 use api::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+use api::tests::fixtures::fake_source_usage_store::FakeSourceUsageStore;
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
 use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::company_data_source::CompanyDataError;
+use api::traits::source_usage_store::SourceUsageStore;
 use api::traits::token_verifier::VerifiedToken;
 use axum::body::Body;
 use axum::http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
@@ -35,6 +38,7 @@ use axum::http::{HeaderValue, Method, Request, StatusCode};
 use axum::response::Response;
 use http_body_util::BodyExt;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use storage::{Sha256Digest, WriteRepository};
@@ -591,6 +595,36 @@ async fn should_share_the_count_of_the_api_keys_when_an_oauth_client_calls() {
     let _ = server.post(&message).await;
     let response = server.send(request(Some(OAUTH_TOKEN), &message)).await;
     let result = response.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_the_api_key_and_the_connected_app_apart_when_both_call_a_tool() {
+    let server = sign_in_server().await;
+    let source_usage_store = Arc::new(FakeSourceUsageStore::default());
+    let server = Server {
+        state: server
+            .state
+            .with_source_usage_store(Arc::clone(&source_usage_store) as _),
+        ..server
+    };
+    let message = call_find_company("sample");
+
+    let expected_result = vec![
+        CallSource::ApiKey(ApiKeyId::from_uuid(Uuid::from_u128(1))),
+        CallSource::ConnectedApp,
+    ];
+
+    let _ = server.post(&message).await;
+    let _ = server.send(request(Some(OAUTH_TOKEN), &message)).await;
+    let result: Vec<CallSource> = source_usage_store
+        .list_since(AccountId::from_uuid(Uuid::from_u128(1)), Date::MIN)
+        .await
+        .expect("Given a store in memory, the read should always succeed")
+        .into_iter()
+        .map(|usage| usage.source)
+        .collect();
 
     assert_eq!(result, expected_result);
 }
