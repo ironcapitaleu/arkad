@@ -155,8 +155,8 @@ transition period of two or four months, or the part of a quarter after a bankru
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 6):
 
 - has 75 to 100 days, or
-- has 101 to 119 days, and the quarter before or after it has fewer than 89 days. Only a company with quarters of 12 weeks also has
-  one of 16 or 17 weeks.
+- has 101 to 119 days, and one of the three quarters before or after it has 75 to 88 days. Only a company with quarters of 12
+  weeks also has one of 16 or 17 weeks.
 
 A quarter can start up to 17 days late and still count, so the sum misses these days.
 

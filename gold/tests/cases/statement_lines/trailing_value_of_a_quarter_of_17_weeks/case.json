@@ -1,5 +1,5 @@
 {
-  "description": "A quarter of 119 days, or 17 weeks, has a trailing value next to a quarter of 88 days. One of 120 days has none, and one of 119 days next to a quarter of 89 days has none.",
+  "description": "A quarter of 119 days, or 17 weeks, has a trailing value if one of the three quarters before or after it has 75 to 88 days. One of 120 days has none. One next to a quarter of 89 days, one next to a period of 62 days, and one with the short quarter four quarters earlier have none. The quarters of 84, 84, 91, and 112 days are those of a year of 53 weeks.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

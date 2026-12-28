@@ -280,21 +280,21 @@ WITH
         *,
         block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases,
         -- With both end dates counted, a quarter has 84 to 98 days. Only a company with quarters of 12 weeks, or 84 days,
-        -- also has one of 16 or 17 weeks. A quarter between two calendar months has 89 days or more.
+        -- also has one of 16 or 17 weeks. A quarter of three calendar months has 89 days or more. In a year of 53 weeks, a
+        -- quarter of 13 weeks can lie next to the long one, so three quarters on each side count.
         IFNULL(days BETWEEN 75 AND 100, TRUE)
           OR (
             days BETWEEN 101 AND 119
-            AND LEAST(
-              IFNULL(LAG(days) OVER line_quarters, 999),
-              IFNULL(LEAD(days) OVER line_quarters, 999)
-            ) < 89
+            AND COUNTIF(days BETWEEN 75 AND 88) OVER nearby_quarters > 0
           ) AS has_full_quarter
       FROM (
         SELECT * FROM filed_lines
         UNION ALL
         SELECT * FROM year_to_date_lines
       )
-      WINDOW line_quarters AS (PARTITION BY cik, block, concept ORDER BY period_end)
+      WINDOW nearby_quarters AS (
+        PARTITION BY cik, block, concept ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING
+      )
     ) AS line
     LEFT JOIN newest_fourth_quarters AS fourth
       ON fourth.cik = line.cik
