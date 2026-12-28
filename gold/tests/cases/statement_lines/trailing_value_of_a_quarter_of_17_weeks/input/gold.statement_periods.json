@@ -103,5 +103,20 @@
     "cik": "0000000007",
     "block": "quarterly",
     "period_end": "2025-12-31"
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2025-07-09"
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2025-10-08"
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2025-12-31"
   }
 ]

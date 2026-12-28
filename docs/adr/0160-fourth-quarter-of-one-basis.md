@@ -174,8 +174,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   the days. QVC Group left bankruptcy on 2026-08-06, and its latest period starts on 2026-08-07 (0001254699-26-000034). Its
   TTM missed the days from 2026-07-01 to 2026-08-06.
 - **Decision:** a period has a `trailing_value` only if it is a full quarter. With both end dates counted, it has 75 to 100
-  days, or it has 101 to 119 days and one of the three quarters before or after it has 75 to 88 days. If the four quarters give
-  no sum, Amendment 3 decides. This limits decision 3 of that amendment, which kept each present TTM.
+  days, or it has 101 to 119 days and one of the three quarters before it, or of the three after it, has 75 to 88
+  days. If the four quarters give no sum, Amendment 3 decides. This limits decision 3 of that amendment, which kept each present TTM.
 - **Why not one limit of 119 days:** the first period of a new company can have 101 to 119 days too. Its TTM then holds about 13
   months. Only a company with quarters of 12 weeks also has a quarter of 16 or 17 weeks. In a year of 53 weeks, a quarter of 13
   weeks can lie between the two, so the nearest quarter alone does not decide.
@@ -184,7 +184,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   get another value, and for four of them the filed year and year to date confirm it: PEDEVCO, Crestline Lending Solutions,
   Exousia Bio, and My Size. The net income of the fifth, Black Rock Coffee Bar, also agrees. The other 31 lose a sum that did
   not cover twelve months. Most of them are funds and blank-check companies in their first year.
-- **Limits:** a quarter can start up to 17 days late and still count. No active company has a latest TTM with a quarter that starts
+- **Limits:** a quarter that starts late still counts if it has 75 days, so the sum misses up to 17 days for a quarter of 92
+  days, and up to 44 days for one of 17 weeks. No active company has a latest TTM with a quarter that starts
   more than 7 days late.
 
 ## Options Considered

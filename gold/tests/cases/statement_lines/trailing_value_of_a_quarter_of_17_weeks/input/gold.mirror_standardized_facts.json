@@ -250,5 +250,41 @@
     "rule": "us-gaap/alias/operating-cash-flow@1",
     "filing_id": "sec:0000000007-26-000001",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-03-20",
+    "period_end": "2025-07-09",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 112,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-07-10",
+    "period_end": "2025-10-08",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 91,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000008",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-10-09",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 84,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000008-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]
