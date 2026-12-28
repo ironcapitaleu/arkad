@@ -93,8 +93,9 @@ Decided by the owner on 2026-12-28: each release gets a score automatically. The
 5. **The log line with the scores names the bucket and the folder of the report, but no company and no figure.** The report in the
    private bucket names them. Only the error of an invalid key names the row at fault.
 
-This replaces two statements: the first point under "Consequences", and "`gold-export` has no role on the bucket" in
-Amendment 2.
+This replaces three statements: the first point under "Consequences", and in Amendment 2, "Only agent sessions write to
+it" and "`gold-export` has no role on the bucket". Only agent sessions write the keys, so production still has no
+bucket.
 
 Consequences:
 
