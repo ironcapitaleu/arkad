@@ -40,6 +40,14 @@ Supabase Auth itself refuses the token of an OAuth client on the routes that cha
 server runs only with this version or a later one
 ([ADR 0207](0207-oauth-server-only-with-supabase-auth-2-198.md)).
 
+## Amendment 2: `/mcp` Asks for OAuth Tokens
+
+Date: 2026-12-28. Decided by the agent of STA-1165.
+
+Decision 1 said that `/mcp` accepts an API key only. If the OAuth sign-in is on, `/mcp` asks for the tokens
+of OAuth clients ([ADR 0208](0208-mcp-accepts-supabase-oauth-tokens.md)). It then answers
+`invalid_credentials` to a login token of our website. If the sign-in is off, Decision 1 holds as written.
+
 ## Options Considered
 
 | Option for the place of the check | Effect on a route that accepts OAuth tokens |

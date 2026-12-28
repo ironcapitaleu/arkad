@@ -7,23 +7,23 @@
 //!
 //! - [`access_check`]: The [`check_access`] middleware, which builds the
 //!   [`AuthenticatedAccount`].
-//! - [`api_key_only`]: The [`require_api_key`] middleware of the routes that accept an API key only.
 //! - [`authenticated_account`]: The [`AuthenticatedAccount`] extractor.
 //! - [`login_only`]: The [`require_login_token`] middleware of the routes that accept a login token
 //!   only.
+//! - [`mcp_credential`]: The [`require_mcp_credential`] middleware of `/mcp`.
 
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
 
 pub mod access_check;
-pub mod api_key_only;
 pub mod authenticated_account;
 pub mod login_only;
+pub mod mcp_credential;
 
-pub use access_check::{ApiKeyLookup, check_access};
-pub use api_key_only::require_api_key;
+pub use access_check::{AcceptedToken, ApiKeyLookup, check_access};
 pub use authenticated_account::AuthenticatedAccount;
 pub use login_only::require_login_token;
+pub use mcp_credential::require_mcp_credential;
 
 /// The scheme of the `Authorization` header that carries a credential.
 const BEARER_SCHEME: &str = "Bearer";

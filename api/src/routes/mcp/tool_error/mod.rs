@@ -53,7 +53,7 @@ pub enum ToolError {
     },
 
     /// The plan of the account holds no segments.
-    #[error("[SegmentsNotInPlan] The plan of this API key has no segments")]
+    #[error("[SegmentsNotInPlan] The plan of the account has no segments")]
     SegmentsNotInPlan,
 
     /// The company data cannot be read now. The log holds the cause.

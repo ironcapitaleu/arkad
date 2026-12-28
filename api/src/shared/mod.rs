@@ -21,7 +21,7 @@
 //!   name.
 //! - [`api_key_record`]: The [`ApiKeyRecord`](api_key_record::ApiKeyRecord), the stored form of
 //!   one API key.
-//! - [`channel`]: The [`Channel`](channel::Channel), the kind of credential of a `/v1` call, and
+//! - [`channel`]: The [`Channel`](channel::Channel), the kind of credential of a call, and
 //!   the [`InvalidChannel`](channel::InvalidChannel) for a string that is not a channel.
 //! - [`cik`]: The [`Cik`](cik::Cik), the number that the SEC gives a company, and the
 //!   [`InvalidCik`](cik::InvalidCik) for a string that is not a CIK.
@@ -41,6 +41,8 @@
 //! - [`pascal_case`]: The [`PascalCase`](pascal_case::PascalCase) name and its conversion to
 //!   `snake_case`.
 //! - [`period`]: The period that a fact covers.
+//! - [`protected_resource`]: The [`ProtectedResource`](protected_resource::ProtectedResource), the
+//!   address of a route that accepts OAuth tokens.
 //! - [`quota`]: The [`QuotaRequest`](quota::QuotaRequest), the
 //!   [`QuotaDecision`](quota::QuotaDecision), and the [`QuotaState`](quota::QuotaState) of one
 //!   count of a quota store.
@@ -71,6 +73,7 @@ pub mod key_environment;
 pub mod listed_company;
 pub mod pascal_case;
 pub mod period;
+pub mod protected_resource;
 pub mod quota;
 pub mod unit;
 pub mod usage_key;

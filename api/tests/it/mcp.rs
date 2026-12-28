@@ -20,6 +20,7 @@ use api::shared::api_key_id::ApiKeyId;
 use api::shared::api_key_name::ApiKeyName;
 use api::shared::api_key_record::ApiKeyRecord;
 use api::shared::key_environment::KeyEnvironment;
+use api::shared::protected_resource::ProtectedResource;
 use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
 use api::tests::fixtures::fake_company_data_source::{FakeCompanyDataSource, sample_company_file};
@@ -45,6 +46,10 @@ use crate::json_log::Buffer;
 /// A made-up key with a valid checksum.
 const API_KEY: &str = "ak_test_0000000000000000000000000000000000000000000_0JaaOf";
 const LOGIN_TOKEN: &str = "valid-token";
+/// The token that an AI client got for the account through the OAuth sign-in.
+const OAUTH_TOKEN: &str = "oauth-token";
+/// The path of the OAuth metadata of `/mcp`.
+const METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";
 
 /// The company file of Apple, with the data of the release of 2026-12-04.
 const APPLE: &str = include_str!("../../../gold/fixtures/companies/0000320193.json");
@@ -56,8 +61,9 @@ struct Server {
     quota_store: Arc<FakeQuotaStore>,
 }
 
-/// Returns a state without an MCP server, and its count of the calls. The state knows [`API_KEY`]
-/// and [`LOGIN_TOKEN`] of one account, whose plan is in `account_plans` or is the free plan.
+/// Returns a state without an MCP server, and its count of the calls. The state knows [`API_KEY`],
+/// [`LOGIN_TOKEN`], and [`OAUTH_TOKEN`] of one account, whose plan is in `account_plans` or is the
+/// free plan.
 async fn state_without_mcp_server(
     account_plans: FakeAccountPlanRepository,
 ) -> (AppState, Arc<FakeQuotaStore>) {
@@ -85,7 +91,13 @@ async fn state_without_mcp_server(
         expires_at: Timestamp::MAX,
         oauth_client_id: None,
     };
-    let verifier = FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified_token);
+    let oauth_token = VerifiedToken {
+        oauth_client_id: Some("client-1".to_owned()),
+        ..verified_token.clone()
+    };
+    let verifier = FakeTokenVerifier::default()
+        .accepting(LOGIN_TOKEN, verified_token)
+        .accepting(OAUTH_TOKEN, oauth_token);
     let quota_store = Arc::new(FakeQuotaStore::new(FakeClock::default()));
     let state = AppState::new(Arc::new(verifier), sample_plan_limits())
         .with_api_keys(ApiKeys::new(api_keys, KeyEnvironment::Test))
@@ -116,6 +128,33 @@ async fn server_with_plans(
 /// Returns a server that holds the sample company.
 async fn sample_server() -> Server {
     server(FakeCompanyDataSource::holding([sample_company_file()])).await
+}
+
+/// Returns the sample server with the OAuth sign-in on.
+async fn sign_in_server() -> Server {
+    sign_in_server_with_plans(FakeAccountPlanRepository::default()).await
+}
+
+/// Returns the [`sign_in_server`] for an account whose plan is in `account_plans`.
+async fn sign_in_server_with_plans(account_plans: FakeAccountPlanRepository) -> Server {
+    let company_data = FakeCompanyDataSource::holding([sample_company_file()]);
+    let server = server_with_plans(company_data, account_plans).await;
+    let resource = ProtectedResource::new(
+        "https://api.example.com",
+        "/mcp",
+        "https://project.supabase.co/auth/v1",
+    );
+    Server {
+        state: server.state.with_mcp_resource(resource),
+        ..server
+    }
+}
+
+/// Returns a `GET` of the OAuth metadata, without a credential.
+fn get_metadata() -> Request<Body> {
+    Request::get(METADATA_PATH)
+        .body(Body::empty())
+        .expect("Given a hardcoded path, building the request should always succeed")
 }
 
 impl Server {
@@ -346,6 +385,161 @@ async fn should_challenge_with_invalid_token_when_the_credential_is_a_login_toke
 
     let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
     let result = response.headers().get(WWW_AUTHENTICATE).cloned();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_ask_for_an_api_key_when_an_oauth_client_calls_and_the_sign_in_is_off() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = json!("api_key_required");
+
+    let answer = body_of(server.send(request(Some(OAUTH_TOKEN), &message)).await).await;
+    let result = answer["code"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_with_not_found_for_the_metadata_when_the_sign_in_is_off() {
+    let server = sample_server().await;
+    let request = get_metadata();
+
+    let expected_result = StatusCode::NOT_FOUND;
+
+    let result = server.send(request).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_name_the_address_and_the_token_issuer_in_the_metadata_when_the_sign_in_is_on() {
+    let server = sign_in_server().await;
+    let request = get_metadata();
+
+    let expected_result = json!({
+        "resource": "https://api.example.com/mcp",
+        "authorization_servers": ["https://project.supabase.co/auth/v1"],
+        "bearer_methods_supported": ["header"],
+    });
+
+    let result = body_of(server.send(request).await).await;
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_run_the_tool_when_an_oauth_client_calls_and_the_sign_in_is_on() {
+    let server = sign_in_server().await;
+    let message = call_find_company("smpl");
+
+    let expected_result = json!("Sample Corp");
+
+    let answer = body_of(server.send(request(Some(OAUTH_TOKEN), &message)).await).await;
+    let result = answer["result"]["structuredContent"]["matches"][0]["name"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_run_the_tool_when_an_api_key_calls_and_the_sign_in_is_on() {
+    let server = sign_in_server().await;
+    let message = call_find_company("smpl");
+
+    let expected_result = json!("Sample Corp");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["matches"][0]["name"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_challenge_with_the_metadata_address_when_the_call_has_no_credential() {
+    let server = sign_in_server().await;
+    let message = initialize();
+
+    let expected_result = (
+        StatusCode::UNAUTHORIZED,
+        vec![HeaderValue::from_static(
+            r#"Bearer resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/mcp""#,
+        )],
+    );
+
+    let response = server.send(request(None, &message)).await;
+    let challenges = response.headers().get_all(WWW_AUTHENTICATE);
+    let result = (response.status(), challenges.iter().cloned().collect());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_reject_a_login_token_of_the_website_when_the_sign_in_is_on() {
+    let server = sign_in_server().await;
+    let message = call_find_company("sample");
+
+    let expected_result = (
+        StatusCode::UNAUTHORIZED,
+        Some(HeaderValue::from_static(
+            r#"Bearer error="invalid_token", resource_metadata="https://api.example.com/.well-known/oauth-protected-resource/mcp""#,
+        )),
+        0,
+    );
+
+    let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
+    let challenge = response.headers().get(WWW_AUTHENTICATE).cloned();
+    let result = (response.status(), challenge, server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits give the plan API Developer no API access.
+#[tokio::test]
+async fn should_answer_with_forbidden_when_an_oauth_client_calls_on_a_plan_without_api_access() {
+    let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+    let account_plans =
+        FakeAccountPlanRepository::initialized([(account_id, AccountPlan::ApiDeveloper)]);
+    let server = sign_in_server_with_plans(account_plans).await;
+    let message = list_tools();
+
+    let expected_result = StatusCode::FORBIDDEN;
+
+    let result = server
+        .send(request(Some(OAUTH_TOKEN), &message))
+        .await
+        .status();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits of the free plan allow 2 calls per minute with an API key.
+#[tokio::test]
+async fn should_share_the_count_of_the_api_keys_when_an_oauth_client_calls() {
+    let server = sign_in_server().await;
+    let message = call_find_company("sample");
+
+    let expected_result = StatusCode::TOO_MANY_REQUESTS;
+
+    let _ = server.post(&message).await;
+    let _ = server.post(&message).await;
+    let response = server.send(request(Some(OAUTH_TOKEN), &message)).await;
+    let result = response.status();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits of the free plan give an API key 3 fiscal years and a login token all years.
+#[tokio::test]
+async fn should_give_the_depth_of_an_api_key_when_an_oauth_client_calls() {
+    let server = sign_in_server().await;
+    let message = call_get_segments(&json!({ "cik": "1" }));
+
+    let expected_result = json!("[SegmentsNotInPlan] The plan of the account has no segments");
+
+    let answer = body_of(server.send(request(Some(OAUTH_TOKEN), &message)).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
 
     assert_eq!(result, expected_result);
 }
@@ -647,7 +841,7 @@ async fn should_give_no_segments_when_the_plan_has_recent_years_only() {
     let server = sample_server().await;
     let message = call_get_segments(&json!({ "cik": "1" }));
 
-    let expected_result = json!("[SegmentsNotInPlan] The plan of this API key has no segments");
+    let expected_result = json!("[SegmentsNotInPlan] The plan of the account has no segments");
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["result"]["content"][0]["text"].clone();
