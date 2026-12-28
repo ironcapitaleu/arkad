@@ -2,7 +2,7 @@
 //!
 //! Maps the rows of the SEC Notes data set, XBRL instance documents, and the JSON body of the Company
 //! Facts API into as-is facts and filings. Maps the label file of a filing into the labels of its
-//! members and of the lines of its filed sums, and its calculation file into calculation arcs.
+//! members and of the totals and lines of its filed sums, and its calculation file into calculation arcs.
 //!
 //! EDGAR is the filing system of the SEC. The `sec` crate fetches the documents and the transform
 //! splits them, so this module reads no file and has no network dependency.

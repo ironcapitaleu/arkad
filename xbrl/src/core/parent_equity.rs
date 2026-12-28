@@ -33,7 +33,7 @@ const LIABILITIES: [CanonicalElementKind; 3] = [
 const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 
 /// Adds one candidate of the equity of the parent for each instant in which `sums`, the calculation linkbase of the
-/// filer, proves a line that the filer named itself. `labels` holds the labels of its lines.
+/// filer, proves a line that the filer named itself. `labels` holds the labels of its totals and lines.
 ///
 /// Only instants without dimensions count. An instant with a candidate of the equity of the parent, blocked or not,
 /// stays as it is. The line passes if one role of the linkbase holds both of these sums, and the lines of each sum give

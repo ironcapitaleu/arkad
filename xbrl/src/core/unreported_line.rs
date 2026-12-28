@@ -28,6 +28,21 @@ const RESULT_WORDS: [&str; 7] = [
     "income", "profit", "loss", "losses", "earnings", "result", "results",
 ];
 
+/// The words that can stand between `before` and the tax in a label, in lowercase.
+const TAX_PHRASE_WORDS: [&str; 11] = [
+    "provision",
+    "benefit",
+    "for",
+    "from",
+    "and",
+    "income",
+    "federal",
+    "state",
+    "foreign",
+    "u",
+    "s",
+];
+
 /// Returns a [`Finding::NotReported`] for the operating income if `filing` proves that it reports none.
 ///
 /// `sums` is the calculation linkbase of the filer, and `labels` holds the labels of its totals and lines. A sum is a result if a
@@ -217,8 +232,9 @@ fn concepts_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> BTreeSet
 /// It reads the label with and without the text in parentheses, because `(Loss) from operations` holds its result word only
 /// there. These labels name no operating result:
 ///
-/// - A label with a tax after `before`, such as `Income from operations before income taxes`, because it names a line
-///   further down. Interest or another item before the tax changes this, because then the label names the line above it.
+/// - A label with a tax right after `before`, such as `Income from operations before income taxes`, because it names a line
+///   further down. Only the words of [`TAX_PHRASE_WORDS`] can stand between them.
+/// - A label with `cash` and `from operating activities`, because it names a cash flow.
 /// - A label with `non` or `other` before `operating`.
 /// - A label of a carryforward, or of discontinued operations.
 fn names_operating_result(label: &str) -> bool {
@@ -234,8 +250,9 @@ fn has_operating_result(words: &str) -> bool {
     let is_before_tax = words
         .iter()
         .skip_while(|word| **word != "before")
-        .take_while(|word| !["interest", "other"].contains(*word))
-        .any(|word| word.starts_with("tax"));
+        .skip(1)
+        .find(|word| !TAX_PHRASE_WORDS.contains(*word))
+        .is_some_and(|word| word.starts_with("tax"));
     let names_other_amount = words
         .iter()
         .any(|word| word.starts_with("carry") || *word == "discontinued");
@@ -247,6 +264,11 @@ fn has_operating_result(words: &str) -> bool {
                     && !(place > 1 && ["non", "other"].contains(&words[place - 2]))
             }
             ("from", "operation" | "operations") => names_result(&words[..place]),
+            ("from", "operating") => {
+                words.get(place + 1) == Some(&"activities")
+                    && names_result(&words[..place])
+                    && !words.contains(&"cash")
+            }
             _ => false,
         })
 }
@@ -661,6 +683,52 @@ mod tests {
     #[test]
     fn should_name_no_operating_result_when_the_label_names_discontinued_operations() {
         let label = "Loss from operations of discontinued components";
+
+        let expected_result = false;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_equity_earnings_stand_before_the_tax() {
+        let label =
+            "Income from operations before equity in earnings of affiliates and income taxes";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_label_says_before_interest_and_taxes() {
+        let label = "Income from operations before interest and taxes";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_label_says_income_from_operating_activities() {
+        let label = "Income from operating activities";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_operating_result_when_the_label_reconciles_the_cash_from_operating_activities()
+     {
+        let label = "Adjustments to reconcile net income to net cash from operating activities";
 
         let expected_result = false;
 
