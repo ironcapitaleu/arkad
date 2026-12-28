@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019, STA-1144.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-850, STA-877, STA-1019, STA-1144.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -223,13 +223,13 @@ WITH
   ),
   -- The currency of each company, by the same rule as in `statement_lines`.
   currencies AS (
-    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, has_assets DESC, unit LIMIT 1)[OFFSET(0)] AS currency
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, latest_assets_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM (
       SELECT
         cik,
         unit,
         MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
-        LOGICAL_OR(concept = 'Assets') AS has_assets
+        MAX(IF(concept = 'Assets', period_end, NULL)) AS latest_assets_end
       FROM `${gold}.mirror_standardized_facts`
       WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
       GROUP BY cik, unit

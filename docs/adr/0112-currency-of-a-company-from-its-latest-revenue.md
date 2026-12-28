@@ -39,25 +39,33 @@ one unit and name another unit in `currency`.
 4. **`statement_lines.sql` and `companies.sql` both follow this rule.** Each sorts the `Revenue`
    values by period end, latest first, then by unit, and takes the first unit.
 
-## Amendment 1: On a Tie, the Currency Is One of the Balance Sheet
+## Amendment 1: On a Tie, the Currency of the Balance Sheet Counts First
 
 **Date:** 2026-12-28. **Decided by:** the agent that works on
 [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
 
 **Reason.** CECO Environmental (CIK 0000003197) reports in `USD`. Its filings also hold a `Revenue` value of 750,000,000 `EUR`
-with the same period end, for example in the 10-Q 0001193125-26-453470. So rule 2 picked `EUR`, and gold showed almost no line of the company.
+with the same period end, for example in the 10-Q 0001193125-26-453470. So rule 2 picked `EUR`, and gold showed almost no line
+of the company.
 
-**Decision.** Rule 2 has a step before the alphabet. On a tie, a unit in which the company has a value of `Assets` without
-dimensions counts first. If the units are still equal, the first one in alphabetical order counts. `segments.sql` follows the same
-rule as `statement_lines.sql` and `companies.sql`.
+**Decision.** Rule 2 has a step before the alphabet. On a tie, the unit with the latest value of `Assets` without dimensions
+counts first. A unit without such a value comes last. If the units are still equal, the first one in alphabetical order counts.
+`segments.sql` follows the same rule as `statement_lines.sql` and `companies.sql`.
 
 A company reports its whole balance sheet in its own currency. A single amount in another currency has no balance sheet.
 
 **The rejected option.** The unit with the most `Revenue` values is wrong for MicroAlgo (CIK 0001800392). It has seven values in
 `USD` and five in `CNY`, but `CNY` is its currency. Its amounts in `USD` for the last years are translations for the reader.
 
-**Consequences.** In the dev data of 2026-12-28, two companies get another currency, both `USD`: CECO Environmental, and
-CIK 0002047148, which has no company file. A company that reports `Assets` in both units keeps its currency. This count answers the first open question.
+**Consequences.**
+
+- In the dev data of 2026-12-28, 216 companies have a tie, and 8 of them have a company file. This answers the first open
+  question. The counts come from a query on `mirror_standardized_facts` that computes both rules for each company.
+- Three of them get another currency, each `USD`: CECO Environmental, and CIK 0001778016 and CIK 0002047148, which have no
+  company file.
+- The other 213 keep their currency. If the two units have the same latest end of `Assets`, the alphabet decides.
+- The rule does not cover a single amount in another currency whose period end is later than every other `Revenue` value. That
+  amount still sets the currency.
 
 ## Options Considered
 

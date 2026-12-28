@@ -1,4 +1,4 @@
--- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877.
+-- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-850, STA-877.
 -- One row per company with a 10-K or 10-Q.
 -- `mirror_filings` holds only 10-K, 10-Q, 10-KT, 10-QT, and their amendments, so each CIK in it
 -- is a company. The latest filing has the latest filing date, then the latest acceptance time,
@@ -24,18 +24,18 @@ WITH
     WHERE cik IS NOT NULL
     GROUP BY cik
   ),
-  -- The unit of the Revenue value with the latest period end. On a tie, a unit with a
-  -- value of Assets counts first, then the first unit in alphabetical order. A company without a
+  -- The unit of the Revenue value with the latest period end. On a tie, the unit with the
+  -- latest value of Assets counts first, then the first unit in alphabetical order. A company without a
   -- Revenue value has the currency USD.
   -- `statement_lines.sql` and `segments.sql` must pick the unit of the lines by the same rule.
   currencies AS (
-    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, has_assets DESC, unit LIMIT 1)[OFFSET(0)] AS currency
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, latest_assets_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM (
       SELECT
         cik,
         unit,
         MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
-        LOGICAL_OR(concept = 'Assets') AS has_assets
+        MAX(IF(concept = 'Assets', period_end, NULL)) AS latest_assets_end
       FROM `${gold}.mirror_standardized_facts`
       WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
       GROUP BY cik, unit
