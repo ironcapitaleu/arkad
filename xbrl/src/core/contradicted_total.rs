@@ -106,13 +106,13 @@ pub fn without_contradicted_totals<'a>(
 }
 
 /// The values without dimensions of each period: of each filing, and the newest ones of all filings.
-struct PeriodValues {
+pub(super) struct PeriodValues {
     of_filing: BTreeMap<(FilingId, Slot), Values>,
     newest: BTreeMap<Slot, Values>,
 }
 
 impl PeriodValues {
-    fn new(candidates: &[Candidate]) -> Self {
+    pub(super) fn new(candidates: &[Candidate]) -> Self {
         let mut of_filing: BTreeMap<(FilingId, Slot), Values> = BTreeMap::new();
         for candidate in candidates {
             let key = candidate.series_key();
@@ -143,22 +143,41 @@ impl PeriodValues {
         Self { of_filing, newest }
     }
 
-    /// Returns the evidence for the total `key` of the filing `source`.
+    /// Returns the values of the period of `key` for the filing `source`, or `None` if they do not count.
     ///
     /// A value of the filing wins over the newest value, also if a conflict blocks it.
+    pub(super) fn of_period(&self, source: &FilingSource, key: &SeriesKey) -> Option<Values> {
+        let slot = slot_of(key)?;
+        let mut values = self.newest.get(&slot).cloned().unwrap_or_default();
+        if let Some(own) = self.of_filing.get(&(source.filing.clone(), slot)) {
+            values.extend(own.clone());
+        }
+        Some(values)
+    }
+
+    /// Returns the value of `concept` in each filing that reports it for the period of `key`.
+    pub(super) fn of_all_filings(
+        &self,
+        key: &SeriesKey,
+        concept: CanonicalElementKind,
+    ) -> impl Iterator<Item = &BigDecimal> {
+        let slot = slot_of(key);
+        self.of_filing
+            .iter()
+            .filter(move |((_, other), _)| slot.as_ref() == Some(other))
+            .filter_map(move |(_, values)| values.get(&concept)?.as_ref())
+    }
+
+    /// Returns the evidence for the total `key` of the filing `source`.
     fn evidence(
         &self,
         source: &FilingSource,
         key: &SeriesKey,
         templates: &PeriodTemplates<'_>,
     ) -> Option<Evidence> {
-        let slot = slot_of(key)?;
         let groups = templates.groups_at(&key.entity, key.period_end);
         let (step, breakdown) = groups_of_total(key.concept, &groups)?;
-        let mut values = self.newest.get(&slot).cloned().unwrap_or_default();
-        if let Some(own) = self.of_filing.get(&(source.filing.clone(), slot)) {
-            values.extend(own.clone());
-        }
+        let values = self.of_period(source, key)?;
         evidence_for(key.concept, step, breakdown, &values)
     }
 }
@@ -230,7 +249,7 @@ impl Evidence {
 type Slot = (EntityId, Date, u16, Unit);
 
 /// The value of each concept of one slot. `None` marks a conflict.
-type Values = BTreeMap<CanonicalElementKind, Option<BigDecimal>>;
+pub(super) type Values = BTreeMap<CanonicalElementKind, Option<BigDecimal>>;
 
 /// Returns the slot of `key`, or `None` if its values do not count.
 fn slot_of(key: &SeriesKey) -> Option<Slot> {
