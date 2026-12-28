@@ -81,7 +81,9 @@ impl ApiKeys {
 /// The body of a `POST /v1/account/api-keys` request.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, ToSchema)]
 pub struct CreateApiKeyRequest {
-    /// The label of the key: 1 to 100 characters, without control characters.
+    /// The label of the key: 1 to 100 characters, without control characters. No active key of the
+    /// account can have the same name. The check ignores upper and lower case, and spaces at both
+    /// ends.
     #[schema(example = "CI pipeline")]
     pub name: String,
 }
@@ -180,7 +182,10 @@ pub struct ApiKeyList {
 /// - [`ApiError::NotImplemented`] if the state holds no [`ApiKeys`].
 /// - [`ApiError::InvalidParameter`] if the request has no JSON content type, if the body is not
 ///   the expected JSON or cannot be read in full, or if the name is invalid.
-/// - [`ApiError::ApiKeyLimitReached`] if the account holds 10 active keys.
+/// - [`ApiError::ApiKeyLimitReached`] if the account holds 10 active keys, also if the name is
+///   taken.
+/// - [`ApiError::ApiKeyNameTaken`] if an active key of the account has an
+///   [equivalent name](ApiKeyName::is_equivalent_to).
 /// - [`ApiError::InternalError`] if the key cannot be generated or stored. The handler logs the
 ///   cause, without the key.
 #[utoipa::path(
@@ -194,7 +199,7 @@ pub struct ApiKeyList {
         (status = 400, description = "The content type, the body, or the name is invalid", body = Problem, content_type = "application/problem+json"),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
-        (status = 409, description = "The account holds 10 active keys", body = Problem, content_type = "application/problem+json"),
+        (status = 409, description = "The account holds 10 active keys (`api_key_limit_reached`), or an active key of the account has the name (`api_key_name_taken`). If both hold, the code is `api_key_limit_reached`", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to create the key", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "The account passed its daily or its per-minute limit", body = Problem, content_type = "application/problem+json"),
         (status = 501, description = "The server has no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
@@ -242,6 +247,7 @@ pub async fn create_api_key(
         .await
         .map_err(|error| match error {
             WriteError::FailedIntegrityCheck { .. } => ApiError::ApiKeyLimitReached,
+            WriteError::DuplicateName { .. } => ApiError::ApiKeyNameTaken,
             error => {
                 log_failure(&format!(
                     "[FailedApiKeyCreation] Failed to store the API key, Caused by: {error}"
