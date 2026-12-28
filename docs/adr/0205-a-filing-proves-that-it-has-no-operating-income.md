@@ -1,0 +1,64 @@
+# ADR 0205: A Filing Proves That It Has No Operating Income
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-28 |
+| Decided by | The owner, for the reason "not reported" with a proof from the filing. The agent of STA-1142, for the rule |
+| Ticket | [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed 2026-12-28 |
+
+## Context
+
+`OperatingIncome` has one alias, `OperatingIncomeLoss`. Many filers report no such line. Exxon Mobil and Johnson & Johnson
+subtract all costs in one step and go straight to the pretax income (0000034088-24-000018, 0000200406-24-000013). Their
+empty value is right. The empty value of a company whose line we miss looks the same, so the coverage counts both as a gap.
+
+The silver layer has the finding `MissingRequired` with a reason, but only for the 11 required roll-ups. `OperatingIncome`
+is not one of them. Its reason `Untagged` says that we found no value. It does not say that the filing has no line.
+
+In this document, a **result** is a sum of the calculation linkbase that a revenue adds to and another line lowers.
+
+## Assumptions
+
+- A filer that shows a subtotal on its income statement also has a sum for it in its calculation linkbase.
+- The 10-Ks of the first quarter of 2024 stand for the filings of other periods.
+
+## Decision
+
+1. **The filing gives the proof, with fixed rules and no list of companies.** All four parts must hold:
+   - No fact of the filing is an operating income, for any period and in any dimensions.
+   - At least one result is the pretax income or comes after it. A line that stands alone with the income tax in a sum is also the
+     pretax income.
+   - No role has another result, apart from the gross profit and a net revenue.
+   - No label of a sum names an operating result.
+2. **If one part fails, the value has no reason.** An empty value without the proof still counts as a gap.
+3. **The result is a finding, never a value.** `NotReported` names the filing and the standard concept. It is a filing row of
+   `findings`. We compute no operating income of our own.
+
+## Options Considered
+
+Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code of this ADR. 958 of them have no fact of the element.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the calculation linkbase, the facts, and the labels** | 443 proofs. The labels of the income statements name no operating result of the company in any of them |
+| B: no fact with the element | Also covers each filer with the line under another element. Eastman Chemical shows earnings before interest and tax, with its own meaning (0000915389-24-000016) |
+| C: A without the labels | SWK Holdings labels a cost total "Income from operations" (0001552781-24-000162), and Monarch Casino a gross profit (0001558370-24-002025). C gives both the wrong reason |
+| D: a list of companies | Goes out of date when a filer changes its statement |
+
+## Consequences
+
+- A segment value of the operating income stops the proof, although the statement can lack the line. Such a filing keeps an empty value
+  without a reason.
+- A filing without a calculation linkbase, such as most filings before the third quarter of 2013, proves nothing.
+- The Notes reader keeps only some groups of `cal.tsv`. The instance reader keeps each role. So a subtotal in a role of a note can
+  stop the proof for an instance, and not for the same filing in a Notes file.
+- A new `transform_version` writes the finding for older filings.
+
+## Open Questions
+
+- The gold layer does not read the finding yet. STA-1142 adds the reason to the company file.
+- Other figures, such as `GrossProfit`, can need the same proof.
+
+## Sources
+
+- The filings above, by accession number, and the Notes file `2024q1_notes.zip` of the SEC, read on 2026-12-28.

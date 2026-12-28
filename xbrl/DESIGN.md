@@ -2743,6 +2743,21 @@ such as "and other items", does not count. A noncontrolling interest can stand t
 it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
 taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
 
+**A filing can prove that it reports no `OperatingIncome`.** Many filers subtract all costs from the revenue in one step.
+Johnson & Johnson and Exxon Mobil are examples. The empty value is then right. `core::unreported_line::find_unreported_lines`
+gives a `Finding::NotReported`, and never a value. A **result** is a sum of the calculation linkbase that a revenue adds to
+and another line lowers. The proof has four parts:
+
+- No fact of the filing is an operating income, for any period and in any dimensions.
+- At least one result is the pretax income, or comes after it. A line of the filer that stands alone with the income tax in
+  a sum is also the pretax income.
+- No role has another result. A result other than the gross profit or a net revenue can be the operating income under another
+  name.
+- No label of a sum names an operating result, such as "Income from operations".
+
+A filing without a calculation linkbase proves nothing, so its empty value has no reason
+([ADR 0205](../docs/adr/0205-a-filing-proves-that-it-has-no-operating-income.md)).
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.

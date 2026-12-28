@@ -22,7 +22,8 @@
 //! filed, with the member.
 //!
 //! The state keeps the candidates that a conflict blocks, and the `Conflict` findings of the resolution.
-//! From the deduplicated facts it also assigns the industry template of the filing. It returns no
+//! From the deduplicated facts it also assigns the industry template of the filing. From the facts and the
+//! calculation linkbase of the filer, it finds the lines that the filing does not report. It returns no
 //! error, since the rules return none.
 //!
 //! ## Modules
@@ -55,6 +56,7 @@ use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::template::assign_template;
+use xbrl::core::unreported_line::find_unreported_lines;
 use xbrl::core::zero_revenue::replace_zero_revenues;
 
 use crate::error::State as StateError;
@@ -70,7 +72,8 @@ pub use constants::STATE_NAME;
 /// Turns the as-is facts of one source of one filing into a [`StandardizedFiling`].
 ///
 /// The output holds the input unchanged and the candidates, with the ones a conflict blocks. It
-/// also holds one `Conflict` finding per value key whose copy ranks disagree. If the rules assign
+/// also holds one `Conflict` finding per value key whose copy ranks disagree, and one `NotReported` finding per
+/// standard concept that the filing proves to have no line. If the rules assign
 /// an industry template, the output holds it too.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StandardizeFiling {
@@ -102,7 +105,7 @@ impl StandardizeFiling {
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
     /// the equity of the parent, the flow parts, the balance line, the entity split, the line sum, the filed sum, the share total, the share places, and the
-    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
+    /// cadence filter. Then assigns the industry template, finds the lines without a report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -157,6 +160,13 @@ impl State for StandardizeFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
             conflicts: kept.findings,
+            not_reported: find_unreported_lines(
+                &self.input.filing.id,
+                &self.input.facts,
+                &self.input.filed_sums,
+                &self.input.line_labels,
+                registry,
+            ),
             template,
         });
         Ok(())
@@ -580,6 +590,37 @@ mod tests {
         )];
 
         let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_find_no_line_for_the_operating_income_when_the_costs_lead_to_the_pretax_income()
+    {
+        let revenue = since(7, "Revenues", "100");
+        let costs = since(7, "CostsAndExpenses", "60");
+        let pretax = since(
+            7,
+            "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+            "40",
+        );
+        let arc = |child: &AsIsFact, weight: i64| CalculationArc {
+            role: "4".to_owned(),
+            parent: pretax.concept.clone(),
+            child: child.concept.clone(),
+            weight: BigDecimal::from(weight),
+        };
+        let input = ParsedFiling {
+            filed_sums: vec![arc(&revenue, 1), arc(&costs, -1)],
+            ..quarterly_report("2834", vec![revenue, costs, pretax.clone()])
+        };
+
+        let expected_result = vec![Finding::NotReported {
+            filing: input.filing.id.clone(),
+            concept: IncomeStatementConcept::OperatingIncome.element(),
+        }];
+
+        let result = output_of(input).await.not_reported;
 
         assert_eq!(result, expected_result);
     }
