@@ -19,9 +19,10 @@ flowchart LR
     filings["job daily-filings<br/>ARKAD_FROM=yesterday-3"] -- "exit code 0 or 3" --> silver["workflow silver-daily"]
     silver --> gold["workflow gold-daily<br/>parent_execution"]
     gold --> export["job gold-export<br/>GOLD_BUILD_ID"]
-    export --> secret["secret pages-deploy-hook"]
+    export -- "exit code 0 or 3" --> secret["secret pages-deploy-hook"]
     secret --> hook["POST to the deploy hook<br/>of branch dev"]
-    hook -- "after exit code 3" --> missing["raise missing_daily_index"]
+    hook -- "after exit code 3 of daily-filings" --> missing["raise missing_daily_index"]
+    hook -- "after exit code 3 of gold-export only" --> benchmark["raise benchmark_not_passed"]
 ```
 
 | Step | Kind | Input | Result |
@@ -33,6 +34,7 @@ flowchart LR
 | `read_deploy_hook` | Secret Manager | The latest version of the secret `pages-deploy-hook` | The URL of the deploy hook of the branch `dev` of the Pages project `arkad-frontend` |
 | `call_deploy_hook` | `POST` to the URL, 60 seconds timeout | No body | A build of `dev`, which downloads the release of `latest.json` |
 | `check_missing_daily_index` | Raise, only after exit code 3 of `daily-filings` | The execution of `daily-filings` | The event `missing_daily_index` |
+| `check_benchmark` | Raise, only after exit code 3 of `gold-export` | The execution of `gold-export` | The event `benchmark_not_passed` |
 
 `daily-run` passes its execution ID as `parent_execution`, so step 0 of `gold-daily` skips this run
 ([`daily_build.md`](../../gold/design/daily_build.md), "Daily Order").
@@ -42,14 +44,15 @@ the release after it. The override sets the variable for this execution of the j
 
 ## Failure
 
-Each step runs only after the step before it succeeded, with one exception for `daily_filings`
-([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), Amendments 1 and 2):
+Each step runs only after the step before it succeeded, with one exception for each of the two jobs
+([ADR 0099](../../docs/adr/0099-one-trigger-starts-the-daily-run.md), Amendments 1 to 3):
 
 - A connector of a workflow raises when the execution fails, so a failed `silver-daily` or
   `gold-daily` fails `daily-run`.
 - The connector of a job raises an error with the tag `OperationError` when the execution fails.
   The error holds the execution as `operation`. The check step after `gold_export` also raises
-  `job_execution_failed` if the execution has no succeeded task.
+  `job_execution_failed` if the execution has no succeeded task and `gold-export` did not exit with
+  code 3.
 - `daily-filings` exits with code 3 if each failure of its run is a date that failed with
   `MissingDailyIndex`, and with code 1 on every other failure. A date whose quarter listing names
   other daily files but not `index.YYYYMMDD.json` fails with `UnexpectedDailyIndexFormat`, so it
@@ -64,12 +67,22 @@ Each step runs only after the step before it succeeded, with one exception for `
 - On code 3, the run goes on to `silver_daily`, the export, and the hook call. After the hook call,
   `check_missing_daily_index` raises the event `missing_daily_index`. So the site gets the data of
   the dates with an index. Each run of the gap ends as failed until a person reruns the dates of
-  the gap. If a later step fails, its error ends the run, and the run raises no
+  the gap. If a later step up to the hook call fails, its error ends the run, and the run raises no
   `missing_daily_index`.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
-- A failed export raises before the run reads the secret. So no hook call follows a failed export,
-  and the site keeps its last build.
+- `gold-export` exits with code 3 if it wrote the release, but the benchmark did not pass or the job
+  did not read the answer key
+  ([`daily_build.md`](../../gold/design/daily_build.md), "Benchmark of a Release"). The step
+  `gold_export` reads the code as `daily_filings` does. On code 3, the run calls the hook, and then
+  `check_benchmark` raises the event `benchmark_not_passed`. So the site gets the release, and the
+  failed run shows that the benchmark did not pass. If the hook call fails, the run raises
+  `deploy_hook_failed` and no `benchmark_not_passed`.
+- If both jobs exit with code 3, the run raises only `missing_daily_index`, and
+  `benchmark_not_passed` in its context is `true`. A failed benchmark fails each later run too, but no
+  later run reads the first date of the window, `yesterday-3`, again.
+- Every other failure of the export raises before the run reads the secret. So no hook call follows a
+  failed export, and the site keeps its last build.
 
 No step retries. To repeat a failed step, a person starts `daily-run` again, which runs every step
 ([`../README.md`](../README.md), "Run by Hand").

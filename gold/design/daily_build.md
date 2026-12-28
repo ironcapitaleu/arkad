@@ -69,7 +69,7 @@ flowchart TD
         cu --> files["Step 23<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts,<br/>customers<br/>out: files"]
     end
 
-    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
+    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID,<br/>ARKAD_BENCHMARKS_BUCKET<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json,<br/>benchmark report"]
     export --> hook["deploy hook of branch dev<br/>secret pages-deploy-hook"]
     hook --> pages["Cloudflare Pages build<br/>in: latest.json and the archive<br/>out: public/data/"]
     pages --> site["arkadic.dev"]
@@ -818,11 +818,13 @@ changes no value of a file. It computes only fields of the manifest, such as `sh
 `companies_with_segment_excess`, and the plausibility report. Each row holds the path and the JSON
 text of one file. The job adds one file that no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
-The job reads three environment variables:
+The job reads these environment variables:
 
 - `ARKAD_FILES_TABLE`: the table `gold.files`, as `project.dataset.table`.
 - `ARKAD_FILES_BUCKET`: the bucket of the releases.
 - `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
+- `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks. If it is unset or empty, the job scores no release.
+  If it names the bucket of the releases, the job fails at startup, because anyone can read that bucket.
 
 The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
 
@@ -873,6 +875,26 @@ The job does not compare a check whose rule has another version in the last repo
 query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
 files, which it needs anyway, and the report of the two checks of share counts took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
+
+### Benchmark of a Release
+
+If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the answer key of
+[`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark". Before the export, it reads
+`benchmark-1/template.csv` from that bucket. After the pointer, it writes `report.csv` and `report.html` into the folder
+`benchmark-1/runs/<date>-<build>/`. The job logs these events:
+
+| Event | Level | When |
+| ----- | ----- | ---- |
+| `benchmark_passed` | `info` | Every figure of the key that counts is correct |
+| `benchmark_failed` | `warn` | At least one figure is wrong or missing, or the `answer` of a row is `open`. A key without a figure that counts also gives this event |
+| `answer_key_read_failed` | `warn` | The read of the key failed, so the job scores no figure |
+| `benchmark_report_write_failed` | `warn` | The write of the report failed. The job still logs the scores |
+
+The first two events hold both scores, the bucket, and the folder of the report, or `none` if its write failed. They name
+no company and no figure, because the key is private. After `benchmark_failed` or `answer_key_read_failed`, the job exits
+with code 3. The workflow `daily-run` then deploys the release and ends as failed
+([`daily_run.md`](../../deploy/design/daily_run.md), "Failure"). A score stops no release
+([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendment 3).
 
 ## Bucket and Paths
 
@@ -1076,7 +1098,7 @@ STA-708 creates the service accounts and their roles.
 | `gold-build` | `roles/bigquery.dataEditor` on `gold`, `roles/bigquery.dataViewer` on `silver`, `roles/bigquery.jobUser` on the project | Runs the workflow `gold-daily` and its procedures |
 | `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` and `daily-run` in step 0 |
 | `gold-build` | `roles/storage.objectViewer` on the datasets bucket, and on the raw bucket under `sec/company_tickers/` | Reads the external tables of silver and the tickers file |
-| `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files` | Reads `gold.files` and writes the release |
+| `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files`, and `roles/storage.objectUser` on `<project>-benchmarks` if it exists | Reads `gold.files`, writes the release, and scores it against the answer key |
 | The runtime of `daily-run` | Runs `gold-daily` and the job `gold-export`, reads the secret `pages-deploy-hook` | Starts the steps and calls the deploy hook |
 | Each entry of `agent_members` | `roles/bigquery.dataViewer` on `gold` | Reads gold, as it reads silver |
 

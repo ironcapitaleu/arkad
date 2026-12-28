@@ -65,10 +65,10 @@ jobs:
         LIVE_PATHS: >-
           ^sec/src/lib/shared/(http_client|request|response|headers|rate_limiter|status_code|content_type|url|user_agent)/|^sec/tests/it/(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings_live|extract_filing)\.rs$
         # The configurations and their tests also read `deploy/workflows/`, the gold SQL, the schema
-        # snapshots of the datasets, and a constant of `daily_filings`. The job `tofu` reads its version from
-        # the two deploy files.
+        # snapshots of the datasets, and a constant of `daily_filings` and of `gold_export`. The job `tofu`
+        # reads its version from the two deploy files.
         TOFU_PATHS: >-
-          ^deploy/(tofu|workflows)/|^gold/sql/|^sec/src/lib/datasets/implementations/.*/schema_v[0-9]+\.txt$|^sec/src/bin/daily_filings/main\.rs$|^\.github/workflows/(ci\.yaml|deploy-(tofu|cloudflare)\.yml)$
+          ^deploy/(tofu|workflows)/|^gold/sql/|^sec/src/lib/datasets/implementations/.*/schema_v[0-9]+\.txt$|^(sec/src/bin/daily_filings|gold/src/bin/gold_export)/main\.rs$|^\.github/workflows/(ci\.yaml|deploy-(tofu|cloudflare)\.yml)$
         # `cargo metadata` compiles nothing, so the stable toolchain of the runner image reads it.
         # The job installs no toolchain.
         RUSTUP_TOOLCHAIN: stable
