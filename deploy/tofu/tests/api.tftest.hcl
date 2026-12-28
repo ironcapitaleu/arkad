@@ -65,6 +65,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_create_the_secret_in_the_region_with_deletion_protection_for_the_api_database_url" {
@@ -301,4 +302,62 @@ run "should_fail_when_site_url_ends_with_a_slash" {
   }
 
   expect_failures = [var.site_url]
+}
+
+run "should_set_the_public_address_when_api_public_url_has_a_value" {
+  command = apply
+
+  variables {
+    api_public_url = "https://api.example.com"
+  }
+
+  assert {
+    condition     = jsonencode([for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.value if env.name == "API_PUBLIC_URL"]) == jsonencode(["https://api.example.com"])
+    error_message = "Got '${jsonencode([for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.value if env.name == "API_PUBLIC_URL"])}'."
+  }
+}
+
+run "should_fail_when_api_public_url_has_a_path" {
+  command = plan
+
+  variables {
+    api_public_url = "https://api.example.com/mcp"
+  }
+
+  expect_failures = [var.api_public_url]
+}
+
+run "should_fail_when_production_has_an_api_public_url" {
+  command = plan
+
+  variables {
+    environment    = "production"
+    api_public_url = "https://api.example.com"
+  }
+
+  expect_failures = [var.api_public_url]
+}
+
+run "should_fail_when_an_environment_other_than_development_has_an_api_public_url" {
+  command = plan
+
+  variables {
+    environment    = "staging"
+    api_public_url = "https://api.example.com"
+  }
+
+  expect_failures = [var.api_public_url]
+}
+
+run "should_set_no_public_address_when_api_public_url_is_empty_in_production" {
+  command = plan
+
+  variables {
+    environment = "production"
+  }
+
+  assert {
+    condition     = length([for env in google_cloud_run_v2_service.api.template[0].containers[0].env : env.name if env.name == "API_PUBLIC_URL"]) == 0
+    error_message = "Got an environment variable 'API_PUBLIC_URL'."
+  }
 }

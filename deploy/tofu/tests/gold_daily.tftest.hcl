@@ -50,6 +50,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_run_the_steps_of_main_in_the_daily_order_for_gold_daily" {
