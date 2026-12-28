@@ -40,6 +40,7 @@ SILVER_PATH_COLUMNS = {
     "filings": ["source", "unit_key"],
     "candidates": ["source", "unit_key"],
     "findings": ["source", "unit_key"],
+    "findings_all_units_by_source": ["source", "unit_key"],
     "findings_all_units_of_series": ["unit_key"],
     "member_labels": ["source", "unit_key"],
     "filing_templates": ["source", "unit_key"],

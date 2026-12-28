@@ -1,0 +1,110 @@
+[
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "34088",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000034088-24-000018",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024q1",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-0.parquet"
+  },
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "34088",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000034088-24-000018",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "instance",
+    "unit_key": "2024-02-28",
+    "file_name": "gs://bucket/findings/source=instance/unit_key=2024-02-28/part-0.parquet"
+  },
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "200406",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000200406-24-000013",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024q1",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-0.parquet"
+  },
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "1",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000000001-24-000001",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024q1",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-9.parquet"
+  },
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "2",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000000002-24-000002",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024_02",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024_02/part-0.parquet"
+  },
+  {
+    "kind": "Conflict",
+    "entity_scheme": "cik",
+    "entity_id": "3",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000000003-24-000003",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024q1",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-0.parquet"
+  }
+]

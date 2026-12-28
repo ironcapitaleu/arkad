@@ -1,0 +1,26 @@
+{
+  "clustering": [
+    "cik"
+  ],
+  "description": "One row per filing and standard concept that the filing provably does not report",
+  "schema": [
+    {
+      "name": "filing_id",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The ID of the filing in silver"
+    },
+    {
+      "name": "cik",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The CIK of the company, ten digits with leading zeros, such as `0000320193`"
+    },
+    {
+      "name": "concept",
+      "type": "STRING",
+      "mode": "NULLABLE",
+      "description": "The standard concept that the filing does not report, such as `OperatingIncome`"
+    }
+  ]
+}
