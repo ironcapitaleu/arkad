@@ -112,5 +112,11 @@
     "block": "annual",
     "period_end": "2025-12-18",
     "has_revenue": true
+  },
+  {
+    "cik": "0000000012",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": true
   }
 ]

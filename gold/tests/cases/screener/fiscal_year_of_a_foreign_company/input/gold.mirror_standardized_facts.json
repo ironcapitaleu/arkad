@@ -267,7 +267,7 @@
   },
   {
     "cik": "0000000011",
-    "concept": "CostOfRevenue",
+    "concept": "NetIncome",
     "period_start": "2025-01-25",
     "period_end": "2025-12-18",
     "quarters": 4,
@@ -397,5 +397,19 @@
     "dimensions": [],
     "filing_id": "sec:0000000002-26-000001",
     "computed_at": "2026-12-04T07:00:00Z"
+  },
+  {
+    "cik": "0000000012",
+    "concept": "Revenue",
+    "period_start": "2024-12-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "CAD",
+    "value": 130,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "dimensions": [],
+    "filing_id": "sec:0000000012-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]

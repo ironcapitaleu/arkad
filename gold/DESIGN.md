@@ -241,7 +241,7 @@ three conditions hold:
   the year gives the same twelve months.
 
 The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
-sum above. For a shorter year, such as one of eleven months, they are `null`. The growth compares the year with the
+sum above. For a shorter or a longer year, such as one of 11 or 13 months, they are `null`. The growth compares the year with the
 one that ends 355 to 375 days earlier. The lengths of the two years differ by at most 10 days
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.

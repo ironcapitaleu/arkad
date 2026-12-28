@@ -428,5 +428,25 @@
     "derived": false,
     "trailing_value": null,
     "filing_id": "sec:0000000011-26-000001"
+  },
+  {
+    "cik": "0000000012",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 130,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000012-26-000001"
+  },
+  {
+    "cik": "0000000012",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 13,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000012-26-000001"
   }
 ]

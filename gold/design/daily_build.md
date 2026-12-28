@@ -1057,8 +1057,8 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 14. `build_split_events` | 0.58 GB | The run `0971f019` in the mode `daily` billed 1.38 GB | 10 GB |
 | 15. `build_shares` | 0.42 GB | | 10 GB |
 | 16. `build_per_share_lines` | 1.64 GB | | 10 GB |
-| 17. `build_metrics` | 1.51 GB | | 10 GB |
-| 18. `build_screener` | 1.94 GB | | 10 GB |
+| 17. `build_metrics` | 2.22 GB | The run `7ed574e5` on 2026-12-28 | 10 GB |
+| 18. `build_screener` | At most 2.74 GB | The upper bound of a dry run on 2026-12-28. The read of `mirror_standardized_facts` is 0.77 GB of it | 10 GB |
 | 19. `build_segments` | 0.55 GB | | 10 GB |
 | 20. `build_share_counts` | 1.38 GB | | 10 GB |
 | 21. `build_line_facts` | 6.22 GB | | 10 GB |
@@ -1079,10 +1079,10 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-A daily run without a changed unit bills 38.33 GB, measured in the run `c378356a`. The estimate for a daily run with
-changed units and without a new Notes unit is 41 to 46 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
-1.38 GB, step 8 bills less than 1 GB, and the other steps bill 37.59 GB. The run `c378356a` had no step 8. 30 runs of
-46 GB bill about 1,380 GB, about 280 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
+A daily run without a changed unit billed 39.41 GB in the run `7ed574e5`, with 1.96 GB for step 18. The estimate for a daily run with
+changed units and without a new Notes unit is 43 to 47 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
+1.38 GB, step 8 bills less than 1 GB, and the other steps bill at most 39.42 GB. 30 runs of
+47 GB bill about 1,410 GB, about 310 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
 daily build and of a month. Its Amendment 11 holds the reason for the clustering by `concept`. A run in the mode `full` adds to the bill of a month, but the bound of a month does not

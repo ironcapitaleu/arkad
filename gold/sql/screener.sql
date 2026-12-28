@@ -103,7 +103,7 @@ WITH
   -- The companies whose latest report is a 20-F or a 40-F, and that have no quarter after their latest fiscal
   -- year. Their reports give years only. A company whose latest report is a 10-K or a 10-Q is not one of
   -- them, so without quarters its values stay null.
-  -- The latest fiscal year must be the one of the latest annual report. A company that changes to IFRS keeps old
+  -- The latest fiscal year must reach the latest period of report of the company. A company that changes to IFRS keeps old
   -- years only, and an old year is no trailing twelve months. A Notes file gives the nearest month end as the
   -- period of report, so the two dates can differ by up to 15 days.
   annual_companies AS (
@@ -146,7 +146,9 @@ WITH
         AND line.block = 'annual'
         AND line.concept IN ('Revenue', 'NetIncome')
       JOIN `${gold}.mirror_standardized_facts` AS fact
-        ON fact.cik = line.cik
+        -- The table is clustered by the concept, so this constant filter limits the bytes.
+        ON fact.concept IN ('Revenue', 'NetIncome')
+        AND fact.cik = line.cik
         AND fact.concept = line.concept
         AND fact.period_end = line.period_end
         AND fact.quarters = 4
