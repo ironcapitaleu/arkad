@@ -54,7 +54,7 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
 - Not each of the 25 companies gets a free cash flow. The twelve months need a value for each part, and a filer can report
   the transition period without the quarters inside it.
 - A transition period of two or four months counts as one quarter. It can be a column of the quarterly statements, but the
-  trailing twelve months leave it out ([`gold/DESIGN.md`](../../gold/DESIGN.md), "`screener.json`").
+  trailing twelve months leave it out ([ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6).
 - A transition period of about eleven months counts as four quarters, so it can be a column of the annual statements.
 - Silver holds the older transition reports only after a full replay.
 
