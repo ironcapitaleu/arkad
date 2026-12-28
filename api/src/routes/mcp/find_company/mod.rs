@@ -82,8 +82,8 @@ pub fn find_company(
 
 /// Returns the CIK of the one company that `text` names exactly, by its ticker or its full name.
 ///
-/// A ticker matches only in capital letters. `FORD` is the ticker of Forward Industries, so `Ford`
-/// does not match it. `BRK.B` and `BRK-B` are the same ticker, but `H&R` is not the ticker `HR`. A
+/// A ticker matches only in capital letters. `COKE` is the ticker of Coca-Cola Consolidated, a
+/// bottler, so `Coke` does not match it. `BRK.B` and `BRK-B` are the same ticker, but `H&R` is not the ticker `HR`. A
 /// full name matches without regard to case, signs, and spaces, as in [`find_company`].
 ///
 /// # Errors
@@ -523,13 +523,19 @@ mod tests {
     }
 
     #[test]
-    fn should_resolve_the_company_for_a_ticker_with_another_sign() {
+    fn should_resolve_the_company_for_each_sign_before_the_share_class() {
         let companies = [company("1067983", "BERKSHIRE HATHAWAY INC", &["BRK-B"])];
-        let text = "BRK.B";
+        let texts = ["BRK-B", "BRK.B", "BRK/B", "BRK B"];
 
-        let expected_result = Ok("0001067983".to_owned());
+        let berkshire = Ok("0001067983".to_owned());
+        let expected_result = [
+            berkshire.clone(),
+            berkshire.clone(),
+            berkshire.clone(),
+            berkshire,
+        ];
 
-        let result = resolve_company(&companies, text).map(|cik| cik.to_string());
+        let result = texts.map(|text| resolve_company(&companies, text).map(|cik| cik.to_string()));
 
         assert_eq!(result, expected_result);
     }
@@ -567,14 +573,14 @@ mod tests {
     #[test]
     fn should_name_the_candidates_when_a_name_is_the_ticker_of_another_company() {
         let companies = [
-            company("38264", "FORWARD INDUSTRIES, INC.", &["FORD"]),
-            company("37996", "FORD MOTOR CO", &["F"]),
+            company("317540", "Coca-Cola Consolidated, Inc.", &["COKE"]),
+            company("1514705", "SunCoke Energy, Inc.", &["SXC"]),
         ];
-        let text = "Ford";
+        let text = "Coke";
 
         let expected_result = Err(ToolError::AmbiguousCompany {
-            candidates: "FORWARD INDUSTRIES, INC. (CIK 0000038264, FORD), \
-                FORD MOTOR CO (CIK 0000037996, F)"
+            candidates: "Coca-Cola Consolidated, Inc. (CIK 0000317540, COKE), \
+                SunCoke Energy, Inc. (CIK 0001514705, SXC)"
                 .to_owned(),
         });
 

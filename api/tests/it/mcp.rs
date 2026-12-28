@@ -884,6 +884,23 @@ async fn should_return_the_segments_of_the_company_for_its_ticker() {
 
 /// A client can hold an older list of the tools, in which the input has the name `cik`.
 #[tokio::test]
+async fn should_return_the_financials_of_the_company_when_the_client_sends_the_input_cik() {
+    let server = apple_server().await;
+    let message = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "get_financials", "arguments": { "cik": "320193" } }
+    });
+
+    let expected_result = json!("0000320193");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["company"]["cik"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+/// A client can hold an older list of the tools, in which the input has the name `cik`.
+#[tokio::test]
 async fn should_return_the_segments_of_the_company_when_the_client_sends_the_input_cik() {
     let server = apple_server().await;
     let message = call_get_segments(&json!({ "cik": "320193" }));
@@ -918,8 +935,9 @@ async fn should_name_the_candidates_when_the_text_is_a_part_of_a_name() {
     let message = call_get_segments(&json!({ "company": "Apple" }));
 
     let expected_result = json!(
-        "[AmbiguousCompany] The text does not name exactly one company, if the right one is in \
-         this list, call again with its CIK, otherwise call find_company with a longer name: Apple Inc. (CIK 0000320193, AAPL)"
+        "[AmbiguousCompany] The text does not name exactly one company, if this list lacks the \
+         right one, call find_company with a longer name, otherwise call again with the CIK of the \
+         right one: Apple Inc. (CIK 0000320193, AAPL)"
     );
 
     let answer = body_of(server.post(&message).await).await;

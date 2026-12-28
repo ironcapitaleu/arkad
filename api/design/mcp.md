@@ -184,8 +184,8 @@ space. So `ikea` does not find this company.
 that knows the ticker needs no call of `find_company`.
 
 - 1 to 10 digits are a CIK.
-- A ticker counts only in capital letters. `FORD` is the ticker of Forward Industries, so `Ford`
-  must not return the figures of that company. `BRK.B` and `BRK-B` are the same ticker, but `H&R` is
+- A ticker counts only in capital letters. `COKE` is the ticker of Coca-Cola Consolidated, a bottler,
+  so `Coke` must not return the figures of that company. `BRK.B` and `BRK-B` are the same ticker, but `H&R` is
   not the ticker `HR`.
 - A full name counts without regard to case and signs, so `apple inc` names `Apple Inc.`.
 - A tool returns figures only if the text names exactly one company. Otherwise the client gets the
@@ -193,7 +193,9 @@ that knows the ticker needs no call of `find_company`.
 
 The input also accepts the name `cik` in place of `company`, because a client can hold an older list
 of the tools. The schema of the tools does not show it.
-[ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md) records why.
+
+[ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md) records why these rules
+hold.
 
 ### `get_financials`
 

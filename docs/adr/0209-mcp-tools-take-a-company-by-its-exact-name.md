@@ -15,14 +15,16 @@ call of the daily limit.
 A client reads the list of the tools when it connects, and can keep it. So the names of the inputs
 are a public interface.
 
-A short text can fit more than one company. `FORD` is the ticker of Forward Industries, and `HR` is
-the ticker of Healthcare Realty, not of H&R Block. A wrong match gives correct figures of the wrong
+A short text can fit more than one company. `COKE` is the ticker of Coca-Cola Consolidated, a
+bottler, not of The Coca-Cola Company, and `HR` is the ticker of Healthcare Realty, not of H&R Block. A wrong match gives correct figures of the wrong
 company, and the user cannot see the error in the figures.
 
 ## Assumptions
 
-- AI clients write a ticker in capital letters and a name in mixed case.
-- The list of companies holds each ticker with the sign before the share class, such as `BRK-B`.
+- AI clients write a ticker in capital letters and a name in mixed case. Logged calls with a ticker
+  in lowercase show this to be false.
+- The list of companies holds each ticker with the sign before the share class, such as `BRK-B`. A
+  search for `BRK-B` that returns `BRKB` shows this to be false.
 
 ## Decision
 
@@ -47,18 +49,18 @@ company, and the user cannot see the error in the figures.
 
 ## Consequences
 
-- `FORD` in capital letters returns the figures of Forward Industries. The answer names the company.
+- `COKE` in capital letters returns the figures of the bottler. The answer names the company.
 - `aapl` returns the candidates, so the client needs a second call.
-- If the alias `cik` goes away, a client with an older list of the tools fails until it reads the
+- If we remove the alias `cik`, a client with an older list of the tools fails until it reads the
   list again.
 
 ## Open Questions
 
-- How long clients keep the list of the tools is not measured. The answer decides when the alias can
-  go away.
+- How long clients keep the list of the tools is not measured. The answer decides when we can
+  remove the alias.
 
 ## Sources
 
 - `api/src/routes/mcp/` on `main` at `0322c44`.
-- The review of [arkad#1174](https://github.com/ironcapitaleu/arkad/pull/1174), accessed 2026-12-28,
-  for the case `H&R`.
+- `find_company` of the MCP server in development on 2026-12-28, for the tickers `COKE`, `HR`,
+  `HRB`, and `BRK-B`.
