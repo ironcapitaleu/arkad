@@ -50,6 +50,25 @@ The choice binds STA-1167, which turns on the OAuth server, and each later proje
    email address.
 4. **No hook runs in Supabase Auth.**
 
+## Amendment 1: Each Project Has Two Switches
+
+Date: 2026-12-28. Decided by the agent of STA-1167. The agent that leads the MCP project asked for two
+switches.
+
+1. **`supabase/config.toml` reads `enabled` and `allow_dynamic_registration` with `env()`, each from its
+   own variable.** The one value for every project, which "Consequences" names, is gone.
+2. **Dynamic registration goes on only after the test of Decision 2 passes in the project.** With
+   registration on, any client can ask a person for access. With it off, only a client that a person
+   registered in the dashboard can. So the test runs before a foreign client can connect.
+3. **A missing variable means off.** A new environment starts with a closed server.
+
+One switch for both settings needs one variable less, but it opens registration before the test.
+
+A test on 2026-12-28 ran the Supabase CLI 3.2.0 against a stand-in for the Management API. `config push`
+sent both settings from `env()`. While the server is off, it sends no registration setting and prints no
+error. If the server goes on again, it sends the registration setting too. So an old value of the project
+cannot open registration.
+
 ## Options Considered
 
 Tested on 2026-12-28 with the local stack of the Supabase CLI 3.2.0, our `config.toml`, and the OAuth

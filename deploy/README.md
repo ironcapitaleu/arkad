@@ -483,10 +483,6 @@ OpenTofu creates the project and sets none of its settings
 - **`production`** has no push yet. It follows with the deploy path of `production`
   ([STA-1116](https://linear.app/state-machine/issue/STA-1116), accessed 2026-12-26).
 
-Before you turn on `[auth.oauth_server]` for a project, check that it runs Supabase Auth v2.198.0 or
-later. After you turn it on, run the test of Decision 2 before a person connects an OAuth client
-([ADR 0207](../docs/adr/0207-oauth-server-only-with-supabase-auth-2-198.md)).
-
 The push writes the sections that `config push` can write: `[api]`, `[db.settings]`,
 `[db.network_restrictions]`, `[db.ssl_enforcement]`, `[auth]` with the mail templates, and
 `[storage]`. It writes only what `config.toml` declares. The shared pooler keeps the defaults of
@@ -509,14 +505,17 @@ value with `env()`.
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED`, `SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED` | Variables | `true` to offer the sign-in with the provider, or `false` |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client ID of each OAuth app, when the provider is on |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The client secret of each OAuth app, when the provider is on |
+| `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` | Variable | `true` to let AI clients sign a person in through Supabase Auth, or `false`. Without the variable, the server is off. Follow ["Switch On the OAuth Server"](#switch-on-the-oauth-server) |
+| `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` | Variable | `true` to let any OAuth client register itself, or `false`. Without the variable, registration is off |
 
 - The first five values, each `SUPABASE_AUTH_EMAIL_SMTP_*` value, and both switches
   `SUPABASE_AUTH_EXTERNAL_*_ENABLED` are required. If a provider is on, its client ID and its secret
   are required too. If one of these is empty, the job fails and names it, before the CLI runs. The
   exceptions are `SUPABASE_AUTH_EMAIL_SMTP_HOST`, `_USER`, `_PASS`, `_ADMIN_EMAIL`, and
   `_SENDER_NAME`: the job does not check them.
-- The job also fails if `SUPABASE_AUTH_EMAIL_SMTP_ENABLED` or a switch
-  `SUPABASE_AUTH_EXTERNAL_*_ENABLED` is not exactly `true` or `false`.
+- The job also fails if `SUPABASE_AUTH_EMAIL_SMTP_ENABLED`, a switch
+  `SUPABASE_AUTH_EXTERNAL_*_ENABLED`, or a variable `SUPABASE_AUTH_OAUTH_SERVER_*` is not exactly
+  `true` or `false`. It fails too if registration is on while the OAuth server is off.
 - The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
   stay empty.
 - The project reports each secret only as a digest, and no log shows its value. The comparison
@@ -554,6 +553,51 @@ To replace a client secret:
    again ([Google](https://support.google.com/cloud/answer/15549257), accessed 2026-12-24).
 6. Test the sign-in again.
 7. At Google, test the sign-in once more a day later. If it works, delete the disabled secret.
+
+### Switch On the OAuth Server
+
+The OAuth server of Supabase Auth lets a person connect an AI client, such as Claude, with their
+Arkadic account. Each environment has its own two switches, one for the server and one for the
+registration of clients ([ADR 0207](../docs/adr/0207-oauth-server-only-with-supabase-auth-2-198.md)).
+
+**`production` stays off** until [STA-1172](https://linear.app/state-machine/issue/STA-1172)
+(accessed 2026-12-28) says how `/mcp` checks which server a token is for
+([ADR 0208](../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md), Decision 5).
+
+Follow the steps in this order. After you change a variable, run `cd.yaml` by hand on `main`, and read
+the log of the step "Push".
+
+1. Read the version of Supabase Auth. If it is older than v2.198.0, stop:
+
+   ```bash
+   curl -H 'apikey: <publishable key>' https://<project_ref>.supabase.co/auth/v1/health
+   ```
+
+2. Set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `true`.
+3. Register a test client in the dashboard of Supabase, because no client can register itself yet. Open
+   "Authentication", then "OAuth Apps". Add a client of the type "Public", which has no secret
+   ([Supabase](https://supabase.com/docs/guides/auth/oauth-server/getting-started#register-an-oauth-client),
+   accessed 2026-12-28).
+4. Get an OAuth token for a test account with this client, and refresh it. The plan of the account must
+   have API access, and `api` must have its `API_PUBLIC_URL`. Never write a token into a chat or a
+   ticket.
+5. Run both safety tests, each with the new and the refreshed token:
+
+   | Test | Request with the token | Expected answer |
+   | ---- | ---------------------- | --------------- |
+   | 1 | None. Read the claims of the token | The claim `client_id` is the ID of the test client |
+   | 1 | `POST /mcp` of `api`, method `tools/list` | `200` with the list of tools |
+   | 1 | `GET /v1/account/api-keys` of `api` | `401` with the code `invalid_credentials` |
+   | 2 | `GET /user` of Supabase Auth | `200`, so the token is valid |
+   | 2 | `PUT /user` of Supabase Auth, body `{"data": {}}` | `403` with the code `no_authorization` |
+
+6. If one answer differs, set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `false` at once, and stop.
+7. Delete the test client in the dashboard.
+8. Set `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` to `true`. From now on, a client such as
+   Claude registers itself.
+
+To switch the server off again, set both variables to `false`. If you change only the first one, the job
+fails.
 
 ### The Comparison on a Pull Request
 
