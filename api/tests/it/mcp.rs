@@ -309,8 +309,7 @@ async fn should_say_when_to_use_each_tool_when_a_client_asks_for_the_tools() {
             .flatten()
             .map(|tool| {
                 let description = tool["description"].as_str().unwrap_or_default();
-                let says_when = description.contains("Use this when")
-                    || description.contains("Use this first when");
+                let says_when = description.contains("Use this when");
                 json!([tool["name"], says_when])
             })
             .collect::<Vec<_>>()
@@ -883,6 +882,20 @@ async fn should_return_the_segments_of_the_company_for_its_ticker() {
     assert_eq!(result, expected_result);
 }
 
+/// A client can hold an older list of the tools, in which the input has the name `cik`.
+#[tokio::test]
+async fn should_return_the_segments_of_the_company_when_the_client_sends_the_input_cik() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "cik": "320193" }));
+
+    let expected_result = json!("0000320193");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["company"]["cik"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
 #[tokio::test]
 async fn should_return_the_financials_of_the_company_for_its_ticker() {
     let server = apple_server().await;
@@ -905,8 +918,8 @@ async fn should_name_the_candidates_when_the_text_is_a_part_of_a_name() {
     let message = call_get_segments(&json!({ "company": "Apple" }));
 
     let expected_result = json!(
-        "[AmbiguousCompany] The text does not name exactly one company, call again with the CIK \
-         of the right one: Apple Inc. (CIK 0000320193, AAPL)"
+        "[AmbiguousCompany] The text does not name exactly one company, if the right one is in \
+         this list, call again with its CIK, otherwise call find_company with a longer name: Apple Inc. (CIK 0000320193, AAPL)"
     );
 
     let answer = body_of(server.post(&message).await).await;

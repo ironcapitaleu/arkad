@@ -82,9 +82,9 @@ pub fn find_company(
 
 /// Returns the CIK of the one company that `text` names exactly, by its ticker or its full name.
 ///
-/// A ticker must be in capital letters. So `FORD` is the ticker of a small company, but `Ford` is a
-/// name, and the company with that ticker does not answer for it. Signs and spaces do not count,
-/// as in [`find_company`].
+/// A ticker matches only in capital letters. `FORD` is the ticker of Forward Industries, so `Ford`
+/// does not match it. `BRK.B` and `BRK-B` are the same ticker, but `H&R` is not the ticker `HR`. A
+/// full name matches without regard to case, signs, and spaces, as in [`find_company`].
 ///
 /// # Errors
 ///
@@ -111,10 +111,14 @@ pub fn resolve_company(companies: &[ListedCompany], text: &str) -> Result<Cik, T
 }
 
 fn is_named_exactly(company: &ListedCompany, text: &str) -> bool {
-    let ticker = letters_and_digits(text);
+    let ticker = ticker_key(text);
     let mut tickers = company.tickers.iter();
-    tickers.any(|known| letters_and_digits(known) == ticker)
-        || normalize(&company.name) == normalize(text)
+    tickers.any(|known| ticker_key(known) == ticker) || normalize(&company.name) == normalize(text)
+}
+
+/// Returns `ticker` with a hyphen before the share class, so `BRK.B` equals `BRK-B`.
+fn ticker_key(ticker: &str) -> String {
+    ticker.trim().replace(['.', '/', ' '], "-")
 }
 
 /// Returns `company` as an error names it, such as `Apple Inc. (CIK 0000320193, AAPL)`.
@@ -176,14 +180,8 @@ fn normalize_words(text: &str) -> String {
 
 /// Returns the letters and the digits of `text` in lowercase.
 fn normalize(text: &str) -> String {
-    let characters = letters_and_digits(text);
-    characters.chars().flat_map(char::to_lowercase).collect()
-}
-
-fn letters_and_digits(text: &str) -> String {
-    text.chars()
-        .filter(|character| character.is_alphanumeric())
-        .collect()
+    let characters = text.chars().filter(|character| character.is_alphanumeric());
+    characters.flat_map(char::to_lowercase).collect()
 }
 
 #[cfg(test)]
@@ -578,6 +576,42 @@ mod tests {
             candidates: "FORWARD INDUSTRIES, INC. (CIK 0000038264, FORD), \
                 FORD MOTOR CO (CIK 0000037996, F)"
                 .to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_resolve_a_company_when_a_name_equals_its_ticker_only_without_a_sign() {
+        let companies = [
+            company("1", "HEALTHCARE REALTY TRUST INC", &["HR"]),
+            company("2", "H&R BLOCK INC", &["HRB"]),
+        ];
+        let text = "H&R";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "HEALTHCARE REALTY TRUST INC (CIK 0000000001, HR), \
+                H&R BLOCK INC (CIK 0000000002, HRB)"
+                .to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_candidates_when_a_ticker_is_the_name_of_another_company() {
+        let companies = [
+            company("1", "Mastercard Inc", &["MA"]),
+            company("2", "MA", &["XYZ"]),
+        ];
+        let text = "MA";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "Mastercard Inc (CIK 0000000001, MA), MA (CIK 0000000002, XYZ)".to_owned(),
         });
 
         let result = resolve_company(&companies, text);

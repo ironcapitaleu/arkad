@@ -32,7 +32,7 @@ const NO_ENTRY_NOTE: &str =
 pub struct GetSegmentsInput {
     /// The company: its ticker in capital letters, such as `AAPL`, its full name, such as
     /// `Apple Inc.`, or its CIK, such as `320193`.
-    // A client that read the tools before can still send `cik`.
+    // The input also accepts the name `cik`. A doc comment here shows in the schema of the tool.
     #[serde(alias = "cik")]
     pub company: String,
     /// How many fiscal years to return, counted back from the latest one: 1 to 12. Default 5.

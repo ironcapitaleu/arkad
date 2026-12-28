@@ -17,8 +17,8 @@ pub enum ToolError {
 
     /// The text names no company exactly, or more than one.
     #[error(
-        "[AmbiguousCompany] The text does not name exactly one company, call again with the CIK of \
-        the right one: {candidates}"
+        "[AmbiguousCompany] The text does not name exactly one company, if the right one is in this \
+        list, call again with its CIK, otherwise call find_company with a longer name: {candidates}"
     )]
     AmbiguousCompany {
         /// The best matches, each with its CIK and its tickers, separated by commas.
