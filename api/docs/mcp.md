@@ -11,34 +11,50 @@ A client can connect in two ways:
 | Way | Use it for |
 | --- | ---------- |
 | Sign-in | Claude and ChatGPT. The person signs in to Arkadic and needs no key |
-| API key | Claude Code, and each client that cannot sign in |
+| API key | Claude Code, Claude on the web if you do not want to sign in, and each client that cannot sign in |
 
-Both ways count toward the same daily limit of the account. The plan of the account must have API
-access. `get_segments` needs a plan with the full history.
+Both ways share the daily limit and the per-minute limit of the account. The plan of the account must
+have API access. `get_segments` needs a plan with the full history.
 
 ## Connect With a Sign-In
 
-You need an account on `https://arkadic.dev`. The sign-in is on if the
-[OAuth server](../../deploy/README.md#switch-on-the-oauth-server) of the environment is on and
-`API_PUBLIC_URL` has a value.
+You need an account on `https://arkadic.dev`. The sign-in works if an operator completed every step of
+["Switch On the OAuth Server"](../../deploy/README.md#switch-on-the-oauth-server) for the environment.
+
+At the end, Arkadic shows a page with `Allow`. Select `Allow` only if both conditions hold. Otherwise,
+close the page.
+
+- You started this connection yourself, with the address `<api address>/mcp`.
+- The page shows the name and the host of the client that you connect.
+
+The menu names in the steps can change without notice.
 
 In Claude:
 
 1. Open the settings for connectors, and add a custom connector.
 2. Enter the address `<api address>/mcp`. Leave the fields for a client ID and a secret empty.
-3. Select `Connect`. Sign in to Arkadic, then select `Allow`.
+3. Select `Add`, then `Connect`.
+4. Sign in to Arkadic, check the page, then select `Allow`.
+
+On a Team or Enterprise plan, an owner adds the connector. Each member then selects `Connect` and signs
+in with their own account
+([Add an unlisted connector](https://claude.com/docs/connectors/custom/add-unlisted), accessed 2026-12-28).
 
 In ChatGPT:
 
-1. Open the settings for apps and connectors, and turn on the developer mode in the advanced settings.
-2. Create a connector with the address `<api address>/mcp` and the authentication `OAuth`.
-3. Connect it. Sign in to Arkadic, then select `Allow`.
+1. Open the settings for apps and connectors.
+2. In the advanced settings, turn on the developer mode.
+3. Create a connector with the address `<api address>/mcp` and the authentication `OAuth`.
+4. Connect it. Sign in to Arkadic, check the page, then select `Allow`.
 
 If the client does not use the tools on its own, name Arkadic in the question.
 
-On the page with `Allow`, check the name and the host of the client. The client can then call `/mcp` and
-read the profile of your account, such as the email address. It cannot change the account, and it
-cannot read, create, or revoke an API key.
+A connected client can call `/mcp` and read the profile of your account, such as the email address. It
+cannot change the account, and it cannot read, create, or revoke an API key.
+
+To end the access, remove the connector in the client. If you allowed the wrong client, ask a
+maintainer to delete it in Supabase, under Authentication, OAuth Apps. The last token of a client can
+work for one more hour. The website has no list of the clients that you allowed.
 
 ## Create a Key
 
