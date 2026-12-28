@@ -1,0 +1,23 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2023-12-30",
+    "concept": "OperatingCashFlow",
+    "value": -27,
+    "derived": true,
+    "filing_id": "sec:0000000001-24-000002",
+    "sources": [],
+    "trailing_value": -27
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2023-12-30",
+    "concept": "OperatingCashFlow",
+    "value": 207,
+    "derived": true,
+    "filing_id": "sec:0000000001-24-000002",
+    "sources": []
+  }
+]

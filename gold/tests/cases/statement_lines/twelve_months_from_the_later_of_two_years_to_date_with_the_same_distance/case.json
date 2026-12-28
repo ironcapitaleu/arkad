@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the year to date. One starts a day before the first day of the new year, and one a day after it. Both come from one filing, so the later start counts, and the twelve months are 100 + 90 - 60.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

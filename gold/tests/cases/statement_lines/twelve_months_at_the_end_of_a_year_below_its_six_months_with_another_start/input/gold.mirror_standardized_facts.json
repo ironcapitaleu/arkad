@@ -1,0 +1,38 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-02-03",
+    "period_end": "2026-02-01",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 167,
+    "rule": "us-gaap/narrow-part/x@1",
+    "filing_id": "sec:0000000001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-02-02",
+    "period_end": "2025-08-03",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 460,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000001-25-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "CapitalExpenditures",
+    "period_start": "2025-02-02",
+    "period_end": "2025-11-02",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 120,
+    "rule": "us-gaap/narrow-part/x@1",
+    "filing_id": "sec:0000000001-25-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

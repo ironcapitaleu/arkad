@@ -1,0 +1,6 @@
+{
+  "description": "Two companies merged. The year is that of the buyer. The quarter of the prior year is the fourth quarter of the other company. A roll-up of a year and nine months gives it, and it starts two days before the year. The two values are of two companies, so there are no twelve months.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,12 +1,12 @@
 //! # Line Labels
 //!
-//! Provides [`LineLabels`], the labels that a filing gives the lines of its filed sums.
+//! Provides [`LineLabels`], the labels that a filing gives the totals and lines of its filed sums.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::concept::ConceptName;
 
-/// The labels that a filing gives the lines of its filed sums, for example `Purchases of restaurant businesses`.
+/// The labels that a filing gives the totals and lines of its filed sums, for example `Purchases of restaurant businesses`.
 ///
 /// The name of an element is often more general than the line. The label says what the filer reports in it.
 ///

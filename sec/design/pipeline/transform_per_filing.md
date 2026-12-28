@@ -154,12 +154,12 @@ revenue that is only one line of the proven part (Amendment 2 of the same ADR). 
 rates on cash (Amendment 4 of ADR 0188). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
-`NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
+`NotesMaps::read` also reads `pre.tsv`. For the totals and lines of the kept `cal` rows, it keeps the labels of the cash flow
 statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
 such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
-another element.
+another element. `find_unreported_lines` needs them to find an operating income under another element.
 
 ### The Split
 
@@ -318,7 +318,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -332,18 +332,19 @@ pub struct ParsedFiling {
                                         // InvalidCalculationFile
     pub member_labels: Vec<MemberLabel>,
     pub filed_sums: Vec<CalculationArc>, // the calculation linkbase of the filer
-    pub line_labels: LineLabels,         // the labels of the lines of `filed_sums`
+    pub line_labels: LineLabels,         // the labels of the totals and lines of `filed_sums`
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
 }
 
-/// The as-is output, the candidates, the Conflict findings, and the industry template of one
+/// The as-is output, the candidates, the Conflict and NotReported findings, and the industry template of one
 /// source of one filing.
 pub struct StandardizedFiling {
     pub parsed: ParsedFiling,
     pub candidates: Vec<Candidate>,     // blocked ones included
     pub conflicts: Vec<Finding>,        // Finding::Conflict only
+    pub not_reported: Vec<Finding>,     // Finding::NotReported only
     pub template: Option<TemplateAssignment>, // the industry template
 }
 
@@ -603,6 +604,9 @@ pub struct FilingRows {
   `InvalidLabelFile`, and `InvalidCalculationFile` go to `findings` with `step = filing`
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
+- Each `NotReported` finding of `StandardizeFiling` also goes to `findings` with `step = filing`
+  ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
+  or later holds these findings. A unit of an older version has none, until a full replay writes it again.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction

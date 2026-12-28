@@ -1,0 +1,6 @@
+{
+  "description": "A period rule derived both quarters as fourth quarters. Both have the exact start, so both count, and the twelve months are 257 - 27 - 23.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

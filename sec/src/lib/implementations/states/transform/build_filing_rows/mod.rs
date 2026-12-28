@@ -134,6 +134,7 @@ impl BuildFilingRows {
                 .findings
                 .iter()
                 .chain(&self.input.conflicts)
+                .chain(&self.input.not_reported)
                 .filter_map(|finding| FindingRow::from_filing_finding(finding, entity, run))
                 .chain(
                     rounded_values
@@ -333,6 +334,7 @@ mod tests {
     use uuid::Uuid;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::NamespaceFamily;
+    use xbrl::core::elements::IncomeStatementConcept;
     use xbrl::core::fact::FactValue;
     use xbrl::core::filing::EntityId;
     use xbrl::core::finding::Finding;
@@ -553,6 +555,26 @@ mod tests {
         });
 
         let expected_result = vec![FindingKind::Conflict];
+
+        let result: Vec<FindingKind> = output_of(input)
+            .await
+            .findings
+            .iter()
+            .map(|row| row.kind)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_a_finding_row_when_the_standardization_proved_an_unreported_line() {
+        let mut input = fixture_standardized_filing().await;
+        input.not_reported.push(Finding::NotReported {
+            filing: input.parsed.filing.id.clone(),
+            concept: IncomeStatementConcept::OperatingIncome.element(),
+        });
+
+        let expected_result = vec![FindingKind::NotReported];
 
         let result: Vec<FindingKind> = output_of(input)
             .await

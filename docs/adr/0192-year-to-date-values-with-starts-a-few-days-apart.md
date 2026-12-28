@@ -29,6 +29,57 @@ So the operating cash flow of the quarter to 2024-10-27, -17,648,000 USD, was mi
 4. **The trailing value of a fourth quarter still needs the same start.** This is the year less the nine months in
    the CTE `newest_fourth_quarters`. The rule `core/period/q4-from-fy@2` of silver needs the same start too.
 
+## Amendment 1: The Twelve Months Accept the Same 4 Days
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+
+1. **The twelve months from the year to date accept the limit of decision 1.** The formula is the year, plus the year to
+   date, less the same months of that year. The year to date can start up to 4 days before or after the day that follows the
+   year. The same months can start up to 4 days before or after the year.
+2. **The values with the nearest starts win.** So each value from exact starts stays the same.
+3. **If the same months start on another day than the year, the year passes two more checks.** It must fit the longest part with
+   their start. No shorter value of another kind that starts within 4 days of the year can exceed it, unless both are
+   confirmed.
+4. **A quarter that silver derived from a year needs the exact start.** With another start, it is the fourth quarter of another
+   fiscal calendar. It can belong to another company before a merger, as at Glatfelter. This holds for the same months and for
+   the year to date.
+5. **Decision 3 does not apply to the twelve months.** All values of the formula are year-to-date values of one line that
+   silver holds. Gold derives no `GrossProfit` from other lines here.
+
+**Reason.** The 10-K of Hooker Furnishings starts the fiscal year 2026 on 2025-02-03. Its 10-Q starts the same nine months on
+2025-02-02. So the company had no trailing free cash flow after a quarter.
+
+**Measured** with the old and the new SQL on the same rows of all companies. The block `trailing` gets 5,977 values. None is
+lost, and none changes. 8 companies get a trailing free cash flow, among them Hooker Furnishings.
+
+Where the four quarters also give a sum, the new values were compared with it. The last two columns show the values with exact
+starts of the same companies and lines:
+
+| Line | New values | Equal | At most 2% away | Exact starts, equal | Exact starts, at most 2% away |
+| ---- | ---------- | ----- | --------------- | ------------------- | ----------------------------- |
+| Operating cash flow | 641 | 97.2% | 97.7% | 99.1% | 99.4% |
+| Capital expenditures | 477 | 92.5% | 93.3% | 95.9% | 97.4% |
+| Revenue | 545 | 77.4% | 92.7% | 83.6% | 95.6% |
+| Gross profit | 357 | 75.9% | 91.6% | 80.3% | 95.6% |
+| Operating income | 539 | 71.4% | 92.6% | 78.2% | 94.7% |
+| Pretax income | 470 | 74.3% | 92.6% | 80.3% | 95.5% |
+| Net income | 735 | 67.3% | 86.8% | 76.8% | 91.8% |
+| Research and development | 168 | 76.2% | 95.2% | 83.3% | 97.3% |
+
+The agent read the filed values behind the 15 operating cash flows that are more than 2% away. In 14 of them, the year and
+the two year-to-date values are of one company. A quarter is often the one that differs, because a later filing changed the
+year to date but not the quarter.
+
+**Limits.**
+
+- In one of the 15, the year and the quarter are of two companies. Johnson Controls merged with Tyco in 2016, and both report
+  under one CIK. The twelve months to 2015-12-31 mix the two. No filed value shows this.
+- At its own end, a year is checked only against values with its own start. The same holds later, if the same months have the
+  start of the year. So in both situations, a year that misses an amount can still give the twelve months, as before this
+  amendment.
+- The two differences can add up, so the formula can be off by up to 8 days.
+- The screener takes the sum of the four quarters first, so a new value only fills a gap there.
+
 ## Options Considered
 
 The limit comes from the quarters that silver holds without a period rule, most of them filed directly. The table
@@ -80,6 +131,10 @@ Measured on 2026-12-27 on the same silver values, with the old and the new SQL:
   the build `0971f019-98d6-4c28-be9b-6398074bd4bd`.
   The query below gives the table.
 - The 10-Q `0001185185-25-002043` of Hooker Furnishings.
+- Amendment 1: the same tables and `mirror_filings`, read on 2026-12-28 from the build
+  `e93ba20c-c876-4a52-8578-3c42e564ab83`. Of Hooker Furnishings, the 10-K
+  `0001185185-26-001420` and the 10-Q `0001185185-26-005971`. Of Glatfelter, the filings `0000041719-25-000110` and
+  `0000041719-23-000005`. Of Johnson Controls, the filings `0000833444-17-000060` and `0000833444-16-000120`.
 
 ```sql
 WITH
