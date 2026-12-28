@@ -617,6 +617,11 @@ can name it. Some rows with such a word belong to no value. If an element of the
 element, only the US GAAP element has a row. A line that counts only by its label (Amendment 7 of the same ADR) has no such word
 in its name, so it has no row.
 
+The table lacks a discontinued cash flow with an element of the filer that silver finds only by its label
+([ADR 0182](../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md), Amendment 3). The company file then shows
+the operating cash flow without its filed facts. If the line has the element `NetCashProvidedByUsedInDiscontinuedOperations`,
+the table has it. Only a fourth quarter then lacks its filed facts, because `files.sql` gives this element no rule.
+
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
 

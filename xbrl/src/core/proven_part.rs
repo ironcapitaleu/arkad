@@ -711,7 +711,7 @@ fn names_the_tax_first(label: &str) -> bool {
 }
 
 /// Returns the words of `text`, without numbers and punctuation.
-fn words_of(text: &str) -> Vec<&str> {
+pub(super) fn words_of(text: &str) -> Vec<&str> {
     text.split(|letter: char| !letter.is_alphabetic())
         .filter(|word| !word.is_empty())
         .collect()
