@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use jiff::civil::Date;
 use serde_json::Value;
 
-use super::answer_key::is_same_year_end;
+use super::answer_key::is_same_period_end;
 use super::{Answer, AnswerKey, AppliedRule, FigureSource, FiledFact, KeyEntry};
 use crate::values::numbers_by_date;
 
@@ -28,7 +28,7 @@ pub struct FigureResult {
     pub entry: KeyEntry,
     /// The name in the company file, or `None` if there is no file or the file names none.
     pub company: Option<String>,
-    /// The yearly figure of the company file, or `None` if the file shows none.
+    /// The figure of the company file, or `None` if the file shows none.
     pub our_value: Option<f64>,
     /// The filed facts and the rules behind our figure, or `None` if the company file names none or
     /// lacks one of the facts or rules.
@@ -122,9 +122,10 @@ impl BenchmarkReport {
             figure.company = body["company"]["name"].as_str().map(str::to_owned);
             self.release = body["as_of"].as_str().map(str::to_owned);
             let name = &figure.entry.figure;
-            let year = annual_figure(body, name, figure.entry.period);
-            figure.our_value = year.map(|(_, value)| value);
-            figure.source = year.and_then(|(end, _)| FigureSource::of(body, name, end));
+            let block = figure.entry.period_type.block();
+            let ours = figure_of(body, block, name, figure.entry.period);
+            figure.our_value = ours.map(|(_, value)| value);
+            figure.source = ours.and_then(|(end, _)| FigureSource::of(body, block, name, end));
         }
     }
 
@@ -166,6 +167,7 @@ impl BenchmarkReport {
             "filed_value",
             "our_value",
             "period",
+            "period_type",
             "accession",
             "rules",
             "added",
@@ -195,7 +197,7 @@ impl FigureResult {
     }
 
     /// Returns the cells of the CSV row. A figure without a value or a source has blank cells for them.
-    fn csv_cells(&self) -> [String; 13] {
+    fn csv_cells(&self) -> [String; 14] {
         let number = |value: Option<f64>| value.map_or_else(String::new, |value| value.to_string());
         let list = |facts: fn(&FigureSource) -> &[FiledFact]| {
             let facts = self.source.as_ref().map_or(&[][..], facts);
@@ -219,6 +221,7 @@ impl FigureResult {
             number(self.entry.answer.filed_value()),
             number(self.our_value),
             self.entry.period.to_string(),
+            self.entry.period_type.to_string(),
             self.entry.accession.clone(),
             source.map_or_else(String::new, |source| {
                 let rules = source.rules.iter().map(AppliedRule::to_string);
@@ -258,15 +261,20 @@ impl Display for Scores {
     }
 }
 
-/// Returns the yearly figure of the fiscal year that ends closest to `period`, with the period end of that year in the
-/// file. Returns `None` if no year matches it or the year has no figure.
-fn annual_figure<'a>(body: &'a Value, figure: &str, period: Date) -> Option<(&'a str, f64)> {
-    let annual = &body["financials"]["annual"];
-    numbers_by_date(&annual["period_ends"], &annual["lines"][figure])
+/// Returns the figure of the period of `block` that ends closest to `period`, with the end of that period in the file.
+/// Returns `None` if no period matches it or the period has no figure.
+fn figure_of<'a>(
+    body: &'a Value,
+    block: &str,
+    figure: &str,
+    period: Date,
+) -> Option<(&'a str, f64)> {
+    let periods = &body["financials"][block];
+    numbers_by_date(&periods["period_ends"], &periods["lines"][figure])
         .filter_map(|(end, number)| {
             let date = end.parse::<Date>().ok()?;
             let days_apart = (date - period).get_days().abs();
-            is_same_year_end(date, period).then_some((days_apart, end, number))
+            is_same_period_end(date, period).then_some((days_apart, end, number))
         })
         .min_by_key(|(days_apart, ..)| *days_apart)
         .and_then(|(_, end, number)| Some((end, number?)))
@@ -279,6 +287,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::benchmark::PeriodType;
 
     #[test]
     fn should_be_all_correct_when_each_figure_is_correct() {
@@ -363,6 +372,7 @@ mod tests {
                 cik: 1,
                 accession: "0000000001-26-000001".to_owned(),
                 period: date(2025, 12, 31),
+                period_type: PeriodType::Year,
                 figure: "Revenue".to_owned(),
                 answer,
                 note: String::new(),
@@ -380,7 +390,7 @@ mod tests {
 
         let expected_result = Some(("2025-12-27", 1_000.0));
 
-        let result = annual_figure(&company, "Revenue", period);
+        let result = figure_of(&company, "annual", "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -392,7 +402,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = annual_figure(&company, "Revenue", period);
+        let result = figure_of(&company, "annual", "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -404,7 +414,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = annual_figure(&company, "Assets", period);
+        let result = figure_of(&company, "annual", "Assets", period);
 
         assert_eq!(result, expected_result);
     }
@@ -419,7 +429,7 @@ mod tests {
 
         let expected_result = Some(("2025-12-31", 1_000.0));
 
-        let result = annual_figure(&company, "Revenue", period);
+        let result = figure_of(&company, "annual", "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -566,6 +576,57 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_figure_and_the_source_of_the_quarter_when_the_year_ends_on_the_same_day() {
+        let source = |block: &str, fact: u32| {
+            json!({
+                "block": block, "concept": "Revenue", "period_end": "2025-12-31",
+                "rules": [], "add": [fact], "subtract": [], "left_out": [],
+            })
+        };
+        let company = json!({
+            "financials": {
+                "annual": {"period_ends": ["2025-12-31"], "lines": {"Revenue": [1_000]}},
+                "quarterly": {"period_ends": ["2025-12-31"], "lines": {"Revenue": [300]}},
+            },
+            "provenance": {
+                "rules": [],
+                "facts": {
+                    "element": ["Revenues", "Revenues"],
+                    "value": [1_000, 300],
+                    "accession_number": ["A", "B"],
+                },
+                "values": [source("annual", 0), source("quarterly", 1)],
+            },
+        });
+        let mut figure = result_of(Answer::Filed(300.0), None);
+        figure.entry.period_type = PeriodType::Quarter;
+        let mut report = BenchmarkReport {
+            figures: vec![figure.clone()],
+            release: None,
+        };
+
+        let expected_result = FigureResult {
+            our_value: Some(300.0),
+            source: Some(FigureSource {
+                rules: vec![],
+                added: vec![FiledFact {
+                    element: "Revenues".to_owned(),
+                    value: 300.0,
+                    accession: "B".to_owned(),
+                }],
+                subtracted: vec![],
+                left_out: vec![],
+            }),
+            ..figure
+        };
+
+        report.add_company(1, &company);
+        let result = report.figures()[0].clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_a_row_with_the_source_and_a_row_with_blank_cells_when_one_figure_is_missing() {
         let fact = |element: &str, value| FiledFact {
             element: element.to_owned(),
@@ -584,10 +645,10 @@ mod tests {
             release: None,
         };
 
-        let expected_result = "ticker,cik,figure,outcome,answer,filed_value,our_value,period,accession,rules,added,subtracted,left_out_facts\n\
-             TEST,1,Revenue,wrong,filed,1000,900,2025-12-31,0000000001-26-000001,us-gaap/total/revenue@1,\
+        let expected_result = "ticker,cik,figure,outcome,answer,filed_value,our_value,period,period_type,accession,rules,added,subtracted,left_out_facts\n\
+             TEST,1,Revenue,wrong,filed,1000,900,2025-12-31,year,0000000001-26-000001,us-gaap/total/revenue@1,\
              Sales 700 (A); Rent 250 (A),Discounts 50 (A),Taxes 100 (A): excise_tax\n\
-             TEST,1,Revenue,missing,open,,,2025-12-31,0000000001-26-000001,,,,\n";
+             TEST,1,Revenue,missing,open,,,2025-12-31,year,0000000001-26-000001,,,,\n";
 
         let mut csv = Vec::new();
         report

@@ -18,24 +18,24 @@ pub enum AnswerKeyError {
     },
     /// The answer of a row does not fit its value: `filed` needs one, and the others allow none.
     #[error(
-        "[UnexpectedKeyValue] The value of '{figure}' for CIK {cik} and the year to {period} does not fit its answer"
+        "[UnexpectedKeyValue] The value of '{figure}' for CIK {cik} and the period to {period} does not fit its answer"
     )]
     UnexpectedKeyValue {
         /// The CIK of the company.
         cik: u64,
-        /// The end of the fiscal year.
+        /// The end of the period.
         period: Date,
         /// The line of the company file.
         figure: String,
     },
-    /// Two rows have the same company, fiscal year, and figure.
+    /// Two rows have the same company, period, and figure.
     #[error(
-        "[DuplicateKeyEntry] The answer key has two rows of '{figure}' for CIK {cik} and the year to {period}"
+        "[DuplicateKeyEntry] The answer key has two rows of '{figure}' for CIK {cik} and the period to {period}"
     )]
     DuplicateKeyEntry {
         /// The CIK of the company.
         cik: u64,
-        /// The end of the fiscal year.
+        /// The end of the period.
         period: Date,
         /// The line of the company file.
         figure: String,
@@ -60,7 +60,7 @@ mod tests {
             figure: "Revenue".to_owned(),
         };
 
-        let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the year to 2025-12-31 does not fit its answer";
+        let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the period to 2025-12-31 does not fit its answer";
 
         let result = error.to_string();
 
@@ -75,7 +75,7 @@ mod tests {
             figure: "Revenue".to_owned(),
         };
 
-        let expected_result = "[DuplicateKeyEntry] The answer key has two rows of 'Revenue' for CIK 1 and the year to 2025-12-31";
+        let expected_result = "[DuplicateKeyEntry] The answer key has two rows of 'Revenue' for CIK 1 and the period to 2025-12-31";
 
         let result = error.to_string();
 

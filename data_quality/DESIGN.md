@@ -93,13 +93,16 @@ is a tool of its own: a check finds suspects in all companies, and the benchmark
 their true figures. The key is not in the repository, because the repository is public
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
-The key is a CSV file with one row per company, fiscal year, and figure. Its columns are `ticker`, `cik`,
-`accession`, `period`, `figure`, `answer`, and `filed_value`. The column `note` is
-optional and holds a remark for the report. The reader skips other columns.
+The key is a CSV file with one row per company, period, and figure. Its columns are `ticker`, `cik`,
+`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. Two columns are optional:
+
+- `period_type` is `year` or `quarter`. It chooses the block `annual` or `quarterly` of the company file. A key without
+  this column holds only fiscal years.
+- `note` holds a remark for the report.
 
 The read stops at:
 
-- Two rows of one company and figure whose year ends are at most 7 days apart
+- Two rows of one company, figure, and period type whose dates are at most 7 days apart
 - A key without a row
 - An absent column, or a row with too few or too many cells
 - A value of the wrong type, such as an unknown `answer`
@@ -128,7 +131,7 @@ The scores:
 - **Correct:** `Correct` divided by `Correct` and `Wrong`.
 - **Complete:** `Correct` divided by `Correct`, `Wrong`, and `Missing`.
 
-Two amounts match only if they are equal, with no tolerance. Our fiscal year end can differ from the key by
+Two amounts match only if they are equal, with no tolerance. Our period end can differ from the key by
 up to 7 days. A year of 52 or 53 weeks does not always end on a month end. A company file leaves out a line that the
 company does not have. So a misspelled `figure` with a filed amount counts as `Missing`, and the example lists
 it.
