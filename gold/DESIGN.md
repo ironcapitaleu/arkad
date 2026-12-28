@@ -163,8 +163,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   fits if both values are 0 and each shorter value with the same start is also 0 ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
-- If the same months start on another day than the year, these checks use the parts with their start. The same months then
-  cannot come from a period rule, because such a quarter belongs to another fiscal calendar.
+- If the same months start on another day than the year, the year must also fit the longest part with their start. Then no
+  shorter value of another kind that starts within 4 days of the year can exceed the year.
+- A quarter that silver derived from a year needs the exact start, both as the same months and as the year to date. With another
+  start, it belongs to another fiscal calendar.
 - For capital expenditures, a second test applies, also if both values are confirmed. The same months do not fit in these
   cases ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5):
   - They exceed the year and come from other filed lines. Example: the six months of Ventas count purchases of real

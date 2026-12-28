@@ -51,6 +51,12 @@ WITH
         ) AS payment_elements,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
+        -- A quarter that silver derived from a year. A roll-up of such quarters names only the roll-up, so its inputs decide.
+        IFNULL(facts.rule LIKE 'core/period/%', FALSE)
+          OR (
+            facts.quarters = 1
+            AND EXISTS (SELECT 1 FROM UNNEST(facts.inputs) AS input WHERE input.quarters = 4)
+          ) AS is_derived_fourth_quarter,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
         -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
         -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds, see
@@ -139,7 +145,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      payment_elements, zero_without_facts, is_zero, by_period_rule, computed_at
+      payment_elements, zero_without_facts, is_zero, is_derived_fourth_quarter, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -340,9 +346,9 @@ WITH
     -- the latest year, plus the year to date, less the same months of that year. Several values can cover these
     -- months. The one with the nearest starts counts. On a tie, the one that ends on the same day of the fiscal
     -- calendar counts, then the newest filing. An older value can be that of a shell company before a merger.
-    -- If the same months start on another day than the year, the year must also fit the longest part and the
-    -- shorter values with their start. A quarter that a period rule derived then belongs to another fiscal calendar, for
-    -- example that of a company before a merger, so it does not count.
+    -- The same months can start on another day than the year. The year must then also fit the longest part with that
+    -- start, and each shorter value. A derived fourth quarter with an inexact start belongs to another fiscal calendar,
+    -- so it does not count. An example is a quarter of a company before a merger.
     -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
     SELECT * EXCEPT (fits)
     FROM (
@@ -398,11 +404,14 @@ WITH
           ON year.cik = this_year.cik
           AND year.concept = this_year.concept
           AND ABS(DATE_DIFF(this_year.period_start, year.period_end, DAY) - 1) <= 4
+          AND (
+            this_year.period_start = DATE_ADD(year.period_end, INTERVAL 1 DAY) OR NOT this_year.is_derived_fourth_quarter
+          )
         JOIN cumulative AS last_year
           ON last_year.cik = year.cik
           AND last_year.concept = year.concept
           AND ABS(DATE_DIFF(last_year.period_start, year.period_start, DAY)) <= 4
-          AND (last_year.period_start = year.period_start OR NOT last_year.by_period_rule)
+          AND (last_year.period_start = year.period_start OR NOT last_year.is_derived_fourth_quarter)
           AND last_year.quarters = this_year.quarters
           AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
           AND (
@@ -426,7 +435,7 @@ WITH
           AND exceeded.concept = year.concept
           AND exceeded.period_start = year.period_start
           AND exceeded.period_end = year.period_end
-          AND exceeded.part_start = last_year.period_start
+          AND last_year.period_start != year.period_start
         WHERE exceeded.cik IS NULL
       )
       QUALIFY ROW_NUMBER() OVER (

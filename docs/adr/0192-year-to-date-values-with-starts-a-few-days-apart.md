@@ -37,10 +37,11 @@ Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-mac
    date, less the same months of that year. The year to date can start up to 4 days before or after the day that follows the
    year. The same months can start up to 4 days before or after the year.
 2. **The values with the nearest starts win.** So each value from exact starts stays the same.
-3. **If the same months start on another day than the year, the checks of the year use their start.** The year must fit the
-   longest part with that start, and no shorter value of another kind within the 4 days can exceed it.
-4. **If the same months start on another day than the year, they cannot come from a period rule.** Such a quarter is the fourth
-   quarter of another fiscal calendar. It can belong to another company before a merger, as at Glatfelter.
+3. **If the same months start on another day than the year, the year passes two more checks.** It must fit the longest part with
+   their start. No shorter value of another kind that starts within 4 days of the year can exceed it.
+4. **A quarter that silver derived from a year needs the exact start.** With another start, it is the fourth quarter of another
+   fiscal calendar. It can belong to another company before a merger, as at Glatfelter. This holds for the same months and for
+   the year to date.
 5. **Decision 3 does not apply to the twelve months.** All values of the formula are year-to-date values of one line that
    silver holds. Gold derives no `GrossProfit` from other lines here.
 
@@ -72,6 +73,8 @@ year to date but not the quarter.
 
 - In one of the 15, the year and the quarter are of two companies. Johnson Controls merged with Tyco in 2016, and both report
   under one CIK. The twelve months to 2015-12-31 mix the two. No filed value shows this.
+- At its own end, a year is checked only against values with its own start. So a year that misses an amount can still give the
+  twelve months there, as before this amendment.
 - The two differences can add up, so the formula can be off by up to 8 days.
 - The screener takes the sum of the four quarters first, so a new value only fills a gap there.
 

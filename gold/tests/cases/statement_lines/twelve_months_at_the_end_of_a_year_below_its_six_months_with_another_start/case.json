@@ -1,0 +1,6 @@
+{
+  "description": "The year is 167, and its six months are a filed total of 460 that starts a day before the year. At the end of the fiscal year, only a shorter value with the start of the year can stop it. So the twelve months are the year.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

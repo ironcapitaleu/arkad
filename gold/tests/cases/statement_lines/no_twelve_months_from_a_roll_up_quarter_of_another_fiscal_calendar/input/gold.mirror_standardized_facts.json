@@ -1,0 +1,60 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2022-10-03",
+    "period_end": "2023-09-30",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 257,
+    "rule": "us-gaap/alias/net-income@1",
+    "filing_id": "sec:0000000001-24-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2022-10-01",
+    "period_end": "2022-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 23,
+    "rule": "core/roll-up/net-income-attribution@1",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "inputs": [
+      {
+        "filing_id": "sec:0000000001-23-000001",
+        "taxonomy": "us-gaap/2022",
+        "element": "ProfitLoss",
+        "period_start": "2022-01-01",
+        "period_end": "2022-12-31",
+        "quarters": 4,
+        "unit": "USD",
+        "value": 100
+      },
+      {
+        "filing_id": "sec:0000000001-23-000001",
+        "taxonomy": "us-gaap/2022",
+        "element": "ProfitLoss",
+        "period_start": "2022-01-01",
+        "period_end": "2022-09-30",
+        "quarters": 3,
+        "unit": "USD",
+        "value": 77
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "concept": "NetIncome",
+    "period_start": "2023-10-01",
+    "period_end": "2023-12-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": -27,
+    "rule": "us-gaap/alias/net-income@1",
+    "filing_id": "sec:0000000001-24-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]
