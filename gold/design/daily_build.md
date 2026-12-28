@@ -882,7 +882,7 @@ files, which it needs anyway, and the report of the two checks of share counts t
 ### Benchmark of a Release
 
 If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the answer key of
-[`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark". Before the export, it reads
+the benchmark D1. The key is part of [`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark". Before the export, it reads
 `benchmark-1/template.csv` from that bucket. After the pointer, it writes `report.csv` and `report.html` into the folder
 `benchmark-1/runs/<date>-<build>/`. The job logs these events:
 
