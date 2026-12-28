@@ -1,0 +1,6 @@
+{
+  "description": "A quarter that `statement_lines` derives has no fact, so its days run from the previous period end. 61 and 138 days give no growth against 92 days, and 92 days give one.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "The revenue growth compares periods whose lengths differ by at most 10 days. A year of 53 weeks has a growth against one of 52 weeks. A year against 11 months and a quarter against four months have none. Lengths that differ by 10 days give a growth, and by 11 days none.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}
