@@ -10,6 +10,11 @@
 //! - `ARKAD_FILES_TABLE`: the files table, as `project.dataset.table`.
 //! - `ARKAD_FILES_BUCKET`: the bucket of the releases.
 //! - `GOLD_BUILD_ID`: the ID of the build that wrote the table.
+//! - `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks, optional.
+//!
+//! If the bucket of the benchmarks is set, the job scores the release against the answer key. It
+//! writes the report to that bucket, and warns if a figure is wrong or missing. A benchmark never
+//! stops a release. The log line with the scores names no company and no figure of the key.
 //!
 //! On Cloud Run (`CLOUD_RUN_JOB` is set), the job takes its access token from the metadata
 //! server. Elsewhere it takes the token of the local `gcloud` login. The job exits with status 1
@@ -20,10 +25,17 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use data_quality::PlausibilityReport;
-use gold::export::{LastReportError, Manifest, export, last_report, write_plausibility_report};
+use data_quality::benchmark::BenchmarkReport;
+use gold::export::{
+    LastReportError, Manifest, export, last_report, new_benchmark_report, write_benchmark_report,
+    write_plausibility_report,
+};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
 use gold::release_store::GcsReleaseStore;
+use gold::shared::BuildId;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use storage::implementations::repository::gcs::constants::{GCS_STORAGE_URL, METADATA_SERVER_URL};
 use storage::implementations::repository::gcs::{
     AccessTokenSource, GcloudToken, MetadataToken, Url,
@@ -31,7 +43,8 @@ use storage::implementations::repository::gcs::{
 
 use json_log::init_logger;
 use settings::{
-    BUILD_ID_ENV_VAR, CLOUD_RUN_JOB_ENV_VAR, FILES_BUCKET_ENV_VAR, FILES_TABLE_ENV_VAR, Settings,
+    BENCHMARKS_BUCKET_ENV_VAR, BUILD_ID_ENV_VAR, CLOUD_RUN_JOB_ENV_VAR, FILES_BUCKET_ENV_VAR,
+    FILES_TABLE_ENV_VAR, Settings,
 };
 
 // The binary writes the log lines of the `sec` binaries, so it includes their logger instead of a
@@ -54,6 +67,7 @@ async fn main() -> ExitCode {
         env::var(FILES_TABLE_ENV_VAR).ok(),
         env::var(FILES_BUCKET_ENV_VAR).ok(),
         env::var(BUILD_ID_ENV_VAR).ok(),
+        env::var(BENCHMARKS_BUCKET_ENV_VAR).ok(),
     ) {
         Ok(settings) => settings,
         Err(error) => {
@@ -144,8 +158,64 @@ fn log_plausibility(release: &Release) {
     }
 }
 
-/// Builds the source and the store of the run, reads the last plausibility report, and exports the
-/// release.
+/// Reads the answer key and returns an empty benchmark report. If the read fails, the job warns and
+/// runs no benchmark.
+async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<BenchmarkReport> {
+    new_benchmark_report(store)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                event = "answer_key_read_failed",
+                message = "The export job did not read the answer key, so it scores no figure",
+                bucket,
+                error = %error,
+            );
+        })
+        .ok()
+}
+
+/// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
+/// missing, if no figure of the key counts, or if the write fails.
+async fn finish_benchmark(
+    store: &GcsReleaseStore,
+    bucket: &str,
+    build_id: &BuildId,
+    report: &BenchmarkReport,
+) {
+    let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
+    let folder = match write_benchmark_report(store, build_id, today, report).await {
+        Ok(folder) => folder,
+        Err(error) => {
+            tracing::warn!(
+                event = "benchmark_report_write_failed",
+                message = "The export job did not write the benchmark report",
+                error = %error,
+            );
+            "none".to_owned()
+        }
+    };
+    let scores = report.scores();
+    if scores.is_all_correct() {
+        tracing::info!(
+            event = "benchmark_passed",
+            message = "Every figure of the answer key is correct in the release",
+            scores = %scores,
+            bucket,
+            report = %folder,
+        );
+    } else {
+        tracing::warn!(
+            event = "benchmark_failed",
+            message = "A figure of the answer key is wrong, missing, or not read yet, or no figure counts",
+            scores = %scores,
+            bucket,
+            report = %folder,
+        );
+    }
+}
+
+/// Builds the source and the stores of the run, reads the last plausibility report and the answer
+/// key, exports the release, and writes the reports.
 async fn run(
     settings: &Settings,
     on_cloud_run: bool,
@@ -162,10 +232,24 @@ async fn run(
     let storage_url = Url::parse(GCS_STORAGE_URL)
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
+    let benchmarks = match &settings.benchmarks_bucket {
+        Some(bucket) => {
+            let token_source = Arc::clone(&token_source);
+            let benchmark_store =
+                GcsReleaseStore::new(bucket.clone(), storage_url.clone(), token_source)?;
+            Some((benchmark_store, bucket))
+        }
+        None => None,
+    };
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
-    let (manifest, report) = export(&source, &store, &settings.build_id, None).await?;
+    let mut benchmark = match &benchmarks {
+        Some((benchmark_store, bucket)) => start_benchmark(benchmark_store, bucket).await,
+        None => None,
+    };
+    let (manifest, report) =
+        export(&source, &store, &settings.build_id, benchmark.as_mut()).await?;
     // The release is complete without the report, so a failed write only warns.
     if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
         tracing::warn!(
@@ -173,6 +257,9 @@ async fn run(
             message = "The export job wrote the release without its plausibility report",
             error = %error,
         );
+    }
+    if let (Some((benchmark_store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
+        finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await;
     }
     Ok(Release {
         manifest,

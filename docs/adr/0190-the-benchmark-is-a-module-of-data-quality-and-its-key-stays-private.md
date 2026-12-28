@@ -75,3 +75,30 @@ Consequences:
   workflow is allowed to read this bucket.
 - Once the bucket exists, CD fails if `agent_members` becomes empty, because the plan then deletes the bucket. To stop the
   agents at once, delete the key of their account. To remove their roles, first take the bucket out of the state.
+
+## Amendment 3 (2026-12-28): `gold-export` Scores Each Release
+
+Decided by the owner on 2026-12-28: each release gets a score automatically. The agent of
+[STA-1105](https://linear.app/state-machine/issue/STA-1105) (accessed 2026-12-28) chose the points below.
+
+1. **The job `gold-export` runs the benchmark, not a job of its own.** It parses each company file anyway, so the
+   benchmark needs no second read and no new job.
+2. **The job warns if any figure of the key is wrong or missing, or if no figure counts.** It compares the release with the key, not with the
+   last release, so it needs no state. A comparison with the last release warns only once. This warning stays in each run
+   until a person fixes the rule or updates the key.
+3. **A score stops no release.** A stock split or a restated year can turn a correct figure into a `Wrong` one until a
+   person updates the key. A stop then keeps the new filings of all companies from the site.
+4. **The account `gold-export` gets `roles/storage.objectUser` on the bucket.** The job reads the key and writes the
+   reports. A second export of the same build on the same day replaces its report, which needs the right to delete.
+5. **The log line with the scores names the bucket and the folder of the report, but no company and no figure.** The report in the
+   private bucket names them. Only the error of an invalid key names the row at fault.
+
+This replaces three statements: the first point under "Consequences", and in Amendment 2, "Only agent sessions write to
+it" and "`gold-export` has no role on the bucket". Only agent sessions write the keys, so production still has no
+bucket.
+
+Consequences:
+
+- An environment without the bucket, such as production, scores no release.
+- A warning in the log reaches a person only if somebody reads the log.
+- The role also lets the job overwrite the key. The versions of the bucket keep each older key.
