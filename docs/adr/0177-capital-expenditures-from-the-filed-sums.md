@@ -407,6 +407,14 @@ fit.
 [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the
 reason and the measurement.
 
+## Amendment 10: The Word `consideration` Names No Takeover
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+
+A label with the word `consideration` no longer says that a line with a general name is another purchase. Only
+`contingentconsideration` does. The labels of a filing can also come from its schema. Amendment 3 of
+[ADR 0176](0176-investing-sums-from-the-linkbase-of-the-filer.md) holds both decisions, the reasons, and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT

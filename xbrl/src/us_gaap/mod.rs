@@ -11108,6 +11108,7 @@ mod tests {
             "Purchase of tangible and intangible assets",
             "Purchase of intangible and tangible assets",
             "Purchase of capital and intangible assets",
+            // Ascent Solar, 0001193125-26-451929.
             "Total consideration for asset purchase",
         ];
 

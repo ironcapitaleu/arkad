@@ -499,7 +499,8 @@ pub struct FilingRows {
   has no effect there, and can hold a total without the discontinued operations, until a full replay writes the unit again.
 - `ParseInstanceFiling` also reads the labels in the schema of a filing without a label file
   ([ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md), Amendment 3). A unit of
-  `transform_version` 73 or later holds these `member_labels` rows and the values that the labels decide. A unit of an older
+  `transform_version` 73 or later holds these `member_labels` rows and the values that the labels decide. In such a unit, the
+  word `consideration` in a label does not leave out a payment for productive assets. A unit of an older
   version has no such row, and values without the labels, until a full replay writes the unit again.
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of

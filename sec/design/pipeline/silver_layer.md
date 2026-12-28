@@ -470,14 +470,14 @@ The two paths give these labels:
 | Path | Raw document | Members | Roles |
 | ---- | ------------ | ------- | ----- |
 | Backfill | Notes `tag.tsv`, column `tlabel` | Each member that a `dim.tsv` row of the filing names | `label` only |
-| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels`. If the store holds none, its `cal.xml`, read from `raw_xbrl_calculations`, which can be the schema with the labels | Each member that the file labels | `label` and `terseLabel` |
+| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels`. If the store holds none, the `cal.xml` of the filing, read from `raw_xbrl_calculations`. This file can be the schema with the labels | Each member that the file labels | `label` and `terseLabel` |
 
 - The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
   `AmericasSegmentMember` or `AmericasSegmentDomain`. It takes the row of the filing (`custom` 1,
   `version` the accession number). If the filing defines no such tag, it takes the standard tag
   (`custom` 0) of the latest taxonomy year, the part of `version` after `/`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
-- The parse of this file keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
+- The parse of the `lab.xml` or the `cal.xml` keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
   EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
   the label of the first arc counts.
 - A filing without a label in these files, or without a member, writes no row and no error. If the `lab.xml` is

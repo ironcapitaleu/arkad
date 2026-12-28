@@ -128,7 +128,11 @@ Measured on 2026-12-28 on the 960 filings, once without the labels and once with
   ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 4). These are Cousins, Getty Realty, Sealy Industrial
   Partners IV, and Vivmark. In the other three, the label of a general name says that the line is another purchase (Amendment 2 of
   that ADR).
-- Decision 4 changes no value of `CapitalExpenditures` in the Notes files 2026_02, 2026_05, and 2026_08.
+- Decision 4 changes no value of `CapitalExpenditures` in the Notes files 2026_02, 2026_05, and 2026_08. It also applies to a
+  filing with a label file. Of the 5,574 stored filings, 748 have a label file and a value for an element with the word
+  `productiveasset`. In 11 of them, a label of such an element has the word `consideration`, and no value changes.
+- **Known limit.** A takeover on a line with a general name counts if its labels have no other word for a takeover than
+  `consideration`.
 - The members of these filings also get their labels.
 - `TRANSFORM_VERSION` goes to 73. The stored values change only after a full replay.
 
