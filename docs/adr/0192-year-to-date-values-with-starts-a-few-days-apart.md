@@ -75,7 +75,8 @@ year to date but not the quarter.
 - In one of the 15, the year and the quarter are of two companies. Johnson Controls merged with Tyco in 2016, and both report
   under one CIK. The twelve months to 2015-12-31 mix the two. No filed value shows this.
 - At its own end, a year is checked only against values with its own start. The same holds later, if the same months have the
-  start of the year. So a year that misses an amount can still give the twelve months there, as before this amendment.
+  start of the year. So in both situations, a year that misses an amount can still give the twelve months, as before this
+  amendment.
 - The two differences can add up, so the formula can be off by up to 8 days.
 - The screener takes the sum of the four quarters first, so a new value only fills a gap there.
 

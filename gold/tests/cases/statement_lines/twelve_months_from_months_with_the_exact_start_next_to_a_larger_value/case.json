@@ -1,0 +1,6 @@
+{
+  "description": "The nine months of the prior year have the start of the year. The six months are a filed total of 460 that starts a day earlier. Only a value with the start of the year can stop the year here, so the twelve months are 167 + 90 - 120.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

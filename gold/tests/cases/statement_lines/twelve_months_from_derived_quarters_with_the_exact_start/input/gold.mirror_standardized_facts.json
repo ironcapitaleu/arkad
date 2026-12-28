@@ -1,0 +1,38 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2022-10-03",
+    "period_end": "2023-09-30",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 257,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000001-24-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2022-10-03",
+    "period_end": "2022-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 23,
+    "rule": "core/period/q4-from-fy@2",
+    "filing_id": "sec:0000000001-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2023-10-01",
+    "period_end": "2023-12-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": -27,
+    "rule": "core/period/q4-from-fy@2",
+    "filing_id": "sec:0000000001-24-000002",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]
