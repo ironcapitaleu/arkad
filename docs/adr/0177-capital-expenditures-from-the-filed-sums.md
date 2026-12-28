@@ -374,6 +374,9 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
 The agent compared each of the 63 zeros with all filed investing lines of its period and their labels. None of these lines
 is a purchase of property.
 
+The Notes files hold only the labels of the statements. So the agent also ran 231 filings with their label files. If a repeated
+word of the name also stopped the zero, 5 zeros of 4 filings would be missing, such as the one of 0001933414-26-000144.
+
 **Consequences.**
 
 - One filer can have a value with such a line in one period, and a value without it in another. A quarter from the two
