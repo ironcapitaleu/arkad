@@ -1,0 +1,6 @@
+{
+  "description": "A company file names a concept that the latest annual report provably does not report, with that report. The list stays after a later 10-Q (company 1), after an amendment of the same date without a proof (company 4), and next to a value of an earlier quarter (company 6). It stays out if a later quarter has a value (company 2), if a newer annual report has no proof (company 3), if the annual value ends a few days before the rounded date of the report (company 5), and if only a 10-Q gives the proof (company 7).",
+  "sql": "files.sql",
+  "mode": "select",
+  "args": {}
+}

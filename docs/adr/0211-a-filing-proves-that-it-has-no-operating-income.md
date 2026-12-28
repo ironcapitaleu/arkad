@@ -66,3 +66,18 @@ Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code o
 ## Sources
 
 - The filings above, by accession number, and the Notes file `2024q1_notes.zip` of the SEC, read on 2026-12-28.
+
+## Amendment 1: The Company File Names the Concept and the Proof
+
+Date: 2026-12-28. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
+2026-12-28. Reason: "Open Questions" leaves the reason in the company file to a later part.
+
+1. **The company file gets the optional key `not_reported`.** Each entry holds a standard concept and the accession
+   number of the annual report that proves it. An optional key does not raise `schema_version`.
+2. **The latest annual report decides.** Only the annual filings with the latest `period_of_report` count. Any of them can give
+   the proof, because an amendment often holds no statement. If a newer annual report gives no proof, the entry goes away.
+3. **A value wins over a proof.** A company with a value of the concept at that date or later gets no entry. A Notes
+   file rounds the date to the end of a month, so a value up to 45 days earlier counts as one of that date.
+
+An entry for each period is the alternative. A page shows one reason for one empty line, and the latest report answers it. So
+the file holds one entry per concept.

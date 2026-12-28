@@ -43,13 +43,14 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
   version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Seven keys are optional: `classes` of
+  a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
   ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers` and
   `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), and `is_group` of an
-  entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2). A reader that finds
+  entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
+  `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
   an unknown version shows an error and no data. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
@@ -500,6 +501,19 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
+
+### `not_reported`
+
+The standard concepts that the company provably does not report, by concept. An entry holds the `concept`, such as
+`OperatingIncome`, and the `accession_number` of the annual report that proves it. A company without a proof does
+not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
+
+- Only the annual filings with the latest `period_of_report` count. An amendment often holds no statement, so any
+  filing of that date can give the proof. A 10-Q gives none.
+- A company with a value of the concept at that date or later gets no entry. A Notes file rounds the date to the
+  end of a month, so a value up to 45 days earlier counts as one of that date.
+- A value of an earlier year stays in `financials` next to the entry.
+- A missing entry says nothing. The value is empty, and gold does not know why.
 
 ### `shares`
 

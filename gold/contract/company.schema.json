@@ -32,6 +32,20 @@
         "quarterly": { "$ref": "#/$defs/periods" }
       }
     },
+    "not_reported": {
+      "description": "The standard concepts that the latest annual report provably does not report. The key is optional. A company without such a proof does not have it. gold/DESIGN.md, `not_reported`, gives the rules.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["concept", "accession_number"],
+        "additionalProperties": false,
+        "properties": {
+          "concept": { "description": "The standard concept, such as `OperatingIncome`.", "type": "string", "minLength": 1 },
+          "accession_number": { "description": "The annual report that proves it.", "type": "string", "pattern": "^[0-9]{10}-[0-9]{2}-[0-9]{6}$" }
+        }
+      }
+    },
     "shares": {
       "type": "object",
       "required": ["period_ends", "shares_outstanding", "split_factor"],
