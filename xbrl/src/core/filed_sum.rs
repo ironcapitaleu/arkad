@@ -2661,6 +2661,19 @@ mod tests {
     }
 
     #[test]
+    fn should_give_nothing_when_only_a_member_of_a_filing_without_investing_lines_has_a_purchase() {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let members = [(PROPERTY, "ConsolidatedEntities", "Parent", 5)];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = capital_expenditures_of(&facts_with_members(&rows, &members), &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_nothing_when_an_unclear_investing_line_has_no_total() {
         let rows = [
             (OPERATING, -30),
