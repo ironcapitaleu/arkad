@@ -58,6 +58,7 @@ pub const MCP_PATH: &str = "/mcp";
 
 /// What a client learns about the server when it connects.
 const INSTRUCTIONS: &str = "Figures of companies that file with the SEC, taken from their filings. \
+    Use the tools when a question needs such a figure, also if the user does not name Arkadic. \
     Call find_company first to get the CIK of a company. \
     The tools give figures only, no advice and no rating.";
 
@@ -119,8 +120,10 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Finds a company by name, ticker, or CIK. Returns the CIK, the name, and the \
-            tickers of the 5 best matches at most, the best one first.",
+        description = "Finds a company by name, ticker, or CIK. Use this first when a question needs a \
+            financial figure of a company that files with the SEC, such as its revenue, profit, \
+            cash flow, or debt. Returns the CIK, the name, and the tickers of the 5 best matches \
+            at most, the best one first.",
         annotations(read_only_hint = true)
     )]
     async fn find_company(
@@ -138,7 +141,9 @@ impl McpServer {
 
     #[tool(
         description = "Returns lines of the financial statements and metrics of one company, per \
-            fiscal year or fiscal quarter. Give the CIK from find_company. A figure marked as \
+            fiscal year or fiscal quarter. Use this when a question needs the revenue, profit, \
+            margins, cash flow, assets, debt, or earnings per share of a company, or compares \
+            companies by such figures. Give the CIK from find_company. A figure marked as \
             derived comes from other filed figures, such as a fourth quarter. Earnings per \
             share are adjusted for later stock splits, so an older figure can differ from its \
             filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%.",
@@ -154,8 +159,9 @@ impl McpServer {
 
     #[tool(
         description = "Returns the revenue and the operating income of the business segments, \
-            products, and regions of one company, per fiscal year. Give the CIK from find_company. \
-            Read the notes of the answer before you add figures.",
+            products, and regions of one company, per fiscal year. Use this when a question asks \
+            how the revenue or the operating income of a company splits. Give the CIK from \
+            find_company. Read the notes of the answer before you add figures.",
         annotations(read_only_hint = true)
     )]
     async fn get_segments(
