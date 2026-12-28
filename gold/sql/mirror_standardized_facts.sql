@@ -91,7 +91,8 @@ FROM (
     AND (
       scope IS NULL
       OR scope IN (
-        'IncludesFinanceLeases', 'CostOfTreasuryShares', 'IncludesUnpaidClaims', 'CanIncludeRestrictedCash'
+        'IncludesFinanceLeases', 'CostOfTreasuryShares', 'IncludesUnpaidClaims', 'CanIncludeRestrictedCash',
+        'PerShareClass'
       )
     )
     AND period_end >= DATE '2014-01-01'
