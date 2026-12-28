@@ -21,7 +21,14 @@ WITH
   ),
   facts AS (
     -- The values in the currency, and the per-share values in the currency per share.
-    SELECT tagged.* EXCEPT (unit, currency)
+    SELECT
+      tagged.* EXCEPT (unit, currency),
+      -- A zero whose shorter values with the same start are zero too. A year of 0 below its first quarter misses an amount.
+      MAX(ABS(tagged.value)) OVER (
+        PARTITION BY tagged.cik, tagged.concept, tagged.period_start
+        ORDER BY tagged.quarters
+        RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+      ) = 0 AS is_zero
     FROM (
       SELECT
         facts.cik,
@@ -46,7 +53,8 @@ WITH
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
         -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
-        -- no reported line fits every kind as the earlier value.
+        -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds, see
+        -- `is_zero`. The one exception is a pretax income, see `equity_income`.
         CASE REGEXP_REPLACE(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)], '^confirmed-', '')
           WHEN 'narrow-part' THEN 'part_or_lines'
           WHEN 'total' THEN 'part_or_lines'
@@ -131,7 +139,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      payment_elements, zero_without_facts, computed_at
+      payment_elements, zero_without_facts, is_zero, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -139,8 +147,8 @@ WITH
     -- A quarter that no filing reports: the year-to-date value that ends at the quarter end, minus the one that
     -- ends at the previous quarter end. Their starts lie at most 4 days apart, because a filer can give the start
     -- of one fiscal year differently in two filings. A pair with the same start wins, then the shortest
-    -- year-to-date value, then the nearest starts. Both values are of one kind, or both are
-    -- confirmed, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
+    -- year-to-date value, then the nearest starts. Both values are of one kind, both are
+    -- confirmed, both have `is_zero`, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
     -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
     -- For GrossProfit and OperatingExpenses, only the same start counts. `gross_profit` and
     -- `operating_expenses` derive them, and a filed total of OperatingExpenses can hold the cost of revenue.
@@ -179,6 +187,7 @@ WITH
       AND (
         earlier.value_kind IN (later.value_kind, 'none_reported')
         OR (earlier.is_confirmed AND later.is_confirmed)
+        OR (earlier.is_zero AND later.is_zero)
       )
       AND IFNULL(earlier.equity_income = later.equity_income, TRUE)
     LEFT JOIN filed_lines
@@ -200,7 +209,7 @@ WITH
   -- The newest year less the newest nine months, for a fourth quarter that silver derived, with a period
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
-  -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
+  -- newest two values are of two kinds, the trailing value is NULL, unless both are confirmed or both have `is_zero`. It is also NULL
   -- for a pretax income of the alias rule and one of a proven part, and for capital expenditures whose nine months exceed
   -- the year with other filed lines.
   newest_fourth_quarters AS (
@@ -212,6 +221,7 @@ WITH
         (
           nine_months.value_kind IN (year.value_kind, 'none_reported')
           OR (nine_months.is_confirmed AND year.is_confirmed)
+          OR (nine_months.is_zero AND year.is_zero)
         )
         AND IFNULL(nine_months.equity_income = year.equity_income, TRUE)
         AND (nine_months.value <= year.value OR nine_months.payment_elements IS NOT DISTINCT FROM year.payment_elements),
@@ -328,6 +338,7 @@ WITH
         part.cik IS NULL
         OR part.value_kind IN (year.value_kind, 'none_reported')
         OR (part.is_confirmed AND year.is_confirmed)
+        OR (part.is_zero AND year.is_zero)
       )
       AND IFNULL(part.equity_income = year.equity_income, TRUE)
   ),
@@ -395,6 +406,7 @@ WITH
           AND (
             last_year.value_kind IN (year.value_kind, 'none_reported')
             OR (last_year.is_confirmed AND year.is_confirmed)
+            OR (last_year.is_zero AND year.is_zero)
           )
           AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
       )

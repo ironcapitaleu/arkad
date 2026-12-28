@@ -23,7 +23,8 @@ readonly root="$1" environment="$2"
 shift 2
 
 # Each pair is `<variable of the root>:<variable of the GitHub environment>`. The pairs of `gcp`
-# are the `TF_VAR_*` of the plan job in `.github/workflows/deploy-tofu.yml`.
+# are the `TF_VAR_*` of the plan job in `.github/workflows/deploy-tofu.yml`, without the
+# optional `api_public_url`.
 case "${root}" in
   gcp)
     readonly directory=deploy/tofu
@@ -72,11 +73,16 @@ cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 # these variables.
 variables="$(gh variable list --repo ironcapitaleu/arkad --env "${environment}" --json name,value)"
 
+# Prints the value of the GitHub variable `$1`, or nothing if the environment has none.
+optional_github_variable() {
+  jq --raw-output --arg name "$1" '.[] | select(.name == $name) | .value' <<< "${variables}"
+}
+
 # Prints the value of the GitHub variable `$1`, or fails with its name. A caller assigns the output
 # before it uses it, because `set -e` ignores a failed substitution inside `export` or an argument.
 github_variable() {
   local value
-  value="$(jq --raw-output --arg name "$1" '.[] | select(.name == $name) | .value' <<< "${variables}")"
+  value="$(optional_github_variable "$1")"
   if [ -z "${value}" ]; then
     echo "The GitHub environment '${environment}' has no variable $1" >&2
     exit 1
@@ -88,6 +94,12 @@ for pair in "${pairs[@]}"; do
   value="$(github_variable "${pair#*:}")"
   export "TF_VAR_${pair%%:*}=${value}"
 done
+
+# The root takes an empty `api_public_url`, so the GitHub variable can be missing.
+if [ "${root}" = gcp ]; then
+  TF_VAR_api_public_url="$(optional_github_variable API_PUBLIC_URL)"
+  export TF_VAR_api_public_url
+fi
 
 state_bucket="$(github_variable STATE_BUCKET)"
 tofu -chdir="${directory}" init -input=false -reconfigure -backend-config="bucket=${state_bucket}" > /dev/null

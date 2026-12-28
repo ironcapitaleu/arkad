@@ -417,13 +417,22 @@ mod tests {
         input: ParsedFiling,
         element: CanonicalElementKind,
     ) -> Vec<(String, BigDecimal)> {
-        output_of(input)
-            .await
+        values_in(&output_of(input).await, element)
+    }
+
+    /// Returns the rule and the value of each candidate of `element` in `output`.
+    fn values_in(
+        output: &StandardizedFiling,
+        element: CanonicalElementKind,
+    ) -> Vec<(String, BigDecimal)> {
+        output
             .candidates
-            .into_iter()
+            .iter()
             .filter(|candidate| candidate.concept == element)
-            .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
+            .filter_map(|candidate| match &candidate.value {
+                CandidateValue::Reported { value, .. } => {
+                    Some((candidate.rule.to_string(), value.clone()))
+                }
                 CandidateValue::Blocked => None,
             })
             .collect()
@@ -876,6 +885,106 @@ mod tests {
         )];
 
         let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_correct_the_three_cash_flows_when_the_filing_repeats_the_exchange_rate_effect()
+    {
+        // Restaurant Brands International Limited Partnership, fiscal year 2025, 0001618755-26-000009.
+        let lines = [
+            since(
+                1,
+                "NetCashProvidedByUsedInOperatingActivities",
+                "1714000000",
+            ),
+            since(
+                1,
+                "NetCashProvidedByUsedInInvestingActivities",
+                "-318000000",
+            ),
+            since(
+                1,
+                "NetCashProvidedByUsedInFinancingActivities",
+                "-1436000000",
+            ),
+            since(
+                1,
+                "NetCashProvidedByUsedInDiscontinuedOperations",
+                "-81000000",
+            ),
+            since(
+                1,
+                "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                "16000000",
+            ),
+        ];
+        let change = since(
+            1,
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect",
+            "-105000000",
+        );
+        let filed_sums = lines
+            .iter()
+            .map(|line| CalculationArc {
+                role: "5".to_owned(),
+                parent: change.concept.clone(),
+                child: line.concept.clone(),
+                weight: BigDecimal::from(1),
+            })
+            .collect();
+        let of_note = [
+            since(
+                1,
+                "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+                "-100000000",
+            ),
+            since(
+                1,
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                "-6000000",
+            ),
+            since(
+                1,
+                "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+                "25000000",
+            ),
+            since(
+                1,
+                "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations",
+                "16000000",
+            ),
+        ];
+        let facts = lines.into_iter().chain(of_note).chain([change]).collect();
+        let input = ParsedFiling {
+            filed_sums,
+            ..quarterly_report("5812", facts)
+        };
+
+        let expected_result = vec![
+            (
+                "us-gaap/proven-sum/operating-cash-flow@1".to_owned(),
+                BigDecimal::from(1_614_000_000),
+            ),
+            (
+                "us-gaap/proven-sum/investing-cash-flow@1".to_owned(),
+                BigDecimal::from(-324_000_000),
+            ),
+            (
+                "us-gaap/proven-sum/financing-cash-flow@1".to_owned(),
+                BigDecimal::from(-1_411_000_000),
+            ),
+        ];
+
+        let output = output_of(input).await;
+        let result = [
+            CashFlowConcept::OperatingCashFlow,
+            CashFlowConcept::InvestingCashFlow,
+            CashFlowConcept::FinancingCashFlow,
+        ]
+        .map(|flow| values_in(&output, flow.element()))
+        .concat();
 
         assert_eq!(result, expected_result);
     }
