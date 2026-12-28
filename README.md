@@ -55,6 +55,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `API_PUBLIC_URL`, `PLAN_
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
 - `POST /v1/account/api-keys` creates an API key for the account of a login token. If the account holds 10 active keys, it answers `409` with the code `api_key_limit_reached`. If an active key of the account already has the name, it answers `409` with the code `api_key_name_taken`. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`.
+- `GET /v1/account/usage` returns the API calls of the last 30 UTC days and the limits of the plan, for the account of a login token. It counts the calls with an API key and the calls of connected apps, and no call of the website.
 - `GET /v1/openapi.json` serves the OpenAPI 3.1 spec of `/v1`. `utoipa` generates it from the handlers.
 - If `INTERNAL_DOCS_ENABLED=true`, the binary serves Swagger UI at `/internal/docs`. The page is off by default.
 - Every response carries an `X-Request-Id` header.
