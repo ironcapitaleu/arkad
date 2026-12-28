@@ -119,8 +119,10 @@ ticket chose to keep the schema version (part 4).
 
 **Decision.**
 
-1. **A foreign company gets a file if it has at least one standardized value.** Most foreign
-   companies without one report in IFRS, which silver does not standardize yet. Their files would be empty.
+1. **A foreign company gets a file if it has at least one standardized `Revenue` or `NetIncome` for one
+   year or one quarter, in the currency of its file.** These values give the period ends of
+   the file. Without them, the file has no revenue and no net income. Most foreign companies without
+   one report in IFRS, which silver does not standardize yet.
 2. **The rule for the other companies stays.** A company with a 10-K or 10-Q gets a file without a
    value too.
 3. **The forms 20-F and 40-F and their amendments are annual reports** in every rule of gold, as a
@@ -131,11 +133,13 @@ ticket chose to keep the schema version (part 4).
 
 **Options considered.**
 
-Counted on 2026-12-28 in `silver.filings` and `gold.mirror_standardized_facts` in dev.
+Counted on 2026-12-28 in `silver.filings` and `gold.mirror_standardized_facts` in dev. The count of
+option A takes every foreign company with a standardized value of any concept and currency, so its two
+numbers are upper limits.
 
 | Option | Foreign companies with a file | Company files in total |
 | ------ | ----------------------------- | ---------------------- |
-| **A (chosen):** each foreign company with a standardized value | 952 | 16,264 |
+| **A (chosen):** each foreign company with a `Revenue` or `NetIncome` in its currency | At most 952 | At most 16,264 |
 | B: every foreign company | 1,834 | 17,146 |
 | C: no foreign company | 0 | 15,312 |
 
@@ -144,17 +148,17 @@ only after it changes its forms.
 
 **Assumptions.**
 
-- A company that reports in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
+- A company that always reported in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
   makes this false. The number of files then grows by the companies of option B.
-- An element of the cover page gives no standardized value. If silver maps one, a foreign company in
-  IFRS gets a file with that value only.
 
 **Consequences.**
 
-- The build writes about 16,264 company files, against the limit of 20,000. 952 of them belong to
-  foreign companies, and 683 of these filed a 20-F or 40-F since 2025-09-28.
+- The build writes at most 16,264 company files, against the limit of 20,000. At most 952 of them belong
+  to foreign companies, and at most 683 of these filed a 20-F or 40-F since 2025-09-28.
 - 116 of the 952 companies have no `Revenue` value, so their currency is `USD` by the rule of
-  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md).
+  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md). If such a company has no
+  `NetIncome` in USD, it gets no file. The count of 952 includes these companies. Nobody has counted them.
+  After the first build, the number of rows of `gold.companies` gives the exact count.
 - Of the 952 companies, one files its revenue in USD and in a unit after `USD` in the alphabet, `VND`.
   The tie rule of ADR 0112 gives it `USD`.
 - The build needs no run in the mode `full`. `mirror_filings` reads every filing of silver each day,

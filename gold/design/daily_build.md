@@ -14,7 +14,7 @@ Four ADRs hold the decisions behind this design:
 - [ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md): the export job
   publishes one archive, and the Pages build of the frontend fetches it.
 - [ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md): the files cover
-  every company with a 10-K or 10-Q in silver, and each foreign company with a standardized value.
+  every company with a 10-K or 10-Q in silver, and each foreign company with a `Revenue` or `NetIncome` in its currency.
 
 ## Terms
 
@@ -62,7 +62,7 @@ flowchart TD
         sh --> psl["Step 16<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 17<br/>build_metrics<br/>in: statement_lines, statement_periods, companies,<br/>mirror_standardized_facts<br/>out: metrics"]
         met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies,<br/>filings<br/>out: screener"]
-        scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
+        scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates, companies<br/>out: segments"]
         seg --> sc["Step 20<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 21<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
         lf --> cu["Step 22<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, statement_periods, companies<br/>out: customers"]
@@ -116,7 +116,7 @@ is a UUID, so neither can hold a quote.
 | 16 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 10 GB |
 | 17 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies`, `mirror_standardized_facts` | `metrics` | 10 GB |
 | 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies`, `filings` | `screener` | 10 GB |
-| 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
+| 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates`, `companies` | `segments` | 10 GB |
 | 20 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 21 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
 | 22 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `statement_periods`, `companies` | `customers` | 10 GB |
@@ -995,11 +995,12 @@ members.
 ## Coverage
 
 The files cover every company with a 10-K or 10-Q in silver, and each foreign company with a
-standardized value, as [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
+`Revenue` or `NetIncome` in its currency, as [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
 ([ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)).
 
-- On 2026-12-04, silver in development holds 15,298 such companies. Their first filing is from
-  2009-04-15.
+- On 2026-12-04, silver in development holds 15,298 companies with a 10-K or 10-Q. Their first filing is
+  from 2009-04-15. On 2026-12-28, 952 foreign companies have a standardized
+  value of any concept.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
   files, the two list files, and `layouts.json`.
 

@@ -1,0 +1,20 @@
+[
+  {
+    "cik": "0000000004",
+    "name": "Example Holding",
+    "tickers": [],
+    "currency": "CNY",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-10"
+  },
+  {
+    "cik": "0000000005",
+    "name": "Example Holding",
+    "tickers": [],
+    "currency": "VND",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-02-10"
+  }
+]

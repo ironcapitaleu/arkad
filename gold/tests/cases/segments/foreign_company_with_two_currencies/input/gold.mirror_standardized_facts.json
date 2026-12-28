@@ -1,0 +1,228 @@
+[
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "CNY",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 7000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "CNY",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": -1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": -140,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "VND",
+    "dimensions": [],
+    "value": 60000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [],
+    "value": 600,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "VND",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Vehicles"
+        }
+      }
+    ],
+    "value": 30000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Vehicles"
+        }
+      }
+    ],
+    "value": 300,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "VND",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cars"
+        }
+      }
+    ],
+    "value": 18000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cars"
+        }
+      }
+    ],
+    "value": 180,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "VND",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Buses"
+        }
+      }
+    ],
+    "value": 12000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000005",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Buses"
+        }
+      }
+    ],
+    "value": 120,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000005-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

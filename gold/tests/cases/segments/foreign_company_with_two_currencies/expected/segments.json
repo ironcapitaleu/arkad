@@ -1,0 +1,47 @@
+[
+  {
+    "cik": "0000000004",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cloud",
+    "name": "Cloud",
+    "full_name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 7000,
+    "operating_income": -1000
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cars",
+    "name": "Cars",
+    "full_name": "Cars",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 18000
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Buses",
+    "name": "Buses",
+    "full_name": "Buses",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 12000
+  },
+  {
+    "cik": "0000000005",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Vehicles",
+    "name": "Vehicles",
+    "full_name": "Vehicles",
+    "name_source": "rule",
+    "fiscal_year_end": "2025-12-31",
+    "revenue": 30000
+  }
+]
