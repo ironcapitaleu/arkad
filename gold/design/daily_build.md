@@ -995,35 +995,34 @@ The sizes of the gold tables in development, from `bq show` on 2026-12-27, after
 | Each other table | Less than 420,000 | At most 0.04 GB |
 
 Each `build_<table>` step bills the read of its input tables. The table below gives the bytes of
-each step, from the workflow result of the run `52f3b223` on 2026-12-27. That run had the mode `full`, but only
-`refresh_mirror` reads the mode. Step 4 is from the run `0971f019` in the mode `daily` on the same day. In both
-runs, `mirror_standardized_facts` was clustered by `cik` first. Each value is rounded.
+each step, from the workflow result of the run `c378356a` in the mode `daily` on 2026-12-28. That run had no changed
+unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Each value is rounded.
 
 | Step | Bytes billed per day | Notes | `maximum_bytes_billed` |
 | ---- | -------------------- | ----- | ---------------------- |
 | 0. List of the executions | 0 | A call of the Workflows API runs no query | None |
 | 1. Load of the tickers | 0 | | None |
-| 2. `build_mirror_standardized_facts` | 10.09 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
-| 3. `build_mirror_filings` | 0.98 GB | | 20 GB |
+| 2. `build_mirror_standardized_facts` | 10.10 GB | The read of 11 columns of `findings`, for all kinds, is part of it. BigQuery bills the columns of every row, so the cost grows with all findings, not with the product totals | 20 GB |
+| 3. `build_mirror_filings` | 1.04 GB | | 20 GB |
 | 4. `refresh_mirror`, mode `daily` | 3.14 GB | The run inserted 2 units and deleted 2. A run without a changed unit bills 0.15 GB. With more changed units, the estimate is up to 5.9 GB: 3.83 GB for the `DELETE` of `mirror_filed_amounts`, and 2.1 GB for the three tables of the candidates. The run `a500129f` on 2026-12-23 inserted 24 units, deleted 23, and billed 1.85 GB without `mirror_average_shares` and `mirror_filed_amounts` | 20 GB |
-| 5. `build_mirror_member_labels` | 3.45 GB | | 20 GB |
+| 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
 | 8. `build_tickers` | 0.02 GB | | 10 GB |
-| 9. `build_companies` | 1.73 GB | | 10 GB |
+| 9. `build_companies` | 0.18 GB | | 10 GB |
 | 10. `build_filings` | 0.05 GB | | 10 GB |
-| 11. `build_statement_periods` | 1.83 GB | | 10 GB |
+| 11. `build_statement_periods` | 0.19 GB | | 10 GB |
 | 12. `build_statement_lines` | 4.05 GB | | 10 GB |
-| 13. `build_split_events` | 0.58 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 10 GB |
-| 14. `build_shares` | 1.22 GB | | 10 GB |
+| 13. `build_split_events` | 0.58 GB | The run `0971f019` in the mode `daily` billed 1.38 GB | 10 GB |
+| 14. `build_shares` | 0.42 GB | | 10 GB |
 | 15. `build_per_share_lines` | 1.64 GB | | 10 GB |
 | 16. `build_metrics` | 1.51 GB | | 10 GB |
 | 17. `build_screener` | 1.94 GB | | 10 GB |
-| 18. `build_segments` | 3.99 GB | | 10 GB |
+| 18. `build_segments` | 0.55 GB | | 10 GB |
 | 19. `build_share_counts` | 1.38 GB | | 10 GB |
-| 20. `build_line_facts` | 6.23 GB | | 10 GB |
+| 20. `build_line_facts` | 6.22 GB | | 10 GB |
 | 21. `build_customers` | 0.13 GB | | 10 GB |
-| 22. `build_files` | 4.64 GB | | 10 GB |
+| 22. `build_files` | 4.63 GB | | 10 GB |
 | `gold-export` | 0 | `tabledata.list` runs no query | None |
 
 BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to each statement
@@ -1032,17 +1031,17 @@ BigQuery applies `maximum_bytes_billed` to the whole script of a `CALL`, not to 
 Each step stays under its cap. Of the steps with a cap of 10 GB, step 20 has the least room, about 3.8 GB.
 If its input tables grow by about 60%, step 20 passes its cap, and the run fails before the export.
 
-In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The run `52f3b223` of
-2026-12-27 billed 172.63 GB: 127.10 GB for this step and 45.53 GB for the other steps. A full silver replay
+In the mode `full`, `refresh_mirror` reads every current candidate unit and as-is unit. The run `15a03502` of
+2026-12-28 billed 165.52 GB: 127.30 GB for this step and 38.22 GB for the other steps. A full silver replay
 changes every unit, so the guard stops the next run in the mode `daily`. If every
 candidate unit changes but no as-is unit, the guard can let the run start. The read then needs more than the
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-The estimate for a daily run with changed units and without a new Notes unit is 43 to 46 GB: the 45.53 GB of the
-other steps, 3.1 to 5.9 GB for step 4, less an estimate of 5 to 6 GB in steps 9, 11, 14, and 18 for the clustering by
-`concept`. 30 runs of 46 GB bill about 1,380 GB, about 280 GB above the free tier of 1,100 GB. A new Notes unit adds the read
-of its files to step 4, and the facts grow with each new filing.
+A daily run without a changed unit bills 38.33 GB, measured in the run `c378356a`. The estimate for a daily run with
+changed units and without a new Notes unit is 41 to 45 GB. Step 4 bills 3.1 to 5.9 GB of it, step 13 bills 0.58 to
+1.38 GB, and the other steps bill 37.59 GB. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
+1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
 daily build and of a month. Its Amendment 11 holds the reason for the clustering by `concept`. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
