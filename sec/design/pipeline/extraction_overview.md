@@ -405,15 +405,17 @@ against its stored filings.
 
 Both paths keep the same forms: `SELECTED_FORMS` in `sec/src/lib/shared/form/mod.rs`.
 
-- 10-K, 10-Q, 20-F, and 40-F, and the amendment of each (`/A`).
+- 10-K, 10-Q, 10-KT, 10-QT, 20-F, and 40-F, and the amendment of each (`/A`).
+- 10-KT and 10-QT are transition reports. A company files one for the months between its old and its new fiscal year
+  ([ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md)).
 - The filings of all companies, with no company list.
 - Foreign filers of 20-F and 40-F can report in IFRS.
 
 The daily path selects these forms from the daily index. The Notes files hold every form, so
-transform drops the others. Measured on `2024q1`:
+transform drops the others. Measured on `2024q1`, with the transition reports among the other forms:
 
-| | 4 forms and their amendments | All other forms |
-| - | ---------------------------- | --------------- |
+| | 10-K, 10-Q, 20-F, 40-F, and their amendments | All other forms |
+| - | ---------------------------------------- | --------------- |
 | Filings | 5,762 (24%) | 18,602 (76%) |
 | Values in `num.tsv` | 8.36 million (92%) | 0.75 million (8%) |
 
@@ -421,7 +423,6 @@ Not selected today, and the candidates to add later:
 
 - 8-K: 16,701 filings with amendments hold about 4,500 values in `2024q1`.
 - 6-K: the interim reports of foreign filers.
-- 10-KT and 10-QT: transition reports after a change of fiscal year.
 - S-1, S-4, and DEF 14A: values of offerings and proxy statements.
 
 ### One Daily Run
