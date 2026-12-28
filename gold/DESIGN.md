@@ -151,7 +151,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
 - At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
   2025, plus the nine months of 2026, less the nine months of 2025.
 - The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
-  months lie 355 to 375 days apart.
+  months lie 355 to 375 days apart. A filer can give the start of one fiscal year differently in two filings. So the year to
+  date can start up to 4 days before or after that day, and the same months up to 4 days before or after the year. Values with
+  the exact starts win ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md), Amendment 1).
 - Several values can cover the same months, with ends a few days apart. The value that ends on the same day of the fiscal
   calendar counts: a month end for a month end, or the same weekday 52 weeks earlier. For an end that is no month end, 53
   weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the

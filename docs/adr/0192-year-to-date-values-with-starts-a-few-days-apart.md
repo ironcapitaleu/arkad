@@ -29,6 +29,33 @@ So the operating cash flow of the quarter to 2024-10-27, -17,648,000 USD, was mi
 4. **The trailing value of a fourth quarter still needs the same start.** This is the year less the nine months in
    the CTE `newest_fourth_quarters`. The rule `core/period/q4-from-fy@2` of silver needs the same start too.
 
+## Amendment 1: The Twelve Months Accept the Same 4 Days
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+
+1. **The twelve months from the year to date accept the limit of decision 1.** The formula is the year, plus the year to
+   date, less the same months of that year. The year to date can start up to 4 days before or after the day that follows the year.
+   The same months can start up to 4 days before or after the year.
+2. **Values with the exact starts win.** So no value that they give changes.
+
+**Reason.** The 10-K of Hooker Furnishings starts the fiscal year 2026 on 2025-02-03. Its 10-Qs start the same year on
+2025-02-02. So the company had no trailing free cash flow after a quarter.
+
+**Measured** on 2026-12-27 with the old and the new SQL on the same rows of all companies. The block `trailing` gets 5,988
+values. None is lost, and none changes. 8 companies get a trailing free cash flow, among them Hooker Furnishings. The scripts
+were not committed.
+
+Where the four quarters also give a sum, the new values were compared with it:
+
+| Line | Values with exact starts, equal to the sum | New values, equal to the sum |
+| ---- | ------------------------------------------ | ---------------------------- |
+| Operating cash flow | 99.1% of 271,116 | 96.9% of 643 |
+| Capital expenditures | 97.6% of 219,111 | 92.4% of 486 |
+| Revenue | 83.4% of 221,281 | 77.3% of 546 |
+| Net income | 80.4% of 276,147 | 67.3% of 736 |
+
+The screener takes the sum of the four quarters first, so a new value only fills a gap.
+
 ## Options Considered
 
 The limit comes from the quarters that silver holds without a period rule, most of them filed directly. The table

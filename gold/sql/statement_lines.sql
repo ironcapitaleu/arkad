@@ -345,8 +345,8 @@ WITH
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
     -- the latest year, plus the year to date, less the same months of that year. If several values cover these
-    -- months, the one that ends on the same day of the fiscal calendar counts, then the newest filing. An older
-    -- value can be that of a shell company before a merger.
+    -- months, the one whose starts fit the year best counts, then the one that ends on the same day of the fiscal
+    -- calendar, then the newest filing. An older value can be that of a shell company before a merger.
     -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
     SELECT * EXCEPT (fits)
     FROM (
@@ -355,7 +355,8 @@ WITH
         SELECT
           quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
           year.period_end AS year_end, year.computed_at, year.period_start AS year_start,
-          CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed, CAST(NULL AS DATE) AS last_year_end,
+          0 AS days_between_starts, CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed,
+          CAST(NULL AS DATE) AS last_year_end,
           TRUE AS fits
         FROM quarter_ends
         JOIN full_years AS year
@@ -367,6 +368,8 @@ WITH
           year.value + this_year.value - last_year.value AS value,
           this_year.filing_id, this_year.filed,
           year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start,
+          ABS(DATE_DIFF(this_year.period_start, year.period_end, DAY) - 1)
+            + ABS(DATE_DIFF(last_year.period_start, year.period_start, DAY)) AS days_between_starts,
           -- The same day of the fiscal calendar one year earlier: a month end for a month end, or the same weekday 52
           -- weeks earlier. If the later period ends at no month end, 53 weeks also fit. For a month end, such a value can
           -- be a part of the months, up to an IPO.
@@ -396,11 +399,11 @@ WITH
         JOIN full_years AS year
           ON year.cik = this_year.cik
           AND year.concept = this_year.concept
-          AND year.period_end = DATE_SUB(this_year.period_start, INTERVAL 1 DAY)
+          AND ABS(DATE_DIFF(this_year.period_start, year.period_end, DAY) - 1) <= 4
         JOIN cumulative AS last_year
           ON last_year.cik = year.cik
           AND last_year.concept = year.concept
-          AND last_year.period_start = year.period_start
+          AND ABS(DATE_DIFF(last_year.period_start, year.period_start, DAY)) <= 4
           AND last_year.quarters = this_year.quarters
           AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
           AND (
@@ -413,7 +416,7 @@ WITH
       QUALIFY ROW_NUMBER() OVER (
         PARTITION BY cik, period_end, concept
         ORDER BY
-          year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
+          days_between_starts, year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
           ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC
       ) = 1
     )
