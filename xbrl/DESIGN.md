@@ -2761,11 +2761,12 @@ gives a `Finding::NotReported`, and never a value. A **result** is a sum of the 
 and another line lowers. The proof has four parts:
 
 - No fact of the filing is an operating income, for any period and in any dimensions.
-- At least one result is the pretax income, or comes after it. A line of the filer that stands alone with the income tax in
-  a sum is also the pretax income.
-- No role has another result. A result other than the gross profit or a net revenue can be the operating income under another
-  name.
-- No label of a sum names an operating result, such as "Income from operations".
+- At least one result with a label is the pretax income, or comes after it. A line of the filer is also the pretax income if
+  a sum holds only this line and subtracts the income tax.
+- No role has another result, apart from the gross profit and a net revenue. Such a result can be the operating income under
+  another name.
+- No label of a sum names an operating result, such as "Income from operations". The same holds for each line of the pretax
+  income and of a result after it.
 
 A filing without a calculation linkbase proves nothing, so its empty value has no reason
 ([ADR 0206](../docs/adr/0206-a-filing-proves-that-it-has-no-operating-income.md)).

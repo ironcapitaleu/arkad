@@ -33,13 +33,13 @@ const RESULT_WORDS: [&str; 5] = ["income", "profit", "loss", "losses", "earnings
 ///
 /// 1. `facts` holds no operating income, for any period and in any dimensions. A filer can report the value only in a
 ///    note.
-/// 2. At least one result is the pretax income or a result after it. A sum comes after the pretax income if the pretax
-///    income, the income tax, or the net income is below it. A line is also the pretax income if a sum holds only this
-///    line and the income tax.
+/// 2. At least one result with a label is the pretax income or a result after it. A sum comes after the pretax income if
+///    the pretax income, the income tax, or the net income is below it. A line is also the pretax income if a sum holds
+///    only this line and subtracts the income tax.
 /// 3. No role has another result. Such a result can be the operating income under an element of the filer. The gross profit
 ///    and a revenue less some costs are no such result.
-/// 4. No label of a sum names an operating result, such as `Income from operations`. Some filers use a
-///    wrong element for the line.
+/// 4. No label of a sum names an operating result, such as `Income from operations`. The same holds for each line of the
+///    pretax income and of a result after it. Some filers use a wrong element for the line, or have no sum for it.
 ///
 /// A filing without a calculation linkbase proves nothing.
 #[must_use]
@@ -83,16 +83,17 @@ fn has_no_operating_result(
     let mut reaches_pretax_income = false;
     for sums in sums.by_role.values() {
         for &sum in sums.keys() {
-            if labels.of(sum).any(names_operating_result) {
+            let names_result = |line| labels.of(line).any(names_operating_result);
+            if names_result(sum) {
                 return false;
             }
             let below = lines_below(sum, sums);
-            if !lines.is_result(&below) {
-                continue;
-            }
             if lines.is_pretax_or_after(sum, &below) {
-                reaches_pretax_income = true;
-            } else if !lines.before_operating_income.contains(sum) {
+                if sums[sum].iter().any(|arc| names_result(&arc.child)) {
+                    return false;
+                }
+                reaches_pretax_income |= lines.is_result(&below) && labels.of(sum).next().is_some();
+            } else if lines.is_result(&below) && !lines.before_operating_income.contains(sum) {
                 return false;
             }
         }
@@ -154,7 +155,8 @@ impl<'a> IncomeLines<'a> {
     }
 }
 
-/// Returns each line that stands alone with one of `taxes` in a sum and adds to it.
+/// Returns each line that stands alone with one of `taxes` in a sum, if the sum adds the line and subtracts the tax. A
+/// total of two taxes adds both.
 fn lines_with_only_the_tax<'a>(
     taxes: &BTreeSet<&ConceptName>,
     sums: &FiledSums<'a>,
@@ -165,6 +167,7 @@ fn lines_with_only_the_tax<'a>(
         .filter_map(|arcs| match arcs.as_slice() {
             [line, tax] | [tax, line]
                 if taxes.contains(&tax.child)
+                    && tax.weight.is_negative()
                     && !taxes.contains(&line.child)
                     && line.weight.is_positive() =>
             {
@@ -209,16 +212,30 @@ fn concepts_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> BTreeSet
 
 /// Returns `true` if `label` names an operating result, such as `Operating (loss) income` or `Income from operations`.
 ///
-/// Text in parentheses does not count. A label with `before` names a line further down, such as
-/// `Income from operations before income taxes`.
+/// Text in parentheses does not count. These labels name no operating result:
+///
+/// - A label with a tax after `before`, such as `Income from operations before income taxes`, because it names a line
+///   further down.
+/// - A label with `non` or `other` before `operating`.
+/// - A label of a carryforward, such as `Net operating loss carryforwards`.
 fn names_operating_result(label: &str) -> bool {
     let words = words_outside_parentheses(label);
     let words: Vec<&str> = words.split_whitespace().collect();
-    let is_non = |place: usize| place > 0 && words[place - 1] == "non";
-    !words.contains(&"before")
-        && words.windows(2).enumerate().any(|(place, pair)| {
-            (pair[0] == "operating" && RESULT_WORDS.contains(&pair[1]) && !is_non(place))
-                || (pair[0] == "from" && ["operation", "operations"].contains(&pair[1]))
+    let names_result = |words: &[&str]| words.iter().any(|word| RESULT_WORDS.contains(word));
+    let is_before_tax = words
+        .iter()
+        .skip_while(|word| **word != "before")
+        .any(|word| word.starts_with("tax"));
+    let is_carryforward = words.iter().any(|word| word.starts_with("carry"));
+    !is_before_tax
+        && !is_carryforward
+        && (1..words.len()).any(|place| match (words[place - 1], words[place]) {
+            ("operating", result) => {
+                RESULT_WORDS.contains(&result)
+                    && !(place > 1 && ["non", "other"].contains(&words[place - 2]))
+            }
+            ("from", "operation" | "operations") => names_result(&words[..place]),
+            _ => false,
         })
 }
 
@@ -258,6 +275,7 @@ mod tests {
     const GROSS_PROFIT: &str = "GrossProfit";
     const PRETAX_INCOME: &str = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest";
     const TAX: &str = "IncomeTaxExpenseBenefit";
+    const OTHER_TAXES: &str = "TaxesExcludingIncomeAndExciseTaxes";
     const NET_INCOME: &str = "ProfitLoss";
     const INCOME_WITH_OTHERS: &str =
         "IncomeLossIncludingPortionAttributableToNoncontrollingInterest";
@@ -310,8 +328,30 @@ mod tests {
         fact
     }
 
-    /// Returns the number of findings with the sums of each role.
-    fn findings(facts: &[AsIsFact], roles: &[&[Arc]], labels: &[(&str, &str)]) -> usize {
+    /// The labels of the results in [`ONE_STEP`] and [`OTHER_PRETAX_ELEMENT`].
+    const PLAIN_LABELS: [(&str, &str); 2] = [
+        (
+            PRETAX_INCOME,
+            "Earnings before provision for taxes on income",
+        ),
+        (INCOME_WITH_OTHERS, "Income before income taxes"),
+    ];
+
+    /// Returns the finding of a filing without an operating income.
+    fn not_reported() -> Vec<Finding> {
+        vec![Finding::NotReported {
+            filing: filing(),
+            concept: IncomeStatementConcept::OperatingIncome.element(),
+        }]
+    }
+
+    fn filing() -> FilingId {
+        FilingId::new("sec", "0000200406-24-000013")
+            .expect("Given a hardcoded accession number, the creation should always succeed")
+    }
+
+    /// Returns the findings with the sums of each role.
+    fn findings(facts: &[AsIsFact], roles: &[&[Arc]], labels: &[(&str, &str)]) -> Vec<Finding> {
         let sums: Vec<CalculationArc> = roles
             .iter()
             .enumerate()
@@ -330,61 +370,59 @@ mod tests {
         let us_gaap = UsGaap::new();
         let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
             .expect("Given one plug-in, the creation should always succeed");
-        let filing = FilingId::new("sec", "0000200406-24-000013")
-            .expect("Given a hardcoded accession number, the creation should always succeed");
-        find_unreported_lines(&filing, facts, &sums, &labels, &registry).len()
+        find_unreported_lines(&filing(), facts, &sums, &labels, &registry)
     }
 
     #[test]
     fn should_prove_no_line_when_the_statement_goes_from_the_gross_profit_to_the_pretax_income() {
-        let expected_result = 1;
+        let expected_result = not_reported();
 
-        let result = findings(&[], &[&ONE_STEP], &[]);
+        let result = findings(&[], &[&ONE_STEP], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_no_line_when_only_the_income_tax_stands_next_to_another_pretax_element() {
-        let expected_result = 1;
+        let expected_result = not_reported();
 
-        let result = findings(&[], &[&OTHER_PRETAX_ELEMENT], &[]);
+        let result = findings(&[], &[&OTHER_PRETAX_ELEMENT], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_nothing_when_the_filing_has_no_sums() {
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&[], &[], &[]);
+        let result = findings(&[], &[], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_nothing_when_no_revenue_leads_to_the_pretax_income() {
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&[], &[&[(PRETAX_INCOME, COSTS, -1)]], &[]);
+        let result = findings(&[], &[&[(PRETAX_INCOME, COSTS, -1)]], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_nothing_when_a_subtotal_stands_above_the_pretax_income() {
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&[], &[&WITH_SUBTOTAL], &[]);
+        let result = findings(&[], &[&WITH_SUBTOTAL], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_nothing_when_only_another_role_has_the_subtotal() {
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&[], &[&ONE_STEP, &WITH_SUBTOTAL], &[]);
+        let result = findings(&[], &[&ONE_STEP, &WITH_SUBTOTAL], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
@@ -395,9 +433,9 @@ mod tests {
             .expect("Given one hardcoded pair, the creation should always succeed");
         let facts = [fact_of("OperatingIncomeLoss", segment)];
 
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&facts, &[&ONE_STEP], &[]);
+        let result = findings(&facts, &[&ONE_STEP], &PLAIN_LABELS);
 
         assert_eq!(result, expected_result);
     }
@@ -406,9 +444,63 @@ mod tests {
     fn should_prove_nothing_when_a_label_of_a_sum_names_the_income_from_operations() {
         let labels = [(PRETAX_INCOME, "Income (loss) from operations")];
 
-        let expected_result = 0;
+        let expected_result: Vec<Finding> = vec![];
 
         let result = findings(&[], &[&ONE_STEP], &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_no_line_when_the_revenue_is_net_of_discounts() {
+        let net_revenue = [
+            (REVENUE, "SalesRevenueGoodsNet", 1),
+            (REVENUE, "SalesDiscountsGoods", -1),
+        ];
+
+        let expected_result = not_reported();
+
+        let result = findings(&[], &[&ONE_STEP, &net_revenue], &PLAIN_LABELS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_note_adds_the_income_tax_to_a_tax_above_the_subtotal() {
+        let subtotal_with_tax = [(EARNINGS_BEFORE_INTEREST, OTHER_TAXES, -1)];
+        let statement = [&WITH_SUBTOTAL[..], &subtotal_with_tax].concat();
+        let tax_note = [("TotalTaxes", OTHER_TAXES, 1), ("TotalTaxes", TAX, 1)];
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&[], &[&statement, &tax_note], &PLAIN_LABELS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_the_result_has_no_label() {
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&[], &[&ONE_STEP], &[]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_line_without_a_sum_names_the_income_from_operations() {
+        let line_without_sum = [
+            (PRETAX_INCOME, "OperatingResult", 1),
+            (PRETAX_INCOME, "InterestExpense", -1),
+        ];
+        let labels = [
+            PLAIN_LABELS[0],
+            ("OperatingResult", "Income from operations"),
+        ];
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&[], &[&ONE_STEP, &line_without_sum], &labels);
 
         assert_eq!(result, expected_result);
     }
@@ -436,6 +528,42 @@ mod tests {
         let expected_result = false;
 
         let result = names_operating_result("Non-operating income");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_label_says_before_other_income() {
+        let expected_result = true;
+
+        let result = names_operating_result("Income from operations before other income");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_operating_result_when_the_label_is_cash_from_operations() {
+        let expected_result = false;
+
+        let result = names_operating_result("Net cash from operations");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_operating_result_when_the_label_names_a_carryforward() {
+        let expected_result = false;
+
+        let result = names_operating_result("Net operating loss carryforwards");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_operating_result_when_the_label_says_other_operating_income() {
+        let expected_result = false;
+
+        let result = names_operating_result("Other operating income");
 
         assert_eq!(result, expected_result);
     }

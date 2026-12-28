@@ -153,12 +153,12 @@ revenue that is only one line of the proven part (Amendment 2 of the same ADR). 
 ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
-`NotesMaps::read` also reads `pre.tsv`. For the lines of the kept `cal` rows, it keeps the labels of the cash flow
+`NotesMaps::read` also reads `pre.tsv`. For the totals and lines of the kept `cal` rows, it keeps the labels of the cash flow
 statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
 such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
-another element.
+another element. `find_unreported_lines` needs them to find an operating income under another element.
 
 ### The Split
 
@@ -337,12 +337,13 @@ pub struct ParsedFiling {
     pub counts: SourceCounts,           // rows in, rows dropped by reason
 }
 
-/// The as-is output, the candidates, the Conflict findings, and the industry template of one
+/// The as-is output, the candidates, the Conflict and NotReported findings, and the industry template of one
 /// source of one filing.
 pub struct StandardizedFiling {
     pub parsed: ParsedFiling,
     pub candidates: Vec<Candidate>,     // blocked ones included
     pub conflicts: Vec<Finding>,        // Finding::Conflict only
+    pub not_reported: Vec<Finding>,     // Finding::NotReported only
     pub template: Option<TemplateAssignment>, // the industry template
 }
 

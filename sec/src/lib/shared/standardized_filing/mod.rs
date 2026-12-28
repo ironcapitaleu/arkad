@@ -25,7 +25,7 @@ pub struct StandardizedFiling {
     pub candidates: Vec<Candidate>,
     /// One `Finding::Conflict` per value key whose copy ranks disagree.
     pub conflicts: Vec<Finding>,
-    /// One `Finding::NotReported` per standard concept that the filing proves to have no line.
+    /// One `Finding::NotReported` per standard concept that the filing provably does not report.
     pub not_reported: Vec<Finding>,
     /// The industry template of the consolidated company. `None` if the filing has no period of
     /// report, if it reports no total assets near that date, or if no rule matches. Total assets

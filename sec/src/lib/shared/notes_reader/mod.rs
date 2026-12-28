@@ -108,7 +108,7 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
-    /// The labels of the children of the filed sums in [`LABELED_STATEMENTS`] by `adsh`.
+    /// The labels of the totals and lines of the filed sums in [`LABELED_STATEMENTS`] by `adsh`.
     line_labels: HashMap<String, Vec<LineLabelRow>>,
 }
 
@@ -325,7 +325,7 @@ fn filed_sums(
     Ok(sums)
 }
 
-/// Returns the `pre` rows of [`LABELED_STATEMENTS`] whose tag is a child of the filed sums `sums`, by `adsh`.
+/// Returns the `pre` rows of [`LABELED_STATEMENTS`] whose tag is a total or a line of the filed sums `sums`, by `adsh`.
 ///
 /// # Errors
 ///
@@ -344,7 +344,8 @@ fn line_labels(
         let is_line = || {
             sums.get(adsh).is_some_and(|sums| {
                 sums.iter()
-                    .any(|arc| arc.ctag == tag && arc.cversion == version)
+                    .flat_map(|arc| [(&arc.ptag, &arc.pversion), (&arc.ctag, &arc.cversion)])
+                    .any(|line| line == (tag, version))
             })
         };
         if LABELED_STATEMENTS.contains(&stmt) && is_line() {
@@ -709,6 +710,17 @@ mod tests {
         );
 
         let expected_result = vec!["Capital spending"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_label_when_the_statement_shows_the_total_of_the_sum() {
+        let row = (SELECTED_ADSH, "CF", INVESTING_TOTAL_PREFIX, "Cash used");
+
+        let expected_result = vec!["Cash used"];
 
         let result = labels_of_row(row);
 

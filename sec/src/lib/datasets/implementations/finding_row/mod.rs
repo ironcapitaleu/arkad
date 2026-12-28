@@ -87,7 +87,7 @@ pub enum FindingKind {
     InvalidCalculationFile,
     /// A filed value with more than 10 digits after the point, stored rounded.
     RoundedValue,
-    /// A standard concept that the filing proves to have no line.
+    /// A standard concept that the filing provably does not report.
     NotReported,
     /// Copies of one value key with different values.
     Conflict,

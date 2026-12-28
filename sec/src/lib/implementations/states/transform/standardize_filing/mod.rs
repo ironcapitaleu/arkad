@@ -73,7 +73,7 @@ pub use constants::STATE_NAME;
 ///
 /// The output holds the input unchanged and the candidates, with the ones a conflict blocks. It
 /// also holds one `Conflict` finding per value key whose copy ranks disagree, and one `NotReported` finding per
-/// standard concept that the filing proves to have no line. If the rules assign
+/// standard concept that the filing provably does not report. If the rules assign
 /// an industry template, the output holds it too.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StandardizeFiling {
@@ -105,7 +105,7 @@ impl StandardizeFiling {
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
     /// the equity of the parent, the flow parts, the balance line, the entity split, the line sum, the filed sum, the share total, the share places, and the
-    /// cadence filter. Then assigns the industry template, finds the lines without a report, and stores the [`StandardizedFiling`].
+    /// cadence filter. Then assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -618,6 +618,10 @@ mod tests {
         };
         let input = ParsedFiling {
             filed_sums: vec![arc(&revenue, 1), arc(&costs, -1)],
+            line_labels: LineLabels::from_iter([(
+                pretax.concept.clone(),
+                "Income before income taxes".to_owned(),
+            )]),
             ..quarterly_report("2834", vec![revenue, costs, pretax.clone()])
         };
 

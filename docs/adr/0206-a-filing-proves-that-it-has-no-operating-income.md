@@ -26,10 +26,10 @@ In this document, a **result** is a sum of the calculation linkbase that a reven
 
 1. **The filing gives the proof, with fixed rules and no list of companies.** All four parts must hold:
    - No fact of the filing is an operating income, for any period and in any dimensions.
-   - At least one result is the pretax income or comes after it. A line that stands alone with the income tax in a sum is also the
-     pretax income.
+   - At least one result with a label is the pretax income or comes after it. A line is also the pretax income if a sum holds only
+     this line and subtracts the income tax.
    - No role has another result, apart from the gross profit and a net revenue.
-   - No label of a sum names an operating result.
+   - No label of a sum names an operating result, and no label of a line of the pretax income or of a result after it does.
 2. **If one part fails, the value has no reason.** An empty value without the proof still counts as a gap.
 3. **The result is a finding, never a value.** `NotReported` names the filing and the standard concept. It is a filing row of
    `findings`. We compute no operating income of our own.
