@@ -36,7 +36,7 @@ const TOTAL: CanonicalElementKind = IncomeStatementConcept::ComprehensiveIncome.
 /// The entity, the exact start, and the unit of a year.
 type YearStart<'a> = (&'a EntityId, Date, &'a Unit);
 
-/// Returns `candidates` without the mislabeled totals.
+/// Returns `candidates` without the mislabeled totals and without the values that are probably one.
 ///
 /// A mislabeled total is a value of `OtherComprehensiveIncome` for which all of these hold:
 ///

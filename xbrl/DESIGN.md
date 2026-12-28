@@ -4442,7 +4442,8 @@ after `core::contradicted_total::without_contradicted_totals`
 - A value stays if no filing gives the comprehensive income, except the first nine months of a mislabeled year.
 - If a filer puts the element of the comprehensive income on the line of the other comprehensive income, the rule can
   drop a correct value. This needs a value within 25% of the net income, and no filing with the correct total.
-- Doubtful nine months go without a proof. If such a value is correct, the figure is empty and not wrong.
+- Doubtful nine months go without a proof. If such a value is correct and no filing gives their comprehensive income, the
+  figure is empty and not wrong. If a filing gives a wrong one near the net income, the roll-up derives a wrong value.
 
 ### Durations Under 46 Days
 
