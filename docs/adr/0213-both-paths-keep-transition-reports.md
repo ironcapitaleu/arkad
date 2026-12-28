@@ -59,9 +59,9 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
   ([ADR 0214](0214-revenue-growth-of-periods-of-one-length.md)).
 - A transition period of about eleven months counts as four quarters, so it can be a column of the annual statements.
   A year has no revenue growth against it (ADR 0214).
-- Silver holds the older transition reports only after two steps. First, `daily-filings` runs over the days from 2026-11-01,
-  because the raw store has no transition report filed after the newest Notes file, `2026_10`. Then a full replay writes all
-  of them.
+- Silver holds the older transition reports only after two steps. First, `daily-filings` runs over the days from 2026-10-24,
+  7 days before the end of the newest Notes file, `2026_10`. The raw store has no transition report filed after that file.
+  Then a full replay writes all of them.
 
 ## Open Questions
 
