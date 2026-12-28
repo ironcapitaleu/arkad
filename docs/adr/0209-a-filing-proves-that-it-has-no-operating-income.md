@@ -56,7 +56,7 @@ Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code o
 - A label such as "Operating losses" for another item stops a correct proof, as for Wells Fargo (0000072971-24-000064).
 - A filer can add a negative cost to a subtotal and subtract no line. The rule does not see such a subtotal. Of the proven 10-Ks,
   none has one.
-- A new `transform_version` writes the finding for older filings.
+- Older filings get the finding only after a full replay with the new `transform_version`.
 
 ## Open Questions
 

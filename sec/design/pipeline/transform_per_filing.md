@@ -150,7 +150,8 @@ flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
 ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also replaces a
 revenue that is only one line of the proven part (Amendment 2 of the same ADR). It also gives a missing net income of the parent
-([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). `add_parent_equity` gives a missing equity of the parent
+([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)), and a missing effect of exchange
+rates on cash (Amendment 4 of ADR 0188). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
 `NotesMaps::read` also reads `pre.tsv`. For the totals and lines of the kept `cal` rows, it keeps the labels of the cash flow
@@ -490,6 +491,10 @@ pub struct FilingRows {
   A unit of `transform_version` 67 or later also holds two more kinds of corrected totals (Amendment 3 of the same ADR). In the
   first, only the label names the discontinued flow. In the second, the flow is within the rounding, and the linkbase adds
   it next to the total.
+- `StandardizeFiling` gives `ExchangeRateEffect` also to a filer whose note repeats the effect
+  ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 4). A unit of
+  `transform_version` 70 or later holds these values, and the cash flow totals that they prove. A unit of an older version
+  has no effect there, and can hold a total without the discontinued operations, until a full replay writes the unit again.
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of
   `transform_version` 66 or later holds these values. A unit of an older version has no value there, until a full replay
@@ -597,7 +602,8 @@ pub struct FilingRows {
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each `NotReported` finding of `StandardizeFiling` also goes to `findings` with `step = filing`
-  ([ADR 0209](../../../docs/adr/0209-a-filing-proves-that-it-has-no-operating-income.md)).
+  ([ADR 0209](../../../docs/adr/0209-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 71
+  or later holds these findings. A unit of an older version has none, until a full replay writes it again.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction

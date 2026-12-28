@@ -18,7 +18,7 @@ use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::{Copies, numbers_agree};
-use super::elements::{CanonicalElementKind, IncomeStatementConcept};
+use super::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use super::fact::Dimensions;
 use super::filed_sum::{
     FiledSums, PeriodKey, Reported, SumsOfRole, Values, adds_up, is_not_zero, values_by_period,
@@ -29,7 +29,7 @@ use super::taxonomy::reference::{CalculationArc, ConceptAliases};
 use super::taxonomy::registry::Registry;
 
 /// Each standard concept whose part a calculation can prove, with its proof.
-const PROOFS: [(CanonicalElementKind, Proof); 3] = [
+const PROOFS: [(CanonicalElementKind, Proof); 4] = [
     (
         IncomeStatementConcept::Revenue.element(),
         Proof::LeadsTo(IncomeStatementConcept::OperatingIncome.element()),
@@ -41,6 +41,10 @@ const PROOFS: [(CanonicalElementKind, Proof); 3] = [
     (
         IncomeStatementConcept::NetIncomeAttributableToParent.element(),
         Proof::LeftOf(IncomeStatementConcept::NetIncome.element()),
+    ),
+    (
+        CashFlowConcept::ExchangeRateEffect.element(),
+        Proof::OnlyEffectOf(CashFlowConcept::NetChangeInCash.element()),
     ),
 ];
 
@@ -103,21 +107,27 @@ enum Proof {
     Bears(CanonicalElementKind),
     /// The part is this income after the shares of the other owners, and nothing else.
     LeftOf(CanonicalElementKind),
+    /// The part is the only effect of exchange rates that the filer adds to this change in cash.
+    OnlyEffectOf(CanonicalElementKind),
 }
 
 impl Proof {
     /// Returns the concept that the proof looks for in the calculation.
     const fn target(self) -> CanonicalElementKind {
         match self {
-            Self::LeadsTo(element) | Self::Bears(element) | Self::LeftOf(element) => element,
+            Self::LeadsTo(element)
+            | Self::Bears(element)
+            | Self::LeftOf(element)
+            | Self::OnlyEffectOf(element) => element,
         }
     }
 }
 
 /// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total or a smaller part.
 ///
-/// The concepts are the revenue, the pretax income, and the net income of the parent. `sums` is the calculation linkbase
-/// of the filer. It proves that the part is the whole. `labels` holds the labels of its totals and lines.
+/// The concepts are the revenue, the pretax income, the net income of the parent, and the effect of exchange rates on
+/// cash. `sums` is the calculation linkbase of the filer. It proves that the part is the whole. `labels` holds the labels
+/// of its totals and lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
 /// stays as it is, apart from a stray total and a smaller part. The parts are tried in their order, then the parts of
@@ -177,6 +187,12 @@ impl Proof {
 /// Energy subtracts "Preferred stock dividends of subsidiary". A preferred dividend of the parent stops the rule. So
 /// does a line that is no share of the net income, such as an accretion, a change in a redemption value, or a deemed
 /// dividend.
+///
+/// The effect of exchange rates is proven if one sum adds it to the change in cash with the weight 1 and passes test 3.
+/// No sum of the filer adds another part of the effect that has a value. No other line of the sum with a value is or
+/// holds an effect, by its name or by the sums of the filer below it. For example, Restaurant Brands International Limited
+/// Partnership reports the effect of 16 million USD in its cash flow statement. It repeats the amount in a note as the
+/// effect on disposal groups.
 ///
 /// The candidate has the value of the part and the confidence [`Confidence::Synonym`]. Its rule is the part rule with
 /// the kind [`RuleId::PROVEN_PART_KIND`](super::rule::RuleId::PROVEN_PART_KIND).
@@ -240,6 +256,9 @@ pub fn add_proven_parts(
                         }),
                         Proof::LeftOf(_) => first_part(whole, values, |part| {
                             is_left_of(part, targets, &sums, values, labels)
+                        }),
+                        Proof::OnlyEffectOf(_) => first_part(whole, values, |part| {
+                            is_only_effect_of(part, whole, targets, &sums, values)
                         }),
                     };
                     let Some(candidate) = proven
@@ -571,6 +590,72 @@ fn is_left_of(
                     .all(|line| belongs_to_other_owners(line, labels))
                 && adds_up(part, arcs, values)
         })
+}
+
+/// Returns `true` if a sum of `sums` adds `part` to one of `changes`, the filed changes in cash, and the filer counts no
+/// other effect of exchange rates. [`counts_another_effect`] and [`names_an_effect`] say what counts.
+fn is_only_effect_of(
+    part: &ConceptName,
+    whole: &ConceptAliases,
+    changes: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    sums.by_role
+        .values()
+        .flatten()
+        .filter(|(sum, arcs)| changes.contains(sum) && has_whole_value(part, arcs))
+        .any(|(sum, arcs)| {
+            let lines: BTreeSet<&ConceptName> = arcs
+                .iter()
+                .map(|arc| &arc.child)
+                .filter(|line| is_not_zero(line, values))
+                .collect();
+            !lines
+                .iter()
+                .any(|line| *line != part && names_an_effect(line))
+                && !counts_another_effect(part, whole, &lines, sums, values)
+                && adds_up(sum, arcs, values)
+        })
+}
+
+/// Returns `true` if the name of `line` says that the line is or holds an effect of exchange rates.
+fn names_an_effect(line: &ConceptName) -> bool {
+    let name = line.local_name();
+    name.contains("ExchangeRate") && !name.contains("ExcludingExchangeRateEffect")
+}
+
+/// Returns `true` if a sum of `sums` adds an other part of `whole` that has a value, or if the other part stands below one
+/// of `lines`, at any depth. In the second case, the other part can lack a value, because the filing can report it only
+/// with a member.
+fn counts_another_effect(
+    part: &ConceptName,
+    whole: &ConceptAliases,
+    lines: &BTreeSet<&ConceptName>,
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    whole.parts.as_ref().is_some_and(|parts| {
+        parts.other_parts_of(part).any(|other| {
+            let above = sums_above(other, sums);
+            !above.is_empty()
+                && (is_not_zero(other, values) || above.iter().any(|sum| lines.contains(sum)))
+        })
+    })
+}
+
+/// Returns each sum of `sums` that adds `line`, directly or through the sums below it.
+fn sums_above<'a>(line: &'a ConceptName, sums: &FiledSums<'a>) -> BTreeSet<&'a ConceptName> {
+    let mut above = BTreeSet::new();
+    let mut open = vec![line];
+    while let Some(child) = open.pop() {
+        for (parent, arcs) in sums.by_role.values().flatten() {
+            if arcs.iter().any(|arc| arc.child == *child) && above.insert(*parent) {
+                open.push(*parent);
+            }
+        }
+    }
+    above
 }
 
 /// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`], and none holds a text of
@@ -915,34 +1000,48 @@ mod tests {
         facts: &[(&str, i64)],
         sums: &[CalculationArc],
     ) -> Vec<(BigDecimal, String)> {
-        labeled_candidates_of(element, facts, sums, &LineLabels::default())
+        labeled_candidates_of(element.element(), facts, sums, &LineLabels::default())
     }
 
     /// Returns the candidates as [`candidates_of`] does, for a filing with `labels`.
     fn labeled_candidates_of(
-        element: IncomeStatementConcept,
+        element: CanonicalElementKind,
         facts: &[(&str, i64)],
         sums: &[CalculationArc],
         labels: &LineLabels,
     ) -> Vec<(BigDecimal, String)> {
+        candidates_of_rows(element, &rows(facts), sums, labels)
+    }
+
+    /// Returns one fact for each pair of a concept and a value in million USD.
+    fn rows(facts: &[(&str, i64)]) -> Vec<AsIsFact> {
         let filing = source("0000798354-26-000018", date(2026, 5, 5));
-        let facts: Vec<AsIsFact> = facts
+        facts
             .iter()
             .map(|(name, value)| {
                 let mut row = fact(&filing, "Revenues", &format!("{value}000000"));
                 row.concept = concept(name);
                 row
             })
-            .collect();
+            .collect()
+    }
+
+    /// Returns the candidates as [`candidates_of`] does, for the facts `rows` of a filing with `labels`.
+    fn candidates_of_rows(
+        element: CanonicalElementKind,
+        rows: &[AsIsFact],
+        sums: &[CalculationArc],
+        labels: &LineLabels,
+    ) -> Vec<(BigDecimal, String)> {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed");
-        let copies = more_precise(&facts);
+        let copies = more_precise(rows);
         let resolved = resolve_aliases(&copies, &registry);
         add_proven_parts(resolved, &copies, sums, labels, &registry)
             .candidates
             .into_iter()
-            .filter(|candidate| candidate.concept == element.element())
+            .filter(|candidate| candidate.concept == element)
             .map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => {
                     (value / 1_000_000, candidate.rule.to_string())
@@ -2080,7 +2179,7 @@ mod tests {
         ]
         .concat();
         labeled_candidates_of(
-            IncomeStatementConcept::PretaxIncome,
+            IncomeStatementConcept::PretaxIncome.element(),
             &facts,
             &arcs(&sums),
             &labels,
@@ -2141,8 +2240,12 @@ mod tests {
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result =
-            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
+        let result = labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome.element(),
+            &facts,
+            &sums,
+            &labels,
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -2170,7 +2273,7 @@ mod tests {
     /// income of equity method investments first.
     fn pretax_income_of_fiserv(labels: &[&str]) -> Vec<(BigDecimal, String)> {
         labeled_candidates_of(
-            IncomeStatementConcept::PretaxIncome,
+            IncomeStatementConcept::PretaxIncome.element(),
             &[
                 (EQUITY_INCOME, 37),
                 (BEFORE_EQUITY_INCOME, 4264),
@@ -2304,8 +2407,12 @@ mod tests {
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result =
-            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
+        let result = labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome.element(),
+            &facts,
+            &sums,
+            &labels,
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -2344,8 +2451,12 @@ mod tests {
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
 
-        let result =
-            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
+        let result = labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome.element(),
+            &facts,
+            &sums,
+            &labels,
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -2358,8 +2469,12 @@ mod tests {
 
         let expected_result = proven_pretax_income(100);
 
-        let result =
-            labeled_candidates_of(IncomeStatementConcept::PretaxIncome, &facts, &sums, &labels);
+        let result = labeled_candidates_of(
+            IncomeStatementConcept::PretaxIncome.element(),
+            &facts,
+            &sums,
+            &labels,
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -2853,7 +2968,7 @@ mod tests {
         labels: &LineLabels,
     ) -> Vec<(BigDecimal, String)> {
         labeled_candidates_of(
-            IncomeStatementConcept::NetIncomeAttributableToParent,
+            IncomeStatementConcept::NetIncomeAttributableToParent.element(),
             facts,
             &arcs(sums),
             labels,
@@ -3184,6 +3299,297 @@ mod tests {
         )];
 
         let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const EFFECT: &str =
+        "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+    const EFFECT_ON_DISPOSAL_GROUPS: &str = "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations";
+    const CHANGE_IN_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect";
+    const CHANGE_OF_DISPOSAL_GROUPS: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffectDisposalGroupIncludingDiscontinuedOperations";
+    const FLOWS: &str = "NetCashProvidedByUsedInOperatingActivities";
+
+    /// The flows and one effect, as in the cash flow statement of Restaurant Brands International Limited Partnership.
+    const ONE_EFFECT: [Arc<'_>; 2] = [(CHANGE_IN_CASH, FLOWS, 1), (CHANGE_IN_CASH, EFFECT, 1)];
+
+    fn exchange_rate_effect(facts: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+        labeled_candidates_of(
+            CashFlowConcept::ExchangeRateEffect.element(),
+            facts,
+            &arcs(sums),
+            &LineLabels::default(),
+        )
+    }
+
+    #[test]
+    fn should_take_the_effect_of_the_statement_when_the_sum_leaves_out_the_effect_on_disposal_groups()
+     {
+        // Restaurant Brands International Limited Partnership, fiscal year 2025, 0001618755-26-000009. The test gives the
+        // four flows as one.
+        let facts = [
+            (FLOWS, -121),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -105),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(16),
+            "us-gaap/proven-part/exchange-rate-effect@1".to_string(),
+        )];
+
+        let result = exchange_rate_effect(&facts, &ONE_EFFECT);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_also_adds_the_effect_on_disposal_groups() {
+        // Plains All American Pipeline adds both effects.
+        let facts = [
+            (FLOWS, 100),
+            (EFFECT, -13),
+            (EFFECT_ON_DISPOSAL_GROUPS, 2),
+            (CHANGE_IN_CASH, 89),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (CHANGE_IN_CASH, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_another_sum_adds_the_effect_on_disposal_groups() {
+        // Pursuit Attractions and Hospitality adds the second effect to the change in cash of its disposal groups.
+        let subtotal = "NetCashProvidedByUsedInDiscontinuedOperations";
+        let facts = [
+            (FLOWS, 27),
+            (subtotal, -29),
+            (EFFECT, -13),
+            (EFFECT_ON_DISPOSAL_GROUPS, -11),
+            (CHANGE_IN_CASH, -15),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (subtotal, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_another_line_of_the_sum_holds_its_own_effect() {
+        let facts = [
+            (FLOWS, 297),
+            (CHANGE_OF_DISPOSAL_GROUPS, -98),
+            (EFFECT, -7),
+            (EFFECT_ON_DISPOSAL_GROUPS, -5),
+            (CHANGE_IN_CASH, 192),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, CHANGE_OF_DISPOSAL_GROUPS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_effect_below_another_line_has_a_value_only_for_a_member() {
+        let subtotal = "NetCashProvidedByUsedInDiscontinuedOperations";
+        let mut facts = rows(&[
+            (FLOWS, 27),
+            (subtotal, -29),
+            (EFFECT, -13),
+            (CHANGE_IN_CASH, -15),
+            (EFFECT_ON_DISPOSAL_GROUPS, -11),
+        ]);
+        facts[4].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let sums = arcs(&[
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (subtotal, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = candidates_of_rows(
+            CashFlowConcept::ExchangeRateEffect.element(),
+            &facts,
+            &sums,
+            &LineLabels::default(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_adds_a_second_effect_with_another_name() {
+        let second_effect = "EffectOfExchangeRateOnCashHeldForSale";
+        let facts = [
+            (FLOWS, 100),
+            (EFFECT, -13),
+            (second_effect, 2),
+            (EFFECT_ON_DISPOSAL_GROUPS, 2),
+            (CHANGE_IN_CASH, 89),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (CHANGE_IN_CASH, second_effect, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_leaves_out_the_effect_of_the_statement() {
+        let facts = [
+            (FLOWS, -105),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -105),
+        ];
+        let sums = [(CHANGE_IN_CASH, FLOWS, 1)];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_effect_two_sums_below_a_line_has_a_value_only_for_a_member() {
+        let subtotal = "NetCashProvidedByUsedInDiscontinuedOperations";
+        let lower_subtotal = "OtherCashOfDiscontinuedOperations";
+        let mut facts = rows(&[
+            (FLOWS, 27),
+            (subtotal, -29),
+            (EFFECT, -13),
+            (CHANGE_IN_CASH, -15),
+            (EFFECT_ON_DISPOSAL_GROUPS, -11),
+        ]);
+        facts[4].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let sums = arcs(&[
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (subtotal, lower_subtotal, 1),
+            (lower_subtotal, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = candidates_of_rows(
+            CashFlowConcept::ExchangeRateEffect.element(),
+            &facts,
+            &sums,
+            &LineLabels::default(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_effect_of_the_statement_when_a_subtotal_excludes_the_effect() {
+        let subtotal = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect";
+        let facts = [
+            (FLOWS, -121),
+            (subtotal, -121),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -105),
+        ];
+        let sums = [
+            (subtotal, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(16),
+            "us-gaap/proven-part/exchange-rate-effect@1".to_string(),
+        )];
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_a_sum_outside_the_statement_adds_the_effect_on_disposal_groups() {
+        let facts = [
+            (FLOWS, 100),
+            (EFFECT, -13),
+            (EFFECT_ON_DISPOSAL_GROUPS, 2),
+            (CHANGE_IN_CASH, 87),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (CHANGE_OF_DISPOSAL_GROUPS, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_does_not_give_the_change_in_cash() {
+        let facts = [
+            (FLOWS, -121),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -89),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &ONE_EFFECT);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_part_rule_when_the_filing_reports_only_one_effect() {
+        let facts = [(FLOWS, -121), (EFFECT, 16), (CHANGE_IN_CASH, -105)];
+
+        let expected_result = vec![(
+            BigDecimal::from(16),
+            "us-gaap/part/exchange-rate-effect@1".to_string(),
+        )];
+
+        let result = exchange_rate_effect(&facts, &ONE_EFFECT);
 
         assert_eq!(result, expected_result);
     }

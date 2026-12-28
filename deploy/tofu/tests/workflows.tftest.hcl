@@ -83,6 +83,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_deploy_one_workflow_for_every_file_of_deploy_workflows" {

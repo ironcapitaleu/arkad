@@ -41,6 +41,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_build_the_principal_set_from_the_pool_name_for_deployer" {

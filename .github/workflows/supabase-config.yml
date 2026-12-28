@@ -59,6 +59,9 @@ jobs:
       SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED: ${{ vars.SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED }}
       SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID: ${{ vars.SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID }}
       SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET: ${{ secrets.SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET }}
+      # A missing variable means off, so an environment without the two variables needs no change.
+      SUPABASE_AUTH_OAUTH_SERVER_ENABLED: ${{ vars.SUPABASE_AUTH_OAUTH_SERVER_ENABLED || 'false' }}
+      SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: ${{ vars.SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION || 'false' }}
 
     steps:
     # The job checks out only `config.toml` and the templates, as data. On a pull request it takes
@@ -128,10 +131,11 @@ jobs:
             missing=1
           fi
         done
-        # Each switch must be exactly `true` or `false`. The provider check below reads any other value
-        # as off.
+        # Each switch must be exactly `true` or `false`. The checks below read any other value as off,
+        # but the CLI reads `True` as on.
         for name in SUPABASE_AUTH_EMAIL_SMTP_ENABLED SUPABASE_AUTH_EXTERNAL_GOOGLE_ENABLED \
-            SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED; do
+            SUPABASE_AUTH_EXTERNAL_GITHUB_ENABLED SUPABASE_AUTH_OAUTH_SERVER_ENABLED \
+            SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION; do
           case "${!name}" in
             true | false | "") ;;
             *) echo "::error::${name} must be 'true' or 'false', got '${!name}'"; missing=1 ;;
@@ -163,3 +167,13 @@ jobs:
     - name: Push
       if: inputs.apply
       run: supabase config push --remote "${SUPABASE_PROJECT_REF}" --yes
+
+    # The CLI pushes no registration setting while the server is off, and prints no error. The check
+    # runs after the push, so the switch of the server alone always closes it.
+    - name: Check the Registration Switch
+      if: >-
+        env.SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION == 'true'
+        && env.SUPABASE_AUTH_OAUTH_SERVER_ENABLED == 'false'
+      run: |
+        echo "::error::SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION is true, but SUPABASE_AUTH_OAUTH_SERVER_ENABLED is false"
+        exit 1

@@ -233,7 +233,8 @@ fn concepts_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> BTreeSet
 /// there. These labels name no operating result:
 ///
 /// - A label with a tax right after `before`, such as `Income from operations before income taxes`, because it names a line
-///   further down. Only the words of [`TAX_PHRASE_WORDS`] can stand between them.
+///   further down. Only the words of [`TAX_PHRASE_WORDS`] can stand between them, and no
+///   interest can follow the tax.
 /// - A label with `cash` and `from operating activities`, because it names a cash flow.
 /// - A label with `non` or `other` before `operating`.
 /// - A label of a carryforward, or of discontinued operations.
@@ -247,12 +248,15 @@ fn names_operating_result(label: &str) -> bool {
 fn has_operating_result(words: &str) -> bool {
     let words: Vec<&str> = words.split_whitespace().collect();
     let names_result = |words: &[&str]| words.iter().any(|word| RESULT_WORDS.contains(word));
-    let is_before_tax = words
+    let mut after_before = words
         .iter()
         .skip_while(|word| **word != "before")
         .skip(1)
-        .find(|word| !TAX_PHRASE_WORDS.contains(*word))
-        .is_some_and(|word| word.starts_with("tax"));
+        .filter(|word| !TAX_PHRASE_WORDS.contains(*word));
+    let is_before_tax = after_before
+        .next()
+        .is_some_and(|word| word.starts_with("tax"))
+        && after_before.next() != Some(&"interest");
     let names_other_amount = words
         .iter()
         .any(|word| word.starts_with("carry") || *word == "discontinued");
@@ -731,6 +735,17 @@ mod tests {
         let label = "Adjustments to reconcile net income to net cash from operating activities";
 
         let expected_result = false;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_label_says_before_taxes_and_interest() {
+        let label = "Income from operations before taxes and interest";
+
+        let expected_result = true;
 
         let result = names_operating_result(label);
 
