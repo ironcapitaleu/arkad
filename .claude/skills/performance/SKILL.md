@@ -4,7 +4,9 @@ description: >
   Use when the user asks to "profile", "benchmark", "measure performance", "find the bottleneck",
   "check for a performance regression", "how much memory does X use", "why is X slow", or wants to
   measure CPU, memory, or wall-time cost of a binary, state, state machine, function, or struct layout.
-version: 0.3.0
+  Also use for the MCP server: "how many tool calls", "how many tokens", "compare with web search", or
+  "make the MCP tools faster".
+version: 0.4.0
 argument-hint: "[profile|benchmark] [component]"
 allowed-tools: [Read, Write, Edit, Bash, AskUserQuestion]
 ---
@@ -36,6 +38,7 @@ Read this table before you promise anything.
 | Memory profiling | Partial. Peak resident memory only. No allocation-attribution tool adopted |
 | Wall-time measurement | Available, but rarely meaningful. See "Critical Invariants" |
 | Network throughput | Partial. The Notes download only, with curl and `notes_backfill`. See `references/profiling/network.md` |
+| MCP server | Available. Tool calls, tokens, seconds, and correct answers per question. See `references/profiling/mcp.md` |
 | Storage and I/O profiling | Not covered. No measurements exist |
 | Benchmarking | None. No framework, no benchmarks, no baseline store |
 | CI integration | None. Nothing runs in CI |
@@ -55,8 +58,9 @@ nobody acts on.
    - Investigate a suspected regression.
 
    "Because it might be slow" is not a goal. Ask for a real one.
-2. **Axis.** CPU, memory, or wall-time. If the user says "profile X" and names no axis, ask.
-3. **Component.** A binary, a state machine, a super-state, a state, a function, or a struct layout.
+2. **Axis.** CPU, memory, or wall-time. For the MCP server, a metric of `references/profiling/mcp.md`. If the user says "profile X" and names no axis, ask.
+3. **Component.** A binary, a state machine, a super-state, a state, a function, a struct layout, or
+   the MCP server.
 
 If the user names the component but not the axis, propose one from the Axis × Component table. Say why.
 
@@ -72,6 +76,7 @@ only with the stated limit. **No** means the number will mislead you.
 | **State** (single) | Yes, if the state is pure and does no I/O | Caution. Only through the enclosing run | No. Sub-millisecond, below any noise floor |
 | **Function or method** | Yes. This is the common case | Caution. Same limit as a state | No. Sub-millisecond |
 | **Struct layout** | Indirect. Stack against heap affects CPU | Yes. Use `size_of` and `align_of` for boxing decisions | No |
+| **MCP server** | Caution. The model takes most of the time | No. Count tokens and bytes instead | Yes, per question. The user waits for it |
 
 The wall-time column matters most. A global rate limiter paces the Extract path at about 110 ms per
 permit. A wall-clock measurement below that gate re-measures the constant and the SEC network
@@ -86,6 +91,8 @@ latency, not our code. Everything we own runs in under a millisecond.
    - Memory: `references/profiling/memory.md`
    - Network: `references/profiling/network.md`, what limits the Notes download. Its script is
      `scripts/fif_experiment.py`
+   - MCP server: `references/profiling/mcp.md`, what a question costs an AI client. Its script is
+     `scripts/mcp_experiment.py`
 3. Check your measurement setup before you trust the profile. If the code you wrote to drive the
    measurement differs from production, the profile describes that driver instead of the
    application. Confirm that the top frames make sense for the workload first.
