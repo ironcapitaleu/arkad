@@ -8,5 +8,6 @@
   {"cik": "0000000007", "name": "Quarterly Proof Corp", "tickers": ["T7"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
   {"cik": "0000000008", "name": "Two Dates Corp", "tickers": ["T8"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
   {"cik": "0000000009", "name": "Value Before Limit Corp", "tickers": ["T9"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
-  {"cik": "0000000010", "name": "Two Proofs Corp", "tickers": ["T10"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"}
+  {"cik": "0000000010", "name": "Two Proofs Corp", "tickers": ["T10"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000011", "name": "Transition Corp", "tickers": ["T11"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"}
 ]

@@ -1419,7 +1419,7 @@ company_files AS (
       ',"template":', TO_JSON_STRING(companies.template),
       ',"template_rule":', TO_JSON_STRING(companies.template_rule),
       '},"financials":', financials.financials_json,
-      -- A company without a proof does not have the key.
+      -- A company without an entry does not have the key.
       IFNULL(CONCAT(',"not_reported":[', not_reported_lists.entries_json, ']'), ''),
       ',"shares":', IFNULL(shares.shares_json, '{"period_ends":[],"shares_outstanding":[],"split_factor":[],"classes":[]}'),
       ',"share_counts":{"counts":[', IFNULL(share_count_lists.counts_json, ''),

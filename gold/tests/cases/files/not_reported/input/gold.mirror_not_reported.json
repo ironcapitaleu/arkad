@@ -9,5 +9,6 @@
   {"filing_id": "sec:0000000008-26-000001", "cik": "0000000008", "concept": "OperatingIncome"},
   {"filing_id": "sec:0000000009-26-000001", "cik": "0000000009", "concept": "OperatingIncome"},
   {"filing_id": "sec:0000000010-26-000001", "cik": "0000000010", "concept": "OperatingIncome"},
-  {"filing_id": "sec:0000000010-26-000002", "cik": "0000000010", "concept": "OperatingIncome"}
+  {"filing_id": "sec:0000000010-26-000002", "cik": "0000000010", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000011-26-000001", "cik": "0000000011", "concept": "OperatingIncome"}
 ]

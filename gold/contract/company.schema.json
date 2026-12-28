@@ -33,7 +33,7 @@
       }
     },
     "not_reported": {
-      "description": "The standard concepts that the latest annual report provably does not report. The key is optional. A company without such a proof does not have it. gold/DESIGN.md, `not_reported`, gives the rules.",
+      "description": "The standard concepts that the latest annual report provably does not report. The key is optional. A company without an entry does not have it. gold/DESIGN.md, `not_reported`, gives the rules.",
       "type": "array",
       "minItems": 1,
       "items": {
