@@ -143,7 +143,8 @@ later 10-K restates the year, because the company file usually shows the newest 
 The bucket `<project_id>-benchmarks` is private and holds the files of each benchmark in its own folder. The folder is
 `benchmark-<n>`, and `<n>` is the name of the benchmark in lowercase, such as `f1`. [`GLOSSARY.md`](../GLOSSARY.md),
 "Benchmark", says how a benchmark gets its name. Two folders have another `<n>`: `benchmark-1` holds D1, and
-`benchmark-2` holds D2. The job `gold-export` reads `benchmark-1`.
+`benchmark-2` holds D2. The job `gold-export` reads `benchmark-1`. A benchmark without files has
+no folder.
 
 | Object | Holds |
 | ------ | ----- |
