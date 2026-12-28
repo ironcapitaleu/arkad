@@ -85,8 +85,8 @@ impl AppState {
     /// Returns the state with `api_keys`, the store that the key routes use and that the access
     /// check finds API keys in.
     ///
-    /// Without it, the key routes answer `501 not_implemented`, and so does the access check for a
-    /// well-formed API key.
+    /// Without it, the key routes and the usage route answer `501 not_implemented`, and so does the
+    /// access check for a well-formed API key.
     #[must_use]
     pub fn with_api_keys(self, api_keys: ApiKeys) -> Self {
         let api_key_lookup = ApiKeyLookup::new(
@@ -129,7 +129,8 @@ impl AppState {
     /// Returns the state with `source_usage_store`, the store that counts each API call for its
     /// source.
     ///
-    /// Without it, no call is counted for its source.
+    /// Without it, no call is counted for its source, and the usage route answers
+    /// `501 not_implemented`.
     #[must_use]
     pub fn with_source_usage_store(self, source_usage_store: Arc<dyn SourceUsageStore>) -> Self {
         Self {

@@ -533,7 +533,7 @@
           "account"
         ],
         "summary": "Answers `GET /v1/account/usage`: the API calls of the account of the login token.",
-        "description": "Returns the API calls of the account of the login token for the last 30 days in UTC, and the limits of its plan. Calls of the website do not count.",
+        "description": "Returns the limits of the plan and the API calls of the last 30 days in UTC, per day and per API key. The account is the one of the login token. Calls of the website do not count.",
         "operationId": "get_usage",
         "responses": {
           "200": {
@@ -613,7 +613,7 @@
             }
           },
           "500": {
-            "description": "The server failed to list the calls",
+            "description": "The server failed to list the calls or the keys",
             "headers": {
               "RateLimit": {
                 "schema": {
@@ -637,7 +637,7 @@
             }
           },
           "501": {
-            "description": "The server has no usage history, no plan store, or no quota store yet",
+            "description": "The server has no usage history, no store for the calls per key, no key store, no plan store, or no quota store yet",
             "headers": {
               "RateLimit": {
                 "schema": {
@@ -1921,6 +1921,82 @@
           }
         }
       },
+      "SourceCalls": {
+        "type": "object",
+        "description": "The API calls that came from one API key, or from all connected apps together.\n\nThe counts are for display. Their sum can be lower than the calls of the account, because the\nserver does not repeat a failed count, and has no counts for days before `sources_since`.",
+        "required": [
+          "kind",
+          "key_id",
+          "name",
+          "is_revoked",
+          "calls_today",
+          "calls",
+          "rejected_by_daily_limit",
+          "rejected_by_minute_limit"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calls of the last 30 days that the API counted.",
+            "example": 340,
+            "minimum": 0
+          },
+          "calls_today": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calls of today that the API counted.",
+            "example": 12,
+            "minimum": 0
+          },
+          "is_revoked": {
+            "type": "boolean",
+            "description": "`true` if the account revoked the API key. Always `false` for the connected apps."
+          },
+          "key_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The ID of the API key, or `null` for the connected apps.",
+            "example": "019a5f3c-7e2b-7d4e-8f1a-2b3c4d5e6f70"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SourceKind",
+            "description": "What the calls came from: `api_key` or `connected_apps`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label of the API key, or `null` for the connected apps.",
+            "example": "CI pipeline"
+          },
+          "rejected_by_daily_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calls of the last 30 days that the daily limit rejected.",
+            "example": 3,
+            "minimum": 0
+          },
+          "rejected_by_minute_limit": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calls of the last 30 days that the per-minute limit rejected.",
+            "example": 8,
+            "minimum": 0
+          }
+        }
+      },
+      "SourceKind": {
+        "type": "string",
+        "description": "The kind of a call source.",
+        "enum": [
+          "api_key",
+          "connected_apps"
+        ]
+      },
       "Unit": {
         "type": "string",
         "description": "The unit of a fact as a string: an ISO 4217 currency code, `shares`, `usd_per_share`, or\n`pure` for a ratio.",
@@ -1933,7 +2009,9 @@
           "days",
           "daily_limit",
           "minute_limit",
-          "resets_at"
+          "resets_at",
+          "sources",
+          "sources_since"
         ],
         "properties": {
           "daily_limit": {
@@ -1966,6 +2044,22 @@
             "format": "date-time",
             "description": "The time when the count of today starts again at 0, RFC 3339 in UTC.",
             "example": "2026-10-31T00:00:00Z"
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SourceCalls"
+            },
+            "description": "The calls per API key and of all connected apps together, the most calls first. An active key\nis always in the list. A revoked key and the connected apps are in it only if they have a\ncount in the last 30 days."
+          },
+          "sources_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The first of the 30 days with a count per source, or `null` if there is none. `days` can hold\ncalls of this day, or of an earlier day, that no entry of `sources` holds.",
+            "example": "2026-10-12"
           }
         }
       },
