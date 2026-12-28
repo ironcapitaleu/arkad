@@ -171,8 +171,8 @@ variable "api_public_url" {
   # `/mcp` does not check for which server a client got its token. ADR 0208, Decision 5,
   # accepts this in `development` only. STA-1172 holds the question for `production`.
   validation {
-    condition     = var.environment != "production" || var.api_public_url == ""
-    error_message = "The variable `api_public_url` must be empty in `production`. Got '${var.api_public_url}'."
+    condition     = var.environment == "development" || var.api_public_url == ""
+    error_message = "The variable `api_public_url` must be empty outside `development`. Got '${var.api_public_url}'."
   }
 }
 

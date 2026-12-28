@@ -132,10 +132,10 @@ None of these variables has a default, and each `string` variable has a validati
 an empty value. A workflow passes a missing GitHub variable as an empty string, so the validation
 fails the plan with the name of the variable. An empty string is no `bool` and no `number`, so it
 fails the plan too. A value that is empty on purpose is an empty list, such as `agent_members = []`.
-The variable `api_public_url` is the exception: it can be empty, and the sign-in of `/mcp` is then off. In
-`production` it must be empty, because `/mcp` does not check for which server a client got its token
-([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan of
-`production` with a value fails.
+The variable `api_public_url` is the exception: it can be empty, and the sign-in of `/mcp` is then off. It must
+be empty outside `development`, because `/mcp` does not check for which server a client got its token
+([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan with a value
+fails there.
 The values of `job_sizes` start as `deploy/README.md`, "Job Kinds", lists them.
 
 ## State
