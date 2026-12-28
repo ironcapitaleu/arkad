@@ -82,10 +82,19 @@ def post(server, method, params):
     return seconds, len(text.encode()), json.loads(text).get("result") or {"isError": True}
 
 
-def measure_server(server, rounds):
-    first, size, tools = post(server, "tools/list", {})
+def list_tools(server):
+    """Returns the seconds and the bytes of `tools/list`, or stops if the server refuses it.
+
+    The request costs no call. It also starts a stopped server.
+    """
+    seconds, size, tools = post(server, "tools/list", {})
     if tools.get("isError"):
         sys.exit("The server answered tools/list with an error.")
+    return seconds, size
+
+
+def measure_server(server, rounds):
+    first, size = list_tools(server)
     print(f"tools/list: {size:,} bytes, {first:.2f} s. Only this request can show a cold start.\n")
     print(f"{'tool':16} {'first s':>8} {'median s':>9} {'max s':>7} {'bytes':>8}  error")
     for name, arguments in CALLS:
@@ -125,8 +134,8 @@ def ask(source, question, mcp_file, model):
         "seconds": round(end["duration_ms"] / 1000, 1),
         "models": sorted(usage),
         "tokens": sum(model_usage.get(name, 0) for model_usage in usage.values() for name in names),
-        "calls": [block["name"] for block in blocks if block.get("type") == "tool_use"],
-        "failed_calls": sum(bool(block.get("is_error")) for block in blocks if block.get("type") == "tool_result"),
+        "calls": [{"tool": block["name"], "input": block["input"]} for block in blocks
+                  if block.get("type") == "tool_use"],
         "call_errors": [str(block.get("content"))[:200] for block in blocks
                         if block.get("type") == "tool_result" and block.get("is_error")],
         "answer": end.get("result", ""),
@@ -150,6 +159,7 @@ def is_correct(answer, expected):
 
 
 def measure_client(server, options):
+    list_tools(server)  # Stops before the first session if the server refuses the key.
     sources = ["mcp", "web"] if options.web else ["mcp"]
     questions = QUESTIONS[:options.questions]
     handle, mcp_file = tempfile.mkstemp(suffix=".json")  # Only your user can read this file.
@@ -167,7 +177,7 @@ def measure_client(server, options):
         run["correct"] = bool(run.get("calls")) and is_correct(run["answer"], run["expected"])
     Path(options.out).write_text(json.dumps(runs, indent=1))
 
-    models = ", ".join(sorted({model for run in runs for model in run.get("models", [])}))
+    models = ", ".join(sorted({model for run in runs for model in run.get("models", [])})) or options.model
     print(f"Median per question, {options.rounds} rounds, model {models}. Runs: {options.out}\n")
     print(f"{'question':10} {'source':6} {'calls':>6} {'fewest':>7} {'failed':>7} {'tokens':>8} {'seconds':>8} {'correct':>8} {'errors':>7}")
     for name in [question[0] for question in questions] + ["ALL"]:
@@ -180,7 +190,7 @@ def measure_client(server, options):
             middle = lambda value: statistics.median(map(value, good))
             fewest = f"{middle(lambda run: run['fewest']):7.0f}" if source == "mcp" else f"{'-':>7}"
             print(f"{name:10} {source:6} {middle(lambda run: len(run['calls'])):6.1f} {fewest} "
-                  f"{sum(run['failed_calls'] for run in good):7} {middle(lambda run: run['tokens']):8,.0f} "
+                  f"{sum(len(run['call_errors']) for run in good):7} {middle(lambda run: run['tokens']):8,.0f} "
                   f"{middle(lambda run: run['seconds']):8.1f} {sum(run['correct'] for run in mine):>5}/{len(mine):<2} {len(mine) - len(good):7}")
 
 
@@ -192,7 +202,7 @@ def main():
     parser.add_argument("--model", default="opus")
     parser.add_argument("--web", action="store_true", help="also answer with web search")
     parser.add_argument("--out", default=Path(tempfile.gettempdir()) / time.strftime("mcp_experiment-%Y%m%d-%H%M%S.json"),
-                        help="the file for the runs of `client`, a new one for each run by default")
+                        help="the file for the runs of `client`, a new one for each start by default")
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home()))
     parser.add_argument("--mcp-config", default=home / ".claude.json", help="a file with `mcpServers`")
     options = parser.parse_args()

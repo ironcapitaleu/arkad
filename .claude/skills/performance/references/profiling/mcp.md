@@ -61,24 +61,25 @@ accessed 2026-12-28).
 5. Run the same command again, with the same model and the same questions. Compare the medians.
 6. Report as `SKILL.md`, "Reporting", says. Name the model and the number of rounds too.
 
-`--web` answers the same questions with web search, for a comparison. `--out` names the file with each
-run, its calls, its errors, and its answer. Each run gets its own file. If a run is wrong or needs many calls, read it there.
+`--web` answers the same questions with web search, for a comparison. `--out` names the file with
+each run: its calls with their inputs, its errors, and its answer. By default, each start of the script
+writes a new file. If a run is wrong or needs many calls, read it there.
 
 ## How to Read the Results
 
 - **More calls than the fewest:** the client needs a call only to find an input. Accept the value that
   the client knows, such as a ticker in place of a CIK.
-- **Failed calls:** read `call_errors` in the file of the runs first. A limit, the plan, or data that is
-  not available says nothing about the tool, so repeat the run. Otherwise, fix the name of the input
-  or its description, or let the error name the next step.
+- **Failed calls:** read `call_errors` in the file of the runs first. If the plan is the cause,
+  use another key. If a limit or data that is not available is the cause, wait, then repeat the run.
+  Otherwise, fix the name of the input or its description, or let the error name the next step.
 - **Many tokens with few calls:** look at the bytes per answer. Return fewer periods and lines by
   default, and let the client ask for more.
 - **Many tokens without a call:** look at the bytes of `tools/list`. Shorten the descriptions.
 - **Many seconds with few tokens:** compare the seconds per call. If `tools/list` is
   slow, the server had a cold start. If the first call of a tool is slow, the server read a file that
   its cache did not hold. If all are slow, profile the server with `cpu.md`.
-- **A wrong answer:** compare its figures with the tool answer. If the tool answer is wrong, stop
-  here and use the `data-quality` skill.
+- **A wrong answer:** repeat the call with the input in the file of the runs, and compare the figures.
+  If the tool answer is wrong, stop here and use the `data-quality` skill.
 
 ## Traps
 
