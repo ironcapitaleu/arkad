@@ -85,6 +85,50 @@ change of the peak, for the groups with an investing total alone.
 - The rows, the memory, and the time: a local program that ran `NotesMaps::read` at `46bfcf0` on `2024q1` three times with
   and three times without the `cal` rows, on 2026-12-25.
 
+## Amendment 3: The Labels Come From the Schema of a Filing Without a Label File
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-28.
+
+**Reason.** A filer that puts its linkbases into its `.xsd` has no `_cal.xml` and no `_lab.xml`. Amendment 1 stores this `.xsd` as
+`cal.xml`, so the transform reads its sums, but not its labels. The rules that read a label then decide without it. Of 5,574
+stored 10-K and 10-Q filings of the daily run, 960 have a `cal.xml` and no `lab.xml`. One is the 10-Q of Cousins Properties
+(0000025232-26-000079). Its line "Capital expenditures" has 180 million USD for nine months of 2025. Without the label, the
+capital expenditures are 428 million, because the purchases of real estate count too.
+
+**Decision.**
+
+1. If a filing has no stored label file, the transform reads the labels in its calculation file.
+2. If the filing has a label file, only that file gives labels.
+3. If the calculation file is not XML, it gives one finding, `InvalidCalculationFile`, and none for the labels.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **Read the labels in the stored calculation file (chosen)** | Needs no new request and no new file. Works for each stored filing |
+| Store the `.xsd` a second time as `lab.xml` | Holds the same bytes twice, and needs a new fetch of each old filing |
+
+**Consequences.**
+
+Measured on 2026-12-28 on the 960 filings, once without the labels and once with them:
+
+- 35 values appear in 11 filings: 32 of `PretaxIncome`, as for Range Resources (0001193125-26-434351), and 3 of
+  `CapitalExpenditures`.
+- 11 values of `CapitalExpenditures` change in 8 filings. No value disappears.
+- In four of the 8, the filer has its own line "Capital expenditures", so the real estate next to it leaves the sum
+  ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 4). These are Cousins, Getty Realty, Sealy Industrial
+  Partners IV, and Vivmark. In the other four, the label of a general name says that the line is another purchase (Amendment 2 of
+  that ADR).
+- Ascent Solar loses 32,015 USD of nine months of 2025 (0001193125-26-451929). One label of the line is "Purchase price paid", and
+  another is "Payments on purchase of assets". Amendment 2 of ADR 0177 names this limit for a file that gives each label.
+- The members of these filings also get their labels.
+
+### Sources
+
+- A local program that ran `ParseInstanceFiling` and `StandardizeFiling` on the stored files of the 960 filings, on 2026-12-28.
+  The program was not committed.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the latest annual filing of each company. A **control** company has a value for

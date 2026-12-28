@@ -249,7 +249,10 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
 4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
-   none, `labels` is `None`, and the filing gives no `member_labels` row and no `line_labels`. If the file is not
+   none, `labels` is `None`, and the parse reads the labels in the calculation file of step 5. This file is the schema of
+   a filer that puts its linkbases there (Amendment 3 of
+   [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). If it holds no label either, the
+   filing gives no `member_labels` row and no `line_labels`. If the label file is not
    UTF-8 or not XML, the parse keeps the facts of the filing and gives an `InvalidLabelFile`
    finding in place of the rows.
 5. For each filing, it reads the stored calculation file `cal.xml` by `calculations_key`. If the store
@@ -494,6 +497,10 @@ pub struct FilingRows {
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 4). A unit of
   `transform_version` 70 or later holds these values, and the cash flow totals that they prove. A unit of an older version
   has no effect there, and can hold a total without the discontinued operations, until a full replay writes the unit again.
+- `ParseInstanceFiling` also reads the labels in the schema of a filing without a label file
+  ([ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md), Amendment 3). A unit of
+  `transform_version` 73 or later holds these `member_labels` rows and the values that the labels decide. A unit of an older
+  version has no such row, and values without the labels, until a full replay writes the unit again.
 - `StandardizeFiling` gives `CashAndEquivalents` also to a filer that reports its cash only without its consolidated funds and
   for the funds ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md), Amendment 3). A unit of
   `transform_version` 66 or later holds these values. A unit of an older version has no value there, until a full replay

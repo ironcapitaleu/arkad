@@ -6,8 +6,9 @@
 //! The state decodes the stored bytes as UTF-8, calls the instance parser of `xbrl`, and copies
 //! the counts of the parser into [`SourceCounts`]. It sets the industry of the company from the
 //! input, since the instance has no industry code. It reads the labels of the members and of the lines of
-//! the filed sums of the stored label file `lab.xml` with the label parser of `xbrl`. A filing without a label file gets
-//! no label. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
+//! the filed sums of the stored label file `lab.xml` with the label parser of `xbrl`. If a filing has no label file, the state reads
+//! the labels in the calculation file `cal.xml`, because it is the schema of a filer that puts its linkbases there. A `cal.xml`
+//! without labels gives none. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
 //! and gets a [`Finding::InvalidLabelFile`]. It reads the arcs of the stored calculation file
 //! `cal.xml` with the calculation parser of `xbrl`. A filing without a calculation file, or with a
 //! broken one, keeps its facts and gets no arc. A broken file gives a
@@ -55,7 +56,7 @@ pub use constants::STATE_NAME;
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
 /// A successful output holds the facts, the filing, and the findings of the parser, the labels
-/// of the members and of the lines from the label file, the arcs of the calculation file, the industry of the input, and the fact elements
+/// of the members and of the lines from the label file or the schema, the arcs of the calculation file, the industry of the input, and the fact elements
 /// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
@@ -101,11 +102,18 @@ impl State for ParseInstanceFiling {
             "Given an accession number of digits and dashes, the creation of a filing ID should always succeed",
         );
         let sums = filed_sums(self.input.calculations.as_deref(), &id);
-        let labels = filing_labels(
-            self.input.labels.as_deref(),
-            &id,
-            sums.as_deref().unwrap_or_default(),
-        );
+        let lines = sums.as_deref().unwrap_or_default();
+        let labels = match &self.input.labels {
+            Some(bytes) => filing_labels(bytes, &id, lines),
+            // A filer can put its linkbases into its schema, and the calculation file is then that schema. If it is not
+            // XML, the finding of the calculation file already names it.
+            None => Ok(self
+                .input
+                .calculations
+                .as_deref()
+                .and_then(|bytes| filing_labels(bytes, &id, lines).ok())
+                .unwrap_or_default()),
+        };
         let input = InstanceFiling {
             document,
             id,
@@ -150,20 +158,17 @@ impl State for ParseInstanceFiling {
     }
 }
 
-/// Returns the labels of the label file `bytes` of the filing `filing`, or none if the filing has no label file. `sums`
-/// are the filed sums whose lines need a label.
+/// Returns the labels in `bytes`, the label file or the schema of the filing `filing`. `sums` are the filed sums whose
+/// lines need a label.
 ///
 /// # Errors
 ///
 /// Returns the error of the UTF-8 decoder or of the XML parser if `bytes` are not UTF-8 or not XML.
 fn filing_labels(
-    bytes: Option<&[u8]>,
+    bytes: &[u8],
     filing: &FilingId,
     sums: &[CalculationArc],
 ) -> Result<FilingLabels, String> {
-    let Some(bytes) = bytes else {
-        return Ok(FilingLabels::default());
-    };
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
     labels::parse(text, filing, sums).map_err(|error| match error {
         ParseErrorKind::InvalidLabelXml { reason, .. } => reason,
@@ -537,6 +542,104 @@ mod tests {
             .compute_output_data_async()
             .await
             .expect("Given a real instance, the label file should never fail the parse");
+        let result = label_outcome(state);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// A schema that holds a calculation link and a label link, as the SEC serves it for a filer without linkbase files.
+    const SCHEMA_WITH_LINKBASES: &str = r#"<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:link="http://www.xbrl.org/2003/linkbase" xmlns:xlink="http://www.w3.org/1999/xlink">
+<xsd:annotation><xsd:appinfo><link:linkbase>
+<link:calculationLink xlink:type="extended" xlink:role="http://www.cousins.com/role/CashFlows">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_NetCashProvidedByUsedInInvestingActivities" xlink:label="total"/>
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:calculationArc xlink:type="arc" xlink:from="total" xlink:to="line" order="1" weight="-1.0"/>
+</link:calculationLink>
+<link:labelLink xlink:type="extended">
+<link:loc xlink:type="locator" xlink:href="https://xbrl.fasb.org/us-gaap/2026/elts/us-gaap-2026.xsd#us-gaap_PaymentsToAcquireProductiveAssets" xlink:label="line"/>
+<link:labelArc xlink:type="arc" xlink:from="line" xlink:to="text"/>
+<link:label xlink:type="resource" xlink:label="text" xlink:role="http://www.xbrl.org/2009/role/negatedTerseLabel" xml:lang="en-US">Capital expenditures</link:label>
+<link:loc xlink:type="locator" xlink:href="cuz-20260930.xsd#cuz_AtlantaMember" xlink:label="member"/>
+<link:labelArc xlink:type="arc" xlink:from="member" xlink:to="member_text"/>
+<link:label xlink:type="resource" xlink:label="member_text" xlink:role="http://www.xbrl.org/2003/role/terseLabel" xml:lang="en-US">Atlanta</link:label>
+</link:labelLink>
+</link:linkbase></xsd:appinfo></xsd:annotation>
+</xsd:schema>"#;
+
+    /// Returns the line labels and the member labels of the output of `state`.
+    async fn labels_of(mut state: ParseInstanceFiling) -> (LineLabels, Vec<MemberLabel>) {
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the linkbases should never fail the parse");
+        state
+            .into_parts()
+            .1
+            .map(|parsed| (parsed.line_labels, parsed.member_labels))
+            .unwrap_or_default()
+    }
+
+    #[tokio::test]
+    async fn should_give_the_labels_of_the_schema_when_the_filing_has_no_label_file() {
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(SCHEMA_WITH_LINKBASES.as_bytes().to_vec());
+
+        let line = NamespaceFamily::new("us-gaap")
+            .and_then(|family| ConceptName::new(family, "PaymentsToAcquireProductiveAssets"))
+            .expect("Given a hardcoded family and name, the creation should always succeed");
+
+        let expected_result = (
+            LineLabels::from_iter([(line, "Capital expenditures".to_owned())]),
+            vec![MemberLabel {
+                member: "Atlanta".to_owned(),
+                role: LabelRole::TerseLabel,
+                text: "Atlanta".to_owned(),
+            }],
+        );
+
+        let result = labels_of(state).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_only_the_labels_of_the_label_file_when_the_schema_also_holds_labels() {
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.labels = Some(LABEL_FILE.as_bytes().to_vec());
+        state.input.calculations = Some(SCHEMA_WITH_LINKBASES.as_bytes().to_vec());
+
+        let expected_result = (
+            LineLabels::default(),
+            vec![
+                MemberLabel {
+                    member: "TruckloadSegment".to_owned(),
+                    role: LabelRole::Label,
+                    text: "Truckload Transportation Services [Member]".to_owned(),
+                },
+                MemberLabel {
+                    member: "TruckloadSegment".to_owned(),
+                    role: LabelRole::TerseLabel,
+                    text: "Truckload Transportation Services".to_owned(),
+                },
+            ],
+        );
+
+        let result = labels_of(state).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_give_no_label_file_finding_when_the_only_linkbase_is_not_xml() {
+        let mut state = state_of(INSTANCE_DOCUMENT.as_bytes());
+        state.input.calculations = Some(b"<link:linkbase>".to_vec());
+
+        let expected_result = (613, Vec::new(), Vec::new());
+
+        state
+            .compute_output_data_async()
+            .await
+            .expect("Given a real instance, the linkbases should never fail the parse");
         let result = label_outcome(state);
 
         assert_eq!(result, expected_result);
