@@ -139,7 +139,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      payment_elements, zero_without_facts, is_zero, computed_at
+      payment_elements, zero_without_facts, is_zero, by_period_rule, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -290,13 +290,14 @@ WITH
     ) = 1
   ),
   exceeded_years AS (
-    -- The years that are lower than a shorter value of another kind, so they miss an amount.
-    SELECT DISTINCT year.cik, year.concept, year.period_start, year.period_end
+    -- The years that are lower than a shorter value of another kind, so they miss an amount. `part_start` is the start
+    -- of the shorter value, because a filer can give the start of one fiscal year differently in two filings.
+    SELECT DISTINCT year.cik, year.concept, year.period_start, year.period_end, part.period_start AS part_start
     FROM cumulative AS year
     JOIN cumulative AS part
       ON part.cik = year.cik
       AND part.concept = year.concept
-      AND part.period_start = year.period_start
+      AND ABS(DATE_DIFF(part.period_start, year.period_start, DAY)) <= 4
     WHERE year.quarters = 4
       AND part.quarters < 4
       AND part.value_kind != year.value_kind
@@ -307,16 +308,7 @@ WITH
     -- The one-year values of the lines that the screener adds up. A transition period of eleven months also has
     -- four quarters, so the days decide. A year that does not fit its longest part, by the rule of
     -- `newest_fourth_quarters`, can miss an amount, so it stays out.
-    -- `other_payment_elements` are the filed lines of the longest part, if it exceeds the year with other lines.
-    SELECT
-      year.*,
-      IF(
-        part.value > year.value AND part.payment_elements IS DISTINCT FROM year.payment_elements,
-        part.payment_elements,
-        NULL
-      ) AS other_payment_elements,
-      part.value AS longest_part_value,
-      part.payment_elements AS longest_part_elements
+    SELECT year.*
     FROM facts AS year
     LEFT JOIN longest_parts AS part
       ON part.cik = year.cik
@@ -327,6 +319,7 @@ WITH
       AND exceeded.concept = year.concept
       AND exceeded.period_start = year.period_start
       AND exceeded.period_end = year.period_end
+      AND exceeded.part_start = year.period_start
     WHERE year.quarters = 4
       AND exceeded.cik IS NULL
       AND DATE_DIFF(year.period_end, year.period_start, DAY) BETWEEN 350 AND 380
@@ -344,9 +337,12 @@ WITH
   ),
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
-    -- the latest year, plus the year to date, less the same months of that year. If several values cover these
-    -- months, the one whose starts fit the year best counts, then the one that ends on the same day of the fiscal
-    -- calendar, then the newest filing. An older value can be that of a shell company before a merger.
+    -- the latest year, plus the year to date, less the same months of that year. Several values can cover these
+    -- months. The one with the nearest starts counts. On a tie, the one that ends on the same day of the fiscal
+    -- calendar counts, then the newest filing. An older value can be that of a shell company before a merger.
+    -- If the same months start on another day than the year, the year must also fit the longest part and the
+    -- shorter values with their start. A quarter that a period rule derived then belongs to another fiscal calendar, for
+    -- example that of a company before a merger, so it does not count.
     -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
     SELECT * EXCEPT (fits)
     FROM (
@@ -356,7 +352,8 @@ WITH
           quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
           year.period_end AS year_end, year.computed_at, year.period_start AS year_start,
           0 AS days_between_starts, CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed,
-          CAST(NULL AS DATE) AS last_year_end,
+          CAST(NULL AS DATE) AS last_year_end, CAST(NULL AS DATE) AS last_year_start,
+          CAST(NULL AS DATE) AS this_year_start,
           TRUE AS fits
         FROM quarter_ends
         JOIN full_years AS year
@@ -380,15 +377,16 @@ WITH
             DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
           ) AS ends_on_same_day,
           last_year.filed AS last_year_filed, last_year.period_end AS last_year_end,
+          last_year.period_start AS last_year_start, this_year.period_start AS this_year_start,
           -- With other filed lines, the same months do not fit if they exceed the year or the longest part, or if they
           -- have exactly the lines of the longest part and that part exceeds the year.
           last_year.payment_elements IS NOT DISTINCT FROM year.payment_elements
             OR (
               last_year.value <= year.value
-              AND IFNULL(last_year.payment_elements != year.other_payment_elements, TRUE)
+              AND IFNULL(NOT (part.value > year.value AND last_year.payment_elements = part.payment_elements), TRUE)
               AND (
-                last_year.value <= year.longest_part_value
-                OR last_year.payment_elements IS NOT DISTINCT FROM year.longest_part_elements
+                last_year.value <= part.value
+                OR last_year.payment_elements IS NOT DISTINCT FROM part.payment_elements
               )
             ) AS fits
         FROM quarter_ends
@@ -404,6 +402,7 @@ WITH
           ON last_year.cik = year.cik
           AND last_year.concept = year.concept
           AND ABS(DATE_DIFF(last_year.period_start, year.period_start, DAY)) <= 4
+          AND (last_year.period_start = year.period_start OR NOT last_year.by_period_rule)
           AND last_year.quarters = this_year.quarters
           AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
           AND (
@@ -412,12 +411,29 @@ WITH
             OR (last_year.is_zero AND year.is_zero)
           )
           AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+        JOIN longest_parts AS part
+          ON part.cik = last_year.cik
+          AND part.concept = last_year.concept
+          AND part.period_start = last_year.period_start
+          AND (
+            part.value_kind IN (year.value_kind, 'none_reported')
+            OR (part.is_confirmed AND year.is_confirmed)
+            OR (part.is_zero AND year.is_zero)
+          )
+          AND IFNULL(part.equity_income = year.equity_income, TRUE)
+        LEFT JOIN exceeded_years AS exceeded
+          ON exceeded.cik = year.cik
+          AND exceeded.concept = year.concept
+          AND exceeded.period_start = year.period_start
+          AND exceeded.period_end = year.period_end
+          AND exceeded.part_start = last_year.period_start
+        WHERE exceeded.cik IS NULL
       )
       QUALIFY ROW_NUMBER() OVER (
         PARTITION BY cik, period_end, concept
         ORDER BY
           days_between_starts, year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
-          ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC
+          ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC, last_year_start DESC, this_year_start DESC
       ) = 1
     )
     WHERE fits
