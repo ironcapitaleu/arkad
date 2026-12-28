@@ -680,7 +680,9 @@ fn capital_expenditures_filed_sum() -> FiledSumRule {
         element: CashFlowConcept::CapitalExpenditures.element(),
         sum_rule: rule(mappings::CAPITAL_EXPENDITURES_FILED_SUM_RULE),
         none_rule: rule(mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE),
+        section: CashFlowConcept::InvestingCashFlow.element(),
         section_totals: concepts(mappings::INVESTING_CASH_FLOW_TOTALS),
+        discontinued_total: concept(US_GAAP_FAMILY, mappings::DISCONTINUED_INVESTING_CASH_FLOW),
         statement_marks: concepts(mappings::OPERATING_CASH_FLOW_TOTALS),
         words: mappings::CAPITAL_EXPENDITURES_WORDS,
     }
@@ -11030,6 +11032,27 @@ mod tests {
         let expected_result = vec![LineSort::Counted; 5];
 
         let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_a_counted_payment_for_the_names_of_purchases_and_additions() {
+        let names = [
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "AdditionsToPropertyPlantAndEquipment",
+            "PropertyPlantAndEquipmentAdditions",
+            "CapitalizedComputerSoftwareAdditions",
+            "CashPaidForEquipment",
+            "DepositsOnEquipment",
+        ];
+
+        let expected_result = vec![true; 6];
+
+        let result: Vec<bool> = names
+            .iter()
+            .map(|name| mappings::CAPITAL_EXPENDITURES_WORDS.names_a_counted_payment(name))
+            .collect();
 
         assert_eq!(result, expected_result);
     }
