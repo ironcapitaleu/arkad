@@ -40,7 +40,7 @@ The binary keeps the API keys and the quota counts in the Postgres database of t
 
 `$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. A browser lets only pages of this site read the answers of the routes under `/v1/account` ([ADR 0203](docs/adr/0203-only-our-website-calls-the-api-from-a-browser.md)). If the variable is missing or invalid, the binary does not start.
 
-`$API_PUBLIC_URL` is the public address of the API, such as `https://api.example.com`. It turns on the OAuth sign-in of `/mcp` through the Supabase project ([ADR 0208](docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)). The variable is optional: without it, `/mcp` accepts an API key only. If the value is invalid, the binary does not start.
+`$API_PUBLIC_URL` is the public address of the API, such as `https://api.example.com`. It turns on the OAuth sign-in of `/mcp` through the Supabase project ([ADR 0208](docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)). The variable is optional: without it, `/mcp` accepts an API key only. Leave it unset in `production` until the audience of a token is checked or decided again (ADR 0208, Decision 5). If the value is invalid, the binary does not start.
 
 To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
 

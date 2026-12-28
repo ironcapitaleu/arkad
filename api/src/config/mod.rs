@@ -54,6 +54,9 @@ pub const SITE_URL_ENV_VAR: &str = "SITE_URL";
 /// The OAuth metadata of `/mcp` names this address, and a client compares it with the address that a
 /// person entered. The variable is optional. Without it, `/mcp` accepts an API key only. Its value
 /// follows the rules of [`SUPABASE_URL_ENV_VAR`].
+///
+/// Leave the variable unset in `production`, because `/mcp` does not check for which server a client
+/// got its token.
 pub const API_PUBLIC_URL_ENV_VAR: &str = "API_PUBLIC_URL";
 
 /// The environment variable that holds the limits and the depth of each plan, as JSON.
