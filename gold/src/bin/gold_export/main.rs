@@ -12,7 +12,7 @@
 //! - `GOLD_BUILD_ID`: the ID of the build that wrote the table.
 //! - `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks, optional.
 //!
-//! If the bucket of the benchmarks is set, the job scores the release against the answer key,
+//! If the bucket of the benchmarks is set, the job scores the release against the answer key. It
 //! writes the report to that bucket, and warns if a figure is wrong or missing. A benchmark never
 //! stops a release. The log line with the scores names no company and no figure of the key.
 //!
@@ -176,7 +176,12 @@ async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<Benchm
 
 /// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
 /// missing, or if the write fails.
-async fn finish_benchmark(store: &GcsReleaseStore, build_id: &BuildId, report: &BenchmarkReport) {
+async fn finish_benchmark(
+    store: &GcsReleaseStore,
+    bucket: &str,
+    build_id: &BuildId,
+    report: &BenchmarkReport,
+) {
     let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
     let folder = match write_benchmark_report(store, build_id, today, report).await {
         Ok(folder) => folder,
@@ -190,18 +195,20 @@ async fn finish_benchmark(store: &GcsReleaseStore, build_id: &BuildId, report: &
         }
     };
     let scores = report.scores();
-    if scores.correct == scores.in_key {
+    if scores.is_all_correct() {
         tracing::info!(
             event = "benchmark_passed",
             message = "Every figure of the answer key is correct in the release",
             scores = %scores,
+            bucket,
             report = %folder,
         );
     } else {
         tracing::warn!(
             event = "benchmark_failed",
-            message = "A figure of the answer key is wrong or missing in the release",
+            message = "A figure of the answer key is wrong, missing, or not read yet",
             scores = %scores,
+            bucket,
             report = %folder,
         );
     }
@@ -225,23 +232,20 @@ async fn run(
     let storage_url = Url::parse(GCS_STORAGE_URL)
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
-    let benchmarks = settings
-        .benchmarks_bucket
-        .as_ref()
-        .map(|bucket| {
-            GcsReleaseStore::new(
-                bucket.clone(),
-                storage_url.clone(),
-                Arc::clone(&token_source),
-            )
-        })
-        .transpose()?;
+    let benchmarks = match &settings.benchmarks_bucket {
+        Some(bucket) => {
+            let token_source = Arc::clone(&token_source);
+            let store = GcsReleaseStore::new(bucket.clone(), storage_url.clone(), token_source)?;
+            Some((store, bucket))
+        }
+        None => None,
+    };
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
-    let mut benchmark = match (&benchmarks, &settings.benchmarks_bucket) {
-        (Some(benchmarks), Some(bucket)) => start_benchmark(benchmarks, bucket).await,
-        _ => None,
+    let mut benchmark = match &benchmarks {
+        Some((store, bucket)) => start_benchmark(store, bucket).await,
+        None => None,
     };
     let (manifest, report) =
         export(&source, &store, &settings.build_id, benchmark.as_mut()).await?;
@@ -253,8 +257,8 @@ async fn run(
             error = %error,
         );
     }
-    if let (Some(benchmarks), Some(benchmark)) = (&benchmarks, &benchmark) {
-        finish_benchmark(benchmarks, &settings.build_id, benchmark).await;
+    if let (Some((store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
+        finish_benchmark(store, bucket, &settings.build_id, benchmark).await;
     }
     Ok(Release {
         manifest,

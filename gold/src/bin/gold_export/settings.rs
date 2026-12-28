@@ -154,12 +154,13 @@ mod tests {
         let table = Some("arkad-dev-516509.exports.files".to_owned());
         let bucket = Some("arkad-dev-516509-files".to_owned());
         let build_id = None;
+        let benchmarks_bucket = None;
 
         let expected_result = Err(SettingError::MissingSetting {
             name: BUILD_ID_ENV_VAR,
         });
 
-        let result = Settings::new(table, bucket, build_id, None);
+        let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
 
         assert_eq!(result, expected_result);
     }
@@ -169,12 +170,13 @@ mod tests {
         let table = Some("arkad-dev-516509..files".to_owned());
         let bucket = Some("arkad-dev-516509-files".to_owned());
         let build_id = Some("run_1".to_owned());
+        let benchmarks_bucket = None;
 
         let expected_result = Err(SettingError::InvalidTable {
             value: "arkad-dev-516509..files".to_owned(),
         });
 
-        let result = Settings::new(table, bucket, build_id, None);
+        let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
 
         assert_eq!(result, expected_result);
     }
@@ -184,12 +186,13 @@ mod tests {
         let table = Some("arkad-dev-516509.exports.files".to_owned());
         let bucket = Some(String::new());
         let build_id = Some("run_1".to_owned());
+        let benchmarks_bucket = None;
 
         let expected_result = Err(SettingError::MissingSetting {
             name: FILES_BUCKET_ENV_VAR,
         });
 
-        let result = Settings::new(table, bucket, build_id, None);
+        let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
 
         assert_eq!(result, expected_result);
     }
@@ -199,12 +202,13 @@ mod tests {
         let table = Some("exports.files".to_owned());
         let bucket = Some("arkad-dev-516509-files".to_owned());
         let build_id = Some("run_1".to_owned());
+        let benchmarks_bucket = None;
 
         let expected_result = Err(SettingError::InvalidTable {
             value: "exports.files".to_owned(),
         });
 
-        let result = Settings::new(table, bucket, build_id, None);
+        let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
 
         assert_eq!(result, expected_result);
     }
@@ -221,6 +225,19 @@ mod tests {
         });
 
         let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_bucket_when_displaying_a_shared_bucket() {
+        let error = SettingError::SharedBucket {
+            bucket: "arkad-dev-516509-files".to_owned(),
+        };
+
+        let expected_result = "[SharedBucket] The benchmarks and the releases share the bucket 'arkad-dev-516509-files'";
+
+        let result = error.to_string();
 
         assert_eq!(result, expected_result);
     }

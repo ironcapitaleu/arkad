@@ -68,7 +68,7 @@ flowchart TD
         cu --> files["Step 22<br/>build_files<br/>in: build_runs, companies, filings, statement_periods,<br/>statement_lines, per_share_lines, metrics, screener,<br/>shares, segments, share_counts, split_events, line_facts,<br/>customers<br/>out: files"]
     end
 
-    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json"]
+    files --> export["job gold-export<br/>in: gold.files, ARKAD_FILES_TABLE,<br/>ARKAD_FILES_BUCKET, GOLD_BUILD_ID,<br/>ARKAD_BENCHMARKS_BUCKET<br/>out: releases/#lt;as_of#gt;-#lt;build_id#gt;/, latest.json,<br/>benchmark report"]
     export --> hook["deploy hook of branch dev<br/>secret pages-deploy-hook"]
     hook --> pages["Cloudflare Pages build<br/>in: latest.json and the archive<br/>out: public/data/"]
     pages --> site["arkadic.dev"]
@@ -872,11 +872,11 @@ If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the ans
 | Event | Level | When |
 | ----- | ----- | ---- |
 | `benchmark_passed` | `info` | Every figure of the key that counts is correct |
-| `benchmark_failed` | `warn` | At least one figure is wrong or missing |
+| `benchmark_failed` | `warn` | At least one figure is wrong or missing, or the `answer` of a row is `open`. A key without a figure that counts also gives this event |
 | `answer_key_read_failed` | `warn` | The read of the key failed, so the job scores no figure |
 | `benchmark_report_write_failed` | `warn` | The write of the report failed. The job still logs the scores |
 
-The first two events hold both scores and the folder of the report. They name no company and no figure, because the key
+The first two events hold both scores, the bucket, and the folder of the report, or `none` if its write failed. They name no company and no figure, because the key
 is private. A score stops no release
 ([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendment 3).
 
@@ -1081,7 +1081,7 @@ STA-708 creates the service accounts and their roles.
 | `gold-build` | `roles/bigquery.dataEditor` on `gold`, `roles/bigquery.dataViewer` on `silver`, `roles/bigquery.jobUser` on the project | Runs the workflow `gold-daily` and its procedures |
 | `gold-build` | `roles/workflows.viewer` on the project | Lists the executions of `gold-daily` and `daily-run` in step 0 |
 | `gold-build` | `roles/storage.objectViewer` on the datasets bucket, and on the raw bucket under `sec/company_tickers/` | Reads the external tables of silver and the tickers file |
-| `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files` | Reads `gold.files` and writes the release |
+| `gold-export` | `roles/bigquery.dataViewer` on `gold`, `roles/storage.objectAdmin` on `<project>-gold-files`, and `roles/storage.objectUser` on `<project>-benchmarks` if it exists | Reads `gold.files`, writes the release, and scores it against the answer key |
 | The runtime of `daily-run` | Runs `gold-daily` and the job `gold-export`, reads the secret `pages-deploy-hook` | Starts the steps and calls the deploy hook |
 | Each entry of `agent_members` | `roles/bigquery.dataViewer` on `gold` | Reads gold, as it reads silver |
 
