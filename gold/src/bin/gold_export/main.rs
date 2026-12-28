@@ -26,7 +26,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use data_quality::PlausibilityReport;
-use data_quality::benchmark::BenchmarkReport;
+use data_quality::benchmark::{BenchmarkReport, Scores};
 use gold::export::{
     LastReportError, Manifest, export, last_report, new_benchmark_report, write_benchmark_report,
     write_plausibility_report,
@@ -139,6 +139,15 @@ enum BenchmarkResult {
     NotPassed,
 }
 
+/// Returns the result of a benchmark that is on. `scores` is `None` if the job did not read the
+/// answer key.
+const fn benchmark_result(scores: Option<&Scores>) -> BenchmarkResult {
+    match scores {
+        Some(scores) if scores.is_all_correct() => BenchmarkResult::Passed,
+        Some(_) | None => BenchmarkResult::NotPassed,
+    }
+}
+
 /// Returns the exit code of a run that wrote the release.
 ///
 /// The code is [`BENCHMARK_NOT_PASSED_EXIT_CODE`] if the benchmark ran and did not pass, and 0
@@ -204,14 +213,13 @@ async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<Benchm
 }
 
 /// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
-/// missing, if no figure of the key counts, or if the write fails. A failed write does not change
-/// the result.
+/// missing, if no figure of the key counts, or if the write fails.
 async fn finish_benchmark(
     store: &GcsReleaseStore,
     bucket: &str,
     build_id: &BuildId,
     report: &BenchmarkReport,
-) -> BenchmarkResult {
+) {
     let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
     let folder = match write_benchmark_report(store, build_id, today, report).await {
         Ok(folder) => folder,
@@ -233,7 +241,6 @@ async fn finish_benchmark(
             bucket,
             report = %folder,
         );
-        BenchmarkResult::Passed
     } else {
         tracing::warn!(
             event = "benchmark_failed",
@@ -242,7 +249,6 @@ async fn finish_benchmark(
             bucket,
             report = %folder,
         );
-        BenchmarkResult::NotPassed
     }
 }
 
@@ -290,12 +296,13 @@ async fn run(
             error = %error,
         );
     }
-    let benchmark = match (&benchmarks, &benchmark) {
-        (Some((benchmark_store, bucket)), Some(benchmark)) => {
-            finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await
-        }
-        (Some(_), None) => BenchmarkResult::NotPassed,
-        (None, _) => BenchmarkResult::Off,
+    if let (Some((benchmark_store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
+        finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await;
+    }
+    let scores = benchmark.as_ref().map(BenchmarkReport::scores);
+    let benchmark = match &benchmarks {
+        Some(_) => benchmark_result(scores.as_ref()),
+        None => BenchmarkResult::Off,
     };
     Ok(Release {
         manifest,
@@ -310,6 +317,47 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+
+    #[test]
+    fn should_pass_the_benchmark_when_every_figure_is_correct() {
+        let scores = Scores {
+            correct: 10,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = BenchmarkResult::Passed;
+
+        let result = benchmark_result(Some(&scores));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_pass_the_benchmark_when_a_figure_is_wrong() {
+        let scores = Scores {
+            correct: 9,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = BenchmarkResult::NotPassed;
+
+        let result = benchmark_result(Some(&scores));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_pass_the_benchmark_when_the_job_did_not_read_the_answer_key() {
+        let scores = None;
+
+        let expected_result = BenchmarkResult::NotPassed;
+
+        let result = benchmark_result(scores);
+
+        assert_eq!(result, expected_result);
+    }
 
     #[test]
     fn should_return_zero_when_the_job_runs_no_benchmark() {

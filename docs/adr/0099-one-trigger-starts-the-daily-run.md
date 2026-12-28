@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 of Amendment 1 superseded by Amendment 2. Amendment 2: Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09). Amendment 3: Accepted on 2026-12-28 |
+| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 of Amendment 1 superseded by Amendment 2. Amendment 2: Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09) |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-675](https://linear.app/state-machine/issue/STA-675), accessed 2026-12-03 |
@@ -227,9 +227,8 @@ How a gap day ends, chosen by the owner on 2026-12-09 (STA-814 comment `8b87ad36
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted on 2026-12-28 |
 | Date | 2026-12-28 |
-| Deciders | The owner decided that each release gets a score automatically. The agent of STA-1105 chose the points below |
+| Decided by | The owner: each release gets a score automatically. The agent of STA-1105: the points below |
 | Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-28 |
 
 ### Context
@@ -241,12 +240,13 @@ Amendment 3). A log line in a passed run hides the warning, as Amendment 2 says 
 ### Decision
 
 1. **`gold-export` exits with code 3 if it wrote the release, but the benchmark did not pass.** The
-   same code covers an answer key that the job did not read, or a key without a figure that counts,
-   because the release then has no score.
+   same code covers an unread answer key and a key without a figure that counts. In both cases, the
+   release has no score.
 2. **On code 3, `daily-run` calls the deploy hook, and then fails with the event
    `benchmark_not_passed`.** On every other failure of the export, the run fails before the hook.
-3. **If a daily index is missing too, the run raises `benchmark_not_passed`.** A run raises one error only.
-   The context of the error says that an index is missing.
+3. **If a daily index is missing too, the run raises `missing_daily_index`.** A run raises one error
+   only, and the context of this error says that the benchmark did not pass. A failed benchmark fails
+   each later run too. A missing date can fail one run only, so its event must not hide.
 
 ### Consequences
 

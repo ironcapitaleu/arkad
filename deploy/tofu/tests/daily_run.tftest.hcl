@@ -58,7 +58,7 @@ run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_da
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "check_benchmark", "check_missing_daily_index", "done"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "check_missing_daily_index", "check_benchmark", "done"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]])}'."
   }
 }
@@ -101,12 +101,13 @@ run "should_fail_after_the_deploy_hook_when_daily_filings_failed_only_on_missing
   command = plan
 
   assert {
-    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init.assign if contains(keys(step), "init")][0]...).missing_daily_index, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_missing_daily_index.switch if contains(keys(step), "check_missing_daily_index")][0]]) == jsonencode([false, [{ condition = "$${missing_daily_index}", steps = [{ raise_missing_daily_index = { raise = { context = { deploy_hook_code = "$${deploy_hook.code}", execution = "$${execution.metadata.name}", exit_code = "$${daily_filings_exit_code}", gold_export = "$${export.metadata.name}", job = "daily-filings" }, event = "missing_daily_index", message = "The job daily-filings failed only on dates without a daily index, so the run built and deployed the other dates" } } }] }]])
+    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init.assign if contains(keys(step), "init")][0]...).missing_daily_index, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_missing_daily_index.switch if contains(keys(step), "check_missing_daily_index")][0]]) == jsonencode([false, [{ condition = "$${missing_daily_index}", steps = [{ raise_missing_daily_index = { raise = { context = { benchmark_not_passed = "$${benchmark_not_passed}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${execution.metadata.name}", exit_code = "$${daily_filings_exit_code}", gold_export = "$${export.metadata.name}", job = "daily-filings" }, event = "missing_daily_index", message = "The job daily-filings failed only on dates without a daily index, so the run built and deployed the other dates" } } }] }]])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_missing_daily_index if contains(keys(step), "check_missing_daily_index")])}'."
   }
 }
 
-# On every code but 3, the job wrote no complete release, so the run fails before the deploy hook.
+# On every code but 3, the run cannot tell that the release is complete, so it fails before the
+# deploy hook.
 run "should_raise_the_error_of_gold_export_again_unless_its_task_exited_with_the_benchmark_code_for_daily_run" {
   command = plan
 
@@ -131,7 +132,7 @@ run "should_fail_after_the_deploy_hook_when_the_benchmark_did_not_pass_for_daily
   command = plan
 
   assert {
-    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch]) == jsonencode([false, [{ condition = "$${benchmark_not_passed}", steps = [{ raise_benchmark_not_passed = { raise = { context = { daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${export.metadata.name}", exit_code = "$${gold_export_exit_code}", job = "gold-export", missing_daily_index = "$${missing_daily_index}" }, event = "benchmark_not_passed", message = "The run deployed the release, but the release did not pass the benchmark" } } }] }]])
+    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch]) == jsonencode([false, [{ condition = "$${benchmark_not_passed}", steps = [{ raise_benchmark_not_passed = { raise = { context = { daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${export.metadata.name}", exit_code = "$${gold_export_exit_code}", job = "gold-export" }, event = "benchmark_not_passed", message = "The run deployed the release, but the release did not pass the benchmark, or the job did not read the answer key" } } }] }]])
     error_message = "Got '${jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch])}'."
   }
 }
