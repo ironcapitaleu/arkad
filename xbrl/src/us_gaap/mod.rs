@@ -682,6 +682,7 @@ fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
         total: definition.total.element(),
         continuing: concept(US_GAAP_FAMILY, definition.continuing),
         discontinued: concept(US_GAAP_FAMILY, definition.discontinued),
+        activity: definition.activity,
         sum_rule: rule(definition.sum_rule),
         part_rule: rule(definition.part_rule),
     }

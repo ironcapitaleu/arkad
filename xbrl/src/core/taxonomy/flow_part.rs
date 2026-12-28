@@ -36,6 +36,8 @@ pub struct FlowPartRule {
     pub continuing: ConceptName,
     /// The flow of the discontinued operations.
     pub discontinued: ConceptName,
+    /// The word that names the activity in a label, in lowercase, for example `operating`.
+    pub activity: &'static str,
     /// The ID of the rule that adds the two flows, of the kind [`RuleId::PROVEN_SUM_KIND`].
     pub sum_rule: RuleId,
     /// The ID of the rule for a flow of the continuing operations that already holds the discontinued operations,
