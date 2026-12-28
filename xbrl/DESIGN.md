@@ -2587,6 +2587,9 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   for Sonic Automotive, which reports its purchases below zero. The sign of each value then gives the direction of its cash.
   If the lines also add up with their weights, the weights decide. A total that adds up only from its subtotal for continuing
   operations is no such proof. This case needs a counted line, so it never gives a zero (Amendment 6 of the same ADR).
+- **Some cash out filed below zero.** Other filers report only some of the subtracted lines below zero, as Olin does. If the lines
+  add up neither with nor without the weights, each subtracted line lowers the cash, whatever its sign. A subtotal that adds up as
+  the filer reports it keeps its weights. This case also needs a counted line (Amendment 11 of the same ADR).
 - **Lines filed only by member.** If the values without dimensions give no result, each line without a value takes the sum of its
   members on one axis (`core::member_total`). The proof then shows that the members are the whole line. A total never takes
   such a sum. Each member adds half a unit of its last place to the allowed difference.
@@ -4426,6 +4429,12 @@ after `core::contradicted_total::without_contradicted_totals`
   income that fits both. If neither holds, the comprehensive income can be the wrong value, and the value stays.
 - **Replacement.** If another filing has a value that is left, it counts. Otherwise
   `core/roll-up/comprehensive-income@1` can derive it.
+- **Doubtful values.** A value within 25% of the net income also goes if its sum fits no filing and one of these holds:
+  - Another filing has a mislabeled total for the same period.
+  - The value is the first nine months of a year with a mislabeled total. If no filing gives their comprehensive income,
+    the fourth quarter then stays empty, because the year less a total is wrong.
+- **Comprehensive income of a doubtful value.** If a filing gives one with another sign, or one that is not within 25% of
+  any net income of the period, the value stays. That comprehensive income can hold an error.
 - **Equal values whose sum fits** stay. An example is a net income of zero.
 - **Values.** The value of a filing meets the net income and the comprehensive income of that filing. For each one that
   the filing lacks, the newest value of all filings counts. Values with dimensions never count. If a conflict blocks one
@@ -4433,10 +4442,11 @@ after `core::contradicted_total::without_contradicted_totals`
 
 **Known limits.**
 
-- A value stays if no filing gives the comprehensive income.
+- A value stays if no filing gives the comprehensive income, except the first nine months of a mislabeled year.
 - If a filer puts the element of the comprehensive income on the line of the other comprehensive income, the rule can
   drop a correct value. This needs a value within 25% of the net income, and no filing with the correct total.
-- If the rule corrects a year and the nine months stay wrong, the derived fourth quarter is wrong too.
+- Doubtful nine months go without a proof. If such a value is correct and no filing gives their comprehensive income, the
+  figure is empty and not wrong. If a filing gives a wrong one near the net income, the roll-up derives a wrong value.
 
 ### Durations Under 46 Days
 

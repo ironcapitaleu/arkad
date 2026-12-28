@@ -454,6 +454,61 @@ A label with the word `consideration` no longer says that a line with a general 
 `contingentconsideration` does. The labels of a filing can also come from its schema. Amendment 3 of
 [ADR 0176](0176-investing-sums-from-the-linkbase-of-the-filer.md) holds both decisions, the reasons, and the measurement.
 
+## Amendment 11: A Filer Can Report Only Some Cash Out Below Zero
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+It adds one case to Amendment 6.
+
+**Reason.** The linkbase of Olin subtracts its purchases. Its 10-K for 2025 reports the capital expenditures above zero, but
+another subtracted line below zero (0000074303-26-000027). So the lines add up neither with nor without the weights. The capital
+expenditures of 226.3 million USD stay without a proof. The 10-Qs have a proven value of another kind, so the two do
+not fit, and Olin has no trailing free cash flow.
+
+**Decision.** If the lines of the investing total add up in neither way, the rule tries a third sum. In it, each subtracted line
+lowers the cash by its amount, whatever its sign. The sum must give the filed total. The case gives a value only if a line
+is counted.
+
+**Options.** Measured on 2026-12-28 on the same Notes files as Amendment 7.
+
+| Option | Result |
+| ------ | ------ |
+| **The third sum (chosen)** | Proves 8 periods of 6 filings. All of them keep their amount |
+| Search the signs that give the total | Two choices of signs can give the same total, so it is a guess |
+
+**Consequences.**
+
+- The other five filings are 0000750004-26-000022, 0001628280-26-031376, 0000728391-26-000043, 0001193125-26-338401, and
+  0001477932-26-005132. The agent added the lines of each of the five by hand. They give the filed total only if each subtracted
+  line lowers the cash.
+- A refund in a subtracted line stops the proof, because the third sum then misses the total.
+- A subtotal that adds up as the filer reports it keeps its weights in the third sum. If not, a net line hides its purchase.
+- In a filing outside the measured ones, the third sum can also add a value or change an amount.
+- `TRANSFORM_VERSION` goes to 75. The stored values change only after a full replay.
+
+## Amendment 12: The Name of Mine Development Counts
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+It adds a word to decision 2.
+
+**Reason.** The list has `mineral` and `mining`, but no word matched "mine development". Materion pays for it in a line of its
+own, `PaymentsForMineDevelopment`, 26.3 million USD in 2025 (0001104657-26-000011). The rule gave 53.3 million USD for the other
+line.
+
+**Decision.** The word `minedevelopment` names a counted line. A shorter word such as `mine` also matches the word
+"determined", so it is not in the list.
+
+**Consequences.** Measured on 2026-12-28 with a program that ran the pipeline on the Notes files 2026_02,
+2026_05, and 2026_08. The program was not committed.
+
+- 12 values change and one appears, in 6 filings of 4 companies: Materion, DynaResource, Bunker Hill Mining, and Arq. Each of
+  the 12 is higher than before. For Materion, 2025 goes from 53.3 to 79.6 million USD.
+- The word also sorts the labels of a line with a general or an unclear name (Amendments 2 and 7).
+- A name that splits the two words, such as `DevelopmentOfMines`, stays unclear. Next to a counted line, the value is then
+  too low. In a gap, a label can still count the line (Amendment 7). No calculation linkbase in the three Notes files has such
+  a name.
+- `gold/sql/refresh_mirror.sql` holds the same word, so the mirror also keeps the facts of these lines.
+- `TRANSFORM_VERSION` goes to 77. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT

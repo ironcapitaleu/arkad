@@ -1,0 +1,13 @@
+[
+  {"cik": "0000000001", "name": "Proof Corp", "tickers": ["T1"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000002", "name": "Later Value Corp", "tickers": ["T2"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000003", "name": "Newer Report Corp", "tickers": ["T3"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000004", "name": "Amended Corp", "tickers": ["T4"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000005", "name": "Rounded Date Corp", "tickers": ["T5"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000006", "name": "Old Value Corp", "tickers": ["T6"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000007", "name": "Quarterly Proof Corp", "tickers": ["T7"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000008", "name": "Two Dates Corp", "tickers": ["T8"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000009", "name": "Value Before Limit Corp", "tickers": ["T9"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000010", "name": "Two Proofs Corp", "tickers": ["T10"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"},
+  {"cik": "0000000011", "name": "Transition Corp", "tickers": ["T11"], "currency": "USD", "fiscal_year_end_month": 12, "sic": "7372", "latest_filed": "2026-02-01"}
+]
