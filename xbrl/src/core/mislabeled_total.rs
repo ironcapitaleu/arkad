@@ -151,7 +151,7 @@ fn is_doubtful(
     let is_unproven = match of_period.get(&TOTAL) {
         Some(total) => {
             let total = total.as_ref()?;
-            let has_same_sign = total * value > BigDecimal::from(0);
+            let has_same_sign = total.sign() == value.sign();
             let is_near_any = values
                 .of_all_filings(&key, NET_INCOME)
                 .any(|other| is_near_net_income(total, other));
@@ -163,7 +163,7 @@ fn is_doubtful(
 }
 
 /// Returns the start of the period of `candidate` if the period lasts `quarters`.
-fn start_of(candidate: &Candidate, quarters: u16) -> Option<YearStart<'_>> {
+const fn start_of(candidate: &Candidate, quarters: u16) -> Option<YearStart<'_>> {
     match candidate.period {
         Period::Duration(duration) if duration.quarters() == quarters => {
             Some((&candidate.entity, duration.start(), &candidate.unit))
