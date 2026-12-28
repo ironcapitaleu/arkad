@@ -1,0 +1,65 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-30",
+    "concept": "CapitalExpenditures",
+    "value": null,
+    "derived": true,
+    "filing_id": "sec:0000000001-25-000003",
+    "sources": [],
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 20,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000001",
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "us-gaap/filed-sum/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-26-000001",
+            "element": "PaymentsToAcquireProductiveAssets",
+            "period_end": "2025-12-31",
+            "quarters": 4,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      },
+      {
+        "sign": -1,
+        "rule": "us-gaap/filed-sum/capital-expenditures@1",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-25-000003",
+            "element": "PaymentsToAcquireProductiveAssets",
+            "period_end": "2025-09-30",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": true
+      }
+    ],
+    "trailing_value": 20
+  },
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 100,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000001",
+    "sources": []
+  }
+]
