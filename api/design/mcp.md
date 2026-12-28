@@ -10,7 +10,8 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
 calls count toward the quota. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)
-says why `/mcp` accepts the tokens of the OAuth sign-in. [The guide](../docs/mcp.md) says how to connect Claude.
+says why `/mcp` accepts the tokens of the OAuth sign-in. [The guide](../docs/mcp.md)
+says how to connect a client.
 
 Status: `/mcp` offers the three tools.
 
@@ -83,9 +84,13 @@ sequenceDiagram
 - **The claim `client_id` marks an OAuth token.** The token of a sign-in on our website lacks it.
   Every other route refuses a token with this claim
   ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
-- **A token works until it expires, one hour after its issue.** The check allows 30 more seconds for
-  clocks that differ. If a person disconnects a client, Supabase gives the client no new token. `api`
-  does not ask Supabase about each call, so the last token still works until it expires.
+- **A token works until it expires, one hour after its issue, even if its client lost the access.** `api`
+  does not ask Supabase about each call. The check allows 30 more seconds for clocks that differ.
+- **Two steps on Supabase stop new tokens.** The person revokes the grant of the client, or a
+  maintainer deletes the client. A deletion stops the client for every person
+  ([ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md), Amendment 1). The website has no
+  page to revoke a grant. A disconnect in the client is a step of the client, and no test shows that it
+  revokes the grant.
 - **A token names no audience of ours.** `api` cannot tell whether a client got the token for `/mcp`
   or for another server that names the same Supabase project. The MCP specification asks for this
   check. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md) accepts the gap in
