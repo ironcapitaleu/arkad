@@ -49,9 +49,9 @@ This ADR says "disconnect" for a revoked grant on Supabase. The local test in "S
 test shows that it revokes the grant. The website has no page to revoke a grant. So a person cannot end
 the access of a foreign client alone.
 
-If a person allowed a foreign client, a maintainer deletes the client in Supabase. "Decision" stays as it
-is for `development`. The answer of STA-1172 for `production` must also cover how a person ends the
-access of a client.
+If a person allowed a foreign client, a maintainer deletes the client in Supabase. This stops the client
+for every person who allowed it. "Decision" stays as it is for `development`. The answer of STA-1172 for
+`production` must also cover how a person ends the access of a client.
 
 A local test on 2026-12-28 with the image `supabase/gotrue:v2.200.0` and a Postgres 17 shows the effect.
 The test deleted the client with `DELETE /admin/oauth/clients/{id}`. A refresh before the deletion
@@ -67,6 +67,8 @@ got `400`:
   ([ADR 0207](0207-oauth-server-only-with-supabase-auth-2-198.md)).
 
 The last token still worked on Supabase Auth.
+
+The test did not use the dashboard of Supabase. No test shows that a deletion there has the same effect.
 
 ## Options Considered
 
