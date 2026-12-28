@@ -14,6 +14,8 @@
 //!   converts from a domain type.
 //! - [`quota_store`]: The [`QuotaStore`](quota_store::QuotaStore) port that counts calls against
 //!   the daily and the per-minute limit.
+//! - [`source_usage_store`]: The [`SourceUsageStore`](source_usage_store::SourceUsageStore) port that
+//!   counts the API calls of an account per source.
 //! - [`token_verifier`]: The [`TokenVerifier`](token_verifier::TokenVerifier) port that checks a
 //!   login token.
 //! - [`usage_history`]: The [`UsageHistory`](usage_history::UsageHistory) port that lists the
@@ -24,5 +26,6 @@ pub mod api_key_repository;
 pub mod company_data_source;
 pub mod from_domain;
 pub mod quota_store;
+pub mod source_usage_store;
 pub mod token_verifier;
 pub mod usage_history;

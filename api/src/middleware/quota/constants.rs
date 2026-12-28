@@ -1,14 +1,18 @@
 //! # Quota Constants
 //!
-//! Provides the names of the rate-limit headers, the lengths of the two windows, and the weight
-//! of a call.
+//! Provides the names of the rate-limit headers, the lengths of the two windows, the weight of a
+//! call, and the longest wait for the count per source.
 
 use std::num::NonZeroU32;
+use std::time::Duration;
 
 use axum::http::HeaderName;
 
 /// How much one `/v1` call counts against both limits.
 pub const CALL_WEIGHT: NonZeroU32 = NonZeroU32::MIN;
+
+/// The longest time that a response waits for the count of its call per source: 250 ms.
+pub const SOURCE_COUNT_WAIT: Duration = Duration::from_millis(250);
 
 /// The header that names each limit of the caller: `RateLimit-Policy`.
 pub const RATE_LIMIT_POLICY: HeaderName = HeaderName::from_static("ratelimit-policy");

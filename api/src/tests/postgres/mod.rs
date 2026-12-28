@@ -1,7 +1,7 @@
 //! # Postgres
 //!
 //! Provides the setup of the Postgres tests: the lock that runs them one at a time, the pool of
-//! the database in `DATABASE_URL`, and the reset of the test accounts.
+//! the database in `DATABASE_URL`, a pool without a database, and the reset of the test accounts.
 //!
 //! A Postgres test is `#[ignore]`, so it runs only with `--ignored`. It needs `DATABASE_URL` to
 //! name a database with the migrations of `supabase/migrations/`, such as the local stack.
@@ -48,6 +48,22 @@ pub async fn test_database() -> TestDatabase {
     TestDatabase { _lock: lock, pool }
 }
 
+/// Returns a pool whose connections fail at once, because nothing listens on the reserved port 1.
+///
+/// # Panics
+///
+/// Panics if the hardcoded URL is not valid.
+#[must_use]
+pub fn unreachable_pool() -> PgPool {
+    let config = PgConfig::new(
+        "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable",
+        NonZeroUsize::MIN,
+    )
+    .expect("Given a valid hardcoded URL, the parse should always succeed");
+    PgPool::new(&config)
+        .expect("Given a URL with `sslmode=disable`, building the pool should always succeed")
+}
+
 /// Deletes the counts and the test accounts, which deletes their keys, and creates the accounts
 /// again.
 async fn reset_test_accounts(pool: &PgPool) {
@@ -59,6 +75,13 @@ async fn reset_test_accounts(pool: &PgPool) {
     client
         .execute(
             "DELETE FROM access.api_usage WHERE account_id = ANY($1)",
+            &[(&accounts, Type::UUID_ARRAY)],
+        )
+        .await
+        .expect("Given the rights of the postgres role, the delete should always succeed");
+    client
+        .execute(
+            "DELETE FROM access.api_usage_by_source WHERE account_id = ANY($1)",
             &[(&accounts, Type::UUID_ARRAY)],
         )
         .await

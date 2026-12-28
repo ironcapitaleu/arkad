@@ -21,6 +21,8 @@
 //!   name.
 //! - [`api_key_record`]: The [`ApiKeyRecord`](api_key_record::ApiKeyRecord), the stored form of
 //!   one API key.
+//! - [`call_source`]: The [`CallSource`](call_source::CallSource), the API key or the connected apps
+//!   that a call came from.
 //! - [`channel`]: The [`Channel`](channel::Channel), the kind of credential of a call, and
 //!   the [`InvalidChannel`](channel::InvalidChannel) for a string that is not a channel.
 //! - [`cik`]: The [`Cik`](cik::Cik), the number that the SEC gives a company, and the
@@ -28,6 +30,8 @@
 //! - [`company_file`]: The [`CompanyFile`](company_file::CompanyFile), the figures of one company.
 //! - [`concept_id`]: The `snake_case` identifier of a canonical concept.
 //! - [`confidence`]: The resolution tier that produced a fact.
+//! - [`counted_call`]: The [`CountedCall`](counted_call::CountedCall), one API call with its source
+//!   and what the limits decided.
 //! - [`daily_usage`]: The [`DailyUsage`](daily_usage::DailyUsage), the calls of one account,
 //!   channel, and UTC day.
 //! - [`depth`]: The [`Depth`](depth::Depth) of data that a plan gives one channel.
@@ -46,6 +50,8 @@
 //! - [`quota`]: The [`QuotaRequest`](quota::QuotaRequest), the
 //!   [`QuotaDecision`](quota::QuotaDecision), and the [`QuotaState`](quota::QuotaState) of one
 //!   count of a quota store.
+//! - [`source_usage`]: The [`SourceUsage`](source_usage::SourceUsage), the calls of one account from
+//!   one source on one UTC day.
 //! - [`mod@unit`]: The unit of a fact as a string.
 //! - [`usage_key`]: The [`UsageKey`](usage_key::UsageKey) of the call count of one account,
 //!   channel, and UTC day, and the [`InvalidUsageKey`](usage_key::InvalidUsageKey) for a string
@@ -60,11 +66,13 @@ pub mod api_key;
 pub mod api_key_id;
 pub mod api_key_name;
 pub mod api_key_record;
+pub mod call_source;
 pub mod channel;
 pub mod cik;
 pub mod company_file;
 pub mod concept_id;
 pub mod confidence;
+pub mod counted_call;
 pub mod daily_usage;
 pub mod depth;
 pub mod exact_decimal;
@@ -75,6 +83,7 @@ pub mod pascal_case;
 pub mod period;
 pub mod protected_resource;
 pub mod quota;
+pub mod source_usage;
 pub mod unit;
 pub mod usage_key;
 pub mod window;
