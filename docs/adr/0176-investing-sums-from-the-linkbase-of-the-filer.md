@@ -100,7 +100,14 @@ capital expenditures are 428 million, because the purchases of real estate count
 
 1. If a filing has no stored label file, the transform reads the labels in its calculation file.
 2. If the filing has a label file, only that file gives labels.
-3. If the calculation file is not XML, it gives one finding, `InvalidCalculationFile`, and none for the labels.
+3. If the calculation file is not UTF-8 or not XML, it gives one finding, `InvalidCalculationFile`, and none for the labels.
+4. The word `consideration` in a label no longer says that a line is another purchase. Only `contingentconsideration` does. The
+   word says that the filer paid something, not what it bought. A schema or a label file also gives the labels of the notes, such
+   as "Total consideration for asset purchase" of Ascent Solar (0001193125-26-451929). Its cash flow statement says "Payments
+   on purchase of assets", so the line still counts.
+
+This widens decision 4 of Amendment 2 of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), which names the sources of the
+labels, and it narrows the words of its decision 1.
 
 **Options.**
 
@@ -113,21 +120,24 @@ capital expenditures are 428 million, because the purchases of real estate count
 
 Measured on 2026-12-28 on the 960 filings, once without the labels and once with them:
 
-- 35 values appear in 11 filings: 32 of `PretaxIncome`, as for Range Resources (0001193125-26-434351), and 3 of
-  `CapitalExpenditures`.
-- 11 values of `CapitalExpenditures` change in 8 filings. No value disappears.
-- In four of the 8, the filer has its own line "Capital expenditures", so the real estate next to it leaves the sum
+- 35 values appear in 11 filings. 32 are of `PretaxIncome`, because the label names the income before the tax
+  ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md), Amendment 3), as for Range Resources (0001193125-26-434351). 3 are
+  of `CapitalExpenditures`.
+- 10 values of `CapitalExpenditures` change in 7 filings. No value disappears.
+- In four of the 7, the filer has its own line "Capital expenditures", so the real estate next to it leaves the sum
   ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 4). These are Cousins, Getty Realty, Sealy Industrial
-  Partners IV, and Vivmark. In the other four, the label of a general name says that the line is another purchase (Amendment 2 of
+  Partners IV, and Vivmark. In the other three, the label of a general name says that the line is another purchase (Amendment 2 of
   that ADR).
-- Ascent Solar loses 32,015 USD of nine months of 2025 (0001193125-26-451929). One label of the line is "Purchase price paid", and
-  another is "Payments on purchase of assets". Amendment 2 of ADR 0177 names this limit for a file that gives each label.
+- Decision 4 changes no value of `CapitalExpenditures` in the Notes files 2026_02, 2026_05, and 2026_08.
 - The members of these filings also get their labels.
+- `TRANSFORM_VERSION` goes to 73. The stored values change only after a full replay.
 
 ### Sources
 
 - A local program that ran `ParseInstanceFiling` and `StandardizeFiling` on the stored files of the 960 filings, on 2026-12-28.
-  The program was not committed.
+  This program also held the change of [#1164](https://github.com/ironcapitaleu/arkad/pull/1164), accessed 2026-12-28, which was not
+  on `main`. A second run on the 19 filings with a change, without #1164, gave the same changes. A third run with
+  decision 4 removed the change of Ascent Solar. The programs were not committed.
 
 ## Options Considered
 

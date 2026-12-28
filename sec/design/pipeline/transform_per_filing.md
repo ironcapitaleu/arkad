@@ -249,7 +249,7 @@ is the day of the daily index, as "Where Units Come From" of the job design give
    the filing, the filing is not part of the unit. A later run writes the day again when it
    arrives.
 4. For each filing, it reads the stored label file `lab.xml` by `labels_key`. If the store holds
-   none, `labels` is `None`, and the parse reads the labels in the calculation file of step 5. This file is the schema of
+   none, `labels` is `None`, and the parse reads the labels in the calculation file of step 5. This file can be the schema of
    a filer that puts its linkbases there (Amendment 3 of
    [ADR 0176](../../../docs/adr/0176-investing-sums-from-the-linkbase-of-the-filer.md)). If it holds no label either, the
    filing gives no `member_labels` row and no `line_labels`. If the label file is not

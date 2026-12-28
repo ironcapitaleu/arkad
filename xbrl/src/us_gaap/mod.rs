@@ -11108,9 +11108,10 @@ mod tests {
             "Purchase of tangible and intangible assets",
             "Purchase of intangible and tangible assets",
             "Purchase of capital and intangible assets",
+            "Total consideration for asset purchase",
         ];
 
-        let expected_result = vec![LineSort::Counted; 17];
+        let expected_result = vec![LineSort::Counted; 18];
 
         let result = sorts_of_productive_assets(&labels);
 

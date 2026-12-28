@@ -134,7 +134,7 @@ store holds today.
 | `candidates` | Standardized candidate of one filing, blocked ones included | `as_is_facts` | Standardize filing |
 | `filing_templates` | Industry template of one filing, or of one segment member of it | `as_is_facts` and `filings` | Standardize filing |
 | `standardized_facts` | `StandardizedFact` | `candidates`, `filings`, and `filing_templates` | Standardize series |
-| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing | Parse filing |
+| `member_labels` | Label of one member of an axis in one filing and role | Notes `tag.tsv`, or the `lab.xml` of the filing, or its `cal.xml` if it has no `lab.xml` | Parse filing |
 | `findings` | `UndeclaredFamily`, `UnmappedRow`, `InvalidLabelFile`, `InvalidCalculationFile`, `RoundedValue`, `Conflict`, `Gap`, `Overlap`, `Restatement`, `ProductTotal`, `SuspiciousPeriod`, `RollUpMismatch`, `NegativeOther`, `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, or `MissingReport` finding | The parser and both standardize steps | Parse filing, standardize filing, standardize series |
 | `taxonomy_elements` | Element of one taxonomy release | `Taxonomy::elements()` and `RemovedElements::removed_elements()` | The binary `taxonomy_elements`, once per release |
 | `segment_axes` | Segment axis of one taxonomy release, or member of that axis with a role | `SegmentAxes::segment_axes()` and `SegmentAxes::member_roles()` | The binary `taxonomy_elements`, once per release |
@@ -470,23 +470,23 @@ The two paths give these labels:
 | Path | Raw document | Members | Roles |
 | ---- | ------------ | ------- | ----- |
 | Backfill | Notes `tag.tsv`, column `tlabel` | Each member that a `dim.tsv` row of the filing names | `label` only |
-| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels` | Each member that the file labels | `label` and `terseLabel` |
+| New filing | The `lab.xml` of the filing, read from `raw_xbrl_labels`. If the store holds none, its `cal.xml`, read from `raw_xbrl_calculations`, which can be the schema with the labels | Each member that the file labels | `label` and `terseLabel` |
 
 - The Notes reader joins a member of `dim.tsv`, such as `AmericasSegment`, to the `tag.tsv` row of
   `AmericasSegmentMember` or `AmericasSegmentDomain`. It takes the row of the filing (`custom` 1,
   `version` the accession number). If the filing defines no such tag, it takes the standard tag
   (`custom` 0) of the latest taxonomy year, the part of `version` after `/`. A tag of another filing never counts. The `tlabel` of a standard tag is the
   label of the taxonomy, not of the filing.
-- The parse of `lab.xml` keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
+- The parse of this file keeps a label only if its `xml:lang` is `en-US` in any letter case, the language that the
   EDGAR Filer Manual requires for every label. If the file gives a member two labels in one role,
   the label of the first arc counts.
-- A filing without `lab.xml`, or without a member, writes no row and no error. If the `lab.xml` is
+- A filing without a label in these files, or without a member, writes no row and no error. If the `lab.xml` is
   not UTF-8 or not XML, the filing keeps its facts, writes no `member_labels` row, and writes an
   `InvalidLabelFile` finding.
 - **Which source wins.** A read runs the steps of [Current Facts](#current-facts) per filing,
   member, and role, over the units that hold a row for them. So the row of an instance unit wins.
   A Notes row counts if no instance unit holds a row for that member and role, for example if the
-  store holds no `lab.xml` for the filing.
+  stored files of the filing hold no label for it.
 
 ### `taxonomy_elements`
 

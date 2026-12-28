@@ -50,7 +50,8 @@ pub enum Finding {
         reason: String,
     },
     /// The calculation file `cal.xml` of the filing is not UTF-8, is not XML, or has a link, a
-    /// locator, or an arc that breaks a rule, so the filing has no filed sum. The facts of the filing
+    /// locator, or an arc that breaks a rule, so the filing has no filed sum and no line label. If the
+    /// filing has no label file and this file is not UTF-8 or not XML, it also has no member label. The facts of the filing
     /// stay.
     InvalidCalculationFile {
         /// The filing.

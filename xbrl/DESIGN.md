@@ -161,7 +161,7 @@ Rules of the layout:
   locator, or arc breaks a rule, because a sum that misses a line can look complete. The caller then
   gives `Finding::InvalidCalculationFile`, and the filing keeps its facts.
 
-**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` (`&str`), the XML text of one calculation file `cal.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
+**Crate boundary**: `xbrl::adapter::edgar` takes the XML text of one instance (`&str`), the XML text of one label file `lab.xml` or of one schema with the labels (`&str`), the XML text of one calculation file `cal.xml` (`&str`), the rows of one Notes filing, or a raw JSON body (`&serde_json::Value`), NOT an `SecResponse`. The `sec` crate owns HTTP, rate limiting, and response handling. `xbrl` has zero network dependencies. Its XML parser is pure Rust and needs no system library.
 
 ### Types That Change
 
@@ -2601,7 +2601,8 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
 - **Labels.** A name that counts only through a word of `general`, such as `productiveasset`, does not say what the filer
   bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
   with a word of `general` repeats the name of the element, so it names no other purchase. The
-  caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
+  caller passes the labels as `LineLabels`: from the `pre` rows of the statements, from the label file, or
+  from the schema of a filer without a label file.
 - **Unclear names.** If the filing has no value of any rule for the period, `LineWords::sort_unclear` reads more about each
   line with an unclear name. A counted word before "net of", "excludes", or "excluding" counts, because the rest of the name
   says only what the amount leaves out. Otherwise the words for labels sort the name and the labels: a counted word
