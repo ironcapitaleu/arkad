@@ -417,13 +417,22 @@ mod tests {
         input: ParsedFiling,
         element: CanonicalElementKind,
     ) -> Vec<(String, BigDecimal)> {
-        output_of(input)
-            .await
+        values_in(&output_of(input).await, element)
+    }
+
+    /// Returns the rule and the value of each candidate of `element` in `output`.
+    fn values_in(
+        output: &StandardizedFiling,
+        element: CanonicalElementKind,
+    ) -> Vec<(String, BigDecimal)> {
+        output
             .candidates
-            .into_iter()
+            .iter()
             .filter(|candidate| candidate.concept == element)
-            .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
+            .filter_map(|candidate| match &candidate.value {
+                CandidateValue::Reported { value, .. } => {
+                    Some((candidate.rule.to_string(), value.clone()))
+                }
                 CandidateValue::Blocked => None,
             })
             .collect()
@@ -450,21 +459,6 @@ mod tests {
             .into_parts()
             .1
             .expect("Given a computed state, the output should always be present")
-    }
-
-    /// Returns the first value of `element` in `output`.
-    fn first_value(
-        output: &StandardizedFiling,
-        element: CanonicalElementKind,
-    ) -> Option<BigDecimal> {
-        output
-            .candidates
-            .iter()
-            .filter(|candidate| candidate.concept == element)
-            .find_map(|candidate| match &candidate.value {
-                CandidateValue::Reported { value, .. } => Some(value.clone()),
-                CandidateValue::Blocked => None,
-            })
     }
 
     #[tokio::test]
@@ -968,10 +962,19 @@ mod tests {
             ..quarterly_report("5812", facts)
         };
 
-        let expected_result = [
-            Some(BigDecimal::from(1_614_000_000)),
-            Some(BigDecimal::from(-324_000_000)),
-            Some(BigDecimal::from(-1_411_000_000)),
+        let expected_result = vec![
+            (
+                "us-gaap/proven-sum/operating-cash-flow@1".to_owned(),
+                BigDecimal::from(1_614_000_000),
+            ),
+            (
+                "us-gaap/proven-sum/investing-cash-flow@1".to_owned(),
+                BigDecimal::from(-324_000_000),
+            ),
+            (
+                "us-gaap/proven-sum/financing-cash-flow@1".to_owned(),
+                BigDecimal::from(-1_411_000_000),
+            ),
         ];
 
         let output = output_of(input).await;
@@ -980,7 +983,8 @@ mod tests {
             CashFlowConcept::InvestingCashFlow,
             CashFlowConcept::FinancingCashFlow,
         ]
-        .map(|flow| first_value(&output, flow.element()));
+        .map(|flow| values_in(&output, flow.element()))
+        .concat();
 
         assert_eq!(result, expected_result);
     }

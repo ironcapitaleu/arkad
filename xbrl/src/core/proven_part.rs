@@ -189,8 +189,8 @@ impl Proof {
 /// dividend.
 ///
 /// The effect of exchange rates is proven if one sum adds it to the change in cash with the weight 1 and passes test 3.
-/// No sum of the filer adds another part of the effect that has a value. No other line of the sum with a value holds its
-/// own effect, by its name or by the sum of the filer below it. For example, Restaurant Brands International Limited
+/// No sum of the filer adds another part of the effect that has a value. No other line of the sum with a value is or
+/// holds an effect, by its name or by the sums of the filer below it. For example, Restaurant Brands International Limited
 /// Partnership reports the effect of 16 million USD in its cash flow statement. It repeats the amount in a note as the
 /// effect on disposal groups.
 ///
@@ -3513,6 +3513,32 @@ mod tests {
             &sums,
             &LineLabels::default(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_effect_of_the_statement_when_a_subtotal_excludes_the_effect() {
+        let subtotal = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect";
+        let facts = [
+            (FLOWS, -121),
+            (subtotal, -121),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -105),
+        ];
+        let sums = [
+            (subtotal, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(16),
+            "us-gaap/proven-part/exchange-rate-effect@1".to_string(),
+        )];
+
+        let result = exchange_rate_effect(&facts, &sums);
 
         assert_eq!(result, expected_result);
     }
