@@ -69,6 +69,14 @@ mod tests {
         .await;
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn should_count_every_call_when_calls_run_at_the_same_time() {
+        contract::should_count_every_call_when_calls_run_at_the_same_time(
+            FakeSourceUsageStore::default(),
+        )
+        .await;
+    }
+
     #[tokio::test]
     async fn should_list_only_the_account_from_the_first_day_on_when_others_have_calls() {
         contract::should_list_only_the_account_from_the_first_day_on_when_others_have_calls(

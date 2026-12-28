@@ -7,8 +7,8 @@ adapter, how an adapter in another crate uses it, how a database error becomes a
 how migrations and tests reach a database. The ADRs below hold the decisions and their reasons.
 
 Status: `supabase/migrations/` holds the migrations of the access tables. `storage` holds the
-Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStore`, and
-`PgAccountPlanRepository`.
+Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStore`,
+`PgSourceUsageStore`, and `PgAccountPlanRepository`.
 
 | Decision | Record |
 | -------- | ------ |
@@ -154,6 +154,7 @@ The adapters live in `api`, next to their ports
 | `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and reads the names of the other active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
 | `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers. `get` reads the calls of one account, channel, and UTC day |
 | `PgQuotaStore` | `UsageHistory` | `list_since` reads the calls of one account and channel per UTC day, from a first day on. The route `GET /v1/account/usage` shows them ([ADR 0210](../../../docs/adr/0210-usage-route-under-v1-account.md)) |
+| `PgSourceUsageStore` | `SourceUsageStore` | `count` adds one call to the row of its account, call source, and UTC day. `list_since` reads the rows of one account from a first day on ([ADR 0212](../../../docs/adr/0212-calls-per-source-in-their-own-table.md)) |
 | `PgAccountPlanRepository` | `AccountPlanRepository` | None yet. `get` returns `Free` for every account, until the epic "MVP Payments and Account Area" stores the subscriptions |
 
 At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the
@@ -185,10 +186,6 @@ through a cache, so `get` runs at most once per minute per key and instance.
 `PgQuotaStore` counts a call in one statement, outside a transaction. The upsert locks the row of
 the account, channel, and day, so calls at the same time wait on each other, and the limits hold.
 
-`PgSourceUsageStore` counts the same call for its source with a second upsert, next to the handler.
-If that count fails, the quota step logs the `warn` event `api_source_count_failed`, and the call
-goes on.
-
 - A call whose weight alone passes a limit gets no upsert. The upsert checks the limits on its
   update path only, so without this check the first call of a day would count past a limit.
 - If the upsert returns no counts, a limit rejected the call, and the upsert wrote nothing. The
@@ -202,8 +199,12 @@ goes on.
   The adapter binds `NULL`, so `now()` of the database sets the UTC day and the clock minute. Only
   the Postgres tests bind a time, so the contract checks can choose the day and the minute.
 
+`PgSourceUsageStore` counts the same call for its call source with a second upsert, at the same time
+as the handler. It also counts a rejected call. If that count fails, the quota step logs the `warn`
+event `api_source_count_failed`, and the call goes on.
+
 `main` builds one `PgPool` from `DATABASE_URL` and passes `PgApiKeyRepository`,
-`PgAccountPlanRepository`, and `PgQuotaStore` on it to `AppState`. The middleware and the handlers
+`PgAccountPlanRepository`, `PgQuotaStore`, and `PgSourceUsageStore` on it to `AppState`. The middleware and the handlers
 hold the adapters as ports, so their tests keep using the fakes.
 
 The contract checks of each port run against the adapter too. A Postgres test of an adapter
@@ -324,15 +325,15 @@ The table keeps each row for 400 days after its UTC day
 ([ADR 0118](../../../docs/adr/0118-pg-cron-deletes-expired-usage-rows.md)).
 
 The job calls `access.delete_expired_api_usage()`. The function deletes the rows of both
-usage tables whose `day` lies more than 400 days before the current UTC day, so the row of 400 days ago stays. Only `postgres`
-can run the function. The Postgres tests of `PgQuotaStore` and
-`PgSourceUsageStore` call it inside one transaction, so
-`now()` gives the same day to the insert and to the delete.
+usage tables whose `day` lies more than 400 days before the current UTC day. The row of 400 days ago
+stays. Only `postgres` can run the function. The Postgres tests of `PgQuotaStore` and
+`PgSourceUsageStore` call it inside one transaction, so `now()` gives the same day to the insert and
+to the delete.
 
 ### `access.api_usage_by_source`
 
-One row per account, source, and UTC day, for the account area. No limit reads the table. A source
-is an API key, or all connected apps of the account together. `key_id` is null for the connected
+One row per account, call source, and UTC day, for the account area. No limit reads the table. A call
+source is an API key, or all connected apps of the account together. `key_id` is null for the connected
 apps. The unique constraint on `(account_id, day, key_id)` treats two nulls as equal, so the
 connected apps have one row per day. The table has no foreign key.
 

@@ -7,7 +7,7 @@ use jiff::civil::Date;
 use crate::shared::call_source::CallSource;
 
 /// The calls of one account from one source on one UTC day, for the account area.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SourceUsage {
     /// What the calls came from.
     pub source: CallSource,

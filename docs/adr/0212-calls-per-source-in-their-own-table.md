@@ -26,9 +26,12 @@ that a limit rejects leaves no trace.
    the allowed calls, and the calls that each limit rejected. A source is an API key, or all
    connected apps together.
 2. **The counts never decide on a call.** If a count fails, the API logs it, and the call goes on.
-3. **The count runs next to the handler**, so an allowed call waits only if the handler ends first.
+3. **The count runs at the same time as the handler, in its own task.** The response waits for it
+   for 250 ms at most. A count that takes longer goes on after the response.
 4. **A new port, `SourceUsageStore`, writes and lists the counts.** `QuotaStore` stays unchanged.
 5. **Calls of the website are not in the table.**
+6. **A row stays 400 days**, as the rows of `access.api_usage` do
+   ([ADR 0117](0117-usage-rows-stay-400-days.md)), and the same daily job deletes it.
 
 ## Options Considered
 
@@ -41,8 +44,10 @@ that a limit rejects leaves no trace.
 ## Consequences
 
 - Each API call costs one more small write, also a call that a limit rejects.
+- Cloud Run gives an instance no CPU between requests. A count that is still open after its response
+  can wait for the next request, or get lost if the instance stops.
 - The sum of the calls per source can be lower than the calls in `access.api_usage` if a count
-  failed.
+  failed or got lost.
 - There are no counts per source for the days before the deploy.
 
 ## Open Questions

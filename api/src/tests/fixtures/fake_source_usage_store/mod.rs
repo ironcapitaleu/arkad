@@ -17,11 +17,13 @@ use crate::traits::source_usage_store::SourceUsageStore;
 /// An in-memory [`SourceUsageStore`].
 ///
 /// It passes the checks in `tests::contracts::source_usage_store`.
-/// [`FakeSourceUsageStore::failing`] creates one whose counts fail.
+/// [`FakeSourceUsageStore::failing`] creates one whose counts fail, and
+/// [`FakeSourceUsageStore::stuck`] one whose counts never end.
 #[derive(Debug, Default)]
 pub struct FakeSourceUsageStore {
     rows: Mutex<Vec<(AccountId, SourceUsage)>>,
     write_error: Option<WriteError>,
+    is_stuck: bool,
 }
 
 impl FakeSourceUsageStore {
@@ -30,6 +32,15 @@ impl FakeSourceUsageStore {
     pub fn failing(error: WriteError) -> Self {
         Self {
             write_error: Some(error),
+            ..Self::default()
+        }
+    }
+
+    /// Creates an empty store whose [`count`](SourceUsageStore::count) never returns.
+    #[must_use]
+    pub fn stuck() -> Self {
+        Self {
+            is_stuck: true,
             ..Self::default()
         }
     }
@@ -44,6 +55,9 @@ impl FakeSourceUsageStore {
 #[async_trait]
 impl SourceUsageStore for FakeSourceUsageStore {
     async fn count(&self, call: CountedCall) -> Result<(), WriteError> {
+        if self.is_stuck {
+            std::future::pending::<()>().await;
+        }
         if let Some(error) = &self.write_error {
             return Err(error.clone());
         }

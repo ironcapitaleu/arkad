@@ -5,8 +5,8 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The names of the rate-limit headers, the lengths of the two windows, and the
-//!   weight of a call.
+//! - [`constants`]: The names of the rate-limit headers, the lengths of the two windows, the
+//!   weight of a call, and the longest wait for the count per source.
 
 use std::sync::Arc;
 
@@ -34,6 +34,7 @@ pub mod constants;
 
 pub use constants::{
     CALL_WEIGHT, RATE_LIMIT, RATE_LIMIT_POLICY, SECONDS_PER_DAY, SECONDS_PER_MINUTE,
+    SOURCE_COUNT_WAIT,
 };
 
 /// Counts the call once with [`QuotaStore::consume`], before the handler runs, and sets the
@@ -58,8 +59,9 @@ pub use constants::{
 /// set to the `t` of that window.
 ///
 /// If the request holds a [`CallSource`], the [`SourceUsageStore`] counts the call too, also one that a
-/// limit rejects. That count runs next to the handler. It never changes the answer: if it fails,
-/// the middleware logs the cause, and without a store it does not run.
+/// limit rejects. That count runs at the same time as the handler, and the response waits for it for
+/// [`SOURCE_COUNT_WAIT`] at most. It never changes the answer: if it fails, the middleware logs the
+/// cause, and without a store it does not run.
 ///
 /// # Errors
 ///
@@ -105,7 +107,7 @@ pub async fn enforce_quota(
         .extensions()
         .get::<CallSource>()
         .map(|source| CountedCall::new(&quota_request, *source, &decision));
-    let source_count = count_source(source_usage_store, counted_call, &path);
+    let source_count = count_source(source_usage_store, counted_call, path.clone());
     let (mut response, state) = match decision {
         QuotaDecision::Allowed(state) => {
             let (response, ()) = tokio::join!(next.run(request), source_count);
@@ -121,21 +123,27 @@ pub async fn enforce_quota(
 }
 
 /// Counts `counted_call` for its source, or logs the cause if the count fails.
+///
+/// The count runs in its own task. So it goes on if the client disconnects, or if it takes longer
+/// than [`SOURCE_COUNT_WAIT`], when this function returns.
 async fn count_source(
     source_usage_store: Option<Arc<dyn SourceUsageStore>>,
     counted_call: Option<CountedCall>,
-    path: &str,
+    path: String,
 ) {
     let (Some(store), Some(counted_call)) = (source_usage_store, counted_call) else {
         return;
     };
-    if let Err(error) = store.count(counted_call).await {
-        tracing::warn!(
-            event = %ApiEvent::SourceCountFailed,
-            message = %format!("[FailedSourceCount] Failed to count the call for its source, Caused by: {error}"),
-            context = %json!({ "path": path }),
-        );
-    }
+    let count = tokio::spawn(async move {
+        if let Err(error) = store.count(counted_call).await {
+            tracing::warn!(
+                event = %ApiEvent::SourceCountFailed,
+                message = %format!("[FailedSourceCount] Failed to count the call for its source, Caused by: {error}"),
+                context = %json!({ "path": path }),
+            );
+        }
+    });
+    let _ = tokio::time::timeout(SOURCE_COUNT_WAIT, count).await;
 }
 
 /// Returns the `429` error of a call that the limit of `window` rejected, with `Retry-After` set
@@ -298,6 +306,14 @@ mod tests {
                 source_usage_store: Arc::new(FakeSourceUsageStore::failing(WriteError::from(
                     BackendError::unreachable_storage("the made-up store is down"),
                 ))),
+                ..Self::new()
+            }
+        }
+
+        /// A store whose counts per source never end.
+        fn stuck_for_sources() -> Self {
+            Self {
+                source_usage_store: Arc::new(FakeSourceUsageStore::stuck()),
                 ..Self::new()
             }
         }
@@ -479,7 +495,27 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_count_no_source_when_a_login_token_of_the_website_calls() {
+    async fn should_count_a_rejection_for_the_api_key_when_the_daily_limit_rejects_the_call() {
+        let setup = Setup::new();
+        setup.use_daily_limit().await;
+        setup.clock.set(at(30, 14, 31, 39));
+
+        let expected_result = vec![SourceUsage {
+            source: SOURCE,
+            day: date(2026, 10, 30),
+            calls: 0,
+            day_rejected: 1,
+            minute_rejected: 0,
+        }];
+
+        setup.call_with_api_key().await;
+        let result = setup.source_usages().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_no_source_when_the_request_holds_no_call_source() {
         let setup = Setup::new();
 
         let expected_result = Vec::new();
@@ -500,6 +536,22 @@ mod tests {
 
         let response = setup.call_with_api_key().await;
         let result = (response.status(), setup.handler_runs());
+
+        assert_eq!(result, expected_result);
+    }
+
+    // Paused time jumps to the next timer, so the test does not wait. Without a limit on the wait,
+    // the outer timeout ends the call.
+    #[tokio::test(start_paused = true)]
+    async fn should_answer_the_call_when_the_count_for_its_source_never_ends() {
+        let setup = Setup::stuck_for_sources();
+        let longest_wait = SOURCE_COUNT_WAIT * 2;
+
+        let expected_result = Ok(StatusCode::OK);
+
+        let result = tokio::time::timeout(longest_wait, setup.call_with_api_key())
+            .await
+            .map(|response| response.status());
 
         assert_eq!(result, expected_result);
     }

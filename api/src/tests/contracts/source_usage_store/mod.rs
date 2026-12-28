@@ -4,9 +4,12 @@
 //! store.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use jiff::civil::{Date, date};
 use pretty_assertions::assert_eq;
+use tokio::sync::Barrier;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 use crate::shared::account_id::AccountId;
@@ -120,20 +123,46 @@ pub(crate) async fn should_count_each_source_apart_when_an_account_has_more_than
         ..allowed_call()
     });
 
-    let expected_result = [
-        one_call(api_key(1)).source,
-        one_call(api_key(2)).source,
-        one_call(CallSource::ConnectedApp).source,
-    ]
-    .into_iter()
-    .collect::<HashSet<_>>();
+    let expected_result = HashSet::from([
+        one_call(api_key(1)),
+        one_call(api_key(2)),
+        one_call(CallSource::ConnectedApp),
+    ]);
 
     count(&store, &calls).await;
-    let result = list(&store)
-        .await
-        .into_iter()
-        .map(|usage| usage.source)
-        .collect::<HashSet<_>>();
+    let result: HashSet<SourceUsage> = list(&store).await.into_iter().collect();
+
+    assert_eq!(result, expected_result);
+}
+
+/// No count is lost when calls run at the same time.
+///
+/// The check starts 20 calls of one source, each as its own task. A barrier holds every task until
+/// all 20 have started, so on a multi-thread runtime the calls overlap.
+pub(crate) async fn should_count_every_call_when_calls_run_at_the_same_time<
+    S: SourceUsageStore + 'static,
+>(
+    store: S,
+) {
+    let store = Arc::new(store);
+    let start = Arc::new(Barrier::new(20));
+    let mut calls = JoinSet::new();
+    for _ in 0..20 {
+        let store = Arc::clone(&store);
+        let start = Arc::clone(&start);
+        calls.spawn(async move {
+            start.wait().await;
+            count(store.as_ref(), &[allowed_call()]).await;
+        });
+    }
+
+    let expected_result = vec![SourceUsage {
+        calls: 20,
+        ..one_call(CallSource::ConnectedApp)
+    }];
+
+    calls.join_all().await;
+    let result = list(store.as_ref()).await;
 
     assert_eq!(result, expected_result);
 }

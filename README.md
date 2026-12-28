@@ -71,8 +71,9 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `API_PUBLIC_URL`, `PLAN_
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
 - After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`. On `/mcp`, the messages that a client sends on its own do not count ([`mcp.md`](api/design/mcp.md)).
   - Every response after the count carries `RateLimit-Policy` and `RateLimit` for the `day` and the `minute` window, such as `RateLimit: "day";r=876;t=40213, "minute";r=57;t=21`. `r` is the calls left, and `t` the seconds until the window resets. The day resets at 00:00 UTC.
-  - A call past the daily limit gets `429` with the code `quota_exceeded`. A call past the per-minute limit gets `429` with the code `rate_limited`. Both carry `Retry-After` with the `t` of that window, and the problem body names the window in `policy` and its reset in `resets_at`. The call does not count, and the handler does not run.
-  - A failed count gets `500`, and the handler does not run.
+  - A call past the daily limit gets `429` with the code `quota_exceeded`. A call past the per-minute limit gets `429` with the code `rate_limited`. Both carry `Retry-After` with the `t` of that window, and the problem body names the window in `policy` and its reset in `resets_at`. The call does not count toward a limit, and the handler does not run.
+  - The middleware also counts each call for its API key, or for the connected apps of the account, in its own table. That count includes the calls that a limit rejects. A failed count there changes no answer ([ADR 0212](docs/adr/0212-calls-per-source-in-their-own-table.md)).
+  - A failed count toward the limits gets `500`, and the handler does not run.
 
 The repository holds the spec in `api/openapi.json`, and a test fails if the generated spec differs from it. If you change a route, write the file again and commit it: `UPDATE_OPENAPI=1 cargo test -p api --test it -- openapi::`.
 

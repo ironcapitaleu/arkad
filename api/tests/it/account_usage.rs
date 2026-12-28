@@ -1,8 +1,8 @@
 //! # Account Usage Integration Tests
 //!
 //! Sends requests to `GET /v1/account/usage` through the router of the crate. A `FakeTokenVerifier`
-//! checks the login tokens, a `FakeAccountPlanRepository` holds the plans, and a `FakeQuotaStore`
-//! counts and lists the calls.
+//! checks the login tokens, a `FakeAccountPlanRepository` holds the plans, a `FakeQuotaStore`
+//! counts and lists the calls, and a `FakeSourceUsageStore` counts them per source.
 //!
 //! ## External Dependencies
 //!
@@ -18,15 +18,18 @@ use api::shared::channel::Channel;
 use api::shared::quota::QuotaRequest;
 use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
 use api::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+use api::tests::fixtures::fake_source_usage_store::FakeSourceUsageStore;
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
 use api::tests::fixtures::sample_plan_limits::sample_plan_limits;
 use api::traits::quota_store::QuotaStore;
+use api::traits::source_usage_store::SourceUsageStore;
 use api::traits::token_verifier::VerifiedToken;
 use axum::body::Body;
 use axum::http::header::AUTHORIZATION;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -142,6 +145,20 @@ async fn should_not_count_as_an_api_call_when_the_website_reads_the_usage() {
 
     let (_, body) = get_usage(state(&store), LOGIN_TOKEN).await;
     let result = total_calls(&body);
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_count_no_source_when_the_website_reads_the_usage() {
+    let store = quota_store();
+    let source_usage_store = Arc::new(FakeSourceUsageStore::default());
+    let state = state(&store).with_source_usage_store(Arc::clone(&source_usage_store) as _);
+
+    let expected_result = Ok(Vec::new());
+
+    let _ = get_usage(state, LOGIN_TOKEN).await;
+    let result = source_usage_store.list_since(account_id(), Date::MIN).await;
 
     assert_eq!(result, expected_result);
 }

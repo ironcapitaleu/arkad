@@ -169,6 +169,12 @@ mod tests {
         run_check!(should_list_only_the_account_from_the_first_day_on_when_others_have_calls);
     }
 
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_count_every_call_when_calls_run_at_the_same_time() {
+        run_check!(should_count_every_call_when_calls_run_at_the_same_time);
+    }
+
     // The retention job of `supabase/migrations` deletes the rows of this store, so its test runs
     // with the Postgres tests of the store.
     #[tokio::test]
