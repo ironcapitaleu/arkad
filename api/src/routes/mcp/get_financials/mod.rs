@@ -47,8 +47,11 @@ const QUARTERS_PER_YEAR: usize = 4;
 /// The input of the tool `get_financials`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 pub struct GetFinancialsInput {
-    /// The CIK of the company, 1 to 10 digits, such as `320193`.
-    pub cik: String,
+    /// The company: its ticker in capital letters, such as `AAPL`, its full name, such as
+    /// `Apple Inc.`, or its CIK, such as `320193`.
+    // The input also accepts the name `cik`. A doc comment here shows in the schema of the tool.
+    #[serde(alias = "cik")]
+    pub company: String,
     /// Fiscal years or fiscal quarters. Default `annual`.
     #[serde(default)]
     pub period: PeriodKind,
@@ -235,7 +238,7 @@ mod tests {
 
     fn input(lines: &[&str]) -> GetFinancialsInput {
         GetFinancialsInput {
-            cik: "1".to_owned(),
+            company: "1".to_owned(),
             period: PeriodKind::Annual,
             periods: None,
             lines: Some(lines.iter().map(|&line| line.to_owned()).collect()),
