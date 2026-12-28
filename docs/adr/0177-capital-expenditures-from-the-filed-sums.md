@@ -396,7 +396,7 @@ with the investing lines of its filing. None of these lines is a purchase of pro
   "purchase of trucks and licenses". None of the 63 zeros shows this case.
 - "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
   (0000804269-26-000029).
-- `TRANSFORM_VERSION` goes to 68. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
 
 ## Options Considered
 

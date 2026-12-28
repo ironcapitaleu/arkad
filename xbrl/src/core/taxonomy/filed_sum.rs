@@ -250,11 +250,21 @@ impl LineWords {
         let own_words = self.without_ignored(name);
         let is_new = |word: &&str| !self.vague_labels.contains(word) || !own_words.contains(*word);
         let new_words: Vec<&str> = self.unclear_labels.iter().copied().filter(is_new).collect();
-        let repeats_the_name = self.names_a_counted_line(&own_words)
-            && !self.has_a_word_outside_others(label, self.unclear_labels);
+        let own_counted_words: Vec<&str> = [
+            self.counted,
+            self.counted_labels,
+            self.counted_unclear_labels,
+        ]
+        .concat()
+        .into_iter()
+        .filter(|word| own_words.contains(*word))
+        .collect();
+        let words = self.without_ignored(label);
         self.has_a_word_outside_others(label, self.possible_purchases)
             || self.has_a_word_outside_others(label, &new_words)
-            || (self.names_a_counted_line(&self.without_ignored(label)) && !repeats_the_name)
+            || self.names_a_counted_line(&without_words(&words, &own_counted_words))
+            || (self.has_a_word_outside_others(label, self.unclear_labels)
+                && self.names_a_counted_line(&words))
     }
 
     /// Returns `true` if `text`, a name or a label, has one of `words` outside the words of `other_labels`.
@@ -728,6 +738,43 @@ mod tests {
      {
         let name = "OtherPayments";
         let labels = ["Loans and tools", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_one_label_only_repeats_the_counted_word_of_the_name() {
+        let name = "LoanForTools";
+        let labels = ["Loan for tools", "Cash placed in trust"];
+
+        let expected_result = LineSort::NotCounted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_label_adds_a_counted_word_to_the_one_of_the_name() {
+        let name = "LoanForTools";
+        let labels = ["Loan for tools and a workshop", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_label_repeats_a_counted_word_and_a_vague_word_of_the_name()
+     {
+        let name = "VariousLoansForTools";
+        let labels = ["Various tools and trust", "Cash placed in trust"];
 
         let expected_result = LineSort::Unclear;
 
