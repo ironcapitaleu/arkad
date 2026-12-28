@@ -34,5 +34,17 @@
     "filed": "2023-05-10",
     "trailing_value": 110000000,
     "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2023-06-30",
+    "concept": "Revenue",
+    "value": 90000000,
+    "derived": false,
+    "filing_id": "sec:0000000002-23-000001",
+    "filed": "2023-05-10",
+    "trailing_value": 90000000,
+    "sources": []
   }
 ]

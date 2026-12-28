@@ -1,5 +1,5 @@
 {
-  "description": "Checks that step 6 compares the entries with the revenue in the currency of the balance sheet. The company has a `Revenue` in EUR and in USD with one period end, current `Assets` in USD, and old ones in EUR. The entries in USD add up to 200, twice the revenue of 100 USD, and `Products` equals `Cloud` plus `Devices`, so it goes.",
+  "description": "Checks that step 6 compares the entries with the revenue in the currency of the balance sheet. Company 9 has a `Revenue` in EUR and in USD with one period end, current `Assets` in USD, and old ones in EUR. The entries in USD add up to 200, twice the revenue of 100 USD, and `Products` equals `Cloud` plus `Devices`, so it goes. Company 10 has the same entries, but a later `Revenue` in EUR. So its currency is EUR, no revenue in USD counts, and `Products` stays.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

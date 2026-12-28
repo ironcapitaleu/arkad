@@ -1,5 +1,5 @@
 {
-  "description": "Two Revenue values in EUR and USD share the latest period end. The company has current Assets in USD and old ones in EUR, so USD is the currency, and the lines hold only USD values.",
+  "description": "Company 1: two Revenue values in EUR and USD share the latest period end. The company has current Assets in USD and old ones in EUR, so USD is the currency, and the lines hold only USD values. Company 2 has a later Revenue value in EUR, so EUR counts, although it has Assets only in USD.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}
