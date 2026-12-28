@@ -10,7 +10,8 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
 calls count toward the quota. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)
-says why `/mcp` accepts the tokens of the OAuth sign-in. [The guide](../docs/mcp.md) says how to connect Claude.
+says why `/mcp` accepts the tokens of the OAuth sign-in. [The guide](../docs/mcp.md)
+says how to connect a client.
 
 Status: `/mcp` offers the three tools.
 
