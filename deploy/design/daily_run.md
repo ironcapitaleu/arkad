@@ -80,7 +80,7 @@ Each step runs only after the step before it succeeded, with one exception for e
   `deploy_hook_failed` and no `benchmark_not_passed`.
 - If both jobs exit with code 3, the run raises only `missing_daily_index`, and
   `benchmark_not_passed` in its context is `true`. A failed benchmark fails each later run too, but no
-  later run reads the last date of the window again.
+  later run reads the first date of the window, `yesterday-3`, again.
 - Every other failure of the export raises before the run reads the secret. So no hook call follows a
   failed export, and the site keeps its last build.
 

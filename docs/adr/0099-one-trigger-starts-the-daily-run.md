@@ -243,7 +243,10 @@ Amendment 3). A log line in a passed run hides the warning, as Amendment 2 says 
    same code covers an unread answer key and a key without a figure that counts. In both cases, the
    release has no score.
 2. **On code 3, `daily-run` calls the deploy hook, and then fails with the event
-   `benchmark_not_passed`.** On every other failure of the export, the run fails before the hook.
+   `benchmark_not_passed`.** A stock split can turn a correct figure into a wrong one until a person
+   updates the key. A stop before the hook then keeps the new filings of all companies from the site
+   (ADR 0190, Amendment 3, point 3). On every other failure of the export, the run fails before the
+   hook.
 3. **If a daily index is missing too, the run raises `missing_daily_index`.** A run raises one error
    only, and the context of this error says that the benchmark did not pass. A failed benchmark fails
    each later run too. A missing date can fail one run only, so its event must not hide.
