@@ -1,6 +1,6 @@
 //! # Answer Key
 //!
-//! Provides the [`AnswerKey`], the yearly figures that a person or an agent read from the original
+//! Provides the [`AnswerKey`], the yearly and quarterly figures that a person or an agent read from the original
 //! reports.
 
 use std::fmt::{self, Display, Formatter};
@@ -11,29 +11,32 @@ use serde::{Deserialize, Deserializer};
 
 use super::AnswerKeyError;
 
-/// The most days between two dates that end the same fiscal year. A year of 52 or 53 weeks always ends
+/// The most days between two dates that end the same period. A year of 52 or 53 weeks always ends
 /// on the same day of the week, near the end of a month. Two sources can name either date.
 const MAX_DAYS_APART: i32 = 7;
 
 /// The figures that the benchmark expects. It holds at least one entry, and one entry per company,
-/// fiscal year, and figure.
+/// period, and figure.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnswerKey {
     entries: Vec<KeyEntry>,
 }
 
-/// One figure of one company for one fiscal year.
+/// One figure of one company for one period.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeyEntry {
     /// The short name of the company at the exchange.
     pub ticker: String,
     /// The CIK of the company.
     pub cik: u64,
-    /// The accession number of the report that holds the figure.
+    /// The accession number of the report that holds the figure, or of the later report if two filed
+    /// amounts give it.
     pub accession: String,
-    /// The end of the fiscal year. Two entries are of the same fiscal year if their dates are at
-    /// most 7 days apart.
+    /// The end of the period. Two entries are of the same period if they have the same kind and their
+    /// dates are at most 7 days apart.
     pub period: Date,
+    /// Whether the period is a fiscal year or a quarter.
+    pub period_kind: PeriodKind,
     /// The line of the company file, such as `Revenue`.
     pub figure: String,
     /// What the report says about the figure.
@@ -42,17 +45,46 @@ pub struct KeyEntry {
     pub note: String,
 }
 
+/// The length of the period of a figure.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PeriodKind {
+    /// A fiscal year, or the balance at its end.
+    #[default]
+    Annual,
+    /// A fiscal quarter, or the balance at its end.
+    Quarterly,
+}
+
+impl PeriodKind {
+    /// Returns the name in the key, which is also the name of the block of a company file.
+    pub(super) const fn name(self) -> &'static str {
+        match self {
+            Self::Annual => "annual",
+            Self::Quarterly => "quarterly",
+        }
+    }
+}
+
+impl Display for PeriodKind {
+    /// Writes the name as in the key, such as `quarterly`.
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 /// What the report says about a figure.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Answer {
-    /// The report holds the figure. The amount is in full units of the currency of the report, not
+    /// The report holds the figure, or two filed amounts give it. The amount is in full units of the currency of the report, not
     /// in thousands or millions.
     Filed(f64),
     /// Nobody has read the figure yet.
     Open,
     /// The report has no such line.
     NoSuchLine,
-    /// The report allows more than one figure, and none is the right one.
+    /// The report allows more than one figure, and none is the right one. Or no two filed amounts of
+    /// one basis give the quarter.
     NoSingleValue,
 }
 
@@ -88,6 +120,8 @@ struct KeyRow {
     #[serde(deserialize_with = "filled_text")]
     accession: String,
     period: Date,
+    #[serde(default)]
+    period_kind: PeriodKind,
     #[serde(deserialize_with = "filled_text")]
     figure: String,
     answer: AnswerName,
@@ -109,7 +143,8 @@ enum AnswerName {
 
 impl AnswerKey {
     /// Reads the key from CSV text with a header row. The reader skips a column that it does not
-    /// know. The column `note` can be absent.
+    /// know. The columns `note` and `period_kind` can be absent. Without `period_kind`, each row
+    /// holds a figure of a fiscal year.
     ///
     /// # Errors
     ///
@@ -118,7 +153,7 @@ impl AnswerKey {
     ///   one with outer spaces, or holds a value of the wrong type.
     /// - [`AnswerKeyError::UnexpectedKeyValue`] if a filed figure has no value, or another answer
     ///   has one.
-    /// - [`AnswerKeyError::DuplicateKeyEntry`] if two rows have the same company, fiscal year, and
+    /// - [`AnswerKeyError::DuplicateKeyEntry`] if two rows have the same company, period, and
     ///   figure.
     /// - [`AnswerKeyError::MissingKeyEntries`] if the text has no row below the header.
     ///
@@ -173,6 +208,7 @@ impl TryFrom<KeyRow> for KeyEntry {
             _ => {
                 return Err(AnswerKeyError::UnexpectedKeyValue {
                     cik: row.cik,
+                    period_kind: row.period_kind,
                     period: row.period,
                     figure: row.figure,
                 });
@@ -183,6 +219,7 @@ impl TryFrom<KeyRow> for KeyEntry {
             cik: row.cik,
             accession: row.accession,
             period: row.period,
+            period_kind: row.period_kind,
             figure: row.figure,
             answer,
             note: row.note,
@@ -190,22 +227,24 @@ impl TryFrom<KeyRow> for KeyEntry {
     }
 }
 
-/// Returns true if the two dates end the same fiscal year.
-pub(super) fn is_same_year_end(one: Date, other: Date) -> bool {
+/// Returns true if the two dates end the same period.
+pub(super) fn is_same_period_end(one: Date, other: Date) -> bool {
     (one - other).get_days().abs() <= MAX_DAYS_APART
 }
 
-/// Returns an error if two entries have the same company, fiscal year, and figure.
+/// Returns an error if two entries have the same company, period, and figure.
 fn reject_duplicates(entries: &[KeyEntry]) -> Result<(), AnswerKeyError> {
     for (index, entry) in entries.iter().enumerate() {
         let is_duplicate = entries[..index].iter().any(|earlier| {
             earlier.cik == entry.cik
                 && earlier.figure == entry.figure
-                && is_same_year_end(earlier.period, entry.period)
+                && earlier.period_kind == entry.period_kind
+                && is_same_period_end(earlier.period, entry.period)
         });
         if is_duplicate {
             return Err(AnswerKeyError::DuplicateKeyEntry {
                 cik: entry.cik,
+                period_kind: entry.period_kind,
                 period: entry.period,
                 figure: entry.figure.clone(),
             });
@@ -250,6 +289,7 @@ mod tests {
             cik: 1,
             accession: "0000000001-26-000001".to_owned(),
             period: date(2025, 12, 31),
+            period_kind: PeriodKind::Annual,
             figure: figure.to_owned(),
             answer,
             note: String::new(),
@@ -289,6 +329,7 @@ mod tests {
 
         let expected_result = Err(AnswerKeyError::UnexpectedKeyValue {
             cik: 1,
+            period_kind: PeriodKind::Annual,
             period: date(2025, 12, 31),
             figure: "Revenue".to_owned(),
         });
@@ -304,6 +345,7 @@ mod tests {
 
         let expected_result = Err(AnswerKeyError::UnexpectedKeyValue {
             cik: 1,
+            period_kind: PeriodKind::Annual,
             period: date(2025, 12, 31),
             figure: "Revenue".to_owned(),
         });
@@ -319,6 +361,7 @@ mod tests {
 
         let expected_result = Err(AnswerKeyError::DuplicateKeyEntry {
             cik: 1,
+            period_kind: PeriodKind::Annual,
             period: date(2025, 12, 31),
             figure: "Revenue".to_owned(),
         });
@@ -337,6 +380,7 @@ mod tests {
 
         let expected_result = Err(AnswerKeyError::DuplicateKeyEntry {
             cik: 1,
+            period_kind: PeriodKind::Annual,
             period: date(2025, 12, 24),
             figure: "Revenue".to_owned(),
         });
@@ -356,6 +400,44 @@ mod tests {
         let expected_result = Ok(2);
 
         let result = AnswerKey::from_csv(&text).map(|key| key.entries().len());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_both_kinds_when_a_year_and_a_quarter_end_on_the_same_day() {
+        let text = format!(
+            "{HEADER},period_kind\n{START},Revenue,filed,1000,,annual\n\
+             {START},Revenue,filed,300,,quarterly\n"
+        );
+
+        let expected_result = Ok(vec![PeriodKind::Annual, PeriodKind::Quarterly]);
+
+        let result = AnswerKey::from_csv(&text).map(|key| {
+            key.entries()
+                .iter()
+                .map(|entry| entry.period_kind)
+                .collect()
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_an_error_when_a_figure_has_two_rows_for_the_same_quarter() {
+        let text = format!(
+            "{HEADER},period_kind\n{START},Revenue,filed,300,,quarterly\n\
+             {START},Revenue,filed,301,,quarterly\n"
+        );
+
+        let expected_result = Err(AnswerKeyError::DuplicateKeyEntry {
+            cik: 1,
+            period_kind: PeriodKind::Quarterly,
+            period: date(2025, 12, 31),
+            figure: "Revenue".to_owned(),
+        });
+
+        let result = AnswerKey::from_csv(&text);
 
         assert_eq!(result, expected_result);
     }
@@ -476,6 +558,32 @@ mod tests {
     }
 
     #[test]
+    fn should_return_an_error_when_the_kind_of_the_period_is_blank() {
+        let text = format!("{HEADER},period_kind\n{START},Revenue,filed,1000,,\n");
+
+        let expected_reason = "unknown variant ``, expected `annual` or `quarterly`";
+
+        let result = AnswerKey::from_csv(&text);
+
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
+    }
+
+    #[test]
+    fn should_write_the_name_of_the_key_when_displaying_a_quarterly_period() {
+        let period_kind = PeriodKind::Quarterly;
+
+        let expected_result = "quarterly";
+
+        let result = period_kind.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_the_name_of_the_key_when_displaying_an_answer() {
         let answer = Answer::NoSuchLine;
 
@@ -490,5 +598,10 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_answer_key() {
         implements_auto_traits::<AnswerKey>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_period_kind() {
+        implements_auto_traits::<PeriodKind>();
     }
 }

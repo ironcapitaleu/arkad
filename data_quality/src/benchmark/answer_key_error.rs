@@ -5,6 +5,8 @@
 use jiff::civil::Date;
 use thiserror::Error;
 
+use super::answer_key::PeriodKind;
+
 /// Error representing a text that is no valid answer key.
 #[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Error)]
@@ -18,24 +20,28 @@ pub enum AnswerKeyError {
     },
     /// The answer of a row does not fit its value: `filed` needs one, and the others allow none.
     #[error(
-        "[UnexpectedKeyValue] The value of '{figure}' for CIK {cik} and the year to {period} does not fit its answer"
+        "[UnexpectedKeyValue] The value of '{figure}' for CIK {cik} and the {period_kind} period to {period} does not fit its answer"
     )]
     UnexpectedKeyValue {
         /// The CIK of the company.
         cik: u64,
-        /// The end of the fiscal year.
+        /// Whether the period is a fiscal year or a quarter.
+        period_kind: PeriodKind,
+        /// The end of the period.
         period: Date,
         /// The line of the company file.
         figure: String,
     },
-    /// Two rows have the same company, fiscal year, and figure.
+    /// Two rows have the same company, period, and figure.
     #[error(
-        "[DuplicateKeyEntry] The answer key has two rows of '{figure}' for CIK {cik} and the year to {period}"
+        "[DuplicateKeyEntry] The answer key has two rows of '{figure}' for CIK {cik} and the {period_kind} period to {period}"
     )]
     DuplicateKeyEntry {
         /// The CIK of the company.
         cik: u64,
-        /// The end of the fiscal year.
+        /// Whether the period is a fiscal year or a quarter.
+        period_kind: PeriodKind,
+        /// The end of the period.
         period: Date,
         /// The line of the company file.
         figure: String,
@@ -56,11 +62,12 @@ mod tests {
     fn should_name_the_row_when_displaying_an_unexpected_value() {
         let error = AnswerKeyError::UnexpectedKeyValue {
             cik: 1,
+            period_kind: PeriodKind::Quarterly,
             period: date(2025, 12, 31),
             figure: "Revenue".to_owned(),
         };
 
-        let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the year to 2025-12-31 does not fit its answer";
+        let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the quarterly period to 2025-12-31 does not fit its answer";
 
         let result = error.to_string();
 
@@ -71,11 +78,12 @@ mod tests {
     fn should_name_the_row_when_displaying_a_duplicate_entry() {
         let error = AnswerKeyError::DuplicateKeyEntry {
             cik: 1,
+            period_kind: PeriodKind::Quarterly,
             period: date(2025, 12, 31),
             figure: "Revenue".to_owned(),
         };
 
-        let expected_result = "[DuplicateKeyEntry] The answer key has two rows of 'Revenue' for CIK 1 and the year to 2025-12-31";
+        let expected_result = "[DuplicateKeyEntry] The answer key has two rows of 'Revenue' for CIK 1 and the quarterly period to 2025-12-31";
 
         let result = error.to_string();
 
