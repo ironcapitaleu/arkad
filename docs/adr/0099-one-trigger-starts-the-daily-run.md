@@ -2,7 +2,7 @@
 
 | Field | Value |
 | ----- | ----- |
-| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 of Amendment 1 superseded by Amendment 2. Amendment 2: Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09) |
+| Status | Accepted by the owner on 2026-12-03 ([STA-675 comment `462e33f7`](https://linear.app/state-machine/issue/STA-675#comment-462e33f7), accessed 2026-12-03). Amendment 1: Accepted by the owner on 2026-12-09 ([STA-814 comment `c05ea905`](https://linear.app/state-machine/issue/STA-814#comment-c05ea905-f39b-4fac-810e-df5dbb74ef78), accessed 2026-12-09). Decision 2 of Amendment 1 superseded by Amendment 2. Amendment 2: Accepted by the owner on 2026-12-09 ([STA-814 comment `8b87ad36`](https://linear.app/state-machine/issue/STA-814#comment-8b87ad36-98d0-4074-bea7-44710315f596), accessed 2026-12-09). Amendment 3: Accepted on 2026-12-28 |
 | Date | 2026-12-03 |
 | Deciders | The owner |
 | Ticket | [STA-675](https://linear.app/state-machine/issue/STA-675), accessed 2026-12-03 |
@@ -222,3 +222,36 @@ How a gap day ends, chosen by the owner on 2026-12-09 (STA-814 comment `8b87ad36
 - `deploy/tofu/locals.tf` on `main` at commit `e5eb7d9`: the task timeout `1800s` and 2 attempts of
   `daily-filings`.
 - The choice of the owner in the session of 2026-12-03, through a form: "One trigger".
+
+## Amendment 3: The Run Fails After the Hook if the Benchmark Did Not Pass
+
+| Field | Value |
+| ----- | ----- |
+| Status | Accepted on 2026-12-28 |
+| Date | 2026-12-28 |
+| Deciders | The owner decided that each release gets a score automatically. The agent of STA-1105 chose the points below |
+| Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-28 |
+
+### Context
+
+`gold-export` scores each release against the answer key of the benchmark and logs a warning if a
+figure is wrong or missing ([ADR 0190](0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md),
+Amendment 3). A log line in a passed run hides the warning, as Amendment 2 says about a missing index.
+
+### Decision
+
+1. **`gold-export` exits with code 3 if it wrote the release, but the benchmark did not pass.** The
+   same code covers an answer key that the job did not read, or a key without a figure that counts,
+   because the release then has no score.
+2. **On code 3, `daily-run` calls the deploy hook, and then fails with the event
+   `benchmark_not_passed`.** On every other failure of the export, the run fails before the hook.
+3. **If a daily index is missing too, the run raises `benchmark_not_passed`.** A run raises one error only.
+   The context of the error says that an index is missing.
+
+### Consequences
+
+- The site gets each release, also one that did not pass the benchmark.
+- This replaces the consequence of ADR 0190, Amendment 3, that a warning reaches a person only if
+  somebody reads the log. The list of executions shows the failed run.
+- Each run ends as failed until a person fixes the rule or updates the answer key.
+- The error of the run holds no score, no company, and no figure.

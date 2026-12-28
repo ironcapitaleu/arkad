@@ -58,7 +58,7 @@ run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_da
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "check_missing_daily_index", "done"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]]) == jsonencode(["init", "daily_filings", "silver_daily", "gold_daily", "read_build_id", "check_build_id", "gold_export", "check_gold_export", "read_deploy_hook", "trim_deploy_hook", "check_deploy_hook", "call_deploy_hook", "check_benchmark", "check_missing_daily_index", "done"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0]])}'."
   }
 }
@@ -106,13 +106,44 @@ run "should_fail_after_the_deploy_hook_when_daily_filings_failed_only_on_missing
   }
 }
 
-# A step that catches an error and goes on would let a later step run after a failed step. Only
-# `daily_filings`, on code 3, and `call_deploy_hook`, which raises its own error, catch an error.
-run "should_catch_an_error_only_in_daily_filings_and_in_the_call_of_the_deploy_hook_for_daily_run" {
+# On every code but 3, the job wrote no complete release, so the run fails before the deploy hook.
+run "should_raise_the_error_of_gold_export_again_unless_its_task_exited_with_the_benchmark_code_for_daily_run" {
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] if can(values(step)[0].except)]) == jsonencode(["daily_filings", "call_deploy_hook"])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export if contains(keys(step), "gold_export")][0].except) == jsonencode({ as = "error", steps = [{ check_failed_export = { switch = [{ condition = "$${default(map.get(error, [\"operation\", \"metadata\", \"name\"]), \"\") == \"\"}", steps = [{ raise_export_connector_error = { raise = "$${error}" } }] }] } }, { list_gold_export_tasks = { args = { auth = { type = "OAuth2" }, url = "$${\"https://run.googleapis.com/v2/projects/\" + project + \"/locations/\" + location + \"/jobs/gold-export/executions/\" + error.operation.metadata.name + \"/tasks\"}" }, call = "http.get", result = "gold_export_tasks" } }, { read_gold_export_exit_code = { assign = [{ gold_export_exit_code = "$${default(map.get(gold_export_tasks.body.tasks[0], [\"lastAttemptResult\", \"exitCode\"]), -1)}" }] } }, { check_gold_export_exit_code = { switch = [{ condition = "$${gold_export_exit_code != 3}", steps = [{ raise_gold_export_error = { raise = "$${error}" } }] }] } }, { keep_failed_export = { assign = [{ export = "$${error.operation}" }, { benchmark_not_passed = true }] } }] })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export if contains(keys(step), "gold_export")][0].except)}'."
+  }
+}
+
+# The binary and the workflow must agree on the code. The run reads the constant from `main.rs`.
+run "should_use_the_exit_code_of_gold_export_for_a_benchmark_that_did_not_pass_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = [for handler in [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export if contains(keys(step), "gold_export")][0].except.steps : handler.check_gold_export_exit_code.switch[0].condition if contains(keys(handler), "check_gold_export_exit_code")][0] == "$${gold_export_exit_code != ${regex("const BENCHMARK_NOT_PASSED_EXIT_CODE: u8 = (\\d+);", file("${path.module}/../../gold/src/bin/gold_export/main.rs"))[0]}}"
+    error_message = "The exit code of the workflow differs from BENCHMARK_NOT_PASSED_EXIT_CODE in gold/src/bin/gold_export/main.rs."
+  }
+}
+
+# The site gets the release, and the failed execution shows that the benchmark did not pass.
+run "should_fail_after_the_deploy_hook_when_the_benchmark_did_not_pass_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch]) == jsonencode([false, [{ condition = "$${benchmark_not_passed}", steps = [{ raise_benchmark_not_passed = { raise = { context = { daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${export.metadata.name}", exit_code = "$${gold_export_exit_code}", job = "gold-export", missing_daily_index = "$${missing_daily_index}" }, event = "benchmark_not_passed", message = "The run deployed the release, but the release did not pass the benchmark" } } }] }]])
+    error_message = "Got '${jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch])}'."
+  }
+}
+
+# A step that catches an error and goes on would let a later step run after a failed step. Only
+# `daily_filings` and `gold_export`, on code 3, and `call_deploy_hook`, which raises its own error,
+# catch an error.
+run "should_catch_an_error_only_in_the_two_jobs_and_in_the_call_of_the_deploy_hook_for_daily_run" {
+  command = plan
+
+  assert {
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] if can(values(step)[0].except)]) == jsonencode(["daily_filings", "gold_export", "call_deploy_hook"])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : keys(step)[0] if can(values(step)[0].except)])}'."
   }
 }
@@ -149,8 +180,8 @@ run "should_run_gold_export_with_the_build_id_as_the_override_gold_build_id_for_
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.args if contains(keys(step), "gold_export")][0]) == jsonencode({ body = { overrides = { containerOverrides = [{ env = [{ name = "GOLD_BUILD_ID", value = "$${build_id}" }] }] } }, connector_params = { timeout = 31536000 }, location = "$${location}", name = "$${\"namespaces/\" + project + \"/jobs/gold-export\"}" })
-    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.args if contains(keys(step), "gold_export")])}'."
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.try.args if contains(keys(step), "gold_export")][0]) == jsonencode({ body = { overrides = { containerOverrides = [{ env = [{ name = "GOLD_BUILD_ID", value = "$${build_id}" }] }] } }, connector_params = { timeout = 31536000 }, location = "$${location}", name = "$${\"namespaces/\" + project + \"/jobs/gold-export\"}" })
+    error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.gold_export.try.args if contains(keys(step), "gold_export")])}'."
   }
 }
 
@@ -160,7 +191,7 @@ run "should_fail_before_the_deploy_hook_when_gold_export_does_not_succeed_for_da
   command = plan
 
   assert {
-    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_gold_export.switch if contains(keys(step), "check_gold_export")][0]) == jsonencode([{ condition = "$${default(map.get(export, [\"status\", \"succeededCount\"]), 0) != 1}", steps = [{ raise_failed_gold_export = { raise = { context = { failed_tasks = "$${default(map.get(export, [\"status\", \"failedCount\"]), 0)}", job = "gold-export" }, event = "job_execution_failed", message = "The execution of the Cloud Run job gold-export did not succeed" } } }] }])
+    condition     = jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_gold_export.switch if contains(keys(step), "check_gold_export")][0]) == jsonencode([{ condition = "$${not(benchmark_not_passed) and default(map.get(export, [\"status\", \"succeededCount\"]), 0) != 1}", steps = [{ raise_failed_gold_export = { raise = { context = { failed_tasks = "$${default(map.get(export, [\"status\", \"failedCount\"]), 0)}", job = "gold-export" }, event = "job_execution_failed", message = "The execution of the Cloud Run job gold-export did not succeed" } } }] }])
     error_message = "Got '${jsonencode([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_gold_export if contains(keys(step), "check_gold_export")])}'."
   }
 }

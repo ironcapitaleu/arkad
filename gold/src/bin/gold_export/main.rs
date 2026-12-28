@@ -18,7 +18,8 @@
 //!
 //! On Cloud Run (`CLOUD_RUN_JOB` is set), the job takes its access token from the metadata
 //! server. Elsewhere it takes the token of the local `gcloud` login. The job exits with status 1
-//! if a setting is missing or if the export fails, and then writes no pointer.
+//! if a setting is missing or if the export fails, and then writes no pointer. It exits with status
+//! 3 if it wrote the release, but the benchmark did not pass or the job did not read the answer key.
 
 use std::env;
 use std::process::ExitCode;
@@ -59,6 +60,11 @@ mod settings;
 #[cfg(target_arch = "x86_64")]
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+/// The exit code of a run that wrote the release but did not pass the benchmark. The workflow
+/// `daily-run` reads it from the task of the execution, deploys the release, and fails after the
+/// deploy hook.
+const BENCHMARK_NOT_PASSED_EXIT_CODE: u8 = 3;
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -101,7 +107,7 @@ async fn main() -> ExitCode {
                 sha256 = %manifest.sha256,
             );
             log_plausibility(&release);
-            ExitCode::SUCCESS
+            ExitCode::from(exit_code(release.benchmark))
         }
         Err(error) => {
             tracing::error!(
@@ -119,6 +125,29 @@ struct Release {
     manifest: Manifest,
     report: PlausibilityReport,
     last_report: Result<Option<PlausibilityReport>, LastReportError>,
+    benchmark: BenchmarkResult,
+}
+
+/// The result of the benchmark of a release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BenchmarkResult {
+    /// The settings name no bucket of the benchmarks.
+    Off,
+    /// Every figure of the answer key is correct.
+    Passed,
+    /// A figure is wrong or missing, no figure of the key counts, or the job did not read the key.
+    NotPassed,
+}
+
+/// Returns the exit code of a run that wrote the release.
+///
+/// The code is [`BENCHMARK_NOT_PASSED_EXIT_CODE`] if the benchmark ran and did not pass, and 0
+/// otherwise. A run without a release exits with 1.
+const fn exit_code(benchmark: BenchmarkResult) -> u8 {
+    match benchmark {
+        BenchmarkResult::Off | BenchmarkResult::Passed => 0,
+        BenchmarkResult::NotPassed => BENCHMARK_NOT_PASSED_EXIT_CODE,
+    }
 }
 
 /// Logs the companies of each plausibility check, and warns about each check that hits more
@@ -175,13 +204,14 @@ async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<Benchm
 }
 
 /// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
-/// missing, if no figure of the key counts, or if the write fails.
+/// missing, if no figure of the key counts, or if the write fails. A failed write does not change
+/// the result.
 async fn finish_benchmark(
     store: &GcsReleaseStore,
     bucket: &str,
     build_id: &BuildId,
     report: &BenchmarkReport,
-) {
+) -> BenchmarkResult {
     let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
     let folder = match write_benchmark_report(store, build_id, today, report).await {
         Ok(folder) => folder,
@@ -203,6 +233,7 @@ async fn finish_benchmark(
             bucket,
             report = %folder,
         );
+        BenchmarkResult::Passed
     } else {
         tracing::warn!(
             event = "benchmark_failed",
@@ -211,6 +242,7 @@ async fn finish_benchmark(
             bucket,
             report = %folder,
         );
+        BenchmarkResult::NotPassed
     }
 }
 
@@ -258,12 +290,57 @@ async fn run(
             error = %error,
         );
     }
-    if let (Some((benchmark_store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
-        finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await;
-    }
+    let benchmark = match (&benchmarks, &benchmark) {
+        (Some((benchmark_store, bucket)), Some(benchmark)) => {
+            finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await
+        }
+        (Some(_), None) => BenchmarkResult::NotPassed,
+        (None, _) => BenchmarkResult::Off,
+    };
     Ok(Release {
         manifest,
         report,
         last_report,
+        benchmark,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_return_zero_when_the_job_runs_no_benchmark() {
+        let benchmark = BenchmarkResult::Off;
+
+        let expected_result = 0;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_zero_when_the_benchmark_passed() {
+        let benchmark = BenchmarkResult::Passed;
+
+        let expected_result = 0;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_three_when_the_benchmark_did_not_pass() {
+        let benchmark = BenchmarkResult::NotPassed;
+
+        let expected_result = 3;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
 }
