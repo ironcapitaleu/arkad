@@ -26,6 +26,7 @@ use crate::shared::protected_resource::ProtectedResource;
 use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::quota_store::QuotaStore;
 use crate::traits::token_verifier::TokenVerifier;
+use crate::traits::usage_history::UsageHistory;
 use crate::{error, middleware};
 
 pub mod health;
@@ -53,6 +54,7 @@ pub struct AppState {
     api_key_lookup: Option<ApiKeyLookup>,
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
     quota_store: Option<Arc<dyn QuotaStore>>,
+    usage_history: Option<Arc<dyn UsageHistory>>,
     mcp_server: Option<McpServer>,
     mcp_resource: Option<Arc<ProtectedResource>>,
     website_origin: Option<HeaderValue>,
@@ -70,6 +72,7 @@ impl AppState {
             api_key_lookup: None,
             account_plans: None,
             quota_store: None,
+            usage_history: None,
             mcp_server: None,
             mcp_resource: None,
             website_origin: None,
@@ -116,6 +119,18 @@ impl AppState {
     pub fn with_quota_store(self, quota_store: Arc<dyn QuotaStore>) -> Self {
         Self {
             quota_store: Some(quota_store),
+            ..self
+        }
+    }
+
+    /// Returns the state with `usage_history`, the store that lists the calls of an account
+    /// for the usage route.
+    ///
+    /// Without it, the usage route answers `501 not_implemented`.
+    #[must_use]
+    pub fn with_usage_history(self, usage_history: Arc<dyn UsageHistory>) -> Self {
+        Self {
+            usage_history: Some(usage_history),
             ..self
         }
     }
@@ -198,6 +213,13 @@ impl FromRef<AppState> for Option<Arc<dyn QuotaStore>> {
     /// Returns the [`QuotaStore`] of the [`AppState`], or `None` if it holds none.
     fn from_ref(state: &AppState) -> Self {
         state.quota_store.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<Arc<dyn UsageHistory>> {
+    /// Returns the [`UsageHistory`] of the [`AppState`], or `None` if it holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.usage_history.clone()
     }
 }
 

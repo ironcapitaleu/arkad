@@ -40,6 +40,7 @@
 //! - [`line_sum`]: The lines of revenue that a filing reports only per member.
 //! - [`member_label`]: The label that a filing gives one member of an axis.
 //! - `member_total`: The total of a line that a filing reports only by member.
+//! - [`mislabeled_total`]: The comprehensive incomes that a filer reports as the other comprehensive income.
 //! - [`parent_equity`]: The line of the filer that its calculation linkbase proves to be the equity of the parent.
 //! - [`per_share_class`]: The amounts per share that the filer reports only per class of shares.
 //! - [`period`]: Instants and durations.
@@ -101,6 +102,7 @@ pub mod line_labels;
 pub mod line_sum;
 pub mod member_label;
 mod member_total;
+pub mod mislabeled_total;
 pub mod parent_equity;
 pub mod per_share_class;
 pub mod period;

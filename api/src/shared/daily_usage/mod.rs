@@ -6,7 +6,8 @@ use crate::shared::usage_key::UsageKey;
 
 /// The calls of one account on one channel on one UTC day, for the account area.
 ///
-/// A [`QuotaStore`](crate::traits::quota_store::QuotaStore) returns it for a [`UsageKey`].
+/// A [`QuotaStore`](crate::traits::quota_store::QuotaStore) returns it for a [`UsageKey`], and a
+/// [`UsageHistory`](crate::traits::usage_history::UsageHistory) lists it per day.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct DailyUsage {
     /// The account, the channel, and the UTC day of the count.

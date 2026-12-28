@@ -15,16 +15,25 @@ pub enum ToolError {
     #[error("[EmptySearch] The search is empty, give a name, a ticker, or a CIK")]
     EmptySearch,
 
-    /// The text is not a CIK.
-    #[error("[InvalidCik] A CIK has 1 to 10 digits, call find_company to get it")]
-    InvalidCik,
+    /// The text names no company exactly, or more than one.
+    #[error(
+        "[AmbiguousCompany] The text does not name exactly one company, if this list lacks the \
+        right one, call find_company with a longer name, otherwise call again with the CIK of the \
+        right one: {candidates}"
+    )]
+    AmbiguousCompany {
+        /// The best matches, each with its CIK and its tickers, separated by commas.
+        candidates: String,
+    },
 
     /// The number of periods is outside the limits.
     #[error("[InvalidPeriods] The number of periods must be from 1 to 12")]
     InvalidPeriods,
 
-    /// No company has the CIK.
-    #[error("[UnknownCompany] We have no company with this CIK, call find_company to get one")]
+    /// No company has the CIK, or no company matches the text.
+    #[error(
+        "[UnknownCompany] No company in our list matches the text, call find_company with a ticker or a shorter name"
+    )]
     UnknownCompany,
 
     /// The company has no figures for a fiscal year and none for a fiscal quarter.

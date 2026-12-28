@@ -8,7 +8,16 @@
 //! ## Modules
 //!
 //! - [`api_keys`]: The routes under `/v1/account/api-keys`, and the [`ApiKeys`] store they use.
+//! - [`usage`]: The route `GET /v1/account/usage`, the API calls and the limits of the caller.
+
+use jiff::Timestamp;
 
 pub mod api_keys;
+pub mod usage;
 
 pub use api_keys::ApiKeys;
+
+/// Writes a time in RFC 3339 with whole seconds, as `2026-10-30T06:00:00Z`.
+fn rfc_3339(time: Timestamp) -> String {
+    format!("{time:.0}")
+}

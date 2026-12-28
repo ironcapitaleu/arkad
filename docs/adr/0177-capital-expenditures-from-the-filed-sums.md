@@ -444,7 +444,7 @@ other filers are blank check companies.
 - A purchase that the filer shows only in a text, or under a name without a counted word, does not stop the zero. Neither does a
   name that starts with no word of a payment, such as `EquipmentPurchased`. The balance of the flows still holds then, so the
   filer did not pay for it in cash, or it is inside another flow.
-- `TRANSFORM_VERSION` goes to 72. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 73. The stored values change only after a full replay.
 
 ## Options Considered
 

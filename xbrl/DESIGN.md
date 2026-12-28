@@ -69,6 +69,7 @@ xbrl/
       dedup.rs             <- dedup rules of the standardized layer
       restored_year.rs     <- corrects the dates of a year that a filing dates as its fourth quarter
       year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
+      mislabeled_total.rs  <- drops a total that a filer reports as the other comprehensive income
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity
@@ -2611,7 +2612,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
   If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. The name
   also lacks a word that it has only inside another asset, such as `realestateloan`, or after "net of". A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
-- **No investing section.** If this also gives no value, the statement can have no investing section. If the other flows give the
+- **No investing section.** Some statements have no investing section. If the steps above give no value and the other flows give the
   net change in cash, the value is zero, with the rule of the empty statement. `core::cash_balance` tests the flows. A value that
   only a member has counts too. Three kinds of values other than zero stop the zero (Amendment 9 of the same ADR):
   - An investing total, or any line below one.
@@ -4394,6 +4395,31 @@ drops such a total from the candidates before `core/dedup/newest-filing@1`
 - The rule does not test a derived fourth quarter. If the rule corrects a year and the nine months stay wrong, the
   fourth quarter is wrong too.
 - A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.
+
+### Mislabeled Total
+
+A filer can put the element of the other comprehensive income on the line of the comprehensive income.
+`core::mislabeled_total::without_mislabeled_totals` drops such a value of `OtherComprehensiveIncome` from the candidates
+after `core::contradicted_total::without_contradicted_totals`
+([ADR 0210](../docs/adr/0210-a-mislabeled-comprehensive-income-gives-way.md)).
+
+- **Test.** The value equals the comprehensive income or the net income within 0.1%, and no filing reports the net income
+  plus the value as the comprehensive income of the period.
+- **Second proof.** The comprehensive income is within 25% of the net income, or another filing gives an other comprehensive
+  income that fits both. If neither holds, the comprehensive income can be the wrong value, and the value stays.
+- **Replacement.** If another filing has a value that is left, it counts. Otherwise
+  `core/roll-up/comprehensive-income@1` can derive it.
+- **Equal values whose sum fits** stay. An example is a net income of zero.
+- **Values.** The value of a filing meets the net income and the comprehensive income of that filing. For each one that
+  the filing lacks, the newest value of all filings counts. Values with dimensions never count. If a conflict blocks one
+  of the values, the rule keeps the value.
+
+**Known limits.**
+
+- A value stays if no filing gives the comprehensive income.
+- If a filer puts the element of the comprehensive income on the line of the other comprehensive income, the rule can
+  drop a correct value. This needs a value within 25% of the net income, and no filing with the correct total.
+- If the rule corrects a year and the nine months stay wrong, the derived fourth quarter is wrong too.
 
 ### Durations Under 46 Days
 

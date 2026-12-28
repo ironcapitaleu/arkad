@@ -1,6 +1,6 @@
 //! # Fake Quota Store
 //!
-//! Provides [`FakeQuotaStore`], an in-memory [`QuotaStore`] for tests, and the [`FakeClock`]
+//! Provides [`FakeQuotaStore`], an in-memory [`QuotaStore`] and [`UsageHistory`] for tests, and the [`FakeClock`]
 //! that sets its time.
 
 use std::collections::HashMap;
@@ -14,11 +14,14 @@ use jiff::tz::Offset;
 use storage::ReadRepository;
 use storage::{ReadError, WriteError};
 
+use crate::shared::account_id::AccountId;
+use crate::shared::channel::Channel;
 use crate::shared::daily_usage::DailyUsage;
 use crate::shared::quota::{QuotaDecision, QuotaRequest, QuotaState};
 use crate::shared::usage_key::UsageKey;
 use crate::shared::window::Window;
 use crate::traits::quota_store::QuotaStore;
+use crate::traits::usage_history::UsageHistory;
 
 /// The seconds of one clock minute.
 const SECONDS_PER_MINUTE: i64 = 60;
@@ -126,6 +129,29 @@ impl ReadRepository for FakeQuotaStore {
             key,
             calls: row.calls,
         }))
+    }
+}
+
+#[async_trait]
+impl UsageHistory for FakeQuotaStore {
+    async fn list_since(
+        &self,
+        account_id: AccountId,
+        channel: Channel,
+        first_day: Date,
+    ) -> Result<Vec<DailyUsage>, ReadError> {
+        let mut usage: Vec<_> = self
+            .rows()
+            .iter()
+            .filter(|(key, _)| key.account_id() == account_id && key.channel() == channel)
+            .filter(|(key, _)| key.day() >= first_day)
+            .map(|(&key, row)| DailyUsage {
+                key,
+                calls: row.calls,
+            })
+            .collect();
+        usage.sort_by_key(|usage| usage.key);
+        Ok(usage)
     }
 }
 
