@@ -2561,6 +2561,14 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
   Then only the change in cash can correct it. `NetCashProvidedByUsedInDiscontinuedOperations` stops the part rule, so the
   linkbase can also prove its sum.
 - **Known limit.** The label counts only if the calculation linkbase has the line, because the reader keeps no other labels.
+- **Effect of exchange rates that a note repeats.** A filer can report the effect in the cash flow statement and again in a
+  note, as the effect on disposal groups. The part rule then gives no `ExchangeRateEffect`. `core::proven_part` takes the
+  effect of the statement if a sum of the filer adds it to the change in cash with the weight 1 and adds up. No sum adds
+  the effect on disposal groups with a value. No other line of the sum with a value holds an effect of its own, by its name or
+  by the sum of the filer below it. So
+  Plains All American Pipeline, which adds both effects, gets no value from this rule. In 0001618755-26-000009, the effect
+  is 16 million USD, and the change in cash then proves the operating cash flow
+  ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 4).
 - **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
 
 **Filed sum of the capital expenditures.** After the rules above, `core::filed_sum` reads
@@ -3529,7 +3537,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
   `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
   the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
-  `PretaxIncome`, `NetIncomeAttributableToParent`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  `PretaxIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
   Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
@@ -3889,6 +3897,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/exchange-rate-effect@1`: the effect of exchange rates in the cash flow statement, which the
+  calculation linkbase of the filer proves to be the whole effect. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
   proves to be the equity of the parent. It counts as a filed total.
 - `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another

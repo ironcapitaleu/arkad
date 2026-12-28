@@ -212,6 +212,43 @@ Decided by the agent of STA-1104. This amendment replaces the sentence "The chan
 decision 1. [ADR 0182](0182-a-cash-flow-total-from-its-two-filed-parts.md), Amendment 2, holds the conditions and the
 reason.
 
+## Amendment 4 (2026-12-28): The Effect of Exchange Rates That a Note Repeats
+
+Decided by the agent of STA-1108. It applies decision 1 to one more figure, the effect of exchange rates on cash.
+
+**Reason.** Restaurant Brands International Limited Partnership reports an effect of 16 million USD in its cash flow
+statement for 2025 (0001618755-26-000009). A note repeats the 16 million with the element for disposal groups. The part rule
+takes the first element only if the filing does not report the second one, so the filing gave no effect. The change in cash
+then missed 16 million USD, and could not prove that the operating cash flow of 1,714 million leaves out -100 million of
+discontinued operations.
+
+**Decision.** The effect of the statement is the whole effect if all of these conditions hold:
+
+1. A sum of the filer adds it to the filed change in cash with the weight 1, and the lines give the change in cash.
+2. No sum of the filer adds the effect on disposal groups with a value. No line of the sum of condition 1 has that effect
+   in its own sum, with or without a value.
+3. No other line of the sum with a value says in its name that it includes an effect of exchange rates.
+
+The rule only fills a gap. Its ID is `us-gaap/proven-part/exchange-rate-effect@1`.
+
+**Options.** Measured on 2026-12-28 on the Notes files `2019q1`, `2020q1`, `2022q1`, `2024q1`, `2026_02` to `2026_08`, and
+`2026_10`.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the sum of the filer decides** | 10 companies get 29 values for the effect in 16 filings. The three cash flows of Restaurant Brands change. No value goes away |
+| B: always add both effects | Counts the 16 million USD of Restaurant Brands twice |
+| C: always take the effect of the statement | Leaves out the second effect of filers that add both, such as Plains All American Pipeline, Smithfield Foods, and Pursuit Attractions and Hospitality |
+| D: two equal amounts are one amount | Two different effects can be equal by chance. It also misses Fortune Brands Innovations, whose note holds a different amount (0000950170-24-021148) |
+
+**Consequences.**
+
+- The operating cash flow of Restaurant Brands is 1,614 million USD, the investing cash flow is -324 million, and the
+  financing cash flow is -1,411 million.
+- A filer can leave the effect on disposal groups out of its linkbase and hide it in a line without an effect in its name,
+  such as `NetCashProvidedByUsedInDiscontinuedOperations`. The value then lacks this effect. No measured value shows this case.
+- `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
+
 ## Sources
 
 - The Notes files that Amendment 2 names, read on 2026-12-27. The program and the script were not committed.
