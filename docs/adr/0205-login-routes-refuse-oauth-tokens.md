@@ -36,8 +36,9 @@ disconnects the client.
 Date: 2026-12-28. Decided by the agent that leads the MCP project, on the tests of the agent of STA-1169.
 
 This answers the open question on a client that changes the sign-in of the person. From v2.198.0,
-Supabase Auth itself refuses the token of an OAuth client there. The OAuth server goes on only with this
-version or a later one ([ADR 0207](0207-oauth-server-needs-supabase-auth-2-198.md)).
+Supabase Auth itself refuses the token of an OAuth client on the routes that change an account. The OAuth
+server runs only with this version or a later one
+([ADR 0207](0207-oauth-server-only-with-supabase-auth-2-198.md)).
 
 ## Options Considered
 

@@ -1,4 +1,4 @@
-# ADR 0207: The OAuth Server Goes On Only With Supabase Auth v2.198.0 or Later
+# ADR 0207: The OAuth Server Runs Only With Supabase Auth v2.198.0 or Later
 
 | Field | Value |
 | ----- | ----- |
@@ -17,18 +17,18 @@ The **account routes** are the routes of Supabase Auth that change an account, s
 Auth. Supabase chooses the version of a hosted project, so the local stack and each hosted project can
 run different ones.
 
-The choice binds STA-1167, which turns the OAuth server on, and each later project, such as
+The choice binds STA-1167, which turns on the OAuth server, and each later project, such as
 `production`.
 
 ## Assumptions
 
-- A later version of Supabase Auth keeps the account routes closed to OAuth clients. The test of
-  Decision 2 on a newer version shows whether this holds.
+- A later version of Supabase Auth keeps the account routes closed to OAuth clients. "Consequences"
+  says when a person repeats the test.
 - Supabase does not move a hosted project back to an older version.
 
 ## Decision
 
-1. **The OAuth server goes on only in a project that runs Supabase Auth v2.198.0 or later.** From this
+1. **The OAuth server runs only in a project with Supabase Auth v2.198.0 or later.** From this
    version, the account routes answer `403` to the token of an OAuth client. A person reads the version
    of each project before the switch:
 
@@ -36,11 +36,16 @@ The choice binds STA-1167, which turns the OAuth server on, and each later proje
    curl -H 'apikey: <publishable key>' https://<project_ref>.supabase.co/auth/v1/health
    ```
 
-2. **After the switch, a test on the real project comes before any user.** A test client with a test
-   account sends `PUT /user` with its OAuth token and must get `403`. Otherwise the OAuth server goes off
-   again.
-3. **`double_confirm_changes` stays `true` until that test passes in development.** On an older version,
-   it is what stops a client that changes the email address.
+2. **After the switch, a test on the real project comes before any user.** A test client gets an OAuth
+   token for a test account, and sends two requests with that same token:
+
+   1. `GET /user` must answer `200`. This shows that the token is valid.
+   2. `PUT /user` must answer `403` with the error code `no_authorization`. An expired or false token
+      also gets `403`, but with another code, such as `bad_jwt`.
+
+   If one answer differs, turn the OAuth server off.
+3. **`double_confirm_changes` stays `true` until that test passes in every project with the OAuth server
+   on.** On an older version, it is what stops a client that changes the email address.
 4. **No hook runs in Supabase Auth.**
 
 ## Options Considered
@@ -65,11 +70,12 @@ An **access token hook** is a Postgres function that Supabase Auth calls before 
 - D is the way out if a project cannot run v2.198.0.
 
 The token of an OAuth client on the account routes, with `[auth.mfa]` and `enable_manual_linking` off, as
-in our `config.toml`:
+in our `config.toml`. On v2.198.0 and v2.200.0, the same token read the account with `200` before and
+after each refused request, so it was valid. Each `403` had the code `no_authorization`:
 
 | Action | v2.186.0 | v2.198.0 and v2.200.0 |
 | ------ | -------- | --------------------- |
-| Set a password | Allowed | `403` |
+| Set a password | Allowed. If the sign-in is older than 24 hours, `400`, because of `secure_password_change` | `403` |
 | Change the email address, `double_confirm_changes = true` | Waits for the old address | `403` |
 | Change the email address, `double_confirm_changes = false` | Allowed | `403` |
 | Change the phone number | `500`, no SMS provider | `403` |
@@ -79,12 +85,19 @@ in our `config.toml`:
 | Ask for the reauthentication mail | Allowed | `403` |
 | End every session of the person | Allowed | `403` |
 | Agree to another OAuth client, or remove one | Allowed | `403` |
+| Use the refresh token on the route for website sign-ins | `400` | `400` |
+| List the passkeys | Not tested | `404`, passkeys are off |
 | Read the account | Allowed | Allowed |
 
 ## Consequences
 
 - `development` runs v2.200.0 on 2026-12-28, so it meets the floor.
 - `production` needs its own look at the version and its own test.
+- **Nothing repeats the test by itself.** Supabase can move a project to a version that opens a route
+  again, and no one gets a notice. The test also covers `PUT /user` only. A person repeats it when the
+  OAuth server goes live in a further project, and when someone notices a new version.
+- `supabase/config.toml` holds one value of `[auth.oauth_server] enabled` for every project. STA-1167
+  reads it with `env()`, as the Google sign-in does, so each project has its own switch.
 - An OAuth client can still read the account on Supabase Auth, such as the email address.
 - A sign-in with a password stays possible through the API of Supabase Auth, as before.
 

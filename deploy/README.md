@@ -483,6 +483,9 @@ OpenTofu creates the project and sets none of its settings
 - **`production`** has no push yet. It follows with the deploy path of `production`
   ([STA-1116](https://linear.app/state-machine/issue/STA-1116), accessed 2026-12-26).
 
+Before you turn on `[auth.oauth_server]` for a project, read its version of Supabase Auth
+([ADR 0207](../docs/adr/0207-oauth-server-only-with-supabase-auth-2-198.md)).
+
 The push writes the sections that `config push` can write: `[api]`, `[db.settings]`,
 `[db.network_restrictions]`, `[db.ssl_enforcement]`, `[auth]` with the mail templates, and
 `[storage]`. It writes only what `config.toml` declares. The shared pooler keeps the defaults of
