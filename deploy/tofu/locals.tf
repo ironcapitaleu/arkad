@@ -162,6 +162,7 @@ locals {
   gold_current_files_datasets = {
     mirror_filing_templates   = ["filing_templates"]
     mirror_member_labels      = ["member_labels"]
+    mirror_not_reported       = ["findings"]
     mirror_standardized_facts = ["findings", "standardized_facts"]
   }
 
