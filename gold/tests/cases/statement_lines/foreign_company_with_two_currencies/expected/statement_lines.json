@@ -1,0 +1,35 @@
+[
+  {
+    "cik": "0000888001",
+    "block": "annual",
+    "period_end": "2026-03-31",
+    "concept": "Assets",
+    "value": 9000,
+    "derived": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "filed": "2026-05-20",
+    "sources": []
+  },
+  {
+    "cik": "0000888001",
+    "block": "annual",
+    "period_end": "2026-03-31",
+    "concept": "EarningsPerShareDiluted",
+    "value": 5.5,
+    "derived": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "filed": "2026-05-20",
+    "sources": []
+  },
+  {
+    "cik": "0000888001",
+    "block": "annual",
+    "period_end": "2026-03-31",
+    "concept": "Revenue",
+    "value": 1000,
+    "derived": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "filed": "2026-05-20",
+    "sources": []
+  }
+]

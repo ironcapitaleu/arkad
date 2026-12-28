@@ -177,7 +177,7 @@ WITH
     JOIN `${gold}.mirror_filings` AS filing
       ON filing.filing_id = customer_share.filing_id
       AND filing.cik = customer_share.cik
-    WHERE STARTS_WITH(filing.form, '10-K')
+    WHERE filing.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A')
       -- Some companies tag the limit of 10% itself, as a share of `NoCustomers`. It names no customer.
       AND NOT REGEXP_CONTAINS(customer_share.member, r'^No([A-Z]|neOf)')
       AND ABS(DATE_DIFF(customer_share.period_end, filing.period_of_report, DAY)) <= 15

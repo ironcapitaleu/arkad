@@ -1,0 +1,6 @@
+{
+  "description": "A foreign company files each value of a year in CNY and in USD. Each line holds the CNY value only, and a per-share line the CNY/shares value only.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

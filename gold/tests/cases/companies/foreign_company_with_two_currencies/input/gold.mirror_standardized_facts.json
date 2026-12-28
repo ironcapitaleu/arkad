@@ -1,0 +1,28 @@
+[
+  {
+    "cik": "0000888001",
+    "concept": "Revenue",
+    "period_start": "2025-04-01",
+    "period_end": "2026-03-31",
+    "quarters": 4,
+    "unit": "CNY",
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888001",
+    "concept": "Revenue",
+    "period_start": "2025-04-01",
+    "period_end": "2026-03-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 140,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

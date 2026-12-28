@@ -218,6 +218,8 @@ script. The page needs no network.
   0001835681-24-000069 is of May 2024 and names 2024-12-31.
 - `missing_newest_period`: a `10-KT` or a `10-QT` can cover a period that is neither a quarter nor a year.
   Gold has no figures for it, so the company can be a hit until its next report.
+- `missing_newest_period`: a foreign company can change from US GAAP to IFRS. Its 20-F filings continue, but silver
+  standardizes no IFRS value, so the company stays a hit. No such hit is traced to a filing.
 - `comprehensive_income_mismatch`: a redeemable noncontrolling interest is in `TemporaryEquity`, which the check does not
   read. No such hit is traced to a filing.
 - `gross_profit_mismatch`: a company can leave costs, such as an amortization, out of the cost line and still subtract

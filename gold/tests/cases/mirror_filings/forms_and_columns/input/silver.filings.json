@@ -301,58 +301,6 @@
     "loaded_at": "2026-11-01T08:00:00Z"
   },
   {
-    "filing_id": "sec:0000789019-26-000301",
-    "entity_id": "789019",
-    "form": "20-F",
-    "is_amendment": false,
-    "filed": "2026-10-31",
-    "accepted": "2026-10-30T20:01:00Z",
-    "period_of_report": "2026-09-27",
-    "fiscal_year": 2026,
-    "fiscal_period": "FY",
-    "company_name": "Apple Inc.",
-    "industry_scheme": "sic",
-    "industry_code": "3571",
-    "tickers": [
-      {
-        "item": {
-          "symbol": "AAPL",
-          "exchange": "Nasdaq"
-        }
-      }
-    ],
-    "fiscal_year_end_month": 9,
-    "source": "instance",
-    "unit_key": "2026-10-31",
-    "loaded_at": "2026-11-01T08:00:00Z"
-  },
-  {
-    "filing_id": "sec:0000789019-26-000302",
-    "entity_id": "789019",
-    "form": "40-F",
-    "is_amendment": false,
-    "filed": "2026-10-31",
-    "accepted": "2026-10-30T20:01:00Z",
-    "period_of_report": "2026-09-27",
-    "fiscal_year": 2026,
-    "fiscal_period": "FY",
-    "company_name": "Apple Inc.",
-    "industry_scheme": "sic",
-    "industry_code": "3571",
-    "tickers": [
-      {
-        "item": {
-          "symbol": "AAPL",
-          "exchange": "Nasdaq"
-        }
-      }
-    ],
-    "fiscal_year_end_month": 9,
-    "source": "instance",
-    "unit_key": "2026-10-31",
-    "loaded_at": "2026-11-01T08:00:00Z"
-  },
-  {
     "filing_id": "sec:0000789019-26-000303",
     "entity_id": "789019",
     "form": "10-K405",
@@ -395,6 +343,166 @@
       {
         "item": {
           "symbol": "AAPL",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000400",
+    "entity_id": "789019",
+    "form": "20-F",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "MSFT",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "MSFT.B",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000401",
+    "entity_id": "789019",
+    "form": "40-F",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "MSFT",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "MSFT.B",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000402",
+    "entity_id": "789019",
+    "form": "20-F/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "MSFT",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "MSFT.B",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000403",
+    "entity_id": "789019",
+    "form": "40-F/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "MSFT",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "MSFT.B",
+          "exchange": "Nasdaq"
+        }
+      }
+    ],
+    "fiscal_year_end_month": 9,
+    "source": "instance",
+    "unit_key": "2026-10-31",
+    "loaded_at": "2026-11-01T08:00:00Z"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000204",
+    "entity_id": "789019",
+    "form": "6-K",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "industry_scheme": "sic",
+    "industry_code": "3571",
+    "tickers": [
+      {
+        "item": {
+          "symbol": "MSFT",
+          "exchange": "Nasdaq"
+        }
+      },
+      {
+        "item": {
+          "symbol": "MSFT.B",
           "exchange": "Nasdaq"
         }
       }

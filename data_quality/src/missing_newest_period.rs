@@ -13,8 +13,8 @@ use crate::values::items;
 /// So it differs from the exact end of a year of 52 or 53 weeks.
 const MAX_DAYS_IN_ONE_PERIOD: i32 = 20;
 
-/// Returns the period end of the newest 10-K or 10-Q if the figures of the company end before it, or if the
-/// company has no figures.
+/// Returns the period end of the newest annual or quarterly report if the figures of the company end before it,
+/// or if the company has no figures.
 ///
 /// The list of filings also holds amendments. An amendment covers the period of the report it amends.
 pub fn latest_hit(body: &Value) -> Option<&str> {
