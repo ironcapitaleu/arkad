@@ -73,8 +73,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 - **Dates** are ISO 8601 calendar dates, such as `2026-09-30`.
 - **Amounts** are in units of the currency of the company, not in thousands. The currency is the
   `currency` field, such as `USD`. It is the `unit` of the `Revenue` value of the company with the
-  latest period end. If two units share that end, the first unit in alphabetical order counts. A
-  company without a `Revenue` value has the currency `USD`
+  latest period end. If two units share that end, the unit with the latest value of `Assets` counts
+  first, then the first unit in alphabetical order. A company without a `Revenue` value has the currency
+  `USD`
   ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)). A line holds only
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.

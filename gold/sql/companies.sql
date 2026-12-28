@@ -1,4 +1,4 @@
--- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877, STA-1187.
+-- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-850, STA-877, STA-1187.
 -- One row per company with a 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one. A company that files
 -- only 20-F, 40-F, and their amendments has a row only if it has a `Revenue` or `NetIncome` for one
 -- year or one quarter, in its currency. `mirror_filings` holds only these forms and their amendments.
@@ -26,13 +26,23 @@ WITH
     WHERE cik IS NOT NULL
     GROUP BY cik
   ),
-  -- The unit of the Revenue value with the latest period end. On a tie, the first unit in
-  -- alphabetical order. A company without a Revenue value has the currency USD.
+  -- The unit of the Revenue value with the latest period end. On a tie, the unit with the
+  -- latest value of Assets counts first, then the first unit in alphabetical order. A company without a
+  -- Revenue value has the currency USD.
   -- `statement_lines.sql` must pick the unit of the lines by the same rule.
   currencies AS (
-    SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
-    FROM `${gold}.mirror_standardized_facts`
-    WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, latest_assets_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
+    FROM (
+      SELECT
+        cik,
+        unit,
+        MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
+        MAX(IF(concept = 'Assets', period_end, NULL)) AS latest_assets_end
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+      GROUP BY cik, unit
+    ) AS units
+    WHERE latest_end IS NOT NULL
     GROUP BY cik
   ),
   -- The industry template of the latest annual filing that has one, else of the latest quarterly
