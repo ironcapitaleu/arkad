@@ -51,7 +51,8 @@ use super::unit::Unit;
 ///    proves nothing. For some filers, the lines of a section total add up only without the weights of the linkbase. The filer then
 ///    reports each line as cash in or cash out, so the sign of the value gives the direction. Other filers do this only for some
 ///    of the lines that the linkbase subtracts. The lines then add up if every subtracted line lowers the cash, whatever its
-///    sign. Both cases need a counted line.
+///    sign. In this last sum only, a subtotal that adds up as the filer reports it keeps its weights. Both of these sums
+///    need a counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
 ///    its own lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted
@@ -2013,6 +2014,32 @@ mod tests {
         ];
 
         let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_confirm_the_value_when_the_lines_with_mixed_signs_stand_below_a_subtotal() {
+        let rows = [
+            (INVESTING, -508),
+            (CONTINUING, -508),
+            (PROPERTY, 150),
+            (ACQUISITIONS, -440),
+            (PROPERTY_SALE, 82),
+        ];
+        let sums = [
+            ("cash", INVESTING, CONTINUING, 1),
+            ("cash", CONTINUING, PROPERTY, -1),
+            ("cash", CONTINUING, ACQUISITIONS, -1),
+            ("cash", CONTINUING, PROPERTY_SALE, 1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(150),
+            "us-gaap/confirmed-total/capital-expenditures@1".to_string(),
+        )];
 
         let result = values(&rows, &sums);
 
