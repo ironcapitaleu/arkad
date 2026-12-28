@@ -1,0 +1,6 @@
+{
+  "description": "A company whose latest report is a 20-F gets its latest fiscal year as the TTM, the balances of the year end, and the growth against the year before. A 40-F filer with one quarter at its year end gets the year too. A 40-F filer with a quarter after its latest fiscal year keeps the quarter.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

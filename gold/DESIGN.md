@@ -228,7 +228,17 @@ leaves it out. The exceptions are a line that the filer names itself and a stand
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
-A company without quarters still has an entry. Its TTM and balance columns are `null`.
+**Fiscal Year of a Foreign Company.** A company that files its annual report on form 20-F or 40-F files no
+quarterly report that gold reads. Its latest fiscal year is then its trailing twelve months. The TTM values are the values
+of that year, and the balances are from the year end. The growth compares it with the year that ends 355 to 375
+days earlier. The rule applies if both conditions hold:
+
+- The latest filing in the list `filings` of the company is a 20-F, a 40-F, or an amendment of one.
+- No quarter of the company ends after its latest fiscal year. A quarter that ends with the year does not count, because
+  the year gives the same twelve months.
+
+The year counts also without a `Revenue` value. A company whose latest filing is a 10-K or a 10-Q never gets this rule. If it has no
+quarter, its entry has `null` in the TTM and balance columns, so a gap in our data stays visible.
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
@@ -240,7 +250,7 @@ latest quarter of the company file counts. No quarter has such a `Revenue`, or t
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the latest quarter, as "Latest Quarter" says |
+| `latest_quarter_end` | The end of the TTM and the date of the balances: the end of the latest quarter, as "Latest Quarter" says, or of the latest fiscal year, as "Fiscal Year of a Foreign Company" says |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest filing in the list `filings` of the company |
 | `template` | The industry template, as in the company file |

@@ -1,0 +1,29 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "Example Holding",
+    "tickers": [],
+    "currency": "CNY",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000002",
+    "name": "Example Mining",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000003",
+    "name": "Example Energy",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  }
+]

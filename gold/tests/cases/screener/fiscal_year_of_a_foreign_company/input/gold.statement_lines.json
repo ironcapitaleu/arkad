@@ -1,0 +1,200 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 320,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Equity",
+    "value": 450,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 400,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "GrossProfit",
+    "value": 240,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "OperatingIncome",
+    "value": 120,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "PretaxIncome",
+    "value": 100,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 80,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "ResearchDevelopment",
+    "value": 40,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 130,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 30,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "CashAndEquivalents",
+    "value": 60,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "ShortTermInvestments",
+    "value": 40,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "LongTermDebt",
+    "value": 250,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000001",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 500,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 200,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 20,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000002",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 90,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 60,
+    "derived": false,
+    "trailing_value": 60
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 700,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000003",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Equity",
+    "value": 300,
+    "derived": false,
+    "trailing_value": null
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Revenue",
+    "value": 70,
+    "derived": false,
+    "trailing_value": 70
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-03-31",
+    "concept": "Equity",
+    "value": 310,
+    "derived": false,
+    "trailing_value": 310
+  }
+]

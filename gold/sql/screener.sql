@@ -1,9 +1,10 @@
--- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies. Tickets: STA-711, STA-877, STA-999, STA-1140.
+-- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies, gold.filings. Tickets: STA-711, STA-877, STA-999, STA-1140, STA-1185.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
 -- the four quarters up to the latest quarter. They sum the `trailing_value` of each line, which
 -- `statement_lines.sql` computes. For a balance, it is the value of the line. If the four quarters give no sum,
--- the block `trailing` of `statement_lines` gives the TTM value.
+-- the block `trailing` of `statement_lines` gives the TTM value. For a company of `annual_companies`, the
+-- latest fiscal year is the TTM.
 WITH
   quarter_lines AS (
     SELECT
@@ -99,27 +100,84 @@ WITH
       ON year_values.cik = quarters.cik
       AND year_values.period_end = quarters.period_end
   ),
+  -- The companies whose latest report is a 20-F or a 40-F, and that have no quarter after their latest fiscal
+  -- year. Their reports give years only. A company whose latest report is a 10-K or a 10-Q is not one of
+  -- them, so without quarters its values stay null.
+  annual_companies AS (
+    SELECT ends.cik, ends.year_end
+    FROM (
+      SELECT
+        cik,
+        MAX(IF(block = 'annual', period_end, NULL)) AS year_end,
+        MAX(IF(block = 'quarterly', period_end, NULL)) AS quarter_end
+      FROM `${gold}.statement_periods`
+      GROUP BY cik
+    ) AS ends
+    JOIN (
+      SELECT cik, form
+      FROM `${gold}.filings`
+      QUALIFY ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC, accession_number DESC) = 1
+    ) AS latest_report
+      ON latest_report.cik = ends.cik
+      AND latest_report.form IN ('20-F', '20-F/A', '40-F', '40-F/A')
+    WHERE ends.year_end IS NOT NULL
+      AND (ends.quarter_end IS NULL OR ends.quarter_end <= ends.year_end)
+  ),
+  year_ttm AS (
+    SELECT
+      period.cik,
+      period.period_end,
+      MAX(IF(line.concept = 'CashAndEquivalents', line.value, NULL)) AS cash_and_equivalents,
+      MAX(IF(line.concept = 'ShortTermInvestments', line.value, NULL)) AS short_term_investments,
+      MAX(IF(line.concept = 'LongTermDebt', line.value, NULL)) AS long_term_debt,
+      MAX(IF(line.concept = 'Equity', line.value, NULL)) AS equity,
+      MAX(IF(line.concept = 'Revenue', line.value, NULL)) AS revenue,
+      MAX(IF(line.concept = 'GrossProfit', line.value, NULL)) AS gross_profit,
+      MAX(IF(line.concept = 'OperatingIncome', line.value, NULL)) AS operating_income,
+      MAX(IF(line.concept = 'PretaxIncome', line.value, NULL)) AS pretax_income,
+      MAX(IF(line.concept = 'NetIncome', line.value, NULL)) AS net_income,
+      MAX(IF(line.concept = 'ResearchDevelopment', line.value, NULL)) AS research_development,
+      MAX(IF(line.concept = 'OperatingCashFlow', line.value, NULL)) AS operating_cash_flow,
+      MAX(IF(line.concept = 'CapitalExpenditures', line.value, NULL)) AS capital_expenditures
+    FROM annual_companies
+    JOIN `${gold}.statement_periods` AS period
+      ON period.cik = annual_companies.cik
+    LEFT JOIN `${gold}.statement_lines` AS line
+      ON line.cik = period.cik
+      AND line.block = period.block
+      AND line.period_end = period.period_end
+    WHERE period.block = 'annual'
+    GROUP BY period.cik, period.period_end
+  ),
+  period_ttm AS (
+    SELECT * FROM quarter_ttm WHERE cik NOT IN (SELECT cik FROM annual_companies)
+    UNION ALL
+    SELECT * FROM year_ttm
+  ),
   -- The latest quarter that a Revenue value sets, so a quarter whose Revenue is late does not empty the TTM
   -- values. If no Revenue sets a quarter, or the latest one lies more than 400 days before the latest quarter
-  -- of the company, that quarter counts.
+  -- of the company, that quarter counts. For a company of `annual_companies`, the latest fiscal year counts.
   latest_ends AS (
     SELECT cik, IF(DATE_DIFF(period_end, revenue_end, DAY) <= 400, revenue_end, period_end) AS period_end
     FROM (
       SELECT cik, MAX(period_end) AS period_end, MAX(IF(has_revenue, period_end, NULL)) AS revenue_end
       FROM `${gold}.statement_periods`
       WHERE block = 'quarterly'
+        AND cik NOT IN (SELECT cik FROM annual_companies)
       GROUP BY cik
     )
+    UNION ALL
+    SELECT cik, year_end FROM annual_companies
   ),
-  latest_quarter AS (
-    SELECT quarter_ttm.*
-    FROM quarter_ttm
+  latest_period AS (
+    SELECT period_ttm.*
+    FROM period_ttm
     JOIN latest_ends
-      ON latest_ends.cik = quarter_ttm.cik
-      AND latest_ends.period_end = quarter_ttm.period_end
+      ON latest_ends.cik = period_ttm.cik
+      AND latest_ends.period_end = period_ttm.period_end
   ),
-  -- The TTM revenue that ends 355 to 375 days before the latest quarter. If more than one quarter
-  -- ends in that window, the quarter nearest to 365 days counts, then the later one.
+  -- The TTM revenue that ends 355 to 375 days before the latest period. If more than one period
+  -- ends in that window, the one nearest to 365 days counts, then the later one.
   prior_revenue AS (
     SELECT
       latest.cik,
@@ -128,8 +186,8 @@ WITH
         ORDER BY ABS(DATE_DIFF(latest.period_end, prior.period_end, DAY) - 365), prior.period_end DESC
         LIMIT 1
       )[OFFSET(0)] AS revenue
-    FROM latest_quarter AS latest
-    JOIN quarter_ttm AS prior
+    FROM latest_period AS latest
+    JOIN period_ttm AS prior
       ON prior.cik = latest.cik
       AND DATE_DIFF(latest.period_end, prior.period_end, DAY) BETWEEN 355 AND 375
     WHERE prior.revenue IS NOT NULL
@@ -178,9 +236,9 @@ WITH
       latest_shares.shares_outstanding,
       NULLIF(prior_shares.shares_outstanding, 0) AS prior_shares_divisor
     FROM `${gold}.companies` AS company
-    LEFT JOIN latest_quarter AS latest ON latest.cik = company.cik
+    LEFT JOIN latest_period AS latest ON latest.cik = company.cik
     LEFT JOIN prior_revenue ON prior_revenue.cik = company.cik
-    -- A share count dated more than 100 days before the latest quarter end stays out. A company that
+    -- A share count dated more than 100 days before the latest period end stays out. A company that
     -- now counts its shares only per class keeps such an old total in `shares`.
     LEFT JOIN latest_shares
       ON latest_shares.cik = company.cik

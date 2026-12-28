@@ -61,7 +61,7 @@ flowchart TD
         se --> sh["Step 15<br/>build_shares<br/>in: mirror_share_totals, mirror_average_shares, mirror_filings, mirror_standardized_facts,<br/>statement_periods, split_events<br/>out: shares"]
         sh --> psl["Step 16<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 17<br/>build_metrics<br/>in: statement_lines, statement_periods, companies,<br/>mirror_standardized_facts<br/>out: metrics"]
-        met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
+        met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies,<br/>filings<br/>out: screener"]
         scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
         seg --> sc["Step 20<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 21<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
@@ -115,7 +115,7 @@ is a UUID, so neither can hold a quote.
 | 15 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `mirror_standardized_facts`, `statement_periods`, `split_events` | `shares` | 10 GB |
 | 16 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 10 GB |
 | 17 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies`, `mirror_standardized_facts` | `metrics` | 10 GB |
-| 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 10 GB |
+| 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies`, `filings` | `screener` | 10 GB |
 | 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
 | 20 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 21 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
