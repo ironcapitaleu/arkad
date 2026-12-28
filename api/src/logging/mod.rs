@@ -48,6 +48,8 @@ pub enum ApiEvent {
     SigningKeyRefreshFailed,
     /// An update of the last use of an API key failed. The call that used the key goes on.
     LastUsedUpdateFailed,
+    /// The count of a call per source failed. The call goes on.
+    SourceCountFailed,
 }
 
 impl Display for ApiEvent {
@@ -60,6 +62,7 @@ impl Display for ApiEvent {
             Self::RequestFailed => write!(f, "api_request_failed"),
             Self::SigningKeyRefreshFailed => write!(f, "api_signing_key_refresh_failed"),
             Self::LastUsedUpdateFailed => write!(f, "api_last_used_update_failed"),
+            Self::SourceCountFailed => write!(f, "api_source_count_failed"),
         }
     }
 }
@@ -267,6 +270,17 @@ mod tests {
         let event = ApiEvent::LastUsedUpdateFailed;
 
         let expected_result = "api_last_used_update_failed";
+
+        let result = event.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_write_snake_case_name_for_source_count_failed_event() {
+        let event = ApiEvent::SourceCountFailed;
+
+        let expected_result = "api_source_count_failed";
 
         let result = event.to_string();
 

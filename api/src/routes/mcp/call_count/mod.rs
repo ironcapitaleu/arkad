@@ -16,6 +16,7 @@ use crate::config::PlanLimits;
 use crate::error::ApiError;
 use crate::middleware::quota::enforce_quota;
 use crate::traits::quota_store::QuotaStore;
+use crate::traits::source_usage_store::SourceUsageStore;
 
 /// The most bytes that the body of a message can have: 64 KB. A tool call has less than 1 KB.
 pub const MAX_BODY_BYTES: usize = 64 * 1024;
@@ -40,6 +41,7 @@ const NOTIFICATION_PREFIX: &str = "notifications/";
 /// [`MAX_BODY_BYTES`]. Returns the errors of [`enforce_quota`] for a message that counts.
 pub async fn count_tool_calls(
     quota_store: State<Option<Arc<dyn QuotaStore>>>,
+    source_usage_store: State<Option<Arc<dyn SourceUsageStore>>>,
     plan_limits: State<Arc<PlanLimits>>,
     request: Request,
     next: Next,
@@ -59,7 +61,7 @@ pub async fn count_tool_calls(
     if is_free {
         Ok(next.run(request).await)
     } else {
-        enforce_quota(quota_store, plan_limits, request, next).await
+        enforce_quota(quota_store, source_usage_store, plan_limits, request, next).await
     }
 }
 
