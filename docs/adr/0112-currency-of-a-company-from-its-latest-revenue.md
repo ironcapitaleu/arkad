@@ -66,9 +66,10 @@ years are translations for the reader.
 - Three of them get another currency, each `USD`: CECO Environmental, CIK 0001778016, and CIK 0002047148. CIK 0001778016
   has values of `Assets` in `CNY` up to 2023 and in `USD` up to 2025. CIK 0002047148 has `Assets` only in `USD`.
 - The other 213 keep their currency. If the two units have the same latest end of `Assets`, the alphabet decides.
-- The rule does not cover a company that translates its whole balance sheet into a unit that sorts before its own. The
-  translation then sets the currency. For example, CIK 0001913510 has `Assets` in `USD` and in `VND` up to 2025, so it keeps
-  `USD`. Its `Revenue` in `USD` starts in 2023, and in `VND` in 2021.
+- On a tie, the rule does not cover a company that translates its whole balance sheet into a unit that sorts before its
+  own. The translation then sets the currency. For example, VinFast Auto (CIK 0001913510) reports in `VND`, but has `Assets`
+  in both units up to 2025, so it keeps `USD`. Its `Revenue` starts in 2021 in `VND` and in 2023 in `USD`, so its file has
+  no `Revenue` for 2021 and 2022.
 - The rule does not cover a single amount in another currency whose period end is later than every other `Revenue` value. That
   amount still sets the currency.
 
