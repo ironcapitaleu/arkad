@@ -18,7 +18,7 @@ have API access. `get_segments` needs a plan with the full history.
 
 ## Connect With a Sign-In
 
-You need an account on `https://arkadic.dev`. The sign-in works if an operator completed every step of
+You need an account on `https://arkadic.dev`. The sign-in works if a maintainer completed every step of
 ["Switch On the OAuth Server"](../../deploy/README.md#switch-on-the-oauth-server) for the environment.
 
 At the end, Arkadic shows a page with `Allow`. Select `Allow` only if both conditions hold. Otherwise,
@@ -33,7 +33,7 @@ In Claude:
 
 1. Open the settings for connectors, and add a custom connector.
 2. Enter the address `<api address>/mcp`. Leave the fields for a client ID and a secret empty.
-3. Select `Add`, then `Connect`.
+3. If the dialog shows `Continue`, select it. Then select `Add`, then `Connect`.
 4. Sign in to Arkadic, check the page, then select `Allow`.
 
 On a Team or Enterprise plan, an owner adds the connector. Each member then selects `Connect` and signs
@@ -52,9 +52,13 @@ If the client does not use the tools on its own, name Arkadic in the question.
 A connected client can call `/mcp` and read the profile of your account, such as the email address. It
 cannot change the account, and it cannot read, create, or revoke an API key.
 
-To end the access, remove the connector in the client. If you allowed the wrong client, ask a
-maintainer to delete it in Supabase, under Authentication, OAuth Apps. The last token of a client can
-work for one more hour. The website has no list of the clients that you allowed.
+To end the access, disconnect the connector in the client. In Claude, open your connectors, select the
+connector, then select `Disconnect`. On a Team or Enterprise plan, `Remove` ends the access of every
+member. The last token of a client can work for one more hour.
+
+The website has no list of the clients that you allowed. If you allowed the wrong client, disconnect it
+first. Then send a maintainer the name and the host from the page, and the time when you selected
+`Allow`. The maintainer finds the client in Supabase, under "Authentication", then "OAuth Apps".
 
 ## Create a Key
 
