@@ -72,6 +72,9 @@ pub enum ApiError {
     /// The account already holds the most active API keys it can hold.
     #[error("[ApiKeyLimitReached] The account holds the most active API keys")]
     ApiKeyLimitReached,
+    /// An active API key of the account already has the name.
+    #[error("[ApiKeyNameTaken] An active API key of the account has the name")]
+    ApiKeyNameTaken,
     /// The account has no API key with the ID. A key of another account gets the same error.
     #[error("[ApiKeyNotFound] The account has no API key with the ID")]
     ApiKeyNotFound,
@@ -103,7 +106,7 @@ impl ApiError {
             | Self::ApiKeyRequired => StatusCode::UNAUTHORIZED,
             Self::LoginRequired | Self::PlanRequired => StatusCode::FORBIDDEN,
             Self::InvalidParameter { .. } => StatusCode::BAD_REQUEST,
-            Self::ApiKeyLimitReached => StatusCode::CONFLICT,
+            Self::ApiKeyLimitReached | Self::ApiKeyNameTaken => StatusCode::CONFLICT,
             Self::QuotaExceeded { .. } | Self::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
         }
     }
@@ -123,6 +126,7 @@ impl ApiError {
             Self::ApiKeyRequired => "api_key_required",
             Self::InvalidParameter { .. } => "invalid_parameter",
             Self::ApiKeyLimitReached => "api_key_limit_reached",
+            Self::ApiKeyNameTaken => "api_key_name_taken",
             Self::ApiKeyNotFound => "api_key_not_found",
             Self::QuotaExceeded { .. } => "quota_exceeded",
             Self::RateLimited { .. } => "rate_limited",
@@ -144,6 +148,7 @@ impl ApiError {
             Self::ApiKeyRequired => "API key required",
             Self::InvalidParameter { .. } => "Invalid parameter",
             Self::ApiKeyLimitReached => "API key limit reached",
+            Self::ApiKeyNameTaken => "API key name taken",
             Self::ApiKeyNotFound => "API key not found",
             Self::QuotaExceeded { .. } => "Daily quota exceeded",
             Self::RateLimited { .. } => "Rate limit exceeded",
@@ -166,6 +171,7 @@ impl ApiError {
             | Self::PlanRequired
             | Self::InvalidParameter { .. }
             | Self::ApiKeyLimitReached
+            | Self::ApiKeyNameTaken
             | Self::ApiKeyNotFound
             | Self::QuotaExceeded { .. }
             | Self::RateLimited { .. } => None,
@@ -190,6 +196,9 @@ impl ApiError {
             Self::InvalidParameter { .. } => "1 parameter is invalid.",
             Self::ApiKeyLimitReached => {
                 "The account already holds 10 active API keys. Revoke one to create another."
+            }
+            Self::ApiKeyNameTaken => {
+                "An active API key of the account already has this name. Choose another name, or revoke that key."
             }
             Self::ApiKeyNotFound => "The account has no API key with this ID.",
             Self::QuotaExceeded { .. } => {
