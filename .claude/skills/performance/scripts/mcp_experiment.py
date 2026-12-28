@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Measure the MCP server: what each call costs, and what an AI client does with the tools.
+
+  python3 mcp_experiment.py server                     # no AI model: bytes and seconds per call
+  python3 mcp_experiment.py client --rounds 3          # Claude Code answers questions with our tools
+  python3 mcp_experiment.py client --rounds 3 --web    # the same questions with web search too
+
+Both read the server from a file with `mcpServers`, or from the configuration of Claude Code. Each
+call counts toward the daily limit of the key, and `client` uses tokens of your Claude plan. The
+script prints no key.
+"""
+
+import argparse
+import json
+import os
+import re
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+# A name, a question, the figures of a correct answer in billions or percent, and the fewest calls
+# that can answer it. The figures are of the company files on 2026-12-27. A restatement or a new
+# fiscal year changes them, so check them before a run.
+QUESTIONS = [
+    ("Costco", "What was Costco's net income in its latest completed fiscal year?", [9.226], 1),
+    ("NVIDIA", "What was NVIDIA's revenue in the quarter that ended on October 25, 2026?", [115.844], 1),
+    ("AWS", "What was the operating income of Amazon Web Services in fiscal years 2023, 2024 and 2025?", [24.631, 39.834, 45.606], 1),
+    ("Microsoft", "What was Microsoft's operating margin in percent in fiscal years 2024, 2025 and 2026?", [44.644, 45.622, 46.781], 1),
+    ("iPhone", "What was Apple's iPhone revenue in fiscal years 2024, 2025 and 2026?", [201.183, 209.586, 254.098], 1),
+    ("Tesla", "What was Tesla's free cash flow (operating cash flow minus capital expenditures) in 2022, 2023, 2024 and 2025?", [7.566, 4.357, 3.581, 6.220], 1),
+]
+FORM = " Give dollar figures in billions with one decimal. Answer in at most three lines."
+SOURCES = {
+    "mcp": "Use only the arkadic tools for the figures. ",
+    "web": "Use only web search for the figures. ",
+}
+# The calls of the mode `server`. The CIK works with each version of the tools.
+CALLS = [
+    ("find_company", {"query": "Apple"}),
+    ("get_financials", {"cik": "320193"}),
+    ("get_segments", {"cik": "320193"}),
+]
+
+
+def read_server(path):
+    """Returns the server `arkadic` of a configuration file, or stops."""
+    config = json.loads(Path(path).read_text()) if Path(path).exists() else {}
+    for place in [config, *config.get("projects", {}).values()]:
+        server = (place.get("mcpServers") or {}).get("arkadic")
+        if server:
+            return server
+    sys.exit(f"{path} has no server with the name 'arkadic'.")
+
+
+def post(server, method, params):
+    """Sends one MCP request, and returns its seconds, its bytes, and its result."""
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+    headers = {
+        "Content-Type": "application/json",
+        "Accept": "application/json, text/event-stream",
+        **server.get("headers", {}),
+    }
+    request = urllib.request.Request(server["url"], body, headers)
+    start = time.monotonic()
+    with urllib.request.urlopen(request, timeout=30) as response:
+        text = response.read().decode()
+    seconds = time.monotonic() - start
+    if text.startswith(("event:", "data:")):
+        text = next(line[5:] for line in text.splitlines() if line.startswith("data:"))
+    return seconds, len(text.encode()), json.loads(text).get("result", {})
+
+
+def measure_server(server, rounds):
+    size = post(server, "tools/list", {})[1]
+    print(f"tools/list: {size:,} bytes. A client can load them into each session.\n")
+    print(f"{'tool':16} {'first s':>8} {'median s':>9} {'max s':>7} {'bytes':>8}  error")
+    for name, arguments in CALLS:
+        runs = [post(server, "tools/call", {"name": name, "arguments": arguments}) for _ in range(rounds)]
+        seconds = [run[0] for run in runs]
+        failed = any(run[2].get("isError") for run in runs)
+        print(f"{name:16} {seconds[0]:8.2f} {statistics.median(seconds):9.2f} {max(seconds):7.2f} "
+              f"{runs[-1][1]:8,}  {'YES' if failed else 'no'}")
+
+
+def ask(source, question, mcp_file, model):
+    """Asks one question in a new Claude Code session without other tools or settings."""
+    command = ["claude", "-p", SOURCES[source] + question + FORM, "--model", model,
+               "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
+               "--output-format", "stream-json", "--verbose"]
+    if source == "mcp":
+        command += ["--tools", "", "--mcp-config", mcp_file, "--allowedTools", "mcp__arkadic"]
+    else:
+        command += ["--tools", "WebSearch", "--allowedTools", "WebSearch"]
+    start = time.monotonic()
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=240,
+                              cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL)
+        events = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+        end = [event for event in events if event.get("type") == "result"][-1]
+    except (subprocess.TimeoutExpired, json.JSONDecodeError, IndexError) as error:
+        return {"error": type(error).__name__}
+    if end.get("is_error"):
+        return {"error": str(end.get("result"))[:200]}
+    blocks = [block for event in events if event.get("type") in ("assistant", "user")
+              for block in event["message"]["content"] if isinstance(block, dict)]
+    usage = end.get("modelUsage", {}).values()
+    names = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "outputTokens")
+    return {
+        "seconds": round(time.monotonic() - start, 1),
+        "tokens": sum(model_usage.get(name, 0) for model_usage in usage for name in names),
+        "calls": [block["name"] for block in blocks if block.get("type") == "tool_use"],
+        "failed_calls": sum(bool(block.get("is_error")) for block in blocks if block.get("type") == "tool_result"),
+        "answer": end.get("result", ""),
+    }
+
+
+def is_correct(answer, expected):
+    """Tells whether the answer holds each figure, in billions or in millions."""
+    found = [float(number.replace(",", "")) for number in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)]
+    return all(any(abs(n - e) <= 0.06 or abs(n / 1000 - e) <= 0.06 for n in found) for e in expected)
+
+
+def measure_client(server, options):
+    sources = ["mcp", "web"] if options.web else ["mcp"]
+    questions = QUESTIONS[:options.questions]
+    handle, mcp_file = tempfile.mkstemp(suffix=".json")  # Only your user can read this file.
+    try:
+        with os.fdopen(handle, "w") as file:
+            json.dump({"mcpServers": {"arkadic": server}}, file)
+        with ThreadPoolExecutor(4) as pool:
+            jobs = [(source, question, pool.submit(ask, source, question[1], mcp_file, options.model))
+                    for _ in range(options.rounds) for question in questions for source in sources]
+            runs = [{"source": source, "question": question[0], "fewest": question[3], **job.result(),
+                     "expected": question[2]} for source, question, job in jobs]
+    finally:
+        os.unlink(mcp_file)
+    for run in runs:
+        run["correct"] = bool(run.get("calls")) and is_correct(run["answer"], run["expected"])
+    Path(options.out).write_text(json.dumps(runs, indent=1))
+
+    print(f"Median per question, {options.rounds} rounds, model {options.model}. Runs: {options.out}\n")
+    print(f"{'question':10} {'source':6} {'calls':>6} {'fewest':>7} {'failed':>7} {'tokens':>8} {'seconds':>8} {'correct':>8}")
+    for name in [question[0] for question in questions] + ["ALL"]:
+        for source in sources:
+            mine = [run for run in runs if run["source"] == source and name in (run["question"], "ALL")]
+            good = [run for run in mine if "error" not in run]
+            if not good:
+                print(f"{name:10} {source:6} no answer: {mine[0]['error']}")
+                continue
+            middle = lambda value: statistics.median(map(value, good))
+            fewest = f"{middle(lambda run: run['fewest']):7.0f}" if source == "mcp" else f"{'-':>7}"
+            print(f"{name:10} {source:6} {middle(lambda run: len(run['calls'])):6.1f} {fewest} "
+                  f"{sum(run['failed_calls'] for run in good):7} {middle(lambda run: run['tokens']):8,.0f} "
+                  f"{middle(lambda run: run['seconds']):8.1f} {sum(run['correct'] for run in mine):>5}/{len(mine)}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("mode", choices=["server", "client"])
+    parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--questions", type=int, default=len(QUESTIONS), help="use only the first N questions")
+    parser.add_argument("--model", default="opus")
+    parser.add_argument("--web", action="store_true", help="also answer with web search")
+    parser.add_argument("--out", default="mcp_experiment.json", help="the file for the runs of `client`")
+    home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home()))
+    parser.add_argument("--mcp-config", default=home / ".claude.json", help="a file with `mcpServers`")
+    options = parser.parse_args()
+    server = read_server(options.mcp_config)
+    if options.mode == "server":
+        measure_server(server, options.rounds)
+    else:
+        measure_client(server, options)
+
+
+if __name__ == "__main__":
+    main()
