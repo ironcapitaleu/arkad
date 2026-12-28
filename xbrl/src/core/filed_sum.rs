@@ -12,6 +12,7 @@ use bigdecimal::{BigDecimal, One, Signed, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
+use super::cash_balance::closes_without;
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::{Copies, numbers_agree};
@@ -62,6 +63,8 @@ use super::unit::Unit;
 ///    If the lines give no value and `resolved` has no candidate,
 ///    [`LineWords::sort_unclear`](super::taxonomy::filed_sum::LineWords::sort_unclear) also sorts the lines with an
 ///    unclear name. So it fills only a gap and changes no value.
+///    If this also gives no value, the statement can have no section. The flows of the other sections must then give the
+///    net change in cash. The value is zero if no other value of the filing shows a section or a purchase.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
@@ -115,9 +118,20 @@ pub fn add_filed_sums(
                 let prove = |sorter: &LineSorter<'_>| {
                     prove_lines(sorter, &sums, || &unweighted, values, totals)
                 };
+                let value_of = |concept| {
+                    let place = *places.get(&(key.clone(), concept))?;
+                    Some(&candidates[place].value)
+                };
+                let has_no_section = || {
+                    closes_without(rule.section, value_of)
+                        && !sums.show_a_section(gap_sorter, key, copies)
+                };
                 let Some(lines) = prove(sorter).or_else(|| {
-                    // A line with an unclear name can only fill a gap, so it changes no value.
-                    place.is_none().then(|| prove(gap_sorter))?
+                    // The other two proofs only fill a gap, so they change no value.
+                    if place.is_some() {
+                        return None;
+                    }
+                    prove(gap_sorter).or_else(|| has_no_section().then(Vec::new))
                 }) else {
                     continue;
                 };
@@ -446,6 +460,53 @@ impl<'a> FiledSums<'a> {
             .any(|(sums, parent, _)| has_counted_line_below(parent, sums, values, sorter))
     }
 
+    /// Returns `true` if the filing has a value other than zero in the period of `key` that speaks against a statement
+    /// without the section of `sorter`. A value that only a member has counts too. These values speak against it:
+    ///
+    /// - A total of the section, or a line below one at any depth.
+    /// - A line of the whole statement that can count, at any depth. The lines of the other sections do not count.
+    /// - An element with the name of a counted payment.
+    fn show_a_section(
+        &self,
+        sorter: &LineSorter<'_>,
+        key: &PeriodKey,
+        copies: &Copies<'_>,
+    ) -> bool {
+        let rule = sorter.rule;
+        let section: BTreeSet<&ConceptName> = self
+            .by_role
+            .values()
+            .flat_map(|sums| {
+                rule.section_totals
+                    .iter()
+                    .chain([&rule.discontinued_total])
+                    .flat_map(move |total| names_below(total, sums))
+            })
+            .chain(&rule.section_totals)
+            .chain([&rule.discontinued_total])
+            .collect();
+        let statement: BTreeSet<&ConceptName> = self
+            .by_role
+            .values()
+            .flat_map(|sums| statement_lines(rule, sums))
+            .collect();
+        copies
+            .facts
+            .iter()
+            .chain(copies.conflicts.iter().flatten())
+            .filter(|fact| {
+                matches!(&fact.value, FactValue::Numeric(value) if !value.is_zero())
+                    && PeriodKey::whole_of(fact).as_ref() == Some(key)
+            })
+            .map(|fact| &fact.concept)
+            .any(|concept| {
+                section.contains(concept)
+                    || (statement.contains(concept)
+                        && sorter.sort(concept, true) != LineSort::NotCounted)
+                    || rule.words.names_a_counted_payment(concept.local_name())
+            })
+    }
+
     /// Returns `true` if a sum whose parent `is_root` accepts has a line that is not zero.
     fn have_a_line(&self, values: &Values<'_>, is_root: impl Fn(&ConceptName) -> bool) -> bool {
         self.by_role
@@ -663,6 +724,22 @@ fn names_below<'a>(root: &ConceptName, sums: &SumsOfRole<'a>) -> BTreeSet<&'a Co
     names
 }
 
+/// Returns the name of each line of a whole statement in `sums`, at any depth, without the other sections and their lines.
+fn statement_lines<'a>(rule: &FiledSumRule, sums: &SumsOfRole<'a>) -> BTreeSet<&'a ConceptName> {
+    let mut names = BTreeSet::new();
+    let mut open: Vec<&CalculationArc> = sums
+        .iter()
+        .filter(|(parent, arcs)| is_statement(rule, parent, arcs))
+        .flat_map(|(_, arcs)| arcs.iter().copied())
+        .collect();
+    while let Some(arc) = open.pop() {
+        if !rule.words.is_other_section(arc.child.local_name()) && names.insert(&arc.child) {
+            open.extend(sums.get(&arc.child).into_iter().flatten().copied());
+        }
+    }
+    names
+}
+
 /// Returns each line below `root` that is not zero, as step 2 of [`add_filed_sums`] defines it.
 fn lines_below<'v>(
     root: &ConceptName,
@@ -795,7 +872,9 @@ fn candidate(
         .flatten()
         .next()
         .map(|reported| reported.fact.source.clone())
-        .expect("Given a proven sum, the period should always hold a value");
+        .expect(
+            "Given a proven sum or a reported cash flow, the period should always hold a value",
+        );
     let rule_id: &RuleId = if lines.is_empty() {
         &rule.none_rule
     } else {
@@ -2571,6 +2650,308 @@ mod tests {
             ("cash", CHANGE_IN_CASH, OPERATING, 1),
             ("cash", CHANGE_IN_CASH, FINANCING, 1),
         ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_other_flows_give_the_change_in_cash_and_the_filing_has_no_investing_line()
+     {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_filing_without_investing_lines_names_a_purchase_of_property() {
+        let rows = [
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            ("filer:PurchaseOfMachinery", 5),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_a_member_has_an_investing_total() {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let members = [(INVESTING, "ConsolidatedEntities", "Parent", -5)];
+        let facts = facts_with_members(&rows, &members);
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_a_member_of_a_filing_without_investing_lines_has_a_purchase() {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let members = [(PROPERTY, "ConsolidatedEntities", "Parent", 5)];
+        let facts = facts_with_members(&rows, &members);
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_other_flows_give_the_change_in_cash_and_the_investing_total_is_zero()
+     {
+        let rows = [
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            (INVESTING, 0),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_lines_of_an_investing_total_of_zero_lack_a_purchase() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (INVESTING, 0),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+            ("filer:PurchaseOfAssets", 20),
+        ];
+        let sums = [(
+            "cash",
+            INVESTING,
+            "ProceedsFromSaleOfAvailableForSaleSecurities",
+            1,
+        )];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_discontinued_flow_cancels_the_continuing_investing_flow() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (CONTINUING, -10),
+            (
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                10,
+            ),
+            ("filer:PurchaseOfAssets", 10),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_line_stands_below_a_subtotal_without_a_value() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (INVESTING, 0),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+            ("filer:PurchaseOfAssets", 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, "filer:NetSecurities", 1),
+            (
+                "cash",
+                "filer:NetSecurities",
+                "ProceedsFromSaleOfAvailableForSaleSecurities",
+                1,
+            ),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_the_discontinued_operations_have_an_investing_flow() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                -10,
+            ),
+            (
+                "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+                10,
+            ),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unclear_line_stands_below_a_subtotal_of_the_whole_statement() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            ("filer:NetCashFromInvestment", 0),
+            ("filer:PurchaseOfAssets", 20),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, "filer:NetCashFromInvestment", 1),
+            (
+                "cash",
+                "filer:NetCashFromInvestment",
+                "filer:PurchaseOfAssets",
+                -1,
+            ),
+            (
+                "cash",
+                "filer:NetCashFromInvestment",
+                "ProceedsFromSaleOfAvailableForSaleSecurities",
+                1,
+            ),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_line_stands_below_a_discontinued_total_of_zero() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                0,
+            ),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+        ];
+        let sums = [(
+            "cash",
+            "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+            "ProceedsFromSaleOfAvailableForSaleSecurities",
+            1,
+        )];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_only_unclear_line_stands_below_the_operating_cash_flow() {
+        let operating_line = "IncreaseDecreaseInOtherOperatingCapitalNet";
+        let rows = [(OPERATING, -30), (operating_line, 5), (FINANCING, 30)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, FINANCING, 1),
+            ("cash", OPERATING, operating_line, -1),
+        ];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_two_unclear_lines_of_the_whole_statement_cancel() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (OTHER, 7),
+            ("filer:OtherCashReceived", 7),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, OTHER, -1),
+            ("cash", CHANGE_IN_CASH, "filer:OtherCashReceived", 1),
+            ("cash", CHANGE_IN_CASH, FINANCING, 1),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_filing_without_investing_lines_has_a_purchase_with_a_conflict() {
+        let mut facts = facts(&[
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            ("filer:PurchaseOfMachinery", 5),
+            ("filer:PurchaseOfMachinery", 8),
+        ]);
+        facts[4].copy_rank = 1;
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result: Vec<Candidate> = Vec::new();
+
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unclear_investing_line_has_no_total() {
+        let rows = [
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            (OTHER, 5),
+        ];
+        let sums = [("cash", INVESTING, OTHER, -1)];
 
         let expected_result = Vec::new();
 

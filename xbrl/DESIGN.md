@@ -2610,7 +2610,14 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   `unclear_labels`, such as `other`, says nothing clear, so another label can still count the line. A label with a word of
   `unclear_labels` or `possible_purchases`, such as `miners` or `computer`, stops the zero, whatever another label says. A
   word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
-  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. The name
+  also lacks a word that it has only inside another asset, such as `realestateloan`, or after "net of". A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+- **No investing section.** Some statements have no investing section. If the steps above give no value and the other flows give the
+  net change in cash, the value is zero, with the rule of the empty statement. `core::cash_balance` tests the flows. A value that
+  only a member has counts too. Three kinds of values other than zero stop the zero (Amendment 9 of the same ADR):
+  - An investing total, or any line below one.
+  - A line of the whole statement that can count, at any depth, without the lines of the other sections.
+  - An element with the name of a payment for a counted line, such as `PurchaseOfMachinery`.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2625,7 +2632,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
 - **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the
   rule leaves out each input, by its labels or because of the own line of the filer. It needs a proven sum with no
-  counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the
+  counted line and no unclear line, or the balance of the other flows ("No investing section" above). A counted line that is cash out below any investing sum or whole statement of the
   filing stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
 - **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
