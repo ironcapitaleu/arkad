@@ -34,9 +34,10 @@ flowchart TB
 
 - **The key check and the quota are the middleware of `/v1/account`.** `check_access` runs first,
   then the quota. Both answer with the problem body of `/v1`.
-- **`/mcp` accepts an API key only.** `check_access` also accepts a login token and gives it API
-  access on every plan, so `/mcp` answers `401` with the code `api_key_required` to a login token before `check_access`
-  runs.
+- **`/mcp` accepts an API key only.** `check_access` also accepts a login token of a sign-in on our
+  website and gives it API access on every plan. So `/mcp` answers `401` with the code
+  `api_key_required` to every login token before `check_access` runs. `check_access` itself refuses the
+  token of an OAuth client ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
 - **A protocol call needs a valid key, but costs nothing.** These are `initialize`, `ping`,
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
@@ -102,8 +103,18 @@ Each answer is JSON. The figures of the examples are the figures of Apple on 202
 The answer holds 5 companies at most, the best match first: an equal CIK or ticker, then an equal
 name, then a name that starts with the text, then a name that holds it. In each group, a company with a
 ticker comes first, then the shorter name. The search compares only letters and digits, and
-ignores case, spaces, and signs. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds
-`MCDONALDS CORP`.
+ignores case. So `coca-cola` finds `COCA COLA CO`, and `McDonald's` finds `MCDONALDS CORP`. Spaces and
+signs count only for a match inside a name.
+
+A match inside a name counts only if one of these holds:
+
+- It crosses no space of the name, so `donalds` finds `McDonald's Corp`.
+- It starts after a space, so `cocacola` finds `THE COCA COLA CO`.
+- The query and the matched part of the name have a space or a sign at the same places, so
+  `morgan chase` finds `JPMORGAN CHASE & CO`. An apostrophe does not count.
+
+The match of `ikea` in `STRIKE AXE, INC` starts inside `STRIKE` and ends in `AXE`, but the query has no
+space. So `ikea` does not find this company.
 
 ```json
 { "query": "AAPL" }

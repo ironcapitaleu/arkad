@@ -3173,6 +3173,8 @@ pub struct FlowPartDefinition {
     pub continuing: &'static str,
     /// The flow of the discontinued operations.
     pub discontinued: &'static str,
+    /// The word that names the activity in a label.
+    pub activity: &'static str,
     /// The ID of the rule that adds the two flows.
     pub sum_rule: &'static str,
     /// The ID of the rule for a continuing flow that already holds the discontinued flow.
@@ -3185,6 +3187,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
         total: CashFlowConcept::OperatingCashFlow,
         continuing: "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
         discontinued: "CashProvidedByUsedInOperatingActivitiesDiscontinuedOperations",
+        activity: "operating",
         sum_rule: "us-gaap/proven-sum/operating-cash-flow@1",
         part_rule: "us-gaap/proven-part/operating-cash-flow@1",
     },
@@ -3192,6 +3195,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
         total: CashFlowConcept::InvestingCashFlow,
         continuing: "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
         discontinued: "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+        activity: "investing",
         sum_rule: "us-gaap/proven-sum/investing-cash-flow@1",
         part_rule: "us-gaap/proven-part/investing-cash-flow@1",
     },
@@ -3199,6 +3203,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
         total: CashFlowConcept::FinancingCashFlow,
         continuing: "NetCashProvidedByUsedInFinancingActivitiesContinuingOperations",
         discontinued: "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+        activity: "financing",
         sum_rule: "us-gaap/proven-sum/financing-cash-flow@1",
         part_rule: "us-gaap/proven-part/financing-cash-flow@1",
     },

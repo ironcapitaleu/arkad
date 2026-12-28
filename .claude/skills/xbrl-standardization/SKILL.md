@@ -74,7 +74,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If a cash flow total has no value, `core::flow_part` reads the flows of the continuing and the discontinued
      operations. It gives a total only if the linkbase or the change in cash of the filing proves how the two relate
      (`xbrl/DESIGN.md`, "Flow parts"). Never add the two flows without that proof. It also corrects a filed
-     total that holds only the continuing operations, if the change in cash proves it
+     total that holds only the continuing operations, if the change in cash proves it. If the filer reports the discontinued
+     flow with another element, the label of the line names it. Such a line needs the same proof
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
