@@ -44,8 +44,9 @@ The choice binds STA-1167, which turns on the OAuth server, and each later proje
       also gets `403`, but with another code, such as `bad_jwt`.
 
    If one answer differs, turn the OAuth server off.
-3. **`double_confirm_changes` stays `true` until that test passes in every project with the OAuth server
-   on.** On an older version, it is what stops a client that changes the email address.
+3. **`double_confirm_changes` stays `true` until that test passes in every project that
+   `supabase/config.toml` configures.** The file holds one value for all of them. On an older version,
+   this setting is what stops a client that changes the email address.
 4. **No hook runs in Supabase Auth.**
 
 ## Options Considered
@@ -97,7 +98,9 @@ after each refused request, so it was valid. Each `403` had the code `no_authori
   again, and no one gets a notice. The test also covers `PUT /user` only. A person repeats it when the
   OAuth server goes live in a further project, and when someone notices a new version.
 - `supabase/config.toml` holds one value of `[auth.oauth_server] enabled` for every project. STA-1167
-  reads it with `env()`, as the Google sign-in does, so each project has its own switch.
+  must read it with `env()`, as the Google sign-in does, so each project has its own switch.
+- The table holds for these settings only. Before someone turns on passkeys, second factors, or manual
+  linking, a person tests those routes again.
 - An OAuth client can still read the account on Supabase Auth, such as the email address.
 - A sign-in with a password stays possible through the API of Supabase Auth, as before.
 
@@ -105,6 +108,8 @@ after each refused request, so it was valid. Each `403` had the code `no_authori
 
 - Whether real `development` answers as the local v2.200.0 does. The test of Decision 2 in STA-1167
   answers it.
+- Whether a scheduled check repeats the test. The agent that leads the MCP project decides after
+  STA-1167 turns on the OAuth server.
 
 ## Sources
 
