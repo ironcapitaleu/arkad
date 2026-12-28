@@ -1,0 +1,6 @@
+{
+  "description": "Each company has a quarter of 92 days, then a period that silver counts as one quarter. The periods of 100 and 75 days have a trailing value. Those of 101 and 74 days have none, but keep their value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
