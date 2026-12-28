@@ -437,19 +437,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_keep_forty_f_and_drop_ten_kt_when_index_holds_both() {
+    async fn should_keep_forty_f_and_the_transition_reports_and_drop_eight_k_when_index_holds_them()
+    {
         let index = index_of(vec![
             index_entry("10-KT", "320193", "0000320193-26-000107"),
+            index_entry("8-K", "320193", "0000320193-26-000108"),
+            index_entry("10-QT", "789019", "0000789019-26-000009"),
             index_entry("40-F", "1000275", "0001000275-26-000012"),
         ]);
         let mut state = test_state(Some(index));
 
-        let expected_result = vec![filing_ref(
-            "1000275",
-            "0001000275-26-000012",
-            ParsedForm::new(Form::FortyF, false),
-            date(2026, 10, 30),
-        )];
+        let expected_result = vec![
+            filing_ref(
+                "320193",
+                "0000320193-26-000107",
+                ParsedForm::new(Form::TenKt, false),
+                date(2026, 10, 30),
+            ),
+            filing_ref(
+                "789019",
+                "0000789019-26-000009",
+                ParsedForm::new(Form::TenQt, false),
+                date(2026, 10, 30),
+            ),
+            filing_ref(
+                "1000275",
+                "0001000275-26-000012",
+                ParsedForm::new(Form::FortyF, false),
+                date(2026, 10, 30),
+            ),
+        ];
 
         let result = computed_filings(&mut state).await;
 

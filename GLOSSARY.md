@@ -100,8 +100,9 @@ A report that one entity submits to a regulator at one time.
 
 The type of a filing. It says what the filing reports.
 
-- **Example:** 10-K, the annual report of a US entity. 10-Q, its quarterly report. 20-F and 40-F,
-  the annual reports of foreign entities.
+- **Example:** 10-K, the annual report of a US entity. 10-Q, its quarterly report. 10-KT and
+  10-QT, the reports of a transition period after a change of the fiscal year. 20-F and 40-F, the annual reports of
+  foreign entities.
 - **Related:** Amendment, Filing.
 
 ### Instance

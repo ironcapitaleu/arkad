@@ -8,8 +8,8 @@ use super::invalid_value::{InvalidValue, require_token};
 
 /// The fiscal period of a filing as filed, for example `FY`, `Q1`, or `H1`.
 ///
-/// The set of periods is open. An SEC filer reports `FY` and `Q1` to `Q4`. An ESEF filer reports
-/// half years.
+/// The set of periods is open. An SEC filer mostly reports `FY` and `Q1` to `Q4`. An ESEF filer
+/// reports half years.
 ///
 /// # Examples
 ///
