@@ -122,8 +122,10 @@ def ask(source, question, mcp_file, model):
                               cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL)
         events = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
         end = [event for event in events if event.get("type") == "result"][-1]
-    except (subprocess.TimeoutExpired, json.JSONDecodeError, IndexError) as error:
-        return {"error": type(error).__name__}
+    except subprocess.TimeoutExpired:
+        return {"error": "TimeoutExpired"}
+    except (json.JSONDecodeError, IndexError) as error:
+        return {"error": done.stderr.strip()[-200:] or type(error).__name__}
     if end.get("is_error"):
         return {"error": str(end.get("result"))[:200]}
     blocks = [block for event in events if event.get("type") in ("assistant", "user")
@@ -160,6 +162,7 @@ def is_correct(answer, expected):
 
 def measure_client(server, options):
     list_tools(server)  # Stops before the first session if the server refuses the key.
+    Path(options.out).touch()  # Stops before the first session if the path is wrong.
     sources = ["mcp", "web"] if options.web else ["mcp"]
     questions = QUESTIONS[:options.questions]
     handle, mcp_file = tempfile.mkstemp(suffix=".json")  # Only your user can read this file.
