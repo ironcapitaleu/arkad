@@ -2790,7 +2790,7 @@ and another line lowers. The proof has four parts:
   below the pretax income or below a result after it.
 
 A filing without a calculation linkbase or without labels proves nothing, so its empty value has no reason
-([ADR 0208](../docs/adr/0208-a-filing-proves-that-it-has-no-operating-income.md)).
+([ADR 0209](../docs/adr/0209-a-filing-proves-that-it-has-no-operating-income.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
