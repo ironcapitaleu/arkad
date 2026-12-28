@@ -258,7 +258,7 @@ run "should_set_the_current_files_before_the_truncate_when_the_table_names_datas
   }
 }
 
-run "should_read_only_the_current_files_in_the_build_procedures_of_the_facts_the_labels_and_the_templates" {
+run "should_read_only_the_current_files_in_the_build_procedures_of_the_facts_the_labels_the_templates_and_the_not_reported_concepts" {
   command = apply
 
   assert {

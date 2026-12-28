@@ -51,7 +51,7 @@ flowchart TD
         rm --> mml["Step 5<br/>build_mirror_member_labels<br/>in: silver.unit_manifests, silver.member_labels_all_units, mirror_standardized_facts, mirror_share_totals, mirror_share_counts, mirror_customer_shares<br/>out: mirror_member_labels"]
         mml --> msa["Step 6<br/>build_mirror_segment_axes<br/>in: view silver.segment_axes<br/>out: mirror_segment_axes"]
         msa --> mft["Step 7<br/>build_mirror_filing_templates<br/>in: silver.unit_manifests, silver.filing_templates_all_units<br/>out: mirror_filing_templates"]
-        mft --> mnr["Step 8<br/>build_mirror_not_reported<br/>in: silver.unit_manifests, silver.findings_all_units_by_source<br/>out: mirror_not_reported"]
+        mft --> mnr["Step 8<br/>build_mirror_not_reported<br/>in: silver.unit_manifests, silver.findings_all_units_by_source,<br/>mirror_filings<br/>out: mirror_not_reported"]
         mnr --> tick["Step 9<br/>build_tickers<br/>in: mirror_company_tickers<br/>out: tickers"]
         tick --> comp["Step 10<br/>build_companies<br/>in: mirror_filings, tickers, mirror_standardized_facts,<br/>mirror_filing_templates<br/>out: companies"]
         comp --> fil["Step 11<br/>build_filings<br/>in: mirror_filings<br/>out: filings"]
@@ -105,7 +105,7 @@ is a UUID, so neither can hold a quote.
 | 5 | `CALL gold.build_mirror_member_labels()` | `silver.unit_manifests`, `silver.member_labels_all_units`, `mirror_standardized_facts`, `mirror_share_totals`, `mirror_share_counts`, `mirror_customer_shares` | `mirror_member_labels` | 20 GB |
 | 6 | `CALL gold.build_mirror_segment_axes()` | View `silver.segment_axes` | `mirror_segment_axes` | 20 GB |
 | 7 | `CALL gold.build_mirror_filing_templates()` | `silver.unit_manifests`, `silver.filing_templates_all_units` | `mirror_filing_templates` | 20 GB |
-| 8 | `CALL gold.build_mirror_not_reported()` | `silver.unit_manifests`, `silver.findings_all_units_by_source` | `mirror_not_reported` | 20 GB |
+| 8 | `CALL gold.build_mirror_not_reported()` | `silver.unit_manifests`, `silver.findings_all_units_by_source`, `mirror_filings` | `mirror_not_reported` | 20 GB |
 | 9 | `CALL gold.build_tickers()` | `mirror_company_tickers` | `tickers` | 10 GB |
 | 10 | `CALL gold.build_companies()` | `mirror_filings`, `tickers`, `mirror_standardized_facts`, `mirror_filing_templates` | `companies` | 10 GB |
 | 11 | `CALL gold.build_filings()` | `mirror_filings` | `filings` | 10 GB |
@@ -428,7 +428,8 @@ Members" says for `mirror_member_labels`. Then no company has a template.
 day. Such a row says that the filing provably does not report a standard concept
 ([ADR 0211](../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
 `mirror_not_reported` has the columns `filing_id`, `cik`, and `concept`. A filing can stand in a Notes unit
-and in an instance unit. One proof is enough, so the table holds one row per filing and concept.
+and in an instance unit. The proof counts only if it comes from the source that `mirror_filings` names for the
+filing, as `gold/DESIGN.md`, "Current Rows", says. The table holds one row per filing and concept.
 
 `files.sql` writes the concepts of the latest annual report to the company file
 ([`../DESIGN.md`, "`not_reported`"](../DESIGN.md#not_reported)).
@@ -1024,7 +1025,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_mirror_not_reported` | Not measured | The read of 5 columns of the filing rows of `findings`, for all kinds | 20 GB |
+| 8. `build_mirror_not_reported` | Not measured | The read of 3 columns of the filing rows of `findings`, for all kinds, and of 3 columns of `mirror_filings` | 20 GB |
 | 9. `build_tickers` | 0.02 GB | | 10 GB |
 | 10. `build_companies` | 0.18 GB | | 10 GB |
 | 11. `build_filings` | 0.05 GB | | 10 GB |

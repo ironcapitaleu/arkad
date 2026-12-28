@@ -74,6 +74,7 @@ pub mod alias;
 pub mod balance_line;
 pub mod cadence_filter;
 pub mod candidate;
+mod cash_balance;
 mod check_tolerance;
 pub mod chronology;
 pub mod closed_group;

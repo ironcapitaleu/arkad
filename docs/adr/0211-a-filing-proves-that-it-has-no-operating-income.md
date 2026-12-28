@@ -78,6 +78,8 @@ Date: 2026-12-28. Decided by: the agent of [STA-1142](https://linear.app/state-m
    the proof, because an amendment often holds no statement. If a newer annual report gives no proof, the entry goes away.
 3. **A value wins over a proof.** A company with a value of the concept at that date or later gets no entry. A Notes
    file rounds the date to the end of a month, so a value up to 45 days earlier counts as one of that date.
+4. **The source of the filing decides the proof.** The Notes reader sees fewer sums than the instance reader. So a Notes proof does
+   not count if the filing has an instance document, also if the instance gives no proof.
 
 An entry for each period is the alternative. A page shows one reason for one empty line, and the latest report answers it. So
 the file holds one entry per concept.

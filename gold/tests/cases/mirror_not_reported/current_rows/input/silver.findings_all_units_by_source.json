@@ -106,5 +106,23 @@
     "source": "notes",
     "unit_key": "2024q1",
     "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-0.parquet"
+  },
+  {
+    "kind": "NotReported",
+    "entity_scheme": "cik",
+    "entity_id": "4",
+    "concepts": [
+      {
+        "item": "OperatingIncome"
+      }
+    ],
+    "periods": [],
+    "dimensions": [],
+    "filing_id": "sec:0000000004-24-000004",
+    "step": "filing",
+    "loaded_at": "2026-12-28T07:00:00Z",
+    "source": "notes",
+    "unit_key": "2024q1",
+    "file_name": "gs://bucket/findings/source=notes/unit_key=2024q1/part-0.parquet"
   }
 ]
