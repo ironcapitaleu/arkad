@@ -804,11 +804,12 @@ changes no value of a file. It computes only fields of the manifest, such as `sh
 `companies_with_segment_excess`, and the plausibility report. Each row holds the path and the JSON
 text of one file. The job adds one file that no table holds, `layouts.json`, from the code of `xbrl` ([`../DESIGN.md`, "Statement Layouts"](../DESIGN.md#statement-layouts)).
 
-The job reads three environment variables:
+The job reads these environment variables:
 
 - `ARKAD_FILES_TABLE`: the table `gold.files`, as `project.dataset.table`.
 - `ARKAD_FILES_BUCKET`: the bucket of the releases.
 - `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
+- `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks. If it is unset or empty, the job scores no release.
 
 The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
 
@@ -859,6 +860,24 @@ The job does not compare a check whose rule has another version in the last repo
 query, so BigQuery bills nothing for them. On 2026-12-26, the job read the text of 15,312 company
 files, which it needs anyway, and the report of the two checks of share counts took about 20 KB
 ([ADR 0180](../../docs/adr/0180-plausibility-checks-in-the-export-job.md)).
+
+### Benchmark of a Release
+
+If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the answer key of
+[`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark". Before the export, it reads
+`benchmark-1/template.csv` from that bucket. After the pointer, it writes `report.csv` and `report.html` into the folder
+`benchmark-1/runs/<date>-<build>/`. The job then logs one of these events:
+
+| Event | Level | When |
+| ----- | ----- | ---- |
+| `benchmark_passed` | `info` | Every figure of the key that counts is correct |
+| `benchmark_failed` | `warn` | At least one figure is wrong or missing |
+| `answer_key_read_failed` | `warn` | The read of the key failed, so the job scores no figure |
+| `benchmark_report_write_failed` | `warn` | The write of the report failed. The job still logs the scores |
+
+The first two events hold both scores and the folder of the report. They name no company and no figure, because the key
+is private. A score stops no release
+([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendment 3).
 
 ## Bucket and Paths
 
