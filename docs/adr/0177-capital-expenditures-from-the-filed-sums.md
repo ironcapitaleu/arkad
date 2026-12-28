@@ -398,6 +398,37 @@ with the investing lines of its filing. None of these lines is a purchase of pro
   (0000804269-26-000029).
 - `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
 
+## Amendment 9: A Statement Without an Investing Section Gives a Zero
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It widens decision 3. It also makes decision 4 of Amendment 7 more exact: the name also lacks a counted word that it has only inside
+another asset, such as "real estate loan", or after "net of".
+
+**Reason.** Decision 3 needs a filed investing total or its lines. A small filer that buys and sells no assets often leaves
+the section out, so its calculation linkbase has no such total. Many also file no change in cash, because the shareholder pays
+each bill directly and the change is zero. The other flows still prove that nothing is missing.
+
+**Decision.** A period without a value gets 0, with the rule of decision 3, if all of these hold:
+
+1. The operating cash flow, the financing cash flow, and the effect of exchange rates give the net change in cash, within the
+   rounding. A flow or a change that the filing does not report counts as zero.
+2. The filing has the operating cash flow, and the financing cash flow or the net change in cash. No conflict blocks a value.
+3. The investing cash flow is missing or zero.
+4. No line of the investing sums that can count has a value other than zero, also for a member.
+5. No element has the name of a payment for a counted line and a value other than zero.
+
+**Measured** on 2026-12-27 on the same Notes files as Amendment 7: 73 values appear in 55 filings. No value changes or
+disappears. The agent compared each with the filed cash flows and payments of its period. Examples are Moveix
+(0001829126-26-005344), Guochun International (0001765048-26-000012), and NIKA Pharmaceuticals (0001826466-26-000049). Most of the
+other filers are blank check companies.
+
+**Limits.**
+
+- If a filer reports no change in cash and its flows do not cancel, the figure stays empty.
+- A purchase that the filer shows only in a text, or under a name without a counted word, does not stop the zero. The balance of
+  the flows still holds then, so the filer did not pay for it in cash, or it is inside another flow.
+- `TRANSFORM_VERSION` goes to 70. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT

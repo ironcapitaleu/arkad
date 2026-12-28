@@ -2599,7 +2599,11 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   `unclear_labels`, such as `other`, says nothing clear, so another label can still count the line. A label with a word of
   `unclear_labels` or `possible_purchases`, such as `miners` or `computer`, stops the zero, whatever another label says. A
   word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
-  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. The name
+  also lacks a word that it has only inside another asset, such as `realestateloan`, or after "net of". A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+- **No investing section.** If this also gives no value, `core::cash_balance` tests the other flows. If they give the net change in
+  cash, and the filing has no investing line that can count and no payment for a counted line, the value is zero with the rule of the
+  empty statement (Amendment 9 of the same ADR).
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own

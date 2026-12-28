@@ -12,6 +12,7 @@ use bigdecimal::{BigDecimal, One, Signed, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
+use super::cash_balance::closes_without;
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::{Copies, numbers_agree};
@@ -62,6 +63,9 @@ use super::unit::Unit;
 ///    If the lines give no value and `resolved` has no candidate,
 ///    [`LineWords::sort_unclear`](super::taxonomy::filed_sum::LineWords::sort_unclear) also sorts the lines with an
 ///    unclear name. So it fills only a gap and changes no value.
+///    In the same case, the statement can also have no cash in the section: the flows of the other sections give the net
+///    change in cash, and the filing has no line of the section that can count and no other counted payment. The value is
+///    then zero.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
@@ -116,8 +120,16 @@ pub fn add_filed_sums(
                     prove_lines(sorter, &sums, || &unweighted, values, totals)
                 };
                 let Some(lines) = prove(sorter).or_else(|| {
-                    // A line with an unclear name can only fill a gap, so it changes no value.
-                    place.is_none().then(|| prove(gap_sorter))?
+                    // These two proofs only fill a gap, so they change no value.
+                    place.is_none().then(|| prove(gap_sorter))?.or_else(|| {
+                        let value_of = |concept| {
+                            let place = *places.get(&(key.clone(), concept))?;
+                            Some(&candidates[place].value)
+                        };
+                        let has_no_section = closes_without(rule.section, value_of)
+                            && !sums.name_a_section_line(gap_sorter, key, copies);
+                        has_no_section.then(Vec::new)
+                    })
                 }) else {
                     continue;
                 };
@@ -444,6 +456,45 @@ impl<'a> FiledSums<'a> {
             .flat_map(|sums| sums.iter().map(move |(parent, arcs)| (sums, *parent, arcs)))
             .filter(|(_, parent, arcs)| is_root(parent, arcs))
             .any(|(sums, parent, _)| has_counted_line_below(parent, sums, values, sorter))
+    }
+
+    /// Returns `true` if the filing has a value other than zero in the period of `key` for a line of the section that can
+    /// count, or for an element that is the name of a counted payment. A member counts too.
+    fn name_a_section_line(
+        &self,
+        sorter: &LineSorter<'_>,
+        key: &PeriodKey,
+        copies: &Copies<'_>,
+    ) -> bool {
+        let lines: BTreeSet<&ConceptName> = self
+            .by_role
+            .values()
+            .flat_map(|sums| {
+                sorter
+                    .rule
+                    .section_totals
+                    .iter()
+                    .flat_map(move |total| names_below(total, sums))
+            })
+            .collect();
+        copies
+            .facts
+            .iter()
+            .chain(copies.conflicts.iter().flatten())
+            .filter(|fact| {
+                matches!(&fact.value, FactValue::Numeric(value) if !value.is_zero())
+                    && PeriodKey::whole_of(fact).as_ref() == Some(key)
+            })
+            .map(|fact| &fact.concept)
+            .any(|concept| {
+                let can_count =
+                    lines.contains(concept) && sorter.sort(concept, true) != LineSort::NotCounted;
+                can_count
+                    || sorter
+                        .rule
+                        .words
+                        .names_a_counted_payment(concept.local_name())
+            })
     }
 
     /// Returns `true` if a sum whose parent `is_root` accepts has a line that is not zero.
@@ -2571,6 +2622,53 @@ mod tests {
             ("cash", CHANGE_IN_CASH, OPERATING, 1),
             ("cash", CHANGE_IN_CASH, FINANCING, 1),
         ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_other_flows_give_the_change_in_cash_and_the_filing_has_no_investing_line()
+     {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = none_reported();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_filing_without_investing_lines_names_a_purchase_of_property() {
+        let rows = [
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            ("filer:PurchaseOfMachinery", 5),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unclear_investing_line_has_no_total() {
+        let rows = [
+            (OPERATING, -30),
+            (FINANCING, 40),
+            (CHANGE_IN_CASH, 10),
+            (OTHER, 5),
+        ];
+        let sums = [("cash", INVESTING, OTHER, -1)];
 
         let expected_result = Vec::new();
 

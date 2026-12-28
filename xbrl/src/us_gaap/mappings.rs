@@ -3228,6 +3228,14 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "preacquisition",
     ],
     left_out_starts: &["excludes", "excluding", "netof"],
+    payment_starts: &[
+        "acqui",
+        "addition",
+        "capitalexpenditure",
+        "expenditure",
+        "payment",
+        "purchase",
+    ],
     other_sections: &[
         "effectofexchange",
         "exchangerate",

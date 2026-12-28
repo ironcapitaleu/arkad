@@ -680,6 +680,7 @@ fn capital_expenditures_filed_sum() -> FiledSumRule {
         element: CashFlowConcept::CapitalExpenditures.element(),
         sum_rule: rule(mappings::CAPITAL_EXPENDITURES_FILED_SUM_RULE),
         none_rule: rule(mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE),
+        section: CashFlowConcept::InvestingCashFlow.element(),
         section_totals: concepts(mappings::INVESTING_CASH_FLOW_TOTALS),
         statement_marks: concepts(mappings::OPERATING_CASH_FLOW_TOTALS),
         words: mappings::CAPITAL_EXPENDITURES_WORDS,
