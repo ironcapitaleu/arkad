@@ -61,10 +61,14 @@ years are translations for the reader.
 **Consequences.**
 
 - In the dev data of 2026-12-28, 216 companies have a tie, and 8 of them have a 10-K or 10-Q. This answers the first open
-  question. The counts come from a query on `mirror_standardized_facts` that computes both rules for each company.
+  question. The counts come from a query on `mirror_standardized_facts` and
+  `mirror_filings` that computes both rules for each company.
 - Three of them get another currency, each `USD`: CECO Environmental, CIK 0001778016, and CIK 0002047148. CIK 0001778016
   has values of `Assets` in `CNY` up to 2023 and in `USD` up to 2025. CIK 0002047148 has `Assets` only in `USD`.
 - The other 213 keep their currency. If the two units have the same latest end of `Assets`, the alphabet decides.
+- The rule does not cover a company that translates its whole balance sheet into a unit that sorts before its own. The
+  translation then sets the currency. For example, CIK 0001913510 has `Assets` in `USD` and in `VND` up to 2025, so it keeps
+  `USD`. Its `Revenue` in `USD` starts in 2023, and in `VND` in 2021.
 - The rule does not cover a single amount in another currency whose period end is later than every other `Revenue` value. That
   amount still sets the currency.
 
