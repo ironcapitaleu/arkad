@@ -613,7 +613,7 @@
             }
           },
           "500": {
-            "description": "The server failed to list the calls",
+            "description": "The server failed to list the calls or the keys",
             "headers": {
               "RateLimit": {
                 "schema": {

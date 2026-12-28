@@ -113,7 +113,7 @@ pub struct UsageResponse {
         (status = 200, description = "The calls and the limits", body = UsageResponse),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
-        (status = 500, description = "The server failed to list the calls", body = Problem, content_type = "application/problem+json"),
+        (status = 500, description = "The server failed to list the calls or the keys", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "The account passed its daily or its per-minute limit for login tokens", body = Problem, content_type = "application/problem+json"),
         (status = 501, description = "The server has no usage history, no store for the calls per key, no key store, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
@@ -132,12 +132,12 @@ pub async fn get_usage(
     let now = Timestamp::now();
     let days = last_days(now);
     let (counted, (source_usages, keys)) = tokio::try_join!(
-        read_calls(history.as_ref(), account.account_id(), days[0]),
+        read_calls(history.as_ref(), account.account_id(), &days),
         read_sources(
             source_usage_store.as_ref(),
             &api_keys,
             account.account_id(),
-            days[0]
+            &days
         ),
     )?;
     let resets_at = next_utc_day(now).map_err(|error| {
@@ -152,14 +152,14 @@ pub async fn get_usage(
     }))
 }
 
-/// Returns the API calls of `account_id` per UTC day from `first_day` on.
+/// Returns the API calls of `account_id` per UTC day from the first of `days` on.
 async fn read_calls(
     history: &dyn UsageHistory,
     account_id: AccountId,
-    first_day: Date,
+    days: &[Date; DAYS],
 ) -> Result<Vec<DailyUsage>, ApiError> {
     history
-        .list_since(account_id, Channel::ApiKey, first_day)
+        .list_since(account_id, Channel::ApiKey, days[0])
         .await
         .map_err(|error| {
             log_failure(
@@ -169,17 +169,17 @@ async fn read_calls(
         })
 }
 
-/// Returns the counts per source of `account_id` from `first_day` on, and the API keys of the
-/// account.
+/// Returns the counts per source of `account_id` from the first of `days` on, and the API keys of
+/// the account.
 async fn read_sources(
     source_usage_store: &dyn SourceUsageStore,
     api_keys: &ApiKeys,
     account_id: AccountId,
-    first_day: Date,
+    days: &[Date; DAYS],
 ) -> Result<(Vec<SourceUsage>, Vec<ApiKeyRecord>), ApiError> {
     let repository = api_keys.repository();
     let (source_usages, keys) = tokio::join!(
-        source_usage_store.list_since(account_id, first_day),
+        source_usage_store.list_since(account_id, days[0]),
         repository.list_by_account(&account_id),
     );
     let source_usages = source_usages.map_err(|error| {
@@ -258,9 +258,14 @@ mod tests {
 
     use super::*;
     use crate::shared::account_plan::AccountPlan;
+    use crate::shared::call_source::CallSource;
+    use crate::shared::counted_call::CountedCall;
+    use crate::shared::key_environment::KeyEnvironment;
     use crate::shared::quota::QuotaRequest;
     use crate::shared::usage_key::UsageKey;
+    use crate::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
     use crate::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+    use crate::tests::fixtures::fake_source_usage_store::FakeSourceUsageStore;
     use crate::tests::fixtures::sample_plan_limits::sample_plan_limits;
     use crate::traits::quota_store::QuotaStore;
 
@@ -290,7 +295,8 @@ mod tests {
         }
     }
 
-    /// The call is at the first instant of 2026-10-01, and today is 2026-10-30.
+    /// The call is at the first instant of 2026-10-01, and the read is in the last second of
+    /// 2026-10-30.
     #[tokio::test]
     async fn should_return_the_calls_of_the_oldest_day_when_it_is_29_days_before_today() {
         let account_id = AccountId::from_uuid(Uuid::from_u128(1));
@@ -307,13 +313,51 @@ mod tests {
             })
             .await
             .expect("Given a store that can write, the count should always succeed");
+        let days = last_days(at("2026-10-30T23:59:59Z"));
 
         let expected_result = day_calls("2026-10-01", 1);
 
-        let counted = read_calls(&store, account_id, date(2026, 10, 1))
+        let counted = read_calls(&store, account_id, &days)
             .await
             .expect("Given a store that can read, the calls should always load");
         let result = usage_on(AccountPlan::Free, &counted).days[0].clone();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_leave_out_the_counts_per_source_when_they_are_30_days_before_today() {
+        let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+        let store = FakeSourceUsageStore::default();
+        for day in [date(2026, 9, 30), date(2026, 10, 1)] {
+            store
+                .count(CountedCall {
+                    account_id,
+                    source: CallSource::ConnectedApp,
+                    day,
+                    weight: 1,
+                    rejected_by: None,
+                })
+                .await
+                .expect("Given a store that can write, the count should always succeed");
+        }
+        let api_keys = ApiKeys::new(
+            Arc::new(FakeApiKeyRepository::default()),
+            KeyEnvironment::Test,
+        );
+        let days = last_days(at("2026-10-30T23:59:59Z"));
+
+        let expected_result = vec![SourceUsage {
+            source: CallSource::ConnectedApp,
+            day: date(2026, 10, 1),
+            calls: 1,
+            day_rejected: 0,
+            minute_rejected: 0,
+        }];
+
+        let (result, _) = read_sources(&store, &api_keys, account_id, &days)
+            .await
+            .expect("Given stores that can read, the counts should always load");
 
         assert_eq!(result, expected_result);
     }
