@@ -552,6 +552,9 @@ pub struct FilingRows {
 - A line whose name says mine development counts as a capital expenditure (Amendment 12 of the same ADR). A unit of
   `transform_version` 77 or later holds these values. A unit of an older version has the lower value or none, until a full
   replay writes the unit again.
+- Silver holds the transition reports 10-KT and 10-QT
+  ([ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md)). A unit of `transform_version` 78 or later
+  holds them. A unit of an older version has none of them, until a full replay writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay

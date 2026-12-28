@@ -268,6 +268,8 @@ mod tests {
         let expected_result: Vec<Result<FilingRef, UnsupportedForm>> = vec![
             Ok(filing_ref(Form::TenK, false)),
             Ok(filing_ref(Form::TenQ, false)),
+            Ok(filing_ref(Form::TenKt, false)),
+            Ok(filing_ref(Form::TenQt, false)),
             Ok(filing_ref(Form::TwentyF, false)),
             Ok(filing_ref(Form::FortyF, false)),
         ];
