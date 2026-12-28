@@ -464,7 +464,7 @@ impl<'a> FiledSums<'a> {
     /// without the section of `sorter`. A value that only a member has counts too. These values speak against it:
     ///
     /// - A total of the section, or a line below one at any depth.
-    /// - A line of the whole statement that can count, at any depth.
+    /// - A line of the whole statement that can count, at any depth. The lines of the other sections do not count.
     /// - An element with the name of a counted payment.
     fn show_a_section(
         &self,
@@ -2879,6 +2879,23 @@ mod tests {
         )];
 
         let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_zero_when_the_only_unclear_line_stands_below_the_operating_cash_flow() {
+        let operating_line = "IncreaseDecreaseInOtherOperatingCapitalNet";
+        let rows = [(OPERATING, -30), (operating_line, 5), (FINANCING, 30)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, FINANCING, 1),
+            ("cash", OPERATING, operating_line, -1),
+        ];
+
+        let expected_result = none_reported();
 
         let result = values(&rows, &sums);
 

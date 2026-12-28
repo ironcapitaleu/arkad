@@ -424,7 +424,8 @@ each bill directly and the change is zero. The other flows still prove that noth
 2. The filing has the operating cash flow, and the financing cash flow or the net change in cash. No conflict blocks a value.
 3. No investing total and no line below one, at any depth, has a value other than zero. The totals of the continuing and the
    discontinued operations count here too. If one has a value, the section exists and is not proven.
-4. No line of the whole statement that can count has a value other than zero, at any depth.
+4. No line of the whole statement that can count has a value other than zero, at any depth. The lines of the other
+   sections do not count.
 5. No element has the name of a payment for a counted line and a value other than zero. Examples are `PurchaseOfMachinery` and
    `PropertyPlantAndEquipmentAdditions`, also in a note.
 
