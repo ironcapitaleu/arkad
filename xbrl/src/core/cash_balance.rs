@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn should_close_when_the_difference_is_as_large_as_the_rounding() {
+    fn should_close_when_the_difference_is_within_the_rounding() {
         let flows = flows(&[
             (OPERATING, Some(-80_000)),
             (FINANCING, Some(90_000)),

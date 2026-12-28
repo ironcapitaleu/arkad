@@ -682,6 +682,7 @@ fn capital_expenditures_filed_sum() -> FiledSumRule {
         none_rule: rule(mappings::CAPITAL_EXPENDITURES_NONE_REPORTED_RULE),
         section: CashFlowConcept::InvestingCashFlow.element(),
         section_totals: concepts(mappings::INVESTING_CASH_FLOW_TOTALS),
+        discontinued_total: concept(US_GAAP_FAMILY, mappings::DISCONTINUED_INVESTING_CASH_FLOW),
         statement_marks: concepts(mappings::OPERATING_CASH_FLOW_TOTALS),
         words: mappings::CAPITAL_EXPENDITURES_WORDS,
     }

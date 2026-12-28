@@ -41,6 +41,9 @@ pub struct FiledSumRule {
     pub section: CanonicalElementKind,
     /// The totals of the section that holds the lines, for example the investing cash flow.
     pub section_totals: Vec<ConceptName>,
+    /// The total of the section for the discontinued operations only. A value of it shows that the statement has the
+    /// section, but its lines are not in `section_totals`.
+    pub discontinued_total: ConceptName,
     /// The concepts that mark the sum of the whole statement: a parent that has one of them as a child and is not
     /// one itself.
     pub statement_marks: Vec<ConceptName>,

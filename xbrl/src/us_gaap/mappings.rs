@@ -2266,7 +2266,7 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
     PartDefinition::new(
         CashFlowConcept::InvestingCashFlow.element(),
         &["NetCashProvidedByUsedInInvestingActivitiesContinuingOperations"],
-        &["CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations"],
+        &[DISCONTINUED_INVESTING_CASH_FLOW],
         &[],
         INVESTING_CASH_FLOW_PART_RULE,
     )
@@ -3158,6 +3158,10 @@ pub const INVESTING_CASH_FLOW_TOTALS: &[&str] = &[
     "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
 ];
 
+/// The investing cash flow of the discontinued operations.
+pub const DISCONTINUED_INVESTING_CASH_FLOW: &str =
+    "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations";
+
 /// The totals of the operating cash flow. The sum of the whole cash flow statement holds one of them.
 pub const OPERATING_CASH_FLOW_TOTALS: &[&str] = &[
     "NetCashProvidedByUsedInOperatingActivities",
@@ -3194,7 +3198,7 @@ pub const FLOW_PARTS: &[FlowPartDefinition] = &[
     FlowPartDefinition {
         total: CashFlowConcept::InvestingCashFlow,
         continuing: "NetCashProvidedByUsedInInvestingActivitiesContinuingOperations",
-        discontinued: "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+        discontinued: DISCONTINUED_INVESTING_CASH_FLOW,
         activity: "investing",
         sum_rule: "us-gaap/proven-sum/investing-cash-flow@1",
         part_rule: "us-gaap/proven-part/investing-cash-flow@1",

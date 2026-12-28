@@ -63,9 +63,8 @@ use super::unit::Unit;
 ///    If the lines give no value and `resolved` has no candidate,
 ///    [`LineWords::sort_unclear`](super::taxonomy::filed_sum::LineWords::sort_unclear) also sorts the lines with an
 ///    unclear name. So it fills only a gap and changes no value.
-///    If this also gives no value, the statement can have no section. The value is then zero if all of these hold: no
-///    total of the section and no line of it has a value other than zero, the flows of the other sections give the net change
-///    in cash, and the filing names no purchase elsewhere.
+///    If this also gives no value, the statement can have no section. The flows of the other sections must then give the
+///    net change in cash. The value is zero if no other value of the filing shows a section or a purchase.
 /// 3. **Value.** The value is the sum of the counted lines that are cash out, with the rule [`FiledSumRule::sum_rule`]. If there are none and no line is unclear, the value is zero, with the rule
 ///    [`FiledSumRule::none_rule`] and no inputs. Otherwise the sum gives no value.
 ///
@@ -124,9 +123,8 @@ pub fn add_filed_sums(
                     Some(&candidates[place].value)
                 };
                 let has_no_section = || {
-                    !sums.have_a_section(rule, values)
-                        && closes_without(rule.section, value_of)
-                        && !sums.name_a_section_line(gap_sorter, key, copies)
+                    closes_without(rule.section, value_of)
+                        && !sums.show_a_section(gap_sorter, key, copies)
                 };
                 let Some(lines) = prove(sorter).or_else(|| {
                     // The other two proofs only fill a gap, so they change no value.
@@ -462,37 +460,38 @@ impl<'a> FiledSums<'a> {
             .any(|(sums, parent, _)| has_counted_line_below(parent, sums, values, sorter))
     }
 
-    /// Returns `true` if a total of the section, or a line of one, is not zero.
-    fn have_a_section(&self, rule: &FiledSumRule, values: &Values<'_>) -> bool {
-        rule.section_totals
-            .iter()
-            .any(|total| is_not_zero(total, values))
-            || self.have_a_line(values, |parent| rule.section_totals.contains(parent))
-    }
-
-    /// Returns `true` if a line that can count has a value other than zero in the period of `key`. The line stands below a
-    /// total of the section or directly in the whole statement, or it has the name of a counted payment. A value that only
-    /// a member has counts too.
-    fn name_a_section_line(
+    /// Returns `true` if the filing has a value other than zero in the period of `key` that speaks against a statement
+    /// without the section of `sorter`. A value that only a member has counts too. These values speak against it:
+    ///
+    /// - A total of the section, or a line below one at any depth.
+    /// - A line of the whole statement that can count.
+    /// - An element with the name of a counted payment.
+    fn show_a_section(
         &self,
         sorter: &LineSorter<'_>,
         key: &PeriodKey,
         copies: &Copies<'_>,
     ) -> bool {
         let rule = sorter.rule;
-        let section_lines = self.by_role.values().flat_map(|sums| {
-            rule.section_totals
-                .iter()
-                .flat_map(move |total| names_below(total, sums))
-        });
-        let statement_lines = self
+        let section: BTreeSet<&ConceptName> = self
+            .by_role
+            .values()
+            .flat_map(|sums| {
+                rule.section_totals
+                    .iter()
+                    .flat_map(move |total| names_below(total, sums))
+            })
+            .chain(&rule.section_totals)
+            .chain([&rule.discontinued_total])
+            .collect();
+        let statement: BTreeSet<&ConceptName> = self
             .by_role
             .values()
             .flatten()
             .filter(|(parent, arcs)| is_statement(rule, parent, arcs))
             .flat_map(|(_, arcs)| arcs.iter().map(|arc| &arc.child))
-            .filter(|line| !rule.words.is_other_section(line.local_name()));
-        let lines: BTreeSet<&ConceptName> = section_lines.chain(statement_lines).collect();
+            .filter(|line| !rule.words.is_other_section(line.local_name()))
+            .collect();
         copies
             .facts
             .iter()
@@ -503,9 +502,10 @@ impl<'a> FiledSums<'a> {
             })
             .map(|fact| &fact.concept)
             .any(|concept| {
-                let can_count =
-                    lines.contains(concept) && sorter.sort(concept, true) != LineSort::NotCounted;
-                can_count || rule.words.names_a_counted_payment(concept.local_name())
+                section.contains(concept)
+                    || (statement.contains(concept)
+                        && sorter.sort(concept, true) != LineSort::NotCounted)
+                    || rule.words.names_a_counted_payment(concept.local_name())
             })
     }
 
@@ -645,7 +645,12 @@ fn counted_lines<'v>(
     // A total of zero without a line proves nothing about the rest of the statement.
     proven.retain(|lines| !lines.is_empty());
     if proven.is_empty() {
-        if sums.have_a_section(rule, values) {
+        let has_section = rule
+            .section_totals
+            .iter()
+            .any(|total| is_not_zero(total, values))
+            || sums.have_a_line(values, is_section);
+        if has_section {
             return None;
         }
         proven = sums.proven(sorter, values, is_statement);
@@ -2670,6 +2675,20 @@ mod tests {
     }
 
     #[test]
+    fn should_give_nothing_when_only_a_member_has_an_investing_total() {
+        let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
+        let members = [(INVESTING, "ConsolidatedEntities", "Parent", -5)];
+        let facts = facts_with_members(&rows, &members);
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = capital_expenditures_of(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_nothing_when_only_a_member_of_a_filing_without_investing_lines_has_a_purchase() {
         let rows = [(OPERATING, -30), (FINANCING, 40), (CHANGE_IN_CASH, 10)];
         let members = [(PROPERTY, "ConsolidatedEntities", "Parent", 5)];
@@ -2735,6 +2754,55 @@ mod tests {
                 10,
             ),
             ("filer:PurchaseOfAssets", 10),
+        ];
+        let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_line_stands_below_a_subtotal_without_a_value() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (INVESTING, 0),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+            ("filer:PurchaseOfAssets", 20),
+        ];
+        let sums = [
+            ("cash", INVESTING, "filer:NetSecurities", 1),
+            (
+                "cash",
+                "filer:NetSecurities",
+                "ProceedsFromSaleOfAvailableForSaleSecurities",
+                1,
+            ),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_only_the_discontinued_operations_have_an_investing_flow() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                -10,
+            ),
+            (
+                "CashProvidedByUsedInFinancingActivitiesDiscontinuedOperations",
+                10,
+            ),
         ];
         let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
 

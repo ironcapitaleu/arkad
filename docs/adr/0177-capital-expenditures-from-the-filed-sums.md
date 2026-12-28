@@ -422,11 +422,13 @@ each bill directly and the change is zero. The other flows still prove that noth
 1. The operating cash flow, the financing cash flow, and the effect of exchange rates give the net change in cash, within the
    rounding. A flow or a change that the filing does not report counts as zero.
 2. The filing has the operating cash flow, and the financing cash flow or the net change in cash. No conflict blocks a value.
-3. No investing total and no line of an investing sum has a value other than zero. The totals of the continuing and the
+3. No investing total and no line below one, at any depth, has a value other than zero. The totals of the continuing and the
    discontinued operations count here too. If one has a value, the section exists and is not proven.
-4. No line that can count has a value other than zero for a member only, or directly in the sum of the whole statement.
+4. No line in the sum of the whole statement that can count has a value other than zero.
 5. No element has the name of a payment for a counted line and a value other than zero. Examples are `PurchaseOfMachinery` and
    `PropertyPlantAndEquipmentAdditions`, also in a note.
+
+In conditions 3 to 5, a value that only a member has counts too.
 
 **Measured** on 2026-12-28 on the same Notes files as Amendment 7: 67 values appear in 51 filings. No value changes or
 disappears. The agent compared each with the filed cash flows and payments of its period. Examples are Moveix
@@ -438,8 +440,9 @@ other filers are blank check companies.
 - If a filer reports no change in cash and its flows do not cancel, the figure stays empty.
 - If the investing total has no value and its lines cancel, the figure stays empty, although it is 0. An example is a time
   deposit that the filer buys and sells for the same amount (0001829126-26-005182).
-- A purchase that the filer shows only in a text, or under a name without a counted word, does not stop the zero. The balance of
-  the flows still holds then, so the filer did not pay for it in cash, or it is inside another flow.
+- A purchase that the filer shows only in a text, or under a name without a counted word, does not stop the zero. Neither does a
+  name that starts with no word of a payment, such as `EquipmentPurchased`. The balance of the flows still holds then, so the
+  filer did not pay for it in cash, or it is inside another flow.
 - `TRANSFORM_VERSION` goes to 72. The stored values change only after a full replay.
 
 ## Options Considered

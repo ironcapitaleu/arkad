@@ -2611,10 +2611,11 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
   If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. The name
   also lacks a word that it has only inside another asset, such as `realestateloan`, or after "net of". A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
-- **No investing section.** If this also gives no value, the statement can have no investing section. No investing total and no
-  line of one then has a value other than zero. If the other flows give the net change in cash, the value is zero, with the
-  rule of the empty statement. `core::cash_balance` tests the flows. Two facts still stop the zero: an unclear line of the whole
-  statement, and the name of a payment for a counted line, such as `PurchaseOfMachinery` (Amendment 9 of the same ADR).
+- **No investing section.** If this also gives no value, the statement can have no investing section. If the other flows give the
+  net change in cash, the value is zero, with the rule of the empty statement. `core::cash_balance` tests the flows. A value
+  other than zero stops the zero if it stands on one of these: an investing total or any line below it, a line of the whole
+  statement that can count, or the name of a payment for a counted line, such as `PurchaseOfMachinery`. A value that only a member
+  has counts too (Amendment 9 of the same ADR).
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
