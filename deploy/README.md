@@ -582,9 +582,9 @@ Follow the steps in this order. Never write a token into a chat or a ticket.
 
 2. Set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `true`, and `API_PUBLIC_URL` to the address of `api`
    ([`tofu/README.md`](tofu/README.md), "GitHub Environments").
-3. Run `cd.yaml` by hand on `main`, and wait until the run ends. In the first run, the log of the step
-   "Push" must list `auth.oauth_server.enabled`. If it does not, the push sent nothing. Correct the name
-   of the variable, and repeat this step.
+3. Run `cd.yaml` by hand on `main`. Wait until the run ends. The log of the step "Push" must list
+   `auth.oauth_server.enabled`, unless an earlier run listed it. If the line is missing, the push sent
+   nothing. Correct the name of the variable, and repeat this step.
 4. Read the metadata of `/mcp`. The answer must be `200`, and `resource` must be `<api address>/mcp`. If
    not, correct `API_PUBLIC_URL`, and repeat from step 3:
 
@@ -627,7 +627,8 @@ To switch the server off:
 2. Set both variables `SUPABASE_AUTH_OAUTH_SERVER_*` to `false`. Otherwise the next push turns the server
    on again.
 3. Delete the variable `API_PUBLIC_URL`, so `/mcp` offers no sign-in that fails.
-4. Run `cd.yaml` by hand on `main`. After the deploy, `/mcp` accepts API keys only.
+4. Run `cd.yaml` by hand on `main`. After the deploy, `/mcp` accepts API keys only, and the
+   request for its metadata answers `404`.
 
 ### The Comparison on a Pull Request
 
