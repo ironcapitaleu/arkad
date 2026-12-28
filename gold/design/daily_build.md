@@ -431,8 +431,6 @@ day. Such a row says that the filing provably does not report a standard concept
 and in an instance unit. The proof counts only if it comes from the source that `mirror_filings` names for the
 filing, as `gold/DESIGN.md`, "Current Rows", says. The table holds one row per filing and concept.
 
-No other step reads the table yet.
-
 ### The Ledger of the Units
 
 A daily read of the full view `candidates` costs more than the read of the units that changed.
@@ -1024,7 +1022,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_mirror_not_reported` | Not measured | The read of 4 columns of the filing rows of `findings`, for all kinds, and of 2 columns of `mirror_filings` | 20 GB |
+| 8. `build_mirror_not_reported` | Not measured | The read of 3 columns of the filing rows of `findings`, for all kinds, and of 3 columns of `mirror_filings` | 20 GB |
 | 9. `build_tickers` | 0.02 GB | | 10 GB |
 | 10. `build_companies` | 0.18 GB | | 10 GB |
 | 11. `build_filings` | 0.05 GB | | 10 GB |

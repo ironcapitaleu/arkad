@@ -5,7 +5,7 @@
 -- the current units. The two filters let BigQuery skip every other folder and file.
 SELECT DISTINCT
   findings.filing_id,
-  LPAD(findings.entity_id, 10, '0') AS cik,
+  filings.cik,
   concept.item AS concept
 FROM `${silver}.findings_all_units_by_source` AS findings
 -- The Notes reader sees fewer sums than the instance reader. So a proof counts only if its unit has

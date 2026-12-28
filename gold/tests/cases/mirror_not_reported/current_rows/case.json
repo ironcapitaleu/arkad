@@ -1,5 +1,5 @@
 {
-  "description": "Checks one row per filing and concept. A filing with a proof in a Notes unit and in an instance unit gives one row. A row in a replaced file of a current unit, a row of a replaced unit, and a finding of another kind stay out. A Notes proof stays out if the filing has an instance document without a proof. The CIK gets ten digits.",
+  "description": "Checks one row per filing and concept. A filing with a proof in a Notes unit and in an instance unit gives one row. A row in a replaced file of a current unit, a row of a replaced unit, and a finding of another kind stay out. A Notes proof stays out if the filing has an instance document without a proof. The CIK comes from the row of the filing.",
   "sql": "mirror_not_reported.sql",
   "mode": "select",
   "args": {
