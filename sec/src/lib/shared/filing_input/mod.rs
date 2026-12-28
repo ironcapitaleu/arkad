@@ -99,9 +99,11 @@ pub struct InstanceFilingInput {
     pub document: Vec<u8>,
     /// The stored main instance.
     pub source: SourceDocument,
-    /// The bytes of the stored label file `lab.xml`, or `None` if the store holds none.
+    /// The bytes of the stored label file `lab.xml`, or `None` if the store holds none. The labels can then be in
+    /// `calculations`.
     pub labels: Option<Vec<u8>>,
-    /// The bytes of the stored calculation file `cal.xml`, or `None` if the store holds none.
+    /// The bytes of the stored calculation file `cal.xml`, or `None` if the store holds none. For a filer that puts its
+    /// linkbases into its schema, it is that schema, and it also holds the labels.
     pub calculations: Option<Vec<u8>>,
     /// The SIC of the company, or `None` if no stored document gives one.
     pub industry: Option<StoredIndustry>,
