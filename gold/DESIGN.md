@@ -86,7 +86,7 @@ current units. So it holds the older rows of a key, and rows with `change` = `re
 `silver.filings` holds a filing twice if both a filing day of the instance documents and a Notes
 file hold it. No silver view picks one row per key or one row per filing. The prototype dashboard
 read the views without such a rule and got 150 duplicate keys and duplicate accession numbers.
-Gold applies three rules when it copies silver into its staging tables.
+Gold applies these rules when it copies silver into its staging tables.
 
 The current row of a standardized fact:
 
@@ -122,6 +122,11 @@ One industry template per filing, and one per segment member of the filing: step
 per filing pick the row. A Notes row counts if no instance row exists. This also holds for a filing
 whose instance unit lacks its unit of `filing_templates`
 ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 1).
+
+One row per filing and standard concept that the filing provably does not report: a proof counts
+only if it comes from the source of the row that steps 3 and 4 of one row per filing pick. The Notes
+reader sees fewer sums than the instance reader. So a Notes proof does not count if the filing has
+an instance row, also if the instance gives no proof.
 
 ## `companies.json`
 

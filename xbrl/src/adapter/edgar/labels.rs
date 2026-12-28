@@ -1,6 +1,7 @@
 //! # Label File
 //!
-//! Reads the [`MemberLabel`] and [`LineLabels`] values of the label file `lab.xml` of one SEC filing.
+//! Reads the [`MemberLabel`] and [`LineLabels`] values of the label file `lab.xml` of one SEC filing. A
+//! filer without a label file can hold its label links in its schema, so the parser reads the links at any depth.
 //!
 //! A label file holds label links. Each link has locators that point to elements, label
 //! resources, and label arcs from a locator to a label. The parser follows each arc, and keeps the
@@ -58,7 +59,8 @@ pub struct FilingLabels {
     pub lines: LineLabels,
 }
 
-/// Returns the labels of the members and of the totals and lines of `sums` in the label file `text` of the filing `filing`.
+/// Returns the labels of the members and of the totals and lines of `sums` in `text`, the label file or
+/// the schema of the filing `filing`.
 ///
 /// The parser keeps the label of a member if its arc starts at a locator of a member, its role is one of
 /// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`] in any letter case, as BCP 47 tags

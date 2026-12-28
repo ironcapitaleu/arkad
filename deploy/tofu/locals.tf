@@ -17,7 +17,8 @@ locals {
   gold_files_bucket = "${var.project_id}-gold-files"
 
   # The bucket of the benchmarks. `storage.tf` creates it if `agent_members` has a member.
-  benchmarks_bucket = "${var.project_id}-benchmarks"
+  benchmarks_bucket     = "${var.project_id}-benchmarks"
+  has_benchmarks_bucket = length(var.agent_members) > 0
 
   # For each bucket, an IAM condition that limits a project role to the bucket and its objects.
   bucket_conditions = {
@@ -26,7 +27,7 @@ locals {
   }
 
   # The role of each runtime account on each data bucket, by `<account> <bucket>`.
-  runtime_bucket_roles = {
+  runtime_bucket_roles = merge({
     "extract-runtime raw"        = { member = google_service_account.extract_runtime.member, bucket = "raw", role = "roles/storage.objectUser" }
     "transform-runtime raw"      = { member = google_service_account.transform_runtime.member, bucket = "raw", role = "roles/storage.objectViewer" }
     "transform-runtime datasets" = { member = google_service_account.transform_runtime.member, bucket = "datasets", role = "roles/storage.objectUser" }
@@ -34,7 +35,9 @@ locals {
     "workflow-runtime control"   = { member = google_service_account.workflow_runtime.member, bucket = "control", role = "roles/storage.objectViewer" }
     "gold-build datasets"        = { member = google_service_account.gold_build.member, bucket = "datasets", role = "roles/storage.objectViewer" }
     "gold-export gold-files"     = { member = google_service_account.gold_export.member, bucket = "gold-files", role = "roles/storage.objectAdmin" }
-  }
+    }, local.has_benchmarks_bucket ? {
+    "gold-export benchmarks" = { member = google_service_account.gold_export.member, bucket = "benchmarks", role = "roles/storage.objectUser" }
+  } : {})
 
   # The workflows of `../workflows/`, by name, each with its environment variables.
   workflows = {
@@ -159,6 +162,7 @@ locals {
   gold_current_files_datasets = {
     mirror_filing_templates   = ["filing_templates"]
     mirror_member_labels      = ["member_labels"]
+    mirror_not_reported       = ["findings"]
     mirror_standardized_facts = ["findings", "standardized_facts"]
   }
 
@@ -312,11 +316,15 @@ locals {
       mounts_raw = false
       env        = merge(local.silver_store_env, { ARKAD_JOB_STEP = "work" })
     }
-    # The job reads `GOLD_BUILD_ID` from a run override, which `daily-run` sets.
+    # The job reads `GOLD_BUILD_ID` from a run override, which `daily-run` sets. Without a bucket of the benchmarks, it
+    # scores no release.
     gold-export = {
       image      = "gold-export", runtime = "gold-export", cpu = "1", memory = "2Gi", parallelism = 1, timeout = "1800s", attempts = 1
       mounts_raw = false
-      env        = { ARKAD_FILES_TABLE = "${local.gold}.files", ARKAD_FILES_BUCKET = local.gold_files_bucket }
+      env = merge(
+        { ARKAD_FILES_TABLE = "${local.gold}.files", ARKAD_FILES_BUCKET = local.gold_files_bucket },
+        local.has_benchmarks_bucket ? { ARKAD_BENCHMARKS_BUCKET = local.benchmarks_bucket } : {},
+      )
     }
   }
 }

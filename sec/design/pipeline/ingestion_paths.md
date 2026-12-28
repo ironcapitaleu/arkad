@@ -1211,7 +1211,8 @@ One `ExtractFilingSuperState` runs per `FilingRef`. It sends up to four requests
   that is not `FilingSummary.xml` and does not end in `_cal.xml`, `_def.xml`, `_lab.xml`, or
   `_pre.xml`.
 - The label file is the member that ends in `_lab.xml`. If a filing has none, the machine stores
-  no label file, and `labels_key` is `None`.
+  no label file, and `labels_key` is `None`. The labels can then be in the `.xsd` that the machine stores as the
+  calculation file.
 - The calculation file is the one member that ends in `_cal.xml`. If none exists, it is the one
   `.xsd` member, because a filer can put its linkbases into its schema. If the folder has two such
   members, or none, the filing has no calculation file, and its other files stay stored. Measured on

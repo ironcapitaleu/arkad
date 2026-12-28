@@ -151,8 +151,14 @@ The bucket `<project_id>-benchmarks` is private and holds the files of each benc
 `<date>` is the day of the run, not the `as_of` of the release. `<build>` is the first 8 characters of the
 build ID of the release. For a change of the rules without a release, it is the short commit ID.
 
-To score a release, unpack its archive and run the example. Keep the key and the output outside the
-repository:
+The job `gold-export` scores each release and writes both reports of the run
+([`daily_build.md`](../gold/design/daily_build.md), "Benchmark of a Release"). If a figure is wrong or missing, it logs a
+warning, and the daily run ends as failed. To clear the warning, fix the rule. After a stock split or a restated year,
+update the key. If the `answer` of a row is `open`, read the report of the company. Then set `answer` to `filed` and
+`filed_value` to the amount. If the report has no single figure, set the `answer` that fits, and leave `filed_value` empty.
+
+To score company files without a release, such as those of a change of the rules, run the example. It also scores the
+unpacked archive of a release. Keep the key and the output outside the repository:
 
 ```sh
 cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]

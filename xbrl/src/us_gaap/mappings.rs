@@ -3433,7 +3433,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "business",
         "cablesystem",
         "cashacquired",
-        "consideration",
+        "contingentconsideration",
         "cryptoasset",
         "digitalasset",
         "intangible",

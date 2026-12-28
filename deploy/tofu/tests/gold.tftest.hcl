@@ -116,7 +116,7 @@ run "should_create_one_table_for_every_schema_file_of_bigquery_gold" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "customers", "files", "filings", "line_facts", "metrics", "mirror_average_shares", "mirror_company_tickers", "mirror_customer_shares", "mirror_filed_amounts", "mirror_filing_templates", "mirror_filings", "mirror_member_labels", "mirror_segment_axes", "mirror_share_counts", "mirror_share_totals", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "share_counts", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
+    condition     = jsonencode(sort(keys(google_bigquery_table.gold))) == jsonencode(["build_lock", "build_runs", "built_units", "companies", "customers", "files", "filings", "line_facts", "metrics", "mirror_average_shares", "mirror_company_tickers", "mirror_customer_shares", "mirror_filed_amounts", "mirror_filing_templates", "mirror_filings", "mirror_member_labels", "mirror_not_reported", "mirror_segment_axes", "mirror_share_counts", "mirror_share_totals", "mirror_standardized_facts", "per_share_lines", "screener", "segments", "share_counts", "shares", "split_events", "statement_lines", "statement_periods", "tickers"])
     error_message = "Got '${jsonencode(sort(keys(google_bigquery_table.gold)))}'."
   }
 }
@@ -134,7 +134,7 @@ run "should_cluster_by_the_columns_of_its_schema_file_for_every_table" {
   command = apply
 
   assert {
-    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], customers = ["cik"], files = ["cik"], filings = ["cik"], line_facts = ["cik"], metrics = ["cik"], mirror_average_shares = ["cik"], mirror_company_tickers = [], mirror_customer_shares = ["cik"], mirror_filed_amounts = ["cik", "element"], mirror_filing_templates = ["cik"], mirror_filings = ["cik"], mirror_member_labels = ["cik"], mirror_segment_axes = [], mirror_share_counts = ["concept", "cik"], mirror_share_totals = ["cik"], mirror_standardized_facts = ["concept", "cik"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], share_counts = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
+    condition     = jsonencode({ for name, table in google_bigquery_table.gold : name => coalesce(table.clustering, []) }) == jsonencode({ build_lock = [], build_runs = [], built_units = [], companies = ["cik"], customers = ["cik"], files = ["cik"], filings = ["cik"], line_facts = ["cik"], metrics = ["cik"], mirror_average_shares = ["cik"], mirror_company_tickers = [], mirror_customer_shares = ["cik"], mirror_filed_amounts = ["cik", "element"], mirror_filing_templates = ["cik"], mirror_filings = ["cik"], mirror_member_labels = ["cik"], mirror_not_reported = ["cik"], mirror_segment_axes = [], mirror_share_counts = ["concept", "cik"], mirror_share_totals = ["cik"], mirror_standardized_facts = ["concept", "cik"], per_share_lines = ["cik"], screener = ["cik"], segments = ["cik"], share_counts = ["cik"], shares = ["cik"], split_events = ["cik"], statement_lines = ["cik"], statement_periods = ["cik"], tickers = ["cik"] })
     error_message = "Got '${jsonencode({ for name, table in google_bigquery_table.gold : name => table.clustering })}'."
   }
 }
@@ -152,7 +152,7 @@ run "should_create_one_build_procedure_for_every_sql_file_but_refresh_mirror" {
   command = apply
 
   assert {
-    condition     = jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id])) == jsonencode(["build_companies", "build_customers", "build_files", "build_filings", "build_line_facts", "build_metrics", "build_mirror_filing_templates", "build_mirror_filings", "build_mirror_member_labels", "build_mirror_segment_axes", "build_mirror_standardized_facts", "build_per_share_lines", "build_screener", "build_segments", "build_share_counts", "build_shares", "build_split_events", "build_statement_lines", "build_statement_periods", "build_tickers"])
+    condition     = jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id])) == jsonencode(["build_companies", "build_customers", "build_files", "build_filings", "build_line_facts", "build_metrics", "build_mirror_filing_templates", "build_mirror_filings", "build_mirror_member_labels", "build_mirror_not_reported", "build_mirror_segment_axes", "build_mirror_standardized_facts", "build_per_share_lines", "build_screener", "build_segments", "build_share_counts", "build_shares", "build_split_events", "build_statement_lines", "build_statement_periods", "build_tickers"])
     error_message = "Got '${jsonencode(sort([for routine in google_bigquery_routine.gold_build : routine.routine_id]))}'."
   }
 }
@@ -258,11 +258,11 @@ run "should_set_the_current_files_before_the_truncate_when_the_table_names_datas
   }
 }
 
-run "should_read_only_the_current_files_in_the_build_procedures_of_the_facts_the_labels_and_the_templates" {
+run "should_read_only_the_current_files_in_the_build_procedures_of_the_facts_the_labels_the_templates_and_the_not_reported_concepts" {
   command = apply
 
   assert {
-    condition     = jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "DECLARE current_paths") && strcontains(routine.definition_body, "unit_key IN UNNEST(current_unit_keys)") && strcontains(routine.definition_body, "IN UNNEST(current_paths)")]) == jsonencode(["mirror_filing_templates", "mirror_member_labels", "mirror_standardized_facts"])
+    condition     = jsonencode([for name, routine in google_bigquery_routine.gold_build : name if strcontains(routine.definition_body, "DECLARE current_paths") && strcontains(routine.definition_body, "unit_key IN UNNEST(current_unit_keys)") && strcontains(routine.definition_body, "IN UNNEST(current_paths)")]) == jsonencode(["mirror_filing_templates", "mirror_member_labels", "mirror_not_reported", "mirror_standardized_facts"])
     error_message = "Got '${jsonencode({ for name, routine in google_bigquery_routine.gold_build : name => strcontains(routine.definition_body, "DECLARE current_paths") })}'."
   }
 }
