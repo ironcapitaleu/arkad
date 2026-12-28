@@ -51,7 +51,8 @@ use super::unit::Unit;
 ///    proves nothing. For some filers, the lines of a section total add up only without the weights of the linkbase. The filer then
 ///    reports each line as cash in or cash out, so the sign of the value gives the direction. Other filers do this only for some
 ///    of the lines that the linkbase subtracts. The lines then add up if every subtracted line lowers the cash, whatever its
-///    sign. A subtotal that adds up as the filer reports it keeps its weights. Both cases need a counted line.
+///    sign. In this last sum only, a subtotal that adds up as the filer reports it keeps its weights. Both of these sums
+///    need a counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
 ///    its own lines split it into a counted purchase and the proceeds of a sale. A purchase that is not counted

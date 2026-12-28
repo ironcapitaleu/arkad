@@ -494,14 +494,17 @@ It adds a word to decision 2.
 own, `PaymentsForMineDevelopment`, 26.3 million USD in 2025 (0001104657-26-000011). The rule gave 53.3 million USD for the other
 line.
 
-**Decision.** The word `minedevelopment` names a counted line. A shorter word such as `mine` also matches other names, such as
-`DeterminedBenefit`, so it is not in the list.
+**Decision.** The word `minedevelopment` names a counted line. A shorter word such as `mine` also matches the word
+"determined", so it is not in the list.
 
 **Consequences.** Measured on 2026-12-28 with a program that ran the pipeline on the Notes files 2026_02,
-2026_05, and 2026_08:
+2026_05, and 2026_08. The program was not committed.
 
 - 12 values change and one appears, in 6 filings of 4 companies: Materion, DynaResource, Bunker Hill Mining, and Arq. Each of
   the 12 is higher than before. For Materion, 2025 goes from 53.3 to 79.6 million USD.
+- The word also sorts the labels of a line with a general or an unclear name (Amendments 2 and 7).
+- A name that splits the two words, such as `MineExplorationAndDevelopmentCosts`, stays unclear. Next to a counted line, the
+  value is then too low. No calculation linkbase in the three Notes files has such a name.
 - `gold/sql/refresh_mirror.sql` holds the same word, so the mirror also keeps the facts of these lines.
 - `TRANSFORM_VERSION` goes to 76. The stored values change only after a full replay.
 
