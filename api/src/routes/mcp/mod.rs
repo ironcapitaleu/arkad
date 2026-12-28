@@ -122,8 +122,8 @@ impl McpServer {
 
     #[tool(
         description = "Finds a company by name, ticker, or CIK. Use this first when a question needs a \
-            figure of a company that files with the SEC. Examples are revenue, profit, cash flow, \
-            and debt. Returns the CIK, the name, and the tickers of the 5 best matches at most, the \
+            financial figure of a company that files with the SEC. Examples are revenue, profit, \
+            cash flow, and debt. Returns the CIK, the name, and the tickers of the 5 best matches at most, the \
             best one first.",
         annotations(read_only_hint = true)
     )]

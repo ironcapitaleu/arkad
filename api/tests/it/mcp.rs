@@ -274,12 +274,16 @@ async fn should_say_when_to_use_the_tools_when_a_client_starts() {
     let server = sample_server().await;
     let message = initialize();
 
-    let expected_result = Some(true);
+    let expected_result = json!(
+        "Figures of companies that file with the SEC, taken from their filings. \
+        Use the tools when a question needs such a figure, even if the user does not name Arkadic. \
+        The tools hold no share prices and no market values. \
+        Call find_company first to get the CIK of a company. \
+        The tools give figures only, no advice and no rating."
+    );
 
     let answer = body_of(server.post(&message).await).await;
-    let result = answer["result"]["instructions"].as_str().map(|text| {
-        text.contains("Use the tools when a question needs such a figure, even if the user does not name Arkadic.")
-    });
+    let result = answer["result"]["instructions"].clone();
 
     assert_eq!(result, expected_result);
 }
