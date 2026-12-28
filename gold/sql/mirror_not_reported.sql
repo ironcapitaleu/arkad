@@ -14,5 +14,5 @@ INNER JOIN `${gold}.mirror_filings` AS filings
   ON filings.filing_id = findings.filing_id AND filings.source = findings.source
 CROSS JOIN UNNEST(findings.concepts) AS concept
 WHERE findings.unit_key IN UNNEST(current_unit_keys)
-  AND REGEXP_REPLACE(_FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(current_paths)
+  AND REGEXP_REPLACE(findings._FILE_NAME, r'^gs://[^/]+/', '') IN UNNEST(current_paths)
   AND findings.kind = 'NotReported'
