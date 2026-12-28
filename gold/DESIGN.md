@@ -47,8 +47,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
-  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers` and
-  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), and `is_group` of an
+  ([ADR 0169](../docs/adr/0169-full-name-of-a-segment-in-the-company-file.md)), `large_customers`,
+  `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), `is_group` of an
   entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
   `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
   an unknown version shows an error and no data. The current version
