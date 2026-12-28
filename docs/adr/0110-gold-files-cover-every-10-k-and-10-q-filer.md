@@ -119,7 +119,7 @@ ticket chose to keep the schema version (part 4).
 
 **Decision.**
 
-1. **A foreign company gets a file if it has at least one standardized value.** Most foreign
+1. **A foreign company gets a file if it has at least one standardized value in the currency of its file.** Most foreign
    companies without one report in IFRS, which silver does not standardize yet. Their files would be empty.
 2. **The rule for the other companies stays.** A company with a 10-K or 10-Q gets a file without a
    value too.
@@ -144,7 +144,7 @@ only after it changes its forms.
 
 **Assumptions.**
 
-- A company that reports in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
+- A company that always reported in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
   makes this false. The number of files then grows by the companies of option B.
 - An element of the cover page gives no standardized value. If silver maps one, a foreign company in
   IFRS gets a file with that value only.
@@ -154,7 +154,9 @@ only after it changes its forms.
 - The build writes about 16,264 company files, against the limit of 20,000. 952 of them belong to
   foreign companies, and 683 of these filed a 20-F or 40-F since 2025-09-28.
 - 116 of the 952 companies have no `Revenue` value, so their currency is `USD` by the rule of
-  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md).
+  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md). If such a company has values in another
+  currency only, it gets no file, because no line would hold a value. The count of 952 includes these
+  companies. Nobody has counted them.
 - Of the 952 companies, one files its revenue in USD and in a unit after `USD` in the alphabet, `VND`.
   The tie rule of ADR 0112 gives it `USD`.
 - The build needs no run in the mode `full`. `mirror_filings` reads every filing of silver each day,

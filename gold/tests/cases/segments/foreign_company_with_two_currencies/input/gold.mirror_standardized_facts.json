@@ -1,0 +1,82 @@
+[
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "CNY",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 7000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": 1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "CNY",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": -1000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  },
+  {
+    "cik": "0000000004",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ],
+    "value": -140,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000004-26-000010",
+    "computed_at": "2026-12-09T07:00:00Z"
+  }
+]

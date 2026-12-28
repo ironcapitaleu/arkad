@@ -1,0 +1,6 @@
+{
+  "description": "A foreign company files each segment value in CNY and USD. Only the values in the currency of the company count, also if the USD value is higher, such as a smaller loss.",
+  "sql": "segments.sql",
+  "mode": "select",
+  "args": {}
+}

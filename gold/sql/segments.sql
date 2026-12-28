@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-877, STA-1019, STA-1144.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates, gold.companies. Tickets: STA-771, STA-824, STA-877, STA-1019, STA-1144, STA-1187.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -19,6 +19,8 @@ WITH
   -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis. `fact` is the
   -- filed fact that the value copies. Silver copies the amount of the input under an alias rule and a
   -- part rule. No other rule that copies one fact gives a segment value, so only these two give a fact.
+  -- Only the values in the currency of the company file count. A foreign company can file each value in two
+  -- currencies.
   own_pairs AS (
     SELECT
       facts.*,
@@ -49,8 +51,10 @@ WITH
     FROM `${gold}.mirror_standardized_facts` AS facts
     CROSS JOIN segment_roles
     CROSS JOIN axis_kinds
+    LEFT JOIN `${gold}.companies` AS companies ON companies.cik = facts.cik
     WHERE facts.quarters = 4
       AND facts.value IS NOT NULL
+      AND facts.unit = IFNULL(companies.currency, 'USD')
       AND facts.concept IN ('Revenue', 'OperatingIncome')
   ),
   -- The segment facts. A value with one own pair of the kind `business_segment`, `geography`, or

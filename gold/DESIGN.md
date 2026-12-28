@@ -30,7 +30,8 @@ The files cover two groups of companies
 - Every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`, `10-QT`) and an amendment
   of one of these forms count too.
 - Every foreign company that files only 20-F, 40-F, and their amendments, if it has at least one
-  standardized value. A company that reports in IFRS has none, because silver standardizes US GAAP only.
+  standardized value in its currency. A company that always reported in IFRS has none, because silver
+  standardizes US GAAP only.
 
 `companies.json`, `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 companies of the first group.
@@ -1032,7 +1033,8 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 [`sql/segments.sql`](sql/segments.sql) finds the segment values in six steps:
 
 1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
-   `standardized_facts` for a one-year period. Its own pairs are the pairs of its dimensions that
+   `standardized_facts` for a one-year period, in the `currency` of the company file. A foreign company can file
+   each value in two currencies. Its own pairs are the pairs of its dimensions that
    are not a member with the role `segment` in `silver.segment_axes`, such as `OperatingSegments`
    of the axis `ConsolidationItems`. A value with one own pair of the kind `business_segment`,
    `geography`, or `product` is an entry of that axis with no parent. A value with two own pairs,

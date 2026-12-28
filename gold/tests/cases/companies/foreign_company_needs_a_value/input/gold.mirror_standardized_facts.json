@@ -24,5 +24,18 @@
     "restated": false,
     "filing_id": "sec:0000888003-26-000001",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888005",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2025-12-31",
+    "quarters": 0,
+    "unit": "EUR",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888005-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]
