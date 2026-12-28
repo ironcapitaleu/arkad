@@ -4402,7 +4402,7 @@ after `core::contradicted_total::without_contradicted_totals`
   income that fits both. If neither holds, the comprehensive income can be the wrong value, and the value stays.
 - **Replacement.** If another filing has a value that is left, it counts. Otherwise
   `core/roll-up/comprehensive-income@1` can derive it.
-- **Equal values that are correct** stay. If the net income is zero, the sum fits.
+- **Equal values whose sum fits** stay. An example is a net income of zero.
 - **Values.** The value of a filing meets the net income and the comprehensive income of that filing. For each one that
   the filing lacks, the newest value of all filings counts. Values with dimensions never count. If a conflict blocks one
   of the values, the rule keeps the value.
@@ -4410,6 +4410,8 @@ after `core::contradicted_total::without_contradicted_totals`
 **Known limits.**
 
 - A value stays if no filing gives the comprehensive income.
+- If a filer puts the element of the comprehensive income on the line of the other comprehensive income, the rule can
+  drop a correct value. This needs a value within 25% of the net income, and no filing with the correct total.
 - If the rule corrects a year and the nine months stay wrong, the derived fourth quarter is wrong too.
 
 ### Durations Under 46 Days

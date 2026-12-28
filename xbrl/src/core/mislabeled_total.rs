@@ -150,11 +150,12 @@ mod tests {
     #[test]
     fn should_drop_the_value_when_a_later_filing_of_xencor_gives_it_as_the_comprehensive_income() {
         // 0001558370-15-001384 labels the value "Comprehensive loss". 0001558370-16-007152 has the right element.
+        // The amounts are in thousand USD.
         let candidates = candidates_of(&[
-            (1, NetIncome, Some("-8871")),
-            (1, OtherComprehensiveIncome, Some("-8922")),
-            (2, NetIncome, Some("-8871")),
-            (2, ComprehensiveIncome, Some("-8922")),
+            (1, NetIncome, Some("-8868")),
+            (1, OtherComprehensiveIncome, Some("-8923")),
+            (2, NetIncome, Some("-8868")),
+            (2, ComprehensiveIncome, Some("-8923")),
         ]);
 
         let expected_result: Vec<String> = vec![];
