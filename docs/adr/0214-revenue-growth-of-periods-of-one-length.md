@@ -34,25 +34,29 @@ one in 2026 has 92 days. The growth without a check of the lengths is +70%.
 | C: scale the revenue to one length | It invents a revenue that no filing shows |
 | D: a column for the days in `statement_periods` | The same result, but it changes a stored table |
 
-The pairs of periods with a revenue other than 0, in the dev data of 2026-12-28:
+The pairs of a period and an earlier period with a revenue other than 0, in the dev data of 2026-12-28:
 
 | Difference of the lengths | Pairs |
 | ------------------------- | ----- |
-| 0 or 1 day | 260,764 |
-| 2 to 6 days | 1,340 |
+| 0 or 1 day | 263,879 |
+| 2 to 6 days | 1,343 |
 | 7 days | 3,077 |
-| 8 to 10 days | 52 |
-| 11 to 29 days | 72 |
-| 30 or 31 days | 76 |
-| 32 days or more | 83 |
+| 8 to 10 days | 54 |
+| 11 to 29 days | 79 |
+| 30 or 31 days | 80 |
+| 32 days or more | 84 |
 
 A week of a 53-week year explains the 7 days, and a month explains the 30 days. Few pairs lie between them, so the exact limit
 changes few values.
 
 ## Consequences
 
+- 243 pairs differ by more than 10 days. One of them had no effect, because another earlier period lies nearer.
 - 242 growth values of 160 companies change, 89 of these companies active. 241 values become `null`. Esterline Technologies has
   two earlier periods, and its value goes from +55.8% to -0.1%.
+- Two new values appear at one company (CIK 0001632275), both +138.9%. The filed revenues of 57,690 and 24,150 USD confirm them
+  (0001659173-17-000191).
+- A quarter that starts up to 10 days late still has a growth, so its revenue can miss about 11% of a quarter of 92 days.
 - A company with a quarter of 12 weeks in one year and of 14 weeks in the next has no growth for it.
 - `build_metrics` also reads `mirror_standardized_facts`. It needs no replay.
 
@@ -62,5 +66,5 @@ changes few values.
 
 ## Sources
 
-- `gold/sql/metrics.sql` and `gold/sql/statement_lines.sql`.
+- `gold/sql/metrics.sql` and `gold/sql/statement_lines.sql` at `50870ec`.
 - The tables of the dataset `gold` in `development`, read on 2026-12-28.
