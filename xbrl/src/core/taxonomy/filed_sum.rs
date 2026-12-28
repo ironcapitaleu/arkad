@@ -84,7 +84,8 @@ pub struct LineWords {
     /// The words of a label that show that a line with an unclear name does not count. A longer word stands before a word
     /// that it holds.
     pub other_labels: &'static [&'static str],
-    /// The words that keep a label unclear, next to `unclear`. A word inside a word of `other_labels` does not count.
+    /// The words that keep a label unclear, next to `unclear`. In one label, such a word also stops the zero of the line,
+    /// unless the name has it too. A word inside a word of `other_labels` does not count.
     pub unclear_labels: &'static [&'static str],
     /// The words of a label that can name a purchase next to a word of `other_labels`. They stop the zero, but not a counted
     /// word.
@@ -177,7 +178,8 @@ impl LineWords {
     ///   The line counts if the part before it has a counted word and no word of `not_counted`.
     /// - **The labels:** otherwise the words for labels sort the name and each label. If none of them is clear, or if two of
     ///   them disagree, the line stays unclear. If the name or a label has a word of `possible_purchases`, or a label has a
-    ///   word of `unclear_labels`, the line can count, but the sort never leaves it out.
+    ///   word of `unclear_labels` that the name lacks, the line can count, but the sort never leaves it out. A label file
+    ///   can repeat the name as a label, so a word of the name says nothing new.
     #[must_use]
     pub fn sort_unclear<'a>(
         &self,
@@ -190,11 +192,18 @@ impl LineWords {
         }
         let name = letters_of(name);
         let labels: Vec<String> = labels.map(letters_of).collect();
+        let own_words = self.without_ignored(&name);
+        let new_unclear_words: Vec<&str> = self
+            .unclear_labels
+            .iter()
+            .copied()
+            .filter(|word| !own_words.contains(word))
+            .collect();
         let can_hide_a_purchase = is_cash_out
             && (self.has_a_word_outside_others(&name, self.possible_purchases)
                 || labels.iter().any(|label| {
                     self.has_a_word_outside_others(label, self.possible_purchases)
-                        || self.has_a_word_outside_others(label, self.unclear_labels)
+                        || self.has_a_word_outside_others(label, &new_unclear_words)
                 }));
         let mut sorts = std::iter::once(&name)
             .chain(&labels)
@@ -680,6 +689,18 @@ mod tests {
     fn should_not_count_the_line_when_only_its_name_has_an_unclear_word() {
         let name = "VariousOtherPayments";
         let labels = ["Cash placed in trust"];
+
+        let expected_result = LineSort::NotCounted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_the_line_when_one_label_only_repeats_the_unclear_name() {
+        let name = "VariousPayments";
+        let labels = ["Various payments", "Cash placed in trust"];
 
         let expected_result = LineSort::NotCounted;
 
