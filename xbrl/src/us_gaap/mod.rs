@@ -11037,6 +11037,22 @@ mod tests {
     }
 
     #[test]
+    fn should_count_the_line_when_its_name_is_a_payment_for_mine_development() {
+        let names = [
+            // Materion, 0001104657-26-000011.
+            "PaymentsForMineDevelopment",
+            "MineDevelopment",
+            "AcquisitionOfMineDevelopmentCosts",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 3];
+
+        let result = sorts(&names);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_a_counted_payment_for_the_names_of_purchases_and_additions() {
         let names = [
             "PaymentsToAcquirePropertyPlantAndEquipment",
