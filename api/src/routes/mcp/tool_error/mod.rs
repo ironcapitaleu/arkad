@@ -31,7 +31,9 @@ pub enum ToolError {
     InvalidPeriods,
 
     /// No company has the CIK, or no company matches the text.
-    #[error("[UnknownCompany] We have no such company, call find_company with another name")]
+    #[error(
+        "[UnknownCompany] No company in our list matches the text, call find_company with a ticker or a shorter name"
+    )]
     UnknownCompany,
 
     /// The company has no figures for a fiscal year and none for a fiscal quarter.

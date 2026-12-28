@@ -860,8 +860,9 @@ async fn should_name_the_search_when_the_company_is_unknown() {
     let server = apple_server().await;
     let message = call_get_segments(&json!({ "cik": "2" }));
 
-    let expected_result =
-        json!("[UnknownCompany] We have no such company, call find_company with another name");
+    let expected_result = json!(
+        "[UnknownCompany] No company in our list matches the text, call find_company with a ticker or a shorter name"
+    );
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["result"]["content"][0]["text"].clone();

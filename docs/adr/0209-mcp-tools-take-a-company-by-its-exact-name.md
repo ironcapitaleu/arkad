@@ -51,7 +51,8 @@ company, and the user cannot see the error in the figures.
 
 - `COKE` in capital letters returns the figures of the bottler. The answer names the company.
 - `Coke` returns the candidates, with the bottler first. The Coca-Cola Company is not among them,
-  because its name does not hold `Coke`. The client must search again with a longer name.
+  because the list names it `COCA COLA CO`. A search for `Coca-Cola` finds it, but a search for
+  `The Coca-Cola Company` finds nothing.
 - `aapl` returns the candidates, so the client needs a second call.
 - If we remove the alias `cik`, a client with an older list of the tools fails until it reads the
   list again.
