@@ -183,6 +183,7 @@ DECLARE filed_sum_words ARRAY<STRING> DEFAULT [
   'landpurchase',
   'leasehold',
   'machinery',
+  'minedevelopment',
   'mineral',
   'mining',
   'newbuild',

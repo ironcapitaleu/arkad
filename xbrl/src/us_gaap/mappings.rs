@@ -3279,6 +3279,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "landpurchase",
         "leasehold",
         "machinery",
+        "minedevelopment",
         "mineral",
         "mining",
         "newbuild",

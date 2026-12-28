@@ -485,6 +485,26 @@ is counted.
 - In a filing outside the measured ones, the third sum can also add a value or change an amount.
 - `TRANSFORM_VERSION` goes to 75. The stored values change only after a full replay.
 
+## Amendment 12: The Name of Mine Development Counts
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+It adds a word to decision 2.
+
+**Reason.** The list has `mineral` and `mining`, but no word matched "mine development". Materion pays for it in a line of its
+own, `PaymentsForMineDevelopment`, 26.3 million USD in 2025 (0001104657-26-000011). The rule gave 53.3 million USD for the other
+line.
+
+**Decision.** The word `minedevelopment` names a counted line. A shorter word such as `mine` also matches other names, such as
+`DeterminedBenefit`, so it is not in the list.
+
+**Consequences.** Measured on 2026-12-28 with a program that ran the pipeline on the Notes files 2026_02,
+2026_05, and 2026_08:
+
+- 12 values change and one appears, in 6 filings of 4 companies: Materion, DynaResource, Bunker Hill Mining, and Arq. Each of
+  the 12 is higher than before. For Materion, 2025 goes from 53.3 to 79.6 million USD.
+- `gold/sql/refresh_mirror.sql` holds the same word, so the mirror also keeps the facts of these lines.
+- `TRANSFORM_VERSION` goes to 76. The stored values change only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
