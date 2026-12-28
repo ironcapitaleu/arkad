@@ -18,17 +18,46 @@ use super::dedup::Copies;
 use super::elements::{CanonicalElementKind, CashFlowConcept};
 use super::fact::Dimensions;
 use super::filed_sum::{FiledSums, PeriodKey, Reported, Values, half_unit, values_by_period};
+use super::line_labels::LineLabels;
+use super::proven_part::words_of;
 use super::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
+
+/// The words that a label of a discontinued flow can have next to the word of its activity. A label with another word, such as
+/// `other` or `continuing`, can name another amount.
+const DISCONTINUED_FLOW_WORDS: [&str; 22] = [
+    "activities",
+    "activity",
+    "attributable",
+    "by",
+    "cash",
+    "consumed",
+    "discontinued",
+    "flow",
+    "flows",
+    "for",
+    "from",
+    "generated",
+    "in",
+    "net",
+    "of",
+    "operation",
+    "operations",
+    "provided",
+    "the",
+    "to",
+    "total",
+    "used",
+];
 
 /// Adds one candidate for each cash flow total that `resolved` lacks, if the filing reports both parts of it and
 /// proves how they relate.
 ///
 /// It also corrects a filed total that holds only the continuing operations.
 ///
-/// A total with a candidate without dimensions, blocked or not, gets no other one, except as the last section says.
-/// Only values without dimensions count, and the flow of the discontinued operations must not be zero.
+/// A total with a candidate without dimensions, blocked or not, gets no other one, except as "Totals of the Continuing
+/// Operations" says. Only values without dimensions count, and the flow of the discontinued operations must not be zero.
 ///
 /// A filer can put the discontinued operations next to the flow of the continuing operations, or inside it. So
 /// the filing must say which of the two it does:
@@ -57,8 +86,25 @@ use super::taxonomy::registry::Registry;
 ///   the period stay.
 /// - The totals, the effect of exchange rates, and all discontinued flows give the net change in cash, within the
 ///   rounding of the values.
-/// - No selection of the discontinued flows without the flow of this total also gives the net change in cash.
+/// - No selection of the discontinued flows without the flow of this total also gives the net change in cash. If the linkbase
+///   adds a total and its discontinued flow up to one parent, only the selections with this flow count.
 /// - No role of the linkbase places a discontinued flow below its total.
+///
+/// # Discontinued Flows of the Filer
+///
+/// Some filers report a discontinued flow with another element, and only `labels` says what the line is. The line stands for the
+/// discontinued flow of its activity under these conditions:
+///
+/// - The filing does not report the discontinued flow with the element of the rule.
+/// - A label of the line names the activity and the discontinued operations, and holds no word that can name another
+///   amount.
+/// - The line gives no cash flow total of `resolved`.
+/// - No label of the line says this for another activity, and no other line has such a label for this activity.
+///
+/// The line then needs the same proof as the element of the rule. If the filing reports no total, the part rule can already give
+/// the continuing flow as the total. Then only the change in cash can correct it. An element of
+/// [`PartAliases::other_part_totals`](super::taxonomy::reference::PartAliases::other_part_totals) stops the part rule, so
+/// the linkbase can also prove its sum.
 ///
 /// Every other candidate of `resolved` stays as it is.
 #[must_use]
@@ -66,6 +112,7 @@ pub fn add_flow_parts(
     resolved: FilingCandidates,
     copies: &Copies<'_>,
     sums: &[CalculationArc],
+    labels: &LineLabels,
     registry: &Registry<'_>,
 ) -> FilingCandidates {
     let FilingCandidates {
@@ -76,7 +123,7 @@ pub fn add_flow_parts(
     let mut added = Vec::new();
     let mut replaced = BTreeSet::new();
     for plugin in plugins_of(copies, registry) {
-        let rules = plugin.flow_part_rules();
+        let rules = &rules_of_filing(plugin.flow_part_rules(), copies, labels, &candidates);
         let relations: Vec<Option<Relation>> = rules
             .iter()
             .map(|rule| relation_in_linkbase(rule, &filed_sums))
@@ -123,6 +170,80 @@ pub fn add_flow_parts(
         candidates,
         findings,
     }
+}
+
+/// Returns `rules` with the line that the filer labels as the discontinued flow, for each rule whose own element the filing does
+/// not report. A line that already gives a cash flow total of `candidates` is no such line.
+fn rules_of_filing(
+    rules: &[FlowPartRule],
+    copies: &Copies<'_>,
+    labels: &LineLabels,
+    candidates: &[Candidate],
+) -> Vec<FlowPartRule> {
+    let lines: BTreeSet<&ConceptName> = copies
+        .facts
+        .iter()
+        .chain(copies.conflicts.iter().filter_map(|ranks| ranks.first()))
+        .map(|fact| &fact.concept)
+        .collect();
+    let totals: BTreeSet<&ConceptName> = candidates
+        .iter()
+        .filter(|candidate| rules.iter().any(|rule| rule.total == candidate.concept))
+        .flat_map(|candidate| &candidate.inputs)
+        .map(|input| &input.concept)
+        .collect();
+    let is_free = |line: &ConceptName| {
+        !totals.contains(line)
+            && rules
+                .iter()
+                .all(|rule| *line != rule.continuing && *line != rule.discontinued)
+    };
+    let labeled: Vec<(&ConceptName, &str)> = lines
+        .iter()
+        .filter(|line| is_free(line))
+        .filter_map(|line| Some((*line, labeled_activity(line, labels, rules)?)))
+        .collect();
+    rules
+        .iter()
+        .map(|rule| {
+            let mut own = labeled
+                .iter()
+                .filter(|(_, activity)| *activity == rule.activity);
+            match (own.next(), own.next()) {
+                (Some((line, _)), None) if !lines.contains(&rule.discontinued) => FlowPartRule {
+                    discontinued: (*line).clone(),
+                    ..rule.clone()
+                },
+                _ => rule.clone(),
+            }
+        })
+        .collect()
+}
+
+/// Returns the activity whose discontinued flow the labels of `line` name, or `None` if they name none or more than one.
+fn labeled_activity(
+    line: &ConceptName,
+    labels: &LineLabels,
+    rules: &[FlowPartRule],
+) -> Option<&'static str> {
+    let mut activities = rules.iter().map(|rule| rule.activity).filter(|activity| {
+        labels
+            .of(line)
+            .any(|label| names_discontinued_flow(label, activity))
+    });
+    let activity = activities.next()?;
+    activities.next().is_none().then_some(activity)
+}
+
+/// Returns `true` if `label` names the discontinued flow of `activity` and nothing else.
+fn names_discontinued_flow(label: &str, activity: &str) -> bool {
+    let label = label.to_lowercase();
+    let words = words_of(&label);
+    words.contains(&activity)
+        && words.contains(&"discontinued")
+        && words
+            .iter()
+            .all(|word| *word == activity || DISCONTINUED_FLOW_WORDS.contains(word))
 }
 
 /// How the flow of the discontinued operations relates to the flow of the continuing operations.
@@ -217,7 +338,17 @@ impl<'v> PeriodFlows<'_, 'v> {
             return Vec::new();
         }
         let flows: Vec<_> = totals.iter().map(|(_, parts)| parts.discontinued).collect();
-        let is_missing = self.missing_from_totals(rules, &flows);
+        let is_separate: Vec<_> = totals
+            .iter()
+            .map(|(rule, parts)| {
+                let filed = FlowPartRule {
+                    continuing: parts.continuing.fact.concept.clone(),
+                    ..(*rule).clone()
+                };
+                relation_in_linkbase(&filed, sums) == Some(Relation::Separate)
+            })
+            .collect();
+        let is_missing = self.missing_from_totals(rules, &flows, &is_separate);
         totals
             .into_iter()
             .zip(is_missing)
@@ -248,15 +379,17 @@ impl<'v> PeriodFlows<'_, 'v> {
         (!parts.discontinued.value.is_zero()).then_some(parts)
     }
 
-    /// Returns for each flow of `discontinued` whether the net change in cash proves that no total holds it.
+    /// Returns for each flow of `discontinued` whether the filing proves that no total holds it.
     ///
     /// The totals must give the change in cash with all these flows. The change in cash tests the flows together, so
     /// the function also tests each other selection of them. A flow is proven only if each selection that gives the
-    /// change in cash has it.
+    /// change in cash has it. `is_separate` says for each flow whether the linkbase already proves this. Then a selection
+    /// without the flow does not count.
     fn missing_from_totals(
         &self,
         rules: &[FlowPartRule],
         discontinued: &[Reported<'_>],
+        is_separate: &[bool],
     ) -> Vec<bool> {
         let unproven = vec![false; discontinued.len()];
         let relations = vec![None; rules.len()];
@@ -281,8 +414,14 @@ impl<'v> PeriodFlows<'_, 'v> {
         if !gives_change_in_cash(all) {
             return unproven;
         }
+        let has_separate_flows = |selection: usize| {
+            is_separate
+                .iter()
+                .enumerate()
+                .all(|(index, is_separate)| !is_separate || is_selected(selection, index))
+        };
         let selections: Vec<_> = (0..=all)
-            .filter(|&bits| gives_change_in_cash(bits))
+            .filter(|&bits| has_separate_flows(bits) && gives_change_in_cash(bits))
             .collect();
         (0..flows.len())
             .map(|index| selections.iter().all(|&bits| is_selected(bits, index)))
@@ -507,13 +646,20 @@ mod tests {
     /// One arc: the role, the parent, the child, and the weight.
     type Arc<'a> = (&'a str, &'a str, &'a str, i64);
 
-    fn arcs(rows: &[Arc<'_>]) -> Vec<CalculationArc> {
-        let concept = |name: &str| {
-            let family = NamespaceFamily::new("us-gaap")
-                .expect("Given a hardcoded prefix, the creation should always succeed");
-            ConceptName::new(family, name)
-                .expect("Given a hardcoded local name, the creation should always succeed")
+    /// Returns the concept of `name`. [`LINE`] is an element of the filer, and every other name is one of US GAAP.
+    fn concept(name: &str) -> ConceptName {
+        let prefix = if name == LINE {
+            "sec:0000085961-26-000007"
+        } else {
+            "us-gaap"
         };
+        let family = NamespaceFamily::new(prefix)
+            .expect("Given a hardcoded prefix, the creation should always succeed");
+        ConceptName::new(family, name)
+            .expect("Given a hardcoded local name, the creation should always succeed")
+    }
+
+    fn arcs(rows: &[Arc<'_>]) -> Vec<CalculationArc> {
         rows.iter()
             .map(|(role, parent, child, weight)| CalculationArc {
                 role: (*role).to_string(),
@@ -528,11 +674,22 @@ mod tests {
     fn facts(rows: &[(&str, i64)]) -> Vec<AsIsFact> {
         let filing = source("0000732717-26-000206", date(2026, 7, 24));
         rows.iter()
-            .map(|(name, value)| fact(&filing, name, &format!("{value}000000")))
+            .map(|(name, value)| AsIsFact {
+                concept: concept(name),
+                ..fact(&filing, name, &format!("{value}000000"))
+            })
             .collect()
     }
 
     fn candidates_of(facts: &[AsIsFact], sums: &[Arc<'_>]) -> Vec<Candidate> {
+        labeled_candidates_of(facts, sums, &LineLabels::default())
+    }
+
+    fn labeled_candidates_of(
+        facts: &[AsIsFact],
+        sums: &[Arc<'_>],
+        labels: &LineLabels,
+    ) -> Vec<Candidate> {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
@@ -540,7 +697,7 @@ mod tests {
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_flow_parts(resolved, &copies, &arcs(sums), &registry).candidates
+        add_flow_parts(resolved, &copies, &arcs(sums), labels, &registry).candidates
     }
 
     /// Returns the value in million USD and the rule of each candidate of `total`.
@@ -549,7 +706,12 @@ mod tests {
         facts: &[AsIsFact],
         sums: &[Arc<'_>],
     ) -> Vec<(BigDecimal, String)> {
-        candidates_of(facts, sums)
+        amounts_of(total, candidates_of(facts, sums))
+    }
+
+    /// Returns the value in million USD and the rule of each of `candidates` for `total`.
+    fn amounts_of(total: CashFlowConcept, candidates: Vec<Candidate>) -> Vec<(BigDecimal, String)> {
+        candidates
             .into_iter()
             .filter(|candidate| candidate.concept == total.element())
             .map(|candidate| match candidate.value {
@@ -1050,6 +1212,28 @@ mod tests {
     }
 
     #[test]
+    fn should_correct_the_investing_total_when_the_linkbase_separates_the_flow_that_cancels_its_own()
+     {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (DISCONTINUED, -30),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (CHANGE_IN_CASH, 300),
+        ]);
+        let sums = [
+            ("cash", CHANGE_IN_CASH, TOTAL, 1),
+            ("cash", CHANGE_IN_CASH, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(-170, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = values_of(CashFlowConcept::InvestingCashFlow, &facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_filed_total_when_the_filing_gives_no_discontinued_flow_of_the_activity() {
         let mut rows = RESTAURANT_BRANDS;
         rows[1] = (ALL_DISCONTINUED, -81);
@@ -1139,11 +1323,12 @@ mod tests {
 
         let expected_result = vec![segment];
 
-        let result: Vec<_> = add_flow_parts(resolved, &copies, &[], &registry)
-            .candidates
-            .into_iter()
-            .filter(|candidate| !candidate.dimensions.is_empty())
-            .collect();
+        let result: Vec<_> =
+            add_flow_parts(resolved, &copies, &[], &LineLabels::default(), &registry)
+                .candidates
+                .into_iter()
+                .filter(|candidate| !candidate.dimensions.is_empty())
+                .collect();
 
         assert_eq!(result, expected_result);
     }
@@ -1159,6 +1344,303 @@ mod tests {
             .filter(|candidate| candidate.concept == CashFlowConcept::OperatingCashFlow.element())
             .map(|candidate| candidate.inputs)
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The line of Ryder for its discontinued operating flow. Only its label names the activity.
+    const LINE: &str = "CashPeriodIncreaseDecreaseDiscontinuedOperations";
+    const LINE_LABEL: &str = "Net cash used by operating activities from discontinued operations";
+
+    /// The cash flow statement of Ryder for 2025 (0000085961-26-000007). The discontinued flow is within the rounding.
+    const RYDER: [(&str, i64); 6] = [
+        (TOTAL, 2594),
+        (LINE, -1),
+        (INVESTING, -1650),
+        (FINANCING, -912),
+        (EXCHANGE_RATES, 13),
+        (CHANGE_IN_CASH, 44),
+    ];
+
+    /// The arcs of Ryder, which add the total and the discontinued flow up to the change in cash.
+    const RYDER_SUMS: [Arc<'_>; 2] = [
+        ("cash", CHANGE_IN_CASH, TOTAL, 1),
+        ("cash", CHANGE_IN_CASH, LINE, 1),
+    ];
+
+    /// Returns the value in million USD and the rule of the operating cash flow of `rows`, with one label per pair of line
+    /// and label.
+    fn labeled_operating(
+        rows: &[(&str, i64)],
+        sums: &[Arc<'_>],
+        labels: &[(&str, &str)],
+    ) -> Vec<(BigDecimal, String)> {
+        let labels = labels
+            .iter()
+            .map(|(line, label)| (concept(line), (*label).to_owned()))
+            .collect();
+        amounts_of(
+            CashFlowConcept::OperatingCashFlow,
+            labeled_candidates_of(&facts(rows), sums, &labels),
+        )
+    }
+
+    #[test]
+    fn should_add_the_labeled_flow_to_the_total_when_the_linkbase_adds_both_up() {
+        let rows = RYDER;
+        let sums = RYDER_SUMS;
+        let labels = [(LINE, LINE_LABEL)];
+
+        let expected_result = one(2593, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_labeled_flow_is_within_the_rounding_and_no_linkbase_adds_it()
+     {
+        let rows = RYDER;
+        let sums = [];
+        let labels = [(LINE, LINE_LABEL)];
+
+        let expected_result = one(2594, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_linkbase_adds_both_up_but_the_change_in_cash_does_not_fit()
+     {
+        let mut rows = RYDER;
+        rows[5] = (CHANGE_IN_CASH, 300);
+        let sums = RYDER_SUMS;
+        let labels = [(LINE, LINE_LABEL)];
+
+        let expected_result = one(2594, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_line_has_no_label() {
+        let rows = RYDER;
+        let sums = RYDER_SUMS;
+        let labels = [];
+
+        let expected_result = one(2594, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_labeled_flow_to_the_total_when_only_the_change_in_cash_proves_it() {
+        let mut rows = RESTAURANT_BRANDS;
+        rows[1] = (LINE, -100);
+        let sums = [];
+        let labels = [(LINE, LINE_LABEL)];
+
+        let expected_result = one(1614, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_investing_total_when_a_conflict_blocks_the_labeled_line() {
+        let mut facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, -40),
+            (CHANGE_IN_CASH, 260),
+            (LINE, -30),
+            (LINE, -35),
+        ]);
+        facts[5].copy_rank = 1;
+        let labels = LineLabels::from_iter([(concept(LINE), LINE_LABEL.to_owned())]);
+
+        let expected_result = one(-200, "us-gaap/alias/investing-cash-flow@1");
+
+        let result = amounts_of(
+            CashFlowConcept::InvestingCashFlow,
+            labeled_candidates_of(&facts, &[], &labels),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_labeled_flow_to_the_continuing_flow_when_the_filing_reports_no_total() {
+        let rows = [
+            (CONTINUING, 500),
+            (ALL_DISCONTINUED, -30),
+            (CHANGE_IN_CASH, 470),
+        ];
+        let sums = [];
+        let labels = [(ALL_DISCONTINUED, LINE_LABEL)];
+
+        let expected_result = one(470, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_label_has_a_word_of_another_amount() {
+        let mut rows = RESTAURANT_BRANDS;
+        rows[1] = (LINE, -100);
+        let sums = [];
+        let labels = [(
+            LINE,
+            "Other operating activities of discontinued operations",
+        )];
+
+        let expected_result = one(1714, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_two_lines_have_the_label() {
+        let rows = [
+            (TOTAL, 500),
+            (LINE, -40),
+            ("SecondLine", -10),
+            (CHANGE_IN_CASH, 460),
+        ];
+        let sums = [];
+        let labels = [(LINE, LINE_LABEL), ("SecondLine", LINE_LABEL)];
+
+        let expected_result = one(500, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_total_when_the_labels_of_the_line_name_two_activities() {
+        let mut rows = RESTAURANT_BRANDS;
+        rows[1] = (LINE, -100);
+        let sums = [];
+        let labels = [
+            (LINE, LINE_LABEL),
+            (LINE, "Investing activities of discontinued operations"),
+        ];
+
+        let expected_result = one(1714, "us-gaap/alias/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_flow_of_the_rule_when_the_filing_also_labels_another_line() {
+        let rows = [
+            (TOTAL, 500),
+            (DISCONTINUED, -40),
+            (LINE, -70),
+            (CHANGE_IN_CASH, 460),
+        ];
+        let sums = [];
+        let labels = [(LINE, LINE_LABEL)];
+
+        let expected_result = one(460, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_investing_total_when_its_discontinued_flow_has_the_label_of_another_activity()
+     {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, -40),
+            (CHANGE_IN_CASH, 260),
+        ]);
+        let labels =
+            LineLabels::from_iter([(concept(INVESTING_DISCONTINUED), LINE_LABEL.to_owned())]);
+
+        let expected_result = one(-240, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = amounts_of(
+            CashFlowConcept::InvestingCashFlow,
+            labeled_candidates_of(&facts, &[], &labels),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_investing_total_when_a_label_of_the_operating_total_names_its_discontinued_flow()
+     {
+        let facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, -40),
+            (CHANGE_IN_CASH, 260),
+        ]);
+        let labels = LineLabels::from_iter([(concept(TOTAL), LINE_LABEL.to_owned())]);
+
+        let expected_result = one(-240, "us-gaap/proven-sum/investing-cash-flow@1");
+
+        let result = amounts_of(
+            CashFlowConcept::InvestingCashFlow,
+            labeled_candidates_of(&facts, &[], &labels),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_labeled_flow_to_the_continuing_flow_when_only_the_linkbase_proves_it() {
+        let rows = [(CONTINUING, 500), (ALL_DISCONTINUED, -30)];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, CONTINUING, 1),
+            ("cash", CHANGE_IN_CASH, ALL_DISCONTINUED, 1),
+        ];
+        let labels = [(ALL_DISCONTINUED, LINE_LABEL)];
+
+        let expected_result = one(470, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = labeled_operating(&rows, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_correct_the_total_when_the_linkbase_separates_only_the_flow_within_the_rounding() {
+        let rows = [
+            (TOTAL, 500),
+            (DISCONTINUED, -1),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, 30),
+            (FINANCING, -100),
+            (CHANGE_IN_CASH, 229),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, TOTAL, 1),
+            ("cash", CHANGE_IN_CASH, DISCONTINUED, 1),
+        ];
+
+        let expected_result = one(499, "us-gaap/proven-sum/operating-cash-flow@1");
+
+        let result = operating(&rows, &sums);
 
         assert_eq!(result, expected_result);
     }

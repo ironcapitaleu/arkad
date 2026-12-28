@@ -349,6 +349,7 @@ mod tests {
             account_id: AccountId::from_uuid(Uuid::from_u128(1)),
             session_id: "session-1".to_owned(),
             expires_at: Timestamp::UNIX_EPOCH,
+            oauth_client_id: None,
         }
     }
 

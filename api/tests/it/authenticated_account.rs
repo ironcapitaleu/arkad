@@ -94,6 +94,7 @@ async fn router(stored_key: Option<ApiKeyRecord>) -> Router {
         account_id: account_id(1),
         session_id: "session-1".to_owned(),
         expires_at: Timestamp::MAX,
+        oauth_client_id: None,
     };
     let verifier = FakeTokenVerifier::default().accepting(VALID_TOKEN, verified_token);
     let repository = FakeApiKeyRepository::default();

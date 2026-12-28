@@ -14,6 +14,8 @@
 //! - [`filed_sum`]: The [`filed_sum::FiledSumRules`] trait that finds the lines of a standard concept in the
 //!   calculation linkbase of the filer.
 //! - [`flow_part`]: The [`flow_part::FlowPartRules`] trait that names the two parts of each cash flow total.
+//! - [`per_share_class`]: The [`per_share_class::PerShareClassRules`] trait that finds an amount per share that the filer
+//!   reports only per class of shares.
 //! - [`reference`](mod@reference): The alias lists, the calculation tree, and the element reference data.
 //! - [`removed`]: The [`removed::RemovedElements`] trait that gives the elements a release removed.
 //! - [`registry`]: Routes a fact to the plug-in that resolves its family, and splits namespaces.
@@ -75,6 +77,7 @@ pub mod balance_line;
 pub mod family;
 pub mod filed_sum;
 pub mod flow_part;
+pub mod per_share_class;
 pub mod reference;
 pub mod registry;
 pub mod removed;
