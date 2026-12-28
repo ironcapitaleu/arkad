@@ -11064,6 +11064,7 @@ mod tests {
         let labels = [
             "Purchases of cable systems, net",
             "Acquisition of VectivBio Holding AG, net of cash acquired",
+            "Acquisition of Acme Drilling, net of cash acquired",
             "Purchases of restaurant businesses",
             "Cash paid for asset acquisitions",
             "Net cash paid in merger",
@@ -11080,7 +11081,7 @@ mod tests {
             "Purchase of patents",
         ];
 
-        let expected_result = vec![LineSort::NotCounted; 16];
+        let expected_result = vec![LineSort::NotCounted; 17];
 
         let result = sorts_of_productive_assets(&labels);
 
@@ -11163,6 +11164,180 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Sorts pairs of an unclear name and its label.
+    fn sorts_of_unclear_lines(lines: &[(&str, &str)]) -> Vec<LineSort> {
+        lines
+            .iter()
+            .map(|(name, label)| {
+                mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(
+                    name,
+                    std::iter::once(*label),
+                    true,
+                )
+            })
+            .collect()
+    }
+
+    /// The first four lines are from the filings 0001567094-26-000006, 0001193125-26-098616, 0000910073-26-000025, and
+    /// 0001193125-26-332750. The other lines are made up.
+    #[test]
+    fn should_count_an_unclear_line_when_the_filer_says_it_is_property() {
+        let lines = [
+            (
+                "ExpendituresForPropertyPlantAndEquipmentNetOfAssetsUnderLeaseOrSoldWithBuyBack",
+                "Expenditures for property, plant and equipment and intangible assets excluding assets under operating leases",
+            ),
+            (
+                "PaymentsToAcquirePropertyPlantAndEquipmentExcludesAccruedAmount",
+                "Additions to property, plant and equipment",
+            ),
+            (
+                "ProceedsFromSalePaymentsToAcquirePropertyPlantAndEquipment",
+                "Purchases of premises and equipment, net",
+            ),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchases of property and equipment",
+            ),
+            ("OtherCashPayments", "Campus renovation"),
+            ("OtherCashPayments", "Purchases of computer equipment"),
+            ("OtherCashPayments", "Purchase of tangible fixed assets"),
+            (
+                "OtherCashPayments",
+                "Purchase of tangible and intangible assets",
+            ),
+        ];
+
+        let expected_result = vec![LineSort::Counted; 8];
+
+        let result = sorts_of_unclear_lines(&lines);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_count_an_unclear_line_when_only_its_name_says_what_it_leaves_out() {
+        let names = [
+            "ExpendituresForPropertyPlantAndEquipmentNetOfAssetsUnderLeaseOrSoldWithBuyBack",
+            "PaymentsToAcquirePropertyPlantAndEquipmentExcludesAccruedAmount",
+            "PurchaseOfEquipmentExcludingAmountsInAccountsPayable",
+        ];
+
+        let expected_result = vec![LineSort::Counted; 3];
+
+        let result: Vec<LineSort> = names
+            .iter()
+            .map(|name| {
+                mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, std::iter::empty(), true)
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_count_an_unclear_line_when_the_filer_says_it_is_something_else() {
+        let lines = [
+            (
+                "PaymentOfOriginationsAndFundingsOfRealEstateLoanInvestments",
+                "Originations and fundings of real estate loan investments",
+            ),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Investment of cash in Trust Account",
+            ),
+            (
+                "PaymentOfUpfrontFeeInvestingActivities",
+                "Payment of upfront fee related to license agreements",
+            ),
+        ];
+
+        let expected_result = vec![LineSort::NotCounted; 3];
+
+        let result = sorts_of_unclear_lines(&lines);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_an_unclear_line_unclear_when_its_label_can_hide_a_purchase() {
+        let lines = [
+            (
+                "PurchaseOfAssetsFromRelatedParty",
+                "Purchase of assets from related party",
+            ),
+            ("InvestmentInShips", "Investments in ships"),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchase of assets, net of cash acquired",
+            ),
+            ("PaymentsForMiners", "Purchase of cryptocurrency miners"),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchase of servers and licenses",
+            ),
+            (
+                "PaymentsToAcquireAssetsInvestingActivities",
+                "Purchase of tangible assets and intangible assets",
+            ),
+            (
+                "PaymentsForProceedsFromOtherInvestingActivities",
+                "Other investing activities",
+            ),
+            (
+                "OtherCashPayments",
+                "Purchase of productive assets and licenses",
+            ),
+            (
+                "PaymentOfOriginationsAndFundingsOfRealEstateLoanInvestments",
+                "Acquisitions of real estate and originations of real estate loans",
+            ),
+            (
+                "PurchaseOfBusinessesNetOfPropertySold",
+                "Purchase of businesses and property",
+            ),
+        ];
+
+        let expected_result = vec![LineSort::Unclear; 10];
+
+        let result = sorts_of_unclear_lines(&lines);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_an_unclear_line_unclear_when_its_name_has_a_productive_asset_and_no_label_exists()
+     {
+        let name = "PurchaseOfBusinessesAndProductiveAssets";
+
+        let expected_result = LineSort::Unclear;
+
+        let result =
+            mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, std::iter::empty(), true);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_an_unclear_line_unclear_when_only_its_first_label_names_a_purchase() {
+        let lines = [
+            ("PaymentsForMiners", "Purchase of miners and licenses"),
+            (
+                "PaymentsForProceedsFromOtherInvestingActivities",
+                "Purchase of licenses and other equipment",
+            ),
+        ];
+
+        let expected_result = [LineSort::Unclear, LineSort::Unclear];
+
+        let result = lines.map(|(name, first_label)| {
+            let labels = [first_label, "Purchase of licenses, net"];
+            mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, labels.into_iter(), true)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
     #[test]
     fn should_write_every_word_of_the_line_sort_in_lowercase() {
         let words = &mappings::CAPITAL_EXPENDITURES_WORDS;
@@ -11171,6 +11346,7 @@ mod tests {
 
         let result: Vec<&str> = [
             words.ignored,
+            words.left_out_starts,
             words.other_sections,
             words.cash_in_starts,
             words.net_starts,
@@ -11181,6 +11357,11 @@ mod tests {
             words.general,
             words.other_purchases,
             words.counted_labels,
+            words.counted_unclear_labels,
+            words.other_labels,
+            words.unclear_labels,
+            words.vague_labels,
+            words.possible_purchases,
             words.own_total_labels,
             words.beside_own_total,
         ]

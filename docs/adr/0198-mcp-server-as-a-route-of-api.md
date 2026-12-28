@@ -36,6 +36,15 @@ The choice binds STA-1149 to STA-1152.
 3. **The server keeps no state between two calls.** It opens no session. It answers a request with one
    JSON body, and a notification with `202` and no body.
 
+## Amendment 1: `/mcp` Accepts OAuth Tokens Too
+
+Date: 2026-12-27. The owner approved the build of the OAuth sign-in. The agent that leads the MCP
+project chose the limits of its calls. ChatGPT connects through OAuth only.
+
+Decision 1 said "for API keys only". `/mcp` now also accepts the token that an AI client got through
+the OAuth server of Supabase ([ADR 0208](0208-mcp-accepts-supabase-oauth-tokens.md)). It still refuses
+a login token of our website. The answer to the open question on OAuth is yes.
+
 ## Options Considered
 
 Read on 2026-12-27 on `main` at `12d41cf`.

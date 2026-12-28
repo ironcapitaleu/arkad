@@ -21,8 +21,10 @@ use api::implementations::{
 };
 use api::logging::{ApiEvent, init_logger};
 use api::routes::McpServer;
+use api::routes::mcp::MCP_PATH;
 use api::routes::v1::account::api_keys::ApiKeys;
 use api::shared::key_environment::KeyEnvironment;
+use api::shared::protected_resource::ProtectedResource;
 use axum::http::HeaderValue;
 use serde_json::json;
 use storage::implementations::repository::postgres::{PgConfig, PgPool};
@@ -142,6 +144,7 @@ async fn run() -> ExitCode {
         config.key_environment(),
     );
     let state = with_website(state, client, config.site_url());
+    let state = with_mcp_sign_in(state, config.api_public_url(), config.supabase_url());
 
     let address = config.socket_addr();
     let listener = match TcpListener::bind(address).await {
@@ -164,6 +167,7 @@ async fn run() -> ExitCode {
         context = %json!({
             "address": address.to_string(),
             "internal_docs": config.internal_docs() == InternalDocs::Enabled,
+            "mcp_sign_in": config.api_public_url().is_some(),
         }),
     );
 
@@ -290,6 +294,20 @@ fn with_website(state: AppState, client: reqwest::Client, site_url: &str) -> App
     state
         .with_mcp_server(McpServer::new(Arc::new(source), site_url))
         .with_website_origin(website_origin(site_url))
+}
+
+/// Returns `state` with the OAuth sign-in of `/mcp`, if the API knows its public address.
+///
+/// The OAuth server of the Supabase project at `supabase_url` issues the tokens.
+fn with_mcp_sign_in(state: AppState, api_public_url: Option<&str>, supabase_url: &str) -> AppState {
+    let Some(api_public_url) = api_public_url else {
+        return state;
+    };
+    state.with_mcp_resource(ProtectedResource::new(
+        api_public_url,
+        MCP_PATH,
+        &SupabaseTokenVerifier::issuer(supabase_url),
+    ))
 }
 
 /// Returns `site_url` as the value of the header `Origin` that a browser sends from our website.
@@ -484,6 +502,23 @@ mod tests {
 
         let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
         let result = Option::<Arc<dyn QuotaStore>>::from_ref(&state).map(|_store| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_supabase_project_as_the_token_issuer_when_the_api_knows_its_address() {
+        let api_public_url = Some("https://api.example.com");
+        let supabase_url = "https://project.supabase.co";
+
+        let expected_result = Some(Arc::new(ProtectedResource::new(
+            "https://api.example.com",
+            "/mcp",
+            "https://project.supabase.co/auth/v1",
+        )));
+
+        let state = with_mcp_sign_in(fake_app_state(), api_public_url, supabase_url);
+        let result = Option::<Arc<ProtectedResource>>::from_ref(&state);
 
         assert_eq!(result, expected_result);
     }

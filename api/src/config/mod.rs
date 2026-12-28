@@ -48,6 +48,17 @@ pub const SUPABASE_URL_ENV_VAR: &str = "SUPABASE_URL";
 /// rules of [`SUPABASE_URL_ENV_VAR`].
 pub const SITE_URL_ENV_VAR: &str = "SITE_URL";
 
+/// The environment variable that holds the public address of the API, such as
+/// `https://api.example.com`.
+///
+/// The OAuth metadata of `/mcp` names this address, and a client compares it with the address that a
+/// person entered. The variable is optional. Without it, `/mcp` accepts an API key only. Its value
+/// follows the rules of [`SUPABASE_URL_ENV_VAR`].
+///
+/// Leave the variable unset in `production`, because `/mcp` does not check for which server a client
+/// got its token.
+pub const API_PUBLIC_URL_ENV_VAR: &str = "API_PUBLIC_URL";
+
 /// The environment variable that holds the limits and the depth of each plan, as JSON.
 ///
 /// The variable is required. [`plan_limits`] describes the shape of the value. The repository
@@ -91,6 +102,7 @@ pub struct Config {
     internal_docs: InternalDocs,
     supabase_url: String,
     site_url: String,
+    api_public_url: Option<String>,
     plan_limits: PlanLimits,
     database_url: DatabaseUrl,
     key_environment: KeyEnvironment,
@@ -111,6 +123,9 @@ impl Config {
         let internal_docs = parse_internal_docs(lookup(INTERNAL_DOCS_ENABLED_ENV_VAR).as_deref())?;
         let supabase_url = parse_base_url(SUPABASE_URL_ENV_VAR, lookup(SUPABASE_URL_ENV_VAR))?;
         let site_url = parse_base_url(SITE_URL_ENV_VAR, lookup(SITE_URL_ENV_VAR))?;
+        let api_public_url = lookup(API_PUBLIC_URL_ENV_VAR)
+            .map(|value| parse_base_url(API_PUBLIC_URL_ENV_VAR, Some(value)))
+            .transpose()?;
         let plan_limits = parse_plan_limits(lookup(PLAN_LIMITS_ENV_VAR))?;
         let database_url = parse_database_url(lookup(DATABASE_URL_ENV_VAR))?;
         let key_environment = parse_key_environment(lookup(API_KEY_ENVIRONMENT_ENV_VAR))?;
@@ -119,6 +134,7 @@ impl Config {
             internal_docs,
             supabase_url,
             site_url,
+            api_public_url,
             plan_limits,
             database_url,
             key_environment,
@@ -148,6 +164,13 @@ impl Config {
     #[must_use]
     pub fn site_url(&self) -> &str {
         &self.site_url
+    }
+
+    /// Returns the public address of the API from [`API_PUBLIC_URL_ENV_VAR`], without a trailing `/`,
+    /// or `None` if the variable is not set.
+    #[must_use]
+    pub fn api_public_url(&self) -> Option<&str> {
+        self.api_public_url.as_deref()
     }
 
     /// Returns the limits and the depth of each plan from [`PLAN_LIMITS_ENV_VAR`].
@@ -470,6 +493,52 @@ mod tests {
         let expected_result = Ok("https://arkadic.dev".to_owned());
 
         let result = Config::from_lookup(lookup).map(|config| config.site_url().to_owned());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_no_public_address_when_api_public_url_is_unset() {
+        let lookup = lookup_port(Some("8080"));
+
+        let expected_result = Ok(None);
+
+        let result = Config::from_lookup(lookup)
+            .map(|config| config.api_public_url().map(ToOwned::to_owned));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_public_address_without_its_slash_when_api_public_url_is_a_url() {
+        let others = lookup_port(Some("8080"));
+        let lookup = |name: &str| match name {
+            API_PUBLIC_URL_ENV_VAR => Some(OsString::from("https://api.example.com/")),
+            name => others(name),
+        };
+
+        let expected_result = Ok(Some("https://api.example.com".to_owned()));
+
+        let result = Config::from_lookup(lookup)
+            .map(|config| config.api_public_url().map(ToOwned::to_owned));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_with_invalid_env_var_when_api_public_url_has_a_path() {
+        let others = lookup_port(Some("8080"));
+        let lookup = |name: &str| match name {
+            API_PUBLIC_URL_ENV_VAR => Some(OsString::from("https://api.example.com/mcp")),
+            name => others(name),
+        };
+
+        let expected_result = Err(ConfigError::invalid_env_var(
+            "API_PUBLIC_URL",
+            "the URL has a path, a query, or a fragment",
+        ));
+
+        let result = Config::from_lookup(lookup);
 
         assert_eq!(result, expected_result);
     }

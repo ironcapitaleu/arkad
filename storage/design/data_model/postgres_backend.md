@@ -150,26 +150,29 @@ The adapters live in `api`, next to their ports
 
 | Adapter | Port | Statements |
 | ------- | ---- | ---------- |
-| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and counts the active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
+| `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and reads the names of the other active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
 | `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers. `get` reads the calls of one account, channel, and UTC day |
 | `PgAccountPlanRepository` | `AccountPlanRepository` | None yet. `get` returns `Free` for every account, until the epic "MVP Payments and Account Area" stores the subscriptions |
 
 At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the
-lock, two calls of `persist` at once both count one key below the limit, and both insert. The lock
-makes the second call wait for the first.
+lock, two calls of `persist` at once both count one key below the limit, or both find a name free,
+and both insert. The lock makes the second call wait for the first.
 
-- The lock runs as its own statement, before the insert and the count. Postgres takes the snapshot
-  of a statement when the statement starts. So a count in the same statement as the lock does not
-  see the row that the first call committed during the wait.
-- The insert runs before the count. So a key with a known digest or key ID fails with
-  `ConflictingWrite`, also at the limit, as the contract of `ApiKeyRepository` says. If the count
-  passes the limit, `persist` returns `FailedIntegrityCheck`, and the transaction rolls back.
+- The lock runs as its own statement, before the insert and the read of the names. Postgres takes
+  the snapshot of a statement when the statement starts. So a read in the same statement as the lock
+  does not see the row that the first call committed during the wait.
+- The insert runs before the read. So a key with a known digest or key ID fails with
+  `ConflictingWrite`, also at the limit, as the contract of `ApiKeyRepository` says. If the
+  account already has 10 active keys, `persist` returns `FailedIntegrityCheck`. Otherwise, if one
+  of them has an equivalent name, it returns `DuplicateName`. Both roll the transaction back.
+- `ApiKeyName::is_equivalent_to` compares the names in Rust, not in SQL. No unique index guards the
+  names ([ADR 0206](../../../docs/adr/0206-one-active-api-key-per-name.md)).
 - The lock takes two `int4` keys: a constant of `PgApiKeyRepository`, and `hashtext` of the
   account ID, as in `pg_advisory_xact_lock(<constant>, hashtext($2::text))`. The constant keeps the
   lock apart from other advisory locks in the shared database. A hash collision only makes two
   accounts wait on each other.
 - The Postgres tests of `PgApiKeyRepository` run five calls at once for an account with 9 active
-  keys. Exactly one call stores its key.
+  keys, and five calls at once with one name. Exactly one call stores its key in each test.
 
 `get` of an active key that no call used in the last hour starts a tokio task, and returns without
 waiting for it. The task sets `last_used_at` to `now()`. Its `UPDATE` checks the hour again, so

@@ -2602,6 +2602,14 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   bought. If a label of the filer has a word of `other_purchases` and no label names a counted line, the line does not count. A label
   with a word of `general` repeats the name of the element, so it names no other purchase. The
   caller passes the labels as `LineLabels`: from the `pre` rows of the statements, or from the label file.
+- **Unclear names.** If the filing has no value of any rule for the period, `LineWords::sort_unclear` reads more about each
+  line with an unclear name. A counted word before "net of", "excludes", or "excluding" counts, because the rest of the name
+  says only what the amount leaves out. Otherwise the words for labels sort the name and the labels: a counted word
+  counts the line, and a word of `other_labels`, such as `trustaccount`, leaves it out. A label with a word of `unclear` or
+  `unclear_labels`, such as `other`, says nothing clear, so another label can still count the line. A label with a word of
+  `unclear_labels` or `possible_purchases`, such as `miners` or `computer`, stops the zero, whatever another label says. A
+  word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
+  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own

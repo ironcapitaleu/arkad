@@ -44,7 +44,14 @@ impl SupabaseTokenVerifier {
     pub async fn fetch(client: &reqwest::Client, supabase_url: &str) -> Result<Self, TokenError> {
         let base_url = supabase_url.trim_end_matches('/');
         let source = HttpJwksSource::new(client.clone(), format!("{base_url}{JWKS_PATH}"));
-        Self::with_source(Box::new(source), &format!("{base_url}{AUTH_PATH}")).await
+        Self::with_source(Box::new(source), &Self::issuer(base_url)).await
+    }
+
+    /// Returns the issuer of the tokens of the Supabase project at `supabase_url`, which is
+    /// `<supabase_url>/auth/v1`. It is also the address of the OAuth server of the project.
+    #[must_use]
+    pub fn issuer(supabase_url: &str) -> String {
+        format!("{}{AUTH_PATH}", supabase_url.trim_end_matches('/'))
     }
 }
 

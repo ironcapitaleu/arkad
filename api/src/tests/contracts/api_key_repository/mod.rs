@@ -54,8 +54,19 @@ fn error_variant(result: &Result<(), WriteError>) -> Option<&'static str> {
         Ok(()) => None,
         Err(WriteError::ConflictingWrite { .. }) => Some("ConflictingWrite"),
         Err(WriteError::FailedIntegrityCheck { .. }) => Some("FailedIntegrityCheck"),
+        Err(WriteError::DuplicateName { .. }) => Some("DuplicateName"),
         Err(WriteError::Backend(_)) => Some("Backend"),
         Err(_) => Some("another variant"),
+    }
+}
+
+/// Returns the active key `number` of the account, with the name of key 1 in another case and with
+/// spaces at both ends.
+fn key_with_the_name_of_key_1(number: u128, account_id: AccountId) -> ApiKeyRecord {
+    ApiKeyRecord {
+        name: ApiKeyName::new(" KEY 1 ")
+            .expect("Given a short hardcoded name, the creation should always succeed"),
+        ..active_key(number, account_id, 200)
     }
 }
 
@@ -133,11 +144,12 @@ pub(crate) async fn should_store_nothing_when_persisting_an_eleventh_active_key<
     persist_ten_active_keys(&repository).await;
     let eleventh_key = active_key(11, account(1), 100);
     let _rejected = repository.persist(eleventh_key).await;
+    let rejected_digest = digest(11);
 
     let expected_result = None;
 
     let result = repository
-        .get(digest(11))
+        .get(rejected_digest)
         .await
         .expect("Given a repository that holds keys, the read should always succeed");
 
@@ -200,6 +212,133 @@ pub(crate) async fn should_persist_a_revoked_key_when_the_account_holds_ten_acti
     let expected_result = Ok(());
 
     let result = repository.persist(revoked_key).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// `persist` rejects the name of an active key of the account, in any case and with spaces at the
+/// ends.
+pub(crate) async fn should_return_a_duplicate_name_when_an_active_key_has_the_name_in_another_case<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let same_name = key_with_the_name_of_key_1(2, account(1));
+
+    let expected_result = Some("DuplicateName");
+
+    let result = error_variant(&repository.persist(same_name).await);
+
+    assert_eq!(result, expected_result);
+}
+
+/// A revoked key does not block its name.
+pub(crate) async fn should_persist_a_key_when_only_a_revoked_key_has_the_name<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    let key = active_key(1, account(1), 100);
+    let key_id = key.key_id;
+    repository
+        .persist(key)
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    repository
+        .revoke(&account(1), &key_id)
+        .await
+        .expect("Given a key of the account, the revoke should always succeed");
+    let same_name = key_with_the_name_of_key_1(2, account(1));
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(same_name).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// The key of another account does not block a name.
+pub(crate) async fn should_persist_a_key_when_only_a_key_of_another_account_has_the_name<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let same_name = key_with_the_name_of_key_1(2, account(2));
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(same_name).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A revoked record does not take a name, so `persist` stores it next to an active key.
+pub(crate) async fn should_persist_a_revoked_key_when_an_active_key_has_the_name<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let revoked_key = ApiKeyRecord {
+        revoked_at: Some(
+            Timestamp::from_second(250)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
+        ..key_with_the_name_of_key_1(2, account(1))
+    };
+
+    let expected_result = Ok(());
+
+    let result = repository.persist(revoked_key).await;
+
+    assert_eq!(result, expected_result);
+}
+
+/// A `persist` rejected for its name stores nothing.
+pub(crate) async fn should_store_nothing_when_persisting_a_taken_name<R: ApiKeyRepository>(
+    repository: R,
+) {
+    repository
+        .persist(active_key(1, account(1), 100))
+        .await
+        .expect("Given an empty repository, the persist should always succeed");
+    let same_name = key_with_the_name_of_key_1(2, account(1));
+    let _rejected = repository.persist(same_name).await;
+    let rejected_digest = digest(2);
+
+    let expected_result = None;
+
+    let result = repository
+        .get(rejected_digest)
+        .await
+        .expect("Given a repository that holds a key, the read should always succeed");
+
+    assert_eq!(result, expected_result);
+}
+
+/// The limit wins over the name: a taken name at the limit gets `FailedIntegrityCheck`.
+pub(crate) async fn should_fail_the_integrity_check_when_persisting_a_taken_name_at_the_limit<
+    R: ApiKeyRepository,
+>(
+    repository: R,
+) {
+    persist_ten_active_keys(&repository).await;
+    let same_name = key_with_the_name_of_key_1(11, account(1));
+
+    let expected_result = Some("FailedIntegrityCheck");
+
+    let result = error_variant(&repository.persist(same_name).await);
 
     assert_eq!(result, expected_result);
 }

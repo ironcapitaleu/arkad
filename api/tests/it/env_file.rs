@@ -25,13 +25,14 @@ use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 use api::config::{
-    API_KEY_ENVIRONMENT_ENV_VAR, DATABASE_URL_ENV_VAR, INTERNAL_DOCS_ENABLED_ENV_VAR,
-    PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SITE_URL_ENV_VAR, SUPABASE_URL_ENV_VAR,
+    API_KEY_ENVIRONMENT_ENV_VAR, API_PUBLIC_URL_ENV_VAR, DATABASE_URL_ENV_VAR,
+    INTERNAL_DOCS_ENABLED_ENV_VAR, PLAN_LIMITS_ENV_VAR, PORT_ENV_VAR, SITE_URL_ENV_VAR,
+    SUPABASE_URL_ENV_VAR,
 };
 use api::tests::fixtures::sample_plan_limits::SAMPLE_PLAN_LIMITS_JSON;
 
 /// The variables that the binary reads. Each run removes them from the environment it inherits.
-const CONFIG_ENV_VARS: [&str; 7] = [
+const CONFIG_ENV_VARS: [&str; 8] = [
     PORT_ENV_VAR,
     SUPABASE_URL_ENV_VAR,
     SITE_URL_ENV_VAR,
@@ -39,6 +40,7 @@ const CONFIG_ENV_VARS: [&str; 7] = [
     INTERNAL_DOCS_ENABLED_ENV_VAR,
     DATABASE_URL_ENV_VAR,
     API_KEY_ENVIRONMENT_ENV_VAR,
+    API_PUBLIC_URL_ENV_VAR,
 ];
 
 /// The URL of the database of the local stack. The binary opens no connection at start, so no
@@ -141,7 +143,7 @@ async fn should_listen_on_the_port_of_the_env_file_when_the_shell_sets_no_variab
     let expected_result = json!({
         "event": "api_started",
         "message": "The API listens for requests",
-        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
+        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false, "mcp_sign_in": false },
     });
 
     let result = first_startup_log(directory, shell_vars).await;
@@ -162,7 +164,7 @@ async fn should_listen_on_the_port_of_the_shell_when_the_env_example_also_sets_a
     let expected_result = json!({
         "event": "api_started",
         "message": "The API listens for requests",
-        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
+        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false, "mcp_sign_in": false },
     });
 
     let result = first_startup_log(directory, shell_vars).await;
@@ -187,7 +189,7 @@ async fn should_start_from_the_shell_variables_when_no_env_file_exists() {
     let expected_result = json!({
         "event": "api_started",
         "message": "The API listens for requests",
-        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false },
+        "context": { "address": format!("0.0.0.0:{port}"), "internal_docs": false, "mcp_sign_in": false },
     });
 
     let result = first_startup_log(directory, shell_vars).await;

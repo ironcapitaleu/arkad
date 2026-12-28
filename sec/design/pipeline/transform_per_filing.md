@@ -531,6 +531,9 @@ pub struct FilingRows {
 - If a filer reports each line of the investing section as cash in or cash out, the filed sum gives its purchases above zero
   (Amendment 6 of the same ADR). A unit of `transform_version` 62 or later holds these values. A unit of an older version
   has them below zero, until a full replay writes the unit again.
+- If a filing gives no capital expenditures, the labels of the filer sort the lines with an unclear name (Amendment 7 of the
+  same ADR). A unit of `transform_version` 69 or later holds these values. A unit of an older version has no value there,
+  until a full replay writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay

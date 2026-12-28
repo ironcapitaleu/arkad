@@ -404,7 +404,8 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
+# Turn it on only for a project that runs Supabase Auth v2.198.0 or later. An older version lets an
+# OAuth client change the account of a person (ADR 0207).
 enabled = false
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
