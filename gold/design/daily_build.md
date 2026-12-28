@@ -1048,7 +1048,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_mirror_not_reported` | Less than 1 GB, an estimate | A dry run gives no size for an external table. The query `findings_per_kind_and_year.sql` in `sec/queries/silver_review/` reads more columns of all current units of `findings`, the series units included, and billed 0.6 GB on 2026-12-04. The 3 columns of `mirror_filings` add 0.02 GB, and `silver.unit_manifests` adds at most 0.05 GB | 20 GB |
+| 8. `build_mirror_not_reported` | 0.05 GB | The run `7ed574e5` on 2026-12-28 | 20 GB |
 | 9. `build_tickers` | 0.02 GB | | 10 GB |
 | 10. `build_companies` | 0.18 GB | | 10 GB |
 | 11. `build_filings` | 0.05 GB | | 10 GB |
@@ -1081,7 +1081,7 @@ silver replay, a person starts a run in the mode `full`, where the cap of step 4
 
 A daily run without a changed unit billed 39.41 GB in the run `7ed574e5`, with 1.96 GB for step 18. The estimate for a daily run with
 changed units and without a new Notes unit is 43 to 47 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
-1.38 GB, step 8 bills less than 1 GB, and the other steps bill at most 39.42 GB. 30 runs of
+1.38 GB, step 8 bills 0.05 GB, and the other steps bill at most 39.42 GB. 30 runs of
 47 GB bill about 1,410 GB, about 310 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
