@@ -50,7 +50,7 @@ use super::unit::Unit;
 ///    least one line needs a value. The difference can be as large as the rounding of the values. A line with a conflict
 ///    proves nothing. For some filers, the lines of a section total add up only without the weights of the linkbase. The filer then
 ///    reports each line as cash in or cash out, so the sign of the value gives the direction. Other filers do this only for some
-///    of the lines that the linkbase subtracts. The lines then add up if each of these lines lowers the cash, whatever its
+///    of the lines that the linkbase subtracts. The lines then add up if every subtracted line lowers the cash, whatever its
 ///    sign. Both cases need a counted line.
 /// 2. **Lines.** The total of another section and the lines below it are no lines of this section. A line that is
 ///    not counted itself gives way to its own lines, if they add up to it. A counted line does the same if
@@ -89,8 +89,7 @@ pub fn add_filed_sums(
     if !plugins.is_empty() {
         let unweighted_arcs = LazyCell::new(|| without_weights(sums));
         let unweighted = LazyCell::new(|| FiledSums::new(&unweighted_arcs));
-        let filed_arcs = sums;
-        let sums = FiledSums::new(filed_arcs);
+        let sums = FiledSums::new(sums);
         let mut places: BTreeMap<(PeriodKey, CanonicalElementKind), usize> = candidates
             .iter()
             .enumerate()
@@ -113,7 +112,7 @@ pub fn add_filed_sums(
             })
             .collect();
         for (key, values) in &values_by_period(copies) {
-            let cash_out_arcs = LazyCell::new(|| without_weights_below_zero(filed_arcs, values));
+            let cash_out_arcs = LazyCell::new(|| without_weights_below_zero(&sums, values));
             let cash_out = LazyCell::new(|| FiledSums::new(&cash_out_arcs));
             for (plugin, sorter, gap_sorter) in &sorters {
                 let rule = sorter.rule;
@@ -166,8 +165,8 @@ pub fn add_filed_sums(
 }
 
 /// Returns the counted lines of the statement by the first proof of [`add_filed_sums`] that gives a result. `totals` are
-/// the sums of the members of each axis. `signed` gives the sums that take the direction of the cash from the sign of a
-/// value. The first one that proves the section counts.
+/// the sums of the members of each axis. `signed` gives the other sums to try, in their order, if `sums` does not
+/// prove the section. The rule uses the first one that proves it.
 fn prove_lines<'v>(
     sorter: &LineSorter<'_>,
     sums: &FiledSums<'v>,
@@ -216,22 +215,23 @@ fn without_weights(arcs: &[CalculationArc]) -> Vec<CalculationArc> {
         .collect()
 }
 
-/// Returns `arcs` with the weight 1 for each subtracted line that has a value below zero, for a filer that reports some
-/// cash out above zero and some below. For example, Olin subtracts its purchases in the linkbase, but reports only a part
-/// of its cash out below zero.
-fn without_weights_below_zero(arcs: &[CalculationArc], values: &Values<'_>) -> Vec<CalculationArc> {
+/// Returns the arcs of `sums` with a weight above zero for each subtracted line that has a value below zero. A sum that
+/// adds up as the filer reports it keeps its weights. This is for a filer that reports some cash out above zero and some
+/// below. For example, Olin subtracts its purchases in the linkbase, but reports only a part of its cash out below zero.
+fn without_weights_below_zero(sums: &FiledSums<'_>, values: &Values<'_>) -> Vec<CalculationArc> {
     let is_below_zero = |line: &ConceptName| matches!(values.get(line), Some(Some(reported)) if reported.value.is_negative());
-    arcs.iter()
-        .cloned()
-        .map(|arc| {
-            if arc.weight.is_negative() && is_below_zero(&arc.child) {
-                CalculationArc {
-                    weight: arc.weight.abs(),
-                    ..arc
+    sums.by_role
+        .values()
+        .flatten()
+        .flat_map(|(parent, arcs)| {
+            let keeps_weights = adds_up(parent, arcs, values);
+            arcs.iter().map(move |arc| {
+                let mut arc = (*arc).clone();
+                if !keeps_weights && arc.weight.is_negative() && is_below_zero(&arc.child) {
+                    arc.weight = arc.weight.abs();
                 }
-            } else {
                 arc
-            }
+            })
         })
         .collect()
 }
@@ -1991,6 +1991,64 @@ mod tests {
         let expected_result = sum_of(150);
 
         let result = values(&rows, &SONIC);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_split_a_net_line_that_adds_up_when_another_cash_out_is_below_zero() {
+        // The net line of -120 adds up with its weights: a purchase of 150 and a sale of 30.
+        let rows = [
+            (INVESTING, -560),
+            (PRODUCTIVE_ASSETS, -120),
+            (PROPERTY, -150),
+            (PROPERTY_SALE, -30),
+            (ACQUISITIONS, 440),
+        ];
+        let sums = [
+            ("cash", INVESTING, PRODUCTIVE_ASSETS, -1),
+            ("cash", INVESTING, ACQUISITIONS, -1),
+            ("cash", PRODUCTIVE_ASSETS, PROPERTY, 1),
+            ("cash", PRODUCTIVE_ASSETS, PROPERTY_SALE, -1),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_a_value_when_only_a_third_sum_proves_a_purchase_of_the_filer() {
+        let rows = [
+            (INVESTING, -470),
+            ("filer:PurchaseOfMachinery", 30),
+            (ACQUISITIONS, -440),
+        ];
+        let sums = [
+            ("cash", INVESTING, "filer:PurchaseOfMachinery", -1),
+            ("cash", INVESTING, ACQUISITIONS, -1),
+        ];
+
+        let expected_result = sum_of(30);
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_both_purchases_when_only_one_of_them_is_below_zero() {
+        let rows = [(INVESTING, -150), (PROPERTY, 50), (REAL_ESTATE, -100)];
+        let sums = [
+            ("cash", INVESTING, PROPERTY, -1),
+            ("cash", INVESTING, REAL_ESTATE, -1),
+        ];
+
+        let expected_result = sum_of(150);
+
+        let result = values(&rows, &sums);
 
         assert_eq!(result, expected_result);
     }

@@ -456,7 +456,7 @@ A label with the word `consideration` no longer says that a line with a general 
 
 ## Amendment 11: A Filer Can Report Only Some Cash Out Below Zero
 
-Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
 It adds one case to Amendment 6.
 
 **Reason.** The linkbase of Olin subtracts its purchases. Its 10-K for 2025 reports the capital expenditures above zero, but
@@ -468,15 +468,22 @@ not fit, and Olin has no trailing free cash flow.
 lowers the cash by its amount, whatever its sign. The sum must give the filed total. The case gives a value only if a line
 is counted.
 
-**Options.** Measured on 2026-12-27 on the same Notes files as Amendment 7.
+**Options.** Measured on 2026-12-28 on the same Notes files as Amendment 7.
 
 | Option | Result |
 | ------ | ------ |
 | **The third sum (chosen)** | Proves 8 periods of 6 filings. All of them keep their amount |
 | Search the signs that give the total | Two choices of signs can give the same total, so it is a guess |
 
-**Consequences.** A refund in a subtracted line stops the proof, because the third sum then misses the total.
-`TRANSFORM_VERSION` goes to 75. The stored values change only after a full replay.
+**Consequences.**
+
+- The other five filings are 0000750004-26-000022, 0001628280-26-031376, 0000728391-26-000043, 0001193125-26-338401, and
+  0001477932-26-005132. The agent added the lines of each of the five by hand. They give the filed total only if each subtracted
+  line lowers the cash.
+- A refund in a subtracted line stops the proof, because the third sum then misses the total.
+- A subtotal that adds up as the filer reports it keeps its weights in the third sum. If not, a net line hides its purchase.
+- In a filing outside the measured ones, the third sum can also add a value or change an amount.
+- `TRANSFORM_VERSION` goes to 75. The stored values change only after a full replay.
 
 ## Options Considered
 
