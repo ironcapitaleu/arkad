@@ -40,6 +40,8 @@ The binary keeps the API keys and the quota counts in the Postgres database of t
 
 `$SITE_URL` is the base URL of our website. The tools of `/mcp` read the company files at `$SITE_URL/data`. A browser lets only pages of this site read the answers of the routes under `/v1/account` ([ADR 0203](docs/adr/0203-only-our-website-calls-the-api-from-a-browser.md)). If the variable is missing or invalid, the binary does not start.
 
+`$API_PUBLIC_URL` is the public address of the API, such as `https://api.example.com`. It turns on the OAuth sign-in of `/mcp` through the Supabase project ([ADR 0208](docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)). The variable is optional: without it, `/mcp` accepts an API key only. If the value is invalid, the binary does not start.
+
 To run the binary locally, start the local Supabase stack (see "Local Supabase Stack"). Then run these commands from the root of the repository:
 
 ```bash
@@ -47,9 +49,9 @@ cp .env.example .env
 cargo run -p api
 ```
 
-A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `API_KEY_ENVIRONMENT` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
+A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `API_PUBLIC_URL`, `PLAN_LIMITS`, `DATABASE_URL`, and `API_KEY_ENVIRONMENT` from `.env` in the working directory. `.env.example` holds made-up plan limits. Git ignores `.env`, so it can hold secrets. A variable set in the shell wins, as in `PORT=9000 cargo run -p api`. A release build reads no file. The file `supabase/.env` is a separate file: the Supabase CLI reads it, and `api` does not.
 
-- `POST /mcp` serves the tools for an AI client over the Model Context Protocol. It accepts an API key only: a login token gets `401` with the code `api_key_required`. The tool `find_company` finds a company by name, ticker, or CIK. The tool `get_financials` returns lines of the statements and metrics of one company, per fiscal year or quarter. The tool `get_segments` returns the revenue and the operating income of the segments of one company ([`mcp.md`](api/design/mcp.md)).
+- `POST /mcp` serves the tools for an AI client over the Model Context Protocol. It accepts an API key, and never a login token of our website. If `$API_PUBLIC_URL` is set, it also accepts the token that an AI client got through the OAuth sign-in, and `GET /.well-known/oauth-protected-resource/mcp` serves the metadata of the sign-in. The tool `find_company` finds a company by name, ticker, or CIK. The tool `get_financials` returns lines of the statements and metrics of one company, per fiscal year or quarter. The tool `get_segments` returns the revenue and the operating income of the segments of one company ([`mcp.md`](api/design/mcp.md)).
 - `GET /v1/concepts` lists the concepts that `xbrl` maps from US-GAAP.
 - `GET /v1/companies`, `GET /v1/companies/{company_id}`, `…/facts`, and `…/filings` are in the spec. Until the data store is live, each route answers `501` with the code `not_implemented`.
 - `POST /v1/account/api-keys` creates an API key for the account of a login token. `GET /v1/account/api-keys` lists its keys, and `POST /v1/account/api-keys/{key_id}/revoke` revokes one. These routes accept a login token only: an API key gets `403` with the code `login_required`.
@@ -60,11 +62,11 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `PLAN_LIMITS`, `DATABASE
 - The access middleware `check_access` checks the credential in `Authorization: Bearer <credential>` and the plan of the account before a handler runs. It guards `/mcp` and the routes under `/v1/account`. A credential that starts with `ak_` is an API key. Every other credential is a login token.
   - An `OPTIONS` request to a route under `/v1/account` needs no credential and costs no call.
   - Without the header, every other request gets `401` with the code `missing_credentials`.
-  - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. So does the login token of an OAuth client, such as an AI client. Such a token has the claim `client_id`. A malformed key and a key of another environment fail before any store read.
+  - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. So does the login token of an OAuth client, such as an AI client. Such a token has the claim `client_id`, and only `/mcp` can accept it. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
   - An API key of a plan without API access gets `403` with the code `plan_required`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
-  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials`, `revoked_api_key`, and `api_key_required` add `error="invalid_token"`.
+  - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials`, `revoked_api_key`, and `api_key_required` add `error="invalid_token"`. If `$API_PUBLIC_URL` is set, the header of `/mcp` also names the address of the metadata in `resource_metadata`.
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.
 - After `check_access`, the middleware `enforce_quota` counts the call once against the daily and the per-minute limit of the account and its channel, before the handler runs. It runs on the same routes as `check_access`. On `/mcp`, the messages that a client sends on its own do not count ([`mcp.md`](api/design/mcp.md)).
   - Every response after the count carries `RateLimit-Policy` and `RateLimit` for the `day` and the `minute` window, such as `RateLimit: "day";r=876;t=40213, "minute";r=57;t=21`. `r` is the calls left, and `t` the seconds until the window resets. The day resets at 00:00 UTC.

@@ -20,7 +20,8 @@ use crate::middleware::request_id::RequestId;
 ///
 /// The problem response keeps every header of the error response but `Content-Type` and
 /// `Content-Length`, such as the `Retry-After` of a `429`. If the error has a
-/// [`challenge`](ApiError::challenge), the response carries it in the `WWW-Authenticate` header.
+/// [`challenge`](ApiError::challenge), the response carries it in the `WWW-Authenticate` header,
+/// unless the error response already has that header.
 pub async fn render_problem(request: Request, next: Next) -> Response {
     let request_id = request.extensions().get::<RequestId>().cloned();
     let response = next.run(request).await;
@@ -36,7 +37,9 @@ pub async fn render_problem(request: Request, next: Next) -> Response {
         }
     }
     if let Some(challenge) = error.challenge() {
-        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
+        headers
+            .entry(WWW_AUTHENTICATE)
+            .or_insert(HeaderValue::from_static(challenge));
     }
     problem_response
 }

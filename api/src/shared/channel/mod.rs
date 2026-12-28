@@ -1,6 +1,6 @@
 //! # Channel
 //!
-//! Provides [`Channel`], the kind of credential a `/v1` call arrives with.
+//! Provides [`Channel`], the kind of credential a call arrives with.
 //!
 //! ## Modules
 //!
@@ -13,15 +13,15 @@ pub mod invalid_channel;
 
 pub use invalid_channel::InvalidChannel;
 
-/// The kind of credential a `/v1` call arrives with: an API key or a login token.
+/// The kind of credential a call arrives with: an API key or a login token.
 ///
 /// The quota counts each channel apart. A screener user does not use up the API quota of the same
 /// account, and an API client does not use up the daily cap of the login channel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Channel {
-    /// A call with an API key.
+    /// A call with an API key, or with the token of an OAuth client.
     ApiKey,
-    /// A call with a Supabase login token.
+    /// A call with the login token of a sign-in on our website.
     Login,
 }
 

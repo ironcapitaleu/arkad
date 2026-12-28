@@ -45,6 +45,19 @@ impl ApiKeyLookup {
     }
 }
 
+/// Whose login tokens a route accepts next to an API key.
+///
+/// [`check_access`] reads the value from the extensions of the request. Without one, it takes
+/// [`AcceptedToken::Website`], so a route accepts the token of an OAuth client only if it asks for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AcceptedToken {
+    /// The token of a sign-in on our website.
+    #[default]
+    Website,
+    /// The token of an OAuth client, such as an AI client that a person connected.
+    OAuthClient,
+}
+
 /// Checks the credential and the plan of a request, and gives the handler an
 /// [`AuthenticatedAccount`] in the extensions of the request.
 ///
@@ -58,8 +71,11 @@ impl ApiKeyLookup {
 /// | No stored key has the digest of the API key | [`ApiError::InvalidCredentials`] |
 /// | The API key is revoked | [`ApiError::RevokedApiKey`] |
 /// | The verifier rejects the login token | [`ApiError::InvalidCredentials`] |
-/// | An OAuth client, such as an AI client, got the login token | [`ApiError::InvalidCredentials`] |
+/// | The login token is not of the kind that [`AcceptedToken`] names | [`ApiError::InvalidCredentials`] |
 /// | The plan has no API access, and the credential is an API key | [`ApiError::PlanRequired`] |
+///
+/// The token of an OAuth client counts as a call of [`Channel::ApiKey`], so it gets the limits and
+/// the depth of the API keys of the account, and shares their counts.
 ///
 /// # Errors
 ///
@@ -82,8 +98,12 @@ pub async fn check_access(
         let account_id = api_key_account(token, api_key_lookup.as_ref(), &path).await?;
         (account_id, Channel::ApiKey)
     } else {
-        let account_id = login_account(token, token_verifier.as_ref(), &path).await?;
-        (account_id, Channel::Login)
+        let accepted = request
+            .extensions()
+            .get::<AcceptedToken>()
+            .copied()
+            .unwrap_or_default();
+        token_account(token, accepted, token_verifier.as_ref(), &path).await?
     };
     let account_plans = account_plans.ok_or(ApiError::NotImplemented)?;
     let plan = account_plans
@@ -148,15 +168,16 @@ async fn api_key_account(
     }
 }
 
-/// Returns the account of the login token `token`.
+/// Returns the account and the channel of the login token `token`.
 ///
-/// A token with an OAuth client fails, so an AI client that a user connects never acts as the user
-/// on a route for login tokens.
-async fn login_account(
+/// A token of another kind than `accepted` fails. So an AI client that a person connects never acts
+/// as the person on a route for login tokens of our website.
+async fn token_account(
     token: &str,
+    accepted: AcceptedToken,
     token_verifier: &dyn TokenVerifier,
     path: &str,
-) -> Result<AccountId, ApiError> {
+) -> Result<(AccountId, Channel), ApiError> {
     let verified = token_verifier
         .verify(token)
         .await
@@ -167,10 +188,11 @@ async fn login_account(
             ),
             error => ApiError::from(error),
         })?;
-    if verified.oauth_client_id.is_some() {
-        return Err(ApiError::InvalidCredentials);
+    match (accepted, verified.oauth_client_id) {
+        (AcceptedToken::Website, None) => Ok((verified.account_id, Channel::Login)),
+        (AcceptedToken::OAuthClient, Some(_)) => Ok((verified.account_id, Channel::ApiKey)),
+        _ => Err(ApiError::InvalidCredentials),
     }
-    Ok(verified.account_id)
 }
 
 #[cfg(test)]
