@@ -602,7 +602,7 @@ pub struct FilingRows {
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each `NotReported` finding of `StandardizeFiling` also goes to `findings` with `step = filing`
-  ([ADR 0209](../../../docs/adr/0209-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 71
+  ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
   or later holds these findings. A unit of an older version has none, until a full replay writes it again.
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they

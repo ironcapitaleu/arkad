@@ -443,7 +443,7 @@ The row build of the filing step writes `RoundedValue`, with only a filing row
 ([ADR 0131](../../../docs/adr/0131-round-a-long-decimal-value.md)).
 The standardize filing step writes `Conflict` and `NotReported`. A `NotReported` names a standard concept that the filing
 provably does not report. It has only a filing row
-([ADR 0209](../../../docs/adr/0209-a-filing-proves-that-it-has-no-operating-income.md)). The series step writes `RollUpMismatch`, `NegativeOther`,
+([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). The series step writes `RollUpMismatch`, `NegativeOther`,
 `MixedStarts`, `MixedScopes`, `RollForwardMismatch`, `SumMismatch`, `MissingRequired`, `Gap`,
 `Overlap`, `MissingReport`, `Restatement`, and `SuspiciousPeriod`, in the order of
 [`silver_writer_and_jobs.md`](silver_writer_and_jobs.md), "Per Entity". It copies each `Conflict` of the entity, as `xbrl/DESIGN.md`, "Gap Check", asks, then writes `ProductTotal`.

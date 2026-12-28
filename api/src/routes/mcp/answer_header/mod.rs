@@ -9,7 +9,6 @@ use jiff::civil::Date;
 use serde::Serialize;
 
 use super::ToolError;
-use crate::shared::cik::Cik;
 use crate::shared::company_file::{CompanyFile, Figures};
 use crate::shared::listed_company::ListedCompany;
 
@@ -50,15 +49,6 @@ impl AnswerHeader {
             company_page: format!("{site_url}/companies/{}", file.company.cik),
         }
     }
-}
-
-/// Reads the CIK of a call.
-///
-/// # Errors
-///
-/// Returns [`ToolError::InvalidCik`] if `cik` is not 1 to 10 digits.
-pub fn parse_cik(cik: &str) -> Result<Cik, ToolError> {
-    Cik::parse(cik).map_err(|_| ToolError::InvalidCik)
 }
 
 /// Returns how many periods the answer holds: the number of the call, or [`DEFAULT_PERIODS`].
