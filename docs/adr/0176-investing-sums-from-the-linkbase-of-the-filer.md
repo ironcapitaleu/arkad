@@ -118,7 +118,7 @@ labels, and it narrows the words of its decision 1.
 
 **Consequences.**
 
-Measured on 2026-12-28 on the 960 filings, once without the labels and once with them:
+Measured on 2026-12-28. The first four results are from the 960 filings, once without the labels and once with them:
 
 - 35 values appear in 11 filings. 32 are of `PretaxIncome`, because the label names the income before the tax
   ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md), Amendment 3), as for Range Resources (0001193125-26-434351). 3 are
@@ -142,6 +142,10 @@ Measured on 2026-12-28 on the 960 filings, once without the labels and once with
   This program also held the change of [#1164](https://github.com/ironcapitaleu/arkad/pull/1164), accessed 2026-12-28, which was not
   on `main`. A second run on the 19 filings with a change, without #1164, gave the same changes. A third run with
   decision 4 removed the change of Ascent Solar. The programs were not committed.
+- Decision 4 on other filings: a query on `mirror_filed_amounts` and `mirror_filings` gave the filings with an element
+  `productiveasset`, and a file listing gave the 748 with a label file. A script read their label files and found the 11. A
+  local program ran the 11 filings and the three Notes files, once with the old word and once with the new one, on 2026-12-28. It
+  ran without the change of #1164. The other 737 filings have no label with the word, so the program did not run them.
 
 ## Options Considered
 
