@@ -506,7 +506,7 @@ value with `env()`.
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID` | Variables | The client ID of each OAuth app, when the provider is on |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET` | Secrets | The client secret of each OAuth app, when the provider is on |
 | `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` | Variable | `true` to let AI clients sign a person in through Supabase Auth, or `false`. Without the variable, the server is off. Follow ["Switch On the OAuth Server"](#switch-on-the-oauth-server) |
-| `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` | Variable | `true` to let any OAuth client register itself, or `false`. Without the variable, registration is off |
+| `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` | Variable | `true` to let any OAuth client register itself, or `false`. Without the variable, registration is off. Set it to `true` only in step 9 of ["Switch On the OAuth Server"](#switch-on-the-oauth-server) |
 
 - The first five values, each `SUPABASE_AUTH_EMAIL_SMTP_*` value, and both switches
   `SUPABASE_AUTH_EXTERNAL_*_ENABLED` are required. If a provider is on, its client ID and its secret
@@ -515,7 +515,9 @@ value with `env()`.
   `_SENDER_NAME`: the job does not check them.
 - The job also fails if `SUPABASE_AUTH_EMAIL_SMTP_ENABLED`, a switch
   `SUPABASE_AUTH_EXTERNAL_*_ENABLED`, or a variable `SUPABASE_AUTH_OAUTH_SERVER_*` is not exactly
-  `true` or `false`. It fails too if registration is on while the OAuth server is off.
+  `true` or `false`.
+- If registration is on while the OAuth server is off, the job first pushes the settings, which closes
+  the server. Then it fails.
 - The CLI sends a secret only if its section is on. So the secrets of a provider that is off can
   stay empty.
 - The project reports each secret only as a digest, and no log shows its value. The comparison
@@ -564,8 +566,13 @@ registration of clients ([ADR 0207](../docs/adr/0207-oauth-server-only-with-supa
 (accessed 2026-12-28) says how `/mcp` checks which server a token is for
 ([ADR 0208](../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md), Decision 5).
 
-Follow the steps in this order. After you change a variable, run `cd.yaml` by hand on `main`, and read
-the log of the step "Push".
+Before step 1, make sure that these conditions hold. If one does not, stop:
+
+- The website serves the consent page at `<site URL>/oauth/consent`.
+- You have a test account whose plan has API access.
+- You know the address of `api`, the output `api_url` of `deploy/tofu/`.
+
+Follow the steps in this order. Never write a token into a chat or a ticket.
 
 1. Read the version of Supabase Auth. If it is older than v2.198.0, stop:
 
@@ -573,31 +580,52 @@ the log of the step "Push".
    curl -H 'apikey: <publishable key>' https://<project_ref>.supabase.co/auth/v1/health
    ```
 
-2. Set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `true`.
-3. Register a test client in the dashboard of Supabase, because no client can register itself yet. Open
-   "Authentication", then "OAuth Apps". Add a client of the type "Public", which has no secret
+2. Set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `true`, and `API_PUBLIC_URL` to the address of `api`
+   ([`tofu/README.md`](tofu/README.md), "GitHub Environments").
+3. Run `cd.yaml` by hand on `main`. If the log of the step "Push" does not list
+   `auth.oauth_server.enabled`, stop. The push sent nothing, so correct the name of the variable, and
+   repeat this step.
+4. Read the metadata of `/mcp`. If the answer is not `200`, `api` does not have its `API_PUBLIC_URL`.
+   Correct it before you go on:
+
+   ```bash
+   curl -i <api address>/.well-known/oauth-protected-resource/mcp
+   ```
+
+5. Register a test client, because no client can register itself yet
    ([Supabase](https://supabase.com/docs/guides/auth/oauth-server/getting-started#register-an-oauth-client),
-   accessed 2026-12-28).
-4. Get an OAuth token for a test account with this client, and refresh it. The plan of the account must
-   have API access, and `api` must have its `API_PUBLIC_URL`. Never write a token into a chat or a
-   ticket.
-5. Run both safety tests, each with the new and the refreshed token:
+   accessed 2026-12-28). In the dashboard of Supabase, open "Authentication", then "OAuth Apps". Add a
+   client of the type "Public", which has no secret.
+6. Get an OAuth token for the test account with this client
+   ([OAuth flows](https://supabase.com/docs/guides/auth/oauth-server/oauth-flows), accessed 2026-12-28).
+   Then refresh the token. Run both safety tests with the new and with the refreshed token:
 
    | Test | Request with the token | Expected answer |
    | ---- | ---------------------- | --------------- |
    | 1 | None. Read the claims of the token | The claim `client_id` is the ID of the test client |
-   | 1 | `POST /mcp` of `api`, method `tools/list` | `200` with the list of tools |
+   | 1 | `POST /mcp` of `api`, as below | `200` with the list of tools |
    | 1 | `GET /v1/account/api-keys` of `api` | `401` with the code `invalid_credentials` |
    | 2 | `GET /user` of Supabase Auth | `200`, so the token is valid |
    | 2 | `PUT /user` of Supabase Auth, body `{"data": {}}` | `403` with the code `no_authorization` |
 
-6. If one answer differs, set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `false` at once, and stop.
-7. Delete the test client in the dashboard.
-8. Set `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` to `true`. From now on, a client such as
-   Claude registers itself.
+   ```bash
+   curl -X POST <api address>/mcp -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+     -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
+   ```
 
-To switch the server off again, set both variables to `false`. If you change only the first one, the job
-fails.
+7. If one answer differs, switch the server off, as below, and stop.
+8. Delete the test client in the dashboard.
+9. Set `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` to `true`, and run `cd.yaml` by hand on
+   `main`. The log of the step "Push" must list `auth.oauth_server.allow_dynamic_registration`. From now
+   on, a client such as Claude registers itself.
+
+To switch the server off:
+
+1. In the dashboard of Supabase, open "Authentication", then "OAuth Server", and turn the server off.
+   This does not wait for a deploy.
+2. Set both variables to `false`, and run `cd.yaml` by hand on `main`. Otherwise the next push turns the
+   server on again.
 
 ### The Comparison on a Pull Request
 

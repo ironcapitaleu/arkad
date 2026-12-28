@@ -152,12 +152,6 @@ jobs:
             fi
           done
         done
-        # The CLI pushes no registration setting while the server is off, and prints no error.
-        if [ "${SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION}" = true ] \
-            && [ "${SUPABASE_AUTH_OAUTH_SERVER_ENABLED}" != true ]; then
-          echo "::error::SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION is true, but SUPABASE_AUTH_OAUTH_SERVER_ENABLED is not"
-          missing=1
-        fi
         exit "${missing}"
 
     # The same version as the local stack of `ci.yaml`.
@@ -173,3 +167,13 @@ jobs:
     - name: Push
       if: inputs.apply
       run: supabase config push --remote "${SUPABASE_PROJECT_REF}" --yes
+
+    # The CLI pushes no registration setting while the server is off, and prints no error. The check
+    # runs after the push, so the switch of the server alone always closes it.
+    - name: Check the Registration Switch
+      if: >-
+        env.SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION == 'true'
+        && env.SUPABASE_AUTH_OAUTH_SERVER_ENABLED == 'false'
+      run: |
+        echo "::error::SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION is true, but SUPABASE_AUTH_OAUTH_SERVER_ENABLED is false"
+        exit 1
