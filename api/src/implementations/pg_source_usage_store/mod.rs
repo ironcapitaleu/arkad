@@ -158,10 +158,12 @@ fn invalid_write(error: impl Display) -> WriteError {
 // accounts while it runs. Clippy cannot see that the lock guards the database.
 #[allow(clippy::significant_drop_tightening)]
 mod tests {
+    use std::num::NonZeroUsize;
     use std::time::Duration;
 
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use storage::implementations::repository::postgres::PgConfig;
     use tokio::task::JoinSet;
     use tokio::time::sleep;
 
@@ -177,10 +179,49 @@ mod tests {
         }};
     }
 
+    /// Returns an allowed call of account 1 from the connected apps.
+    const fn allowed_call() -> CountedCall {
+        CountedCall {
+            account_id: AccountId::from_uuid(Uuid::from_u128(1)),
+            source: CallSource::ConnectedApp,
+            day: date(2026, 11, 2),
+            weight: 1,
+            rejected_by: None,
+        }
+    }
+
     const fn implements_source_usage_store<T: SourceUsageStore>() {}
     #[test]
     const fn should_implement_source_usage_store_for_pg_source_usage_store() {
         implements_source_usage_store::<PgSourceUsageStore>();
+    }
+
+    // Paused time jumps to the next timer, so the test does not wait. The count never asks the pool
+    // for a connection, so it needs no database.
+    #[tokio::test(start_paused = true)]
+    async fn should_fail_the_count_when_no_turn_is_free_in_time() {
+        let max_size = NonZeroUsize::MIN;
+        let config = PgConfig::new(
+            "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable",
+            max_size,
+        )
+        .expect("Given a valid hardcoded URL, the parse should always succeed");
+        let pool = PgPool::new(&config)
+            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed");
+        let store = PgSourceUsageStore::new(pool);
+        let _turns = store
+            .turns
+            .acquire_many(4)
+            .await
+            .expect("Given a new store, all 4 turns should be free");
+
+        let expected_result = Err(WriteError::from(BackendError::failed_operation(
+            "The count got no turn, too many counts run at the same time",
+        )));
+
+        let result = store.count(allowed_call()).await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
@@ -225,13 +266,7 @@ mod tests {
             .execute("LOCK TABLE access.api_usage_by_source", &[])
             .await
             .expect("Given the rights of the postgres role, the lock should always succeed");
-        let call = CountedCall {
-            account_id: AccountId::from_uuid(Uuid::from_u128(1)),
-            source: CallSource::ConnectedApp,
-            day: date(2026, 11, 2),
-            weight: 1,
-            rejected_by: None,
-        };
+        let call = allowed_call();
         // More counts than the 8 connections of the test pool.
         let mut counts = JoinSet::new();
         for _ in 0..20 {
@@ -240,15 +275,15 @@ mod tests {
         }
         sleep(Duration::from_millis(500)).await;
 
-        let expected_result = true;
+        let expected_result = (true, vec![Ok(()); 20]);
 
-        let result = timeout(Duration::from_secs(1), database.pool.client())
+        let has_free_connection = timeout(Duration::from_secs(1), database.pool.client())
             .await
             .is_ok_and(|client| client.is_ok());
         // The drop rolls the transaction back, so the counts end before the next test starts.
         drop(transaction);
         drop(client);
-        counts.join_all().await;
+        let result = (has_free_connection, counts.join_all().await);
 
         assert_eq!(result, expected_result);
     }

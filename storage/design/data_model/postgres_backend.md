@@ -202,12 +202,13 @@ the account, channel, and day, so calls at the same time wait on each other, and
 `PgSourceUsageStore` counts the same call for its call source with a second upsert, at the same time
 as the handler. It also counts a rejected call. The count runs in its own tokio task, and the response
 waits for it for 250 ms at most. At most 4 counts per instance hold a connection of the shared pool
-at the same time, so slow counts cannot block `PgQuotaStore`. If a count fails, the quota step logs the `warn`
-event `api_source_count_failed`, and the call goes on.
+at the same time, so slow counts leave the other connections to the other adapters. A count that waits
+more than 5 s for its turn fails. If a count fails, the quota step logs the `warn` event
+`api_source_count_failed`, and the call goes on.
 
 `main` builds one `PgPool` from `DATABASE_URL` and passes `PgApiKeyRepository`,
-`PgAccountPlanRepository`, `PgQuotaStore`, and `PgSourceUsageStore` on it to `AppState`. The middleware and the handlers
-hold the adapters as ports, so their tests keep using the fakes.
+`PgAccountPlanRepository`, `PgQuotaStore`, and `PgSourceUsageStore` on it to `AppState`. The
+middleware and the handlers hold the adapters as ports, so their tests keep using the fakes.
 
 The contract checks of each port run against the adapter too. A Postgres test of an adapter
 starts from test accounts without rows, calls the shared check with the adapter, and needs

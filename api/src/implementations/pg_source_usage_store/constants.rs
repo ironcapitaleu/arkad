@@ -5,9 +5,14 @@
 
 use std::time::Duration;
 
+use crate::config::DATABASE_POOL_SIZE;
+
 /// The most counts that hold a connection at the same time. The quota store shares the pool, so the
 /// other connections stay free for it.
 pub const MAX_RUNNING_COUNTS: usize = 4;
+
+// The build fails if the counts can take every connection of the pool.
+const _: () = assert!(MAX_RUNNING_COUNTS < DATABASE_POOL_SIZE.get());
 
 /// The longest time that a count waits for its turn.
 pub const COUNT_TURN_TIMEOUT: Duration = Duration::from_secs(5);
