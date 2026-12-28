@@ -144,11 +144,12 @@ pub(crate) async fn should_store_nothing_when_persisting_an_eleventh_active_key<
     persist_ten_active_keys(&repository).await;
     let eleventh_key = active_key(11, account(1), 100);
     let _rejected = repository.persist(eleventh_key).await;
+    let rejected_digest = digest(11);
 
     let expected_result = None;
 
     let result = repository
-        .get(digest(11))
+        .get(rejected_digest)
         .await
         .expect("Given a repository that holds keys, the read should always succeed");
 
@@ -290,7 +291,10 @@ pub(crate) async fn should_persist_a_revoked_key_when_an_active_key_has_the_name
         .await
         .expect("Given an empty repository, the persist should always succeed");
     let revoked_key = ApiKeyRecord {
-        revoked_at: Some(Timestamp::UNIX_EPOCH),
+        revoked_at: Some(
+            Timestamp::from_second(250)
+                .expect("Given a small number of seconds, the timestamp should always be in range"),
+        ),
         ..key_with_the_name_of_key_1(2, account(1))
     };
 
@@ -311,11 +315,12 @@ pub(crate) async fn should_store_nothing_when_persisting_a_taken_name<R: ApiKeyR
         .expect("Given an empty repository, the persist should always succeed");
     let same_name = key_with_the_name_of_key_1(2, account(1));
     let _rejected = repository.persist(same_name).await;
+    let rejected_digest = digest(2);
 
     let expected_result = None;
 
     let result = repository
-        .get(digest(2))
+        .get(rejected_digest)
         .await
         .expect("Given a repository that holds a key, the read should always succeed");
 
