@@ -464,7 +464,7 @@ impl<'a> FiledSums<'a> {
     /// without the section of `sorter`. A value that only a member has counts too. These values speak against it:
     ///
     /// - A total of the section, or a line below one at any depth.
-    /// - A line of the whole statement that can count.
+    /// - A line of the whole statement that can count, at any depth.
     /// - An element with the name of a counted payment.
     fn show_a_section(
         &self,
@@ -479,6 +479,7 @@ impl<'a> FiledSums<'a> {
             .flat_map(|sums| {
                 rule.section_totals
                     .iter()
+                    .chain([&rule.discontinued_total])
                     .flat_map(move |total| names_below(total, sums))
             })
             .chain(&rule.section_totals)
@@ -487,10 +488,7 @@ impl<'a> FiledSums<'a> {
         let statement: BTreeSet<&ConceptName> = self
             .by_role
             .values()
-            .flatten()
-            .filter(|(parent, arcs)| is_statement(rule, parent, arcs))
-            .flat_map(|(_, arcs)| arcs.iter().map(|arc| &arc.child))
-            .filter(|line| !rule.words.is_other_section(line.local_name()))
+            .flat_map(|sums| statement_lines(rule, sums))
             .collect();
         copies
             .facts
@@ -720,6 +718,22 @@ fn names_below<'a>(root: &ConceptName, sums: &SumsOfRole<'a>) -> BTreeSet<&'a Co
     let mut open: Vec<&CalculationArc> = sums.get(root).into_iter().flatten().copied().collect();
     while let Some(arc) = open.pop() {
         if names.insert(&arc.child) {
+            open.extend(sums.get(&arc.child).into_iter().flatten().copied());
+        }
+    }
+    names
+}
+
+/// Returns the name of each line of a whole statement in `sums`, at any depth, without the other sections and their lines.
+fn statement_lines<'a>(rule: &FiledSumRule, sums: &SumsOfRole<'a>) -> BTreeSet<&'a ConceptName> {
+    let mut names = BTreeSet::new();
+    let mut open: Vec<&CalculationArc> = sums
+        .iter()
+        .filter(|(parent, arcs)| is_statement(rule, parent, arcs))
+        .flat_map(|(_, arcs)| arcs.iter().copied())
+        .collect();
+    while let Some(arc) = open.pop() {
+        if !rule.words.is_other_section(arc.child.local_name()) && names.insert(&arc.child) {
             open.extend(sums.get(&arc.child).into_iter().flatten().copied());
         }
     }
@@ -2805,6 +2819,64 @@ mod tests {
             ),
         ];
         let sums = [("cash", FINANCING, "ProceedsFromRelatedPartyDebt", 1)];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_an_unclear_line_stands_below_a_subtotal_of_the_whole_statement() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            ("filer:NetCashFromInvestment", 0),
+            ("filer:PurchaseOfAssets", 20),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+        ];
+        let sums = [
+            ("cash", CHANGE_IN_CASH, OPERATING, 1),
+            ("cash", CHANGE_IN_CASH, "filer:NetCashFromInvestment", 1),
+            (
+                "cash",
+                "filer:NetCashFromInvestment",
+                "filer:PurchaseOfAssets",
+                -1,
+            ),
+            (
+                "cash",
+                "filer:NetCashFromInvestment",
+                "ProceedsFromSaleOfAvailableForSaleSecurities",
+                1,
+            ),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = values(&rows, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_line_stands_below_a_discontinued_total_of_zero() {
+        let rows = [
+            (OPERATING, 5),
+            (CHANGE_IN_CASH, 5),
+            (
+                "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+                0,
+            ),
+            ("ProceedsFromSaleOfAvailableForSaleSecurities", 20),
+        ];
+        let sums = [(
+            "cash",
+            "CashProvidedByUsedInInvestingActivitiesDiscontinuedOperations",
+            "ProceedsFromSaleOfAvailableForSaleSecurities",
+            1,
+        )];
 
         let expected_result = Vec::new();
 
