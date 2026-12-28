@@ -85,6 +85,75 @@ change of the peak, for the groups with an investing total alone.
 - The rows, the memory, and the time: a local program that ran `NotesMaps::read` at `46bfcf0` on `2024q1` three times with
   and three times without the `cal` rows, on 2026-12-25.
 
+## Amendment 3: The Labels Come From the Schema of a Filing Without a Label File
+
+Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed
+2026-12-28.
+
+**Reason.** A filer that puts its linkbases into its `.xsd` has no `_cal.xml` and no `_lab.xml`. Amendment 1 stores this `.xsd` as
+`cal.xml`, so the transform reads its sums, but not its labels. The rules that read a label then decide without it. Of 5,574
+stored 10-K and 10-Q filings of the daily run, 960 have a `cal.xml` and no `lab.xml`. One is the 10-Q of Cousins Properties
+(0000025232-26-000079). Its line "Capital expenditures" has 180 million USD for nine months of 2025. Without the label, the
+capital expenditures are 428 million, because the purchases of real estate count too.
+
+**Decision.**
+
+1. If a filing has no stored label file, the transform reads the labels in its calculation file.
+2. If the filing has a label file, only that file gives labels.
+3. If the calculation file is not UTF-8 or not XML, it gives one finding, `InvalidCalculationFile`, and none for the labels.
+4. The word `consideration` in a label no longer says that a line is another purchase. Only `contingentconsideration` does. The
+   word says that the filer paid something, not what it bought. A schema or a label file also gives the labels of the notes, such
+   as "Total consideration for asset purchase" of Ascent Solar (0001193125-26-451929). Its cash flow statement says "Payments
+   on purchase of assets", so the line still counts.
+
+This widens decision 4 of Amendment 2 of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), which names the sources of the
+labels, and it narrows the words of its decision 1.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **Read the labels in the stored calculation file (chosen)** | Needs no new request and no new file. Works for each stored filing |
+| Store the `.xsd` a second time as `lab.xml` | Holds the same bytes twice, and needs a new fetch of each old filing |
+
+**Consequences.**
+
+Measured on 2026-12-28. The first three results and the 75 proofs are from the 960 filings, once without the labels and
+once with them:
+
+- 35 values appear in 11 filings. 32 are of `PretaxIncome`, because the label names the income before the tax
+  ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md), Amendment 3), as for Range Resources (0001193125-26-434351). 3 are
+  of `CapitalExpenditures`.
+- 10 values of `CapitalExpenditures` change in 7 filings. No value disappears.
+- In four of the 7, the filer has its own line "Capital expenditures", so the real estate next to it leaves the sum
+  ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md), Amendment 4). These are Cousins, Getty Realty, Sealy Industrial
+  Partners IV, and Vivmark. In the other three, the label of a general name says that the line is another purchase (Amendment 2 of
+  that ADR).
+- Decision 4 changes no value of `CapitalExpenditures` in the Notes files 2026_02, 2026_05, and 2026_08. It also applies to a
+  filing with a label file. Of the 5,574 stored filings, 748 have a label file and a value for an element with the word
+  `productiveasset`. In 11 of them, a label of such an element has the word `consideration`, and no value changes.
+- **Known limit.** A takeover on a line with a general name counts if its labels have no other word for a takeover than
+  `consideration`.
+- The members of these filings also get their labels.
+- 75 of the 960 filings now prove that they report no operating income
+  ([ADR 0211](0211-a-filing-proves-that-it-has-no-operating-income.md)), because that proof needs a label. A script
+  searched the names and labels of all lines of the 75 income statements for an operating result. The agent read each hit and each
+  subtotal. The hits are lines of other income, one pretax income, and one heading. None is an operating income.
+- `TRANSFORM_VERSION` goes to 74. The stored values change only after a full replay.
+
+### Sources
+
+- A local program that ran `ParseInstanceFiling` and `StandardizeFiling` on the stored files of the 960 filings, on 2026-12-28.
+  This program also held the change of [#1164](https://github.com/ironcapitaleu/arkad/pull/1164), accessed 2026-12-28, which was not
+  on `main`. A second run on the 19 filings with a change, without #1164, gave the same changes. A third run with
+  decision 4 removed the change of Ascent Solar. The programs were not committed. A last run
+  on the same day compared this change with `main` at `42af0a1`, which holds #1164. It gave the same values and the 75 proofs. The
+  script for the 75 income statements read their schemas.
+- Decision 4 on other filings: a query on `mirror_filed_amounts` and `mirror_filings` gave the filings with an element
+  `productiveasset`, and a file listing gave the 748 with a label file. A script read their label files and found the 11. A
+  local program ran the 11 filings and the three Notes files, once with the old word and once with the new one, on 2026-12-28. It
+  ran without the change of #1164. The other 737 filings have no label with the word, so the program did not run them.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the latest annual filing of each company. A **control** company has a value for
