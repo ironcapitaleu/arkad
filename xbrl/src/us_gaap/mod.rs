@@ -24,7 +24,9 @@ use std::str::FromStr;
 use bigdecimal::BigDecimal;
 
 use crate::core::concept::{ConceptName, NamespaceFamily};
-use crate::core::elements::{BalanceSheetConcept, CanonicalElementKind, CashFlowConcept};
+use crate::core::elements::{
+    BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, PerShareConcept,
+};
 use crate::core::filing::EntityId;
 use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
@@ -34,6 +36,7 @@ use crate::core::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, Ent
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
+use crate::core::taxonomy::per_share_class::{PerShareClassRule, PerShareClassRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
     LineTotal, PartAliases,
@@ -95,9 +98,12 @@ const SEGMENT_AXES: &[SegmentAxis] = &[
 /// The axis of kind [`ShareClassAxisKind::EquityComponents`].
 const EQUITY_COMPONENTS_AXIS: &str = "EquityComponents";
 
+/// The axis of the classes of shares.
+const CLASS_OF_STOCK_AXIS: &str = "ClassOfStock";
+
 /// The share-class axes of the plug-in, as written in `dimensions`.
 const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
-    ShareClassAxis::new("ClassOfStock", ShareClassAxisKind::ClassOfStock),
+    ShareClassAxis::new(CLASS_OF_STOCK_AXIS, ShareClassAxisKind::ClassOfStock),
     ShareClassAxis::new(EQUITY_COMPONENTS_AXIS, ShareClassAxisKind::EquityComponents),
 ];
 
@@ -279,6 +285,7 @@ pub struct UsGaap {
     filed_sum_rules: Vec<FiledSumRule>,
     flow_part_rules: Vec<FlowPartRule>,
     balance_line_rules: Vec<BalanceLineRule>,
+    per_share_class_rules: Vec<PerShareClassRule>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
@@ -321,6 +328,7 @@ impl UsGaap {
             ),
             filed_sum_rules: vec![capital_expenditures_filed_sum()],
             balance_line_rules: vec![cash_balance_line()],
+            per_share_class_rules: earnings_per_share_of_a_class(),
             flow_part_rules: mappings::FLOW_PARTS.iter().map(flow_part_rule).collect(),
             calculation_tree,
             elements: taxonomy::ELEMENTS
@@ -451,6 +459,12 @@ impl FiledSumRules for UsGaap {
 impl FlowPartRules for UsGaap {
     fn flow_part_rules(&self) -> &[FlowPartRule] {
         &self.flow_part_rules
+    }
+}
+
+impl PerShareClassRules for UsGaap {
+    fn per_share_class_rules(&self) -> &[PerShareClassRule] {
+        &self.per_share_class_rules
     }
 }
 
@@ -712,6 +726,36 @@ fn cash_balance_line() -> BalanceLineRule {
             extras: concepts(mappings::ALL_RESTRICTED_CASH),
         }),
     }
+}
+
+/// Returns the rules that take the earnings per share of a class of shares, if the filer reports no other.
+fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
+    [
+        (
+            PerShareConcept::EarningsPerShareBasic,
+            mappings::EARNINGS_PER_SHARE_BASIC_CLASS_RULE,
+            mappings::EARNINGS_PER_SHARE_BASIC,
+        ),
+        (
+            PerShareConcept::EarningsPerShareDiluted,
+            mappings::EARNINGS_PER_SHARE_DILUTED_CLASS_RULE,
+            mappings::EARNINGS_PER_SHARE_DILUTED,
+        ),
+    ]
+    .into_iter()
+    .map(|(element, rule, names)| PerShareClassRule {
+        element: element.element(),
+        rule: RuleId::from_str(rule)
+            .expect("Given a rule ID of the definitions, the parse should always succeed"),
+        concepts: concepts(names),
+        axis: CLASS_OF_STOCK_AXIS,
+        common_stock: "CommonStock",
+        first_class: "CommonClassA",
+        first_class_word: "classa",
+        ignored_words: &["preferred", "warrant"],
+        redemption_words: &["redeem", "redempt"],
+    })
+    .collect()
 }
 
 /// Returns the US GAAP concept of each of `names`.
