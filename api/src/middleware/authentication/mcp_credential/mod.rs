@@ -15,7 +15,8 @@ use crate::error::ApiError;
 use crate::shared::protected_resource::ProtectedResource;
 
 /// Lets an API key pass, and the token of an OAuth client if the state holds a
-/// [`ProtectedResource`]. It never lets the token of a sign-in on our website pass.
+/// [`ProtectedResource`]. With or without one, the token of a sign-in on our website never reaches the
+/// handler.
 ///
 /// The middleware runs before [`check_access`](super::check_access), which checks the credential.
 /// With a [`ProtectedResource`], the middleware tells `check_access` to accept

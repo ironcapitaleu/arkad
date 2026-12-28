@@ -59,6 +59,16 @@ mod tests {
     use super::*;
     use crate::error::not_found;
 
+    /// Answers with [`ApiError::MissingCredentials`] and a `WWW-Authenticate` header of its own.
+    async fn own_challenge() -> Response {
+        let mut response = ApiError::MissingCredentials.into_response();
+        response.headers_mut().insert(
+            WWW_AUTHENTICATE,
+            HeaderValue::from_static(r#"Bearer realm="mcp""#),
+        );
+        response
+    }
+
     /// Answers with [`ApiError::RateLimited`], a `Retry-After` header, and a `Content-Type` that
     /// the problem body replaces.
     async fn rate_limited() -> Response {
@@ -99,6 +109,31 @@ mod tests {
                 .cloned()
                 .collect::<Vec<_>>(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_challenge_of_the_error_response_when_the_error_also_has_one() {
+        let router = Router::new()
+            .fallback(own_challenge)
+            .layer(from_fn(render_problem));
+        let request = Request::get("/mcp").body(Body::empty()).expect(
+            "Given a hardcoded method and path, building the request should always succeed",
+        );
+
+        let expected_result = vec![HeaderValue::from_static(r#"Bearer realm="mcp""#)];
+
+        let response = router
+            .oneshot(request)
+            .await
+            .expect("Given the router's infallible service, calling it should always succeed");
+        let result = response
+            .headers()
+            .get_all(WWW_AUTHENTICATE)
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
 
         assert_eq!(result, expected_result);
     }

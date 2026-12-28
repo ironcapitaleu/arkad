@@ -34,8 +34,11 @@ The choice binds STA-1167, and each later address of `/mcp`.
    shares the counts of the account.
 4. **The variable `API_PUBLIC_URL` holds the public address, and turns the sign-in on.** Without it,
    `/mcp` works as before.
-5. **`api` does not check for which server a client got the token.** The section "The Audience" gives
-   the reason and the risk.
+5. **In `development`, `api` does not check for which server a client got the token.** The section "The
+   Audience" gives the reason and the risk. Before the sign-in goes live in `production`, the audience
+   is checked, or a new decision accepts the risk there
+   ([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). The agent that
+   leads the MCP project set this limit.
 
 ## Options Considered
 
@@ -64,7 +67,12 @@ The risk: a foreign MCP server names our Supabase project as its OAuth server. A
 and agrees on our consent page. The foreign server then holds a token that `/mcp` accepts, and can refresh
 it until the person disconnects the client.
 
-This is acceptable for now, for these reasons:
+**`/mcp` breaks a rule of the MCP specification with this.** The specification says: "MCP servers
+**MUST** only accept tokens specifically intended for themselves and **MUST** reject tokens that do not
+include them in the audience claim or otherwise verify that they are the intended recipient of the
+token." So no text can say that the sign-in of `/mcp` conforms to the specification.
+
+The risk is acceptable in `development`, for these reasons:
 
 - The foreign server gets figures within the plan of the person, and it uses up their calls. It reaches no
   API key and no other route of `api` with this token.
@@ -79,6 +87,7 @@ no more than the claim `client_id`.
 - A person connects ChatGPT or Claude without an API key, after the OAuth server of Supabase is on.
 - **A disconnected client keeps its access until its token expires, one hour at most.** The check adds
   30 seconds for clocks that differ. `api` checks the signature and asks Supabase about no call.
+- An account on a plan without API access gets `403` with an OAuth token, as with an API key.
 - An OAuth token also reads the account on Supabase Auth itself.
   [ADR 0207](0207-oauth-server-only-with-supabase-auth-2-198.md) says which version of Supabase Auth stops it
   from changing the account.
@@ -88,6 +97,9 @@ no more than the claim `client_id`.
 ## Open Questions
 
 - Whether the tokens of the hosted Supabase project match those of the local test under "Sources".
+- How `/mcp` checks the audience in `production`, or why it can do without. This must have an answer
+  before the sign-in goes live there (Decision 5). STA-1172 holds the question. A list of approved
+  clients is no answer: if a person connects Claude to a foreign server, the client is still Claude.
 - Whether Supabase gets an audience per server. If it does, `api` checks it, and the risk above ends.
 - A tool that writes, or that reads data of one person, reopens Decision 5.
 
@@ -101,6 +113,10 @@ no more than the claim `client_id`.
 - ([Authentication for connectors](https://claude.com/docs/connectors/building/authentication),
   accessed 2026-12-27): the `401`, the parameter `resource_metadata`, the exact match of
   `resource`, and the paths where Claude looks for the metadata.
+- ([Authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), MCP
+  specification 2025-11-25, section "Access Token Privilege Restriction", accessed 2026-12-28 as the
+  [source of the page](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2025-11-25/basic/authorization.mdx)):
+  the rule on the audience.
 - STA-1165, read on 2026-12-27: ChatGPT accepts OAuth only.
 - `supabase/config.toml` at `d3542a6`: `jwt_expiry = 3600`, and anonymous sign-ins are off.
 - A local test on 2026-12-28 with Supabase Auth v2.200.0, its OAuth server on, and the database of the

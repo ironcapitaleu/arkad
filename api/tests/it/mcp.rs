@@ -132,7 +132,13 @@ async fn sample_server() -> Server {
 
 /// Returns the sample server with the OAuth sign-in on.
 async fn sign_in_server() -> Server {
-    let server = sample_server().await;
+    sign_in_server_with_plans(FakeAccountPlanRepository::default()).await
+}
+
+/// Returns the [`sign_in_server`] for an account whose plan is in `account_plans`.
+async fn sign_in_server_with_plans(account_plans: FakeAccountPlanRepository) -> Server {
+    let company_data = FakeCompanyDataSource::holding([sample_company_file()]);
+    let server = server_with_plans(company_data, account_plans).await;
     let resource = ProtectedResource::new(
         "https://api.example.com",
         "/mcp",
@@ -485,6 +491,25 @@ async fn should_reject_a_login_token_of_the_website_when_the_sign_in_is_on() {
     let response = server.send(request(Some(LOGIN_TOKEN), &message)).await;
     let challenge = response.headers().get(WWW_AUTHENTICATE).cloned();
     let result = (response.status(), challenge, server.company_data.reads());
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits give the plan API Developer no API access.
+#[tokio::test]
+async fn should_answer_with_forbidden_when_an_oauth_client_calls_on_a_plan_without_api_access() {
+    let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+    let account_plans =
+        FakeAccountPlanRepository::initialized([(account_id, AccountPlan::ApiDeveloper)]);
+    let server = sign_in_server_with_plans(account_plans).await;
+    let message = list_tools();
+
+    let expected_result = StatusCode::FORBIDDEN;
+
+    let result = server
+        .send(request(Some(OAUTH_TOKEN), &message))
+        .await
+        .status();
 
     assert_eq!(result, expected_result);
 }

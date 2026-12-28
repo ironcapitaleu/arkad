@@ -87,7 +87,9 @@ sequenceDiagram
   clocks that differ. If a person disconnects a client, Supabase gives the client no new token. `api`
   does not ask Supabase about each call, so the last token still works until it expires.
 - **A token names no audience of ours.** `api` cannot tell whether a client got the token for `/mcp`
-  or for another server that names the same Supabase project.
+  or for another server that names the same Supabase project. The MCP specification asks for this
+  check. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md) accepts the gap in
+  `development` only.
 
 ## Protocol
 

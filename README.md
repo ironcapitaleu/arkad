@@ -64,7 +64,7 @@ A debug build loads `PORT`, `SUPABASE_URL`, `SITE_URL`, `API_PUBLIC_URL`, `PLAN_
   - Without the header, every other request gets `401` with the code `missing_credentials`.
   - A malformed or unknown API key gets `401` with the code `invalid_credentials`. An API key of another environment than the server gets the same answer. So does a login token that fails its check. So does the login token of an OAuth client, such as an AI client. Such a token has the claim `client_id`, and only `/mcp` can accept it. A malformed key and a key of another environment fail before any store read.
   - A revoked API key gets `401` with the code `revoked_api_key`.
-  - An API key of a plan without API access gets `403` with the code `plan_required`.
+  - An API key of a plan without API access gets `403` with the code `plan_required`. So does the token of an OAuth client on `/mcp`.
   - A failed read of the key, the signing keys, or the plan gets `500`, and the handler does not run.
   - Every `401` carries a `WWW-Authenticate` header with the `Bearer` scheme. `invalid_credentials`, `revoked_api_key`, and `api_key_required` add `error="invalid_token"`. If `$API_PUBLIC_URL` is set, the header of `/mcp` also names the address of the metadata in `resource_metadata`.
   - The handler gets an `AuthenticatedAccount` with the account, the credential kind, the plan, and the depth of the plan for that kind. A `moka` cache in each instance keeps each key and each plan for 60 seconds, 10,000 entries per cache. So a revoked key works for 60 seconds at most on an instance that cached it.

@@ -72,7 +72,7 @@ pub enum AcceptedToken {
 /// | The API key is revoked | [`ApiError::RevokedApiKey`] |
 /// | The verifier rejects the login token | [`ApiError::InvalidCredentials`] |
 /// | The login token is not of the kind that [`AcceptedToken`] names | [`ApiError::InvalidCredentials`] |
-/// | The plan has no API access, and the credential is an API key | [`ApiError::PlanRequired`] |
+/// | The plan has no API access, and the call counts as [`Channel::ApiKey`] | [`ApiError::PlanRequired`] |
 ///
 /// The token of an OAuth client counts as a call of [`Channel::ApiKey`], so it gets the limits and
 /// the depth of the API keys of the account, and shares their counts.
