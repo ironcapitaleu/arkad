@@ -270,6 +270,55 @@ async fn should_list_the_tools_when_a_client_asks_for_them() {
 }
 
 #[tokio::test]
+async fn should_say_when_to_use_the_tools_when_a_client_starts() {
+    let server = sample_server().await;
+    let message = initialize();
+
+    let expected_result = json!(
+        "Figures of companies that file with the SEC, taken from their filings. \
+        Use the tools when a question needs such a figure, even if the user does not name Arkadic. \
+        The tools hold no share prices and no market values. \
+        Call find_company first to get the CIK of a company. \
+        The tools give figures only, no advice and no rating."
+    );
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["instructions"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+/// An AI client picks a tool by its description, so each one says when to use the tool.
+#[tokio::test]
+async fn should_say_when_to_use_each_tool_when_a_client_asks_for_the_tools() {
+    let server = sample_server().await;
+    let message = list_tools();
+
+    let expected_result = json!([
+        ["find_company", true],
+        ["get_financials", true],
+        ["get_segments", true],
+    ]);
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = json!(
+        answer["result"]["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|tool| {
+                let description = tool["description"].as_str().unwrap_or_default();
+                let says_when = description.contains("Use this when")
+                    || description.contains("Use this first when");
+                json!([tool["name"], says_when])
+            })
+            .collect::<Vec<_>>()
+    );
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_find_the_company_when_the_tool_gets_a_ticker() {
     let server = sample_server().await;
     let message = call_find_company("smpl");
