@@ -25,23 +25,15 @@
     "inputs": [
       {
         "filing_id": "sec:0000000001-23-000001",
-        "taxonomy": "us-gaap/2022",
         "element": "ProfitLoss",
-        "period_start": "2022-01-01",
         "period_end": "2022-12-31",
-        "quarters": 4,
-        "unit": "USD",
-        "value": 100
+        "quarters": 4
       },
       {
         "filing_id": "sec:0000000001-23-000001",
-        "taxonomy": "us-gaap/2022",
         "element": "ProfitLoss",
-        "period_start": "2022-01-01",
         "period_end": "2022-09-30",
-        "quarters": 3,
-        "unit": "USD",
-        "value": 77
+        "quarters": 3
       }
     ]
   },

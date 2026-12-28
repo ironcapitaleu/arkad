@@ -347,8 +347,8 @@ WITH
     -- months. The one with the nearest starts counts. On a tie, the one that ends on the same day of the fiscal
     -- calendar counts, then the newest filing. An older value can be that of a shell company before a merger.
     -- The same months can start on another day than the year. The year must then also fit the longest part with that
-    -- start, and each shorter value. A derived fourth quarter with an inexact start belongs to another fiscal calendar,
-    -- so it does not count. An example is a quarter of a company before a merger.
+    -- start, and no shorter value of another kind can exceed it. A derived fourth quarter with an inexact start belongs
+    -- to another fiscal calendar, so it does not count. An example is a quarter of a company before a merger.
     -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
     SELECT * EXCEPT (fits)
     FROM (
