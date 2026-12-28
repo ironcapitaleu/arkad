@@ -42,20 +42,29 @@ The choice binds STA-1167, and each later address of `/mcp`.
 
 ## Amendment 1: What Ends the Access of a Client
 
-Date: 2026-12-28. Decided by the agent that wrote the guide `api/docs/mcp.md`.
+Date: 2026-12-28. Decided by the agent of STA-1167.
 
 This ADR says "disconnect" for a revoked grant on Supabase. The local test in "Sources" sent
 `DELETE /user/oauth/grants` for the person. A disconnect in Claude or ChatGPT is another step, and no
 test shows that it revokes the grant. The website has no page to revoke a grant. So a person cannot end
 the access of a foreign client alone.
 
-If a person allowed a foreign client, a maintainer deletes the client in Supabase.
+If a person allowed a foreign client, a maintainer deletes the client in Supabase. "Decision" stays as it
+is for `development`. The answer of STA-1172 for `production` must also cover how a person ends the
+access of a client.
 
 A local test on 2026-12-28 with the image `supabase/gotrue:v2.200.0` and a Postgres 17 shows the effect.
-A refresh worked before the deletion. After it, Supabase Auth refused each of these requests with `400`:
+The test deleted the client with `DELETE /admin/oauth/clients/{id}`. A refresh before the deletion
+worked and gave a new refresh token. After the deletion, each request below sent that unused token and
+got `400`:
 
-- A refresh at `/oauth/token` with the ID of the client, without an ID, and with the ID of another client.
-- A refresh at `/token`, the route for a website sign-in, with and without the ID of the client.
+- At `/oauth/token` with the ID of the client: `invalid_credentials`. This is the refresh that worked
+  before.
+- At `/oauth/token` without an ID: `invalid_credentials`. With the ID of another client:
+  `invalid_client`.
+- At `/token`, the route for a website sign-in, with and without the ID: `invalid_client`. This route
+  refuses the refresh token of each OAuth client, also without a deletion
+  ([ADR 0207](0207-oauth-server-only-with-supabase-auth-2-198.md)).
 
 The last token still worked on Supabase Auth.
 

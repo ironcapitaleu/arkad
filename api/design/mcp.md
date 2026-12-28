@@ -84,9 +84,8 @@ sequenceDiagram
 - **The claim `client_id` marks an OAuth token.** The token of a sign-in on our website lacks it.
   Every other route refuses a token with this claim
   ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
-- **A token works until it expires, one hour after its issue.** The check allows 30 more seconds for
-  clocks that differ. `api` does not ask Supabase about each call. So a token works until it expires,
-  even if its client lost the access.
+- **A token works until it expires, one hour after its issue, even if its client lost the access.** `api`
+  does not ask Supabase about each call. The check allows 30 more seconds for clocks that differ.
 - **Two steps on Supabase stop new tokens.** The person revokes the grant of the client, or a
   maintainer deletes the client. A deletion stops the client for every person
   ([ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md), Amendment 1). The website has no
