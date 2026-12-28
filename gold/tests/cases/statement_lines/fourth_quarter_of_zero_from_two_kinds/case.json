@@ -1,0 +1,6 @@
+{
+  "description": "Silver derived the fourth quarter of 2025. The newest year reports no purchase line, and the newest nine months have a filed 0. The two zeros fit, so the trailing value of the quarter is 0.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
