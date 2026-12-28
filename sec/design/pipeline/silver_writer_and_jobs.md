@@ -353,7 +353,9 @@ year, if the filing gives it only the dates of the fourth quarter
 ([ADR 0202](../../../docs/adr/0202-a-year-filed-only-as-a-quarter.md)). Next, `without_years_as_quarters(candidates)`
 drops each fourth quarter that holds the amount of the year ([ADR 0197](../../../docs/adr/0197-a-year-with-the-dates-of-a-quarter-gives-way.md)). Then
 `without_contradicted_totals(candidates, &templates)` drops each total that its parts and the income contradict
-([ADR 0179](../../../docs/adr/0179-a-contradicted-total-gives-way.md)). The steps below
+([ADR 0179](../../../docs/adr/0179-a-contradicted-total-gives-way.md)). Last, `without_mislabeled_totals(candidates)`
+drops each other comprehensive income that is the comprehensive income or the net income
+([ADR 0210](../../../docs/adr/0210-a-mislabeled-comprehensive-income-gives-way.md)). The steps below
 read the candidates that are left, except step 8, which reads all of them. The order is:
 
 1. `newest_filing(candidates)` gives the `Series`: step 3 of the dedup order.
