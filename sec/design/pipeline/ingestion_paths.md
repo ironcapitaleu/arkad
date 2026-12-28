@@ -1851,7 +1851,7 @@ answers each URL with one fixed response. PR 2 adds a route that serves a list o
 order, for the test of a 503 followed by a 200. `sec` names itself as a dev-dependency with the
 feature, so the integration tests and the unit tests of the binaries enable it. CI runs the tests
 of `dates.rs` with `cargo test --bins --features tracing-logging`. `sec/tests/it/daily_filings.rs`
-runs the facade offline and live.
+runs the facade offline, and `sec/tests/it/daily_filings_live.rs` runs it live.
 
 - `dates.rs`: `yesterday` alone, `yesterday-3`, a range, one day, `ARKAD_FROM` unset, a value
   that does not parse, `yesterday-N` with a zero, a sign, or a leading zero, `ARKAD_FROM` after
@@ -1875,7 +1875,7 @@ runs the facade offline and live.
   one that fails the SHA-256 check, both of which the second run fetches again; the same two cases for the
   calculation file; and a filing
   without a label file, whose second run sends no folder request.
-- Live against `www.sec.gov`, in `sec/tests/it/daily_filings.rs`, as `sec/tests/it/extract_filing.rs`
+- Live against `www.sec.gov`, in `sec/tests/it/daily_filings_live.rs`, as `sec/tests/it/extract_filing.rs`
   does: one past weekday, which stores the daily index, at least one filing, and its
   `submissions` file.
 

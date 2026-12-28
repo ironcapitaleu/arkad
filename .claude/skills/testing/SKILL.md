@@ -211,17 +211,23 @@ Ask what the test does when it runs, not where its file is.
 | Lives in `tests/`, reads one fixture file (plain or `.gz`), and runs in milliseconds | PR lane, integration test |
 | Reads or decompresses the fixture corpus, such as every Notes filing of the fixture set | End-to-end |
 | Measures memory, such as with `dhat` | End-to-end |
-| Calls a service, such as the SEC API, the GCS emulator, or Postgres | End-to-end, marked `#[ignore]` |
+| Calls a service that CI starts, such as the GCS emulator or Postgres | End-to-end, marked `#[ignore]` |
+| Calls a live service, such as the SEC API | End-to-end, profile `live`, marked `#[ignore]` |
 
 A test that calls a service carries `#[ignore = "..."]`, as "Tests that call a service: use `#[ignore]`"
 below says. Then the local run leaves it out, because the local run needs no service. An
 end-to-end test that needs no service carries no `#[ignore]`, so the local run covers it.
 
-`.config/nextest.toml` lists the end-to-end tests in the `default-filter` of the profiles `ci` and
-`e2e`. A filter selects an integration test by its module in the binary `it`, such as
+`.config/nextest.toml` lists the end-to-end tests that call no live service in the `default-filter`
+of the profiles `ci` and `e2e`. A filter selects an integration test by its module in the binary `it`, such as
 `binary(=it) & test(/^silver_run::/)`. If you add an end-to-end test as a module of `it`, add
 `test(/^<module>::/)` to both filters. If it sets its own `#[global_allocator]`, add
 `binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
+
+The profile `live` lists the modules whose ignored tests call a live service. If you add a live test,
+put it in a file that holds only live tests, such as `daily_filings_live.rs`. If the file is new, add
+its module to the filter of `live`, and the file to `LIVE_PATHS` in `.github/workflows/ci.yaml`. Never
+add it to `e2e`: `AGENTS.md`, "Fast Tests", says which PRs must merge without the live SEC.
 
 ### Run the Tests of a Change
 
