@@ -18,32 +18,33 @@ improvement.
 | ------ | ---------- | ------------- | ---- |
 | Correct answers | Answers that hold each expected figure, of all answers | A cheap wrong answer has no value | `client` |
 | Tool calls per question | The calls until the answer, next to the fewest calls that can answer it | Each round of calls starts the model again, and each call counts toward the daily limit | `client` |
-| Failed calls | Calls with `isError` | Each one costs a second call. It shows a tool whose inputs a client reads wrong | `client` |
+| Failed calls | Calls with `isError` | Each one costs a second call. It shows that the client misread an input | `client` |
 | Tokens per question | All input tokens, also cached ones, and all output tokens of the model | The user pays for them, and they fill the context | `client` |
-| Seconds per question | From the question to the answer | What the user waits | `client` |
-| Bytes per answer | The body of one tool answer | It becomes input tokens in each later round | `server` |
+| Seconds per question | From the question to the answer, as Claude Code reports it | How long the user waits | `client` |
+| Bytes per answer | The body of one tool answer. It holds the same data twice, as text and as structured content | The part that the model reads becomes input tokens in each later round | `server` |
 | Bytes of `tools/list` | Names, descriptions, and schemas of all tools | A client can load them into each session, also without a call | `server` |
-| Seconds per call | One HTTP request, first and median | It shows our own code, the network, and a cold start | `server` |
+| Seconds per call | One HTTP request, first and median | It shows our own code, the network, a cold start, and a read of a file | `server` |
 
 One more metric needs a person: whether the client uses our tools without the name Arkadic in the
 question. Ask a new session with web search and our tools both on. The script does not measure it.
 
-## Measured Values
+The measured values are in the findings document:
+([Speed Test: arkadic Compared With Web Search in Claude](https://linear.app/state-machine/document/speed-test-arkadic-compared-with-web-search-in-claude-2026-12-27-6f1f14dac8de),
+accessed 2026-12-28).
 
-Medians of `client --rounds 2 --web` in development on 2026-12-28, with the model `opus` and six
-questions. "Before" is the server whose tools for figures took only a CIK. "After" is the server
-that also takes a ticker.
+## What a Run Needs
 
-| Metric | Before | After | Web search, second run |
-| ------ | ------ | ----- | ---------------------- |
-| Correct answers | 12 of 12 | 12 of 12 | 12 of 12 |
-| Tool calls per question | 2 | 1 | 2 |
-| Tokens per question | 15,763 | 10,760 | 41,827 |
-| Seconds per question | 4.8 | 3.5 | 10.0 |
+- **A server with the name `arkadic` and an API key** in the configuration of Claude Code.
+  [`api/docs/mcp.md`](../../../../../api/docs/mcp.md) says how. The script prints the address that it
+  uses.
+- **A key whose plan holds the full history.** With less history, `get_segments` returns an error, and
+  the questions about AWS and the iPhone fail on each round.
+- **Tokens of a Claude plan** for the mode `client`. If the runs cost money, ask first, as `AGENTS.md`,
+  "Working on Your Own", says.
 
 ## Method
 
-1. Write down the goal and the metric that must change.
+1. Record the goal and the metric that must change.
 2. Run `server`. It takes seconds and uses no model.
 
    ```sh
@@ -72,8 +73,9 @@ run, its calls, and its answer. If a run is wrong or needs many calls, read it t
 - **Many tokens with few calls:** look at the bytes per answer. Return fewer periods and lines by
   default, and let the client ask for more.
 - **Many tokens without a call:** look at the bytes of `tools/list`. Shorten the descriptions.
-- **Many seconds with few tokens:** compare the seconds per call. If the first call is much slower
-  than the median, the server had a cold start. If all are slow, profile the server with `cpu.md`.
+- **Many seconds with few tokens:** compare the seconds per call. If `tools/list` is
+  slow, the server had a cold start. If the first call of a tool is slow, the server read a file that
+  its cache did not hold. If all are slow, profile the server with `cpu.md`.
 - **A wrong answer:** compare its figures with the tool answer. If the tool answer is wrong, stop
   here and use the `data-quality` skill.
 
@@ -91,7 +93,7 @@ run, its calls, and its answer. If a run is wrong or needs many calls, read it t
   Read the calls and the tokens together.
 - **A limit stops the run.** Each call counts toward the daily and the per-minute limit of the key.
   Four sessions run at the same time.
-- **Never trade a rule for a call.** One call never returns more than one company, and an unclear name
+- **Never trade a rule for a call.** One call never returns figures of more than one company, and an unclear name
   returns candidates and no figures ([ADR 0209](../../../../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md)).
 
 ## What Can Become a Test

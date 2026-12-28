@@ -19,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -34,7 +36,7 @@ QUESTIONS = [
     ("iPhone", "What was Apple's iPhone revenue in fiscal years 2024, 2025 and 2026?", [201.183, 209.586, 254.098], 1),
     ("Tesla", "What was Tesla's free cash flow (operating cash flow minus capital expenditures) in 2022, 2023, 2024 and 2025?", [7.566, 4.357, 3.581, 6.220], 1),
 ]
-FORM = " Give dollar figures in billions with one decimal. Answer in at most three lines."
+FORM = " Give dollar figures in billions with one decimal. List the years from oldest to newest. Answer in at most three lines."
 SOURCES = {
     "mcp": "Use only the arkadic tools for the figures. ",
     "web": "Use only web search for the figures. ",
@@ -67,17 +69,21 @@ def post(server, method, params):
     }
     request = urllib.request.Request(server["url"], body, headers)
     start = time.monotonic()
-    with urllib.request.urlopen(request, timeout=30) as response:
-        text = response.read().decode()
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            text = response.read().decode()
+    except urllib.error.HTTPError as error:
+        sys.exit(f"The server answered {error.code} to {method}. 401: check the key. 429: a limit of the key is used up.")
     seconds = time.monotonic() - start
     if text.startswith(("event:", "data:")):
         text = next(line[5:] for line in text.splitlines() if line.startswith("data:"))
-    return seconds, len(text.encode()), json.loads(text).get("result", {})
+    # A JSON-RPC error, such as the one for an unknown tool, has no `result`.
+    return seconds, len(text.encode()), json.loads(text).get("result") or {"isError": True}
 
 
 def measure_server(server, rounds):
-    size = post(server, "tools/list", {})[1]
-    print(f"tools/list: {size:,} bytes. A client can load them into each session.\n")
+    first, size, _ = post(server, "tools/list", {})
+    print(f"tools/list: {size:,} bytes, {first:.2f} s. Only this request can show a cold start.\n")
     print(f"{'tool':16} {'first s':>8} {'median s':>9} {'max s':>7} {'bytes':>8}  error")
     for name, arguments in CALLS:
         runs = [post(server, "tools/call", {"name": name, "arguments": arguments}) for _ in range(rounds)]
@@ -88,7 +94,10 @@ def measure_server(server, rounds):
 
 
 def ask(source, question, mcp_file, model):
-    """Asks one question in a new Claude Code session without other tools or settings."""
+    """Asks one question in a new Claude Code session without other tools or settings.
+
+    The seconds are those that Claude Code reports, so the start of its process does not count.
+    """
     command = ["claude", "-p", SOURCES[source] + question + FORM, "--model", model,
                "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence",
                "--output-format", "stream-json", "--verbose"]
@@ -96,7 +105,6 @@ def ask(source, question, mcp_file, model):
         command += ["--tools", "", "--mcp-config", mcp_file, "--allowedTools", "mcp__arkadic"]
     else:
         command += ["--tools", "WebSearch", "--allowedTools", "WebSearch"]
-    start = time.monotonic()
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=240,
                               cwd=tempfile.gettempdir(), stdin=subprocess.DEVNULL)
@@ -108,11 +116,12 @@ def ask(source, question, mcp_file, model):
         return {"error": str(end.get("result"))[:200]}
     blocks = [block for event in events if event.get("type") in ("assistant", "user")
               for block in event["message"]["content"] if isinstance(block, dict)]
-    usage = end.get("modelUsage", {}).values()
+    usage = end.get("modelUsage", {})
     names = ("inputTokens", "cacheReadInputTokens", "cacheCreationInputTokens", "outputTokens")
     return {
-        "seconds": round(time.monotonic() - start, 1),
-        "tokens": sum(model_usage.get(name, 0) for model_usage in usage for name in names),
+        "seconds": round(end["duration_ms"] / 1000, 1),
+        "models": sorted(usage),
+        "tokens": sum(model_usage.get(name, 0) for model_usage in usage.values() for name in names),
         "calls": [block["name"] for block in blocks if block.get("type") == "tool_use"],
         "failed_calls": sum(bool(block.get("is_error")) for block in blocks if block.get("type") == "tool_result"),
         "answer": end.get("result", ""),
@@ -120,8 +129,18 @@ def ask(source, question, mcp_file, model):
 
 
 def is_correct(answer, expected):
-    """Tells whether the answer holds each figure, in billions or in millions."""
-    found = [float(number.replace(",", "")) for number in re.findall(r"\d[\d,]*(?:\.\d+)?", answer)]
+    """Tells whether the answer holds the figures in the expected order, in billions or in millions.
+
+    >>> is_correct("2023: $24.6B, 2024: $39,834M", [24.631, 39.834])
+    True
+    >>> is_correct("2023: $39.8B, 2024: $24.6B", [24.631, 39.834])
+    False
+    >>> is_correct("2022: -$7.6B", [7.566])
+    False
+    """
+    texts = re.findall(r"[-\u2212]?\$?\d[\d,]*(?:\.\d+)?", answer)
+    found = iter([float(re.sub(r"[$,]", "", text.replace("\u2212", "-"))) for text in texts])
+    # `found` is an iterator, so the search for a figure starts after the figure before it.
     return all(any(abs(n - e) <= 0.06 or abs(n / 1000 - e) <= 0.06 for n in found) for e in expected)
 
 
@@ -144,7 +163,7 @@ def measure_client(server, options):
     Path(options.out).write_text(json.dumps(runs, indent=1))
 
     print(f"Median per question, {options.rounds} rounds, model {options.model}. Runs: {options.out}\n")
-    print(f"{'question':10} {'source':6} {'calls':>6} {'fewest':>7} {'failed':>7} {'tokens':>8} {'seconds':>8} {'correct':>8}")
+    print(f"{'question':10} {'source':6} {'calls':>6} {'fewest':>7} {'failed':>7} {'tokens':>8} {'seconds':>8} {'correct':>8} {'errors':>7}")
     for name in [question[0] for question in questions] + ["ALL"]:
         for source in sources:
             mine = [run for run in runs if run["source"] == source and name in (run["question"], "ALL")]
@@ -156,7 +175,7 @@ def measure_client(server, options):
             fewest = f"{middle(lambda run: run['fewest']):7.0f}" if source == "mcp" else f"{'-':>7}"
             print(f"{name:10} {source:6} {middle(lambda run: len(run['calls'])):6.1f} {fewest} "
                   f"{sum(run['failed_calls'] for run in good):7} {middle(lambda run: run['tokens']):8,.0f} "
-                  f"{middle(lambda run: run['seconds']):8.1f} {sum(run['correct'] for run in mine):>5}/{len(mine)}")
+                  f"{middle(lambda run: run['seconds']):8.1f} {sum(run['correct'] for run in mine):>5}/{len(mine):<2} {len(mine) - len(good):7}")
 
 
 def main():
@@ -166,11 +185,12 @@ def main():
     parser.add_argument("--questions", type=int, default=len(QUESTIONS), help="use only the first N questions")
     parser.add_argument("--model", default="opus")
     parser.add_argument("--web", action="store_true", help="also answer with web search")
-    parser.add_argument("--out", default="mcp_experiment.json", help="the file for the runs of `client`")
+    parser.add_argument("--out", default=Path(tempfile.gettempdir()) / "mcp_experiment.json", help="the file for the runs of `client`")
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home()))
     parser.add_argument("--mcp-config", default=home / ".claude.json", help="a file with `mcpServers`")
     options = parser.parse_args()
     server = read_server(options.mcp_config)
+    print(f"Server: {urllib.parse.urlsplit(server['url'])._replace(query='').geturl()}")
     if options.mode == "server":
         measure_server(server, options.rounds)
     else:
