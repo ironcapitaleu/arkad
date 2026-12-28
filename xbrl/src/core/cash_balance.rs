@@ -8,8 +8,10 @@ use super::candidate::CandidateValue;
 use super::elements::{CanonicalElementKind, CashFlowConcept};
 use super::filed_sum::half_unit;
 
-/// Returns `true` if the flows of the other sections and the effect of exchange rates give the net change in cash,
-/// within the rounding of the values, so the flow of `section` is zero.
+/// Returns `true` if the flow of `section` is zero, because the other flows give the net change in cash.
+///
+/// The other flows are those of the other sections and the effect of exchange rates. The difference can be as large as the
+/// rounding of the values.
 ///
 /// `value_of` returns the candidate of a concept. The period must have an operating cash flow, and a financing cash flow or
 /// a net change in cash. Another concept without a candidate counts as zero, because a filer leaves out a line that is
@@ -57,10 +59,13 @@ pub(super) fn closes_without<'a>(
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
     use crate::core::confidence::Confidence;
+    use crate::core::fact::Decimals;
 
     const INVESTING: CashFlowConcept = CashFlowConcept::InvestingCashFlow;
     const OPERATING: CashFlowConcept = CashFlowConcept::OperatingCashFlow;
@@ -68,106 +73,117 @@ mod tests {
     const EXCHANGE: CashFlowConcept = CashFlowConcept::ExchangeRateEffect;
     const CHANGE: CashFlowConcept = CashFlowConcept::NetChangeInCash;
 
-    /// Returns what [`closes_without`] returns for the investing cash flow. `None` as a value is a conflict.
-    fn closes(rows: &[(CashFlowConcept, Option<i64>)]) -> bool {
-        let rows: Vec<(CanonicalElementKind, CandidateValue)> = rows
-            .iter()
+    /// Returns the values of a period by concept. `None` as a value is a conflict. Each value is rounded to thousands.
+    fn flows(
+        rows: &[(CashFlowConcept, Option<i64>)],
+    ) -> BTreeMap<CanonicalElementKind, CandidateValue> {
+        rows.iter()
             .map(|(concept, value)| {
                 let value =
                     value.map_or(CandidateValue::Blocked, |value| CandidateValue::Reported {
                         value: BigDecimal::from(value),
-                        decimals: None,
+                        decimals: Some(Decimals::Finite(-3)),
                         confidence: Confidence::Exact,
                     });
                 (concept.element(), value)
             })
-            .collect();
-        closes_without(INVESTING.element(), |concept| {
-            rows.iter()
-                .find(|(row, _)| *row == concept)
-                .map(|(_, value)| value)
-        })
+            .collect()
     }
 
     #[test]
     fn should_close_when_the_other_flows_give_the_change_in_cash() {
-        let rows = [
-            (OPERATING, Some(-80)),
-            (FINANCING, Some(90)),
-            (EXCHANGE, Some(-3)),
-            (CHANGE, Some(7)),
-        ];
+        let flows = flows(&[
+            (OPERATING, Some(-80000)),
+            (FINANCING, Some(90000)),
+            (EXCHANGE, Some(-3000)),
+            (CHANGE, Some(7000)),
+        ]);
 
         let expected_result = true;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_close_when_the_flows_cancel_and_the_filing_has_no_change_in_cash() {
-        let rows = [(OPERATING, Some(-80)), (FINANCING, Some(80))];
+        let flows = flows(&[(OPERATING, Some(-80000)), (FINANCING, Some(80000))]);
 
         let expected_result = true;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_close_when_the_difference_is_as_large_as_the_rounding() {
+        let flows = flows(&[
+            (OPERATING, Some(-80_000)),
+            (FINANCING, Some(90_000)),
+            (CHANGE, Some(11_000)),
+        ]);
+
+        let expected_result = true;
+
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_close_when_the_change_in_cash_needs_another_flow() {
-        let rows = [
-            (OPERATING, Some(-80)),
-            (FINANCING, Some(90)),
-            (CHANGE, Some(5)),
-        ];
+        let flows = flows(&[
+            (OPERATING, Some(-80000)),
+            (FINANCING, Some(90000)),
+            (CHANGE, Some(5000)),
+        ]);
 
         let expected_result = false;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_close_when_the_section_has_a_flow() {
-        let rows = [
-            (OPERATING, Some(-80)),
-            (INVESTING, Some(-10)),
-            (FINANCING, Some(90)),
-        ];
+        let flows = flows(&[
+            (OPERATING, Some(-80000)),
+            (INVESTING, Some(-10000)),
+            (FINANCING, Some(90000)),
+        ]);
 
         let expected_result = false;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_close_when_a_conflict_blocks_the_change_in_cash() {
-        let rows = [
-            (OPERATING, Some(-80)),
-            (FINANCING, Some(80)),
+        let flows = flows(&[
+            (OPERATING, Some(-80000)),
+            (FINANCING, Some(80000)),
             (CHANGE, None),
-        ];
+        ]);
 
         let expected_result = false;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_not_close_when_the_filing_has_only_an_operating_cash_flow_of_zero() {
-        let rows = [(OPERATING, Some(0))];
+        let flows = flows(&[(OPERATING, Some(0))]);
 
         let expected_result = false;
 
-        let result = closes(&rows);
+        let result = closes_without(INVESTING.element(), |concept| flows.get(&concept));
 
         assert_eq!(result, expected_result);
     }

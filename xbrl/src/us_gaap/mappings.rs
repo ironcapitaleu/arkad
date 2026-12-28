@@ -3232,8 +3232,13 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "acqui",
         "addition",
         "capitalexpenditure",
+        "capitalizedcomputersoftwareaddition",
+        "cashpaid",
+        "deposit",
         "expenditure",
+        "paid",
         "payment",
+        "propertyplantandequipmentaddition",
         "purchase",
     ],
     other_sections: &[

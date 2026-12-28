@@ -11036,6 +11036,27 @@ mod tests {
     }
 
     #[test]
+    fn should_name_a_counted_payment_for_the_names_of_purchases_and_additions() {
+        let names = [
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "AdditionsToPropertyPlantAndEquipment",
+            "PropertyPlantAndEquipmentAdditions",
+            "CapitalizedComputerSoftwareAdditions",
+            "CashPaidForEquipment",
+            "DepositsOnEquipment",
+        ];
+
+        let expected_result = vec![true; 6];
+
+        let result: Vec<bool> = names
+            .iter()
+            .map(|name| mappings::CAPITAL_EXPENDITURES_WORDS.names_a_counted_payment(name))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_leave_the_line_unclear_when_a_sale_of_power_plants_names_no_proceeds() {
         let name = "SaleOfIndependentPowerInvestments";
 
