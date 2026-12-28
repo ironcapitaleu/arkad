@@ -106,7 +106,7 @@ The root configuration takes these variables:
 
 | Variable | Example | Meaning |
 | -------- | ------- | ------- |
-| `environment` | `development` | Part of each resource name. Nothing else reads it |
+| `environment` | `development` | Part of each resource name. The check of `api_public_url` also reads it |
 | `project_id` | `arkad-dev-516509` | The project of the environment |
 | `region` | `europe-west6` | The region of every resource |
 | `github_repository` | `ironcapitaleu/arkad` | The only repository that Workload Identity Federation trusts |
@@ -119,6 +119,7 @@ The root configuration takes these variables:
 | `api_key_environment` | `test` | The environment of the API keys of `api` |
 | `api_internal_docs_enabled` | `true` | Whether `api` serves the Swagger UI |
 | `site_url` | `https://arkadic.dev` | The website whose company data `api` reads, and whose pages can call the routes under `/v1/account` |
+| `api_public_url` | `https://api-….run.app`, or `""` | The public address of `api` in the OAuth metadata of `/mcp`. An empty value leaves the sign-in of `/mcp` off |
 | `api_max_instances` | `2` | The most instances of the service `api` |
 | `planner_principal_set` | `attribute.repository/ironcapitaleu/arkad` | The claim that `planner` trusts |
 | `deployer_principal_set` | `attribute.ref/refs/heads/main` | The claim that `deployer` trusts |
@@ -129,6 +130,10 @@ None of these variables has a default, and each `string` variable has a validati
 an empty value. A workflow passes a missing GitHub variable as an empty string, so the validation
 fails the plan with the name of the variable. An empty string is no `bool` and no `number`, so it
 fails the plan too. A value that is empty on purpose is an empty list, such as `agent_members = []`.
+The variable `api_public_url` is the exception: it can be empty, and the sign-in of `/mcp` is then off. In
+`production` it must be empty, because `/mcp` does not check for which server a client got its token
+([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan of
+`production` with a value fails.
 The values of `job_sizes` start as `deploy/README.md`, "Job Kinds", lists them.
 
 ## State
@@ -508,6 +513,7 @@ output `api_url` holds its address.
 | `API_KEY_ENVIRONMENT` | `api_key_environment` |
 | `INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` |
 | `SITE_URL` | `site_url` |
+| `API_PUBLIC_URL` | `api_public_url`. If it is empty, `api` gets no such variable |
 
 The service needs an image `api` that answers `/health`, the reference of the Supabase project, and
 a version of the secret `api-database-url`. The root of Supabase gives the last two, and it needs

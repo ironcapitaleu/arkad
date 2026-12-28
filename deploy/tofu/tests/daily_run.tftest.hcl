@@ -51,6 +51,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_run_gold_daily_then_gold_export_then_the_deploy_hook_after_silver_daily_for_daily_run" {

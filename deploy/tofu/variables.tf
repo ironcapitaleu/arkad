@@ -1,5 +1,5 @@
 variable "environment" {
-  description = "The name of the environment, such as `development`. Only resource names read it."
+  description = "The name of the environment, such as `development`. Resource names read it, and the check of `api_public_url`."
   type        = string
 
   validation {
@@ -155,6 +155,24 @@ variable "site_url" {
   validation {
     condition     = can(regex("^https://[a-z0-9.-]+$", var.site_url))
     error_message = "The variable `site_url` must be an `https` URL without a path or a trailing slash. Got '${var.site_url}'."
+  }
+}
+
+variable "api_public_url" {
+  description = "The public address of `api`, which turns on the OAuth sign-in of `/mcp`. An empty value leaves the sign-in off."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = var.api_public_url == "" || can(regex("^https://[a-z0-9.-]+$", var.api_public_url))
+    error_message = "The variable `api_public_url` must be empty or an `https` URL without a path or a trailing slash. Got '${var.api_public_url}'."
+  }
+
+  # `/mcp` does not check for which server a client got its token. `production` accepts no such token
+  # until STA-1172 has an answer.
+  validation {
+    condition     = var.environment != "production" || var.api_public_url == ""
+    error_message = "The variable `api_public_url` must be empty in `production`. Got '${var.api_public_url}'."
   }
 }
 

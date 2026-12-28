@@ -73,6 +73,16 @@ resource "google_cloud_run_v2_service" "api" {
         value = var.site_url
       }
 
+      # Without the variable, `/mcp` accepts API keys only.
+      dynamic "env" {
+        for_each = var.api_public_url == "" ? [] : [var.api_public_url]
+
+        content {
+          name  = "API_PUBLIC_URL"
+          value = env.value
+        }
+      }
+
       env {
         name  = "PLAN_LIMITS"
         value = var.plan_limits

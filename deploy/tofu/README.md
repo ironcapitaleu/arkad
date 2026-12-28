@@ -35,7 +35,7 @@ and the state.
 
 | Variable | Development | Production | Meaning |
 | -------- | ----------- | ---------- | ------- |
-| `environment` | `development` | `production` | The name of the environment. Only resource names read it |
+| `environment` | `development` | `production` | The name of the environment. Resource names read it, and the check of `api_public_url` |
 | `project_id` | `arkad-dev-516509` | `arkad-prod` | The project of the environment |
 | `region` | `europe-west6` | `europe-west6` | The region of every resource |
 | `github_repository` | `ironcapitaleu/arkad` | `ironcapitaleu/arkad` | The only repository whose tokens the provider accepts |
@@ -49,6 +49,7 @@ and the state.
 | `api_key_environment` | `test` | `live` | The environment of the API keys that `api` creates and accepts |
 | `api_internal_docs_enabled` | `true` | `false` | Whether `api` serves the Swagger UI at `/internal/docs` |
 | `site_url` | `https://arkadic.dev` | `https://arkadic.com` | The website whose company data `api` reads below `/data`. Only its pages can call the routes under `/v1/account` from a browser |
+| `api_public_url` | Empty until the OAuth server of Supabase is on, then the output `api_url` | Empty until the question about the audience of a token has an answer ([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan with a value fails | The address in the OAuth metadata of `/mcp`. An empty value leaves the sign-in of `/mcp` off ([ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)) |
 | `api_max_instances` | `2` | The number that the owner sets | The most instances of the service `api`, from 1 to 20 |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 
@@ -135,7 +136,7 @@ Run the commands in `deploy/tofu/`.
    ```
 
    ```bash
-   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_site_url=<site_url> TF_VAR_api_max_instances=<api_max_instances>
+   export TF_VAR_supabase_project_ref=<supabase_project_ref> TF_VAR_plan_limits='<plan_limits>' TF_VAR_api_key_environment=<api_key_environment> TF_VAR_api_internal_docs_enabled=<api_internal_docs_enabled> TF_VAR_site_url=<site_url> TF_VAR_api_max_instances=<api_max_instances> TF_VAR_api_public_url=<api_public_url>
    ```
 
    If the environment has no Supabase project yet, `supabase_project_ref` has no value. Then follow
@@ -196,6 +197,7 @@ rejects a variable name that starts with `GITHUB_`, so the names below use `REPO
 | `API_INTERNAL_DOCS_ENABLED` | `api_internal_docs_enabled` of "Variables" |
 | `SUPABASE_AUTH_SITE_URL` | `site_url` of "Variables". The push of the Supabase settings reads it too ([`deploy/README.md`](../README.md), "Values") |
 | `API_MAX_INSTANCES` | `api_max_instances` of "Variables" |
+| `API_PUBLIC_URL` | `api_public_url` of "Variables". Without the variable, the sign-in of `/mcp` is off |
 | `WORKLOAD_IDENTITY_PROVIDER` | `workload_identity_provider` of `tofu output` |
 | `PLANNER_EMAIL` | `planner_email` of `tofu output` |
 | `DEPLOYER_EMAIL` | `deployer_email` of `tofu output` |
