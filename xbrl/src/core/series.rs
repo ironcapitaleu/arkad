@@ -431,7 +431,8 @@ mod tests {
     #[test]
     fn should_derive_no_fourth_quarter_when_the_year_is_corrected_and_the_nine_months_are_doubtful()
     {
-        // M&T Bank for 2012, from 0001193125-12-454853 and 0001193125-15-056342, on the dates of the fixture.
+        // M&T Bank for 2012, on the dates of the fixture. 0001193125-12-454853 gives the nine months,
+        // 0001193125-13-071824 the mislabeled year, and 0001193125-15-056342 its comprehensive income.
         let net_income = IncomeStatementConcept::NetIncome.element();
         let other_income = IncomeStatementConcept::OtherComprehensiveIncome.element();
         let total = IncomeStatementConcept::ComprehensiveIncome.element();

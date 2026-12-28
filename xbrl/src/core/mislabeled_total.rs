@@ -1,7 +1,7 @@
 //! # Mislabeled Total
 //!
 //! Provides [`without_mislabeled_totals`], which drops an other comprehensive income that is the
-//! comprehensive income or the net income.
+//! comprehensive income or the net income, or probably one of them.
 //!
 //! A filer can put the element of the other comprehensive income on the line "Comprehensive income". The net
 //! income plus this value then misses the comprehensive income.
@@ -18,6 +18,7 @@ use super::contradicted_total::PeriodValues;
 use super::elements::{CanonicalElementKind, IncomeStatementConcept};
 use super::filing::EntityId;
 use super::period::Period;
+use super::period_identity::{NINE_MONTHS_LENGTH, YEAR_LENGTH};
 use super::unit::Unit;
 
 /// The largest gap between the net income and another amount at which the amount is near it, in basis points of the
@@ -31,12 +32,6 @@ const NET_INCOME: CanonicalElementKind = IncomeStatementConcept::NetIncome.eleme
 const OTHER_INCOME: CanonicalElementKind =
     IncomeStatementConcept::OtherComprehensiveIncome.element();
 const TOTAL: CanonicalElementKind = IncomeStatementConcept::ComprehensiveIncome.element();
-
-/// The length of a fiscal year, in quarters.
-const YEAR_LENGTH: u16 = 4;
-
-/// The length of the year to date at the end of the third quarter, in quarters.
-const NINE_MONTHS_LENGTH: u16 = 3;
 
 /// The entity, the exact start, and the unit of a year.
 type YearStart<'a> = (&'a EntityId, Date, &'a Unit);
@@ -63,8 +58,8 @@ type YearStart<'a> = (&'a EntityId, Date, &'a Unit);
 /// - Another filing has a mislabeled total for the same period.
 /// - The value is the first nine months of a year with a mislabeled total.
 ///
-/// If a filing gives the comprehensive income of the period, it must have the sign of the value and be within 25% of the
-/// net income of a filing. Otherwise the comprehensive income can hold an error, and the value stays.
+/// If a filing gives the comprehensive income of the period with another sign, or not within 25% of any net income, the
+/// value stays. That comprehensive income can hold an error.
 ///
 /// If the nine months stayed, [`derive_q4`](super::period_identity::derive_q4) would subtract a total from a correct year.
 #[must_use]
@@ -526,6 +521,40 @@ mod tests {
         ]);
 
         let expected_result = vec!["-52911301".to_owned()];
+
+        let result = without_mislabeled_totals(&candidates);
+
+        assert_eq!(amounts(&result), expected_result);
+    }
+
+    #[test]
+    fn should_drop_an_older_value_when_the_comprehensive_income_is_near_only_the_restated_net_income()
+     {
+        let candidates = candidates_of(&[
+            (1, NetIncome, Some("1000")),
+            (1, OtherComprehensiveIncome, Some("1050")),
+            (2, NetIncome, Some("1500")),
+            (2, OtherComprehensiveIncome, Some("1550")),
+            (2, ComprehensiveIncome, Some("1550")),
+        ]);
+
+        let expected_result: Vec<String> = vec![];
+
+        let result = without_mislabeled_totals(&candidates);
+
+        assert_eq!(amounts(&result), expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_nine_months_when_a_conflict_blocks_their_comprehensive_income() {
+        let mut candidates = candidates_of(&MISLABELED_YEAR);
+        candidates.extend(nine_months_of(&[
+            (1, NetIncome, Some("733305")),
+            (1, OtherComprehensiveIncome, Some("859671")),
+            (1, ComprehensiveIncome, None),
+        ]));
+
+        let expected_result = vec!["116177".to_owned(), "859671".to_owned()];
 
         let result = without_mislabeled_totals(&candidates);
 
