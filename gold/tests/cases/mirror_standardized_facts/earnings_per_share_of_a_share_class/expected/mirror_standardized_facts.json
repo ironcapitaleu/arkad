@@ -12,10 +12,6 @@
     "restated": false,
     "filing_id": "sec:0001628280-26-008586",
     "computed_at": "2026-12-01T10:00:00Z",
-    "inputs": [
-      {
-        "filing_id": "sec:0001628280-26-008586"
-      }
-    ]
+    "inputs": []
   }
 ]
