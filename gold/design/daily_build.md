@@ -876,8 +876,10 @@ If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the ans
 | `answer_key_read_failed` | `warn` | The read of the key failed, so the job scores no figure |
 | `benchmark_report_write_failed` | `warn` | The write of the report failed. The job still logs the scores |
 
-The first two events hold both scores, the bucket, and the folder of the report, or `none` if its write failed. They name no company and no figure, because the key
-is private. A score stops no release
+The first two events hold both scores, the bucket, and the folder of the report, or `none` if its write failed. They name
+no company and no figure, because the key is private. After `benchmark_failed` or `answer_key_read_failed`, the job exits
+with code 3. The workflow `daily-run` then deploys the release and ends as failed
+([`daily_run.md`](../../deploy/design/daily_run.md), "Failure"). A score stops no release
 ([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendment 3).
 
 ## Bucket and Paths

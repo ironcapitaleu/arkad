@@ -222,3 +222,39 @@ How a gap day ends, chosen by the owner on 2026-12-09 (STA-814 comment `8b87ad36
 - `deploy/tofu/locals.tf` on `main` at commit `e5eb7d9`: the task timeout `1800s` and 2 attempts of
   `daily-filings`.
 - The choice of the owner in the session of 2026-12-03, through a form: "One trigger".
+
+## Amendment 3: The Run Fails After the Hook if the Benchmark Did Not Pass
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-28 |
+| Decided by | The owner: each release gets a score automatically. The agent of STA-1105: the points below |
+| Ticket | [STA-1105](https://linear.app/state-machine/issue/STA-1105), accessed 2026-12-28 |
+
+### Context
+
+`gold-export` scores each release against the answer key of the benchmark and logs a warning if a
+figure is wrong or missing ([ADR 0190](0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md),
+Amendment 3). A log line in a passed run hides the warning, as Amendment 2 says about a missing index.
+
+### Decision
+
+1. **`gold-export` exits with code 3 if it wrote the release, but the benchmark did not pass.** The
+   same code covers an unread answer key and a key without a figure that counts. In both cases, the
+   release has no score.
+2. **On code 3, `daily-run` calls the deploy hook, and then fails with the event
+   `benchmark_not_passed`.** A stock split can turn a correct figure into a wrong one until a person
+   updates the key. A stop before the hook then keeps the new filings of all companies from the site
+   (ADR 0190, Amendment 3, point 3). On every other failure of the export, the run fails before the
+   hook.
+3. **If a daily index is missing too, the run raises `missing_daily_index`.** A run raises one error
+   only, and the context of this error says that the benchmark did not pass. A failed benchmark fails
+   each later run too. A missing date can fail one run only, so its event must not hide.
+
+### Consequences
+
+- The site gets each release, also one that did not pass the benchmark.
+- This replaces the consequence of ADR 0190, Amendment 3, that a warning reaches a person only if
+  somebody reads the log. The list of executions shows the failed run.
+- Each run ends as failed until a person fixes the rule or updates the answer key.
+- The error of the run holds no score, no company, and no figure.
