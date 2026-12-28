@@ -8,7 +8,7 @@
 
 ## Context
 
-A user cannot see how many API calls are left today. The quota step counts each call in
+The account area does not show how many API calls are left today. The quota step counts each call in
 `access.api_usage`, one row per account, channel, and UTC day. No route reads the rows.
 
 [ADR 0080](0080-key-routes-under-v1-account.md) puts the key routes under `/v1/account` and leaves

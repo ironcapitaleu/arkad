@@ -152,7 +152,7 @@ The adapters live in `api`, next to their ports
 | ------- | ---- | ---------- |
 | `PgApiKeyRepository` | `ApiKeyRepository` | `get` by digest, and the update of `last_used_at`. `persist` takes `pg_advisory_xact_lock` on the account, inserts, and reads the names of the other active keys, in one `PgTransaction`. `list_by_account`. `revoke` |
 | `PgQuotaStore` | `QuotaStore` | `consume` runs the quota statement of the access control design. On a rejection, it reads the row to fill the `RateLimit` headers. `get` reads the calls of one account, channel, and UTC day |
-| `PgQuotaStore` | `UsageHistory` | `list_since` reads the calls of one account and channel per UTC day, from a first day on. The route `GET /v1/account/usage` shows them |
+| `PgQuotaStore` | `UsageHistory` | `list_since` reads the calls of one account and channel per UTC day, from a first day on. The route `GET /v1/account/usage` shows them ([ADR 0210](../../../docs/adr/0210-usage-route-under-v1-account.md)) |
 | `PgAccountPlanRepository` | `AccountPlanRepository` | None yet. `get` returns `Free` for every account, until the epic "MVP Payments and Account Area" stores the subscriptions |
 
 At `READ COMMITTED`, two transactions do not see each other's uncommitted rows. So without the

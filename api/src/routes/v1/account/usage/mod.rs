@@ -218,7 +218,8 @@ mod tests {
         }
     }
 
-    /// The first instant of the day 29 days before 2026-10-30.
+    /// The call is at the first instant of 2026-10-01, and the read is in the last second of
+    /// 2026-10-30.
     #[tokio::test]
     async fn should_return_the_calls_of_the_oldest_day_when_it_is_29_days_before_today() {
         let account_id = AccountId::from_uuid(Uuid::from_u128(1));
