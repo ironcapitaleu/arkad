@@ -123,6 +123,10 @@ per filing pick the row. A Notes row counts if no instance row exists. This also
 whose instance unit lacks its unit of `filing_templates`
 ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 1).
 
+One row per filing and standard concept that the filing provably does not report: a proof counts only if it comes from
+the source of the row that steps 3 and 4 pick. The Notes reader sees fewer sums than the instance reader. So a Notes proof
+does not count if the filing has an instance row, also if the instance gives no proof.
+
 ## `companies.json`
 
 | Column | Value |
