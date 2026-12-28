@@ -34,6 +34,7 @@ use crate::middleware::authentication::{
 };
 use crate::middleware::log_failure;
 use crate::routes::AppState;
+use crate::shared::cik::Cik;
 use crate::shared::company_file::CompanyFile;
 use crate::shared::depth::Depth;
 use crate::shared::protected_resource::ProtectedResource;
@@ -46,9 +47,9 @@ pub mod get_financials;
 pub mod get_segments;
 pub mod tool_error;
 
-pub use answer_header::{AnswerHeader, parse_cik};
+pub use answer_header::AnswerHeader;
 pub use call_count::count_tool_calls;
-pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company};
+pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company, resolve_company};
 pub use get_financials::{GetFinancialsAnswer, GetFinancialsInput, get_financials};
 pub use get_segments::{GetSegmentsAnswer, GetSegmentsInput, get_segments};
 pub use tool_error::ToolError;
@@ -60,7 +61,8 @@ pub const MCP_PATH: &str = "/mcp";
 const INSTRUCTIONS: &str = "Figures of companies that file with the SEC, taken from their filings. \
     Use the tools when a question needs such a figure, even if the user does not name Arkadic. \
     The tools hold no share prices and no market values. \
-    Call find_company first to get the CIK of a company. \
+    If you know the ticker of a company, call the tool for its figures at once. \
+    If you do not know it, call find_company first. \
     The tools give figures only, no advice and no rating.";
 
 /// Builds the route [`MCP_PATH`]. Each request passes the check of the credential and the plan, then
@@ -121,9 +123,9 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Finds a company by name, ticker, or CIK. Use this first when a question needs a \
-            financial figure of a company that files with the SEC. Examples are revenue, profit, \
-            cash flow, and debt. Returns the CIK, the name, and the tickers of the 5 best matches at most, the \
+        description = "Finds a company that files with the SEC by name, ticker, or CIK. Use this when \
+            you do not know the ticker of the company. If you know it, call get_financials or \
+            get_segments at once. Returns the CIK, the name, and the tickers of the 5 best matches at most, the \
             best one first.",
         annotations(read_only_hint = true)
     )]
@@ -144,7 +146,7 @@ impl McpServer {
         description = "Returns lines of the financial statements and metrics of one company, per \
             fiscal year or fiscal quarter. Use this when a question needs figures such as revenue, \
             profit, margins, cash flow, assets, debt, or earnings per share. To compare companies, \
-            call it once per company. Give the CIK from find_company. A figure marked as \
+            call it once per company. Give the ticker if you know it. A figure marked as \
             derived comes from other filed figures, such as a fourth quarter. Earnings per \
             share are adjusted for later stock splits, so an older figure can differ from its \
             filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%.",
@@ -162,7 +164,7 @@ impl McpServer {
         description = "Returns the revenue and the operating income of the business segments, \
             products, and regions of one company, per fiscal year. Use this when a question asks \
             for the revenue or operating income of a segment, product, or region. Use it also to \
-            show how these figures split. Give the CIK from find_company. \
+            show how these figures split. Give the ticker if you know it. \
             Read the notes of the answer before you add figures.",
         annotations(read_only_hint = true)
     )]
@@ -183,7 +185,7 @@ impl McpServer {
         input: &GetFinancialsInput,
     ) -> Result<GetFinancialsAnswer, ToolError> {
         let depth = depth(request)?;
-        let file = self.company(&input.cik).await?;
+        let file = self.company(&input.company).await?;
         get_financials(&file, input, depth, &self.site_url)
     }
 
@@ -196,13 +198,20 @@ impl McpServer {
         if depth(request)? != Depth::Full {
             return Err(ToolError::SegmentsNotInPlan);
         }
-        let file = self.company(&input.cik).await?;
+        let file = self.company(&input.company).await?;
         get_segments(&file, input, &self.site_url)
     }
 
-    /// Reads the file of the company with the CIK `cik`.
-    async fn company(&self, cik: &str) -> Result<Arc<CompanyFile>, ToolError> {
-        let cik = parse_cik(cik)?;
+    /// Reads the file of the company that `text` names: by its CIK, its ticker, or its full name.
+    ///
+    /// A CIK needs no list of companies.
+    async fn company(&self, text: &str) -> Result<Arc<CompanyFile>, ToolError> {
+        let cik = if let Ok(cik) = Cik::parse(text) {
+            cik
+        } else {
+            let companies = self.source.companies().await;
+            resolve_company(&companies.map_err(|error| unavailable_data(&error))?, text)?
+        };
         self.source
             .company(&cik)
             .await
