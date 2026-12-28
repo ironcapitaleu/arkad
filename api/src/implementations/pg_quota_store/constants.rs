@@ -68,4 +68,4 @@ pub const SELECT_USAGE_SINCE: &str = "
 SELECT day::text AS day, calls
 FROM access.api_usage
 WHERE account_id = $1 AND channel = $2 AND day >= $3::date
-ORDER BY day";
+ORDER BY api_usage.day";

@@ -637,7 +637,7 @@
             }
           },
           "501": {
-            "description": "The server has no plan store or no quota store yet",
+            "description": "The server has no usage history, no plan store, or no quota store yet",
             "headers": {
               "RateLimit": {
                 "schema": {

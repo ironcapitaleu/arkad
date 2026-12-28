@@ -94,9 +94,15 @@ async fn get_usage(state: AppState, credential: &str) -> (StatusCode, Value) {
     (status, body)
 }
 
+/// Returns the calls of all days. A test that reads one day fails if the day changes during it.
+fn total_calls(body: &Value) -> u64 {
+    let days = body["data"]["days"].as_array().into_iter().flatten();
+    days.filter_map(|day| day["calls"].as_u64()).sum()
+}
+
 /// The sample limits give the plan Free 11 calls a day and 2 a minute with an API key.
 #[tokio::test]
-async fn should_return_the_api_calls_of_today_and_the_limits_for_a_login_token() {
+async fn should_return_the_api_calls_of_30_days_and_the_limits_for_a_login_token() {
     let store = quota_store();
     let api_call = QuotaRequest {
         account_id: account_id(),
@@ -111,15 +117,14 @@ async fn should_return_the_api_calls_of_today_and_the_limits_for_a_login_token()
         .expect("Given a store that can write, the count should always succeed");
 
     let expected_result = json!({
-        "days": 30, "calls_today": 1, "daily_limit": 11, "minute_limit": 2
+        "days": 30, "calls": 1, "daily_limit": 11, "minute_limit": 2
     });
 
     let (_, body) = get_usage(state(&store), LOGIN_TOKEN).await;
     let data = &body["data"];
-    let days = data["days"].as_array().map_or(0, Vec::len);
     let result = json!({
-        "days": days,
-        "calls_today": data["days"][29]["calls"],
+        "days": data["days"].as_array().map(Vec::len),
+        "calls": total_calls(&body),
         "daily_limit": data["daily_limit"],
         "minute_limit": data["minute_limit"],
     });
@@ -132,10 +137,10 @@ async fn should_not_count_as_an_api_call_when_the_website_reads_the_usage() {
     let store = quota_store();
     let _first_read = get_usage(state(&store), LOGIN_TOKEN).await;
 
-    let expected_result = json!(0);
+    let expected_result = 0;
 
     let (_, body) = get_usage(state(&store), LOGIN_TOKEN).await;
-    let result = body["data"]["days"][29]["calls"].clone();
+    let result = total_calls(&body);
 
     assert_eq!(result, expected_result);
 }

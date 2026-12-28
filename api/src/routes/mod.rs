@@ -123,8 +123,8 @@ impl AppState {
         }
     }
 
-    /// Returns the state with `usage_history`, the store that the usage route lists the calls of an
-    /// account from.
+    /// Returns the state with `usage_history`, the store that lists the calls of an account
+    /// for the usage route.
     ///
     /// Without it, the usage route answers `501 not_implemented`.
     #[must_use]

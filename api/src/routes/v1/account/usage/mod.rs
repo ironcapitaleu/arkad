@@ -21,6 +21,8 @@ use crate::config::{CallLimits, PlanLimits};
 use crate::error::{ApiError, Problem};
 use crate::middleware::authentication::AuthenticatedAccount;
 use crate::middleware::log_failure;
+use crate::routes::v1::account::rfc_3339;
+use crate::shared::account_id::AccountId;
 use crate::shared::channel::Channel;
 use crate::shared::daily_usage::DailyUsage;
 use crate::traits::usage_history::UsageHistory;
@@ -91,7 +93,7 @@ pub struct UsageResponse {
         (status = 403, description = "The credential is an API key, not a login token", body = Problem, content_type = "application/problem+json"),
         (status = 500, description = "The server failed to list the calls", body = Problem, content_type = "application/problem+json"),
         (status = 429, description = "The account passed its daily or its per-minute limit for login tokens", body = Problem, content_type = "application/problem+json"),
-        (status = 501, description = "The server has no plan store or no quota store yet", body = Problem, content_type = "application/problem+json"),
+        (status = 501, description = "The server has no usage history, no plan store, or no quota store yet", body = Problem, content_type = "application/problem+json"),
     ),
 )]
 pub async fn get_usage(
@@ -100,10 +102,25 @@ pub async fn get_usage(
     State(plan_limits): State<Arc<PlanLimits>>,
 ) -> Result<Json<UsageResponse>, ApiError> {
     let history = history.ok_or(ApiError::NotImplemented)?;
+    let limits = plan_limits.for_call(account.plan(), Channel::ApiKey);
     let now = Timestamp::now();
+    let usage = read_usage(history.as_ref(), account.account_id(), &limits, now).await?;
+    Ok(Json(UsageResponse {
+        data: usage,
+        as_of: rfc_3339(now),
+    }))
+}
+
+/// Returns the API calls of `account_id` for the UTC day of `now` and the 29 days before it.
+async fn read_usage(
+    history: &dyn UsageHistory,
+    account_id: AccountId,
+    limits: &CallLimits,
+    now: Timestamp,
+) -> Result<Usage, ApiError> {
     let days = last_days(now);
     let counted = history
-        .list_since(account.account_id(), Channel::ApiKey, days[0])
+        .list_since(account_id, Channel::ApiKey, days[0])
         .await
         .map_err(|error| {
             log_failure(
@@ -111,17 +128,13 @@ pub async fn get_usage(
                 USAGE_PATH,
             )
         })?;
-    let limits = plan_limits.for_call(account.plan(), Channel::ApiKey);
     let resets_at = next_utc_day(now).map_err(|error| {
         log_failure(
             &format!("[FailedResetComputation] Failed to compute the next day, Caused by: {error}"),
             USAGE_PATH,
         )
     })?;
-    Ok(Json(UsageResponse {
-        data: usage(&days, &counted, &limits, resets_at),
-        as_of: rfc_3339(now),
-    }))
+    Ok(usage(&days, &counted, limits, resets_at))
 }
 
 fn usage(
@@ -165,22 +178,21 @@ fn next_utc_day(now: Timestamp) -> Result<Timestamp, jiff::Error> {
     Offset::UTC.to_timestamp(tomorrow.at(0, 0, 0, 0))
 }
 
-/// Writes a time in RFC 3339 with whole seconds, as `2026-10-30T06:00:00Z`.
-fn rfc_3339(time: Timestamp) -> String {
-    format!("{time:.0}")
-}
-
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroU32;
+
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use uuid::Uuid;
 
     use super::*;
-    use crate::shared::account_id::AccountId;
     use crate::shared::account_plan::AccountPlan;
+    use crate::shared::quota::QuotaRequest;
     use crate::shared::usage_key::UsageKey;
+    use crate::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
     use crate::tests::fixtures::sample_plan_limits::sample_plan_limits;
+    use crate::traits::quota_store::QuotaStore;
 
     fn at(text: &str) -> Timestamp {
         text.parse()
@@ -204,6 +216,36 @@ mod tests {
             day: day.to_owned(),
             calls,
         }
+    }
+
+    /// The first instant of the day 29 days before 2026-10-30.
+    #[tokio::test]
+    async fn should_return_the_calls_of_the_oldest_day_when_it_is_29_days_before_today() {
+        let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+        let clock = FakeClock::default();
+        clock.set(at("2026-10-01T00:00:00Z"));
+        let store = FakeQuotaStore::new(clock);
+        store
+            .consume(QuotaRequest {
+                account_id,
+                channel: Channel::ApiKey,
+                weight: NonZeroU32::MIN,
+                daily_limit: 11,
+                minute_limit: 2,
+            })
+            .await
+            .expect("Given a store that can write, the count should always succeed");
+        let limits = sample_plan_limits().for_call(AccountPlan::Free, Channel::ApiKey);
+        let now = at("2026-10-30T23:59:59Z");
+
+        let expected_result = day_calls("2026-10-01", 1);
+
+        let usage = read_usage(&store, account_id, &limits, now)
+            .await
+            .expect("Given a store that can read, the usage should always load");
+        let result = usage.days[0].clone();
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
