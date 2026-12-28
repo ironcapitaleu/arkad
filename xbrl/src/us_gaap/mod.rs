@@ -11240,11 +11240,28 @@ mod tests {
                 "PaymentsForProceedsFromOtherInvestingActivities",
                 "Other investing activities",
             ),
+            (
+                "OtherCashPayments",
+                "Purchase of productive assets and licenses",
+            ),
         ];
 
-        let expected_result = vec![LineSort::Unclear; 7];
+        let expected_result = vec![LineSort::Unclear; 8];
 
         let result = sorts_of_unclear_lines(&lines);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_an_unclear_line_unclear_when_its_name_has_a_productive_asset_and_no_label_exists()
+     {
+        let name = "PurchaseOfBusinessesAndProductiveAssets";
+
+        let expected_result = LineSort::Unclear;
+
+        let result =
+            mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, std::iter::empty(), true);
 
         assert_eq!(result, expected_result);
     }

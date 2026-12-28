@@ -3484,6 +3484,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "computer",
         "infrastructure",
         "pipeline",
+        "productiveasset",
         "server",
         "tangible",
     ],

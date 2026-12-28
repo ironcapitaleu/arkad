@@ -85,7 +85,8 @@ pub struct LineWords {
     /// that it holds.
     pub other_labels: &'static [&'static str],
     /// The words that keep a label unclear, next to `unclear`. In one label, such a word also stops the zero of the line,
-    /// except for a word of `vague_labels` that the name has too. A word inside a word of `other_labels` does not count.
+    /// except for a word of `vague_labels` that the name has too, if the label has no counted word. A word inside a word of
+    /// `other_labels` does not count.
     pub unclear_labels: &'static [&'static str],
     /// The words of `unclear_labels` that name no asset, such as "other". A label file can repeat them from the name.
     pub vague_labels: &'static [&'static str],
@@ -181,7 +182,8 @@ impl LineWords {
     /// - **The labels:** otherwise the words for labels sort the name and each label. If none of them is clear, or if two of
     ///   them disagree, the line stays unclear. If the name or a label has a word of `possible_purchases`, or a label has a
     ///   word of `unclear_labels`, the line can count, but the sort never leaves it out. A word of `vague_labels` that the
-    ///   name also has does not have this effect, unless the label also has a counted word.
+    ///   name also has does not have this effect, unless the label also has a counted word. A label with a counted word
+    ///   that the name lacks also has this effect.
     #[must_use]
     pub fn sort_unclear<'a>(
         &self,
@@ -248,10 +250,11 @@ impl LineWords {
         let own_words = self.without_ignored(name);
         let is_new = |word: &&str| !self.vague_labels.contains(word) || !own_words.contains(*word);
         let new_words: Vec<&str> = self.unclear_labels.iter().copied().filter(is_new).collect();
+        let repeats_the_name = self.names_a_counted_line(&own_words)
+            && !self.has_a_word_outside_others(label, self.unclear_labels);
         self.has_a_word_outside_others(label, self.possible_purchases)
             || self.has_a_word_outside_others(label, &new_words)
-            || (self.has_a_word_outside_others(label, self.unclear_labels)
-                && self.names_a_counted_line(&self.without_ignored(label)))
+            || (self.names_a_counted_line(&self.without_ignored(label)) && !repeats_the_name)
     }
 
     /// Returns `true` if `text`, a name or a label, has one of `words` outside the words of `other_labels`.
@@ -714,6 +717,19 @@ mod tests {
         let labels = ["Various payments", "Cash placed in trust"];
 
         let expected_result = LineSort::NotCounted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_one_label_has_a_counted_word_next_to_a_word_that_does_not_count()
+     {
+        let name = "OtherPayments";
+        let labels = ["Loans and tools", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
 
         let result = unclear_sort(name, &labels);
 

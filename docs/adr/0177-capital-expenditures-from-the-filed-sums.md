@@ -356,6 +356,7 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
    assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
    If one label has a word such as "miners", no second label leaves the line out. A word such as "other" that the name also has
    does not have this effect, unless the label also has a counted word. A label file can repeat the name.
+   A label with a counted word that the name lacks also has this effect, such as "purchase of equipment and loans to affiliates".
 5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
    minerals. Neither does a label that names only the seller, such as "affiliate".
 6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer
@@ -374,8 +375,9 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
 The agent compared each of the 63 zeros with all filed investing lines of its period and their labels. None of these lines
 is a purchase of property.
 
-The Notes files hold only the labels of the statements. So the agent also ran 231 filings with their label files. If a repeated
-word of the name also stopped the zero, 5 zeros of 4 filings would be missing, such as the one of 0001933414-26-000144.
+The Notes files hold only the labels of the statements. So the agent also ran 231 filings with their label files. The
+exception in decision 4 keeps 5 zeros of 4 filings there, such as the one of 0001933414-26-000144. The agent compared each one
+with the investing lines of its filing. None of these lines is a purchase of property.
 
 **Consequences.**
 
