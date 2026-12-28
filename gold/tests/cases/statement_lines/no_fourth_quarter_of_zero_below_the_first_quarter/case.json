@@ -1,0 +1,6 @@
+{
+  "description": "Silver derived the fourth quarter of 2025. The first quarter has 50, but the newest nine months and the newest year are 0. The two zeros miss the 50, so the quarter has no trailing value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

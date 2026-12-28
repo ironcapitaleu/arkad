@@ -398,6 +398,15 @@ with the investing lines of its filing. None of these lines is a purchase of pro
   (0000804269-26-000029).
 - `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
 
+## Amendment 8: A Year with None Reported Fits Months of 0
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It limits the last sentence of decision 6. In gold, a year with none reported fits earlier months of 0, also if a filing
+reports this 0. If a filing reports this 0 and a shorter value with the same start is not 0, the two do not
+fit.
+[ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the
+reason and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
