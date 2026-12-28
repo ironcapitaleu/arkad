@@ -43,5 +43,59 @@
     "fiscal_year_end_month": 12,
     "sic": "7372",
     "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000006",
+    "name": "Example Short Year",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000007",
+    "name": "Example After Short Year",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000008",
+    "name": "Example Former Quarterly Filer",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000009",
+    "name": "Example IFRS Filer",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000010",
+    "name": "Example Two Lengths",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000011",
+    "name": "Example Weeks",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
   }
 ]

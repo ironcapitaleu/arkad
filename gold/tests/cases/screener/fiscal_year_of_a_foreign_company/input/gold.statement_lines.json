@@ -6,7 +6,8 @@
     "concept": "Revenue",
     "value": 320,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -15,7 +16,8 @@
     "concept": "Equity",
     "value": 450,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -24,7 +26,8 @@
     "concept": "Revenue",
     "value": 400,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -33,7 +36,8 @@
     "concept": "GrossProfit",
     "value": 240,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -42,7 +46,8 @@
     "concept": "OperatingIncome",
     "value": 120,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -51,7 +56,8 @@
     "concept": "PretaxIncome",
     "value": 100,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -60,7 +66,8 @@
     "concept": "NetIncome",
     "value": 80,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -69,7 +76,8 @@
     "concept": "ResearchDevelopment",
     "value": 40,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -78,7 +86,8 @@
     "concept": "OperatingCashFlow",
     "value": 130,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -87,7 +96,8 @@
     "concept": "CapitalExpenditures",
     "value": 30,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -96,7 +106,8 @@
     "concept": "CashAndEquivalents",
     "value": 60,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -105,7 +116,8 @@
     "concept": "ShortTermInvestments",
     "value": 40,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -114,7 +126,8 @@
     "concept": "LongTermDebt",
     "value": 250,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000001",
@@ -123,7 +136,8 @@
     "concept": "Equity",
     "value": 500,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000001-26-000001"
   },
   {
     "cik": "0000000002",
@@ -132,7 +146,8 @@
     "concept": "Revenue",
     "value": 200,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000002-26-000001"
   },
   {
     "cik": "0000000002",
@@ -141,7 +156,8 @@
     "concept": "NetIncome",
     "value": 20,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000002-26-000001"
   },
   {
     "cik": "0000000002",
@@ -150,7 +166,8 @@
     "concept": "Equity",
     "value": 90,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000002-26-000001"
   },
   {
     "cik": "0000000002",
@@ -159,7 +176,8 @@
     "concept": "Revenue",
     "value": 60,
     "derived": false,
-    "trailing_value": 60
+    "trailing_value": 60,
+    "filing_id": "sec:0000000002-26-000001"
   },
   {
     "cik": "0000000003",
@@ -168,7 +186,8 @@
     "concept": "Revenue",
     "value": 700,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000003-26-000001"
   },
   {
     "cik": "0000000003",
@@ -177,7 +196,8 @@
     "concept": "Equity",
     "value": 300,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000003-26-000001"
   },
   {
     "cik": "0000000003",
@@ -186,7 +206,8 @@
     "concept": "Revenue",
     "value": 70,
     "derived": false,
-    "trailing_value": 70
+    "trailing_value": 70,
+    "filing_id": "sec:0000000003-26-000001"
   },
   {
     "cik": "0000000003",
@@ -195,7 +216,8 @@
     "concept": "Equity",
     "value": 310,
     "derived": false,
-    "trailing_value": 310
+    "trailing_value": 310,
+    "filing_id": "sec:0000000003-26-000001"
   },
   {
     "cik": "0000000005",
@@ -204,6 +226,207 @@
     "concept": "NetIncome",
     "value": 70,
     "derived": false,
-    "trailing_value": null
+    "trailing_value": null,
+    "filing_id": "sec:0000000005-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-01-31",
+    "concept": "Revenue",
+    "value": 600,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 550,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 55,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 60,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 10,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Equity",
+    "value": 70,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "CashAndEquivalents",
+    "value": 5,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "ShortTermInvestments",
+    "value": 2,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "LongTermDebt",
+    "value": 8,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000006-26-000001"
+  },
+  {
+    "cik": "0000000007",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 1100,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000007-26-000001"
+  },
+  {
+    "cik": "0000000007",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 1200,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000007-26-000001"
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2023-09-30",
+    "concept": "Revenue",
+    "value": 10,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000008-26-000001"
+  },
+  {
+    "cik": "0000000008",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 50,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000008-26-000001"
+  },
+  {
+    "cik": "0000000009",
+    "block": "annual",
+    "period_end": "2018-12-31",
+    "concept": "Revenue",
+    "value": 90,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000009-26-000001"
+  },
+  {
+    "cik": "0000000009",
+    "block": "annual",
+    "period_end": "2018-12-31",
+    "concept": "Equity",
+    "value": 9,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000009-26-000001"
+  },
+  {
+    "cik": "0000000010",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000010-26-000001"
+  },
+  {
+    "cik": "0000000010",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 110,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000010-26-000001"
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2024-12-15",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000011-26-000001"
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2025-12-18",
+    "concept": "Revenue",
+    "value": 150,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000011-26-000001"
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2025-12-18",
+    "concept": "NetIncome",
+    "value": 15,
+    "derived": false,
+    "trailing_value": null,
+    "filing_id": "sec:0000000011-26-000001"
   }
 ]

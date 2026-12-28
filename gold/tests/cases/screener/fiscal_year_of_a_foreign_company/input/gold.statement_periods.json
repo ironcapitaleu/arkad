@@ -46,5 +46,71 @@
     "block": "annual",
     "period_end": "2025-12-31",
     "has_revenue": false
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-01-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000006",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000007",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000007",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000008",
+    "block": "quarterly",
+    "period_end": "2023-09-30",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000008",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000009",
+    "block": "annual",
+    "period_end": "2018-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000010",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000010",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2024-12-15",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000000011",
+    "block": "annual",
+    "period_end": "2025-12-18",
+    "has_revenue": true
   }
 ]

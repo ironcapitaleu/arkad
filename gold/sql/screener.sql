@@ -1,4 +1,4 @@
--- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies, gold.filings. Tickets: STA-711, STA-877, STA-999, STA-1140, STA-1185.
+-- Table: screener. Inputs: gold.statement_lines, gold.statement_periods, gold.shares, gold.companies, gold.filings, gold.mirror_standardized_facts. Tickets: STA-711, STA-877, STA-999, STA-1140, STA-1185.
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
 -- the four quarters up to the latest quarter. They sum the `trailing_value` of each line, which
@@ -103,6 +103,9 @@ WITH
   -- The companies whose latest report is a 20-F or a 40-F, and that have no quarter after their latest fiscal
   -- year. Their reports give years only. A company whose latest report is a 10-K or a 10-Q is not one of
   -- them, so without quarters its values stay null.
+  -- The latest fiscal year must be the one of the latest annual report. A company that changes to IFRS keeps old
+  -- years only, and an old year is no trailing twelve months. A Notes file gives the nearest month end as the
+  -- period of report, so the two dates can differ by up to 15 days.
   annual_companies AS (
     SELECT ends.cik, ends.year_end
     FROM (
@@ -114,15 +117,47 @@ WITH
       GROUP BY cik
     ) AS ends
     JOIN (
-      SELECT cik, form
+      SELECT cik, form, MAX(period_of_report) OVER (PARTITION BY cik) AS period_of_report
       FROM `${gold}.filings`
       QUALIFY ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC, accession_number DESC) = 1
     ) AS latest_report
       ON latest_report.cik = ends.cik
       AND latest_report.form IN ('20-F', '20-F/A', '40-F', '40-F/A')
-    WHERE ends.year_end IS NOT NULL
-      AND (ends.quarter_end IS NULL OR ends.quarter_end <= ends.year_end)
+      AND ends.year_end >= DATE_SUB(latest_report.period_of_report, INTERVAL 15 DAY)
+    WHERE ends.quarter_end IS NULL OR ends.quarter_end <= ends.year_end
   ),
+  -- The fiscal years of about twelve months, with their days. A period of eleven months also has four quarters in
+  -- silver, so the days decide, by the limits of `full_years` in `statement_lines.sql`. The days are those of the
+  -- fact behind the Revenue, or else behind the NetIncome.
+  full_years AS (
+    SELECT cik, period_end, days
+    FROM (
+      SELECT
+        line.cik,
+        line.period_end,
+        ARRAY_AGG(
+          DATE_DIFF(fact.period_end, fact.period_start, DAY)
+          ORDER BY line.concept = 'Revenue' DESC, fact.computed_at DESC, fact.period_start DESC
+          LIMIT 1
+        )[OFFSET(0)] AS days
+      FROM annual_companies
+      JOIN `${gold}.statement_lines` AS line
+        ON line.cik = annual_companies.cik
+        AND line.block = 'annual'
+        AND line.concept IN ('Revenue', 'NetIncome')
+      JOIN `${gold}.mirror_standardized_facts` AS fact
+        ON fact.cik = line.cik
+        AND fact.concept = line.concept
+        AND fact.period_end = line.period_end
+        AND fact.quarters = 4
+        AND fact.filing_id = line.filing_id
+        AND fact.value = line.value
+        AND ARRAY_LENGTH(fact.dimensions) = 0
+      GROUP BY line.cik, line.period_end
+    )
+    WHERE days BETWEEN 350 AND 380
+  ),
+  -- The balances of each fiscal year, and the flows of each full one.
   year_ttm AS (
     SELECT
       period.cik,
@@ -138,19 +173,29 @@ WITH
       MAX(IF(line.concept = 'NetIncome', line.value, NULL)) AS net_income,
       MAX(IF(line.concept = 'ResearchDevelopment', line.value, NULL)) AS research_development,
       MAX(IF(line.concept = 'OperatingCashFlow', line.value, NULL)) AS operating_cash_flow,
-      MAX(IF(line.concept = 'CapitalExpenditures', line.value, NULL)) AS capital_expenditures
+      MAX(IF(line.concept = 'CapitalExpenditures', line.value, NULL)) AS capital_expenditures,
+      MAX(full_years.days) AS year_days
     FROM annual_companies
     JOIN `${gold}.statement_periods` AS period
       ON period.cik = annual_companies.cik
+    LEFT JOIN full_years
+      ON full_years.cik = period.cik
+      AND full_years.period_end = period.period_end
     LEFT JOIN `${gold}.statement_lines` AS line
       ON line.cik = period.cik
       AND line.block = period.block
       AND line.period_end = period.period_end
+      AND (
+        full_years.cik IS NOT NULL
+        OR line.concept IN ('CashAndEquivalents', 'ShortTermInvestments', 'LongTermDebt', 'Equity')
+      )
     WHERE period.block = 'annual'
     GROUP BY period.cik, period.period_end
   ),
   period_ttm AS (
-    SELECT * FROM quarter_ttm WHERE cik NOT IN (SELECT cik FROM annual_companies)
+    SELECT *, CAST(NULL AS INT64) AS year_days
+    FROM quarter_ttm
+    WHERE cik NOT IN (SELECT cik FROM annual_companies)
     UNION ALL
     SELECT * FROM year_ttm
   ),
@@ -177,7 +222,8 @@ WITH
       AND latest_ends.period_end = period_ttm.period_end
   ),
   -- The TTM revenue that ends 355 to 375 days before the latest period. If more than one period
-  -- ends in that window, the one nearest to 365 days counts, then the later one.
+  -- ends in that window, the one nearest to 365 days counts, then the later one. The lengths of two fiscal years
+  -- differ by at most 10 days, as in `metrics.sql`.
   prior_revenue AS (
     SELECT
       latest.cik,
@@ -190,6 +236,7 @@ WITH
     JOIN period_ttm AS prior
       ON prior.cik = latest.cik
       AND DATE_DIFF(latest.period_end, prior.period_end, DAY) BETWEEN 355 AND 375
+      AND IFNULL(ABS(latest.year_days - prior.year_days) <= 10, TRUE)
     WHERE prior.revenue IS NOT NULL
     GROUP BY latest.cik
   ),

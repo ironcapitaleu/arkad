@@ -83,6 +83,39 @@ A screener that skips each derived `Revenue` moves CECO Environmental back by tw
   `Revenue` of such a period sets a quarter too, so this rule has no upper limit.
 - 21 added periods have no value, because their net income is not in the currency of the company.
 
+## Amendment 2: A Foreign Company Shows Its Latest Fiscal Year
+
+Date: 2026-12-28. Decided by: the agent of STA-1185
+([STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-28).
+
+**Reason.** A company that files only 20-F or 40-F has no quarter in gold. Item 4 of Amendment 1 ends the screener
+with a quarter, so such a company had no TTM value and no balance.
+
+**Decision.** This adds an exception to item 4 of Amendment 1.
+
+1. For a company whose latest filing is a 20-F, a 40-F, or an amendment of one, the screener ends with the latest
+   fiscal year. `latest_quarter_end` then holds the year end. The column keeps its name.
+2. The year must be the one of the latest report. A company that changes to IFRS keeps old years only.
+3. A quarter after the year wins over it.
+4. Only a year of 350 to 380 days gives TTM values. The growth follows
+   [ADR 0214](0214-revenue-growth-of-periods-of-one-length.md).
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the form of the latest filing decides** | A 10-K filer without quarters keeps `null`, so a gap in our data stays visible |
+| B: each company without quarters gets its year | The year hides a gap of a 10-K filer |
+| C: a new column for the year end | The contract and the frontend change, and each reader checks two dates |
+
+**Consequences.**
+
+- A reader of `latest_quarter_end` cannot assume a quarter end.
+- A share count dated more than 100 days before the year end stays out of the entry, as for a quarter.
+
+**Open question.** How many companies get values, and how many have a short year or an old one. No one measured it. The
+first build with this rule answers it.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for
