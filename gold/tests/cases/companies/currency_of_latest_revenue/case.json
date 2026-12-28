@@ -1,5 +1,5 @@
 {
-  "description": "The currency is the unit of the Revenue value with the latest period end. On a tie, the first unit in alphabetical order wins. A null value does not count.",
+  "description": "The currency is the unit of the Revenue value with the latest period end. On a tie without a value of Assets, the first unit in alphabetical order counts. A null value does not count.",
   "sql": "companies.sql",
   "mode": "select",
   "args": {}
