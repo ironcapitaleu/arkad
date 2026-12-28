@@ -36,8 +36,8 @@ The choice binds STA-1167, which turns on the OAuth server, and each later proje
    curl -H 'apikey: <publishable key>' https://<project_ref>.supabase.co/auth/v1/health
    ```
 
-2. **After the switch, a test on the real project comes before any user.** A test client gets an OAuth
-   token for a test account, and sends two requests with that same token:
+2. **After the switch, a test on the real project comes before a person connects an OAuth client.** A test
+   client gets an OAuth token for a test account, and sends two requests with that same token:
 
    1. `GET /user` must answer `200`. This shows that the token is valid.
    2. `PUT /user` must answer `403` with the error code `no_authorization`. An expired or false token
@@ -45,8 +45,9 @@ The choice binds STA-1167, which turns on the OAuth server, and each later proje
 
    If one answer differs, turn the OAuth server off.
 3. **`double_confirm_changes` stays `true` until that test passes in every project that
-   `supabase/config.toml` configures.** The file holds one value for all of them. On an older version,
-   this setting is what stops a client that changes the email address.
+   `supabase/config.toml` configures, and in `production`, which gets no push yet.** The file holds one
+   value for all of them. On an older version, this setting is what stops a client that changes the
+   email address.
 4. **No hook runs in Supabase Auth.**
 
 ## Options Considered
