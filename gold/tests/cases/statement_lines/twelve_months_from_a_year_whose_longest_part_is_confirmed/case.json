@@ -1,5 +1,5 @@
 {
-  "description": "The year is a filed sum, and its nine months are a confirmed alias. The filing proves both, so they fit, and the twelve months are 502 + 400 - 460.",
+  "description": "The year is a filed sum, and its nine months are a confirmed alias. The filer proves both values, so they fit, and the twelve months are 502 + 400 - 460.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}
