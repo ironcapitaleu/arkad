@@ -496,13 +496,13 @@ async fn should_reject_a_login_token_of_the_website_when_the_sign_in_is_on() {
 }
 
 #[tokio::test]
-async fn should_name_the_kind_of_the_token_in_the_detail_when_a_website_token_calls_and_the_sign_in_is_on()
+async fn should_give_the_kind_as_a_reason_in_the_detail_when_a_website_token_calls_and_the_sign_in_is_on()
  {
     let server = sign_in_server().await;
     let message = list_tools();
 
     let expected_result = json!(
-        "The API key is unknown, or the login token is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
+        "The API key is unknown, or the login token fails its check. A token fails if it is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
     );
 
     let answer = body_of(server.send(request(Some(LOGIN_TOKEN), &message)).await).await;

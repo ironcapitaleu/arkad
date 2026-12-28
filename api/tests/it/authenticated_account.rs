@@ -316,7 +316,7 @@ async fn should_answer_401_invalid_credentials_problem_when_the_verifier_rejects
             "type": "/errors/invalid_credentials",
             "title": "Invalid credentials",
             "status": 401,
-            "detail": "The API key is unknown, or the login token is malformed, expired, not signed by Supabase, or of a kind that this route does not accept.",
+            "detail": "The API key is unknown, or the login token fails its check. A token fails if it is malformed, expired, not signed by Supabase, or of a kind that this route does not accept.",
             "code": "invalid_credentials",
             "request_id": request_id,
         }),

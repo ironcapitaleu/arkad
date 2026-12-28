@@ -211,12 +211,12 @@ async fn should_answer_401_invalid_credentials_when_an_oauth_client_lists_the_ke
 }
 
 #[tokio::test]
-async fn should_name_the_kind_of_the_token_in_the_detail_when_an_oauth_client_lists_the_keys() {
+async fn should_give_the_kind_as_a_reason_in_the_detail_when_an_oauth_client_lists_the_keys() {
     let repository = Arc::new(FakeApiKeyRepository::default());
     let authorization = format!("Bearer {OAUTH_TOKEN}");
 
     let expected_result = json!(
-        "The API key is unknown, or the login token is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
+        "The API key is unknown, or the login token fails its check. A token fails if it is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
     );
 
     let response = get_api_keys(state(&repository), &authorization).await;
