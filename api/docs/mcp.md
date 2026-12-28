@@ -52,13 +52,22 @@ If the client does not use the tools on its own, name Arkadic in the question.
 A connected client can call `/mcp` and read the profile of your account, such as the email address. It
 cannot change the account, and it cannot read, create, or revoke an API key.
 
-To end the access, disconnect the connector in the client. In Claude, open your connectors, select the
-connector, then select `Disconnect`. On a Team or Enterprise plan, `Remove` ends the access of every
-member. The last token of a client can work for one more hour.
+To end the access, disconnect the connector in the client. In Claude:
 
-The website has no list of the clients that you allowed. If you allowed the wrong client, disconnect it
-first. Then send a maintainer the name and the host from the page, and the time when you selected
-`Allow`. The maintainer finds the client in Supabase, under "Authentication", then "OAuth Apps".
+1. Open your connectors.
+2. Select the connector, then select `Disconnect`.
+
+On a Team or Enterprise plan, `Remove` ends the access of every member
+([Manage or disconnect a connector](https://claude.com/docs/connectors/getting-started#manage-or-disconnect-a-connector),
+accessed 2026-12-28). The last token of a client can work for one more hour.
+
+The website has no list of the clients that you allowed. If you allowed the wrong client:
+
+1. If the client can disconnect Arkadic, disconnect it. A foreign client can keep its access after that.
+2. Send a maintainer the name and the host that the page showed, and the time when you selected `Allow`.
+
+The maintainer finds the client in Supabase, under "Authentication", then "OAuth Apps". No test shows yet
+which step ends the access of such a client.
 
 ## Create a Key
 
