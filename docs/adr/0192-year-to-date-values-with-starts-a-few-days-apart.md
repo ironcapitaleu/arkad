@@ -126,7 +126,8 @@ Measured on 2026-12-27 on the same silver values, with the old and the new SQL:
   the build `0971f019-98d6-4c28-be9b-6398074bd4bd`.
   The query below gives the table.
 - The 10-Q `0001185185-25-002043` of Hooker Furnishings.
-- Amendment 1: the same tables and `mirror_filings`, read on 2026-12-28. Of Hooker Furnishings, the 10-K
+- Amendment 1: the same tables and `mirror_filings`, read on 2026-12-28 from the build
+  `e93ba20c-c876-4a52-8578-3c42e564ab83`. Of Hooker Furnishings, the 10-K
   `0001185185-26-001420` and the 10-Q `0001185185-26-005971`. Of Glatfelter, the filings `0000041719-25-000110` and
   `0000041719-23-000005`. Of Johnson Controls, the filings `0000833444-17-000060` and `0000833444-16-000120`.
 
