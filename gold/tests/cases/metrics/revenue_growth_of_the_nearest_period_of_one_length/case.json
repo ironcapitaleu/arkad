@@ -1,0 +1,6 @@
+{
+  "description": "Two earlier periods end 355 to 375 days earlier. The nearest one has 61 days and the other one 92, so the growth uses the one of 92 days.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -28,8 +28,8 @@ WITH
     GROUP BY period.cik, period.block, period.period_end
   ),
   -- The days of the period behind each revenue. A quarter that `statement_lines` derives has no fact, so its days run from the
-  -- previous period end of the block. NULL if that end lies more than 137 days earlier, the longest period that silver counts
-  -- as one quarter.
+  -- previous period end of the block, as `statement_lines` counts them. If a filing gives the value for two starts, the fact
+  -- that `statement_lines` picks counts.
   revenue_periods AS (
     SELECT
       line.cik,
@@ -37,8 +37,12 @@ WITH
       line.period_end,
       ANY_VALUE(line.value) AS revenue,
       IFNULL(
-        MAX(DATE_DIFF(fact.period_end, fact.period_start, DAY) + 1),
-        ANY_VALUE(IF(line.derived AND line.days_since_previous_end <= 137, line.days_since_previous_end, NULL))
+        ARRAY_AGG(
+          DATE_DIFF(fact.period_end, fact.period_start, DAY) + 1 IGNORE NULLS
+          ORDER BY fact.computed_at DESC, fact.period_start DESC
+          LIMIT 1
+        )[SAFE_OFFSET(0)],
+        ANY_VALUE(IF(line.derived, line.days_since_previous_end, NULL))
       ) AS days
     FROM (
       SELECT
@@ -73,8 +77,8 @@ WITH
   ),
   -- The revenue of the period that ends 355 to 375 days earlier in the same block. If more than
   -- one period ends in that window, the period nearest to 365 days counts, then the later one.
-  -- The two periods differ by at most 10 days, so a transition period of 11 months has no growth against a year. A year of 53
-  -- weeks is 7 days longer than one of 52 weeks. If the days of one period are not known, the growth stays.
+  -- The lengths of the two periods differ by at most 10 days, so a transition period of 11 months has no growth against a year. A year of 53
+  -- weeks is 7 days longer than one of 52 weeks. If a length is not known, the query does not compare the lengths.
   prior_revenue AS (
     SELECT
       current_period.cik,
