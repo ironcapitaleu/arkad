@@ -1,5 +1,5 @@
 {
-  "description": "A foreign company files each segment value in CNY and USD. Only the values in the currency of the company count, also if the USD value is higher, such as a smaller loss.",
+  "description": "A foreign company files each segment value in CNY and USD. Only the values in the currency of the company count, also if the USD value is higher, such as a smaller loss. Company 5: the entries add up to its revenue in VND, so all of them stay, although one equals the sum of the others. Its revenue in USD is smaller, and it does not count.",
   "sql": "segments.sql",
   "mode": "select",
   "args": {}

@@ -225,24 +225,19 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
-  -- The one-year `Revenue` of each company, in the unit of its latest value, as in `statement_lines`.
-  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
-  -- excess, so step 6 keeps more entries.
+  -- The one-year `Revenue` of each company, in the currency of the company file. If two years with one
+  -- end differ in their start, the larger value counts. It gives the smaller excess, so step 6 keeps more
+  -- entries.
   company_revenues AS (
-    SELECT cik, period_end, MAX(value) AS value
-    FROM (
-      SELECT
-        cik,
-        period_end,
-        quarters,
-        value,
-        unit,
-        FIRST_VALUE(unit) OVER (PARTITION BY cik ORDER BY period_end DESC, unit) AS currency
-      FROM `${gold}.mirror_standardized_facts`
-      WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
-    ) AS revenue_facts
-    WHERE quarters = 4 AND unit = currency
-    GROUP BY cik, period_end
+    SELECT facts.cik, facts.period_end, MAX(facts.value) AS value
+    FROM `${gold}.mirror_standardized_facts` AS facts
+    LEFT JOIN `${gold}.companies` AS companies ON companies.cik = facts.cik
+    WHERE facts.concept = 'Revenue'
+      AND ARRAY_LENGTH(facts.dimensions) = 0
+      AND facts.value IS NOT NULL
+      AND facts.quarters = 4
+      AND facts.unit = IFNULL(companies.currency, 'USD')
+    GROUP BY facts.cik, facts.period_end
   ),
   -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
   -- the company. `tolerance` is the rounding unit of the values: a million, a thousand, or one. A

@@ -1,8 +1,8 @@
 -- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877, STA-1187.
 -- One row per company with a 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one. A company that files
--- only 20-F, 40-F, and their amendments has a row only if it has a standardized value in its currency.
--- A foreign company that always reported in IFRS has none. `mirror_filings` holds no other form. The latest filing has the latest filing date, then the latest acceptance time,
--- then the highest accession number.
+-- only 20-F, 40-F, and their amendments has a row only if it has a `Revenue` or `NetIncome` in its
+-- currency. `mirror_filings` holds only these forms and their amendments. The latest filing has the
+-- latest filing date, then the latest acceptance time, then the highest accession number.
 WITH
   latest_filings AS (
     SELECT
@@ -27,7 +27,7 @@ WITH
   ),
   -- The unit of the Revenue value with the latest period end. On a tie, the first unit in
   -- alphabetical order. A company without a Revenue value has the currency USD.
-  -- `statement_lines.sql` and the revenues of `segments.sql` must pick the unit of the lines by the same rule.
+  -- `statement_lines.sql` must pick the unit of the lines by the same rule.
   currencies AS (
     SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM `${gold}.mirror_standardized_facts`
@@ -68,12 +68,15 @@ LEFT JOIN `${gold}.tickers` AS tickers USING (cik)
 LEFT JOIN currencies USING (cik)
 LEFT JOIN templates USING (cik)
 WHERE NOT latest_filings.files_only_foreign_forms
-  -- `statement_lines.sql` shows only values in the currency of the company, so a value in another unit fills no line.
+  -- `statement_periods.sql` takes the period ends from these two concepts, and `statement_lines.sql`
+  -- shows only values in the currency of the company. Without such a value, every line is empty.
   OR latest_filings.cik IN (
     SELECT facts.cik
     FROM `${gold}.mirror_standardized_facts` AS facts
     LEFT JOIN currencies USING (cik)
-    WHERE facts.value IS NOT NULL
+    WHERE facts.concept IN ('Revenue', 'NetIncome')
+      AND facts.quarters IN (1, 4)
+      AND facts.value IS NOT NULL
       AND ARRAY_LENGTH(facts.dimensions) = 0
       AND facts.unit = IFNULL(currencies.currency, 'USD')
   )

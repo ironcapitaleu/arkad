@@ -30,8 +30,8 @@ The files cover two groups of companies
 - Every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`, `10-QT`) and an amendment
   of one of these forms count too.
 - Every foreign company that files only 20-F, 40-F, and their amendments, if it has at least one
-  standardized value in its currency. A company that always reported in IFRS has none, because silver
-  standardizes US GAAP only.
+  standardized `Revenue` or `NetIncome` in its currency. These two concepts give the period ends of the file.
+  A company that always reported in IFRS has none, because silver standardizes US GAAP only.
 
 `companies.json`, `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 companies of the first group.

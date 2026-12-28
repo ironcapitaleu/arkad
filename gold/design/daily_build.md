@@ -14,7 +14,7 @@ Four ADRs hold the decisions behind this design:
 - [ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md): the export job
   publishes one archive, and the Pages build of the frontend fetches it.
 - [ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md): the files cover
-  every company with a 10-K or 10-Q in silver, and each foreign company with a standardized value.
+  every company with a 10-K or 10-Q in silver, and each foreign company with a `Revenue` or `NetIncome` in its currency.
 
 ## Terms
 
@@ -995,11 +995,12 @@ members.
 ## Coverage
 
 The files cover every company with a 10-K or 10-Q in silver, and each foreign company with a
-standardized value, as [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
+`Revenue` or `NetIncome` in its currency, as [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
 ([ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)).
 
 - On 2026-12-04, silver in development holds 15,298 companies with a 10-K or 10-Q. Their first filing is
-  from 2009-04-15. On 2026-12-28, 952 foreign companies have a standardized value.
+  from 2009-04-15. On 2026-12-28, 952 foreign companies have a standardized
+  value of any concept.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
   files, the two list files, and `layouts.json`.
 
