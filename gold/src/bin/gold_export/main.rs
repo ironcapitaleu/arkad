@@ -160,13 +160,14 @@ fn log_plausibility(release: &Release) {
 
 /// Reads the answer key and returns an empty benchmark report. If the read fails, the job warns and
 /// runs no benchmark.
-async fn start_benchmark(store: &GcsReleaseStore) -> Option<BenchmarkReport> {
+async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<BenchmarkReport> {
     new_benchmark_report(store)
         .await
         .inspect_err(|error| {
             tracing::warn!(
                 event = "answer_key_read_failed",
                 message = "The export job did not read the answer key, so it scores no figure",
+                bucket,
                 error = %error,
             );
         })
@@ -238,9 +239,9 @@ async fn run(
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
-    let mut benchmark = match &benchmarks {
-        Some(benchmarks) => start_benchmark(benchmarks).await,
-        None => None,
+    let mut benchmark = match (&benchmarks, &settings.benchmarks_bucket) {
+        (Some(benchmarks), Some(bucket)) => start_benchmark(benchmarks, bucket).await,
+        _ => None,
     };
     let (manifest, report) =
         export(&source, &store, &settings.build_id, benchmark.as_mut()).await?;

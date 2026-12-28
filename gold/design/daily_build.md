@@ -810,6 +810,7 @@ The job reads these environment variables:
 - `ARKAD_FILES_BUCKET`: the bucket of the releases.
 - `GOLD_BUILD_ID`: the build ID, which `daily-run` sets as a run override.
 - `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks. If it is unset or empty, the job scores no release.
+  If it names the bucket of the releases, the job fails at startup, because anyone can read that bucket.
 
 The job names the release `<as_of>-<build_id>`. It reads `as_of` from the body of `companies.json`.
 

@@ -45,7 +45,8 @@ impl Settings {
     /// # Errors
     ///
     /// Returns a [`SettingError`] if a required value is missing or empty, if the table is not
-    /// `project.dataset.table`, or if the build ID is not valid.
+    /// `project.dataset.table`, if the build ID is not valid, or if the bucket of the benchmarks is
+    /// the bucket of the releases.
     pub fn new(
         table: Option<String>,
         bucket: Option<String>,
@@ -67,11 +68,15 @@ impl Settings {
             }
         };
         let build_id = BuildId::new(&build_id)?;
+        let benchmarks_bucket = benchmarks_bucket.filter(|bucket| !bucket.is_empty());
+        if benchmarks_bucket.as_ref() == Some(&bucket) {
+            return Err(SettingError::SharedBucket { bucket });
+        }
         Ok(Self {
             table,
             bucket,
             build_id,
-            benchmarks_bucket: benchmarks_bucket.filter(|bucket| !bucket.is_empty()),
+            benchmarks_bucket,
         })
     }
 }
@@ -105,6 +110,13 @@ pub enum SettingError {
     /// Passes through: prints the inner error as it is, because this layer adds no fact.
     #[error(transparent)]
     InvalidBuildId(#[from] BuildIdError),
+    /// The benchmarks and the releases name the same bucket. Anyone can read the releases, and the
+    /// benchmarks are private.
+    #[error("[SharedBucket] The benchmarks and the releases share the bucket '{bucket}'")]
+    SharedBucket {
+        /// The name of the bucket.
+        bucket: String,
+    },
 }
 
 #[cfg(test)]
@@ -193,6 +205,22 @@ mod tests {
         });
 
         let result = Settings::new(table, bucket, build_id, None);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_fail_when_the_benchmarks_share_the_bucket_of_the_releases() {
+        let table = Some("arkad-dev-516509.exports.files".to_owned());
+        let bucket = Some("arkad-dev-516509-files".to_owned());
+        let build_id = Some("run_1".to_owned());
+        let benchmarks_bucket = Some("arkad-dev-516509-files".to_owned());
+
+        let expected_result = Err(SettingError::SharedBucket {
+            bucket: "arkad-dev-516509-files".to_owned(),
+        });
+
+        let result = Settings::new(table, bucket, build_id, benchmarks_bucket);
 
         assert_eq!(result, expected_result);
     }
