@@ -20,11 +20,11 @@ use super::filing::EntityId;
 use super::period::Period;
 use super::unit::Unit;
 
-/// The largest gap between the net income and the comprehensive income at which the rule needs no other filing, in
-/// basis points of the net income: 25%.
+/// The largest gap between the net income and another amount at which the amount is near it, in basis points of the
+/// net income: 25%.
 ///
-/// If the gap is larger, the comprehensive income is often the wrong value: a filer can also put its element on
-/// the line "Other comprehensive income".
+/// If the gap to the comprehensive income is larger, the comprehensive income is often the wrong value: a filer can also
+/// put its element on the line "Other comprehensive income".
 const NEAR_NET_INCOME_BASIS_POINTS: u32 = 2_500;
 
 const NET_INCOME: CanonicalElementKind = IncomeStatementConcept::NetIncome.element();
@@ -60,12 +60,13 @@ type YearStart<'a> = (&'a EntityId, Date, &'a Unit);
 ///
 /// A value that differs from the net income by at most 25% also goes if its sum fits no filing and one of these holds:
 ///
-/// - Another filing has a mislabeled total for the same period. The comprehensive income has the sign of the value and is
-///   within 25% of the net income of a filing.
-/// - The value is the first nine months of a year with a mislabeled total, and no filing gives the comprehensive income of
-///   the nine months.
+/// - Another filing has a mislabeled total for the same period.
+/// - The value is the first nine months of a year with a mislabeled total.
 ///
-/// Otherwise [`derive_q4`](super::period_identity::derive_q4) would subtract a total from a correct year.
+/// If a filing gives the comprehensive income of the period, it must have the sign of the value and be within 25% of the
+/// net income of a filing. Otherwise the comprehensive income can hold an error, and the value stays.
+///
+/// If the nine months stayed, [`derive_q4`](super::period_identity::derive_q4) would subtract a total from a correct year.
 #[must_use]
 pub fn without_mislabeled_totals(candidates: &[Candidate]) -> Cow<'_, [Candidate]> {
     let lines: Vec<Candidate> = candidates
@@ -77,14 +78,15 @@ pub fn without_mislabeled_totals(candidates: &[Candidate]) -> Cow<'_, [Candidate
     let values = PeriodValues::new(&lines);
     let is_mislabeled =
         |candidate: &Candidate| is_mislabeled_total(candidate, &values).unwrap_or(false);
-    if !lines.iter().any(is_mislabeled) {
+    let mislabeled: Vec<&Candidate> = lines.iter().filter(|line| is_mislabeled(line)).collect();
+    if mislabeled.is_empty() {
         return Cow::Borrowed(candidates);
     }
-    let mislabeled = || lines.iter().filter(|line| is_mislabeled(line));
-    let years = mislabeled()
+    let years = mislabeled
+        .iter()
         .filter_map(|line| start_of(line, YEAR_LENGTH))
         .collect();
-    let periods = mislabeled().map(Candidate::series_key).collect();
+    let periods = mislabeled.iter().map(|line| line.series_key()).collect();
     let kept = candidates.iter().filter(|candidate| {
         !is_mislabeled(candidate)
             && !is_doubtful(candidate, &years, &periods, &values).unwrap_or(false)
@@ -120,9 +122,10 @@ fn is_mislabeled_total(candidate: &Candidate, values: &PeriodValues) -> Option<b
 
 /// Returns `true` if `candidate` is near the net income, and no filing proves it, and one of these holds:
 ///
-/// - It is the first nine months of one of the mislabeled `years`, and no filing gives the comprehensive income.
-/// - Another filing has a mislabeled total for the period, so its key is one of `periods`. The comprehensive income must
-///   have the sign of `candidate` and be near the net income of a filing. Otherwise it can hold an error.
+/// - It is the first nine months of one of the mislabeled `years`.
+/// - Another filing has a mislabeled total for the period, so its key is one of `periods`.
+///
+/// If the period has a comprehensive income, it must have the sign of `candidate` and be near the net income of a filing.
 fn is_doubtful(
     candidate: &Candidate,
     years: &BTreeSet<YearStart<'_>>,
@@ -155,9 +158,9 @@ fn is_doubtful(
             let is_near_any = values
                 .of_all_filings(&key, NET_INCOME)
                 .any(|other| is_near_net_income(total, other));
-            is_of_period && has_same_sign && is_near_any
+            has_same_sign && is_near_any
         }
-        None => is_of_year,
+        None => true,
     };
     Some(!fits_a_total && is_unproven && is_near_net_income(value, net_income))
 }
@@ -473,7 +476,8 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_nine_months_near_the_net_income_when_their_sum_fits() {
+    fn should_keep_the_nine_months_near_the_net_income_when_a_filing_gives_their_comprehensive_income()
+     {
         let mut candidates = candidates_of(&MISLABELED_YEAR);
         candidates.extend(nine_months_of(&[
             (1, NetIncome, Some("733305")),
@@ -548,14 +552,58 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_nine_months_near_the_net_income_when_their_year_is_correct() {
-        let mut candidates = candidates_of(&MISLABELED_YEAR[2..]);
+    fn should_keep_the_nine_months_near_the_net_income_when_only_another_year_is_mislabeled() {
+        let earlier = Period::Duration(
+            Duration::from_dates(date(2022, 10, 2), date(2023, 7, 1))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let nine_months = nine_months_of(&[
+            (1, NetIncome, Some("733305")),
+            (1, OtherComprehensiveIncome, Some("859671")),
+        ]);
+        let mut candidates = candidates_of(&MISLABELED_YEAR);
+        candidates.extend(nine_months.into_iter().map(|row| Candidate {
+            period: earlier,
+            ..row
+        }));
+
+        let expected_result = vec!["116177".to_owned(), "859671".to_owned()];
+
+        let result = without_mislabeled_totals(&candidates);
+
+        assert_eq!(amounts(&result), expected_result);
+    }
+
+    #[test]
+    fn should_keep_a_value_near_the_net_income_when_an_older_filing_gives_its_sum() {
+        let candidates = candidates_of(&[
+            (1, NetIncome, Some("1000")),
+            (1, ComprehensiveIncome, Some("1900")),
+            (2, NetIncome, Some("1000")),
+            (2, OtherComprehensiveIncome, Some("900")),
+            (3, NetIncome, Some("1000")),
+            (3, OtherComprehensiveIncome, Some("1050")),
+            (3, ComprehensiveIncome, Some("1050")),
+        ]);
+
+        let expected_result = vec!["900".to_owned()];
+
+        let result = without_mislabeled_totals(&candidates);
+
+        assert_eq!(amounts(&result), expected_result);
+    }
+
+    #[test]
+    fn should_drop_the_nine_months_when_a_later_filing_gives_another_total_near_the_net_income() {
+        let mut candidates = candidates_of(&MISLABELED_YEAR);
         candidates.extend(nine_months_of(&[
             (1, NetIncome, Some("733305")),
             (1, OtherComprehensiveIncome, Some("859671")),
+            (2, NetIncome, Some("733305")),
+            (2, ComprehensiveIncome, Some("861000")),
         ]));
 
-        let expected_result = vec!["116177".to_owned(), "859671".to_owned()];
+        let expected_result = vec!["116177".to_owned()];
 
         let result = without_mislabeled_totals(&candidates);
 

@@ -58,23 +58,30 @@ for the fourth quarter of 2012, from 116 million for the year less 860 million f
 **Decision.** An other comprehensive income within 25% of the net income also gives way if its sum fits no filing and one of
 these holds:
 
-1. It is the first nine months of a year with a mislabeled total, and no filing gives the comprehensive income of the nine
-   months. The nine months and the fourth quarter stay empty.
-2. Another filing has a mislabeled total for the same period. The comprehensive income has the sign of the value and is
-   within 25% of the net income of a filing. Without these two tests, a wrong digit in 0001493152-23-021506 and a wrong
-   sign in 0001213900-16-011299 made figures worse.
+1. It is the first nine months of a year with a mislabeled total.
+2. Another filing has a mislabeled total for the same period.
 
-**Effect.** The rules before and after this amendment ran on all values of the five income lines.
+If a filing gives the comprehensive income of the period, it must have the sign of the value and be within 25% of the net
+income of a filing. Without these two tests, a wrong digit in 0001493152-23-021506 and a wrong sign in
+0001213900-16-011299 made figures worse.
 
-- 78 values of nine months become empty at 62 entities. Each one is within 21% of the net income. The comprehensive
-  income that a rule had derived from it, about twice the net income, becomes empty too.
+If no filing gives the comprehensive income of the nine months, the nine months and the fourth quarter stay empty.
+
+**Effect.** Measured on 2026-12-28 on the `candidates` dataset of `development`. The rules before and after this amendment ran
+on all values of the five income lines.
+
+- 78 values of nine months become empty. Each one is within 21% of the net income. The comprehensive income that a rule had
+  derived from it, about twice the net income, becomes empty too.
 - 18 derived fourth quarters become empty. Of the 16 quarters in "Consequences", 13 are now empty. Two stay because they are
   correct. In the last one, 0001662574 for 2017, no filing gives a comprehensive income, and the value moves by less than 1%.
-- 19 values of the other comprehensive income get another value. 16 of them now fit the net income and the comprehensive
-  income. The one of 0001368622 for its fiscal year 2015 is still a total. The two of 0000937556 for 2016 and 2017 subtract a
-  restated net income from an older total. These three are closer to the correct value than before, but still wrong.
+- 25 values of the other comprehensive income get another value, and each one is closer to the correct value. Seven are
+  still not exact. 0001368622 for its fiscal year 2015 is still a total. For 0000924805, 0000937556, 0001547996, and
+  0001648636, the roll-up subtracts a restated net income from an older total.
 - No period gets a new difference between the three lines.
 - `TRANSFORM_VERSION` goes to 75.
+
+**Open question.** Can a quarter or a half year give way too if the year of the same filer is mislabeled? Many of them are
+near the net income. A measured count of correct values that such a rule drops answers it.
 
 ## Options Considered
 
@@ -124,8 +131,8 @@ with the values of the filing. So the chosen option keeps one value that "Within
 
 ## Open Questions
 
-- Can a quarter or a half year give way too if the year of the same filer is mislabeled? Many of them are near the net
-  income. A measured count of correct values that such a rule drops answers it.
+- Can the nine months give way too if the year of the same filer is mislabeled? A measured count of correct nine
+  months that such a rule drops answers it.
 
 ## Sources
 

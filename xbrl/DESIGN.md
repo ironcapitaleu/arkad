@@ -4427,10 +4427,11 @@ after `core::contradicted_total::without_contradicted_totals`
 - **Replacement.** If another filing has a value that is left, it counts. Otherwise
   `core/roll-up/comprehensive-income@1` can derive it.
 - **Doubtful values.** A value within 25% of the net income also goes if its sum fits no filing and one of these holds:
-  - Another filing has a mislabeled total for the same period. The comprehensive income has the sign of the value and is
-    within 25% of the net income of a filing.
-  - The value is the first nine months of a year with a mislabeled total, and no filing gives the comprehensive income of
-    the nine months. The fourth quarter then stays empty, because the year less a total is wrong.
+  - Another filing has a mislabeled total for the same period.
+  - The value is the first nine months of a year with a mislabeled total. The fourth quarter then stays empty, because the
+    year less a total is wrong.
+- **Comprehensive income of a doubtful value.** If a filing gives one, it must have the sign of the value and be within 25%
+  of the net income of a filing. Otherwise the comprehensive income can hold an error, and the value stays.
 - **Equal values whose sum fits** stay. An example is a net income of zero.
 - **Values.** The value of a filing meets the net income and the comprehensive income of that filing. For each one that
   the filing lacks, the newest value of all filings counts. Values with dimensions never count. If a conflict blocks one

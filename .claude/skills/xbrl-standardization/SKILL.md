@@ -171,7 +171,8 @@ along the tree must not compute it.
 - `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
   total of costs that its parts and the income contradict.
 - `core::mislabeled_total::without_mislabeled_totals` runs next. It drops an other comprehensive income that is the
-  comprehensive income or the net income. It also drops the nine months of such a year if nothing proves them.
+  comprehensive income or the net income. It also drops a value near the net income if the period, or the year of the nine
+  months, holds such a total.
   `xbrl/DESIGN.md`, "Mislabeled Total", holds the tests.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
