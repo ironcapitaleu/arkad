@@ -117,10 +117,18 @@ The read stops at:
 | `no_such_line` | The report has no such line | Empty |
 | `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
 
-A `quarterly` row holds the amount of the three months, never the year to date. If no report shows this amount,
-subtract two filed amounts, such as the year less the first nine months. The answer is then `filed`, and `accession`
-names the later report. Earnings per share allow no such subtraction, because the number of shares changes. If no report
-shows them for a quarter, the answer is `no_such_line`. Never copy our derived quarter.
+A `quarterly` row of a flow, such as `Revenue`, holds the amount of the quarter, never the year to date. A row of a
+balance, such as `Assets`, holds the amount at the end of the quarter.
+
+If no report shows the amount of the quarter, subtract two filed amounts, such as the year less the first nine months.
+The answer is then `filed`, and `accession` names the later report. Never copy our derived quarter. Two limits apply:
+
+- Both amounts must have the same basis. If the later report changes the basis or corrects the earlier months, use the
+  two amounts of one basis. If the filings do not show both, the answer is `no_single_value`. A difference below zero
+  for a payment, such as `CapitalExpenditures`, is a sign of such a change
+  ([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
+- Earnings per share allow no subtraction, because the number of shares changes. If no report shows them for the
+  quarter, the answer is `no_such_line`.
 
 `BenchmarkReport` gives each row of the key an outcome:
 

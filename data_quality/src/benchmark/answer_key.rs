@@ -29,7 +29,8 @@ pub struct KeyEntry {
     pub ticker: String,
     /// The CIK of the company.
     pub cik: u64,
-    /// The accession number of the report that holds the figure.
+    /// The accession number of the report that holds the figure, or of the later report if two filed
+    /// amounts give it.
     pub accession: String,
     /// The end of the period. Two entries are of the same period if they have the same kind and their
     /// dates are at most 7 days apart.
@@ -559,9 +560,15 @@ mod tests {
     fn should_return_an_error_when_the_kind_of_the_period_is_blank() {
         let text = format!("{HEADER},period_kind\n{START},Revenue,filed,1000,,\n");
 
+        let expected_reason = "unknown variant ``, expected `annual` or `quarterly`";
+
         let result = AnswerKey::from_csv(&text);
 
-        assert!(matches!(result, Err(AnswerKeyError::InvalidKeyRow { .. })));
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
     }
 
     #[test]

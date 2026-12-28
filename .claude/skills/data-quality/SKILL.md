@@ -92,7 +92,8 @@ which subtotal is the operating income of a filer that uses no known element for
    "Benchmark". Each row names its accession number.
 2. Never copy our own figure into the key. A key from our output always agrees with it.
 3. If the report has no such line, the answer is `no_such_line`. If the report allows more than one figure, the
-   answer is `no_single_value`. If nobody read the figure, the answer is `open`.
+   answer is `no_single_value`. If nobody read the figure, the answer is `open`. For a quarter that no report shows,
+   follow `data_quality/DESIGN.md`, "Benchmark".
 4. If our figure and the key differ, read the filing again before you change one of them. The key can be wrong too.
 5. Never put the key, the scores, or the reports in a public place, such as this repository, a PR, or the bucket of the
    releases ([ADR 0190](../../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)). In a PR, say
