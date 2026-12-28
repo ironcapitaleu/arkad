@@ -1,0 +1,6 @@
+{
+  "description": "A foreign company that files each value of its latest year in CNY and in USD has the currency CNY.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

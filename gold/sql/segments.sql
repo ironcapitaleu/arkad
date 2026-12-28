@@ -518,7 +518,7 @@ WITH
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY members.cik, members.axis, members.shown_member
       ORDER BY
-        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A') DESC,
         filings.period_of_report DESC,
         filings.filed DESC,
         filings.accepted DESC,

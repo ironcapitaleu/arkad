@@ -1,7 +1,7 @@
--- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877.
--- One row per company with a 10-K or 10-Q.
--- `mirror_filings` holds only 10-K, 10-Q, 10-KT, 10-QT, and their amendments, so each CIK in it
--- is a company. The latest filing has the latest filing date, then the latest acceptance time,
+-- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-877, STA-1187.
+-- One row per company with a 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one. A company that files
+-- only 20-F, 40-F, and their amendments has a row only if it has a standardized value. A foreign company
+-- that reports in IFRS has none. `mirror_filings` holds no other form. The latest filing has the latest filing date, then the latest acceptance time,
 -- then the highest accession number.
 WITH
   latest_filings AS (
@@ -19,7 +19,8 @@ WITH
         sic IGNORE NULLS
         ORDER BY filed DESC, accepted DESC, accession_number DESC LIMIT 1
       )[SAFE_OFFSET(0)] AS sic,
-      MAX(filed) AS latest_filed
+      MAX(filed) AS latest_filed,
+      LOGICAL_AND(form IN ('20-F', '20-F/A', '40-F', '40-F/A')) AS files_only_foreign_forms
     FROM `${gold}.mirror_filings`
     WHERE cik IS NOT NULL
     GROUP BY cik
@@ -45,7 +46,7 @@ WITH
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY filings.cik
       ORDER BY
-        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A') DESC,
         filings.period_of_report DESC,
         filings.filed DESC,
         filings.accepted DESC,
@@ -66,3 +67,9 @@ FROM latest_filings
 LEFT JOIN `${gold}.tickers` AS tickers USING (cik)
 LEFT JOIN currencies USING (cik)
 LEFT JOIN templates USING (cik)
+WHERE NOT latest_filings.files_only_foreign_forms
+  OR latest_filings.cik IN (
+    SELECT cik
+    FROM `${gold}.mirror_standardized_facts`
+    WHERE value IS NOT NULL
+  )

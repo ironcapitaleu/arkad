@@ -1,4 +1,4 @@
--- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Tickets: STA-710, STA-998, STA-1140.
+-- Table: statement_periods. Inputs: gold.mirror_standardized_facts, gold.mirror_filings. Tickets: STA-710, STA-998, STA-1140, STA-1187.
 -- One row per period of the statements of a company: per CIK, block, and period end.
 -- gold/DESIGN.md, "`financials`", defines the period ends of both blocks.
 WITH
@@ -15,7 +15,7 @@ WITH
   annual_reports AS (
     SELECT DISTINCT cik, period_of_report
     FROM `${gold}.mirror_filings`
-    WHERE form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
+    WHERE form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A')
       AND period_of_report IS NOT NULL
   ),
   -- An annual period end lies within 7 days of the period of report of an annual report. A period

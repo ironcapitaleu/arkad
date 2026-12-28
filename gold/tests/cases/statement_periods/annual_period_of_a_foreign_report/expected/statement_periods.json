@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000888001",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000888001",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000888002",
+    "block": "annual",
+    "period_end": "2023-12-31",
+    "has_revenue": true
+  },
+  {
+    "cik": "0000888002",
+    "block": "annual",
+    "period_end": "2024-12-31",
+    "has_revenue": true
+  }
+]

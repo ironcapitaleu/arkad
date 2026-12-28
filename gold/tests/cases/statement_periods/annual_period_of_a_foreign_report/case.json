@@ -1,0 +1,6 @@
+{
+  "description": "A one-year Revenue value at the period of report of a 20-F, 20-F/A, 40-F, or 40-F/A is an annual period end. No quarter follows from it.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

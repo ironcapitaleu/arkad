@@ -104,6 +104,56 @@ Facts behind the counts:
 - `bq query` in `arkad-dev-516509` on 2026-12-14: the count of facts, of `Revenue` facts, and of
   quarterly `Revenue` facts per CIK in `gold.mirror_standardized_facts`.
 
+## Amendment 2: The Files Cover Foreign Companies That Have a Value
+
+Date: 2026-12-28. Decided by the project lead in the brief of the epic Foreign Filers
+([STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-28). Ticket:
+[STA-1187](https://linear.app/state-machine/issue/STA-1187), accessed 2026-12-28. The agent of the
+ticket chose to keep the schema version (part 4).
+
+**Reason.** The decision above leaves out each company that files its annual report on form 20-F or
+40-F, such as Alibaba and ASML. Both report in US GAAP, and silver holds their standardized values.
+
+**Foreign company** here: a company whose filings in `silver.filings` are all of the forms 20-F and
+40-F or amendments of them.
+
+**Decision.**
+
+1. **A foreign company gets a file if it has at least one standardized value.** Most foreign
+   companies without one report in IFRS, which silver does not standardize yet. Their files would be empty.
+2. **The rule for the other companies stays.** A company with a 10-K or 10-Q gets a file without a
+   value too.
+3. **The forms 20-F and 40-F and their amendments are annual reports** in every rule of gold, as a
+   10-K is.
+4. **The version of the company file stays.** `form` of `filings` takes four new values. The site
+   accepts them before the first file holds them. A new version would make the site refuse every
+   file until its next release.
+
+**Options considered.**
+
+@@TABLE@@
+
+Why A won: B adds files without a figure, and it brings the count near the limit. C shows a company
+only after it changes its forms.
+
+**Assumptions.**
+
+- A company that reports in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
+  makes this false. The number of files then grows by the companies of option B.
+- An element of the cover page gives no standardized value. If silver maps one, a foreign company in
+  IFRS gets a file with that value only.
+
+**Consequences.**
+
+@@COUNT@@
+- A foreign company that changes from US GAAP to IFRS keeps its file with its old figures.
+- `active` of Amendment 1 also counts the filing date of a 20-F and a 40-F.
+- A count of company files near 18,000 still reopens the decision.
+
+**Sources.**
+
+@@SOURCES@@
+
 ## Options Considered
 
 Counted on 2026-12-04 in `silver.filings` in dev.

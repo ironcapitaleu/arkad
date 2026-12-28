@@ -174,5 +174,85 @@
     "fiscal_year_end_month": 9,
     "tickers": [],
     "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000400",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000400",
+    "form": "20-F",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000401",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000401",
+    "form": "40-F",
+    "is_amendment": false,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000402",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000402",
+    "form": "20-F/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
+  },
+  {
+    "filing_id": "sec:0000789019-26-000403",
+    "cik": "0000789019",
+    "accession_number": "0000789019-26-000403",
+    "form": "40-F/A",
+    "is_amendment": true,
+    "filed": "2026-10-31",
+    "accepted": "2026-10-30T20:01:00Z",
+    "period_of_report": "2026-09-27",
+    "fiscal_year": 2026,
+    "fiscal_period": "FY",
+    "company_name": "Apple Inc.",
+    "sic": "3571",
+    "fiscal_year_end_month": 9,
+    "tickers": [
+      "MSFT",
+      "MSFT.B"
+    ],
+    "source": "instance"
   }
 ]
