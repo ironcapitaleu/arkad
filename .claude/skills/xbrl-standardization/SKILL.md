@@ -79,6 +79,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
+   - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
+     classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
+     is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. Only in a gap, the labels of the filer
      sort a line with an unclear name. The sum replaces a value that differs from it, and confirms a value

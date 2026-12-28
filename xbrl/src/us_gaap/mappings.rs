@@ -568,6 +568,18 @@ pub const NET_INCOME_ATTRIBUTABLE_TO_NONCONTROLLING_INTEREST_RULE: &str =
 pub const EARNINGS_PER_SHARE_BASIC_RULE: &str = "us-gaap/alias/earnings-per-share-basic@1";
 /// The ID of the alias rule of [`PerShareConcept::EarningsPerShareDiluted`].
 pub const EARNINGS_PER_SHARE_DILUTED_RULE: &str = "us-gaap/alias/earnings-per-share-diluted@1";
+/// The elements of [`PerShareConcept::EarningsPerShareBasic`], in priority order.
+pub const EARNINGS_PER_SHARE_BASIC: &[&str] =
+    &["EarningsPerShareBasic", "EarningsPerShareBasicAndDiluted"];
+/// The elements of [`PerShareConcept::EarningsPerShareDiluted`], in priority order.
+pub const EARNINGS_PER_SHARE_DILUTED: &[&str] =
+    &["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"];
+/// The ID of the share class rule of [`PerShareConcept::EarningsPerShareBasic`].
+pub const EARNINGS_PER_SHARE_BASIC_CLASS_RULE: &str =
+    "us-gaap/share-class/earnings-per-share-basic@1";
+/// The ID of the share class rule of [`PerShareConcept::EarningsPerShareDiluted`].
+pub const EARNINGS_PER_SHARE_DILUTED_CLASS_RULE: &str =
+    "us-gaap/share-class/earnings-per-share-diluted@1";
 /// The ID of the alias rule of [`ShareCountConcept::SharesOutstanding`].
 pub const SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/shares-outstanding@1";
 /// The ID of the alias rule of [`ShareCountConcept::CommonSharesIssued`].
@@ -1024,7 +1036,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         PerShareConcept::EarningsPerShareBasic.element(),
         // `EarningsPerShareBasicAndDiluted` is one value for both, so it equals the basic value.
         // The 2026 schema no longer holds it, but older filings report it.
-        &["EarningsPerShareBasic", "EarningsPerShareBasicAndDiluted"],
+        EARNINGS_PER_SHARE_BASIC,
         EARNINGS_PER_SHARE_BASIC_RULE,
         false,
     ),
@@ -1032,7 +1044,7 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         PerShareConcept::EarningsPerShareDiluted.element(),
         // `EarningsPerShareBasicAndDiluted` is one value for both, so it equals the diluted value.
         // The 2026 schema no longer holds it, but older filings report it.
-        &["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
+        EARNINGS_PER_SHARE_DILUTED,
         EARNINGS_PER_SHARE_DILUTED_RULE,
         false,
     ),

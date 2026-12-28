@@ -51,6 +51,7 @@ use xbrl::core::filed_sum::add_filed_sums;
 use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
 use xbrl::core::parent_equity::add_parent_equity;
+use xbrl::core::per_share_class::add_class_values;
 use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
@@ -101,8 +102,8 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
-    /// the equity of the parent, the flow parts, the balance line, the entity split, the line sum, the filed sum, the share total, the share places, and the
-    /// cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
+    /// the equity of the parent, the flow parts, the balance line, the entity split, the value per class of shares, the line sum,
+    /// the filed sum, the share total, the share places, and the cadence filter. Then assigns the industry template and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -136,7 +137,8 @@ impl State for StandardizeFiling {
         );
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
-        let summed = add_line_sums(split, &copies, registry);
+        let classed = add_class_values(split, &copies, registry);
+        let summed = add_line_sums(classed, &copies, registry);
         let filed = add_filed_sums(
             summed,
             &copies,
@@ -255,9 +257,9 @@ mod tests {
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
     use xbrl::core::elements::{
         BalanceSheetConcept, CanonicalElementKind, CashFlowConcept, IncomeStatementConcept,
-        ShareCountConcept,
+        PerShareConcept, ShareCountConcept,
     };
-    use xbrl::core::fact::{AsIsFact, Dimensions, FactValue};
+    use xbrl::core::fact::{AsIsFact, Decimals, Dimensions, FactValue};
     use xbrl::core::filing::IndustryCode;
     use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
@@ -781,6 +783,43 @@ mod tests {
             })
             .map(|candidate| candidate.rule.to_string())
             .collect()
+    }
+
+    #[tokio::test]
+    async fn should_take_the_earnings_per_share_of_the_common_stock_when_the_filing_reports_them_per_class()
+     {
+        let facts = [("CommonStock", "4.34"), ("CommonClassB", "4.05")]
+            .into_iter()
+            .map(|(class, value)| {
+                let mut row = since(7, "EarningsPerShareDiluted", value);
+                row.context.dimensions = Dimensions::new([("ClassOfStock", class)])
+                    .expect("Given one pair, the creation should always succeed");
+                row.decimals = Some(Decimals::Finite(2));
+                row
+            })
+            .collect();
+        let input = quarterly_report("2060", facts);
+
+        let expected_result = vec![(
+            "us-gaap/share-class/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(434.into(), 2),
+        )];
+
+        let result: Vec<_> = output_of(input)
+            .await
+            .candidates
+            .into_iter()
+            .filter(|candidate| {
+                candidate.concept == PerShareConcept::EarningsPerShareDiluted.element()
+                    && candidate.dimensions.is_empty()
+            })
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some((candidate.rule.to_string(), value)),
+                CandidateValue::Blocked => None,
+            })
+            .collect();
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
