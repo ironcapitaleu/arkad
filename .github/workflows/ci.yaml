@@ -35,7 +35,7 @@ jobs:
   # crates from the changed files, as the local run does: each changed crate and each crate that
   # depends on it, or the whole workspace. A PR that changes only Markdown, `docs/`, or `.claude/`
   # selects no crate and runs no Rust job. The nightly run and the label `full-ci` select the whole
-  # workspace, and run every job below. Some jobs also run on a change to a path in their list:
+  # workspace, and run both lanes and the job `tofu`. Some jobs also run on a change to a path in their list:
   # `E2E_PATHS` for `e2e` and `migrations`, `LIVE_PATHS` for `live`, and `TOFU_PATHS` for `tofu`.
   changes:
     runs-on: ubuntu-22.04
@@ -79,7 +79,7 @@ jobs:
           live=true
           tofu=true
         else
-          # The API gives the labels of now. If a PR opens with a label, two runs start, and one
+          # The API gives the current labels. If a PR opens with a label, two runs start, and one
           # cancels the other. The payload of the event `opened` can lack the label.
           FULL_CI=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
             --jq 'any(.labels[]; .name == "full-ci")')

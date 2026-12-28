@@ -225,8 +225,8 @@ of the profiles `ci` and `e2e`. A filter selects an integration test by its modu
 `binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
 
 The profile `live` lists the modules whose ignored tests call a live service. If you add a live test,
-put it in a file of its own, apart from the offline tests, as `daily_filings_live.rs` is. Add the
-module to the filter of `live`, and its file to `LIVE_PATHS` in `.github/workflows/ci.yaml`. Never
+put it in a file that holds only live tests, such as `daily_filings_live.rs`. If the file is new, add
+its module to the filter of `live`, and the file to `LIVE_PATHS` in `.github/workflows/ci.yaml`. Never
 add it to `e2e`: `AGENTS.md`, "Fast Tests", says which PRs must merge without the live SEC.
 
 ### Run the Tests of a Change
