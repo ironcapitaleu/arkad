@@ -345,7 +345,7 @@ fn line_labels(
             sums.get(adsh).is_some_and(|sums| {
                 sums.iter()
                     .flat_map(|arc| [(&arc.ptag, &arc.pversion), (&arc.ctag, &arc.cversion)])
-                    .any(|line| line == (tag, version))
+                    .any(|(name, name_version)| name == tag && name_version == version)
             })
         };
         if LABELED_STATEMENTS.contains(&stmt) && is_line() {
