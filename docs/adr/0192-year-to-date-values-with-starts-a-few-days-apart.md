@@ -41,7 +41,7 @@ Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-mac
 **Reason.** The 10-K of Hooker Furnishings starts the fiscal year 2026 on 2025-02-03. Its 10-Qs start the same year on
 2025-02-02. So the company had no trailing free cash flow after a quarter.
 
-**Measured** on 2026-12-27 with the old and the new SQL on the same rows of all companies. The block `trailing` gets 5,988
+**Measured** on 2026-12-28 with the old and the new SQL on the same rows of all companies. The block `trailing` gets 5,967
 values. None is lost, and none changes. 8 companies get a trailing free cash flow, among them Hooker Furnishings. The scripts
 were not committed.
 
@@ -50,7 +50,7 @@ Where the four quarters also give a sum, the new values were compared with it:
 | Line | Values with exact starts, equal to the sum | New values, equal to the sum |
 | ---- | ------------------------------------------ | ---------------------------- |
 | Operating cash flow | 99.1% of 271,116 | 96.9% of 643 |
-| Capital expenditures | 97.6% of 219,111 | 92.4% of 486 |
+| Capital expenditures | 97.6% of 217,016 | 92.4% of 472 |
 | Revenue | 83.4% of 221,281 | 77.3% of 546 |
 | Net income | 80.4% of 276,147 | 67.3% of 736 |
 
