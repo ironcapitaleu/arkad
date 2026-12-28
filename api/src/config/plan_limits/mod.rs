@@ -56,7 +56,7 @@ pub struct PlanLimits {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CallLimits {
     /// Whether the call can reach `/v1`. The login channel always has access. A plan without API
-    /// access blocks its API keys only.
+    /// access blocks the calls of [`Channel::ApiKey`] only.
     pub api_access: bool,
     /// The calls one account can make on the channel per UTC day.
     pub daily_limit: NonZeroU32,
@@ -391,7 +391,7 @@ mod tests {
     }
 
     #[test]
-    fn should_return_no_api_access_when_the_plan_blocks_its_api_keys() {
+    fn should_return_no_api_access_when_the_plan_blocks_the_api_key_channel() {
         let plan_limits = valid_plan_limits();
 
         let expected_result = CallLimits {

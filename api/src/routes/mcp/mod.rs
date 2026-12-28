@@ -14,11 +14,11 @@
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::extract::FromRef;
 use axum::http::request::Parts;
-use axum::middleware::{from_fn, from_fn_with_state};
-use axum::routing::{any, any_service};
+use axum::middleware::from_fn_with_state;
+use axum::routing::{any, any_service, get};
+use axum::{Json, Router};
 use rmcp::handler::server::common::Extension;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
@@ -29,11 +29,14 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::error::ApiError;
-use crate::middleware::authentication::{AuthenticatedAccount, check_access, require_api_key};
+use crate::middleware::authentication::{
+    AuthenticatedAccount, check_access, require_mcp_credential,
+};
 use crate::middleware::log_failure;
 use crate::routes::AppState;
 use crate::shared::company_file::CompanyFile;
 use crate::shared::depth::Depth;
+use crate::shared::protected_resource::ProtectedResource;
 use crate::traits::company_data_source::{CompanyDataError, CompanyDataSource};
 
 pub mod answer_header;
@@ -58,21 +61,29 @@ const INSTRUCTIONS: &str = "Figures of companies that file with the SEC, taken f
     Call find_company first to get the CIK of a company. \
     The tools give figures only, no advice and no rating.";
 
-/// Builds the route [`MCP_PATH`]. Each request passes the check of the API key and the plan, then
+/// Builds the route [`MCP_PATH`]. Each request passes the check of the credential and the plan, then
 /// the count of the tool calls, before a tool runs.
 ///
 /// Without an [`McpServer`] in the state, a request that passes both gets
-/// [`ApiError::NotImplemented`].
+/// [`ApiError::NotImplemented`]. With a [`ProtectedResource`] in the state, the router also serves its
+/// metadata, without a credential.
 pub(super) fn router(state: &AppState) -> Router<AppState> {
     let route = Option::<McpServer>::from_ref(state).map_or_else(
         || any(async || ApiError::NotImplemented),
         |server| any_service(service(server)),
     );
-    Router::new()
+    let router = Router::new()
         .route(MCP_PATH, route)
         .route_layer(from_fn_with_state(state.clone(), count_tool_calls))
         .route_layer(from_fn_with_state(state.clone(), check_access))
-        .route_layer(from_fn(require_api_key))
+        .route_layer(from_fn_with_state(state.clone(), require_mcp_credential));
+    match Option::<Arc<ProtectedResource>>::from_ref(state) {
+        Some(resource) => router.route(
+            &resource.metadata_path(),
+            get(async move || Json(resource.metadata())),
+        ),
+        None => router,
+    }
 }
 
 /// Serves `server` without a session, so any instance can answer any request, also after a restart.
