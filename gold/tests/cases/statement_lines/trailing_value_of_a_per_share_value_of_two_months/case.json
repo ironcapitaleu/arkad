@@ -1,0 +1,6 @@
+{
+  "description": "A per-share value is in no sum of four quarters, so it keeps its trailing value, also for a period of 62 days.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -120,7 +120,8 @@ WITH
         [],
         [STRUCT(1 AS sign, facts.rule, facts.inputs, facts.concept, FALSE AS year_to_date_difference)]
       ) AS sources,
-      FALSE AS has_other_lines_above
+      FALSE AS has_other_lines_above,
+      IF(facts.per_share, NULL, DATE_DIFF(facts.period_end, facts.period_start, DAY) + 1) AS days
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -177,7 +178,8 @@ WITH
       ) AS sources,
       -- The earlier value exceeds the later one with other filed lines, so the difference mixes two bases.
       earlier.value > later.value
-        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above
+        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above,
+      DATE_DIFF(later.period_end, earlier.period_end, DAY) AS days
     FROM quarter_ends
     JOIN cumulative AS later
       ON later.cik = quarter_ends.cik
@@ -260,24 +262,38 @@ WITH
     -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
     -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the
     -- year. If the earlier value has other filed lines, the two bases are certain, and it has none.
+    -- `has_full_quarter` is false for a period that is no quarter, such as a transition period of two or four months, or the
+    -- part of a quarter after a bankruptcy. It has no `trailing_value`, because a sum with it does not cover twelve months.
     SELECT
-      line.* EXCEPT (is_on_two_bases, has_other_lines_above) REPLACE (
+      line.* EXCEPT (is_on_two_bases, has_other_lines_above, days, has_full_quarter) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
         IF(line.is_on_two_bases, [], line.sources) AS sources
       ),
       CASE
         WHEN line.block = 'annual' OR line.has_other_lines_above THEN NULL
+        WHEN NOT line.has_full_quarter THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value
     FROM (
       SELECT
         *,
-        block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases
+        block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases,
+        -- With both end dates counted, a quarter has 84 to 98 days. Only a company with quarters of 12 weeks, or 84 days,
+        -- also has one of 16 or 17 weeks. A quarter of three calendar months has 89 days or more. In a year of 53 weeks, a
+        -- quarter of 13 weeks can lie next to the long one, so three quarters on each side count.
+        IFNULL(days BETWEEN 75 AND 100, TRUE)
+          OR (
+            days BETWEEN 101 AND 119
+            AND COUNTIF(days BETWEEN 75 AND 88) OVER nearby_quarters > 0
+          ) AS has_full_quarter
       FROM (
         SELECT * FROM filed_lines
         UNION ALL
         SELECT * FROM year_to_date_lines
+      )
+      WINDOW nearby_quarters AS (
+        PARTITION BY cik, block, concept ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND 3 FOLLOWING
       )
     ) AS line
     LEFT JOIN newest_fourth_quarters AS fourth

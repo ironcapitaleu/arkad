@@ -1,0 +1,6 @@
+{
+  "description": "Each company reports six months and a longer period with the same start, so gold derives the days after the six months. The 100 days have a trailing value. The 62 and the 101 days have none, but keep their value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
