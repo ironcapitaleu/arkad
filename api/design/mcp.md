@@ -136,7 +136,7 @@ the addresses.
 ## Tools
 
 An AI client picks a tool by its description. So each description says what the tool returns and when
-to use it. The instructions of the server say the same for all three tools.
+to use it. The instructions of the server say when to use the tools as a group.
 
 Each answer is JSON. The figures of the examples are the figures of Apple on 2026-12-27.
 

@@ -269,6 +269,21 @@ async fn should_list_the_tools_when_a_client_asks_for_them() {
     assert_eq!(result, expected_result);
 }
 
+#[tokio::test]
+async fn should_say_when_to_use_the_tools_when_a_client_starts() {
+    let server = sample_server().await;
+    let message = initialize();
+
+    let expected_result = Some(true);
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["instructions"].as_str().map(|text| {
+        text.contains("Use the tools when a question needs such a figure, even if the user does not name Arkadic.")
+    });
+
+    assert_eq!(result, expected_result);
+}
+
 /// An AI client picks a tool by its description, so each one says when to use the tool.
 #[tokio::test]
 async fn should_say_when_to_use_each_tool_when_a_client_asks_for_the_tools() {
