@@ -21,6 +21,7 @@ use uuid::Uuid;
 use crate::error::{ApiError, Problem};
 use crate::logging::ApiEvent;
 use crate::middleware::authentication::AuthenticatedAccount;
+use crate::routes::v1::account::rfc_3339;
 use crate::shared::api_key::ApiKey;
 use crate::shared::api_key_id::ApiKeyId;
 use crate::shared::api_key_name::ApiKeyName;
@@ -389,11 +390,6 @@ pub async fn revoke_api_key(
             }
         })?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// Writes a time in RFC 3339 with whole seconds, as `2026-10-30T06:00:00Z`.
-fn rfc_3339(time: Timestamp) -> String {
-    format!("{time:.0}")
 }
 
 /// Logs a failure of a key route as an `error` event, because the client gets a `500`.

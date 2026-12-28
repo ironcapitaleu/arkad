@@ -69,6 +69,7 @@ xbrl/
       dedup.rs             <- dedup rules of the standardized layer
       restored_year.rs     <- corrects the dates of a year that a filing dates as its fourth quarter
       year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
+      mislabeled_total.rs  <- drops a total that a filer reports as the other comprehensive income
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity
@@ -2610,7 +2611,14 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   `unclear_labels`, such as `other`, says nothing clear, so another label can still count the line. A label with a word of
   `unclear_labels` or `possible_purchases`, such as `miners` or `computer`, stops the zero, whatever another label says. A
   word of `vague_labels`, such as `other`, that the name also has does not stop it, because a label file can repeat the name.
-  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+  If the label also has a counted word, it stops the zero. So does a label with a counted word that the name lacks. The name
+  also lacks a word that it has only inside another asset, such as `realestateloan`, or after "net of". A counted word next to a word of `possible_purchases` still counts. This fills only a gap, so it changes no value (Amendment 7 of the same ADR).
+- **No investing section.** Some statements have no investing section. If the steps above give no value and the other flows give the
+  net change in cash, the value is zero, with the rule of the empty statement. `core::cash_balance` tests the flows. A value that
+  only a member has counts too. Three kinds of values other than zero stop the zero (Amendment 9 of the same ADR):
+  - An investing total, or any line below one.
+  - A line of the whole statement that can count, at any depth, without the lines of the other sections.
+  - An element with the name of a payment for a counted line, such as `PurchaseOfMachinery`.
 - **Lines.** `CAPITAL_EXPENDITURES_WORDS` sorts the name of each line as counted, not counted, or unclear. A
   name that starts like cash in decides only for a line that is cash in. A line that is
   not counted gives way to its own lines if these are proven. A counted line does the same if its own
@@ -2625,7 +2633,7 @@ from the `cal` rows of a Notes filing or from the calculation file of an instanc
   stays, and the kind of its rule gets the start `confirmed-`, as in `us-gaap/confirmed-total/capital-expenditures@1`.
 - **`us-gaap/none-reported/capital-expenditures@1`** gives 0 and names no inputs. It replaces a candidate only if the
   rule leaves out each input, by its labels or because of the own line of the filer. It needs a proven sum with no
-  counted line and no unclear line. A counted line that is cash out below any investing sum or whole statement of the
+  counted line and no unclear line, or the balance of the other flows ("No investing section" above). A counted line that is cash out below any investing sum or whole statement of the
   filing stops it, also if that sum proves nothing.
 - **Registry.** The rules come from the trait `FiledSumRules`. A registry without them gives no filed sum.
 - **Across filings.** A filed sum and a confirmed value win over every other value, unless a newer value is higher. The
@@ -2794,6 +2802,22 @@ the word `before` must say that it is the income before the income tax, such as 
 such as "and other items", does not count. A noncontrolling interest can stand there, because the pretax income always holds
 it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
 taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
+
+**A filing can prove that it reports no `OperatingIncome`.** Many filers subtract all costs from the revenue in one step.
+Johnson & Johnson and Exxon Mobil are examples. The empty value is then right. `core::unreported_line::find_unreported_lines`
+gives a `Finding::NotReported`, and never a value. A **result** is a sum of the calculation linkbase that a revenue adds to
+and another line lowers. The proof has four parts:
+
+- No fact of the filing is an operating income, for any period and in any dimensions.
+- At least one result with a label is the pretax income, or comes after it. A line of the filer is also the pretax income if
+  a sum holds only this line and subtracts the income tax.
+- No role has another result, apart from the gross profit and a net revenue. Such a result can be the operating income under
+  another name.
+- No label of a sum names an operating result, such as "Income from operations". The same holds for each line
+  below the pretax income or below a result after it.
+
+A filing without a calculation linkbase or without labels proves nothing, so its empty value has no reason
+([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -4388,6 +4412,31 @@ drops such a total from the candidates before `core/dedup/newest-filing@1`
 - The rule does not test a derived fourth quarter. If the rule corrects a year and the nine months stay wrong, the
   fourth quarter is wrong too.
 - A part with a wrong element stays. State Auto Financial files its claims without those of its affiliates.
+
+### Mislabeled Total
+
+A filer can put the element of the other comprehensive income on the line of the comprehensive income.
+`core::mislabeled_total::without_mislabeled_totals` drops such a value of `OtherComprehensiveIncome` from the candidates
+after `core::contradicted_total::without_contradicted_totals`
+([ADR 0210](../docs/adr/0210-a-mislabeled-comprehensive-income-gives-way.md)).
+
+- **Test.** The value equals the comprehensive income or the net income within 0.1%, and no filing reports the net income
+  plus the value as the comprehensive income of the period.
+- **Second proof.** The comprehensive income is within 25% of the net income, or another filing gives an other comprehensive
+  income that fits both. If neither holds, the comprehensive income can be the wrong value, and the value stays.
+- **Replacement.** If another filing has a value that is left, it counts. Otherwise
+  `core/roll-up/comprehensive-income@1` can derive it.
+- **Equal values whose sum fits** stay. An example is a net income of zero.
+- **Values.** The value of a filing meets the net income and the comprehensive income of that filing. For each one that
+  the filing lacks, the newest value of all filings counts. Values with dimensions never count. If a conflict blocks one
+  of the values, the rule keeps the value.
+
+**Known limits.**
+
+- A value stays if no filing gives the comprehensive income.
+- If a filer puts the element of the comprehensive income on the line of the other comprehensive income, the rule can
+  drop a correct value. This needs a value within 25% of the net income, and no filing with the correct total.
+- If the rule corrects a year and the nine months stay wrong, the derived fourth quarter is wrong too.
 
 ### Durations Under 46 Days
 

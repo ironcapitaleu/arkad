@@ -1,7 +1,7 @@
 //! # Standardized Filing
 //!
 //! Provides [`StandardizedFiling`], the as-is output of one filing together with its
-//! candidates, its `Conflict` findings, and its industry template.
+//! candidates, its `Conflict` and `NotReported` findings, and its industry template.
 
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
@@ -15,7 +15,7 @@ use crate::error::State as StateError;
 use crate::shared::parsed_filing::ParsedFiling;
 use crate::traits::state_machine::state::StateData;
 
-/// The as-is output, the candidates, the `Conflict` findings, and the industry template of one
+/// The as-is output, the candidates, the `Conflict` and `NotReported` findings, and the industry template of one
 /// source of one filing.
 #[derive(Debug, Clone)]
 pub struct StandardizedFiling {
@@ -25,6 +25,8 @@ pub struct StandardizedFiling {
     pub candidates: Vec<Candidate>,
     /// One `Finding::Conflict` per value key whose copy ranks disagree.
     pub conflicts: Vec<Finding>,
+    /// One `Finding::NotReported` per standard concept that the filing provably does not report.
+    pub not_reported: Vec<Finding>,
     /// The industry template of the consolidated company. `None` if the filing has no period of
     /// report, if it reports no total assets near that date, or if no rule matches. Total assets
     /// count only if the template rules of the registry name their concept.
@@ -130,6 +132,7 @@ mod tests {
             parsed,
             candidates: Vec::new(),
             conflicts: Vec::new(),
+            not_reported: Vec::new(),
             template: None,
         }
     }

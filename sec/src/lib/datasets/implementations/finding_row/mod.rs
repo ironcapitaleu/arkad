@@ -87,6 +87,8 @@ pub enum FindingKind {
     InvalidCalculationFile,
     /// A filed value with more than 10 digits after the point, stored rounded.
     RoundedValue,
+    /// A standard concept that the filing provably does not report.
+    NotReported,
     /// Copies of one value key with different values.
     Conflict,
     /// A period without a value in a series.
@@ -119,12 +121,13 @@ pub enum FindingKind {
 
 impl FindingKind {
     /// Every kind.
-    const ALL: [Self; 19] = [
+    const ALL: [Self; 20] = [
         Self::UndeclaredFamily,
         Self::UnmappedRow,
         Self::InvalidLabelFile,
         Self::InvalidCalculationFile,
         Self::RoundedValue,
+        Self::NotReported,
         Self::Conflict,
         Self::Gap,
         Self::Overlap,
@@ -150,6 +153,7 @@ impl FindingKind {
             Self::InvalidLabelFile => "InvalidLabelFile",
             Self::InvalidCalculationFile => "InvalidCalculationFile",
             Self::RoundedValue => "RoundedValue",
+            Self::NotReported => "NotReported",
             Self::Conflict => "Conflict",
             Self::Gap => "Gap",
             Self::Overlap => "Overlap",
@@ -183,6 +187,7 @@ impl FindingKind {
             | Self::InvalidLabelFile
             | Self::InvalidCalculationFile
             | Self::RoundedValue
+            | Self::NotReported
             | Self::Conflict
             | Self::Gap
             | Self::Overlap

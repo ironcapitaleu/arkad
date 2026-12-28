@@ -16,6 +16,8 @@
 //!   the daily and the per-minute limit.
 //! - [`token_verifier`]: The [`TokenVerifier`](token_verifier::TokenVerifier) port that checks a
 //!   login token.
+//! - [`usage_history`]: The [`UsageHistory`](usage_history::UsageHistory) port that lists the
+//!   counted calls of an account per day.
 
 pub mod account_plan_repository;
 pub mod api_key_repository;
@@ -23,3 +25,4 @@ pub mod company_data_source;
 pub mod from_domain;
 pub mod quota_store;
 pub mod token_verifier;
+pub mod usage_history;

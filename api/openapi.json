@@ -527,6 +527,142 @@
         }
       }
     },
+    "/v1/account/usage": {
+      "get": {
+        "tags": [
+          "account"
+        ],
+        "summary": "Answers `GET /v1/account/usage`: the API calls of the account of the login token.",
+        "description": "Returns the API calls of the account of the login token for the last 30 days in UTC, and the limits of its plan. Calls of the website do not count.",
+        "operationId": "get_usage",
+        "responses": {
+          "200": {
+            "description": "The calls and the limits",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The login token is missing or invalid",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The credential is an API key, not a login token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The account passed its daily or its per-minute limit for login tokens",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                },
+                "description": "The seconds until the window that rejected the call resets"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The server failed to list the calls",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "The server has no usage history, no plan store, or no quota store yet",
+            "headers": {
+              "RateLimit": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The calls left and the seconds until each window resets, such as `\"day\";r=876;t=40213, \"minute\";r=57;t=21`"
+              },
+              "RateLimit-Policy": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The daily and the per-minute limit, such as `\"day\";q=1000;w=86400, \"minute\";q=60;w=60`"
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/companies": {
       "get": {
         "tags": [
@@ -1331,6 +1467,29 @@
           }
         }
       },
+      "DayCalls": {
+        "type": "object",
+        "description": "The API calls of one UTC day.",
+        "required": [
+          "day",
+          "calls"
+        ],
+        "properties": {
+          "calls": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The calls that the API counted. A call that a limit rejected does not count.",
+            "example": 12,
+            "minimum": 0
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day in UTC.",
+            "example": "2026-10-30"
+          }
+        }
+      },
       "ExactDecimal": {
         "type": "string",
         "description": "An exact decimal number as a string without an exponent, for example `391035000000`.\n\nA JSON number passes through a 64-bit float in many clients, and a float cannot hold every\ndecimal exactly.",
@@ -1766,6 +1925,69 @@
         "type": "string",
         "description": "The unit of a fact as a string: an ISO 4217 currency code, `shares`, `usd_per_share`, or\n`pure` for a ratio.",
         "example": "USD"
+      },
+      "Usage": {
+        "type": "object",
+        "description": "The API calls of the account, and the limits of its plan.",
+        "required": [
+          "days",
+          "daily_limit",
+          "minute_limit",
+          "resets_at"
+        ],
+        "properties": {
+          "daily_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most calls per UTC day, or `null` if the plan has no API access. All keys and connected\napps of the account share it.",
+            "minimum": 0
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DayCalls"
+            },
+            "description": "The last 30 days, the oldest first and today last. A day without a call has 0 calls."
+          },
+          "minute_limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The most calls per clock minute, or `null` if the plan has no API access.",
+            "minimum": 0
+          },
+          "resets_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time when the count of today starts again at 0, RFC 3339 in UTC.",
+            "example": "2026-10-31T00:00:00Z"
+          }
+        }
+      },
+      "UsageResponse": {
+        "type": "object",
+        "description": "The body of a `GET /v1/account/usage` response.",
+        "required": [
+          "data",
+          "as_of"
+        ],
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The time of the response, RFC 3339 in UTC.",
+            "example": "2026-10-30T06:00:00Z"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Usage",
+            "description": "The API calls and the limits."
+          }
+        }
       },
       "Window": {
         "type": "string",

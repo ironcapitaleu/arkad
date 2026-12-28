@@ -5,7 +5,7 @@
 //!
 //! A label file holds label links. Each link has locators that point to elements, label
 //! resources, and label arcs from a locator to a label. The parser follows each arc, and keeps the
-//! labels of members in the roles of [`LabelRole`], and the labels of the lines of the filed sums in every role
+//! labels of members in the roles of [`LabelRole`], and the labels of the totals and lines of the filed sums in every role
 //! but the documentation. It keeps only the language [`LABEL_LANGUAGE`]. It reads no file.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -55,12 +55,12 @@ const LANG: &str = "lang";
 pub struct FilingLabels {
     /// The labels of the members, sorted by member, then by role.
     pub members: Vec<MemberLabel>,
-    /// The labels of the lines of the filed sums.
+    /// The labels of the totals and lines of the filed sums.
     pub lines: LineLabels,
 }
 
-/// Returns the labels of the members and of the children of `sums` in `text`, the label file or the
-/// schema of the filing `filing`.
+/// Returns the labels of the members and of the totals and lines of `sums` in `text`, the label file or
+/// the schema of the filing `filing`.
 ///
 /// The parser keeps the label of a member if its arc starts at a locator of a member, its role is one of
 /// [`LabelRole`], and its `xml:lang` is [`LABEL_LANGUAGE`] in any letter case, as BCP 47 tags
@@ -68,7 +68,7 @@ pub struct FilingLabels {
 /// a name. If two labels share a member and a role, the label of the first arc counts, with the
 /// links in document order and the arcs of a link in document order.
 ///
-/// A child of `sums` keeps its label in each role but the documentation. The label file does not say which role the
+/// A total or a line of `sums` keeps its label in each role but the documentation. The label file does not say which role the
 /// statement shows.
 ///
 /// # Errors
@@ -83,7 +83,10 @@ pub fn parse(
         filing: filing.clone(),
         reason: error.to_string(),
     })?;
-    let children: HashSet<&ConceptName> = sums.iter().map(|arc| &arc.child).collect();
+    let elements_of_sums: HashSet<&ConceptName> = sums
+        .iter()
+        .flat_map(|arc| [&arc.parent, &arc.child])
+        .collect();
     let mut members = BTreeMap::new();
     let mut line_labels = Vec::new();
     let links = document
@@ -98,7 +101,7 @@ pub fn parse(
             }
             if !role_uri.ends_with(DOCUMENTATION_ROLE)
                 && let Ok(line) = concept(href, filing)
-                && children.contains(&line)
+                && elements_of_sums.contains(&line)
             {
                 line_labels.push((line, text.to_owned()));
             }
@@ -253,6 +256,11 @@ mod tests {
 
     /// Returns the labels of `PurchaseOfShips` in `text`, if a filed sum has the line `child`.
     fn line_labels(text: &str, child: &str) -> Vec<String> {
+        labels_of(text, "PurchaseOfShips", child)
+    }
+
+    /// Returns the labels of `element` in `text`, if the sum `InvestingCashFlow` has the line `child`.
+    fn labels_of(text: &str, element: &str, child: &str) -> Vec<String> {
         let line = |name| {
             concept(&format!("aapl-20250927.xsd#aapl_{name}"), &filing())
                 .expect("Given a hardcoded locator, the creation should always succeed")
@@ -266,7 +274,7 @@ mod tests {
         parse(text, &filing(), &sums)
             .expect("Given a well-formed label file, the parse should succeed")
             .lines
-            .of(&line("PurchaseOfShips"))
+            .of(&line(element))
             .map(str::to_owned)
             .collect()
     }
@@ -285,6 +293,20 @@ mod tests {
         let expected_result = vec!["Purchase of Ships", "Ships"];
 
         let result = line_labels(&text, "PurchaseOfShips");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_label_when_the_element_is_only_a_total_of_a_sum() {
+        let text = label_file(&member(
+            "InvestingCashFlow",
+            &[("label", "en-US", "Investing Cash Flow")],
+        ));
+
+        let expected_result = vec!["Investing Cash Flow"];
+
+        let result = labels_of(&text, "InvestingCashFlow", "PurchaseOfShips");
 
         assert_eq!(result, expected_result);
     }

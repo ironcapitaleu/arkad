@@ -134,14 +134,17 @@ Measured on 2026-12-28. The first four results are from the 960 filings, once wi
 - **Known limit.** A takeover on a line with a general name counts if its labels have no other word for a takeover than
   `consideration`.
 - The members of these filings also get their labels.
-- `TRANSFORM_VERSION` goes to 73. The stored values change only after a full replay.
+- 75 of the 960 filings now prove that they report no operating income
+  ([ADR 0211](0211-a-filing-proves-that-it-has-no-operating-income.md)), because that proof reads a label. None of the 75 has a value for it.
+- `TRANSFORM_VERSION` goes to 74. The stored values change only after a full replay.
 
 ### Sources
 
 - A local program that ran `ParseInstanceFiling` and `StandardizeFiling` on the stored files of the 960 filings, on 2026-12-28.
   This program also held the change of [#1164](https://github.com/ironcapitaleu/arkad/pull/1164), accessed 2026-12-28, which was not
   on `main`. A second run on the 19 filings with a change, without #1164, gave the same changes. A third run with
-  decision 4 removed the change of Ascent Solar. The programs were not committed.
+  decision 4 removed the change of Ascent Solar. The programs were not committed. A last run
+  on the same day compared this change with `main` at `42af0a1`, which holds #1164. It gave the same values and the 75 proofs.
 - Decision 4 on other filings: a query on `mirror_filed_amounts` and `mirror_filings` gave the filings with an element
   `productiveasset`, and a file listing gave the 748 with a label file. A script read their label files and found the 11. A
   local program ran the 11 filings and the three Notes files, once with the old word and once with the new one, on 2026-12-28. It

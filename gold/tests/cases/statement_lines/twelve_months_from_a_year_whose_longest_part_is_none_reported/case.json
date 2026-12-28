@@ -1,0 +1,6 @@
+{
+  "description": "The nine months of the year have no reported line, so they are 0 and fit each kind of year. The twelve months are 167 + 90 - 0.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

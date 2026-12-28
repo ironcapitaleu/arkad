@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the same months of the prior year. One starts on the first day of the year, and one starts a day earlier in a newer filing. The value with the same start wins, so the twelve months are 100 + 90 - 60.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

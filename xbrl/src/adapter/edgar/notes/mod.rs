@@ -59,7 +59,7 @@ pub struct NotesFiling {
     /// income, the net income available to common shareholders, or the total of the liabilities and the equity as a parent, or with a total of the operating cash flow, the income tax, or cash with restricted cash as a child. The rows also hold each group in
     /// which a line of `AssetsCurrent` or `Assets` has `Cash` in its name. The rows are in the order of `grp` and `arc`. Empty if the filing has no such group, as in an IFRS filing.
     pub cal: Vec<CalRow>,
-    /// The `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet whose tag is a child in [`NotesFiling::cal`].
+    /// The `pre` rows of the cash flow statement, the income statement, the statement of comprehensive income, and the balance sheet whose tag is a total or a line in [`NotesFiling::cal`].
     pub line_labels: Vec<LineLabelRow>,
 }
 

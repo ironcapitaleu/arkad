@@ -151,7 +151,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
 - At a later quarter end, it is the latest year, plus the year to date, less the same months of that year. Example: the year
   2025, plus the nine months of 2026, less the nine months of 2025.
 - The year has 350 to 380 days, and the year to date starts on the day after it. The two ends of the same
-  months lie 355 to 375 days apart.
+  months lie 355 to 375 days apart. A filer can give the start of one fiscal year differently in two filings. So the year to
+  date can start up to 4 days before or after that day. The same months can start up to 4 days before or after the year. The
+  values with the nearest starts win, before the rule for the ends below ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md), Amendment 1).
 - Several values can cover the same months, with ends a few days apart. The value that ends on the same day of the fiscal
   calendar counts: a month end for a month end, or the same weekday 52 weeks earlier. For an end that is no month end, 53
   weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the
@@ -161,6 +163,11 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   fits if both values are 0 and each shorter value with the same start is also 0 ([ADR 0173](../docs/adr/0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3).
   A year of another kind can miss an amount, so it does not count. The list of the kinds follows below.
 - No shorter value of another kind exceeds the year, unless both are confirmed.
+- If the same months start on another day than the year, the year must also fit the longest part with their start. A second
+  condition then holds too: no shorter value of another kind that starts within 4 days of the year exceeds the year, unless
+  both are confirmed.
+- A quarter that silver derived from a year needs the exact start, both as the same months and as the year to date. With another
+  start, it belongs to another fiscal calendar.
 - For capital expenditures, a second test applies, also if both values are confirmed. The same months do not fit in these
   cases ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 5):
   - They exceed the year and come from other filed lines. Example: the six months of Ventas count purchases of real

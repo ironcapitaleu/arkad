@@ -59,6 +59,14 @@ pub enum Finding {
         /// The error of the UTF-8 decoder or of the XML parser, or the broken rule.
         reason: String,
     },
+    /// The filing proves that it reports no line for a standard concept, so the empty value is right. See
+    /// [`find_unreported_lines`](crate::core::unreported_line::find_unreported_lines).
+    NotReported {
+        /// The filing.
+        filing: FilingId,
+        /// The standard concept without a line.
+        concept: CanonicalElementKind,
+    },
     /// At least one copy rank of a value key conflicts with rank 0: a copy disagrees with it, or a
     /// rank with another exact start lies nearer to a whole number of quarters than rank 0.
     /// `core/dedup/more-precise@1` keeps every rank and reports the conflict.

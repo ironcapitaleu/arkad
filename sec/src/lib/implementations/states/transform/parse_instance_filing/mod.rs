@@ -5,7 +5,7 @@
 //!
 //! The state decodes the stored bytes as UTF-8, calls the instance parser of `xbrl`, and copies
 //! the counts of the parser into [`SourceCounts`]. It sets the industry of the company from the
-//! input, since the instance has no industry code. It reads the labels of the members and of the lines of
+//! input, since the instance has no industry code. It reads the labels of the members and of the totals and lines of
 //! the filed sums of the stored label file `lab.xml` with the label parser of `xbrl`. If a filing has no label file, the state reads
 //! the labels in the calculation file `cal.xml`. This file can be the schema of a filer that puts its linkbases there. If the label file is not UTF-8 or not XML, the filing keeps its facts, gets no label,
 //! and gets a [`Finding::InvalidLabelFile`]. It reads the arcs of the stored calculation file
@@ -55,7 +55,7 @@ pub use constants::STATE_NAME;
 /// Parses the main instance of one filing into a [`ParsedFiling`].
 ///
 /// A successful output holds the facts, the filing, and the findings of the parser, the labels
-/// of the members and of the lines from the label file or the schema, the arcs of the calculation file, the industry of the input, and the fact elements
+/// of the members and of the totals and lines from the label file or the schema, the arcs of the calculation file, the industry of the input, and the fact elements
 /// of the instance with the elements the parser dropped.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ParseInstanceFiling {
@@ -155,7 +155,7 @@ impl State for ParseInstanceFiling {
 }
 
 /// Returns the labels in `bytes`, the label file or the schema of the filing `filing`. `sums` are the filed sums whose
-/// lines need a label.
+/// totals and lines need a label.
 ///
 /// # Errors
 ///

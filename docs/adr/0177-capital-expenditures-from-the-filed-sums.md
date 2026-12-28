@@ -407,6 +407,45 @@ fit.
 [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the
 reason and the measurement.
 
+## Amendment 9: A Statement Without an Investing Section Gives a Zero
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It widens decision 3. It also makes decision 4 of Amendment 7 more exact: the name also lacks a counted word that it has only inside
+another asset, such as "real estate loan", or after "net of".
+
+**Reason.** Decision 3 needs a filed investing total or its lines. A small filer that buys and sells no assets often leaves
+the section out, so its calculation linkbase has no such total. Many also file no change in cash, because the shareholder pays
+each bill directly and the change is zero. The other flows still prove that nothing is missing.
+
+**Decision.** A period without a value gets 0, with the rule of decision 3, if all of these hold:
+
+1. The operating cash flow, the financing cash flow, and the effect of exchange rates give the net change in cash, within the
+   rounding. A flow or a change that the filing does not report counts as zero.
+2. The filing has the operating cash flow, and the financing cash flow or the net change in cash. No conflict blocks a value.
+3. No investing total and no line below one, at any depth, has a value other than zero. The totals of the continuing and the
+   discontinued operations count here too. If one has a value, the section exists and is not proven.
+4. No line of the whole statement that can count has a value other than zero, at any depth. The lines of the other
+   sections do not count.
+5. No element has the name of a payment for a counted line and a value other than zero. Examples are `PurchaseOfMachinery` and
+   `PropertyPlantAndEquipmentAdditions`, also in a note.
+
+In conditions 3 to 5, a value that only a member has counts too.
+
+**Measured** on 2026-12-28 on the same Notes files as Amendment 7: 67 values appear in 51 filings. No value changes or
+disappears. The agent compared each with the filed cash flows and payments of its period. Examples are Moveix
+(0001829126-26-005344), Guochun International (0001765048-26-000012), and NIKA Pharmaceuticals (0001826466-26-000049). Most of the
+other filers are blank check companies.
+
+**Limits.**
+
+- If a filer reports no change in cash and its flows do not cancel, the figure stays empty.
+- If the investing total has no value and its lines cancel, the figure stays empty, although it is 0. An example is a time
+  deposit that the filer buys and sells for the same amount (0001829126-26-005182).
+- A purchase that the filer shows only in a text, or under a name without a counted word, does not stop the zero. Neither does a
+  name that starts with no word of a payment, such as `EquipmentPurchased`. The balance of the flows still holds then, so the
+  filer did not pay for it in cash, or it is inside another flow.
+- `TRANSFORM_VERSION` goes to 73. The stored values change only after a full replay.
+
 ## Amendment 10: The Word `consideration` Names No Takeover
 
 Date: 2026-12-28. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
