@@ -15,7 +15,7 @@ use super::check_tolerance::{ROLL_UP_TOLERANCE_BASIS_POINTS, exceeds_basis_point
 use super::contradicted_total::PeriodValues;
 use super::elements::{CanonicalElementKind, IncomeStatementConcept};
 
-/// The largest gap between the net income and the comprehensive income at which the rule tests a value, in
+/// The largest gap between the net income and the comprehensive income at which the rule needs no other filing, in
 /// basis points of the net income: 25%.
 ///
 /// If the gap is larger, the comprehensive income is often the wrong value: a filer can also put its element on
@@ -32,10 +32,11 @@ const TOTAL: CanonicalElementKind = IncomeStatementConcept::ComprehensiveIncome.
 /// A mislabeled total is a value of `OtherComprehensiveIncome` for which all of these hold:
 ///
 /// - It equals the comprehensive income or the net income, within the tolerance of the roll-up check.
-/// - The net income and the comprehensive income differ by at most 25% of the net income.
 /// - The net income plus the value is not the comprehensive income of any filing for the period.
+/// - The net income and the comprehensive income differ by at most 25% of the net income, or another filing gives
+///   an other comprehensive income that fits both.
 ///
-/// The third test keeps a correct value that equals the comprehensive income because the net income is zero.
+/// The second test keeps a correct value that equals the comprehensive income because the net income is zero.
 ///
 /// The value of each filing meets the net income and the comprehensive income of that filing. For each one
 /// that the filing lacks, the value that [`newest_filing`](super::dedup::newest_filing) gives for the period
@@ -74,6 +75,9 @@ fn is_mislabeled_total(candidate: &Candidate, values: &PeriodValues) -> Option<b
     let of_period = values.of_period(&candidate.source, &key)?;
     let net_income = of_period.get(&NET_INCOME)?.as_ref()?;
     let total = of_period.get(&TOTAL)?.as_ref()?;
+    if !equals(value, total) && !equals(value, net_income) {
+        return Some(false);
+    }
     let is_near = !exceeds_basis_points(
         &(total - net_income),
         &net_income.abs(),
@@ -83,7 +87,10 @@ fn is_mislabeled_total(candidate: &Candidate, values: &PeriodValues) -> Option<b
     let fits_a_total = values
         .of_all_filings(&key, TOTAL)
         .any(|other| equals(&sum, other));
-    Some(is_near && !fits_a_total && (equals(value, total) || equals(value, net_income)))
+    let is_replaced = values
+        .of_all_filings(&key, OTHER_INCOME)
+        .any(|other| equals(&(net_income + other), total));
+    Some(!fits_a_total && (is_near || is_replaced))
 }
 
 /// Returns `true` if two amounts are equal within the tolerance of the roll-up check.
@@ -264,6 +271,26 @@ mod tests {
         ];
 
         let expected_result = vec!["1251".to_owned()];
+
+        let result = kept_amounts(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_drop_only_the_total_when_the_gap_is_large_and_an_older_filing_gives_a_value_that_fits()
+     {
+        // The filings 0000897077-19-000012 and 0000897077-20-000011 for the year 2017, in thousand USD.
+        let rows = [
+            (1, NetIncome, Some("44315")),
+            (1, OtherComprehensiveIncome, Some("17590")),
+            (1, ComprehensiveIncome, Some("61905")),
+            (2, NetIncome, Some("44315")),
+            (2, OtherComprehensiveIncome, Some("61905")),
+            (2, ComprehensiveIncome, Some("61905")),
+        ];
+
+        let expected_result = vec!["17590".to_owned()];
 
         let result = kept_amounts(&rows);
 
