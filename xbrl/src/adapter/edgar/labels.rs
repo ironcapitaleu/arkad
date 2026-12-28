@@ -81,7 +81,7 @@ pub fn parse(
         filing: filing.clone(),
         reason: error.to_string(),
     })?;
-    let lines: HashSet<&ConceptName> = sums
+    let elements_of_sums: HashSet<&ConceptName> = sums
         .iter()
         .flat_map(|arc| [&arc.parent, &arc.child])
         .collect();
@@ -99,7 +99,7 @@ pub fn parse(
             }
             if !role_uri.ends_with(DOCUMENTATION_ROLE)
                 && let Ok(line) = concept(href, filing)
-                && lines.contains(&line)
+                && elements_of_sums.contains(&line)
             {
                 line_labels.push((line, text.to_owned()));
             }
