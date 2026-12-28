@@ -105,6 +105,36 @@ paths and the versions. Reason: [ironcapitaleu/arkad#1114](https://github.com/ir
 Consequences: if a test reads a new path outside `deploy/tofu/`, its PR must add the path to
 `TOFU_PATHS`. Otherwise only the nightly run finds a break.
 
+## Amendment 5: The Live Tests Have Their Own Profile and Their Own Job
+
+Date: 2026-12-28. Decided by: the agent that worked on a request of the project owner, without a
+ticket. The request: a PR that changes no SEC client code must merge without an answer from the
+live SEC. Reason: on 2026-12-28,
+[ironcapitaleu/arkad#1155](https://github.com/ironcapitaleu/arkad/pull/1155) (accessed 2026-12-28),
+which changes API key names, failed the job `e2e`. Three tests of `sec_client` failed, and the log
+shows `429 TooManyRequests` for two of them. The other 212 of the 215 tests passed.
+
+1. **The profile `live` of nextest holds the tests that call the live SEC or another live service.**
+   The profile `e2e` keeps the corpus tests, the memory tests, and the tests against the GCS
+   emulator. Together, the two profiles list the 215 tests that `e2e` listed before.
+2. **The job `live` runs the profile `live` nightly, on the label `full-ci`, and on a PR that changes
+   a path of `LIVE_PATHS`:** the modules of the SEC client in `sec/src/lib/shared/`, and the files of
+   the live tests. The jobs `e2e` and `migrations` keep the paths of decision 1.
+3. **The check `ci (ubuntu-22.04)` needs the job `live`.** If a PR runs the job, a red result blocks
+   the merge. A red nightly run still opens an issue.
+4. **The live tests run one at a time.** The SEC client holds its rate limit inside one process, and
+   nextest starts one process per test. In a job of their own, no other test keeps them apart.
+
+Consequences:
+
+- Before this amendment, a change to the SEC client did not start the live tests. Now it does.
+- A change to `ci.yaml` or `.config/nextest.toml` starts `e2e`, but not `live`. To test the job
+  `live` on such a PR, add the label `full-ci`.
+- A change to `Cargo.lock`, or to the extraction code that the live tests also run, does not start
+  `live`. The nightly run finds such a break within a day.
+- A 429 from the SEC can still fail the nightly run, a PR with the label `full-ci`, and a PR that
+  changes the SEC client. No test retries because of this amendment.
+
 ## Options Considered
 
 How often the end-to-end tier runs. Runner time from STA-859, 2026-12-20.

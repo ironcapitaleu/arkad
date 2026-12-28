@@ -4,8 +4,10 @@ name: CI
 # - The PR lane runs on every PR: the jobs `lint` and `tests`. They check the crates that the job
 #   `changes` selects. The job `tofu` runs on a PR that changes a file its tests read. The job `ci`
 #   reports the result of every job of the run.
-# - The end-to-end lane runs nightly on `main`, on a PR with the label `full-ci`, and on a PR that
-#   changes the code its services test: the jobs `e2e` and `migrations`.
+# - The end-to-end lane runs nightly on `main` and on a PR with the label `full-ci`. On another PR,
+#   the jobs `e2e` and `migrations` run if it changes the code that their services test. The job
+#   `live` runs if it changes the SEC client or a live test. So no other PR needs an answer from the
+#   live SEC to merge.
 # The nightly run also runs the PR lane, so `cargo audit` sees each new advisory within a day.
 on:
   pull_request:
@@ -33,9 +35,8 @@ jobs:
   # crates from the changed files, as the local run does: each changed crate and each crate that
   # depends on it, or the whole workspace. A PR that changes only Markdown, `docs/`, or `.claude/`
   # selects no crate and runs no Rust job. The nightly run and the label `full-ci` select the whole
-  # workspace. The end-to-end lane runs on the label `full-ci`, or on a change to a path in
-  # `E2E_PATHS`. The job `tofu` runs nightly, on the label `full-ci`, or on a change to a path in
-  # `TOFU_PATHS`.
+  # workspace. The jobs `e2e` and `migrations`, `live`, and `tofu` run nightly, on the label
+  # `full-ci`, or on a change to a path in `E2E_PATHS`, `LIVE_PATHS`, and `TOFU_PATHS`.
   changes:
     runs-on: ubuntu-22.04
     permissions:
@@ -44,6 +45,7 @@ jobs:
       rust: ${{ steps.lanes.outputs.rust }}
       crates: ${{ steps.lanes.outputs.crates }}
       e2e: ${{ steps.lanes.outputs.e2e }}
+      live: ${{ steps.lanes.outputs.live }}
       tofu: ${{ steps.lanes.outputs.tofu }}
     steps:
     - uses: actions/checkout@v7
@@ -58,6 +60,11 @@ jobs:
         FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         E2E_PATHS: >-
           ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
+        # The modules of the SEC client, and the test files of the profile `live`. This file and
+        # `.config/nextest.toml` are not in the list, because a change to them changes no SEC client
+        # code. To run the job `live` on such a PR, add the label `full-ci`.
+        LIVE_PATHS: >-
+          ^sec/src/lib/shared/(http_client|request|response|rate_limiter|status_code|content_type|url|user_agent)/|^sec/tests/it/(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings|extract_filing)\.rs$
         # The configurations and their tests also read `deploy/workflows/`, the gold SQL, the schema
         # snapshots of the datasets, and a constant of `daily_filings`. The job `tofu` reads its version from
         # the two deploy files.
@@ -70,6 +77,7 @@ jobs:
         if [ "$EVENT" = schedule ]; then
           crates=all
           e2e=true
+          live=true
           tofu=true
         else
           # A renamed file counts at its old path and at its new path.
@@ -78,6 +86,8 @@ jobs:
           echo "$files"
           e2e=$FULL_CI
           if echo "$files" | grep -qE "$E2E_PATHS"; then e2e=true; fi
+          live=$FULL_CI
+          if echo "$files" | grep -qE "$LIVE_PATHS"; then live=true; fi
           tofu=$FULL_CI
           if echo "$files" | grep -qE "$TOFU_PATHS"; then tofu=true; fi
           if [ "$FULL_CI" = true ]; then
@@ -92,6 +102,7 @@ jobs:
         echo "rust=$rust" >> "$GITHUB_OUTPUT"
         echo "crates=$crates" >> "$GITHUB_OUTPUT"
         echo "e2e=$e2e" >> "$GITHUB_OUTPUT"
+        echo "live=$live" >> "$GITHUB_OUTPUT"
         echo "tofu=$tofu" >> "$GITHUB_OUTPUT"
 
   lint:
@@ -209,7 +220,7 @@ jobs:
   # these jobs must also pass.
   ci:
     name: ci (ubuntu-22.04)
-    needs: [changes, lint, tests, tofu, e2e, migrations]
+    needs: [changes, lint, tests, tofu, e2e, live, migrations]
     if: always()
     runs-on: ubuntu-22.04
 
@@ -253,12 +264,35 @@ jobs:
           fsouza/fake-gcs-server:1.56.1@sha256:797ce226d62f947c009dc40246b30cfb456b8473d8241407f9d6f2c04e4d69ef \
           -scheme http -port 4443 -backend memory -public-host localhost:4443
         timeout 30 bash -c 'until curl -sf http://localhost:4443/storage/v1/b; do sleep 0.5; done'
-    # The corpus and memory tests, the tests against the GCS emulator, and the tests that call the
-    # live SEC and other live services.
+    # The corpus and memory tests, and the tests against the GCS emulator.
     - name: End-to-End Tests
       run: cargo nextest run --workspace --all-features --profile e2e --run-ignored all
       env:
         ARKAD_GCS_STORAGE_URL: http://localhost:4443
+
+  # The tests that call the live SEC and other live services. The SEC can answer a runner with 429,
+  # so this job is apart from `e2e`, and a PR runs it only for a path in `LIVE_PATHS`.
+  live:
+    needs: changes
+    if: needs.changes.outputs.live == 'true'
+    runs-on: ubuntu-22.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: 0
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Read the Rust Version
+      id: toolchain
+      run: echo "version=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+    - uses: dtolnay/rust-toolchain@v1
+      with:
+        toolchain: ${{ steps.toolchain.outputs.version }}
+    - uses: Swatinem/rust-cache@v2
+    - uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-nextest
+    - name: Live Tests
+      run: cargo nextest run -p sec --all-features --test it --profile live --run-ignored all
 
   migrations:
     needs: changes
