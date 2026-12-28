@@ -34,6 +34,30 @@ In this document, a **result** is a sum of the calculation linkbase that a reven
 3. **The result is a finding, never a value.** `NotReported` names the filing and the standard concept. It is a filing row of
    `findings`. We compute no operating income of our own.
 
+## Amendment 1: The Company File Names the Concept and the Proof
+
+Date: 2026-12-28. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
+2026-12-28. Reason: "Open Questions" leaves the reason in the company file to a later part.
+
+1. **The company file gets the optional key `not_reported`.** Each entry holds a standard concept and the accession
+   number of the annual report that proves it. An optional key does not raise `schema_version`.
+2. **The latest annual report decides.** Only the annual filings with the latest `period_of_report` count. Any of them
+   can give the proof, because an amendment often holds no statement. The entry names the one filed last. If a newer
+   annual report gives no proof, the entry goes away.
+3. **A value wins over a proof.** A company with a value of the concept at that date or later gets no entry.
+4. **Two dates up to 15 days apart count as one.** A Notes file gives the nearest month end, and an instance document
+   gives the exact date. This holds for the dates in points 2 and 3.
+5. **The source of the filing decides the proof.** The Notes reader sees fewer sums than the instance reader. So a
+   Notes proof does not count if the filing has an instance document, also if the instance gives no proof.
+
+An entry for each period is the alternative. A page shows one reason for one empty line, and the latest report answers
+it. So the file holds one entry per concept.
+
+Consequences:
+
+- The silver rows exist from `TRANSFORM_VERSION` 72 on. So most companies get the key only after a full silver replay.
+- A company without an entry can still have an empty value. Gold then does not know why.
+
 ## Options Considered
 
 Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code of this ADR. 958 of them have no fact of the element.
@@ -66,20 +90,3 @@ Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code o
 ## Sources
 
 - The filings above, by accession number, and the Notes file `2024q1_notes.zip` of the SEC, read on 2026-12-28.
-
-## Amendment 1: The Company File Names the Concept and the Proof
-
-Date: 2026-12-28. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
-2026-12-28. Reason: "Open Questions" leaves the reason in the company file to a later part.
-
-1. **The company file gets the optional key `not_reported`.** Each entry holds a standard concept and the accession
-   number of the annual report that proves it. An optional key does not raise `schema_version`.
-2. **The latest annual report decides.** Only the annual filings with the latest `period_of_report` count. Any of them can give
-   the proof, because an amendment often holds no statement. If a newer annual report gives no proof, the entry goes away.
-3. **A value wins over a proof.** A company with a value of the concept at that date or later gets no entry. A Notes
-   file rounds the date to the end of a month, so a value up to 45 days earlier counts as one of that date.
-4. **The source of the filing decides the proof.** The Notes reader sees fewer sums than the instance reader. So a Notes proof does
-   not count if the filing has an instance document, also if the instance gives no proof.
-
-An entry for each period is the alternative. A page shows one reason for one empty line, and the latest report answers it. So
-the file holds one entry per concept.

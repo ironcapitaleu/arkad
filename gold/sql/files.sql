@@ -1345,7 +1345,8 @@ dependent_company_lists AS (
 -- Concepts without a line ----------------------------------------------------------------------
 
 -- The date of the latest annual report. An amendment can hold no statement, so the date decides, and
--- each annual filing of that date can give the proof.
+-- each annual filing of that date can give the proof. A Notes file gives the nearest month end, so two
+-- filings of one year can differ by up to 15 days.
 latest_annual_dates AS (
   SELECT cik, MAX(period_of_report) AS period_of_report
   FROM `${gold}.filings`
@@ -1353,8 +1354,8 @@ latest_annual_dates AS (
   GROUP BY cik
 ),
 
--- A company with a value of the concept at that date or later gets no entry. A Notes file rounds the
--- date to the end of a month, so a value up to 45 days earlier counts as one of that date.
+-- A company with a value of the concept at that date or later gets no entry. For the same reason, a
+-- value up to 15 days earlier counts as one of that date.
 not_reported_entries AS (
   SELECT
     filings.cik,
@@ -1367,7 +1368,7 @@ not_reported_entries AS (
     AND filings.accession_number = REGEXP_REPLACE(not_reported.filing_id, r'^sec:', '')
   JOIN latest_annual_dates
     ON latest_annual_dates.cik = filings.cik
-    AND latest_annual_dates.period_of_report = filings.period_of_report
+    AND filings.period_of_report >= DATE_SUB(latest_annual_dates.period_of_report, INTERVAL 15 DAY)
   LEFT JOIN (
     SELECT cik, concept, MAX(period_end) AS period_end
     FROM `${gold}.statement_lines`
@@ -1379,7 +1380,7 @@ not_reported_entries AS (
   WHERE filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
     AND (
       latest_values.period_end IS NULL
-      OR latest_values.period_end < DATE_SUB(filings.period_of_report, INTERVAL 45 DAY)
+      OR latest_values.period_end < DATE_SUB(filings.period_of_report, INTERVAL 15 DAY)
     )
   GROUP BY filings.cik, not_reported.concept
 ),

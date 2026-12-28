@@ -510,15 +510,18 @@ holds for a company whose own total of costs includes the cost of revenue, such 
 ### `not_reported`
 
 The standard concepts that the company provably does not report, by concept. An entry holds the `concept`, such as
-`OperatingIncome`, and the `accession_number` of the annual report that proves it. A company without a proof does
-not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
+`OperatingIncome`, and the `accession_number` of the annual report that proves it. A company without an entry does
+not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1).
 
-- Only the annual filings with the latest `period_of_report` count. An amendment often holds no statement, so any
-  filing of that date can give the proof. A 10-Q gives none.
-- A company with a value of the concept at that date or later gets no entry. A Notes file rounds the date to the
-  end of a month, so a value up to 45 days earlier counts as one of that date.
-- A value of an earlier year stays in `financials` next to the entry.
-- A missing entry says nothing. The value is empty, and gold does not know why.
+- Only the annual reports with the latest `period_of_report` count: the forms `10-K`, `10-KT`, and their amendments.
+  An amendment often holds no statement, so any filing of that date can give the proof. A Notes file gives the
+  nearest month end, so a filing up to 15 days earlier counts too.
+- If several of these filings give the proof, the entry names the one filed last.
+- A company with a value of the concept at the date of that report or later gets no entry. For the same reason, a
+  value up to 15 days earlier counts as one of that date.
+- A value of an earlier period stays in `financials` next to the entry.
+- A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
+  value is empty and no entry names the concept, gold does not know why.
 
 ### `shares`
 
