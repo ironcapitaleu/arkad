@@ -627,8 +627,11 @@ To switch the server off:
 2. Set both variables `SUPABASE_AUTH_OAUTH_SERVER_*` to `false`. Otherwise the next push turns the server
    on again.
 3. Delete the variable `API_PUBLIC_URL`, so `/mcp` offers no sign-in that fails.
-4. Run `cd.yaml` by hand on `main`. After the deploy, `/mcp` accepts API keys only, and the
-   request for its metadata answers `404`.
+4. Run `cd.yaml` by hand on `main`. Wait until the run ends. The log of the step "Push" must show
+   `SUPABASE_AUTH_OAUTH_SERVER_ENABLED: false`. If it shows `true`, the push turned the server on again.
+   Correct the variable, and repeat from step 1.
+5. Request the metadata of `/mcp`, as in step 4 above. The answer must be `404`. `/mcp` now accepts API
+   keys only.
 
 ### The Comparison on a Pull Request
 
