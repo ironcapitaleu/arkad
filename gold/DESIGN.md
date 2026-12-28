@@ -158,7 +158,7 @@ transition period of two or four months, or the part of a quarter after a bankru
 - has 101 to 119 days, and one of the three quarters before it, or of the three after it, has 75 to 88 days. Only a
   company with quarters of 12 weeks also has one of 16 or 17 weeks.
 
-A quarter that starts late still counts if it has 75 days, so the sum misses the days before its start. That is up to 17 days
+A quarter that starts late still counts if it has at least 75 days, so the sum misses the days before its start. That is up to 17 days
 for a quarter of 92 days, and up to 44 days for one of 17 weeks.
 
 If the four quarters give no sum, the TTM value comes from the year and the year to date

@@ -184,7 +184,7 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   get another value, and for four of them the filed year and year to date confirm it: PEDEVCO, Crestline Lending Solutions,
   Exousia Bio, and My Size. The net income of the fifth, Black Rock Coffee Bar, also agrees. The other 31 lose a sum that did
   not cover twelve months. Most of them are funds and blank-check companies in their first year.
-- **Limits:** a quarter that starts late still counts if it has 75 days, so the sum misses up to 17 days for a quarter of 92
+- **Limits:** a quarter that starts late still counts if it has at least 75 days, so the sum misses up to 17 days for a quarter of 92
   days, and up to 44 days for one of 17 weeks. No active company has a latest TTM with a quarter that starts
   more than 7 days late.
 
