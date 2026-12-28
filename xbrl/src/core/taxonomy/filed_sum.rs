@@ -37,8 +37,13 @@ pub struct FiledSumRule {
     /// The ID of the rule for a statement with no counted line, of the kind
     /// [`RuleId::NONE_REPORTED_KIND`].
     pub none_rule: RuleId,
+    /// The standard concept of the section that holds the lines, for example the investing cash flow.
+    pub section: CanonicalElementKind,
     /// The totals of the section that holds the lines, for example the investing cash flow.
     pub section_totals: Vec<ConceptName>,
+    /// The total of the section for the discontinued operations only. It is not in `section_totals`, because its lines do
+    /// not prove the whole section. A value of it still shows that the statement has the section.
+    pub discontinued_total: ConceptName,
     /// The concepts that mark the sum of the whole statement: a parent that has one of them as a child and is not
     /// one itself.
     pub statement_marks: Vec<ConceptName>,
@@ -59,6 +64,9 @@ pub struct LineWords {
     pub ignored: &'static [&'static str],
     /// The words that begin the part of a name that says what the amount leaves out, for example "net of".
     pub left_out_starts: &'static [&'static str],
+    /// The first words of the name of a payment. If the statement has no line of the section, such a name can still show
+    /// a purchase.
+    pub payment_starts: &'static [&'static str],
     /// The words of a line of another section of the statement.
     pub other_sections: &'static [&'static str],
     /// The first words of a line that is not counted if it is cash in.
@@ -325,6 +333,16 @@ impl LineWords {
         self.starts_as_cash_in(&self.without_ignored(name))
     }
 
+    /// Returns `true` if `name`, the local name of an element, is the name of a payment for a counted line.
+    #[must_use]
+    pub fn names_a_counted_payment(&self, name: &str) -> bool {
+        let words = self.without_ignored(name);
+        self.payment_starts
+            .iter()
+            .any(|word| words.starts_with(word))
+            && has_a_word(&words, self.counted)
+    }
+
     /// Returns `name` in lowercase, without the words of `ignored`.
     fn without_ignored(&self, name: &str) -> String {
         without_words(&name.to_lowercase(), self.ignored)
@@ -366,6 +384,7 @@ mod tests {
     const WORDS: LineWords = LineWords {
         ignored: &["section"],
         left_out_starts: &["netof"],
+        payment_starts: &["purchase"],
         other_sections: &["elsewhere"],
         cash_in_starts: &["proceeds"],
         net_starts: &["proceedspayments"],
@@ -420,6 +439,28 @@ mod tests {
         let expected_result = false;
 
         let result = WORDS.names_cash_in(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_a_counted_payment_when_a_purchase_has_a_counted_word() {
+        let name = "PurchaseOfTools";
+
+        let expected_result = true;
+
+        let result = WORDS.names_a_counted_payment(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_name_a_counted_payment_when_the_name_does_not_begin_as_a_payment() {
+        let name = "AccumulatedDepreciationOfTools";
+
+        let expected_result = false;
+
+        let result = WORDS.names_a_counted_payment(name);
 
         assert_eq!(result, expected_result);
     }

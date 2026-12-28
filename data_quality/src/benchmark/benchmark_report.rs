@@ -59,6 +59,14 @@ pub struct Scores {
     pub in_key: usize,
 }
 
+impl Scores {
+    /// Returns true if the key has a figure that counts, and each such figure is correct.
+    #[must_use]
+    pub const fn is_all_correct(&self) -> bool {
+        self.in_key > 0 && self.correct == self.in_key
+    }
+}
+
 impl BenchmarkReport {
     /// Creates a new [`BenchmarkReport`] in which we show no figure.
     ///
@@ -271,6 +279,66 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn should_be_all_correct_when_each_figure_is_correct() {
+        let scores = Scores {
+            correct: 10,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = true;
+
+        let result = scores.is_all_correct();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_all_correct_when_a_figure_is_wrong() {
+        let scores = Scores {
+            correct: 9,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = false;
+
+        let result = scores.is_all_correct();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_all_correct_when_a_figure_is_missing() {
+        let scores = Scores {
+            correct: 9,
+            shown: 9,
+            in_key: 10,
+        };
+
+        let expected_result = false;
+
+        let result = scores.is_all_correct();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_be_all_correct_when_no_figure_counts() {
+        let scores = Scores {
+            correct: 0,
+            shown: 0,
+            in_key: 0,
+        };
+
+        let expected_result = false;
+
+        let result = scores.is_all_correct();
+
+        assert_eq!(result, expected_result);
+    }
 
     /// Returns a made-up company file. The answer key of the benchmark is not public.
     fn company() -> Value {
