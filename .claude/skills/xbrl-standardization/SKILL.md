@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.15
+version: 0.3.16
 ---
 
 # XBRL Standardization
@@ -171,7 +171,8 @@ along the tree must not compute it.
 - `core::contradicted_total::without_contradicted_totals` runs before `core/dedup/newest-filing@1`. It drops a
   total of costs that its parts and the income contradict.
 - `core::mislabeled_total::without_mislabeled_totals` runs next. It drops an other comprehensive income that is the
-  comprehensive income or the net income. `xbrl/DESIGN.md`, "Mislabeled Total", holds the tests.
+  comprehensive income or the net income. It also drops the nine months of such a year if nothing proves them.
+  `xbrl/DESIGN.md`, "Mislabeled Total", holds the tests.
 - `core/dedup/newest-filing@1` picks one value per standard concept and period across filings.
   The series key of a short duration, 45 days or less, also holds its exact start. The newest filing wins, amendments included. A restatement replaces the older value and sets
   `restated`. A value with a scope never replaces a filed total. A line total or a narrow part
