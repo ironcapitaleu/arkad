@@ -166,7 +166,7 @@ and both insert. The lock makes the second call wait for the first.
   account already has 10 active keys, `persist` returns `FailedIntegrityCheck`. Otherwise, if one
   of them has an equivalent name, it returns `DuplicateName`. Both roll the transaction back.
 - `ApiKeyName::is_equivalent_to` compares the names in Rust, not in SQL. No unique index guards the
-  names ([ADR 0205](../../../docs/adr/0205-one-active-api-key-per-name.md)).
+  names ([ADR 0206](../../../docs/adr/0206-one-active-api-key-per-name.md)).
 - The lock takes two `int4` keys: a constant of `PgApiKeyRepository`, and `hashtext` of the
   account ID, as in `pg_advisory_xact_lock(<constant>, hashtext($2::text))`. The constant keeps the
   lock apart from other advisory locks in the shared database. A hash collision only makes two

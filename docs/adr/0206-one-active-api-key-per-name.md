@@ -1,4 +1,4 @@
-# ADR 0205: An Account Has One Active API Key per Name
+# ADR 0206: An Account Has One Active API Key per Name
 
 | Field | Value |
 | ----- | ----- |
