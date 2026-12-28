@@ -16,9 +16,9 @@ improvement.
 
 | Metric | What it is | Why it counts | Mode |
 | ------ | ---------- | ------------- | ---- |
-| Correct answers | Answers that hold each expected figure, of all answers | A cheap wrong answer has no value | `client` |
+| Correct answers | Answers that hold each expected figure, of all runs. The column `errors` counts the runs without an answer | A cheap wrong answer has no value | `client` |
 | Tool calls per question | The calls until the answer, next to the fewest calls that can answer it | Each round of calls starts the model again, and each call counts toward the daily limit | `client` |
-| Failed calls | Calls with `isError` | Each one costs a second call. It shows that the client misread an input | `client` |
+| Failed calls | Calls with `isError` | Each one can cost a second call. The error text names the cause | `client` |
 | Tokens per question | All input tokens, also cached ones, and all output tokens of the model | The user pays for them, and they fill the context | `client` |
 | Seconds per question | From the question to the answer, as Claude Code reports it | How long the user waits | `client` |
 | Bytes per answer | The body of one tool answer. It holds the same data twice, as text and as structured content | The part that the model reads becomes input tokens in each later round | `server` |
@@ -62,14 +62,15 @@ accessed 2026-12-28).
 6. Report as `SKILL.md`, "Reporting", says. Name the model and the number of rounds too.
 
 `--web` answers the same questions with web search, for a comparison. `--out` names the file with each
-run, its calls, and its answer. If a run is wrong or needs many calls, read it there.
+run, its calls, its errors, and its answer. Each run gets its own file. If a run is wrong or needs many calls, read it there.
 
 ## How to Read the Results
 
 - **More calls than the fewest:** the client needs a call only to find an input. Accept the value that
   the client knows, such as a ticker in place of a CIK.
-- **Failed calls:** read the inputs in the file of the runs. Fix the name of the input or its
-  description, or let the error name the next step.
+- **Failed calls:** read `call_errors` in the file of the runs first. A limit, the plan, or data that is
+  not available says nothing about the tool, so repeat the run. Otherwise, fix the name of the input
+  or its description, or let the error name the next step.
 - **Many tokens with few calls:** look at the bytes per answer. Return fewer periods and lines by
   default, and let the client ask for more.
 - **Many tokens without a call:** look at the bytes of `tools/list`. Shorten the descriptions.
@@ -91,8 +92,9 @@ run, its calls, and its answer. If a run is wrong or needs many calls, read it t
   wrong. Check the list `QUESTIONS` before a run.
 - **Fewer calls can cost more.** One tool that returns everything needs one call and fills the context.
   Read the calls and the tokens together.
-- **A limit stops the run.** Each call counts toward the daily and the per-minute limit of the key.
-  Four sessions run at the same time.
+- **A limit spoils the run.** Each call counts toward the daily and the per-minute limit of the key, and
+  four sessions run at the same time. `server` stops at a `429`. `client` continues, and its answers
+  can be wrong.
 - **Never trade a rule for a call.** One call never returns figures of more than one company, and an unclear name
   returns candidates and no figures ([ADR 0209](../../../../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md)).
 

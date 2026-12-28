@@ -73,7 +73,8 @@ def post(server, method, params):
         with urllib.request.urlopen(request, timeout=30) as response:
             text = response.read().decode()
     except urllib.error.HTTPError as error:
-        sys.exit(f"The server answered {error.code} to {method}. 401: check the key. 429: a limit of the key is used up.")
+        sys.exit(f"The server answered {error.code} to {method}. "
+                 "401: check the key. 403: the plan has no API access. 429: the key reached a limit.")
     seconds = time.monotonic() - start
     if text.startswith(("event:", "data:")):
         text = next(line[5:] for line in text.splitlines() if line.startswith("data:"))
@@ -82,7 +83,9 @@ def post(server, method, params):
 
 
 def measure_server(server, rounds):
-    first, size, _ = post(server, "tools/list", {})
+    first, size, tools = post(server, "tools/list", {})
+    if tools.get("isError"):
+        sys.exit("The server answered tools/list with an error.")
     print(f"tools/list: {size:,} bytes, {first:.2f} s. Only this request can show a cold start.\n")
     print(f"{'tool':16} {'first s':>8} {'median s':>9} {'max s':>7} {'bytes':>8}  error")
     for name, arguments in CALLS:
@@ -124,6 +127,8 @@ def ask(source, question, mcp_file, model):
         "tokens": sum(model_usage.get(name, 0) for model_usage in usage.values() for name in names),
         "calls": [block["name"] for block in blocks if block.get("type") == "tool_use"],
         "failed_calls": sum(bool(block.get("is_error")) for block in blocks if block.get("type") == "tool_result"),
+        "call_errors": [str(block.get("content"))[:200] for block in blocks
+                        if block.get("type") == "tool_result" and block.get("is_error")],
         "answer": end.get("result", ""),
     }
 
@@ -162,7 +167,8 @@ def measure_client(server, options):
         run["correct"] = bool(run.get("calls")) and is_correct(run["answer"], run["expected"])
     Path(options.out).write_text(json.dumps(runs, indent=1))
 
-    print(f"Median per question, {options.rounds} rounds, model {options.model}. Runs: {options.out}\n")
+    models = ", ".join(sorted({model for run in runs for model in run.get("models", [])}))
+    print(f"Median per question, {options.rounds} rounds, model {models}. Runs: {options.out}\n")
     print(f"{'question':10} {'source':6} {'calls':>6} {'fewest':>7} {'failed':>7} {'tokens':>8} {'seconds':>8} {'correct':>8} {'errors':>7}")
     for name in [question[0] for question in questions] + ["ALL"]:
         for source in sources:
@@ -185,7 +191,8 @@ def main():
     parser.add_argument("--questions", type=int, default=len(QUESTIONS), help="use only the first N questions")
     parser.add_argument("--model", default="opus")
     parser.add_argument("--web", action="store_true", help="also answer with web search")
-    parser.add_argument("--out", default=Path(tempfile.gettempdir()) / "mcp_experiment.json", help="the file for the runs of `client`")
+    parser.add_argument("--out", default=Path(tempfile.gettempdir()) / time.strftime("mcp_experiment-%Y%m%d-%H%M%S.json"),
+                        help="the file for the runs of `client`, a new one for each run by default")
     home = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home()))
     parser.add_argument("--mcp-config", default=home / ".claude.json", help="a file with `mcpServers`")
     options = parser.parse_args()
