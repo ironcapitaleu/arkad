@@ -62,3 +62,10 @@ pub const SELECT_DAILY_USAGE: &str = "
 SELECT calls
 FROM access.api_usage
 WHERE account_id = $1 AND channel = $2 AND day = $3::date";
+
+/// Lists the calls of one account and channel per UTC day, from a first day on, the oldest first.
+pub const SELECT_USAGE_SINCE: &str = "
+SELECT day::text AS day, calls
+FROM access.api_usage
+WHERE account_id = $1 AND channel = $2 AND day >= $3::date
+ORDER BY api_usage.day";

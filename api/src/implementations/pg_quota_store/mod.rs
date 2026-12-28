@@ -1,7 +1,7 @@
 //! # Postgres Quota Store
 //!
 //! Provides [`PgQuotaStore`], the [`QuotaStore`] that counts the calls in the Postgres table
-//! `access.api_usage`.
+//! `access.api_usage`, and the [`UsageHistory`] that lists them.
 //!
 //! ## Modules
 //!
@@ -12,10 +12,13 @@ use std::time::SystemTime;
 
 use async_trait::async_trait;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use storage::implementations::repository::postgres::{PgPool, PgRow, Type};
 use storage::{ReadError, ReadRepository, WriteError};
 
 use crate::implementations::invalid_column;
+use crate::shared::account_id::AccountId;
+use crate::shared::channel::Channel;
 use crate::shared::daily_usage::DailyUsage;
 use crate::shared::quota::{QuotaDecision, QuotaRequest, QuotaState};
 use crate::shared::usage_key::UsageKey;
@@ -23,10 +26,11 @@ use crate::shared::window::Window;
 #[cfg(test)]
 use crate::tests::fixtures::fake_quota_store::FakeClock;
 use crate::traits::quota_store::QuotaStore;
+use crate::traits::usage_history::UsageHistory;
 
 pub mod constants;
 
-use constants::{CONSUME, READ_COUNTS, SELECT_DAILY_USAGE};
+use constants::{CONSUME, READ_COUNTS, SELECT_DAILY_USAGE, SELECT_USAGE_SINCE};
 
 /// The [`QuotaStore`] that counts the calls in the Postgres table `access.api_usage`.
 ///
@@ -160,6 +164,38 @@ impl QuotaStore for PgQuotaStore {
     }
 }
 
+#[async_trait]
+impl UsageHistory for PgQuotaStore {
+    async fn list_since(
+        &self,
+        account_id: AccountId,
+        channel: Channel,
+        first_day: Date,
+    ) -> Result<Vec<DailyUsage>, ReadError> {
+        let client = self.pool.client().await?;
+        let rows = client
+            .query(
+                SELECT_USAGE_SINCE,
+                &[
+                    (&account_id.as_uuid(), Type::UUID),
+                    (&channel.as_str(), Type::TEXT),
+                    (&first_day.to_string(), Type::TEXT),
+                ],
+            )
+            .await?;
+        rows.iter()
+            .map(|row| {
+                let day = row.get::<String>("day")?.parse().map_err(invalid_read)?;
+                let calls = u32::try_from(row.get::<i32>("calls")?).map_err(invalid_read)?;
+                Ok(DailyUsage {
+                    key: UsageKey::new(account_id, channel, day),
+                    calls,
+                })
+            })
+            .collect()
+    }
+}
+
 /// Builds the counts from a row with `day_calls`, `minute_calls`, and `counted_at`.
 fn state_of(row: &PgRow) -> Result<QuotaState, WriteError> {
     let day_calls = u32::try_from(row.get::<i32>("day_calls")?).map_err(invalid_write)?;
@@ -191,16 +227,14 @@ mod tests {
     use std::num::NonZeroU32;
     use std::sync::Arc;
 
-    use jiff::civil::Date;
     use pretty_assertions::assert_eq;
     use tokio::sync::Barrier;
     use tokio::task::JoinSet;
     use uuid::Uuid;
 
     use super::*;
-    use crate::shared::account_id::AccountId;
-    use crate::shared::channel::Channel;
     use crate::tests::contracts::quota_store as contract;
+    use crate::tests::contracts::usage_history as history_contract;
     use crate::tests::postgres::test_database;
 
     /// Runs one contract check against the store of a fresh test database, with a clock that the
@@ -218,6 +252,28 @@ mod tests {
     #[test]
     const fn should_implement_quota_store_for_pg_quota_store() {
         implements_quota_store::<PgQuotaStore>();
+    }
+
+    /// Runs one check of the [`UsageHistory`] contract, as `run_check` does.
+    macro_rules! run_history_check {
+        ($check:ident) => {{
+            let database = test_database().await;
+            let clock = FakeClock::default();
+            let store = PgQuotaStore::with_clock(database.pool.clone(), clock.clone());
+            history_contract::$check(store, |at| clock.set(at)).await;
+        }};
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_list_the_days_from_the_first_day_on_when_older_days_have_calls() {
+        run_history_check!(should_list_the_days_from_the_first_day_on_when_older_days_have_calls);
+    }
+
+    #[tokio::test]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_list_only_the_channel_of_the_account_when_others_have_calls() {
+        run_history_check!(should_list_only_the_channel_of_the_account_when_others_have_calls);
     }
 
     /// Returns a request of account 1 on the API key channel with weight 1.
