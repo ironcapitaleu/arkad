@@ -1455,6 +1455,29 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_filed_investing_total_when_a_conflict_blocks_the_labeled_line() {
+        let mut facts = facts(&[
+            (TOTAL, 500),
+            (INVESTING, -200),
+            (INVESTING_DISCONTINUED, -40),
+            (CHANGE_IN_CASH, 260),
+            (LINE, -30),
+            (LINE, -35),
+        ]);
+        facts[5].copy_rank = 1;
+        let labels = LineLabels::from_iter([(concept(LINE), LINE_LABEL.to_owned())]);
+
+        let expected_result = one(-200, "us-gaap/alias/investing-cash-flow@1");
+
+        let result = amounts_of(
+            CashFlowConcept::InvestingCashFlow,
+            labeled_candidates_of(&facts, &[], &labels),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_add_the_labeled_flow_to_the_continuing_flow_when_the_filing_reports_no_total() {
         let rows = [
             (CONTINUING, 500),
