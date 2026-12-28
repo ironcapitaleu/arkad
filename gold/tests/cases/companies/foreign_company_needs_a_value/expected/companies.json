@@ -25,5 +25,14 @@
     "fiscal_year_end_month": 12,
     "sic": "3711",
     "latest_filed": "2026-04-01"
+  },
+  {
+    "cik": "0000888011",
+    "name": "REVENUE FILER",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2026-04-01"
   }
 ]
