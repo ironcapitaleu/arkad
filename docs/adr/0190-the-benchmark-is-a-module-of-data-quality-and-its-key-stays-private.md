@@ -83,14 +83,14 @@ Decided by the owner on 2026-12-28: each release gets a score automatically. The
 
 1. **The job `gold-export` runs the benchmark, not a job of its own.** It parses each company file anyway, so the
    benchmark needs no second read and no new job.
-2. **The job warns if any figure of the key is wrong or missing.** It compares the release with the key, not with the
+2. **The job warns if any figure of the key is wrong or missing, or if no figure counts.** It compares the release with the key, not with the
    last release, so it needs no state. A comparison with the last release warns only once. This warning stays in each run
    until a person fixes the rule or updates the key.
 3. **A score stops no release.** A stock split or a restated year can turn a correct figure into a `Wrong` one until a
    person updates the key. A stop then keeps the new filings of all companies from the site.
 4. **The account `gold-export` gets `roles/storage.objectUser` on the bucket.** The job reads the key and writes the
    reports. A second export of the same build on the same day replaces its report, which needs the right to delete.
-5. **The log line with the scores names the folder of the report, but no company and no figure.** The report in the
+5. **The log line with the scores names the bucket and the folder of the report, but no company and no figure.** The report in the
    private bucket names them. Only the error of an invalid key names the row at fault.
 
 This replaces two statements: the first point under "Consequences", and "`gold-export` has no role on the bucket" in
