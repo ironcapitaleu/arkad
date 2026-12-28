@@ -60,6 +60,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
      meaning, if its label says that it is the income before the income tax. The net income available to common
      shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners.
+     The effect of exchange rates in the cash flow statement counts if a filed sum shows that it is the only effect in
+     the change in cash.
      `core::parent_equity` takes a line that the filer named itself as the equity of the parent. One sum must add the
      retained earnings to the line. A second sum must add the line only to liabilities and shares of other owners
    - If no alias and no part resolves in the period and set of dimensions, add the lines of the
