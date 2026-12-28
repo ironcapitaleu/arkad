@@ -11,6 +11,7 @@ Each entry has a definition, and can add these lines:
 - **Example:** one real case of the term.
 - **Synonyms:** other words that mean the same thing. Use the entry name in new text.
 - **Not to confuse with:** a term that a reader can take for this one.
+- **Name:** how a single case of the term gets its name.
 - **Related:** other entries of this file.
 
 The sections are contexts. A term means the same thing everywhere inside its section. If one word
@@ -446,6 +447,10 @@ A comparison of the figures of a few companies with the answer key.
 
 - **Not to confuse with:** a plausibility check, which finds suspects in all companies and knows no true value. Also
   not a performance benchmark, which measures the speed or the memory of a program.
+- **Name:** a letter and a number, such as D1 or F1. The form of the annual report decides the letter, not the country of
+  the company. `D` is for domestic filers, which file a 10-K. `F` is for foreign filers, which file a 20-F or a 40-F.
+  The number says the order of the benchmarks of one letter. A name is never used again, even after its benchmark ends.
+  Before you name a benchmark of another group, add the letter of that group here.
 - **Related:** Answer Key.
 
 ### Figure
