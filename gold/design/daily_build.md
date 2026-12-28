@@ -1013,7 +1013,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 10. `build_filings` | 0.05 GB | | 10 GB |
 | 11. `build_statement_periods` | 0.19 GB | | 10 GB |
 | 12. `build_statement_lines` | 4.05 GB | | 10 GB |
-| 13. `build_split_events` | 0.58 GB | The run `61d78260` in the mode `full` billed 1.38 GB | 10 GB |
+| 13. `build_split_events` | 0.58 GB | The run `0971f019` in the mode `daily` billed 1.38 GB | 10 GB |
 | 14. `build_shares` | 0.42 GB | | 10 GB |
 | 15. `build_per_share_lines` | 1.64 GB | | 10 GB |
 | 16. `build_metrics` | 1.51 GB | | 10 GB |
@@ -1039,8 +1039,8 @@ cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
 A daily run without a changed unit bills 38.33 GB, measured in the run `c378356a`. The estimate for a daily run with
-changed units and without a new Notes unit is 41 to 44 GB: the 38.17 GB of the other steps and 3.1 to 5.9 GB for
-step 4. 30 runs of 44 GB bill about 1,320 GB, about 220 GB above the free tier of 1,100 GB. A new Notes unit adds the
+changed units and without a new Notes unit is 41 to 44 GB. The other steps bill 38.17 GB of it, and step 4 bills 3.1
+to 5.9 GB. 30 runs of 44 GB bill about 1,320 GB, about 220 GB above the free tier of 1,100 GB. A new Notes unit adds the
 read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
