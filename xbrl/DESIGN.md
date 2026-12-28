@@ -2768,7 +2768,7 @@ and another line lowers. The proof has four parts:
 - No label of a sum names an operating result, such as "Income from operations".
 
 A filing without a calculation linkbase proves nothing, so its empty value has no reason
-([ADR 0205](../docs/adr/0205-a-filing-proves-that-it-has-no-operating-income.md)).
+([ADR 0206](../docs/adr/0206-a-filing-proves-that-it-has-no-operating-income.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
