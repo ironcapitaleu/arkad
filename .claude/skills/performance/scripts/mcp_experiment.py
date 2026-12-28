@@ -162,7 +162,7 @@ def is_correct(answer, expected):
 
 def measure_client(server, options):
     list_tools(server)  # Stops before the first session if the server refuses the key.
-    Path(options.out).touch()  # Stops before the first session if the path is wrong.
+    Path(options.out).open("a").close()  # Stops before the first session if the path is wrong.
     sources = ["mcp", "web"] if options.web else ["mcp"]
     questions = QUESTIONS[:options.questions]
     handle, mcp_file = tempfile.mkstemp(suffix=".json")  # Only your user can read this file.
