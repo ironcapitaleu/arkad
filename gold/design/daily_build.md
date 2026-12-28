@@ -1039,9 +1039,9 @@ cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
 A daily run without a changed unit bills 38.33 GB, measured in the run `c378356a`. The estimate for a daily run with
-changed units and without a new Notes unit is 41 to 44 GB. The other steps bill 38.17 GB of it, and step 4 bills 3.1
-to 5.9 GB. 30 runs of 44 GB bill about 1,320 GB, about 220 GB above the free tier of 1,100 GB. A new Notes unit adds the
-read of its files to step 4, and the facts grow with each new filing.
+changed units and without a new Notes unit is 41 to 45 GB. Step 4 bills 3.1 to 5.9 GB of it, step 13 bills 0.58 to
+1.38 GB, and the other steps bill 37.59 GB. 30 runs of 45 GB bill about 1,350 GB, about 250 GB above the free tier of
+1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
 daily build and of a month. Its Amendment 11 holds the reason for the clustering by `concept`. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
