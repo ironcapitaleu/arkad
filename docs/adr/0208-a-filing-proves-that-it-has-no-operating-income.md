@@ -1,4 +1,4 @@
-# ADR 0206: A Filing Proves That It Has No Operating Income
+# ADR 0208: A Filing Proves That It Has No Operating Income
 
 | Field | Value |
 | ----- | ----- |
@@ -29,7 +29,7 @@ In this document, a **result** is a sum of the calculation linkbase that a reven
    - At least one result with a label is the pretax income or comes after it. A line is also the pretax income if a sum holds only
      this line and subtracts the income tax.
    - No role has another result, apart from the gross profit and a net revenue.
-   - No label of a sum names an operating result, and no label of a line of the pretax income or of a result after it does.
+   - No label of a sum names an operating result, and no label of a line below the pretax income or below a result after it does.
 2. **If one part fails, the value has no reason.** An empty value without the proof still counts as a gap.
 3. **The result is a finding, never a value.** `NotReported` names the filing and the standard concept. It is a filing row of
    `findings`. We compute no operating income of our own.
@@ -49,7 +49,8 @@ Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code o
 
 - A segment value of the operating income stops the proof, although the statement can lack the line. Such a filing keeps an empty value
   without a reason.
-- A filing without a calculation linkbase, such as most filings before the third quarter of 2013, proves nothing.
+- A filing without a calculation linkbase, such as most filings before the third quarter of 2013, proves nothing. The same
+  holds for a filing without labels.
 - The Notes reader keeps only some groups of `cal.tsv`. The instance reader keeps each role. So a subtotal in a role of a note can
   stop the proof for an instance, and not for the same filing in a Notes file.
 - A new `transform_version` writes the finding for older filings.

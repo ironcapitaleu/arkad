@@ -2786,11 +2786,11 @@ and another line lowers. The proof has four parts:
   a sum holds only this line and subtracts the income tax.
 - No role has another result, apart from the gross profit and a net revenue. Such a result can be the operating income under
   another name.
-- No label of a sum names an operating result, such as "Income from operations". The same holds for each line of the pretax
-  income and of a result after it.
+- No label of a sum names an operating result, such as "Income from operations". The same holds for each line
+  below the pretax income or below a result after it.
 
-A filing without a calculation linkbase proves nothing, so its empty value has no reason
-([ADR 0206](../docs/adr/0206-a-filing-proves-that-it-has-no-operating-income.md)).
+A filing without a calculation linkbase or without labels proves nothing, so its empty value has no reason
+([ADR 0208](../docs/adr/0208-a-filing-proves-that-it-has-no-operating-income.md)).
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

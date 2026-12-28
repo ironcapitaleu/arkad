@@ -4,7 +4,7 @@
 //!
 //! A label file holds label links. Each link has locators that point to elements, label
 //! resources, and label arcs from a locator to a label. The parser follows each arc, and keeps the
-//! labels of members in the roles of [`LabelRole`], and the labels of the lines of the filed sums in every role
+//! labels of members in the roles of [`LabelRole`], and the labels of the totals and lines of the filed sums in every role
 //! but the documentation. It keeps only the language [`LABEL_LANGUAGE`]. It reads no file.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -54,7 +54,7 @@ const LANG: &str = "lang";
 pub struct FilingLabels {
     /// The labels of the members, sorted by member, then by role.
     pub members: Vec<MemberLabel>,
-    /// The labels of the lines of the filed sums.
+    /// The labels of the totals and lines of the filed sums.
     pub lines: LineLabels,
 }
 

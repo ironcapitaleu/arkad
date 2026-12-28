@@ -14,7 +14,7 @@
 //! - [`company_facts`]: The Company Facts API.
 //! - [`notes`]: The rows of one filing of the Notes data set.
 //! - [`instance`]: One XBRL instance document.
-//! - [`labels`]: The labels of the members and of the lines of the filed sums, from the label file `lab.xml` of one filing.
+//! - [`labels`]: The labels of the members and of the totals and lines of the filed sums, from the label file `lab.xml` of one filing.
 //! - `linkbase`: The `XLink` attributes of a linkbase, and the parts of a locator `href`.
 //! - [`frame`]: The `frame` field of a data point.
 //! - [`quarter`]: The calendar quarter of a frame.

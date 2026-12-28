@@ -331,7 +331,7 @@ pub struct ParsedFiling {
                                         // InvalidCalculationFile
     pub member_labels: Vec<MemberLabel>,
     pub filed_sums: Vec<CalculationArc>, // the calculation linkbase of the filer
-    pub line_labels: LineLabels,         // the labels of the lines of `filed_sums`
+    pub line_labels: LineLabels,         // the labels of the totals and lines of `filed_sums`
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -594,7 +594,7 @@ pub struct FilingRows {
   ([ADR 0041](../../../docs/adr/0041-parser-findings-in-silver.md)). `dropped_rows` counts the
   row of each `UnmappedRow` under the reason `UnmappedRow`.
 - Each `NotReported` finding of `StandardizeFiling` also goes to `findings` with `step = filing`
-  ([ADR 0206](../../../docs/adr/0206-a-filing-proves-that-it-has-no-operating-income.md)).
+  ([ADR 0208](../../../docs/adr/0208-a-filing-proves-that-it-has-no-operating-income.md)).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction

@@ -24,11 +24,13 @@ use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
 /// The words of a label that name a result, in lowercase.
-const RESULT_WORDS: [&str; 5] = ["income", "profit", "loss", "losses", "earnings"];
+const RESULT_WORDS: [&str; 7] = [
+    "income", "profit", "loss", "losses", "earnings", "result", "results",
+];
 
 /// Returns a [`Finding::NotReported`] for the operating income if `filing` proves that it reports none.
 ///
-/// `sums` is the calculation linkbase of the filer, and `labels` holds the labels of its lines. A sum is a result if a
+/// `sums` is the calculation linkbase of the filer, and `labels` holds the labels of its totals and lines. A sum is a result if a
 /// revenue adds to it and another line lowers it, directly or through subtotals. The proof has four parts:
 ///
 /// 1. `facts` holds no operating income, for any period and in any dimensions. A filer can report the value only in a
@@ -38,10 +40,10 @@ const RESULT_WORDS: [&str; 5] = ["income", "profit", "loss", "losses", "earnings
 ///    only this line and subtracts the income tax.
 /// 3. No role has another result. Such a result can be the operating income under an element of the filer. The gross profit
 ///    and a revenue less some costs are no such result.
-/// 4. No label of a sum names an operating result, such as `Income from operations`. The same holds for each line of the
-///    pretax income and of a result after it. Some filers use a wrong element for the line, or have no sum for it.
+/// 4. No label of a sum names an operating result, such as `Income from operations`. The same holds for each line below
+///    the pretax income or below a result after it. Some filers use a wrong element for the line, or have no sum for it.
 ///
-/// A filing without a calculation linkbase proves nothing.
+/// A filing without a calculation linkbase or without labels proves nothing.
 #[must_use]
 pub fn find_unreported_lines(
     filing: &FilingId,
@@ -89,7 +91,7 @@ fn has_no_operating_result(
             }
             let below = lines_below(sum, sums);
             if lines.is_pretax_or_after(sum, &below) {
-                if sums[sum].iter().any(|arc| names_result(&arc.child)) {
+                if below.iter().any(|(line, _)| names_result(line)) {
                     return false;
                 }
                 reaches_pretax_income |= lines.is_result(&below) && labels.of(sum).next().is_some();
@@ -212,23 +214,33 @@ fn concepts_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> BTreeSet
 
 /// Returns `true` if `label` names an operating result, such as `Operating (loss) income` or `Income from operations`.
 ///
-/// Text in parentheses does not count. These labels name no operating result:
+/// It reads the label with and without the text in parentheses, because `(Loss) from operations` holds its result word only
+/// there. These labels name no operating result:
 ///
 /// - A label with a tax after `before`, such as `Income from operations before income taxes`, because it names a line
-///   further down.
+///   further down. Interest or another item before the tax changes this, because then the label names the line above it.
 /// - A label with `non` or `other` before `operating`.
-/// - A label of a carryforward, such as `Net operating loss carryforwards`.
+/// - A label of a carryforward, or of discontinued operations.
 fn names_operating_result(label: &str) -> bool {
-    let words = words_outside_parentheses(label);
+    let with_parentheses = label.replace(['(', ')'], " ");
+    has_operating_result(&words_outside_parentheses(label))
+        || has_operating_result(&words_outside_parentheses(&with_parentheses))
+}
+
+/// Returns `true` if `words` name an operating result, as [`names_operating_result`] says.
+fn has_operating_result(words: &str) -> bool {
     let words: Vec<&str> = words.split_whitespace().collect();
     let names_result = |words: &[&str]| words.iter().any(|word| RESULT_WORDS.contains(word));
     let is_before_tax = words
         .iter()
         .skip_while(|word| **word != "before")
+        .take_while(|word| !["interest", "other"].contains(*word))
         .any(|word| word.starts_with("tax"));
-    let is_carryforward = words.iter().any(|word| word.starts_with("carry"));
+    let names_other_amount = words
+        .iter()
+        .any(|word| word.starts_with("carry") || *word == "discontinued");
     !is_before_tax
-        && !is_carryforward
+        && !names_other_amount
         && (1..words.len()).any(|place| match (words[place - 1], words[place]) {
             ("operating", result) => {
                 RESULT_WORDS.contains(&result)
@@ -506,64 +518,153 @@ mod tests {
     }
 
     #[test]
+    fn should_prove_nothing_when_a_line_of_a_subtotal_names_the_income_from_operations() {
+        let two_steps = [
+            (PRETAX_INCOME, "IncomeBeforeEquityIncome", 1),
+            (PRETAX_INCOME, "EquityIncome", 1),
+            ("IncomeBeforeEquityIncome", "OperatingResult", 1),
+            ("IncomeBeforeEquityIncome", "InterestExpense", -1),
+        ];
+        let labels = [
+            PLAIN_LABELS[0],
+            ("OperatingResult", "Income from operations"),
+        ];
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&[], &[&ONE_STEP, &two_steps], &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_name_an_operating_result_when_parentheses_split_the_words() {
+        let label = "Operating (loss) income";
+
         let expected_result = true;
 
-        let result = names_operating_result("Operating (loss) income");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_no_operating_result_when_the_label_says_before_income_taxes() {
+        let label = "Income from operations before income taxes";
+
         let expected_result = false;
 
-        let result = names_operating_result("Income from operations before income taxes");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_no_operating_result_when_the_label_says_non_operating() {
+        let label = "Non-operating income";
+
         let expected_result = false;
 
-        let result = names_operating_result("Non-operating income");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_an_operating_result_when_the_label_says_before_other_income() {
+        let label = "Income from operations before other income";
+
         let expected_result = true;
 
-        let result = names_operating_result("Income from operations before other income");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_no_operating_result_when_the_label_is_cash_from_operations() {
+        let label = "Net cash from operations";
+
         let expected_result = false;
 
-        let result = names_operating_result("Net cash from operations");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_no_operating_result_when_the_label_names_a_carryforward() {
+        let label = "Net operating loss carryforwards";
+
         let expected_result = false;
 
-        let result = names_operating_result("Net operating loss carryforwards");
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_name_no_operating_result_when_the_label_says_other_operating_income() {
+        let label = "Other operating income";
+
         let expected_result = false;
 
-        let result = names_operating_result("Other operating income");
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_only_the_parentheses_hold_the_loss() {
+        let label = "(Loss) from operations";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_loss_in_parentheses_comes_last() {
+        let label = "Operating (loss)";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_the_label_says_results_from_operations() {
+        let label = "Results from operations";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_an_operating_result_when_another_item_stands_before_the_tax() {
+        let label = "Income from operations before other income and income taxes";
+
+        let expected_result = true;
+
+        let result = names_operating_result(label);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_no_operating_result_when_the_label_names_discontinued_operations() {
+        let label = "Loss from operations of discontinued components";
+
+        let expected_result = false;
+
+        let result = names_operating_result(label);
 
         assert_eq!(result, expected_result);
     }

@@ -1,7 +1,7 @@
 //! # Notes Reader
 //!
 //! Provides [`NotesMaps`], the `sub`, `dim`, and `tag` tables, the filed sums of `cal`, and the labels of their
-//! lines in `pre` of one Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
+//! totals and lines in `pre` of one Notes file as maps, and the selection of its filings. Provides [`stream_filings`] and
 //! [`bucket_filings`], which send one filing at a time to a channel.
 //!
 //! The reader reads the small tables whole, keeps the filings of
@@ -84,7 +84,7 @@ const LABELED_STATEMENTS: [&str; 4] = ["CF", "IS", "CI", "BS"];
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
-/// It also holds the labels of the lines of these sums. They come from the cash flow statement, the income statement,
+/// It also holds the labels of the totals and lines of these sums. They come from the cash flow statement, the income statement,
 /// the statement of comprehensive income, and the balance sheet.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
@@ -114,7 +114,7 @@ pub struct NotesMaps {
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their lines.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their totals and lines.
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.
@@ -341,14 +341,14 @@ fn line_labels(
     for row in rows {
         let row = row?;
         let [adsh, stmt, tag, version, plabel] = columns.texts(&row);
-        let is_line = || {
+        let is_in_a_sum = || {
             sums.get(adsh).is_some_and(|sums| {
                 sums.iter()
                     .flat_map(|arc| [(&arc.ptag, &arc.pversion), (&arc.ctag, &arc.cversion)])
                     .any(|(name, name_version)| name == tag && name_version == version)
             })
         };
-        if LABELED_STATEMENTS.contains(&stmt) && is_line() {
+        if LABELED_STATEMENTS.contains(&stmt) && is_in_a_sum() {
             labels
                 .entry(adsh.to_owned())
                 .or_default()
