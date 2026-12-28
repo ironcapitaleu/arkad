@@ -48,6 +48,15 @@ Decision 1 said that `/mcp` accepts an API key only. If the OAuth sign-in is on,
 of OAuth clients ([ADR 0208](0208-mcp-accepts-supabase-oauth-tokens.md)). It then answers
 `invalid_credentials` to a login token of our website. If the sign-in is off, Decision 1 holds as written.
 
+## Amendment 3: The Text of the `401` Gives the Kind of the Token as a Reason
+
+Date: 2026-12-28. Decided by the owner, for the routes under `/v1`.
+
+"Consequences" says that the answers of `/v1` stay as they are. The `detail` of `invalid_credentials`
+now also says that a route can refuse a login token because of its kind. Without this reason, the
+text was wrong for a valid token of an OAuth client. The status, the code, and the header stay the
+same.
+
 ## Options Considered
 
 | Option for the place of the check | Effect on a route that accepts OAuth tokens |
