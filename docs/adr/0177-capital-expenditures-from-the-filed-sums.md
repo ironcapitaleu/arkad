@@ -329,6 +329,84 @@ The program was not committed.
 **Consequences.** `TRANSFORM_VERSION` goes to 62. The stored values change only after a full replay. A filing without a
 proven sum, such as most filings before the third quarter of 2013, keeps a value below zero.
 
+## Amendment 7: The Label Can Clear an Unclear Name, but Only in a Gap
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It widens Amendment 2, and it limits decision 4 for a filing without a value.
+
+**Reason.** A line with an unclear name stops the zero, and it never counts. For many filers without a trailing free cash
+flow, one such line is the only cause. Its label or the rest of its name says what it is:
+
+| Filer | Line | What it is | Filing |
+| ----- | ---- | ---------- | ------ |
+| CNH | `ExpendituresForPropertyPlantAndEquipmentNetOfAssetsUnderLeaseOrSoldWithBuyBack` | Capital expenditures of 543 million USD in 2025 | 0001567094-26-000006 |
+| ACCO Brands | `PaymentsToAcquirePropertyPlantAndEquipmentExcludesAccruedAmount` | Capital expenditures of 17.9 million USD in 2025 | 0001193125-26-098616 |
+| Flagstar | `ProceedsFromSalePaymentsToAcquirePropertyPlantAndEquipment`, "Purchases of premises and equipment, net" | Capital expenditures of 66 million USD in 2023 | 0000910073-26-000025 |
+| BlackRock Monticello | `PaymentOfOriginationsAndFundingsOfRealEstateLoanInvestments` | Loans | 0001193125-26-209129 |
+
+**Decision.**
+
+1. **If a filing gives no value for a period, the rule reads more about each line with an unclear name.** It then proves the
+   sum again. So no present value changes.
+2. **A counted word before "net of", "excludes", or "excluding" counts.** The rest of the name says only what the amount leaves
+   out.
+3. **Otherwise the name and the labels of the filer sort the line with the words for labels.** A counted word counts it. A
+   word such as `trustaccount`, `realestateloan`, or `milestone` leaves it out. If two of them disagree, the line stays unclear.
+4. **A label that can hide a purchase stays unclear.** This holds for each unclear word of a name, such as "purchase of
+   assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
+   If one label has a word such as "miners", no second label leaves the line out. A word such as "other" that the name also has
+   does not have this effect, unless the label also has a counted word. A label file can repeat the name.
+   A label with a counted word that the name lacks also has this effect, such as "purchase of equipment and loans to affiliates".
+5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
+   minerals. Neither does a label that names only the seller, such as "affiliate".
+6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer
+   equipment" counts, and "purchase of servers and licenses" stays unclear. A second label that leaves the line out does not
+   change this. A second label with a counted word counts the line.
+
+**Options.** Measured on 2026-12-27 with a program that ran the pipeline on the Notes files `2026_02`, `2026_05`, and
+`2026_08`. The program was not committed.
+
+| Option | Result |
+| ------ | ------ |
+| **The label sorts an unclear name only in a gap (chosen)** | 105 values appear in 80 filings, 63 of them a zero. No value changes or disappears |
+| The label sorts an unclear name in every filing | In `2026_02` alone, 29 present values change too, measured with an earlier list of words. Some of them get better, such as CleanSpark with its payments for miners (0001193125-26-039538). Each one needs a check against the filing first |
+| Leave the figure empty | Hides a figure that the filing proves |
+
+The agent compared each of the 63 zeros with all filed investing lines of its period and their labels. None of these lines
+is a purchase of property.
+
+The Notes files hold only the labels of the statements. So the agent also ran 231 filings with their label files. The
+exception in decision 4 keeps 5 zeros of 4 filings there, such as the one of 0001933414-26-000144. The agent compared each one
+with the investing lines of its filing. None of these lines is a purchase of property.
+
+**Consequences.**
+
+- One filer can have a value with such a line in one period, and a value without it in another. A quarter from the two
+  is then wrong. The measurement has one such filer, with 0.3 million USD (0001213900-26-057022).
+- The company page shows no filed line for a value that counts only by its label, because `gold` finds the lines by the words
+  of their names.
+- A filing with a counted line and an unclear line keeps the sum without the unclear line, also if the label names a
+  purchase of equipment. Such a value can be too low.
+- A business with a counted word in its name, such as "Acme Equipment", counts if the label names it. Amendment 5 accepts
+  this for a name.
+- A deposit on equipment counts if the label names the equipment, as it does for a clear name.
+- If one label has a general word, such as "purchase of assets", a second label can still leave the line out. The zero can
+  then be false. The rule accepts this, because many element names hold such a word.
+- A label that names a purchase no list knows, next to a word of `other_labels`, gives a false zero. An example is
+  "purchase of trucks and licenses". None of the 63 zeros shows this case.
+- "Purchases of leased vehicles" stays unclear, because it is the business of a lender such as General Motors Financial
+  (0000804269-26-000029).
+- `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
+
+## Amendment 8: A Year with None Reported Fits Months of 0
+
+Date: 2026-12-27. Decided by the agent of [STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-27.
+It limits the last sentence of decision 6. In gold, a year with none reported fits earlier months of 0, also if a filing
+reports this 0. If a filing reports this 0 and a shorter value with the same start is not 0, the two do not
+fit.
+[ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the
+reason and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-25 on the 3,953 filings of the Notes file `2024q1` that are a 10-K, 10-K/A, or 10-KT
