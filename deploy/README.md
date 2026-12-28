@@ -582,11 +582,11 @@ Follow the steps in this order. Never write a token into a chat or a ticket.
 
 2. Set `SUPABASE_AUTH_OAUTH_SERVER_ENABLED` to `true`, and `API_PUBLIC_URL` to the address of `api`
    ([`tofu/README.md`](tofu/README.md), "GitHub Environments").
-3. Run `cd.yaml` by hand on `main`. If the log of the step "Push" does not list
-   `auth.oauth_server.enabled`, stop. The push sent nothing, so correct the name of the variable, and
-   repeat this step.
-4. Read the metadata of `/mcp`. If the answer is not `200`, `api` does not have its `API_PUBLIC_URL`.
-   Correct it before you go on:
+3. Run `cd.yaml` by hand on `main`, and wait until the run ends. In the first run, the log of the step
+   "Push" must list `auth.oauth_server.enabled`. If it does not, the push sent nothing. Correct the name
+   of the variable, and repeat this step.
+4. Read the metadata of `/mcp`. The answer must be `200`, and `resource` must be `<api address>/mcp`. If
+   not, correct `API_PUBLIC_URL`, and repeat from step 3:
 
    ```bash
    curl -i <api address>/.well-known/oauth-protected-resource/mcp
@@ -614,8 +614,8 @@ Follow the steps in this order. Never write a token into a chat or a ticket.
      -d '{"jsonrpc": "2.0", "id": 1, "method": "tools/list"}'
    ```
 
-7. If one answer differs, switch the server off, as below, and stop.
-8. Delete the test client in the dashboard.
+7. Delete the test client in the dashboard.
+8. If one answer differed, switch the server off, as below, and stop.
 9. Set `SUPABASE_AUTH_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION` to `true`, and run `cd.yaml` by hand on
    `main`. The log of the step "Push" must list `auth.oauth_server.allow_dynamic_registration`. From now
    on, a client such as Claude registers itself.
@@ -624,8 +624,10 @@ To switch the server off:
 
 1. In the dashboard of Supabase, open "Authentication", then "OAuth Server", and turn the server off.
    This does not wait for a deploy.
-2. Set both variables to `false`, and run `cd.yaml` by hand on `main`. Otherwise the next push turns the
-   server on again.
+2. Set both variables `SUPABASE_AUTH_OAUTH_SERVER_*` to `false`. Otherwise the next push turns the server
+   on again.
+3. Delete the variable `API_PUBLIC_URL`, so `/mcp` offers no sign-in that fails.
+4. Run `cd.yaml` by hand on `main`. After the deploy, `/mcp` accepts API keys only.
 
 ### The Comparison on a Pull Request
 
