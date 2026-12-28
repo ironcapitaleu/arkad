@@ -30,7 +30,9 @@ break of a route under `/v1` fail CI, so the shape of the answer binds the websi
    answer.
 4. **It returns the daily and the per-minute limit of the plan.** Both are `null` if the plan has no
    API access. The website computes the calls left.
-5. **A new port, `UsageHistory`, lists the days in one query.** `QuotaStore` stays unchanged.
+5. **A new port, `UsageHistory`, lists the days in one query.** `QuotaStore::get` reads one day, so
+   30 days take 30 queries. `QuotaStore` stays unchanged, so its implementors and callers do not
+   change.
 
 ## Options Considered
 
