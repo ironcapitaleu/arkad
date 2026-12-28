@@ -83,7 +83,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
      is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
-     lines that the words of `FiledSumRules` count. The sum replaces a value that differs from it, and confirms a value
+     lines that the words of `FiledSumRules` count. Only in a gap, the labels of the filer
+     sort a line with an unclear name. The sum replaces a value that differs from it, and confirms a value
      that is equal. If no rule gives a value and the complete statement has no such line, the value is 0 (`xbrl/DESIGN.md`,
      "Filed sum of the capital expenditures"). If the name of a line is general, such as payments for productive assets,
      the label of the filer decides if it is another purchase, such as a takeover. A Notes filing and a daily filing give
