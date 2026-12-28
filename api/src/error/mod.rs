@@ -187,7 +187,7 @@ impl ApiError {
             Self::NotImplemented => "The server does not answer this route yet.",
             Self::MissingCredentials => "The request has no `Authorization: Bearer` header.",
             Self::InvalidCredentials => {
-                "The API key is unknown, or the login token is malformed, expired, or not signed by Supabase."
+                "The API key is unknown, or the login token fails its check. A token fails if it is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
             }
             Self::RevokedApiKey => "The API key is revoked. Create a new key to call the API.",
             Self::PlanRequired => "The plan of the account does not include this request.",
