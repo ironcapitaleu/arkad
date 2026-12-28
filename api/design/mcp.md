@@ -9,17 +9,19 @@ Protocol: a client asks a server for its list of tools, then calls a tool. The s
 
 [ADR 0198](../../docs/adr/0198-mcp-server-as-a-route-of-api.md) says why the server is a route of
 `api`. [ADR 0199](../../docs/adr/0199-only-tool-calls-count-toward-the-quota.md) says why only tool
-calls count toward the quota. [The guide](../docs/mcp.md) says how to connect Claude.
+calls count toward the quota. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)
+says why `/mcp` accepts the tokens of the OAuth sign-in. [The guide](../docs/mcp.md) says how to connect Claude.
 
 Status: `/mcp` offers the three tools.
 
 ## Path of a Call
 
-A client sends each message as `POST /mcp`, with an API key in the header `Authorization`.
+A client sends each message as `POST /mcp`, with an API key or an OAuth token in the header
+`Authorization`.
 
 ```mermaid
 flowchart TB
-    C["Client: POST /mcp"] --> K{"Valid API key,<br/>and a plan with API access?"}
+    C["Client: POST /mcp"] --> K{"Valid API key or OAuth token,<br/>and a plan with API access?"}
     K -->|no| E1["401 or 403.<br/>No tool runs"]
     K -->|yes| T{"Is the message<br/>a protocol call?"}
     T -->|"yes: start, ping, tool list"| P["Answer of the protocol"]
@@ -34,12 +36,12 @@ flowchart TB
 
 - **The key check and the quota are the middleware of `/v1/account`.** `check_access` runs first,
   then the quota. Both answer with the problem body of `/v1`.
-- **`/mcp` accepts an API key only.** `check_access` also accepts a login token of a sign-in on our
-  website and gives it API access on every plan. So `/mcp` answers `401` with the code
-  `api_key_required` to every login token before `check_access` runs. `check_access` itself refuses the
-  token of an OAuth client ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
+- **`/mcp` never accepts a login token of our website.** `check_access` gives such a token API access
+  on every plan, for the pages of the website.
+- **An OAuth token counts as an API key.** It gets the limits and the depth that the plan gives an API
+  key, and shares the counts of the API keys of the account.
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
-- **A protocol call needs a valid key, but costs nothing.** These are `initialize`, `ping`,
+- **A protocol call needs a valid credential, but costs nothing.** These are `initialize`, `ping`,
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
   client sends them on its own. A body that the server cannot read, or with another method, costs
   one call.
@@ -47,6 +49,47 @@ flowchart TB
   body gets `400` and costs nothing.
 - **The server keeps no state between two calls.** Cloud Run can stop the service and start it again
   without a break for the client.
+
+## Sign-In With OAuth
+
+A person can connect an AI client without an API key. The client sends the person to the OAuth
+server of our Supabase project, where the person signs in and agrees. The client then sends the
+token that it got.
+
+The sign-in is on if the variable `API_PUBLIC_URL` holds the public address of `api`. Without it,
+`/mcp` accepts an API key only, answers `401` with the code `api_key_required` to every other
+credential, and serves no metadata.
+
+```mermaid
+sequenceDiagram
+    participant C as AI client
+    participant A as api
+    participant S as Supabase Auth
+    C->>A: POST /mcp without a credential
+    A-->>C: 401, WWW-Authenticate names the metadata
+    C->>A: GET /.well-known/oauth-protected-resource/mcp
+    A-->>C: Address of /mcp and of Supabase Auth
+    C->>S: Sign-in and consent of the person
+    S-->>C: Token
+    C->>A: POST /mcp with the token
+    A-->>C: Answer
+```
+
+- **Each `401` of `/mcp` names the metadata**, in the parameter `resource_metadata` of the header
+  `WWW-Authenticate`.
+- **The metadata follows RFC 9728** and needs no credential. `resource` is the address in
+  `API_PUBLIC_URL` with `/mcp` at its end. A client compares it with the address that the person
+  entered, so both must be equal. `authorization_servers` holds the issuer of the Supabase project.
+- **The claim `client_id` marks an OAuth token.** The token of a sign-in on our website lacks it.
+  Every other route refuses a token with this claim
+  ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
+- **A token works until it expires, one hour after its issue.** The check allows 30 more seconds for
+  clocks that differ. If a person disconnects a client, Supabase gives the client no new token. `api`
+  does not ask Supabase about each call, so the last token still works until it expires.
+- **A token names no audience of ours.** `api` cannot tell whether a client got the token for `/mcp`
+  or for another server that names the same Supabase project. The MCP specification asks for this
+  check. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md) accepts the gap in
+  `development` only.
 
 ## Protocol
 
@@ -231,7 +274,7 @@ its call. The text never holds an address of a file.
 
 ## Protection of the Data
 
-- No call without a valid key.
+- No call without a valid API key or OAuth token.
 - One company per call of `get_financials` and `get_segments`.
 - 12 periods at most per call, always the latest ones. No input skips a period.
 - 15 lines at most per call, and 40 segment entries at most.

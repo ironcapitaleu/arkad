@@ -144,7 +144,7 @@ pub fn get_financials(
             };
             if limit < asked {
                 notes.push(format!(
-                    "The plan of this API key holds the latest periods only, {limit} at most."
+                    "The plan of the account holds the latest periods only, {limit} at most."
                 ));
             }
             asked.min(limit)
@@ -439,7 +439,7 @@ mod tests {
         let expected_result = Ok(json!([
             ["2025-12-31"],
             [120],
-            ["The plan of this API key holds the latest periods only, 1 at most."]
+            ["The plan of the account holds the latest periods only, 1 at most."]
         ]));
 
         let result = call(&input, ONE_YEAR)
