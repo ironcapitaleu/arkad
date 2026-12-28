@@ -1081,8 +1081,8 @@ silver replay, a person starts a run in the mode `full`, where the cap of step 4
 
 A daily run without a changed unit billed 39.41 GB in the run `7ed574e5`, with 1.96 GB for step 18. The estimate for a daily run with
 changed units and without a new Notes unit is 43 to 47 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
-1.38 GB, step 8 bills 0.05 GB, and the other steps bill at most 39.42 GB,
-from the run `7ed574e5` with the 2.74 GB of step 18. 30 runs of
+1.38 GB, and step 8 bills 0.05 GB. The other steps bill at most 39.42 GB. This is their sum in the run `7ed574e5`,
+with 2.74 GB instead of 1.96 GB for step 18. 30 runs of
 47 GB bill about 1,410 GB, about 310 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
