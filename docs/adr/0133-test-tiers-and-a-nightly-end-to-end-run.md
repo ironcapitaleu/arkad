@@ -116,24 +116,32 @@ shows `429 TooManyRequests` for two of them. The other 212 of the 215 tests pass
 
 1. **The profile `live` of nextest holds the tests that call the live SEC or another live service.**
    The profile `e2e` keeps the corpus tests, the memory tests, and the tests against the GCS
-   emulator. Together, the two profiles list the 215 tests that `e2e` listed before.
+   emulator. The old `e2e` listed 215 tests. The new `e2e` lists 134 of them, and `live` lists the 36
+   that call a live service. The other 45 are offline tests, and the PR lane runs them, also nightly.
+   So the nightly run covers the same tests.
 2. **The job `live` runs the profile `live` nightly, on the label `full-ci`, and on a PR that changes
    a path of `LIVE_PATHS`:** the modules of the SEC client in `sec/src/lib/shared/`, and the files of
    the live tests. The jobs `e2e` and `migrations` keep the paths of decision 1.
 3. **The check `ci (ubuntu-22.04)` needs the job `live`.** If a PR runs the job, a red result blocks
    the merge. A red nightly run still opens an issue.
 4. **The live tests run one at a time.** The SEC client holds its rate limit inside one process, and
-   nextest starts one process per test. In a job of their own, no other test keeps them apart.
+   nextest starts one process per test. The job holds no other tests, so nothing else spaces out the
+   requests.
+5. **The job `changes` reads the label `full-ci` from the API, not from the event.** A PR that opens
+   with the label starts two runs, and one cancels the other. In the first runs of the PR of this
+   amendment, the run without the label survived and skipped `live`.
 
 Consequences:
 
 - Before this amendment, a change to the SEC client did not start the live tests. Now it does.
 - A change to `ci.yaml` or `.config/nextest.toml` starts `e2e`, but not `live`. To test the job
   `live` on such a PR, add the label `full-ci`.
+- `extract_filing.rs` holds two offline tests that share helpers with its live tests. A change to
+  them starts `live`.
 - A change to `Cargo.lock`, or to the extraction code that the live tests also run, does not start
   `live`. The nightly run finds such a break within a day.
 - A 429 from the SEC can still fail the nightly run, a PR with the label `full-ci`, and a PR that
-  changes the SEC client. No test retries because of this amendment.
+  changes the SEC client. This amendment adds no retry.
 
 ## Options Considered
 

@@ -35,8 +35,8 @@ jobs:
   # crates from the changed files, as the local run does: each changed crate and each crate that
   # depends on it, or the whole workspace. A PR that changes only Markdown, `docs/`, or `.claude/`
   # selects no crate and runs no Rust job. The nightly run and the label `full-ci` select the whole
-  # workspace. The jobs `e2e` and `migrations`, `live`, and `tofu` run nightly, on the label
-  # `full-ci`, or on a change to a path in `E2E_PATHS`, `LIVE_PATHS`, and `TOFU_PATHS`.
+  # workspace, and run every job below. Some jobs also run on a change to a path in their list:
+  # `E2E_PATHS` for `e2e` and `migrations`, `LIVE_PATHS` for `live`, and `TOFU_PATHS` for `tofu`.
   changes:
     runs-on: ubuntu-22.04
     permissions:
@@ -57,14 +57,13 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         EVENT: ${{ github.event_name }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
-        FULL_CI: ${{ contains(github.event.pull_request.labels.*.name, 'full-ci') }}
         E2E_PATHS: >-
           ^supabase/|^storage/src/implementations/repository/(gcs|gcs_document|write_once/gcs|lease/gcs|postgres)/|^api/src/implementations/pg_|^\.config/nextest\.toml$|^\.github/workflows/ci\.yaml$
         # The modules of the SEC client, and the test files of the profile `live`. This file and
         # `.config/nextest.toml` are not in the list, because a change to them changes no SEC client
         # code. To run the job `live` on such a PR, add the label `full-ci`.
         LIVE_PATHS: >-
-          ^sec/src/lib/shared/(http_client|request|response|rate_limiter|status_code|content_type|url|user_agent)/|^sec/tests/it/(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings|extract_filing)\.rs$
+          ^sec/src/lib/shared/(http_client|request|response|headers|rate_limiter|status_code|content_type|url|user_agent)/|^sec/tests/it/(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings_live|extract_filing)\.rs$
         # The configurations and their tests also read `deploy/workflows/`, the gold SQL, the schema
         # snapshots of the datasets, and a constant of `daily_filings`. The job `tofu` reads its version from
         # the two deploy files.
@@ -80,6 +79,10 @@ jobs:
           live=true
           tofu=true
         else
+          # The API gives the labels of now. If a PR opens with a label, two runs start, and one
+          # cancels the other. The payload of the event `opened` can lack the label.
+          FULL_CI=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            --jq 'any(.labels[]; .name == "full-ci")')
           # A renamed file counts at its old path and at its new path.
           files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files?per_page=100" --paginate \
             --jq '.[] | .filename, (.previous_filename // empty)')
@@ -292,7 +295,7 @@ jobs:
       with:
         tool: cargo-nextest
     - name: Live Tests
-      run: cargo nextest run -p sec --all-features --test it --profile live --run-ignored all
+      run: cargo nextest run -p sec --all-features --test it --profile live --run-ignored only
 
   migrations:
     needs: changes

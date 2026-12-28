@@ -224,10 +224,10 @@ of the profiles `ci` and `e2e`. A filter selects an integration test by its modu
 `test(/^<module>::/)` to both filters. If it sets its own `#[global_allocator]`, add
 `binary(=<name>)`. Otherwise the PR lane runs it and fails it at 5 s.
 
-The profile `live` lists the modules whose ignored tests call a live service. If you add a live test
-as a new module of `it`, add the module to the filter of `live`, and its file to `LIVE_PATHS` in
-`.github/workflows/ci.yaml`. Never add it to `e2e`: a PR that changes no SEC client code must merge
-without an answer from the live SEC.
+The profile `live` lists the modules whose ignored tests call a live service. If you add a live test,
+put it in a file of its own, apart from the offline tests, as `daily_filings_live.rs` is. Add the
+module to the filter of `live`, and its file to `LIVE_PATHS` in `.github/workflows/ci.yaml`. Never
+add it to `e2e`: `AGENTS.md`, "Fast Tests", says which PRs must merge without the live SEC.
 
 ### Run the Tests of a Change
 

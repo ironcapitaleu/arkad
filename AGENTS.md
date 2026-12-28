@@ -302,8 +302,9 @@ end-to-end tier must run nightly.
   builds its input in memory.
 - A test that reads or decompresses a fixture corpus, or calls a service, is an end-to-end test.
   It must run nightly, never on the PR lane.
-- A PR that changes no SEC client code must merge without an answer from the live SEC. CI runs the
-  live tests on a PR only for a path in `LIVE_PATHS` of `ci.yaml`, or for the label `full-ci`.
+- A PR that changes neither the SEC client nor a file with live tests must merge without an answer
+  from the live SEC. CI runs the live tests on a PR only for a path in `LIVE_PATHS` of `ci.yaml`, or
+  for the label `full-ci`.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
