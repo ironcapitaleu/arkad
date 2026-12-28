@@ -4,7 +4,8 @@
 //! its output [`SeriesOutcome`].
 //!
 //! The rules run in the order that [`standardize_series`] lists: [`with_restored_years`],
-//! [`without_years_as_quarters`], [`without_contradicted_totals`], [`newest_filing`], [`derive_q4`],
+//! [`without_years_as_quarters`], [`without_contradicted_totals`], [`without_mislabeled_totals`],
+//! [`newest_filing`], [`derive_q4`],
 //! [`derive_from_closed_groups`], [`sum_segments`], the checks, the check of the required concepts, then
 //! chronology. Values with dimensions pass [`newest_filing`] and
 //! reach the output. Of the later rules, only [`sum_segments`] reads values with dimensions. No rule here
@@ -18,6 +19,7 @@ use super::dedup::{Series, newest_filing};
 use super::elements::CanonicalElementKind;
 use super::filing::Filing;
 use super::finding::Finding;
+use super::mislabeled_total::without_mislabeled_totals;
 use super::period_identity::derive_q4;
 use super::period_template::PeriodTemplates;
 use super::required_check::check_required;
@@ -45,7 +47,8 @@ pub struct SeriesOutcome {
 ///
 /// First, [`with_restored_years`] gives each amount of a year the dates of the year, if the filing gives it
 /// only the dates of the fourth quarter. Next, [`without_years_as_quarters`] drops each fourth quarter that
-/// holds the amount of the year from `candidates`. Then [`without_contradicted_totals`] drops the wrong totals. Steps 1, 2, 4, and 9
+/// holds the amount of the year from `candidates`. Then [`without_contradicted_totals`] drops the wrong totals of the costs, and
+/// [`without_mislabeled_totals`] drops each other comprehensive income that is a total. Steps 1, 2, 4, and 9
 /// read the candidates that are left. Step 8 reads all of them, because a dropped value still has a tag in
 /// its filing. The function then calls, in this order:
 ///
@@ -83,7 +86,8 @@ pub fn standardize_series(
     let templates = PeriodTemplates::new(filings, assignments);
     let restored = with_restored_years(candidates);
     let without_years = without_years_as_quarters(&restored);
-    let kept = without_contradicted_totals(&without_years, &templates);
+    let without_contradicted = without_contradicted_totals(&without_years, &templates);
+    let kept = without_mislabeled_totals(&without_contradicted);
     let series = newest_filing(&kept);
     let mut added = derive_q4(&series, &kept);
     let roll_ups = derive_from_closed_groups(&series, &added, &templates);
@@ -389,6 +393,34 @@ mod tests {
             .facts
             .iter()
             .filter(|fact| fact.period == quarter)
+            .map(|fact| fact.value.to_string())
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_other_comprehensive_income_when_the_filing_puts_its_element_on_the_total()
+    {
+        let other_income = IncomeStatementConcept::OtherComprehensiveIncome.element();
+        let candidates = [
+            (IncomeStatementConcept::NetIncome.element(), "344094000"),
+            (other_income, "345370000"),
+            (
+                IncomeStatementConcept::ComprehensiveIncome.element(),
+                "345370000",
+            ),
+        ]
+        .map(|(concept, amount)| value(&annual_report(), concept, fiscal_year(), amount));
+
+        let expected_result = vec!["1276000".to_owned()];
+
+        let outcome = outcome_of(&candidates, &[], &[], Vec::new(), &[]);
+        let result: Vec<String> = outcome
+            .series
+            .facts
+            .iter()
+            .filter(|fact| fact.concept == other_income)
             .map(|fact| fact.value.to_string())
             .collect();
 
