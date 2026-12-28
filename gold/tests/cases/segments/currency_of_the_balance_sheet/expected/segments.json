@@ -1,0 +1,24 @@
+[
+  {
+    "cik": "0000000009",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Cloud",
+    "name": "Cloud",
+    "full_name": "Cloud",
+    "name_source": "rule",
+    "fiscal_year_end": "2023-12-31",
+    "revenue": 60
+  },
+  {
+    "cik": "0000000009",
+    "axis": "business",
+    "parent_member": null,
+    "member": "Devices",
+    "name": "Devices",
+    "full_name": "Devices",
+    "name_source": "rule",
+    "fiscal_year_end": "2023-12-31",
+    "revenue": 40
+  }
+]

@@ -24,13 +24,23 @@ WITH
     WHERE cik IS NOT NULL
     GROUP BY cik
   ),
-  -- The unit of the Revenue value with the latest period end. On a tie, the first unit in
-  -- alphabetical order. A company without a Revenue value has the currency USD.
+  -- The unit of the Revenue value with the latest period end. On a tie, a unit with a
+  -- value of Assets counts first, then the first unit in alphabetical order. A company without a
+  -- Revenue value has the currency USD.
   -- `statement_lines.sql` and `segments.sql` must pick the unit of the lines by the same rule.
   currencies AS (
-    SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
-    FROM `${gold}.mirror_standardized_facts`
-    WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, has_assets DESC, unit LIMIT 1)[OFFSET(0)] AS currency
+    FROM (
+      SELECT
+        cik,
+        unit,
+        MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
+        LOGICAL_OR(concept = 'Assets') AS has_assets
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+      GROUP BY cik, unit
+    ) AS units
+    WHERE latest_end IS NOT NULL
     GROUP BY cik
   ),
   -- The industry template of the latest annual filing that has one, else of the latest quarterly

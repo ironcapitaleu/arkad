@@ -1,0 +1,40 @@
+[
+  {
+    "axis": "BusinessSegments",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "Geographical",
+    "axis_kind": "geography"
+  },
+  {
+    "axis": "ProductOrService",
+    "axis_kind": "product"
+  },
+  {
+    "axis": "SegmentReportingInformationBySegment",
+    "axis_kind": "business_segment"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "OperatingSegments",
+    "member_role": "segment"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "IntersegmentElimination",
+    "member_role": "elimination"
+  },
+  {
+    "axis": "ConsolidationItems",
+    "axis_kind": "consolidation_items",
+    "member": "CorporateNonSegment",
+    "member_role": "corporate"
+  }
+]

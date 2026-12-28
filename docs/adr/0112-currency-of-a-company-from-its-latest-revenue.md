@@ -39,6 +39,26 @@ one unit and name another unit in `currency`.
 4. **`statement_lines.sql` and `companies.sql` both follow this rule.** Each sorts the `Revenue`
    values by period end, latest first, then by unit, and takes the first unit.
 
+## Amendment 1: On a Tie, the Currency Is One of the Balance Sheet
+
+**Date:** 2026-12-28. **Decided by:** the agent that works on
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-28.
+
+**Reason.** CECO Environmental (CIK 0000003197) reports in `USD`. Its filings also hold a `Revenue` value of 750,000,000 `EUR`
+with the same period end, for example in the 10-Q 0001193125-26-453470. So rule 2 picked `EUR`, and gold showed almost no line of the company.
+
+**Decision.** Rule 2 has a step before the alphabet. On a tie, a unit in which the company has a value of `Assets` without
+dimensions counts first. If the units are still equal, the first one in alphabetical order counts. `segments.sql` follows the same
+rule as `statement_lines.sql` and `companies.sql`.
+
+A company reports its whole balance sheet in its own currency. A single amount in another currency has no balance sheet.
+
+**The rejected option.** The unit with the most `Revenue` values is wrong for MicroAlgo (CIK 0001800392). It has seven values in
+`USD` and five in `CNY`, but `CNY` is its currency. Its amounts in `USD` for the last years are translations for the reader.
+
+**Consequences.** In the dev data of 2026-12-28, two companies get another currency, both `USD`: CECO Environmental, and
+CIK 0002047148, which has no company file. A company that reports `Assets` in both units keeps its currency. This count answers the first open question.
+
 ## Options Considered
 
 Reviewed on 2026-12-05 on commit `6591bd37` of `feat/gold-statements` and commit `f12b2f1f` of

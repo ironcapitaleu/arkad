@@ -221,24 +221,34 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
-  -- The one-year `Revenue` of each company, in the unit of its latest value, as in `statement_lines`.
-  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
-  -- excess, so step 6 keeps more entries.
-  company_revenues AS (
-    SELECT cik, period_end, MAX(value) AS value
+  -- The currency of each company, by the same rule as in `statement_lines`.
+  currencies AS (
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, has_assets DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM (
       SELECT
         cik,
-        period_end,
-        quarters,
-        value,
         unit,
-        FIRST_VALUE(unit) OVER (PARTITION BY cik ORDER BY period_end DESC, unit) AS currency
+        MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
+        LOGICAL_OR(concept = 'Assets') AS has_assets
       FROM `${gold}.mirror_standardized_facts`
-      WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
-    ) AS revenue_facts
-    WHERE quarters = 4 AND unit = currency
-    GROUP BY cik, period_end
+      WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+      GROUP BY cik, unit
+    ) AS units
+    WHERE latest_end IS NOT NULL
+    GROUP BY cik
+  ),
+  -- The one-year `Revenue` of each company, in its currency.
+  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
+  -- excess, so step 6 keeps more entries.
+  company_revenues AS (
+    SELECT facts.cik, facts.period_end, MAX(facts.value) AS value
+    FROM `${gold}.mirror_standardized_facts` AS facts
+    JOIN currencies ON currencies.cik = facts.cik AND currencies.currency = facts.unit
+    WHERE facts.concept = 'Revenue'
+      AND ARRAY_LENGTH(facts.dimensions) = 0
+      AND facts.value IS NOT NULL
+      AND facts.quarters = 4
+    GROUP BY facts.cik, facts.period_end
   ),
   -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
   -- the company. `tolerance` is the rounding unit of the values: a million, a thousand, or one. A

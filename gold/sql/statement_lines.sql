@@ -11,12 +11,21 @@
 -- stands for no reported line has a source without inputs, and `files` reads its rule.
 WITH
   currencies AS (
-    -- The unit of the Revenue value with the latest period end. If two units share that end, the
-    -- first unit in alphabetical order counts. A company without a Revenue value has the currency
-    -- USD.
-    SELECT cik, ARRAY_AGG(unit ORDER BY period_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
-    FROM `${gold}.mirror_standardized_facts`
-    WHERE concept = 'Revenue' AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+    -- The unit of the Revenue value with the latest period end. If two units share that end, a
+    -- unit with a value of Assets counts first, then the first unit in alphabetical order. A company
+    -- without a Revenue value has the currency USD.
+    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, has_assets DESC, unit LIMIT 1)[OFFSET(0)] AS currency
+    FROM (
+      SELECT
+        cik,
+        unit,
+        MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
+        LOGICAL_OR(concept = 'Assets') AS has_assets
+      FROM `${gold}.mirror_standardized_facts`
+      WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
+      GROUP BY cik, unit
+    ) AS units
+    WHERE latest_end IS NOT NULL
     GROUP BY cik
   ),
   facts AS (

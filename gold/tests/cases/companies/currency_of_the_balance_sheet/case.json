@@ -1,0 +1,6 @@
+{
+  "description": "Two Revenue values in EUR and USD share the latest period end. A company with a value of Assets only in USD has the currency USD. A company with Assets in both units has the first unit in alphabetical order.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}
