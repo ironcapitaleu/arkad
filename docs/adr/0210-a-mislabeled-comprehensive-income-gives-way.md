@@ -56,6 +56,9 @@ values of their own filing. For some of them, another filing decides which value
 | Within 25% only | 2,339 | 452 | 273 | 1 |
 | Every value | 3,679 | 569 | 368 | 196 |
 
+The chosen option compares the sum with the comprehensive income of every filing. The two other options compare it only
+with the values of the filing. So the chosen option keeps one value that "Within 25% only" drops.
+
 - **The limit of 25%.** Up to 25%, other filings prove 262 values wrong that equal the comprehensive income, and
   prove the comprehensive income wrong once. From 50% to 75%, the counts are 10 and 13. So a larger gap alone proves
   nothing.

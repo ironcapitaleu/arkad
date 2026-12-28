@@ -69,7 +69,7 @@ xbrl/
       dedup.rs             <- dedup rules of the standardized layer
       restored_year.rs     <- corrects the dates of a year that a filing dates as its fourth quarter
       year_as_quarter.rs   <- drops the amount of a year with the dates of the fourth quarter
-      mislabeled_total.rs  <- drops a comprehensive income that a filer reports as the other one
+      mislabeled_total.rs  <- drops a total that a filer reports as the other comprehensive income
       period_identity.rs   <- core/period/q4-from-fy@2
       segment_sum.rs       <- the value of the company from the members that cover it
       period_template.rs   <- PeriodTemplates: the template of each period of an entity

@@ -104,6 +104,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::core::period::{Duration, Period};
     use crate::tests::fixtures::sample_fact::{candidate, date, source};
 
     use IncomeStatementConcept::{ComprehensiveIncome, NetIncome, OtherComprehensiveIncome};
@@ -134,9 +135,9 @@ mod tests {
             .collect()
     }
 
-    /// Returns the amounts of the other comprehensive income that the rule keeps.
-    fn kept_amounts(rows: &[Row]) -> Vec<String> {
-        without_mislabeled_totals(&candidates_of(rows))
+    /// Returns the amount of each other comprehensive income in `candidates`.
+    fn amounts(candidates: &[Candidate]) -> Vec<String> {
+        candidates
             .iter()
             .filter(|candidate| candidate.concept == OTHER_INCOME)
             .map(|candidate| match &candidate.value {
@@ -149,196 +150,216 @@ mod tests {
     #[test]
     fn should_drop_the_value_when_a_later_filing_of_xencor_gives_it_as_the_comprehensive_income() {
         // 0001558370-15-001384 labels the value "Comprehensive loss". 0001558370-16-007152 has the right element.
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("-8871")),
             (1, OtherComprehensiveIncome, Some("-8922")),
             (2, NetIncome, Some("-8871")),
             (2, ComprehensiveIncome, Some("-8922")),
-        ];
+        ]);
 
         let expected_result: Vec<String> = vec![];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_drop_the_value_when_it_equals_the_net_income_and_not_the_comprehensive_income() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("4369")),
             (1, OtherComprehensiveIncome, Some("4369")),
             (1, ComprehensiveIncome, Some("3550")),
-        ];
+        ]);
 
         let expected_result: Vec<String> = vec![];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_of_the_filing_whose_sum_fits() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (1, OtherComprehensiveIncome, Some("1050")),
             (1, ComprehensiveIncome, Some("1050")),
             (2, NetIncome, Some("1000")),
             (2, OtherComprehensiveIncome, Some("50")),
             (2, ComprehensiveIncome, Some("1050")),
-        ];
+        ]);
 
         let expected_result = vec!["50".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_it_equals_the_comprehensive_income_and_the_net_income_is_zero() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("0")),
             (1, OtherComprehensiveIncome, Some("1050")),
             (1, ComprehensiveIncome, Some("1050")),
-        ];
+        ]);
 
         let expected_result = vec!["1050".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_it_equals_the_net_income_and_the_sum_fits() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (1, OtherComprehensiveIncome, Some("1000")),
             (1, ComprehensiveIncome, Some("2000")),
-        ];
+        ]);
 
         let expected_result = vec!["1000".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_an_older_filing_gives_the_sum_as_the_comprehensive_income() {
         // The filings 0000889331-24-000191 and 0001628280-25-047026, in thousand USD. The newer one repeats the other
         // comprehensive income as the comprehensive income.
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("58058")),
             (1, OtherComprehensiveIncome, Some("56393")),
             (1, ComprehensiveIncome, Some("114451")),
             (2, NetIncome, Some("58058")),
             (2, OtherComprehensiveIncome, Some("56393")),
             (2, ComprehensiveIncome, Some("56393")),
-        ];
+        ]);
 
         let expected_result = vec!["56393".to_owned(), "56393".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_drop_the_value_when_the_comprehensive_income_is_25_percent_above_the_net_income() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (1, OtherComprehensiveIncome, Some("1250")),
             (1, ComprehensiveIncome, Some("1250")),
-        ];
+        ]);
 
         let expected_result: Vec<String> = vec![];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_the_comprehensive_income_is_more_than_25_percent_above_the_net_income()
      {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (1, OtherComprehensiveIncome, Some("1251")),
             (1, ComprehensiveIncome, Some("1251")),
-        ];
+        ]);
 
         let expected_result = vec!["1251".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_drop_only_the_total_when_the_gap_is_large_and_an_older_filing_gives_a_value_that_fits()
      {
         // The filings 0000897077-19-000012 and 0000897077-20-000011 for the year 2017, in thousand USD.
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("44315")),
             (1, OtherComprehensiveIncome, Some("17590")),
             (1, ComprehensiveIncome, Some("61905")),
             (2, NetIncome, Some("44315")),
             (2, OtherComprehensiveIncome, Some("61905")),
             (2, ComprehensiveIncome, Some("61905")),
-        ];
+        ]);
 
         let expected_result = vec!["17590".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_it_differs_from_both_incomes_by_more_than_the_tolerance() {
-        let rows = [
-            (1, NetIncome, Some("10000")),
-            (1, OtherComprehensiveIncome, Some("10100")),
-            (1, ComprehensiveIncome, Some("10200")),
-        ];
+        let candidates = candidates_of(&[
+            (1, NetIncome, Some("9000")),
+            (1, OtherComprehensiveIncome, Some("10020")),
+            (1, ComprehensiveIncome, Some("10000")),
+        ]);
 
-        let expected_result = vec!["10100".to_owned()];
+        let expected_result = vec!["10020".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
+    }
+
+    #[test]
+    fn should_drop_the_value_when_the_sum_fits_only_the_comprehensive_income_of_another_year() {
+        let mut candidates = candidates_of(&[
+            (1, NetIncome, Some("1000")),
+            (1, OtherComprehensiveIncome, Some("1050")),
+            (1, ComprehensiveIncome, Some("1050")),
+            (1, ComprehensiveIncome, Some("2050")),
+        ]);
+        candidates[3].period = Period::Duration(
+            Duration::from_dates(date(2022, 10, 2), date(2023, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+
+        let expected_result: Vec<String> = vec![];
+
+        let result = without_mislabeled_totals(&candidates);
+
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_no_filing_gives_the_comprehensive_income() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (1, OtherComprehensiveIncome, Some("1000")),
-        ];
+        ]);
 
         let expected_result = vec!["1000".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 
     #[test]
     fn should_keep_the_value_when_a_conflict_blocks_the_net_income_of_the_filing() {
-        let rows = [
+        let candidates = candidates_of(&[
             (1, NetIncome, Some("1000")),
             (2, NetIncome, None),
             (2, OtherComprehensiveIncome, Some("1050")),
             (2, ComprehensiveIncome, Some("1050")),
-        ];
+        ]);
 
         let expected_result = vec!["1050".to_owned()];
 
-        let result = kept_amounts(&rows);
+        let result = without_mislabeled_totals(&candidates);
 
-        assert_eq!(result, expected_result);
+        assert_eq!(amounts(&result), expected_result);
     }
 }
