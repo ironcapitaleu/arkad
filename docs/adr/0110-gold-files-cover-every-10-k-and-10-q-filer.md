@@ -131,7 +131,13 @@ ticket chose to keep the schema version (part 4).
 
 **Options considered.**
 
-@@TABLE@@
+Counted on 2026-12-28 in `silver.filings` and `gold.mirror_standardized_facts` in dev.
+
+| Option | Foreign companies with a file | Company files in total |
+| ------ | ----------------------------- | ---------------------- |
+| **A (chosen):** each foreign company with a standardized value | 952 | 16,264 |
+| B: every foreign company | 1,834 | 17,146 |
+| C: no foreign company | 0 | 15,312 |
 
 Why A won: B adds files without a figure, and it brings the count near the limit. C shows a company
 only after it changes its forms.
@@ -145,14 +151,25 @@ only after it changes its forms.
 
 **Consequences.**
 
-@@COUNT@@
+- The build writes about 16,264 company files, against the limit of 20,000. 952 of them belong to
+  foreign companies, and 683 of these filed a 20-F or 40-F since 2025-09-28.
+- 116 of the 952 companies have no `Revenue` value, so their currency is `USD` by the rule of
+  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md).
+- Of the 952 companies, one files its revenue in USD and in a unit after `USD` in the alphabet, `VND`.
+  The tie rule of ADR 0112 gives it `USD`.
+- The build needs no run in the mode `full`. `mirror_filings` reads every filing of silver each day,
+  and `mirror_standardized_facts` already holds the values of the foreign companies.
 - A foreign company that changes from US GAAP to IFRS keeps its file with its old figures.
 - `active` of Amendment 1 also counts the filing date of a 20-F and a 40-F.
 - A count of company files near 18,000 still reopens the decision.
 
 **Sources.**
 
-@@SOURCES@@
+- `bq query` in `arkad-dev-516509` on 2026-12-28: the companies of `silver.filings` by their forms,
+  joined with `gold.mirror_standardized_facts` by CIK.
+- `bq query` in `arkad-dev-516509` on 2026-12-28: the values of Alibaba and ASML in
+  `gold.mirror_standardized_facts`. Filing `0001193125-26-231755` of Alibaba gives values in CNY and
+  USD. Filing `0001628280-26-011378` of ASML gives values in EUR.
 
 ## Options Considered
 
