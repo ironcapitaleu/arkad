@@ -445,6 +445,10 @@ A comparison of the figures of a few companies with the answer key.
 
 - **Not to confuse with:** a plausibility check, which finds suspects in all companies and knows no true value. Also
   not a performance benchmark, which measures the speed or the memory of a program.
+- **Name:** a letter and a number, such as D1 or F1. The letter says which companies the benchmark covers: `D` for
+  domestic companies, which file 10-K and 10-Q, and `F` for foreign companies, which file 20-F or 40-F. The number says
+  the order of the benchmarks of that letter. A number is never used again, also after its benchmark ends. A new group
+  of companies first gets its letter here.
 - **Related:** Answer Key.
 
 ### Figure
