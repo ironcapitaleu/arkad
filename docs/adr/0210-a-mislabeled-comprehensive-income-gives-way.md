@@ -78,7 +78,7 @@ on all values of the five income lines.
   still not exact. 0001368622 for its fiscal year 2015 is still a total. For 0000924805, 0000937556, 0001547996, and
   0001648636, the roll-up subtracts a restated net income from an older total.
 - No period gets a new difference between the three lines.
-- `TRANSFORM_VERSION` goes to 75.
+- `TRANSFORM_VERSION` goes to 76.
 
 **Open question.** Can a quarter or a half year give way too if the year of the same filer is mislabeled? Many of them are
 near the net income. A measured count of correct values that such a rule drops answers it.
