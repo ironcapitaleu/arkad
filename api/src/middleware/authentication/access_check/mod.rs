@@ -58,6 +58,7 @@ impl ApiKeyLookup {
 /// | No stored key has the digest of the API key | [`ApiError::InvalidCredentials`] |
 /// | The API key is revoked | [`ApiError::RevokedApiKey`] |
 /// | The verifier rejects the login token | [`ApiError::InvalidCredentials`] |
+/// | An OAuth client, such as an AI client, got the login token | [`ApiError::InvalidCredentials`] |
 /// | The plan has no API access, and the credential is an API key | [`ApiError::PlanRequired`] |
 ///
 /// # Errors
@@ -148,22 +149,28 @@ async fn api_key_account(
 }
 
 /// Returns the account of the login token `token`.
+///
+/// A token with an OAuth client fails, so an AI client that a user connects never acts as the user
+/// on a route for login tokens.
 async fn login_account(
     token: &str,
     token_verifier: &dyn TokenVerifier,
     path: &str,
 ) -> Result<AccountId, ApiError> {
-    token_verifier
+    let verified = token_verifier
         .verify(token)
         .await
-        .map(|verified| verified.account_id)
         .map_err(|error| match error {
             TokenError::FailedKeyFetch { .. } => log_failure(
                 &format!("[FailedTokenCheck] Failed to check the login token, Caused by: {error}"),
                 path,
             ),
             error => ApiError::from(error),
-        })
+        })?;
+    if verified.oauth_client_id.is_some() {
+        return Err(ApiError::InvalidCredentials);
+    }
+    Ok(verified.account_id)
 }
 
 #[cfg(test)]
@@ -179,12 +186,15 @@ mod tests {
     use axum::response::IntoResponse;
     use axum::routing::get;
     use jiff::Timestamp;
+    use jsonwebtoken::jwk::JwkSet;
     use pretty_assertions::assert_eq;
+    use serde_json::json;
     use storage::{BackendError, ReadError, WriteRepository};
     use tower::ServiceExt;
     use uuid::Uuid;
 
     use super::*;
+    use crate::implementations::SupabaseTokenVerifier;
     use crate::routes::AppState;
     use crate::routes::v1::account::ApiKeys;
     use crate::shared::account_plan::AccountPlan;
@@ -194,8 +204,10 @@ mod tests {
     use crate::shared::key_environment::KeyEnvironment;
     use crate::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
     use crate::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
+    use crate::tests::fixtures::fake_jwks_source::FakeJwksSource;
     use crate::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
     use crate::tests::fixtures::sample_plan_limits::sample_plan_limits;
+    use crate::tests::fixtures::test_signing_key::TestSigningKey;
     use crate::traits::token_verifier::VerifiedToken;
 
     const LOGIN_TOKEN: &str = "login-token";
@@ -233,6 +245,7 @@ mod tests {
             account_id: account(1),
             session_id: "session-1".to_owned(),
             expires_at: Timestamp::MAX,
+            oauth_client_id: None,
         };
         Arc::new(FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified))
     }
@@ -435,6 +448,38 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_reject_with_invalid_credentials_when_a_signed_token_has_a_client_id() {
+        let key = TestSigningKey::es256("key-1");
+        let source = FakeJwksSource::answering(vec![Ok(JwkSet {
+            keys: vec![key.jwk()],
+        })]);
+        let issuer = "http://127.0.0.1:54321/auth/v1";
+        let token_verifier = SupabaseTokenVerifier::with_source(Box::new(source), issuer)
+            .await
+            .expect("Given a source with decodable test keys, creating the verifier should always succeed");
+        let state = AppState::new(Arc::new(token_verifier), sample_plan_limits())
+            .with_account_plans(account_plans());
+        let token = key.sign(&json!({
+            "iss": issuer,
+            "aud": "authenticated",
+            // 2100-01-01 00:00:00 UTC, so the token never expires in a test.
+            "exp": 4_102_444_800_i64,
+            "role": "authenticated",
+            "is_anonymous": false,
+            "sub": "0193b2c1-7d4e-7a2b-9c3d-4e5f6a7b8c9d",
+            "session_id": "session-1",
+            "client_id": "9a8b7c6d-5e4f-3a2b-1c0d-9e8f7a6b5c4d",
+        }));
+        let authorization = Some(bearer(&token));
+
+        let expected_result = Err(ApiError::InvalidCredentials);
+
+        let result = check(state, authorization).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_reject_with_plan_required_when_the_plan_gives_api_keys_no_access() {
         let key = new_key();
         let state =
@@ -454,6 +499,7 @@ mod tests {
             account_id: account(3),
             session_id: "session-3".to_owned(),
             expires_at: Timestamp::MAX,
+            oauth_client_id: None,
         };
         let token_verifier = FakeTokenVerifier::default().accepting(LOGIN_TOKEN, verified);
         let state = AppState::new(Arc::new(token_verifier), sample_plan_limits())

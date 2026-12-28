@@ -34,9 +34,10 @@ flowchart TB
 
 - **The key check and the quota are the middleware of `/v1/account`.** `check_access` runs first,
   then the quota. Both answer with the problem body of `/v1`.
-- **`/mcp` accepts an API key only.** `check_access` also accepts a login token and gives it API
-  access on every plan, so `/mcp` answers `401` with the code `api_key_required` to a login token before `check_access`
-  runs.
+- **`/mcp` accepts an API key only.** `check_access` also accepts a login token of a sign-in on our
+  website and gives it API access on every plan. So `/mcp` answers `401` with the code
+  `api_key_required` to every login token before `check_access` runs. `check_access` itself refuses the
+  token of an OAuth client ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
 - **A protocol call needs a valid key, but costs nothing.** These are `initialize`, `ping`,
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
