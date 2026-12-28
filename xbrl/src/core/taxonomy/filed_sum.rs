@@ -250,6 +250,8 @@ impl LineWords {
         let own_words = self.without_ignored(name);
         let is_new = |word: &&str| !self.vague_labels.contains(word) || !own_words.contains(*word);
         let new_words: Vec<&str> = self.unclear_labels.iter().copied().filter(is_new).collect();
+        let own_rest = without_words(&own_words, self.other_labels);
+        let own_kept = self.kept_part(&own_rest);
         let own_counted_words: Vec<&str> = [
             self.counted,
             self.counted_labels,
@@ -257,7 +259,7 @@ impl LineWords {
         ]
         .concat()
         .into_iter()
-        .filter(|word| own_words.contains(*word))
+        .filter(|word| own_kept.contains(*word))
         .collect();
         let words = self.without_ignored(label);
         self.has_a_word_outside_others(label, self.possible_purchases)
@@ -762,6 +764,32 @@ mod tests {
     fn should_leave_the_line_unclear_when_a_label_adds_a_counted_word_to_the_one_of_the_name() {
         let name = "LoanForTools";
         let labels = ["Loan for tools and a workshop", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_the_name_has_the_counted_word_only_inside_another_asset()
+    {
+        let name = "LoanForToolShares";
+        let labels = ["Loans, tools, and tool shares"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_the_name_has_the_counted_word_only_in_the_part_that_it_leaves_out()
+     {
+        let name = "PaymentsToTrustNetOfTools";
+        let labels = ["Payments to trust and loans for tools"];
 
         let expected_result = LineSort::Unclear;
 

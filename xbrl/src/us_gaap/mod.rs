@@ -11288,9 +11288,17 @@ mod tests {
                 "OtherCashPayments",
                 "Purchase of productive assets and licenses",
             ),
+            (
+                "PaymentOfOriginationsAndFundingsOfRealEstateLoanInvestments",
+                "Acquisitions of real estate and originations of real estate loans",
+            ),
+            (
+                "PurchaseOfBusinessesNetOfPropertySold",
+                "Purchase of businesses and property",
+            ),
         ];
 
-        let expected_result = vec![LineSort::Unclear; 8];
+        let expected_result = vec![LineSort::Unclear; 10];
 
         let result = sorts_of_unclear_lines(&lines);
 
