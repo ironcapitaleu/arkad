@@ -535,7 +535,7 @@ pub struct FilingRows {
   same ADR). A unit of `transform_version` 69 or later holds these values. A unit of an older version has no value there,
   until a full replay writes the unit again.
 - If a statement has no investing section and its other flows give the change in cash, the capital expenditures are zero
-  (Amendment 9 of the same ADR). A unit of `transform_version` 71 or later holds these values. A unit of an older version has no
+  (Amendment 9 of the same ADR). A unit of `transform_version` 72 or later holds these values. A unit of an older version has no
   value there, until a full replay writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
