@@ -119,9 +119,10 @@ ticket chose to keep the schema version (part 4).
 
 **Decision.**
 
-1. **A foreign company gets a file if it has at least one standardized `Revenue` or `NetIncome` in the
-   currency of its file.** These two concepts give the period ends of the file. Without them, every line
-   is empty. Most foreign companies without one report in IFRS, which silver does not standardize yet.
+1. **A foreign company gets a file if it has at least one standardized `Revenue` or `NetIncome` for one
+   year or one quarter, in the currency of its file.** These values give the period ends of
+   the file. Without them, the file has no revenue and no net income. Most foreign companies without
+   one report in IFRS, which silver does not standardize yet.
 2. **The rule for the other companies stays.** A company with a 10-K or 10-Q gets a file without a
    value too.
 3. **The forms 20-F and 40-F and their amendments are annual reports** in every rule of gold, as a
@@ -149,8 +150,6 @@ only after it changes its forms.
 
 - A company that always reported in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
   makes this false. The number of files then grows by the companies of option B.
-- An element of the cover page gives no standardized value. If silver maps one, a foreign company in
-  IFRS gets a file with that value only.
 
 **Consequences.**
 
