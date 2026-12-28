@@ -1,0 +1,45 @@
+[
+  {
+    "cik": "0000000001",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": true,
+    "block": "quarterly",
+    "filing_id": "sec:0000000001-25-000001",
+    "trailing_value": 0,
+    "sources": [
+      {
+        "sign": 1,
+        "rule": "core/period/q4-from-fy@2",
+        "inputs": [
+          {
+            "filing_id": "sec:0000000001-26-000001",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-12-31",
+            "quarters": 4,
+            "copy_rank": 0
+          },
+          {
+            "filing_id": "sec:0000000001-25-000001",
+            "element": "PaymentsToAcquirePropertyPlantAndEquipment",
+            "period_end": "2025-09-30",
+            "quarters": 3,
+            "copy_rank": 0
+          }
+        ],
+        "concept": "CapitalExpenditures",
+        "year_to_date_difference": false
+      }
+    ]
+  },
+  {
+    "cik": "0000000001",
+    "period_end": "2025-12-31",
+    "concept": "CapitalExpenditures",
+    "value": 0,
+    "derived": true,
+    "block": "trailing",
+    "sources": []
+  }
+]
