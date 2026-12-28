@@ -533,7 +533,7 @@
           "account"
         ],
         "summary": "Answers `GET /v1/account/usage`: the API calls of the account of the login token.",
-        "description": "Returns the API calls of the account of the login token for the last 30 days in UTC, per day and per API key, and the limits of its plan. Calls of the website do not count.",
+        "description": "Returns the limits of the plan and the API calls of the last 30 days in UTC, per day and per API key. The account is the one of the login token. Calls of the website do not count.",
         "operationId": "get_usage",
         "responses": {
           "200": {
@@ -1923,7 +1923,7 @@
       },
       "SourceCalls": {
         "type": "object",
-        "description": "The API calls that came from one API key, or from all connected apps together.\n\nThe counts are for display. They start on the day when the server began to count per source, so\ntheir sum can be lower than the calls of the account.",
+        "description": "The API calls that came from one API key, or from all connected apps together.\n\nThe counts are for display. Their sum can be lower than the calls of the account, because the\nserver does not repeat a failed count, and has no counts for days before `sources_since`.",
         "required": [
           "kind",
           "key_id",
@@ -2058,7 +2058,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first of the 30 days with a count per source, or `null` if there is none. A call before\nthis day is in `days`, but in no entry of `sources`.",
+            "description": "The first of the 30 days with a count per source, or `null` if there is none. `days` can hold\ncalls of this day, or of an earlier day, that no entry of `sources` holds.",
             "example": "2026-10-12"
           }
         }

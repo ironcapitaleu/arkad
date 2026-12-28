@@ -25,8 +25,8 @@ pub enum SourceKind {
 
 /// The API calls that came from one API key, or from all connected apps together.
 ///
-/// The counts are for display. They start on the day when the server began to count per source, so
-/// their sum can be lower than the calls of the account.
+/// The counts are for display. Their sum can be lower than the calls of the account, because the
+/// server does not repeat a failed count, and has no counts for days before `sources_since`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
 pub struct SourceCalls {
     /// What the calls came from: `api_key` or `connected_apps`.

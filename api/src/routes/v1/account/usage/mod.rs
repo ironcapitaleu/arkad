@@ -29,8 +29,10 @@ use crate::middleware::log_failure;
 use crate::routes::v1::account::api_keys::ApiKeys;
 use crate::routes::v1::account::rfc_3339;
 use crate::shared::account_id::AccountId;
+use crate::shared::api_key_record::ApiKeyRecord;
 use crate::shared::channel::Channel;
 use crate::shared::daily_usage::DailyUsage;
+use crate::shared::source_usage::SourceUsage;
 use crate::traits::source_usage_store::SourceUsageStore;
 use crate::traits::usage_history::UsageHistory;
 
@@ -74,8 +76,8 @@ pub struct Usage {
     /// is always in the list. A revoked key and the connected apps are in it only if they have a
     /// count in the last 30 days.
     pub sources: Vec<SourceCalls>,
-    /// The first of the 30 days with a count per source, or `null` if there is none. A call before
-    /// this day is in `days`, but in no entry of `sources`.
+    /// The first of the 30 days with a count per source, or `null` if there is none. `days` can hold
+    /// calls of this day, or of an earlier day, that no entry of `sources` holds.
     #[schema(required = true, format = Date, example = "2026-10-12")]
     pub sources_since: Option<String>,
 }
@@ -106,7 +108,7 @@ pub struct UsageResponse {
     get,
     path = "/account/usage",
     tag = "account",
-    description = "Returns the API calls of the account of the login token for the last 30 days in UTC, per day and per API key, and the limits of its plan. Calls of the website do not count.",
+    description = "Returns the limits of the plan and the API calls of the last 30 days in UTC, per day and per API key. The account is the one of the login token. Calls of the website do not count.",
     responses(
         (status = 200, description = "The calls and the limits", body = UsageResponse),
         (status = 401, description = "The login token is missing or invalid", body = Problem, content_type = "application/problem+json"),
@@ -128,69 +130,59 @@ pub async fn get_usage(
     let api_keys = api_keys.ok_or(ApiError::NotImplemented)?;
     let limits = plan_limits.for_call(account.plan(), Channel::ApiKey);
     let now = Timestamp::now();
-    let (usage, source_usages) = tokio::try_join!(
-        read_usage(history.as_ref(), account.account_id(), &limits, now),
+    let days = last_days(now);
+    let (counted, (source_usages, keys)) = tokio::try_join!(
+        read_calls(history.as_ref(), account.account_id(), days[0]),
         read_sources(
             source_usage_store.as_ref(),
             &api_keys,
             account.account_id(),
-            now
+            days[0]
         ),
     )?;
-    let (sources, sources_since) = source_usages;
-    let usage = Usage {
-        sources,
-        sources_since,
-        ..usage
-    };
-    Ok(Json(UsageResponse {
-        data: usage,
-        as_of: rfc_3339(now),
-    }))
-}
-
-/// Returns the API calls of `account_id` for the UTC day of `now` and the 29 days before it, without
-/// the calls per source.
-async fn read_usage(
-    history: &dyn UsageHistory,
-    account_id: AccountId,
-    limits: &CallLimits,
-    now: Timestamp,
-) -> Result<Usage, ApiError> {
-    let days = last_days(now);
-    let counted = history
-        .list_since(account_id, Channel::ApiKey, days[0])
-        .await
-        .map_err(|error| {
-            log_failure(
-                &format!("[FailedUsageRead] Failed to list the calls, Caused by: {error}"),
-                USAGE_PATH,
-            )
-        })?;
     let resets_at = next_utc_day(now).map_err(|error| {
         log_failure(
             &format!("[FailedResetComputation] Failed to compute the next day, Caused by: {error}"),
             USAGE_PATH,
         )
     })?;
-    Ok(usage(&days, &counted, limits, resets_at))
+    Ok(Json(UsageResponse {
+        data: usage(&days, &counted, &limits, resets_at, &source_usages, &keys),
+        as_of: rfc_3339(now),
+    }))
 }
 
-/// Returns the calls per source of `account_id` for the UTC day of `now` and the 29 days before it,
-/// and the first of these days with a count.
+/// Returns the API calls of `account_id` per UTC day from `first_day` on.
+async fn read_calls(
+    history: &dyn UsageHistory,
+    account_id: AccountId,
+    first_day: Date,
+) -> Result<Vec<DailyUsage>, ApiError> {
+    history
+        .list_since(account_id, Channel::ApiKey, first_day)
+        .await
+        .map_err(|error| {
+            log_failure(
+                &format!("[FailedUsageRead] Failed to list the calls, Caused by: {error}"),
+                USAGE_PATH,
+            )
+        })
+}
+
+/// Returns the counts per source of `account_id` from `first_day` on, and the API keys of the
+/// account.
 async fn read_sources(
     source_usage_store: &dyn SourceUsageStore,
     api_keys: &ApiKeys,
     account_id: AccountId,
-    now: Timestamp,
-) -> Result<(Vec<SourceCalls>, Option<String>), ApiError> {
-    let days = last_days(now);
+    first_day: Date,
+) -> Result<(Vec<SourceUsage>, Vec<ApiKeyRecord>), ApiError> {
     let repository = api_keys.repository();
-    let (usages, keys) = tokio::try_join!(
-        source_usage_store.list_since(account_id, days[0]),
+    let (source_usages, keys) = tokio::join!(
+        source_usage_store.list_since(account_id, first_day),
         repository.list_by_account(&account_id),
-    )
-    .map_err(|error| {
+    );
+    let source_usages = source_usages.map_err(|error| {
         log_failure(
             &format!(
                 "[FailedSourceUsageRead] Failed to list the calls per source, Caused by: {error}"
@@ -198,11 +190,13 @@ async fn read_sources(
             USAGE_PATH,
         )
     })?;
-    let first_day = usages.iter().map(|usage| usage.day).min();
-    Ok((
-        source_calls(&keys, &usages, days[DAYS - 1]),
-        first_day.map(|day| day.to_string()),
-    ))
+    let keys = keys.map_err(|error| {
+        log_failure(
+            &format!("[FailedApiKeyList] Failed to list the API keys, Caused by: {error}"),
+            USAGE_PATH,
+        )
+    })?;
+    Ok((source_usages, keys))
 }
 
 fn usage(
@@ -210,6 +204,8 @@ fn usage(
     counted: &[DailyUsage],
     limits: &CallLimits,
     resets_at: Timestamp,
+    source_usages: &[SourceUsage],
+    keys: &[ApiKeyRecord],
 ) -> Usage {
     let calls: HashMap<Date, u32> = counted
         .iter()
@@ -226,8 +222,12 @@ fn usage(
         daily_limit: limits.api_access.then_some(limits.daily_limit.get()),
         minute_limit: limits.api_access.then_some(limits.minute_limit.get()),
         resets_at: rfc_3339(resets_at),
-        sources: Vec::new(),
-        sources_since: None,
+        sources: source_calls(keys, source_usages, days[DAYS - 1]),
+        sources_since: source_usages
+            .iter()
+            .map(|usage| usage.day)
+            .min()
+            .map(|day| day.to_string()),
     }
 }
 
@@ -278,6 +278,8 @@ mod tests {
             counted,
             &limits,
             at("2026-10-31T00:00:00Z"),
+            &[],
+            &[],
         )
     }
 
@@ -288,8 +290,7 @@ mod tests {
         }
     }
 
-    /// The call is at the first instant of 2026-10-01, and the read is in the last second of
-    /// 2026-10-30.
+    /// The call is at the first instant of 2026-10-01, and today is 2026-10-30.
     #[tokio::test]
     async fn should_return_the_calls_of_the_oldest_day_when_it_is_29_days_before_today() {
         let account_id = AccountId::from_uuid(Uuid::from_u128(1));
@@ -306,15 +307,13 @@ mod tests {
             })
             .await
             .expect("Given a store that can write, the count should always succeed");
-        let limits = sample_plan_limits().for_call(AccountPlan::Free, Channel::ApiKey);
-        let now = at("2026-10-30T23:59:59Z");
 
         let expected_result = day_calls("2026-10-01", 1);
 
-        let usage = read_usage(&store, account_id, &limits, now)
+        let counted = read_calls(&store, account_id, date(2026, 10, 1))
             .await
-            .expect("Given a store that can read, the usage should always load");
-        let result = usage.days[0].clone();
+            .expect("Given a store that can read, the calls should always load");
+        let result = usage_on(AccountPlan::Free, &counted).days[0].clone();
 
         assert_eq!(result, expected_result);
     }

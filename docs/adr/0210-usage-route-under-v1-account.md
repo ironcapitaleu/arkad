@@ -57,3 +57,26 @@ break of a route under `/v1` fail CI, so the shape of the answer binds the websi
 
 - `api/src/middleware/`, `api/src/traits/quota_store/`, and `supabase/migrations/` on `main` at
   `0322c44`.
+
+## Amendment 1: The Answer Also Lists the Calls per Call Source
+
+Date: 2026-12-28. Decided by the agent of STA-1181. The owner asked to see which key hits a limit.
+
+The numbers of the account do not show which key uses up the calls.
+[ADR 0212](0212-calls-per-source-in-their-own-table.md) stores the counts per call source. The answer
+of this route now returns them:
+
+1. **`sources` holds one entry per API key and one entry for all connected apps,** the most calls
+   first. An entry holds the calls of today, the calls of the 30 days, and the calls that each limit
+   rejected.
+2. **An active key is always in the list.** A revoked key and the connected apps are in it only if they
+   have a count. So a user sees that a new key has no call, and the list does not grow with each
+   revoked key.
+3. **`sources_since` is the first day with a count, or `null`.** The sum of the entries can be lower
+   than the calls in `days`, because the counts start later and a failed count is lost. The website
+   needs the day to explain the difference.
+4. **The route answers `501` without the store of the counts or of the keys.** An empty list would
+   say that the account has no key.
+
+The daily and the per-minute limit stay numbers of the account. A removal or a rename of one of these
+fields is a break under [ADR 0119](0119-breaking-changes-to-v1.md).
