@@ -570,7 +570,7 @@ pub struct FilingRows {
   `transform_version` 50 or later holds these values. A unit of an older version has no value there, until a replay
   writes the unit again.
 - `StandardizeFiling` gives earnings per share also to a filer that reports them only per class of shares
-  ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 67 or later
+  ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
   holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
 - A proven revenue part replaces a filed total that the income statement does not use
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
