@@ -25,6 +25,7 @@ use crate::routes::v1::openapi::{OPENAPI_JSON_PATH, SpecJson};
 use crate::shared::protected_resource::ProtectedResource;
 use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::quota_store::QuotaStore;
+use crate::traits::source_usage_store::SourceUsageStore;
 use crate::traits::token_verifier::TokenVerifier;
 use crate::traits::usage_history::UsageHistory;
 use crate::{error, middleware};
@@ -54,6 +55,7 @@ pub struct AppState {
     api_key_lookup: Option<ApiKeyLookup>,
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
     quota_store: Option<Arc<dyn QuotaStore>>,
+    source_usage_store: Option<Arc<dyn SourceUsageStore>>,
     usage_history: Option<Arc<dyn UsageHistory>>,
     mcp_server: Option<McpServer>,
     mcp_resource: Option<Arc<ProtectedResource>>,
@@ -72,6 +74,7 @@ impl AppState {
             api_key_lookup: None,
             account_plans: None,
             quota_store: None,
+            source_usage_store: None,
             usage_history: None,
             mcp_server: None,
             mcp_resource: None,
@@ -119,6 +122,18 @@ impl AppState {
     pub fn with_quota_store(self, quota_store: Arc<dyn QuotaStore>) -> Self {
         Self {
             quota_store: Some(quota_store),
+            ..self
+        }
+    }
+
+    /// Returns the state with `source_usage_store`, the store that counts each API call for its
+    /// source.
+    ///
+    /// Without it, no call is counted for its source.
+    #[must_use]
+    pub fn with_source_usage_store(self, source_usage_store: Arc<dyn SourceUsageStore>) -> Self {
+        Self {
+            source_usage_store: Some(source_usage_store),
             ..self
         }
     }
@@ -213,6 +228,13 @@ impl FromRef<AppState> for Option<Arc<dyn QuotaStore>> {
     /// Returns the [`QuotaStore`] of the [`AppState`], or `None` if it holds none.
     fn from_ref(state: &AppState) -> Self {
         state.quota_store.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<Arc<dyn SourceUsageStore>> {
+    /// Returns the [`SourceUsageStore`] of the [`AppState`], or `None` if it holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.source_usage_store.clone()
     }
 }
 

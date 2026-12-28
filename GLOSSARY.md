@@ -279,6 +279,7 @@ units next to the old ones, and deletes nothing.
 The kind of raw document that a fact came from: a Notes file or an instance. One filing can arrive
 from both.
 
+- **Not to confuse with:** Call Source.
 - **Related:** Instance, Notes File.
 
 ### Standard Concept
@@ -419,6 +420,16 @@ less the same months of that year.
 
 - **Synonyms:** TTM.
 - **Related:** Derived Quarter.
+
+## API
+
+### Call Source
+
+What an API call of an account came from: one API key, or all connected apps of the account
+together.
+
+- **Example:** the API key that a customer named `claude`.
+- **Not to confuse with:** Source, the kind of raw document that a fact came from.
 
 ## Data Quality
 
