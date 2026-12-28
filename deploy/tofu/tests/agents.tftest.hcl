@@ -55,6 +55,7 @@ variables {
   api_internal_docs_enabled = true
   site_url                  = "https://arkadic.dev"
   api_max_instances         = 2
+  api_public_url            = ""
 }
 
 run "should_grant_no_project_role_when_agent_members_is_empty" {
