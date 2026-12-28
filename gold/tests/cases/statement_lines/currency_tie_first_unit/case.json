@@ -1,5 +1,5 @@
 {
-  "description": "Two Revenue values in EUR and USD share the latest period end. No unit has a value of Assets, so the first unit in alphabetical order, EUR, is the currency, so the lines hold only EUR values.",
+  "description": "Two Revenue values in EUR and USD share the latest period end. No unit has a value of Assets, so the first unit in alphabetical order, EUR, is the currency. The lines hold only EUR values.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

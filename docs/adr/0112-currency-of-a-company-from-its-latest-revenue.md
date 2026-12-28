@@ -54,8 +54,9 @@ counts first. A unit without such a value comes last. If the units are still equ
 
 A company reports its whole balance sheet in its own currency. A single amount in another currency has no balance sheet.
 
-**The rejected option.** The unit with the most `Revenue` values is wrong for MicroAlgo (CIK 0001800392). It has seven values in
-`USD` and five in `CNY`, but `CNY` is its currency. Its amounts in `USD` for the last years are translations for the reader.
+**The rejected option.** The unit with the most `Revenue` values is wrong for MicroAlgo (CIK 0001800392). In the dev
+data of 2026-12-28, it has seven values in `USD` and five in `CNY`, but `CNY` is its currency. Its amounts in `USD` for the last
+years are translations for the reader.
 
 **Consequences.**
 

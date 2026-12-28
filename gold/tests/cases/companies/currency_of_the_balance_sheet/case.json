@@ -1,5 +1,5 @@
 {
-  "description": "Two Revenue values in EUR and USD share the latest period end. Company 1 has Assets only in USD, so its currency is USD. Company 2 has Assets in both units with one period end, so the first unit in alphabetical order counts. Company 3 has a later Revenue value in EUR, so EUR counts, although it has Assets only in USD. Company 4 has old Assets in EUR and current ones in USD, so its currency is USD.",
+  "description": "For companies 1, 2, and 4, two Revenue values in EUR and USD share the latest period end. Company 1 has Assets only in USD, so its currency is USD. Company 2 has Assets in both units with one period end, so the first unit in alphabetical order counts. Company 3 has a later Revenue value in EUR, so EUR counts, although it has Assets only in USD. Company 4 has old Assets in EUR and current ones in USD, so its currency is USD.",
   "sql": "companies.sql",
   "mode": "select",
   "args": {}
