@@ -118,7 +118,8 @@ labels, and it narrows the words of its decision 1.
 
 **Consequences.**
 
-Measured on 2026-12-28. The first four results are from the 960 filings, once without the labels and once with them:
+Measured on 2026-12-28. The first three results and the 75 proofs are from the 960 filings, once without the labels and
+once with them:
 
 - 35 values appear in 11 filings. 32 are of `PretaxIncome`, because the label names the income before the tax
   ([ADR 0185](0185-the-tax-line-proves-a-pretax-income-part.md), Amendment 3), as for Range Resources (0001193125-26-434351). 3 are
@@ -135,7 +136,9 @@ Measured on 2026-12-28. The first four results are from the 960 filings, once wi
   `consideration`.
 - The members of these filings also get their labels.
 - 75 of the 960 filings now prove that they report no operating income
-  ([ADR 0211](0211-a-filing-proves-that-it-has-no-operating-income.md)), because that proof reads a label. None of the 75 has a value for it.
+  ([ADR 0211](0211-a-filing-proves-that-it-has-no-operating-income.md)), because that proof needs a label. A script
+  searched the names and labels of all lines of the 75 income statements for an operating result. The agent read each hit and each
+  subtotal. None is an operating income.
 - `TRANSFORM_VERSION` goes to 74. The stored values change only after a full replay.
 
 ### Sources
@@ -144,7 +147,8 @@ Measured on 2026-12-28. The first four results are from the 960 filings, once wi
   This program also held the change of [#1164](https://github.com/ironcapitaleu/arkad/pull/1164), accessed 2026-12-28, which was not
   on `main`. A second run on the 19 filings with a change, without #1164, gave the same changes. A third run with
   decision 4 removed the change of Ascent Solar. The programs were not committed. A last run
-  on the same day compared this change with `main` at `42af0a1`, which holds #1164. It gave the same values and the 75 proofs.
+  on the same day compared this change with `main` at `42af0a1`, which holds #1164. It gave the same values and the 75 proofs. The
+  script for the 75 income statements read their schemas.
 - Decision 4 on other filings: a query on `mirror_filed_amounts` and `mirror_filings` gave the filings with an element
   `productiveasset`, and a file listing gave the 748 with a label file. A script read their label files and found the 11. A
   local program ran the 11 filings and the three Notes files, once with the old word and once with the new one, on 2026-12-28. It
