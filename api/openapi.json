@@ -232,7 +232,7 @@
             }
           },
           "409": {
-            "description": "The account holds 10 active keys",
+            "description": "The account holds 10 active keys (`api_key_limit_reached`), or an active key of the account has the name (`api_key_name_taken`). If both hold, the code is `api_key_limit_reached`",
             "headers": {
               "RateLimit": {
                 "schema": {
@@ -1268,7 +1268,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "The label of the key: 1 to 100 characters, without control characters.",
+            "description": "The label of the key: 1 to 100 characters, without control characters. No active key of the\naccount can have the same name. The check ignores upper and lower case, and spaces at both\nends.",
             "example": "CI pipeline"
           }
         }
