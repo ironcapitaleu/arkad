@@ -29,7 +29,7 @@ that a limit rejects leaves no trace.
 3. **The count runs at the same time as the handler, in its own task.** The response waits for it
    for 250 ms at most. A count that takes longer goes on after the response. At most 4 counts per
    instance hold a connection at the same time, so slow counts leave the other connections of the
-   pool to `QuotaStore`. A count that waits more than 5 s for its turn fails.
+   pool to the other adapters. A count that waits more than 5 s for its turn fails.
 4. **A new port, `SourceUsageStore`, writes and lists the counts.** `QuotaStore` stays unchanged.
 5. **Calls of the website are not in the table.**
 6. **A row stays 400 days**, as the rows of `access.api_usage` do

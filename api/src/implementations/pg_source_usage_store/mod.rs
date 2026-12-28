@@ -158,18 +158,16 @@ fn invalid_write(error: impl Display) -> WriteError {
 // accounts while it runs. Clippy cannot see that the lock guards the database.
 #[allow(clippy::significant_drop_tightening)]
 mod tests {
-    use std::num::NonZeroUsize;
     use std::time::Duration;
 
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
-    use storage::implementations::repository::postgres::PgConfig;
     use tokio::task::JoinSet;
     use tokio::time::sleep;
 
     use super::*;
     use crate::tests::contracts::source_usage_store as contract;
-    use crate::tests::postgres::test_database;
+    use crate::tests::postgres::{test_database, unreachable_pool};
 
     /// Runs one contract check against the store of a fresh test database.
     macro_rules! run_check {
@@ -200,15 +198,8 @@ mod tests {
     // for a connection, so it needs no database.
     #[tokio::test(start_paused = true)]
     async fn should_fail_the_count_when_no_turn_is_free_in_time() {
-        let max_size = NonZeroUsize::MIN;
-        let config = PgConfig::new(
-            "postgres://postgres:postgres@127.0.0.1:1/postgres?sslmode=disable",
-            max_size,
-        )
-        .expect("Given a valid hardcoded URL, the parse should always succeed");
-        let pool = PgPool::new(&config)
-            .expect("Given a URL with `sslmode=disable`, building the pool should always succeed");
-        let store = PgSourceUsageStore::new(pool);
+        let call = allowed_call();
+        let store = PgSourceUsageStore::new(unreachable_pool());
         let _turns = store
             .turns
             .acquire_many(4)
@@ -219,7 +210,7 @@ mod tests {
             "The count got no turn, too many counts run at the same time",
         )));
 
-        let result = store.count(allowed_call()).await;
+        let result = store.count(call).await;
 
         assert_eq!(result, expected_result);
     }
