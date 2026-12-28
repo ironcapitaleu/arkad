@@ -13,8 +13,9 @@ use crate::error::ApiError;
 /// Answers [`ApiError::ApiKeyRequired`] for a request whose bearer credential does not start
 /// with `ak_`, such as a login token.
 ///
-/// The middleware runs before [`check_access`](super::check_access), which gives a login token API
-/// access on every plan. A request without a credential goes on to `check_access`, which rejects it.
+/// The middleware runs before [`check_access`](super::check_access), which gives a login token of a
+/// sign-in on our website API access on every plan. A request without a credential goes on to
+/// `check_access`, which rejects it.
 ///
 /// # Errors
 ///
