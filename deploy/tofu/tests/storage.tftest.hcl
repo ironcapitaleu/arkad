@@ -219,6 +219,28 @@ run "should_create_a_private_bucket_with_versions_for_the_benchmarks" {
   }
 }
 
+run "should_grant_no_role_on_the_benchmarks_for_gold_export_when_agent_members_is_empty" {
+  command = apply
+
+  assert {
+    condition     = jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:gold-export@arkad-dev-516509.iam.gserviceaccount.com" }) == jsonencode({ gold-files-bucket-only = "roles/storage.objectAdmin" })
+    error_message = "Got '${jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:gold-export@arkad-dev-516509.iam.gserviceaccount.com" })}'."
+  }
+}
+
+run "should_grant_object_user_on_the_benchmarks_for_gold_export_when_agent_members_has_a_member" {
+  command = apply
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:gold-export@arkad-dev-516509.iam.gserviceaccount.com" }) == jsonencode({ benchmarks-bucket-only = "roles/storage.objectUser", gold-files-bucket-only = "roles/storage.objectAdmin" })
+    error_message = "Got '${jsonencode({ for binding in google_project_iam_member.runtime_bucket : binding.condition[0].title => binding.role if binding.member == "serviceAccount:gold-export@arkad-dev-516509.iam.gserviceaccount.com" })}'."
+  }
+}
+
 run "should_fail_when_an_agent_member_is_not_a_service_account" {
   command = plan
 

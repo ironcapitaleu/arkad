@@ -179,6 +179,28 @@ run "should_set_the_silver_stores_and_the_step_without_a_raw_store_or_a_job_kind
   }
 }
 
+run "should_name_no_bucket_of_the_benchmarks_for_gold_export_when_agent_members_is_empty" {
+  command = apply
+
+  assert {
+    condition     = jsonencode({ for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value }) == jsonencode({ ARKAD_FILES_BUCKET = "arkad-dev-516509-gold-files", ARKAD_FILES_TABLE = "arkad-dev-516509.gold.files" })
+    error_message = "Got '${jsonencode({ for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value })}'."
+  }
+}
+
+run "should_name_the_bucket_of_the_benchmarks_for_gold_export_when_agent_members_has_a_member" {
+  command = apply
+
+  variables {
+    agent_members = ["serviceAccount:arkad-dev-agent@arkad-dev-516509.iam.gserviceaccount.com"]
+  }
+
+  assert {
+    condition     = jsonencode({ for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value }) == jsonencode({ ARKAD_BENCHMARKS_BUCKET = "arkad-dev-516509-benchmarks", ARKAD_FILES_BUCKET = "arkad-dev-516509-gold-files", ARKAD_FILES_TABLE = "arkad-dev-516509.gold.files" })
+    error_message = "Got '${jsonencode({ for env in google_cloud_run_v2_job.etl["gold-export"].template[0].template[0].containers[0].env : env.name => env.value })}'."
+  }
+}
+
 run "should_mount_the_raw_store_bucket_at_mnt_raw_when_the_binary_reads_or_writes_the_raw_store" {
   command = apply
 
