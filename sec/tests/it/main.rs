@@ -9,6 +9,7 @@ mod backfill_submissions;
 mod content_digest_golden;
 mod daily_filings;
 mod daily_filings_full_index;
+mod daily_filings_live;
 mod extract_filing;
 mod extraction_idempotency;
 mod gzip_bodies;

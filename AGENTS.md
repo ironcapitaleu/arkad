@@ -302,6 +302,9 @@ end-to-end tier must run nightly.
   builds its input in memory.
 - A test that reads or decompresses a fixture corpus, or calls a service, is an end-to-end test.
   It must run nightly, never on the PR lane.
+- A PR that changes neither the SEC client nor a file with live tests must merge without an answer
+  from the live SEC. CI runs the live tests on a PR only for a path in `LIVE_PATHS` of `ci.yaml`, or
+  for the label `full-ci`.
 - A critical rule has unit tests on the PR lane. An end-to-end test adds coverage, but it never
   guards a rule alone.
 - CI must report every PR-lane test over 1 s and fail one over 5 s.
@@ -311,7 +314,8 @@ end-to-end tier must run nightly.
   another module or crate, start it earlier.
 - Before an agent opens a PR, it runs the PR lane plus every end-to-end test that needs no service,
   once. This is the local run. Its command is `python3 scripts/affected.py test`.
-  `.config/nextest.toml` holds a profile per tier
+  `.config/nextest.toml` holds the profiles of the tiers. The end-to-end tier has two: `live` for
+  the tests that call the live SEC or another live service, and `e2e` for the others
   ([ADR 0133](docs/adr/0133-test-tiers-and-a-nightly-end-to-end-run.md)).
 - The local run and the PR lane test only the affected crates: each crate with a changed file, and
   each crate that depends on it. `scripts/affected.py` selects them from the files that differ from

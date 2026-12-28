@@ -5,8 +5,11 @@
 # - `ci`: the PR lane. Every test that is not an end-to-end test.
 #   `python3 scripts/affected.py test --profile ci`
 #   Both run on the crates that `scripts/affected.py` selects. `--crates all` runs the workspace.
-# - `e2e`: the end-to-end tier, nightly. It builds with `dev`, as the other tiers do.
+# - `e2e` and `live`: the end-to-end tier, nightly. It builds with `dev`, as the other tiers do.
+#   `e2e` holds the tests that need the fixture corpus or the GCS emulator:
 #   `cargo nextest run --workspace --all-features --profile e2e --run-ignored all`
+#   `live` holds the tests that call the live SEC or another live service:
+#   `cargo nextest run -p sec --all-features --test it --profile live --run-ignored only`
 #
 # Doctests run with `cargo test --doc`, because nextest does not run them.
 
@@ -52,11 +55,8 @@ slow-timeout = { period = "1s", terminate-after = 5 }
 
 [profile.e2e]
 fail-fast = false
-# The end-to-end tests of the `ci` profile, and the six modules of `sec` whose ignored tests call
-# the live SEC or another live service. With `--run-ignored all`, the ignored tests run too. The PR
-# lane also runs the tests of those six modules that are not ignored.
-#
-# The live test of a missing folder stays out: the SEC archive answers it with 404 or 503.
+# The tests that the `ci` profile leaves out. With `--run-ignored all`, the ignored tests of
+# `silver_run` against the GCS emulator run too. No test of this profile calls a live service.
 default-filter = """
 (
     (package(xbrl) & binary(=it) & test(/^acceptance_/))
@@ -64,7 +64,21 @@ default-filter = """
     | binary(=series_plan_peak_memory)
     | binary(=listing_peak_memory)
     | (package(sec) & binary(=it) & test(/^(raw_to_silver|silver_run)::/))
-    | (package(sec) & binary(=it) & test(/^(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings|extract_filing)::/))
+)
+"""
+
+[profile.live]
+fail-fast = false
+# The SEC rate limit of the client holds only inside one process, and nextest starts one process per
+# test. So the tests run one at a time.
+test-threads = 1
+# The six modules of `sec` whose ignored tests call the live SEC or another live service. Run them
+# with `--run-ignored only`. `extract_filing` also holds two offline tests, which run on the PR lane.
+#
+# The live test of a missing folder stays out: the SEC archive answers it with 404 or 503.
+default-filter = """
+(
+    (package(sec) & binary(=it) & test(/^(reqwest_client|sec_response|sec_client|notes_backfill|daily_filings_live|extract_filing)::/))
 )
 & not test(=extract_filing::should_end_with_a_missing_folder_status_of_the_folder_index_request_when_the_live_filing_does_not_exist)
 """
