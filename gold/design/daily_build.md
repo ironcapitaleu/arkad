@@ -332,7 +332,7 @@ measured bills with and without the variables.
 - It has no dimension, or it is a `Revenue` or `OperatingIncome` value over 4 quarters. These
   segment values feed `segments`. Every other reader of the table keeps only the rows with an
   empty `dimensions`.
-- It has no `scope`, or one of four scopes:
+- It has no `scope`, or one of these scopes:
   - `IncludesFinanceLeases`. Some banks report no other debt value. Where the filing reports the
     leases, their median share is 1.1%, but a few values hold only leases
     ([ADR 0157](../../docs/adr/0157-debt-with-finance-leases-as-a-scope.md)).
@@ -344,6 +344,8 @@ measured bills with and without the variables.
     ([ADR 0151](../../docs/adr/0151-statement-lines-per-template.md), Amendment 4).
   - `CanIncludeRestrictedCash`. Some companies report the cash line of the balance sheet only with another
     element, such as the one for cash with restricted cash ([ADR 0187](../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
+  - `PerShareClass`. Some companies report the earnings per share only per class of shares
+    ([ADR 0204](../../docs/adr/0204-earnings-per-share-of-a-share-class.md)).
 - Its `change` is not `removed`.
 - Its `period_end` is on or after 2014-01-01.
 - It is the current row of its key `cik`, `concept`, `period_start`, `period_end`, `unit`, and
@@ -615,6 +617,11 @@ the temporary equity, and the total of the liabilities and equity. The test
 ([ADR 0177](../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md)). Such a line can be any element, so no list
 can name it. Some rows with such a word belong to no value. If an element of the filer has the name of a US GAAP
 element, only the US GAAP element has a row.
+
+The table lacks a discontinued cash flow with an element of the filer that silver finds only by its label
+([ADR 0182](../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md), Amendment 3). The company file then shows
+the operating cash flow without its filed facts. If the line has the element `NetCashProvidedByUsedInDiscontinuedOperations`,
+the table has it. Only a fourth quarter then lacks its filed facts, because `files.sql` gives this element no rule.
 
 A `copy_rank` above 0 is another copy of the fact in the same filing. Only `line_facts` reads
 `mirror_filed_amounts`.
