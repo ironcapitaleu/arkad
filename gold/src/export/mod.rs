@@ -15,8 +15,11 @@
 //! After the export, [`write_plausibility_report`] writes the [`PlausibilityReport`] next to the
 //! manifest, as `plausibility.json`.
 //!
+//! The export also fills the [`BenchmarkReport`] of its caller with the company files.
+//!
 //! ## Modules
 //!
+//! - [`benchmark_run`]: The read of the answer key and the write of the benchmark report.
 //! - [`constants`]: The paths of the list files and the names of the objects of a release.
 //! - [`export_error`]: The [`ExportError`] of a failed export.
 //! - [`last_report`](mod@last_report): The read of the plausibility report of the last release.
@@ -27,6 +30,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use bytes::Bytes;
 use data_quality::PlausibilityReport;
+use data_quality::benchmark::BenchmarkReport;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use storage::shared::Sha256Digest;
@@ -43,12 +47,14 @@ use constants::{
 };
 use segment_excess::axes_with_excess;
 
+pub mod benchmark_run;
 pub mod constants;
 pub mod export_error;
 pub mod last_report;
 pub mod release_archive;
 mod segment_excess;
 
+pub use benchmark_run::{BenchmarkRunError, new_benchmark_report, write_benchmark_report};
 pub use export_error::ExportError;
 pub use last_report::{LastReportError, last_report};
 pub use release_archive::ReleaseArchive;
@@ -87,6 +93,9 @@ pub struct Manifest {
 /// It also runs the plausibility checks on each company file. Their hits go into the report and fail
 /// no file. [`write_plausibility_report`] writes the report.
 ///
+/// If the caller passes a [`BenchmarkReport`], the export adds each company file to it. No score
+/// stops the release.
+///
 /// Returns the [`Manifest`] and the [`PlausibilityReport`] of the written release.
 ///
 /// # Errors
@@ -108,12 +117,13 @@ pub async fn export<S, R>(
     source: &S,
     store: &R,
     build_id: &BuildId,
+    benchmark: Option<&mut BenchmarkReport>,
 ) -> Result<(Manifest, PlausibilityReport), ExportError>
 where
     S: FileSource + ?Sized,
     R: ReleaseStore + ?Sized,
 {
-    let mut files = ReleaseFiles::new();
+    let mut files = ReleaseFiles::new(benchmark);
     files.add(&layouts_row())?;
     let mut page_token: Option<String> = None;
     loop {
@@ -193,7 +203,7 @@ where
 
 /// The files of a release while the export reads them: the archive, and what the checks across
 /// files need.
-struct ReleaseFiles {
+struct ReleaseFiles<'report> {
     contract: Contract,
     archive: ReleaseArchive,
     paths: HashSet<String>,
@@ -204,10 +214,11 @@ struct ReleaseFiles {
     schema_versions: BTreeMap<String, i64>,
     companies_with_segment_excess: BTreeMap<String, usize>,
     report: PlausibilityReport,
+    benchmark: Option<&'report mut BenchmarkReport>,
 }
 
-impl ReleaseFiles {
-    fn new() -> Self {
+impl<'report> ReleaseFiles<'report> {
+    fn new(benchmark: Option<&'report mut BenchmarkReport>) -> Self {
         Self {
             contract: Contract::new(),
             archive: ReleaseArchive::new(),
@@ -219,6 +230,7 @@ impl ReleaseFiles {
             schema_versions: BTreeMap::new(),
             companies_with_segment_excess: BTreeMap::new(),
             report: PlausibilityReport::new(),
+            benchmark,
         }
     }
 
@@ -297,8 +309,8 @@ impl ReleaseFiles {
         Ok(())
     }
 
-    /// Keeps the CIK of a company file, counts its segment excess, and runs the plausibility checks,
-    /// after a check that the body names the CIK of the row.
+    /// Keeps the CIK of a company file, counts its segment excess, runs the plausibility checks, and
+    /// adds the file to the benchmark, after a check that the body names the CIK of the row.
     fn keep_company(&mut self, row: &FileRow, body: &Value) -> Result<(), CheckFailure> {
         let body_cik = body["company"]["cik"].as_str();
         if body_cik != row.cik.as_deref() {
@@ -313,6 +325,9 @@ impl ReleaseFiles {
         let cik = body_cik.unwrap_or_default();
         self.company_ciks.insert(cik.to_owned());
         self.report.add_company(cik, body);
+        if let (Some(benchmark), Ok(cik)) = (self.benchmark.as_deref_mut(), cik.parse()) {
+            benchmark.add_company(cik, body);
+        }
         for (axis, has_excess) in axes_with_excess(body) {
             *self.companies_with_segment_excess.entry(axis).or_default() += usize::from(has_excess);
         }
@@ -402,6 +417,7 @@ fn text_or_null(value: Option<i64>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use data_quality::benchmark::{AnswerKey, Scores};
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -428,7 +444,7 @@ mod tests {
     async fn should_write_the_archive_then_the_manifest_then_the_pointer_when_every_check_passes() {
         let source = FakeFileSource::new(fixture_rows(), 3);
         let store = RecordingReleaseStore::new();
-        export(&source, &store, &build_id()).await.expect(
+        export(&source, &store, &build_id(), None).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
 
@@ -461,7 +477,7 @@ mod tests {
             9,
         );
 
-        let (manifest, _) = export(&source, &store, &build_id()).await.expect(
+        let (manifest, _) = export(&source, &store, &build_id(), None).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
         let result = (
@@ -495,7 +511,7 @@ mod tests {
 
         let expected_result = Some(1);
 
-        let (manifest, _) = export(&source, &store, &build_id()).await.expect(
+        let (manifest, _) = export(&source, &store, &build_id(), None).await.expect(
             "Given a company file that follows the contract, the export should always succeed",
         );
         let result = manifest
@@ -510,7 +526,7 @@ mod tests {
     async fn should_write_the_report_into_the_folder_of_the_release_when_the_store_takes_it() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::new();
-        let (manifest, report) = export(&source, &store, &build_id())
+        let (manifest, report) = export(&source, &store, &build_id(), None)
             .await
             .expect("Given files that follow the contract, the export should always succeed");
 
@@ -556,10 +572,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_score_our_figure_when_the_caller_passes_a_benchmark() {
+        let source = FakeFileSource::new(fixture_rows(), 100);
+        let store = RecordingReleaseStore::new();
+        let key = AnswerKey::from_csv(
+            "ticker,cik,accession,period,figure,answer,filed_value\n\
+             AAPL,320193,0000000001-26-000001,2026-09-26,Revenue,filed,478834000000\n\
+             NONE,1,0000000001-26-000002,2026-09-26,Revenue,filed,1000\n",
+        )
+        .expect("Given a hardcoded valid key, the parse should always succeed");
+        let mut benchmark = BenchmarkReport::new(&key);
+
+        let expected_result = Scores {
+            correct: 1,
+            shown: 1,
+            in_key: 2,
+        };
+
+        export(&source, &store, &build_id(), Some(&mut benchmark))
+            .await
+            .expect("Given files that follow the contract, the export should always succeed");
+        let result = benchmark.scores();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_read_back_the_report_when_the_export_wrote_it() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::new();
-        let (manifest, report) = export(&source, &store, &build_id())
+        let (manifest, report) = export(&source, &store, &build_id(), None)
             .await
             .expect("Given files that follow the contract, the export should always succeed");
         write_plausibility_report(&store, &manifest, &report)
@@ -609,7 +651,7 @@ mod tests {
 
         let expected_result = BTreeMap::from([("0000320193".to_owned(), "2026-09-26".to_owned())]);
 
-        let (_, report) = export(&source, &store, &build_id()).await.expect(
+        let (_, report) = export(&source, &store, &build_id(), None).await.expect(
             "Given a company file that follows the contract, the export should always succeed",
         );
         let result = report.checks["issued_shown_as_outstanding"]
@@ -623,7 +665,7 @@ mod tests {
     async fn should_write_the_digest_of_the_archive_into_the_pointer_when_every_check_passes() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::new();
-        export(&source, &store, &build_id()).await.expect(
+        export(&source, &store, &build_id(), None).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
         let objects = store.objects();
@@ -642,7 +684,7 @@ mod tests {
     async fn should_write_the_pointer_with_no_store_cache_control_when_every_check_passes() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::new();
-        export(&source, &store, &build_id()).await.expect(
+        export(&source, &store, &build_id(), None).await.expect(
             "Given the fixture files, which follow the contract, the export should always succeed",
         );
         let pointer = &store.objects()[2];
@@ -661,11 +703,11 @@ mod tests {
         let many_pages = FakeFileSource::new(fixture_rows(), 1);
         let many_pages_store = RecordingReleaseStore::new();
 
-        let expected_result = export(&one_page, &one_page_store, &build_id())
+        let expected_result = export(&one_page, &one_page_store, &build_id(), None)
             .await
             .expect("Given the fixture files in one page, the export should always succeed");
 
-        let result = export(&many_pages, &many_pages_store, &build_id())
+        let result = export(&many_pages, &many_pages_store, &build_id(), None)
             .await
             .expect(
                 "Given the fixture files in pages of one row, the export should always succeed",
@@ -688,7 +730,7 @@ mod tests {
         let expected_result = Some((APPLE_PATH.to_owned(), FileCheck::Schema));
 
         // The reason holds the text of the schema validator, so the test leaves it out.
-        let result = match export(&source, &store, &build_id()).await {
+        let result = match export(&source, &store, &build_id(), None).await {
             Err(ExportError::FailedFileCheck { path, check, .. }) => Some((path, check)),
             _ => None,
         };
@@ -716,7 +758,7 @@ mod tests {
                 .to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -731,7 +773,7 @@ mod tests {
         });
         let source = FakeFileSource::new(rows, 100);
         let store = RecordingReleaseStore::new();
-        let _ = export(&source, &store, &build_id()).await;
+        let _ = export(&source, &store, &build_id(), None).await;
 
         let expected_result: Vec<String> = vec![];
 
@@ -744,7 +786,7 @@ mod tests {
     async fn should_write_no_pointer_when_the_write_of_the_manifest_fails() {
         let source = FakeFileSource::new(fixture_rows(), 100);
         let store = RecordingReleaseStore::failing_on("releases/2026-12-04-run_1/manifest.json");
-        let _ = export(&source, &store, &build_id()).await;
+        let _ = export(&source, &store, &build_id(), None).await;
 
         let expected_result = vec!["releases/2026-12-04-run_1/gold.tar.gz".to_owned()];
 
@@ -765,7 +807,7 @@ mod tests {
             },
         ));
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -785,7 +827,7 @@ mod tests {
                 .to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -803,7 +845,7 @@ mod tests {
             reason: "The list names the CIK '0001652044', which has no company file".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -822,7 +864,7 @@ mod tests {
             reason: "The list 'companies.json' does not name the CIK".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -841,7 +883,7 @@ mod tests {
             reason: "The list names a CIK more than once".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -857,7 +899,7 @@ mod tests {
             path: "screener.json".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -873,7 +915,7 @@ mod tests {
             path: "companies.json".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -893,7 +935,7 @@ mod tests {
             reason: "The path does not fit the kind 'company' and the CIK '../../etc'".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -912,7 +954,7 @@ mod tests {
             reason: "The body names the CIK '0000789019', not the CIK of the path".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -931,7 +973,7 @@ mod tests {
             reason: "Another row has the same path".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -949,7 +991,7 @@ mod tests {
             reason: "Another row has the same path".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -968,7 +1010,7 @@ mod tests {
                 .to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -983,7 +1025,7 @@ mod tests {
         let expected_result = Some((String::from("screener.json"), FileCheck::Json));
 
         // The reason holds the text of the JSON parser, so the test leaves it out.
-        let result = match export(&source, &store, &build_id()).await {
+        let result = match export(&source, &store, &build_id(), None).await {
             Err(ExportError::FailedFileCheck { path, check, .. }) => Some((path, check)),
             _ => None,
         };
@@ -1004,7 +1046,7 @@ mod tests {
             reason: "The row has the schema version 5 and the body 4".to_owned(),
         });
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }
@@ -1021,7 +1063,7 @@ mod tests {
             },
         ));
 
-        let result = export(&source, &store, &build_id()).await;
+        let result = export(&source, &store, &build_id(), None).await;
 
         assert_eq!(result, expected_result);
     }

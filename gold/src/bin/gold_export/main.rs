@@ -165,7 +165,7 @@ async fn run(
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
-    let (manifest, report) = export(&source, &store, &settings.build_id).await?;
+    let (manifest, report) = export(&source, &store, &settings.build_id, None).await?;
     // The release is complete without the report, so a failed write only warns.
     if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
         tracing::warn!(
