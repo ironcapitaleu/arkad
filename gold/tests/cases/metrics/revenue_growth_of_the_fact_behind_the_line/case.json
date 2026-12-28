@@ -1,0 +1,6 @@
+{
+  "description": "A second fact of 54 days ends on the same day as the quarter of 92 days. With the filing, the value, and the time of the first fact, it is the fact behind the line, so there is no growth. With another filing, another value, a dimension, or an older time, it is not, so the growth stays at 0.2. A year of 365 days keeps its growth if the fourth quarter has the same end, filing, and value.",
+  "sql": "metrics.sql",
+  "mode": "select",
+  "args": {}
+}
