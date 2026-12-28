@@ -25,5 +25,23 @@
     "fiscal_year_end_month": 12,
     "sic": "7372",
     "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000004",
+    "name": "Example Shipping",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000005",
+    "name": "Example Rail",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
   }
 ]

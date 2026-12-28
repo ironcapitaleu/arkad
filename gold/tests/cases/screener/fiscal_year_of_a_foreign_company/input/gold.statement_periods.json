@@ -34,5 +34,17 @@
     "block": "quarterly",
     "period_end": "2025-03-31",
     "has_revenue": true
+  },
+  {
+    "cik": "0000000004",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": false
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "has_revenue": false
   }
 ]

@@ -196,5 +196,14 @@
     "value": 310,
     "derived": false,
     "trailing_value": 310
+  },
+  {
+    "cik": "0000000005",
+    "block": "annual",
+    "period_end": "2025-12-31",
+    "concept": "NetIncome",
+    "value": 70,
+    "derived": false,
+    "trailing_value": null
   }
 ]
