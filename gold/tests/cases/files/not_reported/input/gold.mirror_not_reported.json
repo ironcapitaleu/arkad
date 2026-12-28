@@ -1,0 +1,14 @@
+[
+  {"filing_id": "sec:0000000001-26-000001", "cik": "0000000001", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000002-26-000001", "cik": "0000000002", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000003-25-000001", "cik": "0000000003", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000004-26-000001", "cik": "0000000004", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000005-26-000001", "cik": "0000000005", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000006-26-000001", "cik": "0000000006", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000007-26-000002", "cik": "0000000007", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000008-26-000001", "cik": "0000000008", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000009-26-000001", "cik": "0000000009", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000010-26-000001", "cik": "0000000010", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000010-26-000002", "cik": "0000000010", "concept": "OperatingIncome"},
+  {"filing_id": "sec:0000000011-26-000001", "cik": "0000000011", "concept": "OperatingIncome"}
+]
