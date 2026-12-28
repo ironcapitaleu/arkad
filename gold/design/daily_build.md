@@ -14,7 +14,7 @@ Four ADRs hold the decisions behind this design:
 - [ADR 0109](../../docs/adr/0109-gold-files-fetched-by-the-pages-build.md): the export job
   publishes one archive, and the Pages build of the frontend fetches it.
 - [ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md): the files cover
-  every company with a 10-K or 10-Q in silver.
+  every company with a 10-K or 10-Q in silver, and each foreign company with a `Revenue` or `NetIncome` in its currency.
 
 ## Terms
 
@@ -62,7 +62,7 @@ flowchart TD
         sh --> psl["Step 16<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 17<br/>build_metrics<br/>in: statement_lines, statement_periods, companies,<br/>mirror_standardized_facts<br/>out: metrics"]
         met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
-        scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates<br/>out: segments"]
+        scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates, companies<br/>out: segments"]
         seg --> sc["Step 20<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 21<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
         lf --> cu["Step 22<br/>build_customers<br/>in: mirror_customer_shares, mirror_filings,<br/>mirror_member_labels, statement_periods, companies<br/>out: customers"]
@@ -116,7 +116,7 @@ is a UUID, so neither can hold a quote.
 | 16 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 10 GB |
 | 17 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies`, `mirror_standardized_facts` | `metrics` | 10 GB |
 | 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 10 GB |
-| 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates` | `segments` | 10 GB |
+| 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates`, `companies` | `segments` | 10 GB |
 | 20 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 21 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
 | 22 | `CALL gold.build_customers()` | `mirror_customer_shares`, `mirror_filings`, `mirror_member_labels`, `statement_periods`, `companies` | `customers` | 10 GB |
@@ -169,7 +169,7 @@ company `cik`, the staging tables too. The SQL of a staging table renames the si
 | Table | Written by | Rows | Clustered by |
 | ----- | ---------- | ---- | ------------ |
 | `mirror_standardized_facts` | `mirror_standardized_facts.sql` | Current rows of the current units of `standardized_facts` that gold reads, with the one-year segment values of `Revenue` and `OperatingIncome`, less the values that an open `ProductTotal` finding of the current units of `findings` names | `concept`, `cik` |
-| `mirror_filings` | `mirror_filings.sql` | One row per 10-K or 10-Q filing of the view `silver.filings` | `cik` |
+| `mirror_filings` | `mirror_filings.sql` | One row per annual or quarterly report of the view `silver.filings` | `cik` |
 | `mirror_share_totals` | `refresh_mirror.sql` | One total of shares outstanding per filing and date, of the candidate units in the ledger | `cik` |
 | `mirror_share_counts` | `refresh_mirror.sql` | One share count per silver unit, filing, concept, place, member, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each count twice | `concept`, `cik` |
 | `mirror_average_shares` | `refresh_mirror.sql` | One basic weighted average of the shares per silver unit, filing, and period, of the candidate units in the ledger. A filing in an instance unit and in a Notes unit has each period twice | `cik` |
@@ -196,7 +196,7 @@ can still count.
 | Table | One row per | Columns | Feeds |
 | ----- | ----------- | ------- | ----- |
 | `tickers` | Company in the SEC file | `cik`, `tickers` (`ARRAY<STRING>`, the main ticker first), `name` (the SEC title) | `companies` |
-| `companies` | Company with a 10-K or 10-Q | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
+| `companies` | Company of [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) | `cik`, `name`, `tickers`, `currency`, `fiscal_year_end_month`, `sic`, `latest_filed`, `template`, `template_rule` | `companies.json`, `company` |
 | `filings` | Filing | `cik`, `accession_number`, `form`, `filed`, `period_of_report`, `fiscal_year`, `fiscal_period` | `filings` |
 | `statement_periods` | Company, block, and period end | `cik`, `block` (`annual` or `quarterly`), `period_end`, `has_revenue` | `financials.*.period_ends` |
 | `statement_lines` | Value of a line | `cik`, `block`, `period_end`, `concept`, `value`, `derived`, `filing_id`, `filed`, `trailing_value`, `sources` | `financials.*.lines`, `financials.*.derived` |
@@ -360,7 +360,7 @@ measured bills with and without the variables.
 `fiscal_year_end_month`, `tickers`, and `source`. It holds one row per accession number: the
 `filing_id` without its prefix `sec:`. If a filing has a row from the instance and a row from a
 Notes file, the instance row wins. Among rows of one source, the latest `loaded_at` wins. The forms
-are 10-K, 10-Q, 10-KT, 10-QT, and the amendment `/A` of each. `sic` is the industry code of silver
+are 10-K, 10-Q, 10-KT, 10-QT, 20-F, 40-F, and the amendment `/A` of each. `sic` is the industry code of silver
 if its scheme is `sic`. The column `tickers` keeps the symbols of silver in their order, but no
 output table reads it. The tickers of the files come from the SEC file,
 as "Tickers" says.
@@ -994,12 +994,13 @@ members.
 
 ## Coverage
 
-The files cover every company with a 10-K or 10-Q in silver, as
-[`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
+The files cover every company with a 10-K or 10-Q in silver, and each foreign company with a
+`Revenue` or `NetIncome` in its currency, as [`../DESIGN.md`, "Coverage"](../DESIGN.md#coverage) says
 ([ADR 0110](../../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)).
 
-- On 2026-12-04, silver in development holds 15,298 such companies. Their first filing is from
-  2009-04-15.
+- On 2026-12-04, silver in development holds 15,298 companies with a 10-K or 10-Q. Their first filing is
+  from 2009-04-15. On 2026-12-28, 952 foreign companies have a standardized
+  value of any concept.
 - A Pages deployment holds at most 20,000 files. The frontend adds its own files to the company
   files, the two list files, and `layouts.json`.
 

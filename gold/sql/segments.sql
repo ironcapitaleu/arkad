@@ -1,4 +1,4 @@
--- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates. Tickets: STA-771, STA-824, STA-850, STA-877, STA-1019, STA-1144.
+-- Table: segments. Inputs: gold.mirror_standardized_facts, gold.mirror_segment_axes, gold.mirror_filings, gold.statement_periods, gold.mirror_member_labels, gold.mirror_filing_templates, gold.companies. Tickets: STA-771, STA-824, STA-877, STA-1019, STA-1144, STA-1187.
 -- One row per segment value of a fiscal year: per CIK, axis, parent member, member, and fiscal year end.
 -- `gold/DESIGN.md`, "`segments`", defines each rule of this query.
 WITH
@@ -19,6 +19,8 @@ WITH
   -- dimensions that are not pairs of `segment_roles`, each with the kind of its axis. `fact` is the
   -- filed fact that the value copies. Silver copies the amount of the input under an alias rule and a
   -- part rule. No other rule that copies one fact gives a segment value, so only these two give a fact.
+  -- Only the values in the currency of the company file count. A foreign company can file each value in two
+  -- currencies.
   own_pairs AS (
     SELECT
       facts.*,
@@ -49,8 +51,10 @@ WITH
     FROM `${gold}.mirror_standardized_facts` AS facts
     CROSS JOIN segment_roles
     CROSS JOIN axis_kinds
+    LEFT JOIN `${gold}.companies` AS companies ON companies.cik = facts.cik
     WHERE facts.quarters = 4
       AND facts.value IS NOT NULL
+      AND facts.unit = IFNULL(companies.currency, 'USD')
       AND facts.concept IN ('Revenue', 'OperatingIncome')
   ),
   -- The segment facts. A value with one own pair of the kind `business_segment`, `geography`, or
@@ -221,33 +225,18 @@ WITH
     FROM segment_values
     GROUP BY cik, axis, parent_key, member, fiscal_year_end
   ),
-  -- The currency of each company, by the same rule as in `statement_lines`.
-  currencies AS (
-    SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, latest_assets_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
-    FROM (
-      SELECT
-        cik,
-        unit,
-        MAX(IF(concept = 'Revenue', period_end, NULL)) AS latest_end,
-        MAX(IF(concept = 'Assets', period_end, NULL)) AS latest_assets_end
-      FROM `${gold}.mirror_standardized_facts`
-      WHERE concept IN ('Revenue', 'Assets') AND ARRAY_LENGTH(dimensions) = 0 AND value IS NOT NULL
-      GROUP BY cik, unit
-    ) AS units
-    WHERE latest_end IS NOT NULL
-    GROUP BY cik
-  ),
-  -- The one-year `Revenue` of each company, in its currency.
-  -- If two years with one end differ in their start, the larger value counts. It gives the smaller
-  -- excess, so step 6 keeps more entries.
+  -- The one-year `Revenue` of each company, in the currency of the company file. If two years with one
+  -- end differ in their start, the larger value counts. It gives the smaller excess, so step 6 keeps more
+  -- entries.
   company_revenues AS (
     SELECT facts.cik, facts.period_end, MAX(facts.value) AS value
     FROM `${gold}.mirror_standardized_facts` AS facts
-    JOIN currencies ON currencies.cik = facts.cik AND currencies.currency = facts.unit
+    LEFT JOIN `${gold}.companies` AS companies ON companies.cik = facts.cik
     WHERE facts.concept = 'Revenue'
       AND ARRAY_LENGTH(facts.dimensions) = 0
       AND facts.value IS NOT NULL
       AND facts.quarters = 4
+      AND facts.unit = IFNULL(companies.currency, 'USD')
     GROUP BY facts.cik, facts.period_end
   ),
   -- Step 6: the years in which the entries of an axis add up to more than 1.01 times the revenue of
@@ -528,7 +517,7 @@ WITH
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY members.cik, members.axis, members.shown_member
       ORDER BY
-        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A') DESC,
         filings.period_of_report DESC,
         filings.filed DESC,
         filings.accepted DESC,

@@ -24,15 +24,24 @@ with the company files of six companies.
 
 ## Coverage
 
-The files cover every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`,
-`10-QT`) and an amendment of one of these forms count too
-([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md)). `companies.json`,
-`screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
-development holds 15,298 such companies.
+The files cover two groups of companies
+([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md) and its Amendment 2):
+
+- Every company with a 10-K or a 10-Q in silver. A transition report (`10-KT`, `10-QT`) and an amendment
+  of one of these forms count too.
+- Every foreign company that files only 20-F, 40-F, and their amendments, if it has at least one
+  standardized `Revenue` or `NetIncome` for one year or one quarter, in its currency. These values give
+  the period ends of the file. A company that always reported in IFRS has none, because silver standardizes US GAAP only.
+
+`companies.json`, `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
+development holds 15,298 companies of the first group.
+
+The **annual reports** are the forms `10-K`, `10-KT`, `20-F`, `40-F`, and their amendments. A foreign
+company files no 10-Q, so its `quarterly` block is mostly empty.
 
 ### Companies the Screener Shows
 
-A company is **active** if its latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one, has a
+A company is **active** if the latest filing in its list `filings` has a
 filing date on or after `as_of` minus 15 months
 ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), "Amendment 1"). The
 cutoff is `DATE_SUB(as_of, INTERVAL 15 MONTH)`: if the day does not exist in the month, it moves to
@@ -42,8 +51,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key, a wider limit, or a new `reason` or an entry without
-  a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
+  version, except an optional key, a wider limit, a new `form` of `filings`
+  ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2), or a new `reason`
+  or an entry without a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
   ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md)), `provenance`
   ([ADR 0168](../docs/adr/0168-provenance-in-the-company-file.md)), `full_name` of a segment
@@ -109,7 +119,7 @@ The current row of a standardized fact:
 
 One row per filing:
 
-1. Take the forms `10-K`, `10-Q`, `10-KT`, `10-QT`, and each of them with `/A`.
+1. Take the forms `10-K`, `10-Q`, `10-KT`, `10-QT`, `20-F`, `40-F`, and each of them with `/A`.
 2. Group the rows by the accession number: the `filing_id` without its prefix `sec:`.
 3. A row from the instance document (`source` = `instance`) wins over a row from a Notes file. The
    instance document holds the exact period of report, and a Notes file holds the nearest month
@@ -234,7 +244,7 @@ latest quarter of the company file counts. No quarter has such a `Revenue`, or t
 | `ticker` | The first ticker, or `null` |
 | `latest_quarter_end` | The end of the latest quarter, as "Latest Quarter" says |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
-| `latest_filed` | The filing date of the latest 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one |
+| `latest_filed` | The filing date of the latest filing in the list `filings` of the company |
 | `template` | The industry template, as in the company file |
 | `revenue_ttm` | TTM `Revenue` |
 | `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
@@ -323,8 +333,7 @@ The template says which statement layout fits the company. Silver assigns it to 
 ([`xbrl/DESIGN.md`, "Industry Templates"](../xbrl/DESIGN.md#industry-templates)). Gold picks one
 filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
 
-1. Take the annual filings of the company that have a template: `10-K`, `10-KT`, and their
-   amendments. If none has one, take the quarterly filings that have one.
+1. Take the annual reports of the company that have a template ("Coverage"). If none has one, take the quarterly filings that have one.
 2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
 
 Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
@@ -337,7 +346,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 
 - **`period_ends`**: the ends of the periods of the block.
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
-    within 7 days of the period of report of a `10-K`, `10-K/A`, `10-KT`, or `10-KT/A`.
+    within 7 days of the period of report of an annual report ("Coverage").
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
   - `NetIncome` values add period ends by the same rules, before, between, and after the `Revenue` period
     ends of the company in the block
@@ -525,7 +534,7 @@ The standard concepts that the company provably does not report, by concept. An 
 `OperatingIncome`, and the `accession_number` of the annual report that proves it. A company without an entry does
 not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1).
 
-- Only the annual reports with the latest `period_of_report` count: the forms `10-K`, `10-KT`, and their amendments.
+- Only the annual reports with the latest `period_of_report` count ("Coverage").
   An amendment often holds no statement, so any filing of that date can give the proof. A Notes file gives the
   nearest month end, so a filing up to 15 days earlier counts too.
 - If several of these filings give the proof, the entry names the one filed last.
@@ -573,7 +582,7 @@ An amendment counts neither for a split nor for a value. An amendment is a filin
 amendment flag. An amendment filed after a split can refile a date before the split with the value
 before the split. That value would show a reverse split, and it would be the latest value of the
 date. So each date takes the latest filing that is no amendment. An amendment that corrects a value
-does not count either. A form outside `mirror_filings`, such as a 20-F, counts as no amendment.
+does not count either. A form outside `mirror_filings`, such as a `10-K405/A`, counts as no amendment.
 
 A total of 0 or less does not count. Four steps run on the totals, in this order:
 
@@ -613,7 +622,7 @@ A total of 0 or less does not count. Four steps run on the totals, in this order
    split that two filings show"). Two dates of one filing can show different ratios ("One filing with
    two ratios"). The table `split_events` holds one row per counted split. A split adjusts the counts
    that do not hold it ("The splits that a count holds"). The rule fails in three cases:
-   - An amendment of a form outside `mirror_filings`, such as a 20-F/A, refiles a date before a
+   - An amendment of a form outside `mirror_filings`, such as a `10-K405/A`, refiles a date before a
      split with the value before the split. The amendment counts, so it shows a reverse split.
    - A company files twice on one day, and the later filing shows a split. The split does not
      adjust the earlier filing of that day.
@@ -982,7 +991,7 @@ by the rules below. `companies` holds the 10 with the largest shares ([ADR 0184]
 names it, the file does not have the key.
 
 - A company counts only if its latest annual report names the customer, and if the company is active, as "Companies
-  the Screener Shows" says. A transition report (10-KT) is not an annual report here, because it mostly covers less
+  the Screener Shows" says. A transition report (10-KT) does not count as an annual report here, because it mostly covers less
   than a year and holds no share. So the 10-K before it decides. If a 10-KT covers a full year, `large_customers`
   of the company holds its share, but this list does not.
 - If a company files two members for one customer, the larger share counts.
@@ -1025,7 +1034,8 @@ names the kind. The view `silver.segment_axes` gives the kind of each axis
 [`sql/segments.sql`](sql/segments.sql) finds the segment values in six steps:
 
 1. **Segment facts.** A segment fact is a `Revenue` or `OperatingIncome` value of
-   `standardized_facts` for a one-year period. Its own pairs are the pairs of its dimensions that
+   `standardized_facts` for a one-year period, in the `currency` of the company file. A foreign company can file
+   each value in two currencies. Its own pairs are the pairs of its dimensions that
    are not a member with the role `segment` in `silver.segment_axes`, such as `OperatingSegments`
    of the axis `ConsolidationItems`. A value with one own pair of the kind `business_segment`,
    `geography`, or `product` is an entry of that axis with no parent. A value with two own pairs,
@@ -1137,13 +1147,13 @@ without a filed label.
 
 ### `filings`
 
-The 10-K and 10-Q filings of the company, their transition reports (`10-KT`, `10-QT`), and the
+The annual reports of the company ("Coverage"), its quarterly reports (`10-Q`, `10-QT`), and the
 amendments of both, oldest first. Each filing has one entry, as "Current Rows" says.
 
 | Column | Value |
 | ------ | ----- |
 | `accession_number` | The accession number, such as `0000320193-26-000026` |
-| `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, or one of them with `/A` |
+| `form` | `10-K`, `10-Q`, `10-KT`, `10-QT`, `20-F`, `40-F`, or one of them with `/A` |
 | `filed` | The filing date |
 | `period_of_report` | The end of the period that the filing covers, as silver holds it, or `null`. For a filing from the financial statement data sets, it is the nearest month end. It can differ from a date of `period_ends` by a few days |
 | `fiscal_year`, `fiscal_period` | The fiscal year and period as filed, such as `2025` and `Q3`. `fiscal_period` is `FY`, `Q1`, `Q2`, `Q3`, `Q4`, or `null`. A filed value outside this list, such as `CY`, gives `null`. This holds for every form, a 10-K too |

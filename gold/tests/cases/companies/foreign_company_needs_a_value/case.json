@@ -1,0 +1,6 @@
+{
+  "description": "A company that files only 20-F, 40-F, and their amendments has a row only if it has a Revenue or NetIncome for one year or one quarter, in its currency. A null value, a value of Assets, an OperatingIncome, a NetIncome of two quarters, and a Revenue of a segment do not count. A EUR value of a company without Revenue does not count either, because its currency is USD. A company with a 10-Q has a row without a value.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}

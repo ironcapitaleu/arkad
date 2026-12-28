@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per company with a 10-K or 10-Q",
+  "description": "One row per company with a 10-K or 10-Q, and per foreign company with a 20-F or 40-F and a Revenue or NetIncome in its currency",
   "schema": [
     {
       "name": "cik",
@@ -44,7 +44,7 @@
       "name": "latest_filed",
       "type": "DATE",
       "mode": "NULLABLE",
-      "description": "The filing date of the latest 10-K or 10-Q of the company"
+      "description": "The filing date of the latest annual or quarterly report of the company"
     },
     {
       "name": "template",

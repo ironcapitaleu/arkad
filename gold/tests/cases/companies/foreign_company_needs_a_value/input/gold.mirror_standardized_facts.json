@@ -1,0 +1,127 @@
+[
+  {
+    "cik": "0000888001",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888003",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": null,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888003-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888005",
+    "concept": "NetIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "EUR",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888005-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888006",
+    "concept": "Assets",
+    "period_start": null,
+    "period_end": "2025-12-31",
+    "quarters": 0,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888006-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888007",
+    "concept": "NetIncome",
+    "period_start": "2025-07-01",
+    "period_end": "2025-12-31",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888007-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888008",
+    "concept": "NetIncome",
+    "period_start": "2025-10-01",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888008-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888009",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888009-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z",
+    "dimensions": [
+      {
+        "item": {
+          "axis": "BusinessSegments",
+          "member": "Cloud"
+        }
+      }
+    ]
+  },
+  {
+    "cik": "0000888010",
+    "concept": "OperatingIncome",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888010-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000888011",
+    "concept": "Revenue",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "EUR",
+    "value": 500,
+    "rule": "us-gaap/alias/x@1",
+    "restated": false,
+    "filing_id": "sec:0000888011-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

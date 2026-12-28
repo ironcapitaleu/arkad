@@ -55,7 +55,7 @@ pub enum PlausibilityCheck {
     /// A fiscal year has no `ShareRepurchases`, and its treasury shares rise by at least 2%, and
     /// by at least 1% of the issued shares.
     MissingBuyback,
-    /// The newest 10-K or 10-Q ends more than 20 days after the last period of the figures, or the
+    /// The newest annual or quarterly report ends more than 20 days after the last period of the figures, or the
     /// company has no figures.
     MissingNewestPeriod,
     /// The operating income of a period is above its revenue, and at least 1 million.

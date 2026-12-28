@@ -1306,7 +1306,7 @@ dependent_companies AS (
     SELECT cik, MAX(period_of_report) AS period_of_report
     FROM `${gold}.filings`
     -- A 10-KT mostly covers less than a year, so it holds no share and is not the latest report here.
-    WHERE form IN ('10-K', '10-K/A')
+    WHERE form IN ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A')
     GROUP BY cik
   ) AS latest_report USING (cik)
   WHERE customers.customer_cik IS NOT NULL
@@ -1350,7 +1350,7 @@ dependent_company_lists AS (
 latest_annual_dates AS (
   SELECT cik, MAX(period_of_report) AS period_of_report
   FROM `${gold}.filings`
-  WHERE form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
+  WHERE form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A')
   GROUP BY cik
 ),
 
@@ -1377,7 +1377,7 @@ not_reported_entries AS (
   ) AS latest_values
     ON latest_values.cik = not_reported.cik
     AND latest_values.concept = not_reported.concept
-  WHERE filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A')
+  WHERE filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A')
     AND (
       latest_values.period_end IS NULL
       OR latest_values.period_end < DATE_SUB(filings.period_of_report, INTERVAL 15 DAY)

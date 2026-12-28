@@ -50,7 +50,7 @@ of the company.
 
 **Decision.** Rule 2 has a step before the alphabet. On a tie, the unit with the latest value of `Assets` without dimensions
 counts first. A unit without such a value comes last. If the units are still equal, the first one in alphabetical order counts.
-`segments.sql` follows the same rule as `statement_lines.sql` and `companies.sql`.
+`statement_lines.sql` and `companies.sql` both follow this rule.
 
 A company reports its whole balance sheet in its own currency. A single amount in another currency has no balance sheet.
 
@@ -60,10 +60,10 @@ years are translations for the reader.
 
 **Consequences.**
 
-- In the dev data of 2026-12-28, 216 companies have a tie, and 8 of them have a company file. This answers the first open
+- In the dev data of 2026-12-28, 216 companies have a tie, and 8 of them have a 10-K or 10-Q. This answers the first open
   question. The counts come from a query on `mirror_standardized_facts` that computes both rules for each company.
-- Three of them get another currency, each `USD`: CECO Environmental, and CIK 0001778016 and CIK 0002047148, which have no
-  company file.
+- Three of them get another currency, each `USD`: CECO Environmental, CIK 0001778016, and CIK 0002047148. CIK 0001778016
+  has values of `Assets` in `CNY` up to 2023 and in `USD` up to 2025. CIK 0002047148 has `Assets` only in `USD`.
 - The other 213 keep their currency. If the two units have the same latest end of `Assets`, the alphabet decides.
 - The rule does not cover a single amount in another currency whose period end is later than every other `Revenue` value. That
   amount still sets the currency.

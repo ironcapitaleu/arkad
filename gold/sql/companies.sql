@@ -1,8 +1,9 @@
--- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-850, STA-877.
--- One row per company with a 10-K or 10-Q.
--- `mirror_filings` holds only 10-K, 10-Q, 10-KT, 10-QT, and their amendments, so each CIK in it
--- is a company. The latest filing has the latest filing date, then the latest acceptance time,
--- then the highest accession number.
+-- Table: companies. Inputs: gold.mirror_filings, gold.tickers, gold.mirror_standardized_facts, gold.mirror_filing_templates. Tickets: STA-718, STA-850, STA-877, STA-1187.
+-- One row per company with a 10-K, 10-Q, 10-KT, or 10-QT, or an amendment of one. A company that files
+-- only 20-F, 40-F, and their amendments has a row only if it has a `Revenue` or `NetIncome` for one
+-- year or one quarter, in its currency. `mirror_filings` holds only these forms and their amendments.
+-- The latest filing has the latest filing date, then the latest acceptance time, then the highest
+-- accession number.
 WITH
   latest_filings AS (
     SELECT
@@ -19,7 +20,8 @@ WITH
         sic IGNORE NULLS
         ORDER BY filed DESC, accepted DESC, accession_number DESC LIMIT 1
       )[SAFE_OFFSET(0)] AS sic,
-      MAX(filed) AS latest_filed
+      MAX(filed) AS latest_filed,
+      LOGICAL_AND(form IN ('20-F', '20-F/A', '40-F', '40-F/A')) AS files_only_foreign_forms
     FROM `${gold}.mirror_filings`
     WHERE cik IS NOT NULL
     GROUP BY cik
@@ -27,7 +29,7 @@ WITH
   -- The unit of the Revenue value with the latest period end. On a tie, the unit with the
   -- latest value of Assets counts first, then the first unit in alphabetical order. A company without a
   -- Revenue value has the currency USD.
-  -- `statement_lines.sql` and `segments.sql` must pick the unit of the lines by the same rule.
+  -- `statement_lines.sql` must pick the unit of the lines by the same rule.
   currencies AS (
     SELECT cik, ARRAY_AGG(unit ORDER BY latest_end DESC, latest_assets_end DESC, unit LIMIT 1)[OFFSET(0)] AS currency
     FROM (
@@ -55,7 +57,7 @@ WITH
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY filings.cik
       ORDER BY
-        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A') DESC,
+        filings.form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A') DESC,
         filings.period_of_report DESC,
         filings.filed DESC,
         filings.accepted DESC,
@@ -76,3 +78,17 @@ FROM latest_filings
 LEFT JOIN `${gold}.tickers` AS tickers USING (cik)
 LEFT JOIN currencies USING (cik)
 LEFT JOIN templates USING (cik)
+WHERE NOT latest_filings.files_only_foreign_forms
+  -- `statement_periods.sql` takes the period ends from these two concepts, and `statement_lines.sql`
+  -- shows only values in the currency of the company. Without such a value, the file has no revenue and
+  -- no net income.
+  OR latest_filings.cik IN (
+    SELECT facts.cik
+    FROM `${gold}.mirror_standardized_facts` AS facts
+    LEFT JOIN currencies USING (cik)
+    WHERE facts.concept IN ('Revenue', 'NetIncome')
+      AND facts.quarters IN (1, 4)
+      AND facts.value IS NOT NULL
+      AND ARRAY_LENGTH(facts.dimensions) = 0
+      AND facts.unit = IFNULL(currencies.currency, 'USD')
+  )
