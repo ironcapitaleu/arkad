@@ -19,7 +19,7 @@ consolidated_values AS (
 ),
 report_ends AS (
   SELECT entity_scheme, entity_id, period_of_report,
-    LOGICAL_OR(form IN ('10-Q', '10-Q/A')) AS has_quarterly_report,
+    LOGICAL_OR(form IN ('10-Q', '10-Q/A', '10-QT', '10-QT/A')) AS has_quarterly_report,
     LOGICAL_OR(form IN ('10-K', '10-K/A', '10-KT', '10-KT/A', '20-F', '20-F/A', '40-F', '40-F/A'))
       AS has_annual_report
   FROM `${silver}.filings`

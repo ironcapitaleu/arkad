@@ -17,7 +17,14 @@ pub mod form_error;
 pub use form_error::UnsupportedForm;
 
 /// The forms that both ingestion paths keep.
-pub const SELECTED_FORMS: [Form; 4] = [Form::TenK, Form::TenQ, Form::TwentyF, Form::FortyF];
+pub const SELECTED_FORMS: [Form; 6] = [
+    Form::TenK,
+    Form::TenQ,
+    Form::TenKt,
+    Form::TenQt,
+    Form::TwentyF,
+    Form::FortyF,
+];
 
 /// The suffix the SEC appends to the form text of an amendment, as in `10-K/A`.
 const AMENDMENT_SUFFIX: &str = "/A";
@@ -30,6 +37,10 @@ pub enum Form {
     TenK,
     /// Quarterly report (10-Q).
     TenQ,
+    /// Annual report of a transition period after a change of the fiscal year (10-KT).
+    TenKt,
+    /// Quarterly report of a transition period after a change of the fiscal year (10-QT).
+    TenQt,
     /// Annual report of a foreign private issuer (20-F).
     TwentyF,
     /// Annual report of a Canadian issuer under the multijurisdictional disclosure system (40-F).
@@ -41,6 +52,8 @@ impl Display for Form {
         match self {
             Self::TenK => write!(f, "10-K"),
             Self::TenQ => write!(f, "10-Q"),
+            Self::TenKt => write!(f, "10-KT"),
+            Self::TenQt => write!(f, "10-QT"),
             Self::TwentyF => write!(f, "20-F"),
             Self::FortyF => write!(f, "40-F"),
         }
@@ -78,6 +91,8 @@ impl Form {
         let form = match base {
             "10-K" => Self::TenK,
             "10-Q" => Self::TenQ,
+            "10-KT" => Self::TenKt,
+            "10-QT" => Self::TenQt,
             "20-F" => Self::TwentyF,
             "40-F" => Self::FortyF,
             _ => return Err(UnsupportedForm::new(s)),
@@ -136,6 +151,28 @@ mod tests {
         let form = Form::TenQ;
 
         let expected_result = "10-Q";
+
+        let result = form.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_display_10kt_when_form_is_ten_kt() {
+        let form = Form::TenKt;
+
+        let expected_result = "10-KT";
+
+        let result = form.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_display_10qt_when_form_is_ten_qt() {
+        let form = Form::TenQt;
+
+        let expected_result = "10-QT";
 
         let result = form.to_string();
 
@@ -253,6 +290,28 @@ mod tests {
     }
 
     #[test]
+    fn should_parse_ten_kt_amendment_from_sec_string_when_input_is_10kt_a() {
+        let sec_string = "10-KT/A";
+
+        let expected_result = Ok(ParsedForm::new(Form::TenKt, true));
+
+        let result = Form::from_sec_str(sec_string);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_parse_ten_qt_amendment_from_sec_string_when_input_is_10qt_a() {
+        let sec_string = "10-QT/A";
+
+        let expected_result = Ok(ParsedForm::new(Form::TenQt, true));
+
+        let result = Form::from_sec_str(sec_string);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_unsupported_form_when_sec_string_is_unknown_form() {
         let sec_string = "8-K";
 
@@ -325,6 +384,8 @@ mod tests {
         let expected_result: Vec<Result<ParsedForm, UnsupportedForm>> = vec![
             Ok(ParsedForm::new(Form::TenK, false)),
             Ok(ParsedForm::new(Form::TenQ, false)),
+            Ok(ParsedForm::new(Form::TenKt, false)),
+            Ok(ParsedForm::new(Form::TenQt, false)),
             Ok(ParsedForm::new(Form::TwentyF, false)),
             Ok(ParsedForm::new(Form::FortyF, false)),
         ];
