@@ -226,8 +226,8 @@ discontinued operations.
 
 1. A sum of the filer adds it to the filed change in cash with the weight 1, and the lines give the change in cash.
 2. No sum of the filer adds the effect on disposal groups with a value. No line of the sum of condition 1 has that effect
-   in its own sum, with or without a value.
-3. No other line of the sum with a value says in its name that it includes an effect of exchange rates.
+   in the sums below it, with or without a value.
+3. No other line of the sum with a value says in its name that it is or includes an effect of exchange rates.
 
 The rule only fills a gap. Its ID is `us-gaap/proven-part/exchange-rate-effect@1`.
 
@@ -247,10 +247,12 @@ The rule only fills a gap. Its ID is `us-gaap/proven-part/exchange-rate-effect@1
   financing cash flow is -1,411 million.
 - A filer can leave the effect on disposal groups out of its linkbase and hide it in a line without an effect in its name,
   such as `NetCashProvidedByUsedInDiscontinuedOperations`. The value then lacks this effect. No measured value shows this case.
-- `TRANSFORM_VERSION` goes to 69. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 70. The stored values change only after a full replay.
 
 ## Sources
 
+- The Notes files that Amendment 4 names, and one filing of each of the 10 companies, read on 2026-12-28. The program and the
+  script were not committed.
 - The Notes files that Amendment 2 names, read on 2026-12-27. The program and the script were not committed.
 - The Notes files `2017q3`, `2020q1`, and `2025_11` to `2026_10` of the SEC with their files `cal.tsv` and `pre.tsv`, and the
   filings that Amendment 1 names, read on 2026-12-27.

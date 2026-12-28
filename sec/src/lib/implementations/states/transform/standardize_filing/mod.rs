@@ -452,6 +452,21 @@ mod tests {
             .expect("Given a computed state, the output should always be present")
     }
 
+    /// Returns the first value of `element` in `output`.
+    fn first_value(
+        output: &StandardizedFiling,
+        element: CanonicalElementKind,
+    ) -> Option<BigDecimal> {
+        output
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.concept == element)
+            .find_map(|candidate| match &candidate.value {
+                CandidateValue::Reported { value, .. } => Some(value.clone()),
+                CandidateValue::Blocked => None,
+            })
+    }
+
     #[tokio::test]
     async fn should_take_the_filed_sum_when_no_other_rule_knows_the_line() {
         let input = report_with_one_investing_line("PaymentsToAcquireCommercialRealEstate");
@@ -881,8 +896,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn should_correct_the_operating_cash_flow_when_the_filing_repeats_the_exchange_rate_effect()
-     {
+    async fn should_correct_the_three_cash_flows_when_the_filing_repeats_the_exchange_rate_effect()
+    {
         // Restaurant Brands International Limited Partnership, fiscal year 2025, 0001618755-26-000009.
         let lines = [
             since(
@@ -953,12 +968,19 @@ mod tests {
             ..quarterly_report("5812", facts)
         };
 
-        let expected_result = vec![(
-            "us-gaap/proven-sum/operating-cash-flow@1".to_owned(),
-            BigDecimal::from(1_614_000_000),
-        )];
+        let expected_result = [
+            Some(BigDecimal::from(1_614_000_000)),
+            Some(BigDecimal::from(-324_000_000)),
+            Some(BigDecimal::from(-1_411_000_000)),
+        ];
 
-        let result = values_of(input, CashFlowConcept::OperatingCashFlow.element()).await;
+        let output = output_of(input).await;
+        let result = [
+            CashFlowConcept::OperatingCashFlow,
+            CashFlowConcept::InvestingCashFlow,
+            CashFlowConcept::FinancingCashFlow,
+        ]
+        .map(|flow| first_value(&output, flow.element()));
 
         assert_eq!(result, expected_result);
     }

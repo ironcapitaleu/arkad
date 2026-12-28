@@ -48,9 +48,6 @@ const PROOFS: [(CanonicalElementKind, Proof); 4] = [
     ),
 ];
 
-/// The text in the name of a line that says that the line holds its own effect of exchange rates.
-const HOLDS_ITS_OWN_EFFECT: &str = "IncludingExchangeRateEffect";
-
 /// The texts in the name or the label of a line that say that the amount belongs to the owners of a subsidiary, in
 /// lowercase.
 const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority", "subsidiar"];
@@ -596,7 +593,7 @@ fn is_left_of(
 }
 
 /// Returns `true` if a sum of `sums` adds `part` to one of `changes`, the filed changes in cash, and the filer counts no
-/// other effect of exchange rates. [`counts_another_effect`] and [`HOLDS_ITS_OWN_EFFECT`] say what counts.
+/// other effect of exchange rates. [`counts_another_effect`] and [`names_an_effect`] say what counts.
 fn is_only_effect_of(
     part: &ConceptName,
     whole: &ConceptAliases,
@@ -616,14 +613,21 @@ fn is_only_effect_of(
                 .collect();
             !lines
                 .iter()
-                .any(|line| line.local_name().contains(HOLDS_ITS_OWN_EFFECT))
+                .any(|line| *line != part && names_an_effect(line))
                 && !counts_another_effect(part, whole, &lines, sums, values)
                 && adds_up(sum, arcs, values)
         })
 }
 
-/// Returns `true` if a sum of `sums` adds an other part of `whole` that has a value, or adds it to one of `lines`. In the
-/// second case, the other part can lack a value, because the filing can report it only with a member.
+/// Returns `true` if the name of `line` says that the line is or holds an effect of exchange rates.
+fn names_an_effect(line: &ConceptName) -> bool {
+    let name = line.local_name();
+    name.contains("ExchangeRate") && !name.contains("ExcludingExchangeRateEffect")
+}
+
+/// Returns `true` if a sum of `sums` adds an other part of `whole` that has a value, or if the other part stands below one
+/// of `lines`, at any depth. In the second case, the other part can lack a value, because the filing can report it only
+/// with a member.
 fn counts_another_effect(
     part: &ConceptName,
     whole: &ConceptAliases,
@@ -633,13 +637,25 @@ fn counts_another_effect(
 ) -> bool {
     whole.parts.as_ref().is_some_and(|parts| {
         parts.other_parts_of(part).any(|other| {
-            sums.by_role
-                .values()
-                .flatten()
-                .filter(|(_, arcs)| arcs.iter().any(|arc| arc.child == *other))
-                .any(|(parent, _)| is_not_zero(other, values) || lines.contains(parent))
+            let above = sums_above(other, sums);
+            !above.is_empty()
+                && (is_not_zero(other, values) || above.iter().any(|sum| lines.contains(sum)))
         })
     })
+}
+
+/// Returns each sum of `sums` that adds `line`, directly or through the sums below it.
+fn sums_above<'a>(line: &'a ConceptName, sums: &FiledSums<'a>) -> BTreeSet<&'a ConceptName> {
+    let mut above = BTreeSet::new();
+    let mut open = vec![line];
+    while let Some(child) = open.pop() {
+        for (parent, arcs) in sums.by_role.values().flatten() {
+            if arcs.iter().any(|arc| arc.child == *child) && above.insert(*parent) {
+                open.push(*parent);
+            }
+        }
+    }
+    above
 }
 
 /// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`], and none holds a text of
@@ -3414,6 +3430,79 @@ mod tests {
             (CHANGE_IN_CASH, subtotal, 1),
             (CHANGE_IN_CASH, EFFECT, 1),
             (subtotal, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = candidates_of_rows(
+            CashFlowConcept::ExchangeRateEffect.element(),
+            &facts,
+            &sums,
+            &LineLabels::default(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_adds_a_second_effect_with_another_name() {
+        let second_effect = "EffectOfExchangeRateOnCashHeldForSale";
+        let facts = [
+            (FLOWS, 100),
+            (EFFECT, -13),
+            (second_effect, 2),
+            (EFFECT_ON_DISPOSAL_GROUPS, 2),
+            (CHANGE_IN_CASH, 89),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (CHANGE_IN_CASH, second_effect, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_sum_leaves_out_the_effect_of_the_statement() {
+        let facts = [
+            (FLOWS, -105),
+            (EFFECT, 16),
+            (EFFECT_ON_DISPOSAL_GROUPS, 16),
+            (CHANGE_IN_CASH, -105),
+        ];
+        let sums = [(CHANGE_IN_CASH, FLOWS, 1)];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_effect_when_the_effect_two_sums_below_a_line_has_a_value_only_for_a_member() {
+        let subtotal = "NetCashProvidedByUsedInDiscontinuedOperations";
+        let lower_subtotal = "OtherCashOfDiscontinuedOperations";
+        let mut facts = rows(&[
+            (FLOWS, 27),
+            (subtotal, -29),
+            (EFFECT, -13),
+            (CHANGE_IN_CASH, -15),
+            (EFFECT_ON_DISPOSAL_GROUPS, -11),
+        ]);
+        facts[4].context.dimensions = Dimensions::new([("BusinessSegments", "Cloud")])
+            .expect("Given one hardcoded axis and member, the creation should always succeed");
+        let sums = arcs(&[
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, subtotal, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (subtotal, lower_subtotal, 1),
+            (lower_subtotal, EFFECT_ON_DISPOSAL_GROUPS, 1),
         ]);
 
         let expected_result = Vec::<(BigDecimal, String)>::new();

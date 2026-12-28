@@ -2563,10 +2563,12 @@ candidate, blocked or not, stays as it is, unless "Total of the continuing opera
 - **Known limit.** The label counts only if the calculation linkbase has the line, because the reader keeps no other labels.
 - **Effect of exchange rates that a note repeats.** A filer can report the effect in the cash flow statement and again in a
   note, as the effect on disposal groups. The part rule then gives no `ExchangeRateEffect`. `core::proven_part` takes the
-  effect of the statement if a sum of the filer adds it to the change in cash with the weight 1 and adds up. No sum adds
-  the effect on disposal groups with a value. No other line of the sum with a value holds an effect of its own, by its name or
-  by the sum of the filer below it. So
-  Plains All American Pipeline, which adds both effects, gets no value from this rule. In 0001618755-26-000009, the effect
+  effect of the statement if all of these conditions hold:
+  - A sum of the filer adds it to the change in cash with the weight 1, and the lines give the filed change.
+  - No sum of the filer adds the effect on disposal groups with a value.
+  - No other line of the sum with a value is or holds an effect, by its name or by the sums of the filer below it.
+
+  So Plains All American Pipeline, which adds both effects, gets no value from this rule. In 0001618755-26-000009, the effect
   is 16 million USD, and the change in cash then proves the operating cash flow
   ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 4).
 - **Registry.** The rules come from the trait `FlowPartRules`. A registry without them gives no total from flow parts.
