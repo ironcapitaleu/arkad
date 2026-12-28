@@ -1,0 +1,13 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2023-12-30",
+    "concept": "NetIncome",
+    "value": -27,
+    "derived": false,
+    "filing_id": "sec:0000000001-24-000002",
+    "sources": [],
+    "trailing_value": -27
+  }
+]

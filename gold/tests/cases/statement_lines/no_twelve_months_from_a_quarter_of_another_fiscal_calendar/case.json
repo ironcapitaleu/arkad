@@ -1,0 +1,6 @@
+{
+  "description": "Two companies merged. The year is that of the buyer. The quarter of the prior year is the fourth quarter of the other company, which a period rule derived. Its start is two days before the year. The two values are of two companies, so there are no twelve months.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

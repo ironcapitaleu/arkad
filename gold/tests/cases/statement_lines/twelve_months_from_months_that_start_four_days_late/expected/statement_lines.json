@@ -1,0 +1,12 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "trailing",
+    "period_end": "2026-11-01",
+    "concept": "OperatingCashFlow",
+    "value": 130,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000002",
+    "sources": []
+  }
+]
