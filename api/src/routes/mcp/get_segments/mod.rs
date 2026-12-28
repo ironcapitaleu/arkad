@@ -30,8 +30,11 @@ const NO_ENTRY_NOTE: &str =
 /// The input of the tool `get_segments`.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
 pub struct GetSegmentsInput {
-    /// The CIK of the company, 1 to 10 digits, such as `320193`.
-    pub cik: String,
+    /// The company: its ticker in capital letters, such as `AAPL`, its full name, such as
+    /// `Apple Inc.`, or its CIK, such as `320193`.
+    // A client that read the tools before can still send `cik`.
+    #[serde(alias = "cik")]
+    pub company: String,
     /// How many fiscal years to return, counted back from the latest one: 1 to 12. Default 5.
     pub periods: Option<u32>,
     /// The only axis to return. Default: every axis.
@@ -183,7 +186,7 @@ mod tests {
 
     fn input() -> GetSegmentsInput {
         GetSegmentsInput {
-            cik: "1".to_owned(),
+            company: "1".to_owned(),
             periods: None,
             axis: None,
         }

@@ -278,7 +278,8 @@ async fn should_say_when_to_use_the_tools_when_a_client_starts() {
         "Figures of companies that file with the SEC, taken from their filings. \
         Use the tools when a question needs such a figure, even if the user does not name Arkadic. \
         The tools hold no share prices and no market values. \
-        Call find_company first to get the CIK of a company. \
+        If you know the ticker of a company, call the tool for its figures at once. \
+        If you do not know it, call find_company first. \
         The tools give figures only, no advice and no rating."
     );
 
@@ -861,7 +862,7 @@ async fn should_name_the_search_when_the_company_is_unknown() {
     let message = call_get_segments(&json!({ "cik": "2" }));
 
     let expected_result =
-        json!("[UnknownCompany] We have no company with this CIK, call find_company to get one");
+        json!("[UnknownCompany] We have no such company, call find_company with another name");
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["result"]["content"][0]["text"].clone();
@@ -870,12 +871,43 @@ async fn should_name_the_search_when_the_company_is_unknown() {
 }
 
 #[tokio::test]
-async fn should_name_the_rule_when_the_cik_is_a_ticker() {
+async fn should_return_the_segments_of_the_company_for_its_ticker() {
     let server = apple_server().await;
-    let message = call_get_segments(&json!({ "cik": "AAPL" }));
+    let message = call_get_segments(&json!({ "company": "AAPL" }));
 
-    let expected_result =
-        json!("[InvalidCik] A CIK has 1 to 10 digits, call find_company to get it");
+    let expected_result = json!("0000320193");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["company"]["cik"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_return_the_financials_of_the_company_for_its_ticker() {
+    let server = apple_server().await;
+    let message = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "get_financials", "arguments": { "company": "AAPL" } }
+    });
+
+    let expected_result = json!("0000320193");
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["structuredContent"]["company"]["cik"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_name_the_candidates_when_the_text_is_a_part_of_a_name() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "company": "Apple" }));
+
+    let expected_result = json!(
+        "[AmbiguousCompany] The text does not name exactly one company, call again with the CIK \
+         of the right one: Apple Inc. (CIK 0000320193, AAPL)"
+    );
 
     let answer = body_of(server.post(&message).await).await;
     let result = answer["result"]["content"][0]["text"].clone();

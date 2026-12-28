@@ -1,6 +1,7 @@
 //! # Find Company
 //!
-//! Provides [`find_company`], which searches the list of companies by name, ticker, or CIK.
+//! Provides [`find_company`], which searches the list of companies by name, ticker, or CIK, and
+//! [`resolve_company`], which returns the one company that a text names exactly.
 
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
@@ -79,6 +80,50 @@ pub fn find_company(
     })
 }
 
+/// Returns the CIK of the one company that `text` names exactly, by its ticker or its full name.
+///
+/// A ticker must be in capital letters. So `FORD` is the ticker of a small company, but `Ford` is a
+/// name, and the company with that ticker does not answer for it. Signs and spaces do not count,
+/// as in [`find_company`].
+///
+/// # Errors
+///
+/// Returns:
+/// - [`ToolError::EmptySearch`] if `text` has no letter and no digit.
+/// - [`ToolError::UnknownCompany`] if [`find_company`] finds no company.
+/// - [`ToolError::AmbiguousCompany`] with the matches of [`find_company`] if `text` names no
+///   company exactly, or more than one.
+pub fn resolve_company(companies: &[ListedCompany], text: &str) -> Result<Cik, ToolError> {
+    let found = find_company(companies, text)?;
+    let mut exact = companies
+        .iter()
+        .filter(|company| is_named_exactly(company, text));
+    match (exact.next(), exact.next()) {
+        (Some(company), None) => Ok(company.cik.clone()),
+        _ if found.matches.is_empty() => Err(ToolError::UnknownCompany),
+        _ => {
+            let candidates: Vec<_> = found.matches.iter().map(candidate).collect();
+            Err(ToolError::AmbiguousCompany {
+                candidates: candidates.join(", "),
+            })
+        }
+    }
+}
+
+fn is_named_exactly(company: &ListedCompany, text: &str) -> bool {
+    let ticker = letters_and_digits(text);
+    let mut tickers = company.tickers.iter();
+    tickers.any(|known| letters_and_digits(known) == ticker)
+        || normalize(&company.name) == normalize(text)
+}
+
+/// Returns `company` as an error names it, such as `Apple Inc. (CIK 0000320193, AAPL)`.
+fn candidate(company: &ListedCompany) -> String {
+    let mut keys = vec![format!("CIK {}", company.cik)];
+    keys.extend(company.tickers.iter().cloned());
+    format!("{} ({})", company.name, keys.join(", "))
+}
+
 fn match_kind(
     company: &ListedCompany,
     query: &str,
@@ -131,8 +176,14 @@ fn normalize_words(text: &str) -> String {
 
 /// Returns the letters and the digits of `text` in lowercase.
 fn normalize(text: &str) -> String {
-    let characters = text.chars().filter(|character| character.is_alphanumeric());
-    characters.flat_map(char::to_lowercase).collect()
+    let characters = letters_and_digits(text);
+    characters.chars().flat_map(char::to_lowercase).collect()
+}
+
+fn letters_and_digits(text: &str) -> String {
+    text.chars()
+        .filter(|character| character.is_alphanumeric())
+        .collect()
 }
 
 #[cfg(test)]
@@ -457,6 +508,109 @@ mod tests {
 
         let result = find_company(&companies, query)
             .map(|answer| (answer.matches.len(), answer.more_matches));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_resolve_the_company_for_its_ticker() {
+        let companies = companies();
+        let text = "AAPL";
+
+        let expected_result = Ok("0000320193".to_owned());
+
+        let result = resolve_company(&companies, text).map(|cik| cik.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_resolve_the_company_for_a_ticker_with_another_sign() {
+        let companies = [company("1067983", "BERKSHIRE HATHAWAY INC", &["BRK-B"])];
+        let text = "BRK.B";
+
+        let expected_result = Ok("0001067983".to_owned());
+
+        let result = resolve_company(&companies, text).map(|cik| cik.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_resolve_the_company_for_its_full_name() {
+        let companies = companies();
+        let text = "apple inc";
+
+        let expected_result = Ok("0000320193".to_owned());
+
+        let result = resolve_company(&companies, text).map(|cik| cik.to_string());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_candidates_when_the_text_is_a_part_of_the_names() {
+        let companies = [
+            company("1", "APPLE REIT SIX INC", &[]),
+            company("320193", "Apple Inc.", &["AAPL"]),
+        ];
+        let text = "Apple";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "Apple Inc. (CIK 0000320193, AAPL), APPLE REIT SIX INC (CIK 0000000001)"
+                .to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_candidates_when_a_name_is_the_ticker_of_another_company() {
+        let companies = [
+            company("38264", "FORWARD INDUSTRIES, INC.", &["FORD"]),
+            company("37996", "FORD MOTOR CO", &["F"]),
+        ];
+        let text = "Ford";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "FORWARD INDUSTRIES, INC. (CIK 0000038264, FORD), \
+                FORD MOTOR CO (CIK 0000037996, F)"
+                .to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_candidates_when_two_companies_have_the_name() {
+        let companies = [
+            company("1", "Sample Corp", &["SMPL"]),
+            company("2", "SAMPLE CORP", &[]),
+        ];
+        let text = "Sample Corp";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "Sample Corp (CIK 0000000001, SMPL), SAMPLE CORP (CIK 0000000002)"
+                .to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_an_unknown_company_when_no_company_matches_the_text() {
+        let companies = companies();
+        let text = "IKEA";
+
+        let expected_result = Err(ToolError::UnknownCompany);
+
+        let result = resolve_company(&companies, text);
 
         assert_eq!(result, expected_result);
     }

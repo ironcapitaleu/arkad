@@ -178,11 +178,26 @@ space. So `ikea` does not find this company.
 }
 ```
 
+### The Company of a Call
+
+`get_financials` and `get_segments` take the company as a ticker, a full name, or a CIK. So a client
+that knows the ticker needs no call of `find_company`.
+
+- 1 to 10 digits are a CIK.
+- A ticker counts only in capital letters. `FORD` is the ticker of Forward Industries, so `Ford`
+  must not return the figures of that company.
+- A full name counts without regard to case and signs, so `apple inc` names `Apple Inc.`.
+- A tool returns figures only if the text names exactly one company. Otherwise the client gets the
+  best matches of `find_company`, and never a guess.
+
+The input also accepts the name `cik` in place of `company`, because a client can hold an older list
+of the tools. The schema of the tools does not show it.
+
 ### `get_financials`
 
 | Input | Type | Rule |
 | ----- | ---- | ---- |
-| `cik` | text | 1 to 10 digits |
+| `company` | text | A ticker in capital letters, a full name, or a CIK. See "The Company of a Call" |
 | `period` | `annual` or `quarterly` | Default `annual` |
 | `periods` | number | 1 to 12, counted back from the latest. Default 5 |
 | `lines` | list of text | 1 to 15 names of a line or a metric. Default: the main lines |
@@ -199,7 +214,7 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 and `Equity`.
 
 ```json
-{ "cik": "0000320193", "periods": 2, "lines": ["Revenue", "gross_margin"] }
+{ "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }
 ```
 
 ```json
@@ -222,7 +237,7 @@ and `Equity`.
 
 | Input | Type | Rule |
 | ----- | ---- | ---- |
-| `cik` | text | 1 to 10 digits |
+| `company` | text | A ticker in capital letters, a full name, or a CIK. See "The Company of a Call" |
 | `periods` | number | 1 to 12 fiscal years, counted back from the latest. Default 5 |
 | `axis` | `business`, `geographic`, `product`, or `subsegment` | Default: all four |
 
@@ -233,7 +248,7 @@ others. If the entries have two or more axes, the note tells the client to ask f
 one axis.
 
 ```json
-{ "cik": "0000320193", "periods": 2, "axis": "business" }
+{ "company": "AAPL", "periods": 2, "axis": "business" }
 ```
 
 ```json
@@ -273,6 +288,7 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
 | No figures for any period | A tool error that says so |
 | An unknown company | A tool error that asks the client to call `find_company` |
+| A text that does not name exactly one company | A tool error that names 5 possible companies at most, each with its CIK |
 | An unknown line | A tool error that names the lines and metrics of this company for the asked kind of period |
 | An empty search, or an input outside its rule | A tool error that names the rule |
 | A failed read, or a file with an unknown `schema_version` | A tool error that says the data is not available now. The log holds the cause |
