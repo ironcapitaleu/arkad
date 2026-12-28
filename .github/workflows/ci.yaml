@@ -274,7 +274,8 @@ jobs:
         ARKAD_GCS_STORAGE_URL: http://localhost:4443
 
   # The tests that call the live SEC and other live services. The SEC can answer a runner with 429,
-  # so this job is apart from `e2e`, and a PR runs it only for a path in `LIVE_PATHS`.
+  # so this job is apart from `e2e`. A PR runs it only for a path in `LIVE_PATHS` or the label
+  # `full-ci`.
   live:
     needs: changes
     if: needs.changes.outputs.live == 'true'
