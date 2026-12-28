@@ -998,6 +998,27 @@ this sum. The linkbase, if the filing has one, must add
 line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
+#### Earnings per Share of a Share Class
+
+Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
+`core::per_share_class::add_class_values` takes one
+([ADR 0204](../docs/adr/0204-earnings-per-share-of-a-share-class.md)):
+
+| Classes with a value | Value |
+| -------------------- | ----- |
+| Two or more, all equal | This value |
+| Only `CommonStock`, or only `CommonClassA` | The value of this class |
+| `CommonStock` and others | `CommonStock` |
+| `CommonClassA` and one other class, whose name does not hold class A | `CommonClassA` |
+| Any other set | None |
+
+- Preferred stock and warrants do not count as a class.
+- If the values differ, the main class must have a value other than zero, and no class can have redeemable shares. The
+  classes of a blank check company are an example of redeemable shares.
+- A conflict on one class, or on the value of the whole company, gives no value.
+- The value has the scope `PerShareClass`, so it gives way to a value for the whole company from an older filing.
+- The rules come from the trait `PerShareClassRules`. A registry without them gives no such value.
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
@@ -1138,7 +1159,7 @@ parses it.
   and `reason` holds the name of the check, such as `insurer-claims`. `confidence` holds the weakest
   confidence of the inputs of the check (see "Layer 3").
 - `scope` is a nullable column of `standardized_facts`. It holds `ExcludesRestrictedCash`,
-  `IncludesFinanceLeases`, `CostOfTreasuryShares`, `IncludesUnpaidClaims`, `CanIncludeRestrictedCash`, or null for
+  `IncludesFinanceLeases`, `CostOfTreasuryShares`, `IncludesUnpaidClaims`, `CanIncludeRestrictedCash`, `PerShareClass`, or null for
   the full scope of the concept.
 - `MixedScopes` is a value of `findings.kind`. `concepts` holds the members of
   `net-change-in-cash` with a value, in the order of `RollUpMismatch`. Only `NetChangeInCash` and
@@ -3841,7 +3862,7 @@ StandardizedFact {
 }
 ```
 
-- `Scope` is a `#[non_exhaustive]` enum with five variants. An alias, a part, or a balance line rule
+- `Scope` is a `#[non_exhaustive]` enum with six variants. An alias, a part, a balance line rule, or a share class rule
   sets the scope, and a derived value takes it from the inputs that carry one ("Cash Flow Statement"):
   - `ExcludesRestrictedCash` marks a cash value that leaves out restricted cash, from a concept before
     ASU 2016-18.
@@ -3849,6 +3870,7 @@ StandardizedFact {
   - `CostOfTreasuryShares` marks buybacks that hold the cost of the shares, not the cash paid.
   - `IncludesUnpaidClaims` marks future policy benefits that also hold the unpaid claims.
   - `CanIncludeRestrictedCash` marks the cash line of a balance sheet that can also hold restricted cash.
+  - `PerShareClass` marks earnings per share that the filer reports only per class of shares.
 - `rule` and `inputs` replace `resolution_path: Vec<String>`. The trace is typed and joins back to
   the as-is facts.
 - `inputs` replaces `sources: Vec<FilingSource>`. The input facts name their filings.
@@ -3889,6 +3911,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
+- `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
+  no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
 - `us-gaap/parts-total/capital-expenditures@1`: the parts total of a plug-in, the sum of the parts of a

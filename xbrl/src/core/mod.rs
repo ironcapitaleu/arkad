@@ -41,6 +41,7 @@
 //! - [`member_label`]: The label that a filing gives one member of an axis.
 //! - `member_total`: The total of a line that a filing reports only by member.
 //! - [`parent_equity`]: The line of the filer that its calculation linkbase proves to be the equity of the parent.
+//! - [`per_share_class`]: The amounts per share that the filer reports only per class of shares.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
@@ -101,6 +102,7 @@ pub mod line_sum;
 pub mod member_label;
 mod member_total;
 pub mod parent_equity;
+pub mod per_share_class;
 pub mod period;
 pub mod period_identity;
 pub mod period_template;
