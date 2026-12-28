@@ -354,8 +354,8 @@ flow, one such line is the only cause. Its label or the rest of its name says wh
    word such as `trustaccount`, `realestateloan`, or `milestone` leaves it out. If two of them disagree, the line stays unclear.
 4. **A label that can hide a purchase stays unclear.** This holds for each unclear word of a name, such as "purchase of
    assets", and for words such as "other", "ships", and "miners". Decision 4 still holds for "Other investing activities".
-   If one label has a word such as "miners", no second label leaves the line out. A word that the name of the element also
-   has does not have this effect, because a label file can repeat the name.
+   If one label has a word such as "miners", no second label leaves the line out. A word such as "other" that the name also has
+   does not have this effect, unless the label also has a counted word. A label file can repeat the name.
 5. **A label that names a royalty interest does not leave out a line with an unclear name**, because it can be a right to
    minerals. Neither does a label that names only the seller, such as "affiliate".
 6. **A word such as "computer", "pipeline", or "tangible" stops the zero, but not a counted word.** So "purchases of computer

@@ -85,8 +85,10 @@ pub struct LineWords {
     /// that it holds.
     pub other_labels: &'static [&'static str],
     /// The words that keep a label unclear, next to `unclear`. In one label, such a word also stops the zero of the line,
-    /// unless the name has it too. A word inside a word of `other_labels` does not count.
+    /// except for a word of `vague_labels` that the name has too. A word inside a word of `other_labels` does not count.
     pub unclear_labels: &'static [&'static str],
+    /// The words of `unclear_labels` that name no asset, such as "other". A label file can repeat them from the name.
+    pub vague_labels: &'static [&'static str],
     /// The words of a label that can name a purchase next to a word of `other_labels`. They stop the zero, but not a counted
     /// word.
     pub possible_purchases: &'static [&'static str],
@@ -178,8 +180,8 @@ impl LineWords {
     ///   The line counts if the part before it has a counted word and no word of `not_counted`.
     /// - **The labels:** otherwise the words for labels sort the name and each label. If none of them is clear, or if two of
     ///   them disagree, the line stays unclear. If the name or a label has a word of `possible_purchases`, or a label has a
-    ///   word of `unclear_labels` that the name lacks, the line can count, but the sort never leaves it out. A label file
-    ///   can repeat the name as a label, so a word of the name says nothing new.
+    ///   word of `unclear_labels`, the line can count, but the sort never leaves it out. A word of `vague_labels` that the
+    ///   name also has does not have this effect, unless the label also has a counted word.
     #[must_use]
     pub fn sort_unclear<'a>(
         &self,
@@ -192,19 +194,11 @@ impl LineWords {
         }
         let name = letters_of(name);
         let labels: Vec<String> = labels.map(letters_of).collect();
-        let own_words = self.without_ignored(&name);
-        let new_unclear_words: Vec<&str> = self
-            .unclear_labels
-            .iter()
-            .copied()
-            .filter(|word| !own_words.contains(word))
-            .collect();
         let can_hide_a_purchase = is_cash_out
             && (self.has_a_word_outside_others(&name, self.possible_purchases)
-                || labels.iter().any(|label| {
-                    self.has_a_word_outside_others(label, self.possible_purchases)
-                        || self.has_a_word_outside_others(label, &new_unclear_words)
-                }));
+                || labels
+                    .iter()
+                    .any(|label| self.can_hide_a_purchase(label, &name)));
         let mut sorts = std::iter::once(&name)
             .chain(&labels)
             .map(|text| self.sort_label(text, is_cash_out))
@@ -224,14 +218,11 @@ impl LineWords {
     fn sort_label(&self, label: &str, is_cash_out: bool) -> LineSort {
         let label = self.without_ignored(label);
         let rest = without_words(&label, self.other_labels);
-        let names_a_counted_line = self.has_specific_counted_word(self.kept_part(&rest))
-            || has_a_word(self.kept_part(&label), self.counted_labels)
-            || has_a_word(self.kept_part(&label), self.counted_unclear_labels);
         if !is_cash_out && self.starts_as_cash_in(&label) {
             LineSort::NotCounted
         } else if has_a_word(&rest, self.unclear_labels) || has_a_word(&label, self.unclear) {
             LineSort::Unclear
-        } else if names_a_counted_line {
+        } else if self.names_a_counted_line(&label) {
             if has_a_word(&label, self.not_counted) {
                 LineSort::Unclear
             } else {
@@ -242,6 +233,25 @@ impl LineWords {
         } else {
             LineSort::NotCounted
         }
+    }
+
+    /// Returns `true` if `label`, without the ignored words, has a counted word before the part that it leaves out.
+    fn names_a_counted_line(&self, label: &str) -> bool {
+        let kept = self.kept_part(label);
+        self.has_specific_counted_word(self.kept_part(&without_words(label, self.other_labels)))
+            || has_a_word(kept, self.counted_labels)
+            || has_a_word(kept, self.counted_unclear_labels)
+    }
+
+    /// Returns `true` if `label` can name a purchase that another label of the line `name` leaves out.
+    fn can_hide_a_purchase(&self, label: &str, name: &str) -> bool {
+        let own_words = self.without_ignored(name);
+        let is_new = |word: &&str| !self.vague_labels.contains(word) || !own_words.contains(*word);
+        let new_words: Vec<&str> = self.unclear_labels.iter().copied().filter(is_new).collect();
+        self.has_a_word_outside_others(label, self.possible_purchases)
+            || self.has_a_word_outside_others(label, &new_words)
+            || (self.has_a_word_outside_others(label, self.unclear_labels)
+                && self.names_a_counted_line(&self.without_ignored(label)))
     }
 
     /// Returns `true` if `text`, a name or a label, has one of `words` outside the words of `other_labels`.
@@ -353,7 +363,8 @@ mod tests {
         counted_labels: &["t&g"],
         counted_unclear_labels: &["workshop"],
         other_labels: &["toolshare", "trust"],
-        unclear_labels: &["various"],
+        unclear_labels: &["ladder", "various"],
+        vague_labels: &["various"],
         possible_purchases: &["device"],
         own_total_labels: &["totaltools"],
         beside_own_total: &["gear"],
@@ -703,6 +714,31 @@ mod tests {
         let labels = ["Various payments", "Cash placed in trust"];
 
         let expected_result = LineSort::NotCounted;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_a_label_with_a_vague_word_of_the_name_has_a_counted_word()
+    {
+        let name = "VariousPayments";
+        let labels = ["Trust and various tools", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
+
+        let result = unclear_sort(name, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_line_unclear_when_the_name_and_a_label_have_an_unclear_word_for_an_asset() {
+        let name = "OtherPaymentsForLadders";
+        let labels = ["Ladders and cash placed in trust", "Cash placed in trust"];
+
+        let expected_result = LineSort::Unclear;
 
         let result = unclear_sort(name, &labels);
 

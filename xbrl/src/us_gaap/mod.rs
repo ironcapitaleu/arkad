@@ -11249,6 +11249,26 @@ mod tests {
     }
 
     #[test]
+    fn should_leave_an_unclear_line_unclear_when_only_its_first_label_names_a_purchase() {
+        let lines = [
+            ("PaymentsForMiners", "Purchase of miners and licenses"),
+            (
+                "PaymentsForProceedsFromOtherInvestingActivities",
+                "Purchase of licenses and other equipment",
+            ),
+        ];
+
+        let expected_result = [LineSort::Unclear, LineSort::Unclear];
+
+        let result = lines.map(|(name, first_label)| {
+            let labels = [first_label, "Purchase of licenses, net"];
+            mappings::CAPITAL_EXPENDITURES_WORDS.sort_unclear(name, labels.into_iter(), true)
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_write_every_word_of_the_line_sort_in_lowercase() {
         let words = &mappings::CAPITAL_EXPENDITURES_WORDS;
 
@@ -11270,6 +11290,7 @@ mod tests {
             words.counted_unclear_labels,
             words.other_labels,
             words.unclear_labels,
+            words.vague_labels,
             words.possible_purchases,
             words.own_total_labels,
             words.beside_own_total,

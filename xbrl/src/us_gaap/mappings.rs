@@ -3474,6 +3474,7 @@ pub const CAPITAL_EXPENDITURES_WORDS: LineWords = LineWords {
         "removalcost",
         "ships",
     ],
+    vague_labels: &["miscellaneous", "other"],
     possible_purchases: &[
         "computer",
         "infrastructure",
