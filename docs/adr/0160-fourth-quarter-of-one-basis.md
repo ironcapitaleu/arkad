@@ -166,6 +166,26 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** the 55 companies lose the TTM, unless the year and its months fit. No one has measured how many keep one.
   No replay is needed.
 
+## Amendment 6: Only a Full Quarter Counts in the Sum
+
+- **Date:** 2026-12-28
+- **Decided by:** the agent of STA-850
+- **Reason:** silver rounds a period to whole quarters, so 47 to 137 days are one quarter. The sum of four quarters did not check
+  the days. QVC Group left bankruptcy on 2026-08-06, and its latest period starts on 2026-08-07 (0001254699-26-000034). Its
+  TTM missed the days from 2026-07-01 to 2026-08-06.
+- **Decision:** a period has a `trailing_value` only if it is a full quarter. With both end dates counted, it has 75 to 100
+  days, or it has 101 to 119 days and the quarter before or after it has fewer than 89 days. If the four quarters give no sum,
+  Amendment 3 decides. This limits decision 3 of that amendment, which kept each present TTM.
+- **Why not one limit of 119 days:** the first period of a new company can have 101 to 119 days too. Its TTM then holds about 13
+  months. Only a company with quarters of 12 weeks also has a quarter of 16 or 17 weeks.
+- **Why not the days of all four quarters:** the screener then needs the days of each line, a new column of `statement_lines`.
+- **Evidence:** the gold data of 2026-12-28. A TTM figure changes at 57 companies, 35 of them active. Five active companies
+  get another value, and for four of them the filed year and year to date confirm it: PEDEVCO, Crestline Lending Solutions,
+  Exousia Bio, and My Size. The net income of the fifth, Black Rock Coffee Bar, also agrees. The other 30 lose a sum that did
+  not cover twelve months. Most of them are funds and blank-check companies in their first year.
+- **Limits:** a quarter can start up to 17 days late and still count. No active company has a latest TTM with a quarter that starts
+  more than 7 days late.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

@@ -1,0 +1,14 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "EarningsPerShareBasic",
+    "period_start": "2025-10-31",
+    "period_end": "2025-12-31",
+    "quarters": 1,
+    "unit": "USD/shares",
+    "value": 2,
+    "rule": "us-gaap/alias/earnings-per-share-basic@1",
+    "filing_id": "sec:0000000001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]

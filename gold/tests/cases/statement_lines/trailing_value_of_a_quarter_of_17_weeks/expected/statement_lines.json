@@ -1,0 +1,72 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-09-03",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "filing_id": "sec:0000000001-26-000001",
+    "filed": "2026-02-20",
+    "trailing_value": 10,
+    "sources": []
+  },
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 100,
+    "derived": false,
+    "filing_id": "sec:0000000001-26-000001",
+    "filed": "2026-02-20",
+    "trailing_value": 100,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-09-02",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000001",
+    "filed": "2026-02-20",
+    "trailing_value": 10,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 200,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000001",
+    "filed": "2026-02-20",
+    "sources": []
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-09-03",
+    "concept": "OperatingCashFlow",
+    "value": 10,
+    "derived": false,
+    "filing_id": "sec:0000000003-26-000001",
+    "filed": "2026-02-20",
+    "trailing_value": 10,
+    "sources": []
+  },
+  {
+    "cik": "0000000003",
+    "block": "quarterly",
+    "period_end": "2025-12-31",
+    "concept": "OperatingCashFlow",
+    "value": 300,
+    "derived": false,
+    "filing_id": "sec:0000000003-26-000001",
+    "filed": "2026-02-20",
+    "sources": []
+  }
+]

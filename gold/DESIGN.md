@@ -150,9 +150,15 @@ The trailing twelve months (TTM) are the four quarters up to the latest quarter,
 TTM value is the sum of the four quarterly values. The first and the last of the four quarter ends lie 250 to 290 days
 apart. Three quarters of twelve weeks, as PepsiCo reports them, span 252 days.
 
-A quarter counts in the sum only if it has 75 to 119 days, because the longest quarter has 17 weeks. Silver gives a period of
-46 to 136 days one quarter. So a transition period of two or four months, or the part of a quarter after a bankruptcy, is one
-quarter too. With it, the four quarters are not twelve months.
+A period counts in the sum only if it is a full quarter. Silver gives each period of 47 to 137 days one quarter, also a
+transition period of two or four months, or the part of a quarter after a bankruptcy. With both end dates counted, a full quarter
+([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 6):
+
+- has 75 to 100 days, or
+- has 101 to 119 days, and the quarter before or after it has fewer than 89 days. Only a company with quarters of 12 weeks also has
+  one of 16 or 17 weeks.
+
+A quarter can start up to 17 days late and still count, so the sum misses these days.
 
 If the four quarters give no sum, the TTM value comes from the year and the year to date
 ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 3):

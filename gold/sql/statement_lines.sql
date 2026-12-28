@@ -262,28 +262,39 @@ WITH
     -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
     -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the
     -- year. If the earlier value has other filed lines, the two bases are certain, and it has none.
-    -- The longest quarter has 17 weeks, or 119 days. A transition period of four months has 120 days or more, and one of two
-    -- months has 62 days or less. Silver gives both one quarter, but four such quarters are not twelve months.
+    -- `has_full_quarter` is false for a period that is no quarter, such as a transition period of two or four months, or the
+    -- part of a quarter after a bankruptcy. It has no `trailing_value`, because a sum with it does not cover twelve months.
     SELECT
-      line.* EXCEPT (is_on_two_bases, has_other_lines_above, days) REPLACE (
+      line.* EXCEPT (is_on_two_bases, has_other_lines_above, days, has_full_quarter) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
         IF(line.is_on_two_bases, [], line.sources) AS sources
       ),
       CASE
         WHEN line.block = 'annual' OR line.has_other_lines_above THEN NULL
-        WHEN line.days NOT BETWEEN 75 AND 119 THEN NULL
+        WHEN NOT line.has_full_quarter THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value
     FROM (
       SELECT
         *,
-        block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases
+        block = 'quarterly' AND derived AND concept = 'CapitalExpenditures' AND value < 0 AS is_on_two_bases,
+        -- With both end dates counted, a quarter has 84 to 98 days. Only a company with quarters of 12 weeks, or 84 days,
+        -- also has one of 16 or 17 weeks. A quarter between two calendar months has 89 days or more.
+        IFNULL(days BETWEEN 75 AND 100, TRUE)
+          OR (
+            days BETWEEN 101 AND 119
+            AND LEAST(
+              IFNULL(LAG(days) OVER line_quarters, 999),
+              IFNULL(LEAD(days) OVER line_quarters, 999)
+            ) < 89
+          ) AS has_full_quarter
       FROM (
         SELECT * FROM filed_lines
         UNION ALL
         SELECT * FROM year_to_date_lines
       )
+      WINDOW line_quarters AS (PARTITION BY cik, block, concept ORDER BY period_end)
     ) AS line
     LEFT JOIN newest_fourth_quarters AS fourth
       ON fourth.cik = line.cik
