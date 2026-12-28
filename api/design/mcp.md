@@ -85,8 +85,14 @@ sequenceDiagram
   Every other route refuses a token with this claim
   ([ADR 0205](../../docs/adr/0205-login-routes-refuse-oauth-tokens.md)).
 - **A token works until it expires, one hour after its issue.** The check allows 30 more seconds for
-  clocks that differ. If a person disconnects a client, Supabase gives the client no new token. `api`
-  does not ask Supabase about each call, so the last token still works until it expires.
+  clocks that differ. `api` does not ask Supabase about each call, so the last token still works until
+  it expires.
+- **Two steps on Supabase stop new tokens.** The person revokes the grant of the client, or a
+  maintainer deletes the client. A deleted client gets no new token for any person, because Supabase
+  Auth looks up the client before each refresh
+  ([`requireOAuthClientAuth`](https://github.com/supabase/auth/blob/v2.200.0/internal/api/middleware.go),
+  accessed 2026-12-28). The website has no page to revoke a grant. A disconnect in the client is a step
+  of the client, and no test shows that it revokes the grant.
 - **A token names no audience of ours.** `api` cannot tell whether a client got the token for `/mcp`
   or for another server that names the same Supabase project. The MCP specification asks for this
   check. [ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md) accepts the gap in

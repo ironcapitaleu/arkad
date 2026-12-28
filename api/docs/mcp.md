@@ -55,19 +55,19 @@ cannot change the account, and it cannot read, create, or revoke an API key.
 To end the access, disconnect the connector in the client. In Claude:
 
 1. Open your connectors.
-2. Select the connector, then select `Disconnect`.
+2. Select the connector, then select `Disconnect`
+   ([Manage or disconnect a connector](https://claude.com/docs/connectors/getting-started#manage-or-disconnect-a-connector),
+   accessed 2026-12-28).
 
 On a Team or Enterprise plan, `Remove` ends the access of every member
-([Manage or disconnect a connector](https://claude.com/docs/connectors/getting-started#manage-or-disconnect-a-connector),
-accessed 2026-12-28). The last token of a client can work for one more hour.
+([Remove a connector](https://claude.com/docs/connectors/custom/add-unlisted#remove-a-connector),
+accessed 2026-12-28).
 
-The website has no list of the clients that you allowed. If you allowed the wrong client:
-
-1. If the client can disconnect Arkadic, disconnect it. A foreign client can keep its access after that.
-2. Send a maintainer the name and the host that the page showed, and the time when you selected `Allow`.
-
-The maintainer finds the client in Supabase, under "Authentication", then "OAuth Apps". No test shows yet
-which step ends the access of such a client.
+The website has no list of the clients that you allowed. If you allowed the wrong client, disconnecting
+is not enough, because a foreign client can keep its access. Send a maintainer the name and the host
+that the page showed, and the time when you selected `Allow`. The maintainer deletes the client in
+Supabase, under "Authentication", then "OAuth Apps". This ends the access of every person who uses
+this entry. The last token of the client can work for one more hour.
 
 ## Create a Key
 
