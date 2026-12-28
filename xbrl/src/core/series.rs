@@ -301,6 +301,7 @@ mod tests {
                 Finding::UnmappedRow { .. } => "UnmappedRow",
                 Finding::InvalidLabelFile { .. } => "InvalidLabelFile",
                 Finding::InvalidCalculationFile { .. } => "InvalidCalculationFile",
+                Finding::NotReported { .. } => "NotReported",
                 Finding::Conflict { .. } => "Conflict",
                 Finding::Gap { .. } => "Gap",
                 Finding::MissingRequired { .. } => "MissingRequired",

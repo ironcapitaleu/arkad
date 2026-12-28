@@ -127,7 +127,7 @@ impl Proof {
 ///
 /// The concepts are the revenue, the pretax income, the net income of the parent, and the effect of exchange rates on
 /// cash. `sums` is the calculation linkbase of the filer. It proves that the part is the whole. `labels` holds the labels
-/// of its lines.
+/// of its totals and lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
 /// stays as it is, apart from a stray total and a smaller part. The parts are tried in their order, then the parts of

@@ -21,6 +21,7 @@ impl FindingRow {
     /// - `InvalidLabelFile`: `reason` holds the error of the UTF-8 decoder or of the XML parser.
     /// - `InvalidCalculationFile`: `reason` holds the error of the UTF-8 decoder or of the XML parser, or
     ///   the rule that a link, a locator, or an arc breaks.
+    /// - `NotReported`: `concepts` holds the standard concept without a line.
     /// - `Conflict`: `concepts` holds the as-is concept, then the standard concept if a plug-in
     ///   maps it. `periods` holds the period of the value key, with no `period_start`, because the
     ///   value key holds no start. `unit` and `dimensions` hold those of the value key.
@@ -74,6 +75,11 @@ impl FindingRow {
                 reason: Some(reason.clone()),
                 filing: Some(filing.clone()),
                 ..row(FindingKind::InvalidCalculationFile, entity)
+            }),
+            Finding::NotReported { filing, concept } => Some(Self {
+                concepts: vec![concept.name().to_owned()],
+                filing: Some(filing.clone()),
+                ..row(FindingKind::NotReported, entity)
             }),
             Finding::Conflict {
                 entity: conflict_entity,
@@ -227,6 +233,23 @@ mod tests {
             subject: Some("num.tsv Revenues us-gaap/2026 2026-09-30 1 USD 0x00000000 0".to_owned()),
             reason: Some("NoMatchingRow".to_owned()),
             ..filing_row(FindingKind::UnmappedRow)
+        });
+
+        let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_hold_the_standard_concept_for_a_line_that_the_filing_does_not_report() {
+        let finding = Finding::NotReported {
+            filing: filing("0000320193-26-000001"),
+            concept: IncomeStatementConcept::OperatingIncome.element(),
+        };
+
+        let expected_result = Some(FindingRow {
+            concepts: vec!["OperatingIncome".to_owned()],
+            ..filing_row(FindingKind::NotReported)
         });
 
         let result = FindingRow::from_filing_finding(&finding, &entity(), sample_run_columns());
