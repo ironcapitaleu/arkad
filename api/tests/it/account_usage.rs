@@ -13,10 +13,15 @@ use std::sync::Arc;
 
 use api::AppState;
 use api::config::InternalDocs;
+use api::routes::v1::account::ApiKeys;
 use api::shared::account_id::AccountId;
+use api::shared::call_source::CallSource;
 use api::shared::channel::Channel;
+use api::shared::counted_call::CountedCall;
+use api::shared::key_environment::KeyEnvironment;
 use api::shared::quota::QuotaRequest;
 use api::tests::fixtures::fake_account_plan_repository::FakeAccountPlanRepository;
+use api::tests::fixtures::fake_api_key_repository::FakeApiKeyRepository;
 use api::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
 use api::tests::fixtures::fake_source_usage_store::FakeSourceUsageStore;
 use api::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
@@ -28,8 +33,9 @@ use axum::body::Body;
 use axum::http::header::AUTHORIZATION;
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
-use jiff::Timestamp;
 use jiff::civil::Date;
+use jiff::tz::Offset;
+use jiff::{Timestamp, ToSpan};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -51,7 +57,7 @@ fn quota_store() -> Arc<FakeQuotaStore> {
     Arc::new(FakeQuotaStore::new(clock))
 }
 
-/// Returns a state that counts calls in `store`, and lists no usage.
+/// Returns a state that counts calls in `store`, and holds no store of the usage or of the keys.
 fn state_without_history(store: &Arc<FakeQuotaStore>) -> AppState {
     let login_token = VerifiedToken {
         account_id: account_id(),
@@ -72,7 +78,13 @@ fn state_without_history(store: &Arc<FakeQuotaStore>) -> AppState {
 }
 
 fn state(store: &Arc<FakeQuotaStore>) -> AppState {
-    state_without_history(store).with_usage_history(Arc::clone(store) as _)
+    state_without_history(store)
+        .with_usage_history(Arc::clone(store) as _)
+        .with_source_usage_store(Arc::new(FakeSourceUsageStore::default()))
+        .with_api_keys(ApiKeys::new(
+            Arc::new(FakeApiKeyRepository::default()),
+            KeyEnvironment::Test,
+        ))
 }
 
 /// Returns the status and the body of a request with `credential`.
@@ -150,6 +162,72 @@ async fn should_not_count_as_an_api_call_when_the_website_reads_the_usage() {
 }
 
 #[tokio::test]
+async fn should_return_the_calls_of_the_connected_apps_when_they_have_calls() {
+    let store = quota_store();
+    let source_usage_store = Arc::new(FakeSourceUsageStore::default());
+    source_usage_store
+        .count(CountedCall {
+            account_id: account_id(),
+            source: CallSource::ConnectedApp,
+            day: Offset::UTC.to_datetime(Timestamp::now()).date(),
+            weight: 1,
+            rejected_by: None,
+        })
+        .await
+        .expect("Given a store that can write, the count should always succeed");
+    let state = state(&store).with_source_usage_store(source_usage_store);
+
+    let expected_result = json!([{
+        "kind": "connected_apps",
+        "key_id": null,
+        "name": null,
+        "is_revoked": false,
+        "calls_today": 1,
+        "calls": 1,
+        "rejected_by_daily_limit": 0,
+        "rejected_by_minute_limit": 0,
+    }]);
+
+    let (_, body) = get_usage(state, LOGIN_TOKEN).await;
+    let result = body["data"]["sources"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The two counts are 1 and 2 days before today, so both stay in the 30 days if the day changes during
+/// the test.
+#[tokio::test]
+async fn should_return_the_first_day_with_a_count_when_sources_have_counts_on_two_days() {
+    let store = quota_store();
+    let source_usage_store = Arc::new(FakeSourceUsageStore::default());
+    let yesterday = Offset::UTC
+        .to_datetime(Timestamp::now())
+        .date()
+        .saturating_sub(1.day());
+    let day_before = yesterday.saturating_sub(1.day());
+    for day in [yesterday, day_before] {
+        source_usage_store
+            .count(CountedCall {
+                account_id: account_id(),
+                source: CallSource::ConnectedApp,
+                day,
+                weight: 1,
+                rejected_by: None,
+            })
+            .await
+            .expect("Given a store that can write, the count should always succeed");
+    }
+    let state = state(&store).with_source_usage_store(source_usage_store);
+
+    let expected_result = json!(day_before.to_string());
+
+    let (_, body) = get_usage(state, LOGIN_TOKEN).await;
+    let result = body["data"]["sources_since"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_count_no_source_when_the_website_reads_the_usage() {
     let store = quota_store();
     let source_usage_store = Arc::new(FakeSourceUsageStore::default());
@@ -192,6 +270,19 @@ async fn should_answer_401_invalid_credentials_when_an_oauth_client_reads_the_us
 async fn should_answer_501_not_implemented_when_the_state_holds_no_usage_history() {
     let store = quota_store();
     let state = state_without_history(&store);
+
+    let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
+
+    let (status, body) = get_usage(state, LOGIN_TOKEN).await;
+    let result = (status, body["code"].clone());
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
+async fn should_answer_501_not_implemented_when_the_state_holds_no_source_usage_store() {
+    let store = quota_store();
+    let state = state_without_history(&store).with_usage_history(Arc::clone(&store) as _);
 
     let expected_result = (StatusCode::NOT_IMPLEMENTED, json!("not_implemented"));
 
