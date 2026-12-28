@@ -225,8 +225,8 @@ discontinued operations.
 **Decision.** The effect of the statement is the whole effect if all of these conditions hold:
 
 1. A sum of the filer adds it to the filed change in cash with the weight 1, and the lines give the change in cash.
-2. No sum of the filer adds the effect on disposal groups with a value. No line of the sum of condition 1 has that effect
-   in the sums below it, with or without a value.
+2. No sum of the filer adds the effect on disposal groups with a value. No line with a value in the sum of condition 1 has
+   that effect in the sums below it. There, the effect can lack a value.
 3. No other line of the sum with a value is or includes an effect of exchange rates by its name. The text `ExchangeRate` in
    the name says so, except in `ExcludingExchangeRateEffect`.
 

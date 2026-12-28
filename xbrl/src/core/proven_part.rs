@@ -3544,6 +3544,27 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_effect_when_a_sum_outside_the_statement_adds_the_effect_on_disposal_groups() {
+        let facts = [
+            (FLOWS, 100),
+            (EFFECT, -13),
+            (EFFECT_ON_DISPOSAL_GROUPS, 2),
+            (CHANGE_IN_CASH, 87),
+        ];
+        let sums = [
+            (CHANGE_IN_CASH, FLOWS, 1),
+            (CHANGE_IN_CASH, EFFECT, 1),
+            (CHANGE_OF_DISPOSAL_GROUPS, EFFECT_ON_DISPOSAL_GROUPS, 1),
+        ];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = exchange_rate_effect(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_effect_when_the_sum_does_not_give_the_change_in_cash() {
         let facts = [
             (FLOWS, -121),
