@@ -35,7 +35,7 @@ and the state.
 
 | Variable | Development | Production | Meaning |
 | -------- | ----------- | ---------- | ------- |
-| `environment` | `development` | `production` | The name of the environment. Resource names read it, and the check of `api_public_url` |
+| `environment` | `development` | `production` | The name of the environment. Resource names and the check of `api_public_url` read it |
 | `project_id` | `arkad-dev-516509` | `arkad-prod` | The project of the environment |
 | `region` | `europe-west6` | `europe-west6` | The region of every resource |
 | `github_repository` | `ironcapitaleu/arkad` | `ironcapitaleu/arkad` | The only repository whose tokens the provider accepts |
@@ -60,7 +60,8 @@ each `*_principal_set` holds only the attribute, and the configuration adds the 
 `principalSet://iam.googleapis.com/<pool>/`
 ([ADR 0092](../../docs/adr/0092-principal-sets-hold-the-attribute-only.md)).
 
-No variable has a default. An empty value fails the plan with the name of the variable.
+No variable has a default. An empty value fails the plan with the name of the variable. The
+one exception is `api_public_url`: an empty value passes, and the sign-in of `/mcp` is then off.
 
 ## Bootstrap
 

@@ -196,6 +196,31 @@ repository and reads one secret.
   Claude could not list the repository secrets on 2026-12-21, so the owner removes such a secret if
   one exists, and adds none.
 
+## Amendment 6: One Check Reads the Environment Name
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-28 |
+| Decided by | The agent that leads the MCP project decided that `production` has no address. The agent of STA-1165 chose the check |
+
+**Reason.** [ADR 0208](0208-mcp-accepts-supabase-oauth-tokens.md), Decision 5, lets `/mcp` accept a
+token without a checked audience in `development` only. The variable `api_public_url` turns this on.
+The mistake to stop is a wrong value in the GitHub environment, so a value there cannot stop it.
+
+**Decision.** The validation of `api_public_url` reads the environment name, and fails a plan of
+`production` with an address. The variable accepts an empty string, which leaves the sign-in of `/mcp`
+off. These are the only exceptions to Decision 4 and to the rule that a `string` variable rejects an
+empty value.
+
+**Options.** A second variable can say whether the environment allows the address. It keeps Decision 4,
+but a person can set both variables wrong in the same place.
+
+**Consequences.**
+
+- If the GitHub variable is missing, the plan passes and the sign-in is off.
+- The check depends on the name `production`. An environment with another name passes it.
+- When the question of ADR 0208 has an answer, the check goes, and Decision 4 holds without exception.
+
 ## Options Considered
 
 Compared on 2026-12-02.

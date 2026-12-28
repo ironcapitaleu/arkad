@@ -70,8 +70,10 @@ with its values, and no change to the code
   hold the user agent of the SEC requests, the job sizes, and the source
   repositories of the images too. Its secrets hold every secret. CD passes the state bucket to
   `tofu init` with `-backend-config`, and each other value as a `TF_VAR_*`.
-- **The code never branches on the environment.** No `if`, `count`, or map in the code reads the
-  environment name. The name only enters resource names. A value that differs between
+- **The code does not branch on the environment, with one exception.** The validation of
+  `api_public_url` reads the environment name
+  ([ADR 0090](../../docs/adr/0090-one-opentofu-root-for-every-environment.md), Amendment 6). No other
+  `if`, `count`, or map reads it, and otherwise the name only enters resource names. A value that differs between
   environments is a variable with no default. A resource that exists in one environment only
   depends on a variable that is empty in the other, such as `agent_members`.
 - **The same holds in the modules and in the GitHub workflows.** A module takes each value as an

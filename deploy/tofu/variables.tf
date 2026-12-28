@@ -1,5 +1,5 @@
 variable "environment" {
-  description = "The name of the environment, such as `development`. Resource names read it, and the check of `api_public_url`."
+  description = "The name of the environment, such as `development`. Resource names and the check of `api_public_url` read it."
   type        = string
 
   validation {
@@ -168,8 +168,8 @@ variable "api_public_url" {
     error_message = "The variable `api_public_url` must be empty or an `https` URL without a path or a trailing slash. Got '${var.api_public_url}'."
   }
 
-  # `/mcp` does not check for which server a client got its token. `production` accepts no such token
-  # until STA-1172 has an answer.
+  # `/mcp` does not check for which server a client got its token. ADR 0208, Decision 5,
+  # accepts this in `development` only. STA-1172 holds the question for `production`.
   validation {
     condition     = var.environment != "production" || var.api_public_url == ""
     error_message = "The variable `api_public_url` must be empty in `production`. Got '${var.api_public_url}'."
