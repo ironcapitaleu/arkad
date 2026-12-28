@@ -338,6 +338,17 @@ run "should_fail_when_production_has_an_api_public_url" {
   expect_failures = [var.api_public_url]
 }
 
+run "should_fail_when_an_environment_other_than_development_has_an_api_public_url" {
+  command = plan
+
+  variables {
+    environment    = "staging"
+    api_public_url = "https://api.example.com"
+  }
+
+  expect_failures = [var.api_public_url]
+}
+
 run "should_set_no_public_address_when_api_public_url_is_empty_in_production" {
   command = plan
 

@@ -49,7 +49,7 @@ and the state.
 | `api_key_environment` | `test` | `live` | The environment of the API keys that `api` creates and accepts |
 | `api_internal_docs_enabled` | `true` | `false` | Whether `api` serves the Swagger UI at `/internal/docs` |
 | `site_url` | `https://arkadic.dev` | `https://arkadic.com` | The website whose company data `api` reads below `/data`. Only its pages can call the routes under `/v1/account` from a browser |
-| `api_public_url` | Empty until the OAuth server of Supabase is on, then the output `api_url` | Empty until the question about the audience of a token has an answer ([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan with a value fails | The address in the OAuth metadata of `/mcp`. An empty value leaves the sign-in of `/mcp` off ([ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)) |
+| `api_public_url` | Empty until the OAuth server of Supabase is on, then the output `api_url` | Empty until `api` checks the audience of a token, or a new decision accepts the risk ([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). A plan with a value fails | The address in the OAuth metadata of `/mcp`. An empty value leaves the sign-in of `/mcp` off ([ADR 0208](../../docs/adr/0208-mcp-accepts-supabase-oauth-tokens.md)) |
 | `api_max_instances` | `2` | The number that the owner sets | The most instances of the service `api`, from 1 to 20 |
 | `images` | The references of the job summary of `cd.yaml` | The same digests in the repository of production | The image of each binary, `<repository>/<image>@sha256:<digest>`, by image name ([ADR 0097](../../docs/adr/0097-image-references-as-a-module-variable.md)) |
 

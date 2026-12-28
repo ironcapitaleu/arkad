@@ -208,8 +208,8 @@ token without a checked audience in `development` only. The variable `api_public
 The mistake to stop is a wrong value in the GitHub environment, so a value there cannot stop it.
 
 **Decision.** The validation of `api_public_url` reads the environment name, and fails a plan with
-an address in every environment but `development`. The variable accepts an empty string, which leaves the sign-in of `/mcp`
-off. These are the only exceptions to Decision 4 and to the rule that a `string` variable rejects an
+an address in every environment but `development`. The variable accepts an empty string, which leaves
+the sign-in of `/mcp` off. These are the only exceptions to Decision 4 and to the rule that a `string` variable rejects an
 empty value.
 
 **Options.** A second variable can say whether the environment allows the address. It keeps Decision 4,
