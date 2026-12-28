@@ -1007,8 +1007,8 @@ quarantines the row or the filing, and the file goes on.
   real SEC data larger than a few rows.
 - `DownloadDailyIndex`: a 403 or 404 for a date that a quarter listing has passed gives an empty
   list. A 403 or 404 for any other date fails the run.
-- `SelectFilings`: two rows with one accession number give one `FilingRef`. `10-K/A`, `20-F`, and
-  `40-F` are kept. `8-K` and `10-KT` are dropped.
+- `SelectFilings`: two rows with one accession number give one `FilingRef`. `10-K/A`, `10-KT`,
+  `10-QT`, `20-F`, and `40-F` are kept. `8-K` is dropped.
 - `SelectFilingDocuments`: the fallback rule without `_htm.xml`, a filing without `_lab.xml`, and a
   filing without an instance.
 - No state or SuperState test downloads from the SEC. The integration test `sec/tests/it/notes_backfill.rs`
@@ -1116,17 +1116,19 @@ Decided in STA-370:
 
 ### Filing Selection
 
-`SelectFilings` keeps the rows whose form is 10-K, 10-Q, 20-F, or 40-F, or an amendment of one of
-them (`/A`). It keeps the filings of all companies, with no company list. Both decided by the lead
-on 2026-10-28. The backfill also covers all companies, because each Notes file holds every filer.
+`SelectFilings` keeps the rows whose form is 10-K, 10-Q, 10-KT, 10-QT, 20-F, or 40-F, or an
+amendment of one of them (`/A`). It keeps the filings of all companies, with no company list.
+[ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md) says why the list holds 10-KT and 10-QT. The backfill
+also covers all companies, because each Notes file holds every filer.
 Foreign filers of 20-F and 40-F can report in IFRS, and transform must handle this taxonomy
 (STA-332).
 
 Both paths keep the same forms. Decided by the lead on 2026-10-28. The Notes files hold every
-form, so transform of the backfill drops the other forms (STA-332). Measured on 2024q1:
+form, so transform of the backfill drops the other forms (STA-332). Measured on 2024q1,
+with the transition reports among the other forms:
 
-| | 4 forms and their amendments | All other forms |
-| - | ---------------------------- | --------------- |
+| | 10-K, 10-Q, 20-F, 40-F, and their amendments | All other forms |
+| - | ---------------------------------------- | --------------- |
 | Filings | 5,762 (24%) | 18,602 (76%) |
 | Values in `num.tsv` | 8.36 million (92%) | 0.75 million (8%) |
 
@@ -1137,7 +1139,14 @@ One shared constant holds the form list. Each entry is a `Form` value, not a str
 
 ```rust
 /// The forms that both ingestion paths keep.
-pub const SELECTED_FORMS: [Form; 4] = [Form::TenK, Form::TenQ, Form::TwentyF, Form::FortyF];
+pub const SELECTED_FORMS: [Form; 6] = [
+    Form::TenK,
+    Form::TenQ,
+    Form::TenKt,
+    Form::TenQt,
+    Form::TwentyF,
+    Form::FortyF,
+];
 ```
 
 - `SelectFilings` and the transform of the backfill both read `SELECTED_FORMS`.
@@ -2378,6 +2387,7 @@ Decided by the lead on 2026-10-28:
 - The SLA for the start is T+1, met with the daily index.
 - Both paths extract 10-K, 10-Q, 20-F, 40-F, and their amendments, from one shared constant. All
   companies, with no company list.
+  [ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md) says why the list also holds 10-KT and 10-QT.
 - The backfill runs once, by hand.
 - The `Extraction` facade, and `ingestion_mode` in the metadata.
 
