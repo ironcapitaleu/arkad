@@ -9,7 +9,7 @@ use std::io::{self, Write};
 use jiff::civil::Date;
 use serde_json::Value;
 
-use super::answer_key::is_same_period_end;
+use super::answer_key::{PeriodKind, is_same_period_end};
 use super::{Answer, AnswerKey, AppliedRule, FigureSource, FiledFact, KeyEntry};
 use crate::values::numbers_by_date;
 
@@ -122,10 +122,10 @@ impl BenchmarkReport {
             figure.company = body["company"]["name"].as_str().map(str::to_owned);
             self.release = body["as_of"].as_str().map(str::to_owned);
             let name = &figure.entry.figure;
-            let block = figure.entry.period_type.block();
-            let ours = figure_of(body, block, name, figure.entry.period);
+            let kind = figure.entry.period_kind;
+            let ours = figure_of(body, kind, name, figure.entry.period);
             figure.our_value = ours.map(|(_, value)| value);
-            figure.source = ours.and_then(|(end, _)| FigureSource::of(body, block, name, end));
+            figure.source = ours.and_then(|(end, _)| FigureSource::of(body, kind, name, end));
         }
     }
 
@@ -167,7 +167,7 @@ impl BenchmarkReport {
             "filed_value",
             "our_value",
             "period",
-            "period_type",
+            "period_kind",
             "accession",
             "rules",
             "added",
@@ -221,7 +221,7 @@ impl FigureResult {
             number(self.entry.answer.filed_value()),
             number(self.our_value),
             self.entry.period.to_string(),
-            self.entry.period_type.to_string(),
+            self.entry.period_kind.to_string(),
             self.entry.accession.clone(),
             source.map_or_else(String::new, |source| {
                 let rules = source.rules.iter().map(AppliedRule::to_string);
@@ -261,15 +261,15 @@ impl Display for Scores {
     }
 }
 
-/// Returns the figure of the period of `block` that ends closest to `period`, with the end of that period in the file.
-/// Returns `None` if no period matches it or the period has no figure.
+/// Returns the figure of the period of this kind that ends closest to `period`, with the end of that period in the
+/// file. Returns `None` if no period matches it or the period has no figure.
 fn figure_of<'a>(
     body: &'a Value,
-    block: &str,
+    kind: PeriodKind,
     figure: &str,
     period: Date,
 ) -> Option<(&'a str, f64)> {
-    let periods = &body["financials"][block];
+    let periods = &body["financials"][kind.name()];
     numbers_by_date(&periods["period_ends"], &periods["lines"][figure])
         .filter_map(|(end, number)| {
             let date = end.parse::<Date>().ok()?;
@@ -287,7 +287,6 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::benchmark::PeriodType;
 
     #[test]
     fn should_be_all_correct_when_each_figure_is_correct() {
@@ -372,7 +371,7 @@ mod tests {
                 cik: 1,
                 accession: "0000000001-26-000001".to_owned(),
                 period: date(2025, 12, 31),
-                period_type: PeriodType::Year,
+                period_kind: PeriodKind::Annual,
                 figure: "Revenue".to_owned(),
                 answer,
                 note: String::new(),
@@ -390,7 +389,7 @@ mod tests {
 
         let expected_result = Some(("2025-12-27", 1_000.0));
 
-        let result = figure_of(&company, "annual", "Revenue", period);
+        let result = figure_of(&company, PeriodKind::Annual, "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -402,7 +401,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = figure_of(&company, "annual", "Revenue", period);
+        let result = figure_of(&company, PeriodKind::Annual, "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -414,7 +413,7 @@ mod tests {
 
         let expected_result = None;
 
-        let result = figure_of(&company, "annual", "Assets", period);
+        let result = figure_of(&company, PeriodKind::Annual, "Assets", period);
 
         assert_eq!(result, expected_result);
     }
@@ -429,7 +428,7 @@ mod tests {
 
         let expected_result = Some(("2025-12-31", 1_000.0));
 
-        let result = figure_of(&company, "annual", "Revenue", period);
+        let result = figure_of(&company, PeriodKind::Annual, "Revenue", period);
 
         assert_eq!(result, expected_result);
     }
@@ -599,7 +598,7 @@ mod tests {
             },
         });
         let mut figure = result_of(Answer::Filed(300.0), None);
-        figure.entry.period_type = PeriodType::Quarter;
+        figure.entry.period_kind = PeriodKind::Quarterly;
         let mut report = BenchmarkReport {
             figures: vec![figure.clone()],
             release: None,
@@ -645,10 +644,10 @@ mod tests {
             release: None,
         };
 
-        let expected_result = "ticker,cik,figure,outcome,answer,filed_value,our_value,period,period_type,accession,rules,added,subtracted,left_out_facts\n\
-             TEST,1,Revenue,wrong,filed,1000,900,2025-12-31,year,0000000001-26-000001,us-gaap/total/revenue@1,\
+        let expected_result = "ticker,cik,figure,outcome,answer,filed_value,our_value,period,period_kind,accession,rules,added,subtracted,left_out_facts\n\
+             TEST,1,Revenue,wrong,filed,1000,900,2025-12-31,annual,0000000001-26-000001,us-gaap/total/revenue@1,\
              Sales 700 (A); Rent 250 (A),Discounts 50 (A),Taxes 100 (A): excise_tax\n\
-             TEST,1,Revenue,missing,open,,,2025-12-31,year,0000000001-26-000001,,,,\n";
+             TEST,1,Revenue,missing,open,,,2025-12-31,annual,0000000001-26-000001,,,,\n";
 
         let mut csv = Vec::new();
         report

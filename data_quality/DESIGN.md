@@ -96,13 +96,13 @@ their true figures. The key is not in the repository, because the repository is 
 The key is a CSV file with one row per company, period, and figure. Its columns are `ticker`, `cik`,
 `accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. Two columns are optional:
 
-- `period_type` is `year` or `quarter`. It chooses the block `annual` or `quarterly` of the company file. A key without
-  this column holds only fiscal years.
+- `period_kind` is `annual` or `quarterly`, the name of the block of the company file. A key without this column holds
+  only fiscal years. If the column exists, each row needs a value.
 - `note` holds a remark for the report.
 
 The read stops at:
 
-- Two rows of one company, figure, and period type whose dates are at most 7 days apart
+- Two rows of one company, figure, and kind of period whose dates are at most 7 days apart
 - A key without a row
 - An absent column, or a row with too few or too many cells
 - A value of the wrong type, such as an unknown `answer`
@@ -112,10 +112,15 @@ The read stops at:
 
 | `answer` | Meaning | `filed_value` |
 | -------- | ------- | ------------- |
-| `filed` | The report holds the figure | The amount in full units, not in thousands or millions |
+| `filed` | The report holds the figure, or two filed amounts give it as below | The amount in full units, not in thousands or millions |
 | `open` | Nobody has read the figure yet | Empty |
 | `no_such_line` | The report has no such line | Empty |
 | `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
+
+A `quarterly` row holds the amount of the three months, never the year to date. If no report shows this amount,
+subtract two filed amounts, such as the year less the first nine months. The answer is then `filed`, and `accession`
+names the later report. Earnings per share allow no such subtraction, because the number of shares changes. If no report
+shows them for a quarter, the answer is `no_such_line`. Never copy our derived quarter.
 
 `BenchmarkReport` gives each row of the key an outcome:
 

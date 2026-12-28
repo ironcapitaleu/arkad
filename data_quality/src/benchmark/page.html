@@ -116,7 +116,7 @@ const table = (id, heads, lines) => {
 const total = counts(rows);
 const names = [...new Set(rows.map((row) => row.figure))];
 const companies = new Set(rows.map((row) => row.ticker));
-const span = (row) => `${row.period_type} to ${row.period}`;
+const span = (row) => `${row.period}, ${row.period_kind}`;
 const periods = groups(rows, (row) => `${row.ticker} ${span(row)}`);
 byId("title").textContent = `Benchmark: ${rows.length} figures of ${companies.size} companies, release ${release}`;
 byId("scores").innerHTML = [

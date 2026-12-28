@@ -72,10 +72,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         let show = |value: Option<f64>| value.map_or_else(|| "none".to_owned(), |v| v.to_string());
         let entry = &figure.entry;
         println!(
-            "{outcome}: {} {} {} to {}, key {}, ours {} ({})",
+            "{outcome}: {} {} {} {}, key {}, ours {} ({})",
             entry.ticker,
             entry.figure,
-            entry.period_type,
+            entry.period_kind,
             entry.period,
             show(entry.answer.filed_value()),
             show(figure.our_value),
