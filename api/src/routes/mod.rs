@@ -22,6 +22,7 @@ use crate::implementations::CachedRepository;
 use crate::middleware::authentication::ApiKeyLookup;
 use crate::routes::v1::account::ApiKeys;
 use crate::routes::v1::openapi::{OPENAPI_JSON_PATH, SpecJson};
+use crate::shared::protected_resource::ProtectedResource;
 use crate::traits::account_plan_repository::AccountPlanRepository;
 use crate::traits::quota_store::QuotaStore;
 use crate::traits::token_verifier::TokenVerifier;
@@ -53,6 +54,7 @@ pub struct AppState {
     account_plans: Option<Arc<dyn AccountPlanRepository>>,
     quota_store: Option<Arc<dyn QuotaStore>>,
     mcp_server: Option<McpServer>,
+    mcp_resource: Option<Arc<ProtectedResource>>,
     website_origin: Option<HeaderValue>,
 }
 
@@ -69,6 +71,7 @@ impl AppState {
             account_plans: None,
             quota_store: None,
             mcp_server: None,
+            mcp_resource: None,
             website_origin: None,
         }
     }
@@ -125,6 +128,17 @@ impl AppState {
     pub fn with_mcp_server(self, mcp_server: McpServer) -> Self {
         Self {
             mcp_server: Some(mcp_server),
+            ..self
+        }
+    }
+
+    /// Returns the state with `mcp_resource`, which turns on the OAuth sign-in of `/mcp`.
+    ///
+    /// Without it, `/mcp` accepts an API key only, and the router serves no OAuth metadata.
+    #[must_use]
+    pub fn with_mcp_resource(self, mcp_resource: ProtectedResource) -> Self {
+        Self {
+            mcp_resource: Some(Arc::new(mcp_resource)),
             ..self
         }
     }
@@ -191,6 +205,13 @@ impl FromRef<AppState> for Option<McpServer> {
     /// Returns the [`McpServer`] of the [`AppState`], or `None` if it holds none.
     fn from_ref(state: &AppState) -> Self {
         state.mcp_server.clone()
+    }
+}
+
+impl FromRef<AppState> for Option<Arc<ProtectedResource>> {
+    /// Returns the [`ProtectedResource`] of `/mcp`, or `None` if the [`AppState`] holds none.
+    fn from_ref(state: &AppState) -> Self {
+        state.mcp_resource.clone()
     }
 }
 
