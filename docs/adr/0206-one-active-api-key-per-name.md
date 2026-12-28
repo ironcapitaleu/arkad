@@ -69,8 +69,8 @@ For the two causes of the `409`:
 - If the `COMMIT` of `persist` passes its time limit, the caller gets `500`, and the key can be
   stored. A second try with the same name then gets `409`. The caller never saw
   the full key. So it revokes the listed key before it uses the name again.
-- The comparison does not normalize Unicode. So a composed and a decomposed `ü` stay two names, and
-  so do `Straße` and `STRASSE`.
+- The comparison does not normalize Unicode, so a composed and a decomposed `ü` stay two names. It
+  uses lower case, not case folding, so `Straße` and `STRASSE` stay two names too.
 
 ## Open Questions
 
