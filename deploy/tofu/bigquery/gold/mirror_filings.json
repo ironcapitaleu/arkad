@@ -2,7 +2,7 @@
   "clustering": [
     "cik"
   ],
-  "description": "One row per 10-K, 10-Q, 10-KT, or 10-QT filing, amendments included: per accession number",
+  "description": "One row per 10-K, 10-Q, 10-KT, 10-QT, 20-F, or 40-F filing, amendments included: per accession number",
   "schema": [
     {
       "name": "filing_id",

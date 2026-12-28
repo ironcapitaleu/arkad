@@ -104,6 +104,77 @@ Facts behind the counts:
 - `bq query` in `arkad-dev-516509` on 2026-12-14: the count of facts, of `Revenue` facts, and of
   quarterly `Revenue` facts per CIK in `gold.mirror_standardized_facts`.
 
+## Amendment 2: The Files Cover Foreign Companies That Have a Value
+
+Date: 2026-12-28. Decided by the project lead in the brief of the epic Foreign Filers
+([STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-28). Ticket:
+[STA-1187](https://linear.app/state-machine/issue/STA-1187), accessed 2026-12-28. The agent of the
+ticket chose to keep the schema version (part 4).
+
+**Reason.** The decision above leaves out each company that files its annual report on form 20-F or
+40-F, such as Alibaba and ASML. Both report in US GAAP, and silver holds their standardized values.
+
+**Foreign company** here: a company whose filings in `silver.filings` are all of the forms 20-F and
+40-F or amendments of them.
+
+**Decision.**
+
+1. **A foreign company gets a file if it has at least one standardized `Revenue` or `NetIncome` for one
+   year or one quarter, in the currency of its file.** These values give the period ends of
+   the file. Without them, the file has no revenue and no net income. Most foreign companies without
+   one report in IFRS, which silver does not standardize yet.
+2. **The rule for the other companies stays.** A company with a 10-K or 10-Q gets a file without a
+   value too.
+3. **The forms 20-F and 40-F and their amendments are annual reports** in every rule of gold, as a
+   10-K is.
+4. **The version of the company file stays.** `form` of `filings` takes four new values. The site
+   accepts them before the first file holds them. A new version would make the site refuse every
+   file until its next release.
+
+**Options considered.**
+
+Counted on 2026-12-28 in `silver.filings` and `gold.mirror_standardized_facts` in dev. The count of
+option A takes every foreign company with a standardized value of any concept and currency, so its two
+numbers are upper limits.
+
+| Option | Foreign companies with a file | Company files in total |
+| ------ | ----------------------------- | ---------------------- |
+| **A (chosen):** each foreign company with a `Revenue` or `NetIncome` in its currency | At most 952 | At most 16,264 |
+| B: every foreign company | 1,834 | 17,146 |
+| C: no foreign company | 0 | 15,312 |
+
+Why A won: B adds files without a figure, and it brings the count near the limit. C shows a company
+only after it changes its forms.
+
+**Assumptions.**
+
+- A company that always reported in IFRS has no standardized value. A plug-in for `ifrs-full` in silver
+  makes this false. The number of files then grows by the companies of option B.
+
+**Consequences.**
+
+- The build writes at most 16,264 company files, against the limit of 20,000. At most 952 of them belong
+  to foreign companies, and at most 683 of these filed a 20-F or 40-F since 2025-09-28.
+- 116 of the 952 companies have no `Revenue` value, so their currency is `USD` by the rule of
+  [ADR 0112](0112-currency-of-a-company-from-its-latest-revenue.md). If such a company has no
+  `NetIncome` in USD, it gets no file. The count of 952 includes these companies. Nobody has counted them.
+  After the first build, the number of rows of `gold.companies` gives the exact count.
+- Of the 952 companies, one files its revenue in USD and in a unit after `USD` in the alphabet, `VND`.
+  The tie rule of ADR 0112 gives it `USD`.
+- The build needs no run in the mode `full`. `mirror_filings` reads every filing of silver each day,
+  and `mirror_standardized_facts` already holds the values of the foreign companies.
+- A foreign company that changes from US GAAP to IFRS keeps its file with its old figures.
+- `active` of Amendment 1 also counts the filing date of a 20-F and a 40-F.
+- A count of company files near 18,000 still reopens the decision.
+
+**Sources.**
+
+- `bq query` in `arkad-dev-516509` on 2026-12-28: the companies of `silver.filings` by their forms,
+  joined with `gold.mirror_standardized_facts` by CIK.
+- `bq query` in `arkad-dev-516509` on 2026-12-28: the values of Alibaba and ASML in
+  `gold.mirror_standardized_facts`. Filing `0001193125-26-231755` of Alibaba gives values in CNY and
+  USD. Filing `0001628280-26-011378` of ASML gives values in EUR.
+
 ## Options Considered
 
 Counted on 2026-12-04 in `silver.filings` in dev.
