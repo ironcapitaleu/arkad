@@ -279,10 +279,12 @@ fn with_database_stores(
         Arc::new(PgApiKeyRepository::new(pool.clone())),
         key_environment,
     );
+    let quota_store = Arc::new(PgQuotaStore::new(pool));
     state
         .with_api_keys(api_keys)
         .with_account_plans(Arc::new(PgAccountPlanRepository))
-        .with_quota_store(Arc::new(PgQuotaStore::new(pool)))
+        .with_quota_store(Arc::clone(&quota_store) as _)
+        .with_usage_history(quota_store)
 }
 
 /// Returns `state` with the two parts that depend on our website at `site_url`.
@@ -333,6 +335,7 @@ mod tests {
     use api::tests::fixtures::fake_app_state::fake_app_state;
     use api::traits::account_plan_repository::AccountPlanRepository;
     use api::traits::quota_store::QuotaStore;
+    use api::traits::usage_history::UsageHistory;
     use axum::body::Body;
     use axum::extract::FromRef;
     use axum::http::header::{ACCESS_CONTROL_ALLOW_ORIGIN, ACCESS_CONTROL_REQUEST_METHOD, ORIGIN};
@@ -502,6 +505,18 @@ mod tests {
 
         let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
         let result = Option::<Arc<dyn QuotaStore>>::from_ref(&state).map(|_store| ());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_usage_history_when_adding_the_database_stores() {
+        let state = fake_app_state();
+
+        let expected_result = Some(());
+
+        let state = with_database_stores(state, unreachable_pool(), KeyEnvironment::Test);
+        let result = Option::<Arc<dyn UsageHistory>>::from_ref(&state).map(|_history| ());
 
         assert_eq!(result, expected_result);
     }

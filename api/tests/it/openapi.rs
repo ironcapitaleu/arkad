@@ -66,6 +66,7 @@ fn should_list_only_the_v1_paths_for_generated_spec() {
     let expected_result = vec![
         "/v1/account/api-keys",
         "/v1/account/api-keys/{key_id}/revoke",
+        "/v1/account/usage",
         "/v1/companies",
         "/v1/companies/{company_id}",
         "/v1/companies/{company_id}/facts",
