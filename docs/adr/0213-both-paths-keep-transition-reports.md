@@ -16,8 +16,8 @@ candidates to add later. Both ingestion paths read the forms from `SELECTED_FORM
 months that only a transition report covers. For example, Ferguson moved its year end from July to December. Its 10-KT
 (0002011641-26-000006) reports August to December 2025. Without it, the operating cash flow of these five months is missing.
 
-The code after the selection already expects these forms. The chronology of `xbrl` reads a 10-KT as the end of a fiscal
-year, and the filing list of gold names both forms.
+The chronology of `xbrl` and the filing list of gold already know these forms. Two later steps did not: the trailing twelve
+months of gold, and the statement views of silver.
 
 ## Assumptions
 
@@ -27,7 +27,7 @@ year, and the filing list of gold names both forms.
 ## Decision
 
 1. **`SELECTED_FORMS` holds 10-KT and 10-QT, and their amendments.** So the backfill and the daily path keep them.
-2. **`Form` has one variant for each, `TenKt` and `TenQt`.** The form text stays the one of the SEC, so the chronology can
+2. **`Form` has one variant for each, `TenKt` and `TenQt`.** `Form` keeps the form text of the SEC, so the chronology can
    tell a transition period from a year.
 
 ## Options Considered
@@ -36,13 +36,13 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
 
 | Option | Transition reports in silver | Change after the selection |
 | ------ | ---------------------------- | -------------------------- |
-| **A (chosen): two variants of `Form`** | 445 of 395 companies: 319 10-KT, 78 10-QT, and 48 amendments | None |
+| **A (chosen): two variants of `Form`** | 445 of 395 companies: 319 10-KT, 78 10-QT, and 48 amendments | Two: the trailing twelve months and the statement views |
 | B: store a 10-KT as a 10-K, and a 10-QT as a 10-Q | The same 445 | The chronology takes a part of a year for a year |
 | C: leave them out | None | None |
 
 174 of the 395 companies are active on 2026-12-28. 25 of these have no free cash flow for the last twelve months.
 
-- A won because the later steps already know both forms.
+- A won because the chronology needs the form to tell a transition period from a year.
 - B hides that the period is not a year.
 - C leaves months without a value, although the company reported them.
 
@@ -53,6 +53,8 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
   does.
 - Not each of the 25 companies gets a free cash flow. The twelve months need a value for each part, and a filer can report
   the transition period without the quarters inside it.
+- A transition period of two or four months counts as one quarter. It can be a column of the quarterly statements, but the
+  trailing twelve months leave it out ([`gold/DESIGN.md`](../../gold/DESIGN.md), "`screener.json`").
 - A transition period of about eleven months counts as four quarters, so it can be a column of the annual statements.
 - Silver holds the older transition reports only after a full replay.
 

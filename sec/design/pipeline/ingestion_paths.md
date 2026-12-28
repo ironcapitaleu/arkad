@@ -1007,8 +1007,8 @@ quarantines the row or the filing, and the file goes on.
   real SEC data larger than a few rows.
 - `DownloadDailyIndex`: a 403 or 404 for a date that a quarter listing has passed gives an empty
   list. A 403 or 404 for any other date fails the run.
-- `SelectFilings`: two rows with one accession number give one `FilingRef`. `10-K/A`, `20-F`, and
-  `40-F` are kept. `10-KT` and `10-QT` are kept. `8-K` is dropped.
+- `SelectFilings`: two rows with one accession number give one `FilingRef`. `10-K/A`, `10-KT`,
+  `10-QT`, `20-F`, and `40-F` are kept. `8-K` is dropped.
 - `SelectFilingDocuments`: the fallback rule without `_htm.xml`, a filing without `_lab.xml`, and a
   filing without an instance.
 - No state or SuperState test downloads from the SEC. The integration test `sec/tests/it/notes_backfill.rs`
@@ -1117,9 +1117,8 @@ Decided in STA-370:
 ### Filing Selection
 
 `SelectFilings` keeps the rows whose form is 10-K, 10-Q, 10-KT, 10-QT, 20-F, or 40-F, or an
-amendment of one of them (`/A`). It keeps the filings of all companies, with no company list. The
-lead decided both on 2026-10-28, without 10-KT and 10-QT.
-[ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md) adds these two. The backfill
+amendment of one of them (`/A`). It keeps the filings of all companies, with no company list.
+[ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md) says why the list holds 10-KT and 10-QT. The backfill
 also covers all companies, because each Notes file holds every filer.
 Foreign filers of 20-F and 40-F can report in IFRS, and transform must handle this taxonomy
 (STA-332).

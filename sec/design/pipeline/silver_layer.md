@@ -234,7 +234,7 @@ instead of every fact. The provenance of an attribute sits in one row per filing
 | `form`, `is_amendment` | `utf8`, `bool` | `10-K/A`, true |
 | `filed`, `accepted` | `date32`, `timestamp[ms, +00:00]` nullable | |
 | `period_of_report` | `date32`, nullable | `Filing::period_of_report`: `sub.tsv` `period`, or `dei:DocumentPeriodEndDate`. Null if the source gives no value |
-| `fiscal_year`, `fiscal_period` | `int16`, `utf8`, both nullable | As filed. Filled for 10-K, 10-Q, 20-F, and 40-F, mostly empty for other forms, see [Company Attributes Over Time](#company-attributes-over-time) |
+| `fiscal_year`, `fiscal_period` | `int16`, `utf8`, both nullable | As filed. Filled for 10-K, 10-Q, 10-KT, 10-QT, 20-F, and 40-F, mostly empty for other forms, see [Company Attributes Over Time](#company-attributes-over-time) |
 | `company_name` | `utf8`, nullable | `Filing::company.name`: `sub.tsv` `name`, or `dei:EntityRegistrantName` |
 | `industry_scheme`, `industry_code` | `utf8`, `utf8`, both nullable | `Filing::company.industry`: scheme `sic` with `sub.tsv` `sic`, `submissions` `sic`, or the SIC of an earlier filing. Another source writes its own scheme, for example `nace` |
 | `tickers` | `list<struct<symbol: utf8, exchange: utf8 nullable>>` | `dei:TradingSymbol` and `dei:SecurityExchangeName`, one entry per share class |
@@ -949,7 +949,7 @@ Measured in the Notes file `2025q3`, as the share of filings with the tag in `tx
 
 So the null rule for `tickers` matters: about one 10-K in three has no ticker. `sub.tsv` leaves
 `fye` empty in 171 of 23,459 filings, and `fy` and `fp` in 17,158. All 5,731 filings of the forms
-10-K, 10-Q, 20-F, and 40-F have `fy`, `fp`, and `fye`. The parse step counts the nulls per unit, so every backfill run reports them.
+10-K, 10-Q, 10-KT, 10-QT, 20-F, and 40-F have `fy`, `fp`, and `fye`. The parse step counts the nulls per unit, so every backfill run reports them.
 
 ## Processing
 

@@ -301,6 +301,17 @@ mod tests {
     }
 
     #[test]
+    fn should_parse_ten_qt_amendment_from_sec_string_when_input_is_10qt_a() {
+        let sec_string = "10-QT/A";
+
+        let expected_result = Ok(ParsedForm::new(Form::TenQt, true));
+
+        let result = Form::from_sec_str(sec_string);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_unsupported_form_when_sec_string_is_unknown_form() {
         let sec_string = "8-K";
 
