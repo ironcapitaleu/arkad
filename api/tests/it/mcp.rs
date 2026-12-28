@@ -544,6 +544,22 @@ async fn should_reject_a_login_token_of_the_website_when_the_sign_in_is_on() {
     assert_eq!(result, expected_result);
 }
 
+#[tokio::test]
+async fn should_give_the_kind_as_a_reason_in_the_detail_when_a_website_token_calls_and_the_sign_in_is_on()
+ {
+    let server = sign_in_server().await;
+    let message = list_tools();
+
+    let expected_result = json!(
+        "The API key is unknown, or the login token fails its check. A token fails if it is malformed, expired, not signed by Supabase, or of a kind that this route does not accept."
+    );
+
+    let answer = body_of(server.send(request(Some(LOGIN_TOKEN), &message)).await).await;
+    let result = answer["detail"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
 /// The sample limits give the plan API Developer no API access.
 #[tokio::test]
 async fn should_answer_with_forbidden_when_an_oauth_client_calls_on_a_plan_without_api_access() {
