@@ -19,6 +19,7 @@ Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStor
 | Migrations live in `supabase/migrations/`, and the Supabase CLI applies them | [ADR 0077](../../../docs/adr/0077-migrations-through-the-supabase-cli.md) |
 | The access tables live in the schema `access`, which the Data API does not serve | [ADR 0100](../../../docs/adr/0100-access-tables-in-schema-access.md) |
 | `access.api_usage` keeps each row for 400 days after its UTC day | [ADR 0117](../../../docs/adr/0117-usage-rows-stay-400-days.md) |
+| The calls per API key live in their own table, `access.api_usage_by_source` | [ADR 0212](../../../docs/adr/0212-calls-per-source-in-their-own-table.md) |
 | A daily `pg_cron` job, which a migration schedules, deletes the older rows | [ADR 0118](../../../docs/adr/0118-pg-cron-deletes-expired-usage-rows.md) |
 
 ## Reading Guide
@@ -30,7 +31,7 @@ Postgres client, and `api` holds the adapters `PgApiKeyRepository`, `PgQuotaStor
 | [Error Mapping](#error-mapping) | From a SQLSTATE to a storage error |
 | [An Adapter in `api`](#an-adapter-in-api) | How the access adapters use the client |
 | [Migrations and Tests](#migrations-and-tests) | How a laptop and CI reach a migrated database |
-| [Schema of the Access Tables](#schema-of-the-access-tables) | The schema `access`, its two tables, the retention of the usage rows, and the check of the Data API |
+| [Schema of the Access Tables](#schema-of-the-access-tables) | The schema `access`, its three tables, the retention of the usage rows, and the check of the Data API |
 
 ## Crates
 
@@ -184,6 +185,10 @@ through a cache, so `get` runs at most once per minute per key and instance.
 `PgQuotaStore` counts a call in one statement, outside a transaction. The upsert locks the row of
 the account, channel, and day, so calls at the same time wait on each other, and the limits hold.
 
+`PgSourceUsageStore` counts the same call for its source with a second upsert, next to the handler.
+If that count fails, the quota step logs the `warn` event `api_source_count_failed`, and the call
+goes on.
+
 - A call whose weight alone passes a limit gets no upsert. The upsert checks the limits on its
   update path only, so without this check the first call of a day would count past a limit.
 - If the upsert returns no counts, a limit rejected the call, and the upsert wrote nothing. The
@@ -253,6 +258,7 @@ migration in `supabase/migrations/`:
 | `20261203224526_create_api_keys.sql` | `access.api_keys` and its index. It revokes every right on the table from `anon` and `authenticated` |
 | `20261203224529_create_api_usage.sql` | `access.api_usage`. It revokes every right on the table from `anon` and `authenticated` |
 | `20261208225401_schedule_api_usage_retention.sql` | The extension `pg_cron`, the function `access.delete_expired_api_usage`, and its daily job. It revokes the right to run the function from `PUBLIC`, `anon`, `authenticated`, and `service_role` |
+| `20261228120000_create_api_usage_by_source.sql` | `access.api_usage_by_source`. It revokes every right on the table from `anon` and `authenticated`. It extends `access.delete_expired_api_usage` to the table |
 
 ```mermaid
 erDiagram
@@ -275,6 +281,14 @@ erDiagram
         integer calls ">= 0"
         timestamptz minute_start
         integer minute_calls ">= 0"
+    }
+    "access.api_usage_by_source" {
+        uuid account_id UK
+        date day UK "UTC day"
+        uuid key_id UK "null for the connected apps"
+        integer calls ">= 0"
+        integer day_rejected ">= 0"
+        integer minute_rejected ">= 0"
     }
 ```
 
@@ -309,10 +323,25 @@ The table keeps each row for 400 days after its UTC day
 `delete-expired-api-usage` at 03:00 UTC each day
 ([ADR 0118](../../../docs/adr/0118-pg-cron-deletes-expired-usage-rows.md)).
 
-The job calls `access.delete_expired_api_usage()`. The function deletes the rows whose `day` lies
-more than 400 days before the current UTC day, so the row of 400 days ago stays. Only `postgres`
-can run the function. The Postgres test of `PgQuotaStore` calls it inside one transaction, so
+The job calls `access.delete_expired_api_usage()`. The function deletes the rows of both
+usage tables whose `day` lies more than 400 days before the current UTC day, so the row of 400 days ago stays. Only `postgres`
+can run the function. The Postgres tests of `PgQuotaStore` and
+`PgSourceUsageStore` call it inside one transaction, so
 `now()` gives the same day to the insert and to the delete.
+
+### `access.api_usage_by_source`
+
+One row per account, source, and UTC day, for the account area. No limit reads the table. A source
+is an API key, or all connected apps of the account together. `key_id` is null for the connected
+apps. The unique constraint on `(account_id, day, key_id)` treats two nulls as equal, so the
+connected apps have one row per day. The table has no foreign key.
+
+- `calls` is the sum of the weights of the allowed calls.
+- `day_rejected` is the number of calls that the daily limit rejected.
+- `minute_rejected` is the number of calls that the per-minute limit rejected.
+
+The table holds no calls of the website. It keeps each row as long as `access.api_usage` does, and
+the same daily job deletes the older rows.
 
 ### The Data API
 

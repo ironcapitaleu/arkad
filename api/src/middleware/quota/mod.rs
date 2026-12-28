@@ -16,14 +16,19 @@ use axum::http::{HeaderMap, HeaderValue};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use jiff::Timestamp;
+use serde_json::json;
 
 use crate::config::{CallLimits, PlanLimits};
 use crate::error::ApiError;
+use crate::logging::ApiEvent;
 use crate::middleware::authentication::AuthenticatedAccount;
 use crate::middleware::log_failure;
+use crate::shared::call_source::CallSource;
+use crate::shared::counted_call::CountedCall;
 use crate::shared::quota::{QuotaDecision, QuotaRequest, QuotaState};
 use crate::shared::window::Window;
 use crate::traits::quota_store::QuotaStore;
+use crate::traits::source_usage_store::SourceUsageStore;
 
 pub mod constants;
 
@@ -52,6 +57,10 @@ pub use constants::{
 /// for the day window, or [`ApiError::RateLimited`] for the minute window, with `Retry-After`
 /// set to the `t` of that window.
 ///
+/// If the request holds a [`CallSource`], the [`SourceUsageStore`] counts the call too, also one that a
+/// limit rejects. That count runs next to the handler. It never changes the answer: if it fails,
+/// the middleware logs the cause, and without a store it does not run.
+///
 /// # Errors
 ///
 /// Returns:
@@ -61,6 +70,7 @@ pub use constants::{
 ///   The middleware logs the cause, and the handler does not run.
 pub async fn enforce_quota(
     State(quota_store): State<Option<Arc<dyn QuotaStore>>>,
+    State(source_usage_store): State<Option<Arc<dyn SourceUsageStore>>>,
     State(plan_limits): State<Arc<PlanLimits>>,
     request: Request,
     next: Next,
@@ -91,14 +101,41 @@ pub async fn enforce_quota(
             &path,
         )
     })?;
+    let counted_call = request
+        .extensions()
+        .get::<CallSource>()
+        .map(|source| CountedCall::new(&quota_request, *source, &decision));
+    let source_count = count_source(source_usage_store, counted_call, &path);
     let (mut response, state) = match decision {
-        QuotaDecision::Allowed(state) => (next.run(request).await, state),
+        QuotaDecision::Allowed(state) => {
+            let (response, ()) = tokio::join!(next.run(request), source_count);
+            (response, state)
+        }
         QuotaDecision::Rejected { window, state } => {
+            source_count.await;
             (rejection(window, &state, &path)?.into_response(), state)
         }
     };
     insert_rate_limit_headers(response.headers_mut(), &limits, &state);
     Ok(response)
+}
+
+/// Counts `counted_call` for its source, or logs the cause if the count fails.
+async fn count_source(
+    source_usage_store: Option<Arc<dyn SourceUsageStore>>,
+    counted_call: Option<CountedCall>,
+    path: &str,
+) {
+    let (Some(store), Some(counted_call)) = (source_usage_store, counted_call) else {
+        return;
+    };
+    if let Err(error) = store.count(counted_call).await {
+        tracing::warn!(
+            event = %ApiEvent::SourceCountFailed,
+            message = %format!("[FailedSourceCount] Failed to count the call for its source, Caused by: {error}"),
+            context = %json!({ "path": path }),
+        );
+    }
 }
 
 /// Returns the `429` error of a call that the limit of `window` rejected, with `Retry-After` set
@@ -191,14 +228,20 @@ mod tests {
     use crate::routes::AppState;
     use crate::shared::account_id::AccountId;
     use crate::shared::account_plan::AccountPlan;
+    use crate::shared::api_key_id::ApiKeyId;
     use crate::shared::channel::Channel;
     use crate::shared::depth::Depth;
+    use crate::shared::source_usage::SourceUsage;
     use crate::tests::fixtures::fake_quota_store::{FakeClock, FakeQuotaStore};
+    use crate::tests::fixtures::fake_source_usage_store::FakeSourceUsageStore;
     use crate::tests::fixtures::fake_token_verifier::FakeTokenVerifier;
     use crate::tests::fixtures::sample_plan_limits::sample_plan_limits;
 
     /// The path of the test route.
     const PATH: &str = "/limited";
+
+    /// The source of each test call that counts as an API call.
+    const SOURCE: CallSource = CallSource::ApiKey(ApiKeyId::from_uuid(Uuid::from_u128(7)));
 
     /// Returns the UTC time of October `day`, 2026, at `hour`, `minute`, and `second`.
     fn at(day: i8, hour: i8, minute: i8, second: i8) -> Timestamp {
@@ -221,6 +264,7 @@ mod tests {
     /// The store, its clock, and the number of handler runs of one test.
     struct Setup {
         store: Arc<FakeQuotaStore>,
+        source_usage_store: Arc<FakeSourceUsageStore>,
         clock: FakeClock,
         handler_runs: Arc<AtomicUsize>,
     }
@@ -232,6 +276,7 @@ mod tests {
             clock.set(at(30, 14, 31, 39));
             Self {
                 store: Arc::new(FakeQuotaStore::new(clock.clone())),
+                source_usage_store: Arc::new(FakeSourceUsageStore::default()),
                 clock,
                 handler_runs: Arc::new(AtomicUsize::new(0)),
             }
@@ -245,6 +290,27 @@ mod tests {
                 ))),
                 ..Self::new()
             }
+        }
+
+        /// A store whose counts per source fail.
+        fn failing_for_sources() -> Self {
+            Self {
+                source_usage_store: Arc::new(FakeSourceUsageStore::failing(WriteError::from(
+                    BackendError::unreachable_storage("the made-up store is down"),
+                ))),
+                ..Self::new()
+            }
+        }
+
+        /// Returns the counts per source of the Free account from October 30 on.
+        async fn source_usages(&self) -> Vec<SourceUsage> {
+            self.source_usage_store
+                .list_since(
+                    free_account(Channel::ApiKey).account_id(),
+                    date(2026, 10, 30),
+                )
+                .await
+                .expect("Given a store in memory, the read should always succeed")
         }
 
         /// Counts `calls` calls of the Free API key account at the time of the clock.
@@ -281,6 +347,7 @@ mod tests {
             status: StatusCode,
         ) -> Response {
             let state = AppState::new(Arc::new(FakeTokenVerifier::default()), sample_plan_limits());
+            let state = state.with_source_usage_store(Arc::clone(&self.source_usage_store) as _);
             let state = if with_store {
                 state.with_quota_store(Arc::clone(&self.store) as _)
             } else {
@@ -302,6 +369,9 @@ mod tests {
                 .route_layer(from_fn_with_state(state.clone(), enforce_quota))
                 .with_state(state);
             let router = match account {
+                Some(account) if account.channel() == Channel::ApiKey => {
+                    router.layer(Extension(account)).layer(Extension(SOURCE))
+                }
                 Some(account) => router.layer(Extension(account)),
                 None => router,
             };
@@ -367,6 +437,69 @@ mod tests {
 
         let response = setup.call_with_api_key().await;
         let result = (setup.store.consumes(), header(&response, &RATE_LIMIT));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_the_call_for_its_api_key_when_the_quota_allows_it() {
+        let setup = Setup::new();
+
+        let expected_result = vec![SourceUsage {
+            source: SOURCE,
+            day: date(2026, 10, 30),
+            calls: 1,
+            day_rejected: 0,
+            minute_rejected: 0,
+        }];
+
+        setup.call_with_api_key().await;
+        let result = setup.source_usages().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_a_rejection_for_the_api_key_when_the_minute_limit_rejects_the_call() {
+        let setup = Setup::new();
+        setup.count(2).await;
+
+        let expected_result = vec![SourceUsage {
+            source: SOURCE,
+            day: date(2026, 10, 30),
+            calls: 0,
+            day_rejected: 0,
+            minute_rejected: 1,
+        }];
+
+        setup.call_with_api_key().await;
+        let result = setup.source_usages().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_count_no_source_when_a_login_token_of_the_website_calls() {
+        let setup = Setup::new();
+
+        let expected_result = Vec::new();
+
+        setup
+            .call(Some(free_account(Channel::Login)), true, StatusCode::OK)
+            .await;
+        let result = setup.source_usages().await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_the_call_when_the_count_for_its_source_fails() {
+        let setup = Setup::failing_for_sources();
+
+        let expected_result = (StatusCode::OK, 1);
+
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), setup.handler_runs());
 
         assert_eq!(result, expected_result);
     }

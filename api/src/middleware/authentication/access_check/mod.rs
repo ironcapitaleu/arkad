@@ -16,7 +16,9 @@ use crate::error::ApiError;
 use crate::middleware::log_failure;
 use crate::shared::account_id::AccountId;
 use crate::shared::api_key::ApiKey;
+use crate::shared::api_key_id::ApiKeyId;
 use crate::shared::api_key_record::ApiKeyRecord;
+use crate::shared::call_source::CallSource;
 use crate::shared::channel::Channel;
 use crate::shared::key_environment::KeyEnvironment;
 use crate::traits::account_plan_repository::AccountPlanRepository;
@@ -77,6 +79,9 @@ pub enum AcceptedToken {
 /// The token of an OAuth client counts as a call of [`Channel::ApiKey`], so it gets the limits and
 /// the depth of the API keys of the account, and shares their counts.
 ///
+/// A call that counts as [`Channel::ApiKey`] also gets its [`CallSource`] in the extensions of the
+/// request.
+///
 /// # Errors
 ///
 /// Returns the error of the table above. Also returns:
@@ -94,16 +99,20 @@ pub async fn check_access(
 ) -> Result<Response, ApiError> {
     let path = request.uri().path().to_owned();
     let token = bearer_token(request.headers()).ok_or(ApiError::MissingCredentials)?;
-    let (account_id, channel) = if token.starts_with(API_KEY_PREFIX) {
-        let account_id = api_key_account(token, api_key_lookup.as_ref(), &path).await?;
-        (account_id, Channel::ApiKey)
+    let (account_id, channel, source) = if token.starts_with(API_KEY_PREFIX) {
+        let (account_id, key_id) = api_key_account(token, api_key_lookup.as_ref(), &path).await?;
+        let source = CallSource::ApiKey(key_id);
+        (account_id, Channel::ApiKey, Some(source))
     } else {
         let accepted = request
             .extensions()
             .get::<AcceptedToken>()
             .copied()
             .unwrap_or_default();
-        token_account(token, accepted, token_verifier.as_ref(), &path).await?
+        let (account_id, channel) =
+            token_account(token, accepted, token_verifier.as_ref(), &path).await?;
+        let source = (channel == Channel::ApiKey).then_some(CallSource::ConnectedApp);
+        (account_id, channel, source)
     };
     let account_plans = account_plans.ok_or(ApiError::NotImplemented)?;
     let plan = account_plans
@@ -133,10 +142,13 @@ pub async fn check_access(
         plan,
         limits.depth,
     ));
+    if let Some(source) = source {
+        request.extensions_mut().insert(source);
+    }
     Ok(next.run(request).await)
 }
 
-/// Returns the account of the active API key `token`.
+/// Returns the account and the ID of the active API key `token`.
 ///
 /// The format check and the environment check run before any read, so a malformed key and a key of
 /// another environment never reach the store.
@@ -144,7 +156,7 @@ async fn api_key_account(
     token: &str,
     api_key_lookup: Option<&ApiKeyLookup>,
     path: &str,
-) -> Result<AccountId, ApiError> {
+) -> Result<(AccountId, ApiKeyId), ApiError> {
     let api_key = ApiKey::parse(token).map_err(|_| ApiError::InvalidCredentials)?;
     let api_key_lookup = api_key_lookup.ok_or(ApiError::NotImplemented)?;
     if api_key.environment() != api_key_lookup.environment {
@@ -162,7 +174,7 @@ async fn api_key_account(
         })?
         .ok_or(ApiError::InvalidCredentials)?;
     if record.is_active() {
-        Ok(record.account_id)
+        Ok((record.account_id, record.key_id))
     } else {
         Err(ApiError::RevokedApiKey)
     }

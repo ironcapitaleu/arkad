@@ -65,6 +65,13 @@ async fn reset_test_accounts(pool: &PgPool) {
         .expect("Given the rights of the postgres role, the delete should always succeed");
     client
         .execute(
+            "DELETE FROM access.api_usage_by_source WHERE account_id = ANY($1)",
+            &[(&accounts, Type::UUID_ARRAY)],
+        )
+        .await
+        .expect("Given the rights of the postgres role, the delete should always succeed");
+    client
+        .execute(
             "DELETE FROM auth.users WHERE id = ANY($1)",
             &[(&accounts, Type::UUID_ARRAY)],
         )
