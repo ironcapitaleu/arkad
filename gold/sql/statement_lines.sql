@@ -1,4 +1,4 @@
--- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141, STA-1155.
+-- Table: statement_lines. Inputs: gold.mirror_standardized_facts, gold.mirror_filings, gold.statement_periods. Tickets: STA-710, STA-850, STA-999, STA-1015, STA-1077, STA-1141, STA-1155, STA-1162.
 -- One row per value of a statement line: per CIK, block, period end, and concept.
 -- A derived quarter of `CapitalExpenditures` below zero also has a row, but no value.
 -- The block `trailing` holds the twelve months that end at a quarter end, from the values of a year and of the
@@ -35,6 +35,13 @@ WITH
         filings.filed,
         facts.rule,
         facts.inputs,
+        -- The filed lines behind capital expenditures. If they differ and a shorter value exceeds a longer one, the two
+        -- values count different payments, also if both are confirmed. With the same lines, it can be a refund.
+        IF(
+          facts.concept = 'CapitalExpenditures',
+          (SELECT STRING_AGG(DISTINCT input.element, ',' ORDER BY input.element) FROM UNNEST(facts.inputs) AS input),
+          NULL
+        ) AS payment_elements,
         IFNULL(facts.rule LIKE 'core/period/%', FALSE) AS by_period_rule,
         IFNULL(facts.rule LIKE 'core/roll-up/%', FALSE) AS by_roll_up_rule,
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
@@ -49,7 +56,7 @@ WITH
           ELSE 'filed_total'
         END AS value_kind,
         -- The calculation linkbase of the filer proves the sum of the counted lines. Two such values fit, also if
-        -- they are of two kinds.
+        -- they are of two kinds. `payment_elements` names the one exception.
         IFNULL(REGEXP_CONTAINS(facts.rule, r'^[^/]+/(confirmed-|filed-sum/)'), FALSE) AS is_confirmed,
         -- How a pretax income treats the income of equity method investments. The filed total can hold it. The part
         -- that the calculation of the filer proves leaves it out, unless the filer names the line itself or a label
@@ -98,7 +105,8 @@ WITH
         ARRAY_LENGTH(facts.inputs) = 0 AND NOT facts.zero_without_facts,
         [],
         [STRUCT(1 AS sign, facts.rule, facts.inputs, facts.concept, FALSE AS year_to_date_difference)]
-      ) AS sources
+      ) AS sources,
+      FALSE AS has_other_lines_above
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -123,7 +131,7 @@ WITH
   cumulative AS (
     SELECT
       cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
-      zero_without_facts, computed_at
+      payment_elements, zero_without_facts, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
   ),
@@ -152,7 +160,10 @@ WITH
           STRUCT(1 AS sign, later.rule, later.inputs, later.concept, TRUE AS year_to_date_difference),
           STRUCT(-1 AS sign, earlier.rule, earlier.inputs, earlier.concept, TRUE AS year_to_date_difference)
         ]
-      ) AS sources
+      ) AS sources,
+      -- The earlier value exceeds the later one with other filed lines, so the difference mixes two bases.
+      earlier.value > later.value
+        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above
     FROM quarter_ends
     JOIN cumulative AS later
       ON later.cik = quarter_ends.cik
@@ -190,7 +201,8 @@ WITH
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
   -- newest two values are of two kinds and one of them is not confirmed, the trailing value is NULL. It is also NULL
-  -- for a pretax income of the alias rule and one of a proven part.
+  -- for a pretax income of the alias rule and one of a proven part, and for capital expenditures whose nine months exceed
+  -- the year with other filed lines.
   newest_fourth_quarters AS (
     SELECT
       fourth.cik,
@@ -201,7 +213,8 @@ WITH
           nine_months.value_kind IN (year.value_kind, 'none_reported')
           OR (nine_months.is_confirmed AND year.is_confirmed)
         )
-        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE),
+        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE)
+        AND (nine_months.value <= year.value OR nine_months.payment_elements IS NOT DISTINCT FROM year.payment_elements),
         year.value - nine_months.value,
         NULL
       ) AS trailing_value
@@ -229,14 +242,15 @@ WITH
     -- A quarterly line without a row in `newest_fourth_quarters` keeps its value as the
     -- `trailing_value`. An annual line has none.
     -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
-    -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the year.
+    -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the
+    -- year. If the earlier value has other filed lines, the two bases are certain, and it has none.
     SELECT
-      line.* EXCEPT (is_on_two_bases) REPLACE (
+      line.* EXCEPT (is_on_two_bases, has_other_lines_above) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
         IF(line.is_on_two_bases, [], line.sources) AS sources
       ),
       CASE
-        WHEN line.block = 'annual' THEN NULL
+        WHEN line.block = 'annual' OR line.has_other_lines_above THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value
@@ -283,7 +297,16 @@ WITH
     -- The one-year values of the lines that the screener adds up. A transition period of eleven months also has
     -- four quarters, so the days decide. A year that does not fit its longest part, by the rule of
     -- `newest_fourth_quarters`, can miss an amount, so it stays out.
-    SELECT year.*
+    -- `other_payment_elements` are the filed lines of the longest part, if it exceeds the year with other lines.
+    SELECT
+      year.*,
+      IF(
+        part.value > year.value AND part.payment_elements IS DISTINCT FROM year.payment_elements,
+        part.payment_elements,
+        NULL
+      ) AS other_payment_elements,
+      part.value AS longest_part_value,
+      part.payment_elements AS longest_part_elements
     FROM facts AS year
     LEFT JOIN longest_parts AS part
       ON part.cik = year.cik
@@ -313,59 +336,76 @@ WITH
     -- the latest year, plus the year to date, less the same months of that year. If several values cover these
     -- months, the one that ends on the same day of the fiscal calendar counts, then the newest filing. An older
     -- value can be that of a shell company before a merger.
-    SELECT cik, period_end, concept, value, filing_id, filed
+    -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
+    SELECT * EXCEPT (fits)
     FROM (
-      SELECT
-        quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
-        year.period_end AS year_end, year.computed_at, year.period_start AS year_start,
-        CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed, CAST(NULL AS DATE) AS last_year_end
-      FROM quarter_ends
-      JOIN full_years AS year
-        ON year.cik = quarter_ends.cik
-        AND year.period_end = quarter_ends.period_end
-      UNION ALL
-      SELECT
-        quarter_ends.cik, quarter_ends.period_end, year.concept,
-        year.value + this_year.value - last_year.value AS value,
-        this_year.filing_id, this_year.filed,
-        year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start,
-        -- The same day of the fiscal calendar one year earlier: a month end for a month end, or the same weekday 52
-        -- weeks earlier. If the later period ends at no month end, 53 weeks also fit. For a month end, such a value can
-        -- be a part of the months, up to an IPO.
-        IF(
-          this_year.period_end = LAST_DAY(this_year.period_end),
-          last_year.period_end = LAST_DAY(last_year.period_end)
-            OR DATE_DIFF(this_year.period_end, last_year.period_end, DAY) = 364,
-          DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
-        ) AS ends_on_same_day,
-        last_year.filed AS last_year_filed, last_year.period_end AS last_year_end
-      FROM quarter_ends
-      JOIN cumulative AS this_year
-        ON this_year.cik = quarter_ends.cik
-        AND this_year.period_end = quarter_ends.period_end
-        AND this_year.quarters BETWEEN 1 AND 3
-      JOIN full_years AS year
-        ON year.cik = this_year.cik
-        AND year.concept = this_year.concept
-        AND year.period_end = DATE_SUB(this_year.period_start, INTERVAL 1 DAY)
-      JOIN cumulative AS last_year
-        ON last_year.cik = year.cik
-        AND last_year.concept = year.concept
-        AND last_year.period_start = year.period_start
-        AND last_year.quarters = this_year.quarters
-        AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
-        AND (
-          last_year.value_kind IN (year.value_kind, 'none_reported')
-          OR (last_year.is_confirmed AND year.is_confirmed)
-        )
-        AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+      SELECT cik, period_end, concept, value, filing_id, filed, fits
+      FROM (
+        SELECT
+          quarter_ends.cik, quarter_ends.period_end, year.concept, year.value, year.filing_id, year.filed,
+          year.period_end AS year_end, year.computed_at, year.period_start AS year_start,
+          CAST(NULL AS BOOL) AS ends_on_same_day, CAST(NULL AS DATE) AS last_year_filed, CAST(NULL AS DATE) AS last_year_end,
+          TRUE AS fits
+        FROM quarter_ends
+        JOIN full_years AS year
+          ON year.cik = quarter_ends.cik
+          AND year.period_end = quarter_ends.period_end
+        UNION ALL
+        SELECT
+          quarter_ends.cik, quarter_ends.period_end, year.concept,
+          year.value + this_year.value - last_year.value AS value,
+          this_year.filing_id, this_year.filed,
+          year.period_end AS year_end, this_year.computed_at, year.period_start AS year_start,
+          -- The same day of the fiscal calendar one year earlier: a month end for a month end, or the same weekday 52
+          -- weeks earlier. If the later period ends at no month end, 53 weeks also fit. For a month end, such a value can
+          -- be a part of the months, up to an IPO.
+          IF(
+            this_year.period_end = LAST_DAY(this_year.period_end),
+            last_year.period_end = LAST_DAY(last_year.period_end)
+              OR DATE_DIFF(this_year.period_end, last_year.period_end, DAY) = 364,
+            DATE_DIFF(this_year.period_end, last_year.period_end, DAY) IN (364, 371)
+          ) AS ends_on_same_day,
+          last_year.filed AS last_year_filed, last_year.period_end AS last_year_end,
+          -- With other filed lines, the same months do not fit if they exceed the year or the longest part, or if they
+          -- have exactly the lines of the longest part and that part exceeds the year.
+          last_year.payment_elements IS NOT DISTINCT FROM year.payment_elements
+            OR (
+              last_year.value <= year.value
+              AND IFNULL(last_year.payment_elements != year.other_payment_elements, TRUE)
+              AND (
+                last_year.value <= year.longest_part_value
+                OR last_year.payment_elements IS NOT DISTINCT FROM year.longest_part_elements
+              )
+            ) AS fits
+        FROM quarter_ends
+        JOIN cumulative AS this_year
+          ON this_year.cik = quarter_ends.cik
+          AND this_year.period_end = quarter_ends.period_end
+          AND this_year.quarters BETWEEN 1 AND 3
+        JOIN full_years AS year
+          ON year.cik = this_year.cik
+          AND year.concept = this_year.concept
+          AND year.period_end = DATE_SUB(this_year.period_start, INTERVAL 1 DAY)
+        JOIN cumulative AS last_year
+          ON last_year.cik = year.cik
+          AND last_year.concept = year.concept
+          AND last_year.period_start = year.period_start
+          AND last_year.quarters = this_year.quarters
+          AND DATE_DIFF(this_year.period_end, last_year.period_end, DAY) BETWEEN 355 AND 375
+          AND (
+            last_year.value_kind IN (year.value_kind, 'none_reported')
+            OR (last_year.is_confirmed AND year.is_confirmed)
+          )
+          AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+      )
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY cik, period_end, concept
+        ORDER BY
+          year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
+          ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC
+      ) = 1
     )
-    QUALIFY ROW_NUMBER() OVER (
-      PARTITION BY cik, period_end, concept
-      ORDER BY
-        year_end DESC, computed_at DESC, year_start DESC, filing_id DESC,
-        ends_on_same_day DESC, last_year_filed DESC, last_year_end DESC
-    ) = 1
+    WHERE fits
   ),
   gross_profit AS (
     -- GrossProfit is Revenue minus CostOfRevenue where the line has no value. The value takes the

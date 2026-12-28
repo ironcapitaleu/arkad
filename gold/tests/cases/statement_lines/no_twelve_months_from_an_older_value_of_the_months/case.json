@@ -1,0 +1,6 @@
+{
+  "description": "Two values cover the nine months of 2025. The one that ends at 2025-09-30 counts, and it is 400 with other filed lines than the year of 100. The older value of 70, which ends at 2025-09-28, does not take its place.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
