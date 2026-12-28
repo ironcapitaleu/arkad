@@ -507,7 +507,7 @@ line.
   too low. In a gap, a label can still count the line (Amendment 7). No calculation linkbase in the three Notes files has such
   a name.
 - `gold/sql/refresh_mirror.sql` holds the same word, so the mirror also keeps the facts of these lines.
-- `TRANSFORM_VERSION` goes to 76. The stored values change only after a full replay.
+- `TRANSFORM_VERSION` goes to 77. The stored values change only after a full replay.
 
 ## Options Considered
 

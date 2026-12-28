@@ -550,7 +550,7 @@ pub struct FilingRows {
   the same ADR). A unit of `transform_version` 75 or later holds these values. A unit of an older version can have no
   value, another amount, or the same amount without the proof, until a full replay writes the unit again.
 - A line whose name says mine development counts as a capital expenditure (Amendment 12 of the same ADR). A unit of
-  `transform_version` 76 or later holds these values. A unit of an older version has the lower value or none, until a full
+  `transform_version` 77 or later holds these values. A unit of an older version has the lower value or none, until a full
   replay writes the unit again.
 - The net income available to common shareholders can give the net income of the parent
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
