@@ -16,8 +16,8 @@ candidates to add later. Both ingestion paths read the forms from `SELECTED_FORM
 months that only a transition report covers. For example, Ferguson moved its year end from July to December. Its 10-KT
 (0002011641-26-000006) reports August to December 2025. Without it, the operating cash flow of these five months is missing.
 
-The chronology of `xbrl` and the filing list of gold already know these forms. Two later steps did not: the trailing twelve
-months of gold, and the statement views of silver.
+The chronology of `xbrl` and the filing list of gold already know these forms. Three later steps need a rule for them: the
+trailing twelve months and the revenue growth of gold, and the statement views of silver.
 
 ## Assumptions
 
@@ -36,7 +36,7 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
 
 | Option | Transition reports in silver | Change after the selection |
 | ------ | ---------------------------- | -------------------------- |
-| **A (chosen): two variants of `Form`** | 445 of 395 companies: 319 10-KT, 78 10-QT, and 48 amendments | Two: the trailing twelve months and the statement views |
+| **A (chosen): two variants of `Form`** | 445 of 395 companies: 319 10-KT, 78 10-QT, and 48 amendments | Three: the trailing twelve months, the revenue growth, and the statement views |
 | B: store a 10-KT as a 10-K, and a 10-QT as a 10-Q | The same 445 | The chronology takes a part of a year for a year |
 | C: leave them out | None | None |
 
@@ -56,6 +56,7 @@ Measured on 2026-12-28 on the file `sub.tsv` of all 80 Notes files, from `2009q1
 - A transition period of two or four months counts as one quarter. It can be a column of the quarterly statements, but the
   trailing twelve months leave it out ([ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6).
 - A transition period of about eleven months counts as four quarters, so it can be a column of the annual statements.
+  A year has no revenue growth against it ([`gold/DESIGN.md`](../../gold/DESIGN.md), "`financials`").
 - Silver holds the older transition reports only after a full replay.
 
 ## Open Questions

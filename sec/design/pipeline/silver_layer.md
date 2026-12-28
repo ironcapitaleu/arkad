@@ -949,7 +949,7 @@ Measured in the Notes file `2025q3`, as the share of filings with the tag in `tx
 
 So the null rule for `tickers` matters: about one 10-K in three has no ticker. `sub.tsv` leaves
 `fye` empty in 171 of 23,459 filings, and `fy` and `fp` in 17,158. All 5,731 filings of the forms
-10-K, 10-Q, 10-KT, 10-QT, 20-F, and 40-F have `fy`, `fp`, and `fye`. The parse step counts the nulls per unit, so every backfill run reports them.
+10-K, 10-Q, 20-F, and 40-F have `fy`, `fp`, and `fye`. The parse step counts the nulls per unit, so every backfill run reports them.
 
 ## Processing
 

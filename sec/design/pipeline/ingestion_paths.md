@@ -2386,7 +2386,8 @@ Decided by the lead on 2026-10-28:
 
 - The SLA for the start is T+1, met with the daily index.
 - Both paths extract 10-K, 10-Q, 20-F, 40-F, and their amendments, from one shared constant. All
-  companies, with no company list. ADR 0213 adds 10-KT and 10-QT.
+  companies, with no company list.
+  [ADR 0213](../../../docs/adr/0213-both-paths-keep-transition-reports.md) says why the list also holds 10-KT and 10-QT.
 - The backfill runs once, by hand.
 - The `Extraction` facade, and `ingestion_mode` in the metadata.
 

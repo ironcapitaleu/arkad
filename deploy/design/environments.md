@@ -368,9 +368,9 @@ column per line of the statement. They follow these rules:
   is positive (`xbrl/DESIGN.md`, "Groups"). The views hold no "other" lines: the statement output
   type of `xbrl` computes them (`xbrl/DESIGN.md`, "\"Other\" Lines").
 - **Fiscal year.** A fiscal year ends on each `period_end` where `Revenue` or `NetIncome` has a
-  value with `quarters` 4. The column `fiscal_year_end` holds that date. A date where a 10-Q of
-  the entity ends and no annual report ends is no fiscal year end: some filers, such as utilities,
-  report twelve months in a 10-Q. In dev, 776 of 128,193 rows had such a date (2026-12-04).
+  value with `quarters` 4. The column `fiscal_year_end` holds that date. A date where a 10-Q or a
+  10-QT of the entity ends and no annual report ends is no fiscal year end: some filers, such as
+  utilities, report twelve months in a 10-Q. In dev, 776 of 128,193 rows had such a date (2026-12-04).
   `fiscal_year_end` labels a 52-53 week year by its exact end, such as 2025-09-27 for Apple. No
   column holds `fiscal_year` of `filings`: a year that appears only as a comparative column of a
   later report has no filing of its own.
