@@ -115,7 +115,7 @@ The read stops at:
 | `filed` | The report holds the figure, or two filed amounts give it as below | The amount in full units, not in thousands or millions |
 | `open` | Nobody has read the figure yet | Empty |
 | `no_such_line` | The report has no such line | Empty |
-| `no_single_value` | The report allows more than one figure, and none is the right one | Empty |
+| `no_single_value` | The report allows more than one figure, and none is the right one. Or no two filed amounts of one basis give the quarter | Empty |
 
 A `quarterly` row of a flow, such as `Revenue`, holds the amount of the quarter, never the year to date. A row of a
 balance, such as `Assets`, holds the amount at the end of the quarter.
@@ -124,7 +124,7 @@ If no report shows the amount of the quarter, subtract two filed amounts, such a
 The answer is then `filed`, and `accession` names the later report. Never copy our derived quarter. Two limits apply:
 
 - Both amounts must have the same basis. If the later report changes the basis or corrects the earlier months, use the
-  two amounts of one basis. If the filings do not show both, the answer is `no_single_value`. A difference below zero
+  two amounts of the newest basis that has both. If no basis has both, the answer is `no_single_value`. A difference below zero
   for a payment, such as `CapitalExpenditures`, is a sign of such a change
   ([ADR 0201](../docs/adr/0201-no-derived-capital-expenditures-below-zero.md)).
 - Earnings per share allow no subtraction, because the number of shares changes. If no report shows them for the

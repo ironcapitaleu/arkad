@@ -83,7 +83,8 @@ pub enum Answer {
     Open,
     /// The report has no such line.
     NoSuchLine,
-    /// The report allows more than one figure, and none is the right one.
+    /// The report allows more than one figure, and none is the right one. Or no two filed amounts of
+    /// one basis give the quarter.
     NoSingleValue,
 }
 
