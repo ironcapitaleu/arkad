@@ -10,20 +10,33 @@
 //! - `ARKAD_FILES_TABLE`: the files table, as `project.dataset.table`.
 //! - `ARKAD_FILES_BUCKET`: the bucket of the releases.
 //! - `GOLD_BUILD_ID`: the ID of the build that wrote the table.
+//! - `ARKAD_BENCHMARKS_BUCKET`: the private bucket of the benchmarks, optional.
+//!
+//! If the bucket of the benchmarks is set, the job scores the release against the answer key. It
+//! writes the report to that bucket, and warns if a figure is wrong or missing. A benchmark never
+//! stops a release. The log line with the scores names no company and no figure of the key.
 //!
 //! On Cloud Run (`CLOUD_RUN_JOB` is set), the job takes its access token from the metadata
 //! server. Elsewhere it takes the token of the local `gcloud` login. The job exits with status 1
-//! if a setting is missing or if the export fails, and then writes no pointer.
+//! if a setting is missing or if the export fails, and then writes no pointer. It exits with status
+//! 3 if it wrote the release, but the benchmark did not pass or the job did not read the answer key.
 
 use std::env;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use data_quality::PlausibilityReport;
-use gold::export::{LastReportError, Manifest, export, last_report, write_plausibility_report};
+use data_quality::benchmark::{BenchmarkReport, Scores};
+use gold::export::{
+    LastReportError, Manifest, export, last_report, new_benchmark_report, write_benchmark_report,
+    write_plausibility_report,
+};
 use gold::file_source::TableDataSource;
 use gold::file_source::implementations::table_data::constants::BIGQUERY_API_URL;
 use gold::release_store::GcsReleaseStore;
+use gold::shared::BuildId;
+use jiff::Timestamp;
+use jiff::tz::TimeZone;
 use storage::implementations::repository::gcs::constants::{GCS_STORAGE_URL, METADATA_SERVER_URL};
 use storage::implementations::repository::gcs::{
     AccessTokenSource, GcloudToken, MetadataToken, Url,
@@ -31,7 +44,8 @@ use storage::implementations::repository::gcs::{
 
 use json_log::init_logger;
 use settings::{
-    BUILD_ID_ENV_VAR, CLOUD_RUN_JOB_ENV_VAR, FILES_BUCKET_ENV_VAR, FILES_TABLE_ENV_VAR, Settings,
+    BENCHMARKS_BUCKET_ENV_VAR, BUILD_ID_ENV_VAR, CLOUD_RUN_JOB_ENV_VAR, FILES_BUCKET_ENV_VAR,
+    FILES_TABLE_ENV_VAR, Settings,
 };
 
 // The binary writes the log lines of the `sec` binaries, so it includes their logger instead of a
@@ -47,6 +61,11 @@ mod settings;
 #[global_allocator]
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// The exit code of a run that wrote the release but did not pass the benchmark. The workflow
+/// `daily-run` reads it from the task of the execution, deploys the release, and fails after the
+/// deploy hook.
+const BENCHMARK_NOT_PASSED_EXIT_CODE: u8 = 3;
+
 #[tokio::main]
 async fn main() -> ExitCode {
     let _guard = init_logger();
@@ -54,6 +73,7 @@ async fn main() -> ExitCode {
         env::var(FILES_TABLE_ENV_VAR).ok(),
         env::var(FILES_BUCKET_ENV_VAR).ok(),
         env::var(BUILD_ID_ENV_VAR).ok(),
+        env::var(BENCHMARKS_BUCKET_ENV_VAR).ok(),
     ) {
         Ok(settings) => settings,
         Err(error) => {
@@ -87,7 +107,7 @@ async fn main() -> ExitCode {
                 sha256 = %manifest.sha256,
             );
             log_plausibility(&release);
-            ExitCode::SUCCESS
+            ExitCode::from(exit_code(release.benchmark))
         }
         Err(error) => {
             tracing::error!(
@@ -105,6 +125,38 @@ struct Release {
     manifest: Manifest,
     report: PlausibilityReport,
     last_report: Result<Option<PlausibilityReport>, LastReportError>,
+    benchmark: BenchmarkResult,
+}
+
+/// The result of the benchmark of a release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BenchmarkResult {
+    /// The settings name no bucket of the benchmarks.
+    Off,
+    /// Every figure of the answer key is correct.
+    Passed,
+    /// A figure is wrong or missing, no figure of the key counts, or the job did not read the key.
+    NotPassed,
+}
+
+/// Returns the result of a benchmark that is on. `scores` is `None` if the job did not read the
+/// answer key.
+const fn benchmark_result(scores: Option<&Scores>) -> BenchmarkResult {
+    match scores {
+        Some(scores) if scores.is_all_correct() => BenchmarkResult::Passed,
+        Some(_) | None => BenchmarkResult::NotPassed,
+    }
+}
+
+/// Returns the exit code of a run that wrote the release.
+///
+/// The code is [`BENCHMARK_NOT_PASSED_EXIT_CODE`] if the benchmark ran and did not pass, and 0
+/// otherwise. A run without a release exits with 1.
+const fn exit_code(benchmark: BenchmarkResult) -> u8 {
+    match benchmark {
+        BenchmarkResult::Off | BenchmarkResult::Passed => 0,
+        BenchmarkResult::NotPassed => BENCHMARK_NOT_PASSED_EXIT_CODE,
+    }
 }
 
 /// Logs the companies of each plausibility check, and warns about each check that hits more
@@ -144,8 +196,64 @@ fn log_plausibility(release: &Release) {
     }
 }
 
-/// Builds the source and the store of the run, reads the last plausibility report, and exports the
-/// release.
+/// Reads the answer key and returns an empty benchmark report. If the read fails, the job warns and
+/// runs no benchmark.
+async fn start_benchmark(store: &GcsReleaseStore, bucket: &str) -> Option<BenchmarkReport> {
+    new_benchmark_report(store)
+        .await
+        .inspect_err(|error| {
+            tracing::warn!(
+                event = "answer_key_read_failed",
+                message = "The export job did not read the answer key, so it scores no figure",
+                bucket,
+                error = %error,
+            );
+        })
+        .ok()
+}
+
+/// Writes the benchmark report, and logs its scores. Warns if a figure of the key is wrong or
+/// missing, if no figure of the key counts, or if the write fails.
+async fn finish_benchmark(
+    store: &GcsReleaseStore,
+    bucket: &str,
+    build_id: &BuildId,
+    report: &BenchmarkReport,
+) {
+    let today = TimeZone::UTC.to_datetime(Timestamp::now()).date();
+    let folder = match write_benchmark_report(store, build_id, today, report).await {
+        Ok(folder) => folder,
+        Err(error) => {
+            tracing::warn!(
+                event = "benchmark_report_write_failed",
+                message = "The export job did not write the benchmark report",
+                error = %error,
+            );
+            "none".to_owned()
+        }
+    };
+    let scores = report.scores();
+    if scores.is_all_correct() {
+        tracing::info!(
+            event = "benchmark_passed",
+            message = "Every figure of the answer key is correct in the release",
+            scores = %scores,
+            bucket,
+            report = %folder,
+        );
+    } else {
+        tracing::warn!(
+            event = "benchmark_failed",
+            message = "A figure of the answer key is wrong, missing, or not read yet, or no figure counts",
+            scores = %scores,
+            bucket,
+            report = %folder,
+        );
+    }
+}
+
+/// Builds the source and the stores of the run, reads the last plausibility report and the answer
+/// key, exports the release, and writes the reports.
 async fn run(
     settings: &Settings,
     on_cloud_run: bool,
@@ -162,10 +270,24 @@ async fn run(
     let storage_url = Url::parse(GCS_STORAGE_URL)
         .expect("Given the hardcoded GCS storage URL, the parse should always succeed");
     let source = TableDataSource::new(&api_url, settings.table.clone(), Arc::clone(&token_source))?;
+    let benchmarks = match &settings.benchmarks_bucket {
+        Some(bucket) => {
+            let token_source = Arc::clone(&token_source);
+            let benchmark_store =
+                GcsReleaseStore::new(bucket.clone(), storage_url.clone(), token_source)?;
+            Some((benchmark_store, bucket))
+        }
+        None => None,
+    };
     let store = GcsReleaseStore::new(settings.bucket.clone(), storage_url, token_source)?;
     // The export replaces the pointer, so the read of the last release comes first.
     let last_report = last_report(&store).await;
-    let (manifest, report) = export(&source, &store, &settings.build_id).await?;
+    let mut benchmark = match &benchmarks {
+        Some((benchmark_store, bucket)) => start_benchmark(benchmark_store, bucket).await,
+        None => None,
+    };
+    let (manifest, report) =
+        export(&source, &store, &settings.build_id, benchmark.as_mut()).await?;
     // The release is complete without the report, so a failed write only warns.
     if let Err(error) = write_plausibility_report(&store, &manifest, &report).await {
         tracing::warn!(
@@ -174,9 +296,99 @@ async fn run(
             error = %error,
         );
     }
+    if let (Some((benchmark_store, bucket)), Some(benchmark)) = (&benchmarks, &benchmark) {
+        finish_benchmark(benchmark_store, bucket, &settings.build_id, benchmark).await;
+    }
+    let scores = benchmark.as_ref().map(BenchmarkReport::scores);
+    let benchmark = match &benchmarks {
+        Some(_) => benchmark_result(scores.as_ref()),
+        None => BenchmarkResult::Off,
+    };
     Ok(Release {
         manifest,
         report,
         last_report,
+        benchmark,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+
+    #[test]
+    fn should_pass_the_benchmark_when_every_figure_is_correct() {
+        let scores = Scores {
+            correct: 10,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = BenchmarkResult::Passed;
+
+        let result = benchmark_result(Some(&scores));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_pass_the_benchmark_when_a_figure_is_wrong() {
+        let scores = Scores {
+            correct: 9,
+            shown: 10,
+            in_key: 10,
+        };
+
+        let expected_result = BenchmarkResult::NotPassed;
+
+        let result = benchmark_result(Some(&scores));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_pass_the_benchmark_when_the_job_did_not_read_the_answer_key() {
+        let scores = None;
+
+        let expected_result = BenchmarkResult::NotPassed;
+
+        let result = benchmark_result(scores);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_zero_when_the_job_runs_no_benchmark() {
+        let benchmark = BenchmarkResult::Off;
+
+        let expected_result = 0;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_zero_when_the_benchmark_passed() {
+        let benchmark = BenchmarkResult::Passed;
+
+        let expected_result = 0;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_three_when_the_benchmark_did_not_pass() {
+        let benchmark = BenchmarkResult::NotPassed;
+
+        let expected_result = 3;
+
+        let result = exit_code(benchmark);
+
+        assert_eq!(result, expected_result);
+    }
 }
