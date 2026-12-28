@@ -276,6 +276,7 @@ ErrorKind
 │   └── Backend(BackendError)
 ├── Write(WriteError)
 │   ├── ConflictingWrite { reason }
+│   ├── DuplicateName { reason }
 │   ├── FailedIntegrityCheck { reason }
 │   └── Backend(BackendError)
 └── DowncastNotPossible

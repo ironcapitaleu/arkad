@@ -36,11 +36,11 @@ INSERT INTO access.api_keys
      created_at, last_used_at, revoked_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)";
 
-/// Counts the active keys of an account.
-pub const COUNT_ACTIVE_KEYS: &str = "
-SELECT count(*) AS active_keys
+/// Reads the names of the active keys of an account, without the key `$2`.
+pub const SELECT_OTHER_ACTIVE_NAMES: &str = "
+SELECT name
 FROM access.api_keys
-WHERE account_id = $1 AND revoked_at IS NULL";
+WHERE account_id = $1 AND key_id <> $2 AND revoked_at IS NULL";
 
 /// Revokes a key of an account, and keeps the first `revoked_at` of a revoked key.
 pub const REVOKE_KEY: &str = "
