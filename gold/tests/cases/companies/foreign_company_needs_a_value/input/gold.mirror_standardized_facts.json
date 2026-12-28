@@ -117,7 +117,7 @@
     "period_start": "2025-01-01",
     "period_end": "2025-12-31",
     "quarters": 4,
-    "unit": "USD",
+    "unit": "EUR",
     "value": 500,
     "rule": "us-gaap/alias/x@1",
     "restated": false,
