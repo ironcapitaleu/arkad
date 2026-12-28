@@ -120,7 +120,8 @@ WITH
         [],
         [STRUCT(1 AS sign, facts.rule, facts.inputs, facts.concept, FALSE AS year_to_date_difference)]
       ) AS sources,
-      FALSE AS has_other_lines_above
+      FALSE AS has_other_lines_above,
+      IF(facts.per_share, NULL, DATE_DIFF(facts.period_end, facts.period_start, DAY) + 1) AS days
     FROM periods
     JOIN facts
       ON facts.cik = periods.cik
@@ -177,7 +178,8 @@ WITH
       ) AS sources,
       -- The earlier value exceeds the later one with other filed lines, so the difference mixes two bases.
       earlier.value > later.value
-        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above
+        AND earlier.payment_elements IS DISTINCT FROM later.payment_elements AS has_other_lines_above,
+      DATE_DIFF(later.period_end, earlier.period_end, DAY) AS days
     FROM quarter_ends
     JOIN cumulative AS later
       ON later.cik = quarter_ends.cik
@@ -260,13 +262,16 @@ WITH
     -- Capital expenditures below zero in a derived quarter come from two values on two bases, or from a refund. The filings
     -- do not say which, so the quarter has no value. Its `trailing_value` stays, because the quarters of a year add up to the
     -- year. If the earlier value has other filed lines, the two bases are certain, and it has none.
+    -- The longest quarter has 17 weeks, or 119 days. A transition period of four months has 120 days or more, and one of two
+    -- months has 62 days or less. Silver gives both one quarter, but four such quarters are not twelve months.
     SELECT
-      line.* EXCEPT (is_on_two_bases, has_other_lines_above) REPLACE (
+      line.* EXCEPT (is_on_two_bases, has_other_lines_above, days) REPLACE (
         IF(line.is_on_two_bases, NULL, line.value) AS value,
         IF(line.is_on_two_bases, [], line.sources) AS sources
       ),
       CASE
         WHEN line.block = 'annual' OR line.has_other_lines_above THEN NULL
+        WHEN line.days NOT BETWEEN 75 AND 119 THEN NULL
         WHEN fourth.cik IS NULL THEN line.value
         ELSE fourth.trailing_value
       END AS trailing_value

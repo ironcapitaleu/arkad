@@ -1,0 +1,6 @@
+{
+  "description": "Each company has one filed value of one quarter. The values of 119 and 75 days have a trailing value. Those of 120 days, a transition period of four months, and of 74 days have none, but keep their value.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

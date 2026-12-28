@@ -1,0 +1,13 @@
+[
+  {
+    "cik": "0000000001",
+    "block": "quarterly",
+    "period_end": "2025-08-31",
+    "concept": "OperatingCashFlow",
+    "value": 120,
+    "derived": true,
+    "filing_id": "sec:0000000001-26-000001",
+    "filed": "2026-02-20",
+    "sources": []
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-01-01",
+    "period_end": "2025-06-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 300,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000001",
+    "concept": "OperatingCashFlow",
+    "period_start": "2025-01-01",
+    "period_end": "2025-08-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 420,
+    "rule": "us-gaap/alias/operating-cash-flow@1",
+    "filing_id": "sec:0000000001-26-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  }
+]
