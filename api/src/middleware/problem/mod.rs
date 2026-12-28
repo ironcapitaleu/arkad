@@ -20,7 +20,8 @@ use crate::middleware::request_id::RequestId;
 ///
 /// The problem response keeps every header of the error response but `Content-Type` and
 /// `Content-Length`, such as the `Retry-After` of a `429`. If the error has a
-/// [`challenge`](ApiError::challenge), the response carries it in the `WWW-Authenticate` header.
+/// [`challenge`](ApiError::challenge), the response carries it in the `WWW-Authenticate` header,
+/// unless the error response already has that header.
 pub async fn render_problem(request: Request, next: Next) -> Response {
     let request_id = request.extensions().get::<RequestId>().cloned();
     let response = next.run(request).await;
@@ -36,7 +37,9 @@ pub async fn render_problem(request: Request, next: Next) -> Response {
         }
     }
     if let Some(challenge) = error.challenge() {
-        headers.insert(WWW_AUTHENTICATE, HeaderValue::from_static(challenge));
+        headers
+            .entry(WWW_AUTHENTICATE)
+            .or_insert(HeaderValue::from_static(challenge));
     }
     problem_response
 }
@@ -55,6 +58,16 @@ mod tests {
 
     use super::*;
     use crate::error::not_found;
+
+    /// Answers with [`ApiError::MissingCredentials`] and a `WWW-Authenticate` header of its own.
+    async fn own_challenge() -> Response {
+        let mut response = ApiError::MissingCredentials.into_response();
+        response.headers_mut().insert(
+            WWW_AUTHENTICATE,
+            HeaderValue::from_static(r#"Bearer realm="mcp""#),
+        );
+        response
+    }
 
     /// Answers with [`ApiError::RateLimited`], a `Retry-After` header, and a `Content-Type` that
     /// the problem body replaces.
@@ -96,6 +109,31 @@ mod tests {
                 .cloned()
                 .collect::<Vec<_>>(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_keep_the_challenge_of_the_error_response_when_the_error_also_has_one() {
+        let router = Router::new()
+            .fallback(own_challenge)
+            .layer(from_fn(render_problem));
+        let request = Request::get("/mcp").body(Body::empty()).expect(
+            "Given a hardcoded method and path, building the request should always succeed",
+        );
+
+        let expected_result = vec![HeaderValue::from_static(r#"Bearer realm="mcp""#)];
+
+        let response = router
+            .oneshot(request)
+            .await
+            .expect("Given the router's infallible service, calling it should always succeed");
+        let result = response
+            .headers()
+            .get_all(WWW_AUTHENTICATE)
+            .iter()
+            .cloned()
+            .collect::<Vec<_>>();
 
         assert_eq!(result, expected_result);
     }
