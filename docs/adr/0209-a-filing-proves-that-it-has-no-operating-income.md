@@ -40,7 +40,7 @@ Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code o
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the calculation linkbase, the facts, and the labels** | 445 proofs. The labels of the income statements name no operating result of the company in any of them |
+| **A (chosen): the calculation linkbase, the facts, and the labels** | 444 proofs. The labels of the income statements name no operating result of the company in any of them |
 | B: no fact with the element | Also covers each filer with the line under another element. Eastman Chemical shows earnings before interest and tax, with its own meaning (0000915389-24-000016) |
 | C: A without the labels | SWK Holdings labels a cost total "Income from operations" (0001552781-24-000162), and Monarch Casino a gross profit (0001558370-24-002025). C gives both the wrong reason |
 | D: a list of companies | Goes out of date when a filer changes its statement |
