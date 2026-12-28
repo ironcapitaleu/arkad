@@ -363,6 +363,28 @@ mod tests {
     }
 
     #[test]
+    fn should_count_only_the_last_day_as_today_when_a_source_has_calls_on_two_days() {
+        let days = last_days(at("2026-10-30T14:31:39Z"));
+        let limits = sample_plan_limits().for_call(AccountPlan::Free, Channel::ApiKey);
+        let resets_at = at("2026-10-31T00:00:00Z");
+        let source_usages =
+            [(date(2026, 10, 29), 5), (date(2026, 10, 30), 3)].map(|(day, calls)| SourceUsage {
+                source: CallSource::ConnectedApp,
+                day,
+                calls,
+                day_rejected: 0,
+                minute_rejected: 0,
+            });
+
+        let expected_result = (3, 8);
+
+        let usage = usage(&days, &[], &limits, resets_at, &source_usages, &[]);
+        let result = (usage.sources[0].calls_today, usage.sources[0].calls);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_return_0_calls_for_a_day_without_a_count() {
         let account_id = AccountId::from_uuid(Uuid::from_u128(1));
         let counted = [DailyUsage {

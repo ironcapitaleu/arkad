@@ -54,6 +54,9 @@ of this route now returns them:
 4. **The route answers `501` without the store of the counts or of the keys.** An empty list would
    say that the account has no key.
 
+The two points of "Consequences" below hold for `days` only. `sources` shows the numbers per key and
+the rejected calls.
+
 The daily and the per-minute limit stay numbers of the account. A removal or a rename of one of these
 fields is a break under [ADR 0119](0119-breaking-changes-to-v1.md).
 
