@@ -40,6 +40,25 @@ The choice binds STA-1167, and each later address of `/mcp`.
    ([STA-1172](https://linear.app/state-machine/issue/STA-1172), accessed 2026-12-28). The agent that
    leads the MCP project set this limit.
 
+## Amendment 1: What Ends the Access of a Client
+
+Date: 2026-12-28. Decided by the agent that wrote the guide `api/docs/mcp.md`.
+
+This ADR says "disconnect" for a revoked grant on Supabase. The local test in "Sources" sent
+`DELETE /user/oauth/grants` for the person. A disconnect in Claude or ChatGPT is another step, and no
+test shows that it revokes the grant. The website has no page to revoke a grant. So a person cannot end
+the access of a foreign client alone.
+
+If a person allowed a foreign client, a maintainer deletes the client in Supabase.
+
+A local test on 2026-12-28 with the image `supabase/gotrue:v2.200.0` and a Postgres 17 shows the effect.
+A refresh worked before the deletion. After it, Supabase Auth refused each of these requests with `400`:
+
+- A refresh at `/oauth/token` with the ID of the client, without an ID, and with the ID of another client.
+- A refresh at `/token`, the route for a website sign-in, with and without the ID of the client.
+
+The last token still worked on Supabase Auth.
+
 ## Options Considered
 
 | Option for the OAuth server | Effect |

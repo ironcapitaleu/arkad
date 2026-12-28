@@ -61,13 +61,14 @@ To end the access, disconnect the connector in the client. In Claude:
 
 On a Team or Enterprise plan, `Remove` ends the access of every member
 ([Remove a connector](https://claude.com/docs/connectors/custom/add-unlisted#remove-a-connector),
-accessed 2026-12-28).
+accessed 2026-12-28). After a disconnect or a removal, the last token of the client can work for one more
+hour.
 
 The website has no list of the clients that you allowed. If you allowed the wrong client, disconnecting
 is not enough, because a foreign client can keep its access. Send a maintainer the name and the host
 that the page showed, and the time when you selected `Allow`. The maintainer deletes the client in
-Supabase, under "Authentication", then "OAuth Apps". This ends the access of every person who uses
-this entry. The last token of the client can work for one more hour.
+Supabase, under "Authentication", then "OAuth Apps". The client then loses its access to the account of
+every person who allowed it. Its last token can work for one more hour.
 
 ## Create a Key
 
