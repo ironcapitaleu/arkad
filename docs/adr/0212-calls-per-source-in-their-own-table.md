@@ -22,12 +22,14 @@ that a limit rejects leaves no trace.
 
 ## Decision
 
-1. **A new table, `access.api_usage_by_source`, holds the counts per account, source, and UTC day:**
-   the allowed calls, and the calls that each limit rejected. A source is an API key, or all
-   connected apps together.
+1. **A new table, `access.api_usage_by_source`, holds the counts per account, call source, and UTC
+   day:** the allowed calls, and the calls that each limit rejected. A call source, or source, is an
+   API key, or all connected apps together.
 2. **The counts never decide on a call.** If a count fails, the API logs it, and the call goes on.
 3. **The count runs at the same time as the handler, in its own task.** The response waits for it
-   for 250 ms at most. A count that takes longer goes on after the response.
+   for 250 ms at most. A count that takes longer goes on after the response. At most 4 counts per
+   instance hold a connection at the same time, so slow counts leave the other connections of the
+   pool to `QuotaStore`.
 4. **A new port, `SourceUsageStore`, writes and lists the counts.** `QuotaStore` stays unchanged.
 5. **Calls of the website are not in the table.**
 6. **A row stays 400 days**, as the rows of `access.api_usage` do

@@ -1,6 +1,16 @@
 //! # Postgres Source Usage Store Constants
 //!
-//! Provides the SQL of the [`PgSourceUsageStore`](super::PgSourceUsageStore).
+//! Provides the SQL of the [`PgSourceUsageStore`](super::PgSourceUsageStore), and the limits on the
+//! counts that run at the same time.
+
+use std::time::Duration;
+
+/// The most counts that hold a connection at the same time. The quota store shares the pool, so the
+/// other connections stay free for it.
+pub const MAX_RUNNING_COUNTS: usize = 4;
+
+/// The longest time that a count waits for its turn.
+pub const COUNT_TURN_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Adds one call to the counts of its account, source, and UTC day.
 ///

@@ -200,7 +200,9 @@ the account, channel, and day, so calls at the same time wait on each other, and
   the Postgres tests bind a time, so the contract checks can choose the day and the minute.
 
 `PgSourceUsageStore` counts the same call for its call source with a second upsert, at the same time
-as the handler. It also counts a rejected call. If that count fails, the quota step logs the `warn`
+as the handler. It also counts a rejected call. The count runs in its own tokio task, and the response
+waits for it for 250 ms at most. At most 4 counts per instance hold a connection of the shared pool
+at the same time, so slow counts cannot block `PgQuotaStore`. If a count fails, the quota step logs the `warn`
 event `api_source_count_failed`, and the call goes on.
 
 `main` builds one `PgPool` from `DATABASE_URL` and passes `PgApiKeyRepository`,

@@ -1,6 +1,6 @@
 //! # Source Usage Store
 //!
-//! Provides [`SourceUsageStore`], the port that counts the API calls of an account per source.
+//! Provides [`SourceUsageStore`], the port that counts the API calls of an account per call source.
 
 use async_trait::async_trait;
 use jiff::civil::Date;
@@ -10,7 +10,7 @@ use crate::shared::account_id::AccountId;
 use crate::shared::counted_call::CountedCall;
 use crate::shared::source_usage::SourceUsage;
 
-/// Counts the API calls of an account per source and UTC day, for the account area.
+/// Counts the API calls of an account per call source and UTC day, for the account area.
 ///
 /// The counts never decide on a call. A [`QuotaStore`](crate::traits::quota_store::QuotaStore)
 /// does that.

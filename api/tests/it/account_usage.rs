@@ -155,10 +155,11 @@ async fn should_count_no_source_when_the_website_reads_the_usage() {
     let source_usage_store = Arc::new(FakeSourceUsageStore::default());
     let state = state(&store).with_source_usage_store(Arc::clone(&source_usage_store) as _);
 
-    let expected_result = Ok(Vec::new());
+    let expected_result = (StatusCode::OK, Ok(Vec::new()));
 
-    let _ = get_usage(state, LOGIN_TOKEN).await;
-    let result = source_usage_store.list_since(account_id(), Date::MIN).await;
+    let (status, _) = get_usage(state, LOGIN_TOKEN).await;
+    let counts = source_usage_store.list_since(account_id(), Date::MIN).await;
+    let result = (status, counts);
 
     assert_eq!(result, expected_result);
 }

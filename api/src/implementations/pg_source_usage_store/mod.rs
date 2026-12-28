@@ -5,14 +5,17 @@
 //!
 //! ## Modules
 //!
-//! - [`constants`]: The SQL of the store.
+//! - [`constants`]: The SQL of the store, and the limits on the counts that run at the same time.
 
 use std::fmt::Display;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use jiff::civil::Date;
 use storage::implementations::repository::postgres::{PgPool, PgRow, Type};
-use storage::{ReadError, WriteError};
+use storage::{BackendError, ReadError, WriteError};
+use tokio::sync::{Semaphore, SemaphorePermit};
+use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::implementations::invalid_column;
@@ -26,22 +29,38 @@ use crate::traits::source_usage_store::SourceUsageStore;
 
 pub mod constants;
 
-use constants::{COUNT, SELECT_SINCE};
+use constants::{COUNT, COUNT_TURN_TIMEOUT, MAX_RUNNING_COUNTS, SELECT_SINCE};
 
 /// The [`SourceUsageStore`] that counts the calls in the Postgres table
 /// `access.api_usage_by_source`.
 ///
 /// Each count is one upsert, so no count is lost when calls run at the same time.
+///
+/// At most [`MAX_RUNNING_COUNTS`] counts of a store and its clones hold a connection at the same
+/// time. So slow counts never take every connection of the pool. A count that waits longer than
+/// [`COUNT_TURN_TIMEOUT`] for its turn fails.
 #[derive(Debug, Clone)]
 pub struct PgSourceUsageStore {
     pool: PgPool,
+    turns: Arc<Semaphore>,
 }
 
 impl PgSourceUsageStore {
     /// Creates a store on the database of `pool`.
     #[must_use]
-    pub const fn new(pool: PgPool) -> Self {
-        Self { pool }
+    pub fn new(pool: PgPool) -> Self {
+        Self {
+            pool,
+            turns: Arc::new(Semaphore::new(MAX_RUNNING_COUNTS)),
+        }
+    }
+
+    /// Waits until fewer than [`MAX_RUNNING_COUNTS`] counts run.
+    async fn turn(&self) -> Result<SemaphorePermit<'_>, WriteError> {
+        timeout(COUNT_TURN_TIMEOUT, self.turns.acquire())
+            .await
+            .map_err(|_elapsed| no_turn("too many counts run at the same time"))?
+            .map_err(no_turn)
     }
 }
 
@@ -60,6 +79,7 @@ impl SourceUsageStore for PgSourceUsageStore {
             Some(Window::Day) => (0, 1, 0),
             Some(Window::Minute) => (0, 0, 1),
         };
+        let _turn = self.turn().await?;
         let client = self.pool.client().await?;
         client
             .execute(
@@ -116,6 +136,13 @@ fn count_column(row: &PgRow, name: &str) -> Result<u32, ReadError> {
     u32::try_from(count).map_err(invalid_read)
 }
 
+/// Returns the write error of a count that got no turn.
+fn no_turn(reason: impl Display) -> WriteError {
+    WriteError::from(BackendError::failed_operation(format!(
+        "The count got no turn, {reason}"
+    )))
+}
+
 /// Returns the read error of a column whose value the record type rejects.
 fn invalid_read(error: impl Display) -> ReadError {
     ReadError::from(invalid_column(error))
@@ -131,7 +158,12 @@ fn invalid_write(error: impl Display) -> WriteError {
 // accounts while it runs. Clippy cannot see that the lock guards the database.
 #[allow(clippy::significant_drop_tightening)]
 mod tests {
+    use std::time::Duration;
+
+    use jiff::civil::date;
     use pretty_assertions::assert_eq;
+    use tokio::task::JoinSet;
+    use tokio::time::sleep;
 
     use super::*;
     use crate::tests::contracts::source_usage_store as contract;
@@ -173,6 +205,52 @@ mod tests {
     #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
     async fn should_count_every_call_when_calls_run_at_the_same_time() {
         run_check!(should_count_every_call_when_calls_run_at_the_same_time);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    #[ignore = "needs DATABASE_URL: a database with the migrations of supabase/migrations"]
+    async fn should_leave_a_connection_free_when_a_lock_holds_every_count() {
+        let database = test_database().await;
+        let store = PgSourceUsageStore::new(database.pool.clone());
+        let mut client = database
+            .pool
+            .client()
+            .await
+            .expect("Given a reachable test database, a connection should always open");
+        let transaction = client
+            .transaction()
+            .await
+            .expect("Given an open connection, the BEGIN should always succeed");
+        transaction
+            .execute("LOCK TABLE access.api_usage_by_source", &[])
+            .await
+            .expect("Given the rights of the postgres role, the lock should always succeed");
+        let call = CountedCall {
+            account_id: AccountId::from_uuid(Uuid::from_u128(1)),
+            source: CallSource::ConnectedApp,
+            day: date(2026, 11, 2),
+            weight: 1,
+            rejected_by: None,
+        };
+        // More counts than the 8 connections of the test pool.
+        let mut counts = JoinSet::new();
+        for _ in 0..20 {
+            let store = store.clone();
+            counts.spawn(async move { store.count(call).await });
+        }
+        sleep(Duration::from_millis(500)).await;
+
+        let expected_result = true;
+
+        let result = timeout(Duration::from_secs(1), database.pool.client())
+            .await
+            .is_ok_and(|client| client.is_ok());
+        // The drop rolls the transaction back, so the counts end before the next test starts.
+        drop(transaction);
+        drop(client);
+        counts.join_all().await;
+
+        assert_eq!(result, expected_result);
     }
 
     // The retention job of `supabase/migrations` deletes the rows of this store, so its test runs

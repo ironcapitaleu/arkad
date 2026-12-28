@@ -124,8 +124,8 @@ pub async fn enforce_quota(
 
 /// Counts `counted_call` for its source, or logs the cause if the count fails.
 ///
-/// The count runs in its own task. So it goes on if the client disconnects, or if it takes longer
-/// than [`SOURCE_COUNT_WAIT`], when this function returns.
+/// The count runs in its own task. This function returns after [`SOURCE_COUNT_WAIT`] at the latest.
+/// The task goes on after that, and also if the client disconnects.
 async fn count_source(
     source_usage_store: Option<Arc<dyn SourceUsageStore>>,
     counted_call: Option<CountedCall>,
