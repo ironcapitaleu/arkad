@@ -1022,7 +1022,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_mirror_not_reported` | Less than 1 GB, an estimate | A dry run on 2026-12-28 gives 0.02 GB for the 3 columns of `mirror_filings`, and no size for an external table. The files of the current filing units of `findings` take about 3 MB on disk, and those of all units 52 MB. BigQuery bills the columns without compression, so the bytes are larger than on disk. The read of `silver.unit_manifests` is part of step 7 too, which bills 0.05 GB in total | 20 GB |
+| 8. `build_mirror_not_reported` | Less than 1 GB, an estimate | A dry run gives no size for an external table. The query `findings_per_kind_and_year.sql` in `sec/queries/silver_review/` reads more columns of all current units of `findings`, the series units included, and billed 0.6 GB on 2026-12-04. The 3 columns of `mirror_filings` add 0.02 GB, and `silver.unit_manifests` adds at most 0.05 GB | 20 GB |
 | 9. `build_tickers` | 0.02 GB | | 10 GB |
 | 10. `build_companies` | 0.18 GB | | 10 GB |
 | 11. `build_filings` | 0.05 GB | | 10 GB |
