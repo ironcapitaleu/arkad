@@ -65,7 +65,7 @@ impl JwtClaims for SupabaseClaims {
     ///
     /// Returns [`TokenError::ExpiredToken`] if `now` is more than 30 seconds past `exp`.
     /// Returns [`TokenError::InvalidSubject`] if `sub` is not a UUID. Returns
-    /// [`TokenError::InvalidClaim`] if a claim is missing, or if `iss` differs from `issuer`, `aud`
+    /// [`TokenError::InvalidClaim`] if a claim other than `client_id` is missing, or if `iss` differs from `issuer`, `aud`
     /// lacks `authenticated`, `role` is not `authenticated`, or `is_anonymous` is not `false`.
     fn check(self, issuer: &str, now: Timestamp) -> Result<VerifiedToken, TokenError> {
         let expires_at = Self::check_expiry(self.exp, now)?;

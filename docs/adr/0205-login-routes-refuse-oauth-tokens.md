@@ -54,9 +54,10 @@ disconnects the client.
   website sign-in lacked it. A real new token and a real refreshed token of the hosted project must
   show the same before people use the OAuth sign-in. `check_access` treats a token without the claim
   as a sign-in on our website.
-- How to limit what an OAuth client can do on Supabase itself. In the same test, its token was able to
-  change the account of the person on the Auth API. This decision does not cover that. It needs an
-  answer before the OAuth server goes on.
+- How to make sure that an OAuth client cannot change the account of the person on Supabase itself. The
+  check of `client_id` alone does not ensure this, so the check alone is not enough. The OAuth server
+  stays off until [STA-1169](https://linear.app/state-machine/issue/STA-1169), accessed 2026-12-28, is
+  done.
 
 ## Sources
 
@@ -64,3 +65,6 @@ disconnects the client.
   accessed 2026-12-27): the claims of an OAuth token.
 - `api/src/routes/v1/mod.rs` and `api/src/middleware/authentication/access_check/mod.rs` at `d3542a6`.
 - `supabase/config.toml` at `d3542a6`: the OAuth server is off.
+- A local test on 2026-12-27: the image `supabase/gotrue:v2.186.0` with
+  `GOTRUE_OAUTH_SERVER_ENABLED=true` and a Postgres 16. A client registered itself, the person agreed,
+  and `POST /oauth/token` issued a token and refreshed it.
