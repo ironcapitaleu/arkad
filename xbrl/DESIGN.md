@@ -999,6 +999,20 @@ this sum. The linkbase, if the filing has one, must add
 line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
+#### One Amount for Basic and Diluted Earnings per Share
+
+Some filers report one amount for both, but with only one of the two elements. Costamare reports 2.86 USD for 2025 as
+`EarningsPerShareBasic`, with the label "Earnings per common share, basic and diluted". `core::shared_amount::add_shared_amounts`
+gives this amount to both standard concepts
+([ADR 0215](../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). It runs before the rule of the share
+classes, and needs three things:
+
+- A label of the element names both. Only `and`, `&`, `/`, or `and fully` can stand between the words `basic` and `diluted`.
+- The filing reports the other amount in no period and for no class of shares. Iridium has such a label, and also files a
+  diluted amount. The filing also reports no part that belongs only to the other amount, such as the diluted amount of the
+  continuing operations. A part that stands for both amounts does not count.
+- The filed amount has no dimension and no conflict.
+
 #### Earnings per Share of a Share Class
 
 Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
@@ -3944,6 +3958,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
+- `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
+  is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing

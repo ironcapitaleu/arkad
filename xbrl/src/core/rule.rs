@@ -71,6 +71,10 @@ impl RuleId {
     /// `us-gaap/share-class/earnings-per-share-diluted@1`. Its value has a scope, so it gives way to a filed total.
     pub const SHARE_CLASS_KIND: &'static str = "share-class";
 
+    /// The kind of a rule that takes one filed amount for two concepts, because the label of the filer names both, as in
+    /// `us-gaap/shared-amount/earnings-per-share-diluted@1`. Its value counts as a filed total.
+    pub const SHARED_AMOUNT_KIND: &'static str = "shared-amount";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 
