@@ -149,18 +149,12 @@ mod tests {
         findings_with_sums(facts, &sums)
     }
 
-    /// Returns the findings for the basic and for the diluted amount.
-    fn both_unreported() -> Vec<Finding> {
-        vec![
-            Finding::NotReported {
-                filing: filing(),
-                concept: PerShareConcept::EarningsPerShareBasic.element(),
-            },
-            Finding::NotReported {
-                filing: filing(),
-                concept: PerShareConcept::EarningsPerShareDiluted.element(),
-            },
-        ]
+    /// Returns the finding that the filing reports no `concept`.
+    fn not_reported(concept: PerShareConcept) -> Finding {
+        Finding::NotReported {
+            filing: filing(),
+            concept: concept.element(),
+        }
     }
 
     fn findings_with_sums(facts: &[AsIsFact], sums: &[CalculationArc]) -> Vec<Finding> {
@@ -174,7 +168,10 @@ mod tests {
     fn should_prove_both_amounts_when_the_filing_has_a_net_income_and_no_amount_per_share() {
         let facts = facts_of(&[NET_INCOME, "CommonStockParOrStatedValuePerShare"]);
 
-        let expected_result = both_unreported();
+        let expected_result = vec![
+            not_reported(PerShareConcept::EarningsPerShareBasic),
+            not_reported(PerShareConcept::EarningsPerShareDiluted),
+        ];
 
         let result = findings(&facts, NET_INCOME);
 
@@ -227,7 +224,10 @@ mod tests {
         let line = "NetIncomeLossAvailableToCommonStockholdersBasic";
         let facts = facts_of(&[line]);
 
-        let expected_result = both_unreported();
+        let expected_result = vec![
+            not_reported(PerShareConcept::EarningsPerShareBasic),
+            not_reported(PerShareConcept::EarningsPerShareDiluted),
+        ];
 
         let result = findings(&facts, line);
 
@@ -308,8 +308,19 @@ mod tests {
     }
 
     #[test]
-    fn should_find_no_average_number_when_the_name_holds_an_average_price() {
-        let name = "ShareBasedCompensationWeightedAverageExercisePrice";
+    fn should_find_no_average_number_when_the_share_words_stand_before_the_average() {
+        let name = "ShareBasedCompensationArrangementByShareBasedPaymentAwardOptionsOutstandingWeightedAverageExercisePrice";
+
+        let expected_result = false;
+
+        let result = is_average_number(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_no_average_number_when_the_name_holds_an_average_price_of_shares() {
+        let name = "EmployeeStockOwnershipPlanESOPWeightedAveragePurchasePriceOfSharesPurchased";
 
         let expected_result = false;
 

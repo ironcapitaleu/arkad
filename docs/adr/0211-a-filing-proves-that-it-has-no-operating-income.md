@@ -84,8 +84,12 @@ Two have earnings per share in another filing: Tri Pointe Homes before its takeo
 
 Consequences:
 
-- Two kinds of filing prove nothing, so their empty value has no reason. One holds a net income per share of an acquired company. The
-  other holds an average number of shares for a plan of its parent.
+- Some correct filings prove nothing, so their empty value has no reason. Examples:
+  - A filing with a net income per share of an acquired company.
+  - A filing with an average number of shares for a plan of its parent.
+  - A filing with a text that says why it reports no earnings per share.
+- Without the rule for texts, two more filings give the proof, and both are wrong: TV Channels Network (0001952670-26-000018) and
+  Global Asset Management Group (0001477932-26-005182).
 - `TRANSFORM_VERSION` goes to 85. Stored units get the finding only after a full replay.
 
 ## Options Considered
