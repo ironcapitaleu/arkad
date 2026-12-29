@@ -307,7 +307,8 @@ A child of a closed group can count as **zero if absent**. Most filers have no t
 noncontrolling interest, and no exchange rate effect, and they report no zero for it. If such a
 child has no value for the period, the group uses zero. `ExchangeRateEffect` is an exception: with
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
-Group"). The field `zero_if_absent` of `Placement::Child` records it
+Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines
@@ -743,7 +744,8 @@ So the check of that group is skipped for that period.
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
 be the parent, the start, or a child. A child that is zero if absent counts as known, except
-`ExchangeRateEffect` (see below).
+`ExchangeRateEffect` (see below), and except a noncontrolling interest near a value of the kind `replaced-total`
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
   entity.
@@ -2783,7 +2785,8 @@ candidate.
 
 A replacing value and a filed `NetIncomeLoss` give no fourth quarter, because the filed one can hold the net income of all owners.
 `core::dedup::Coverage` holds this rule. For a period that ends at most 371 days before or after one with a replacing value, a missing
-noncontrolling interest does not count as zero. So `core/roll-up` does not give the net income of all owners to the parent there.
+noncontrolling interest does not count as zero. So `core/roll-up` does not give the net income of all owners to the parent there. If the
+period has a net income of the parent of another kind, the interest still counts as zero, so `NetIncome` keeps its value.
 
 **A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks

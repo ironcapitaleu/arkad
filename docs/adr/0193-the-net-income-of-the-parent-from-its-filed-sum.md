@@ -93,7 +93,8 @@ report the net income of the parent as the income for common shareholders. NextD
 4. **A replacing value has its own rule,** `us-gaap/replaced-total/net-income-attributable-to-parent@1`. It gives no fourth quarter,
    and no other difference, with a filed `NetIncomeLoss`, because that amount can hold the net income of all owners. Near such a
    value, a missing noncontrolling interest does not count as zero, so `core/roll-up` does not give the same quarter again. Near
-   means that the two periods end at most 371 days apart, the longest fiscal year.
+   means that the two periods end at most 371 days apart, the longest fiscal year. If the period has a net income of the
+   parent of another kind, the interest still counts as zero.
 5. **A line of temporary equity counts only if a text names a noncontrolling or minority interest.** The redeemable shares of the
    parent are also temporary equity. Metal Sky Star Acquisition adds their accretion as
    `TemporaryEquityInterestInSubsidiaryEarnings` (0001493152-26-023814).
@@ -126,6 +127,16 @@ compares each of the 58 periods with the release:
   same way in both. Hawaiian Electric Industries does not. Its quarterly report names the preferred stock "of subsidiaries"
   (0000354707-26-000037), and its annual report names no subsidiary (0000354707-26-000008). So the annual value stays, and decision 4
   stops the quarter.
+- **Values that decision 4 removes.** A count read the annual and quarterly reports of the 22 companies from `companyfacts`, for all
+  years. `companyfacts` holds no labels and no calculations, so the count is an estimate. It finds nine periods in which the net
+  income of the parent has no value, and none of the nine values is right:
+  - Four fourth quarters: Xeriant (fiscal years 2022 and 2024), Hapi Metaverse (2019), and MicroCloud Hologram (2021). Each one
+    subtracts an income of all owners from an income of the parent, or the reverse.
+  - Five periods with only a `ProfitLoss`: two half years of MicroCloud Hologram, two quarters of Sharing Economy International, and
+    nine months of Sparta Commercial Services. The value was the net income of all owners.
+
+  The count does not see a company that names the same line in two ways, such as Hawaiian Electric Industries. Decision 4 takes no value
+  of `NetIncome` from a period with a filed, proven, or subtracted net income of the parent.
 - **A guard for every proven value** would also stop right quarters. Freeport-McMoRan, American International Group, and Realty
   Income report the parent under `NetIncomeLoss` in one of the two reports. The other report has only a proven amount. So a proven value that fills a gap still fits a filed one.
 - **Benchmark.** The comparison read the net income of the parent of each benchmark company. No score falls, and no correct figure

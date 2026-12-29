@@ -123,6 +123,7 @@ mod tests {
     use std::str::FromStr;
 
     use bigdecimal::BigDecimal;
+    use jiff::civil::Date;
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -267,28 +268,34 @@ mod tests {
     const FILED_TOTAL: &str = "us-gaap/alias/net-income-attributable-to-parent@1";
     const REPLACED_TOTAL: &str = "us-gaap/replaced-total/net-income-attributable-to-parent@1";
 
-    /// Returns the net income of the parent and of all owners for the year and the nine months. `nine_months_rule` and
-    /// `year_rule` give the net income of the parent.
-    fn net_incomes(nine_months_rule: &str, year_rule: &str) -> Vec<Candidate> {
-        let parent = IncomeStatementConcept::NetIncomeAttributableToParent.element();
-        let all_owners = IncomeStatementConcept::NetIncome.element();
-        let with_rule = |candidate: Candidate, rule: &str| Candidate {
+    const PARENT: CanonicalElementKind =
+        IncomeStatementConcept::NetIncomeAttributableToParent.element();
+    const ALL_OWNERS: CanonicalElementKind = IncomeStatementConcept::NetIncome.element();
+
+    /// Returns `candidate` with the rule `rule`.
+    fn with_rule(candidate: Candidate, rule: &str) -> Candidate {
+        Candidate {
             rule: RuleId::from_str(rule).expect(
                 "Given a hardcoded rule ID in the documented form, the parse should always succeed",
             ),
             ..candidate
-        };
+        }
+    }
+
+    /// Returns the net income of the parent and of all owners for the year and the nine months. `nine_months_rule` and
+    /// `year_rule` give the net income of the parent.
+    fn net_incomes(nine_months_rule: &str, year_rule: &str) -> Vec<Candidate> {
         vec![
             with_rule(
-                value(&annual_report(), parent, nine_months(), "67000000"),
+                value(&annual_report(), PARENT, nine_months(), "67000000"),
                 nine_months_rule,
             ),
             with_rule(
-                value(&annual_report(), parent, fiscal_year(), "100000000"),
+                value(&annual_report(), PARENT, fiscal_year(), "100000000"),
                 year_rule,
             ),
-            value(&annual_report(), all_owners, nine_months(), "70000000"),
-            value(&annual_report(), all_owners, fiscal_year(), "100000000"),
+            value(&annual_report(), ALL_OWNERS, nine_months(), "70000000"),
+            value(&annual_report(), ALL_OWNERS, fiscal_year(), "100000000"),
         ]
     }
 
@@ -298,10 +305,7 @@ mod tests {
             .series
             .facts
             .into_iter()
-            .filter(|fact| {
-                fact.concept == IncomeStatementConcept::NetIncomeAttributableToParent.element()
-                    && fact.period == fourth_quarter()
-            })
+            .filter(|fact| fact.concept == PARENT && fact.period == fourth_quarter())
             .map(|fact| fact.value)
             .collect()
     }
@@ -344,36 +348,96 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[test]
-    fn should_give_the_net_income_of_all_owners_to_the_parent_when_the_other_owners_are_two_years_older()
-     {
-        let parent = IncomeStatementConcept::NetIncomeAttributableToParent.element();
-        let two_years_before = Period::Duration(
-            Duration::from_dates(date(2021, 9, 26), date(2022, 9, 24))
+    /// Returns each value of `wanted` for [`fiscal_year`], in a series with one other value for the year: `given`, which is 100 million.
+    /// A value that replaces a filed total ends on `end`, a year after `start`.
+    fn values_near_other_owners(
+        wanted: CanonicalElementKind,
+        given: CanonicalElementKind,
+        start: Date,
+        end: Date,
+    ) -> Vec<BigDecimal> {
+        let other_year = Period::Duration(
+            Duration::from_dates(start, end)
                 .expect("Given an end after the start, the creation should always succeed"),
         );
         let candidates = vec![
-            Candidate {
-                rule: RuleId::from_str(REPLACED_TOTAL).expect(
-                    "Given a hardcoded rule ID in the documented form, the parse should always succeed",
-                ),
-                ..value(&annual_report(), parent, two_years_before, "67000000")
-            },
-            value(
-                &annual_report(),
-                IncomeStatementConcept::NetIncome.element(),
-                fiscal_year(),
-                "100000000",
+            with_rule(
+                value(&annual_report(), PARENT, other_year, "67000000"),
+                REPLACED_TOTAL,
+            ),
+            with_rule(
+                value(&annual_report(), given, fiscal_year(), "100000000"),
+                FILED_TOTAL,
             ),
         ];
+        outcome_of(&candidates, &[], &[], Vec::new(), &[])
+            .series
+            .facts
+            .into_iter()
+            .filter(|fact| fact.concept == wanted && fact.period == fiscal_year())
+            .map(|fact| fact.value)
+            .collect()
+    }
+
+    #[test]
+    fn should_give_the_net_income_of_all_owners_to_the_parent_when_the_other_owners_are_two_years_older()
+     {
+        let start = date(2021, 9, 26);
+        let end = date(2022, 9, 24);
 
         let expected_result = vec![BigDecimal::from(100_000_000)];
+
+        let result = values_near_other_owners(PARENT, ALL_OWNERS, start, end);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_net_income_of_the_parent_when_the_year_before_has_other_owners() {
+        let start = date(2022, 9, 25);
+        let end = date(2023, 9, 30);
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = values_near_other_owners(PARENT, ALL_OWNERS, start, end);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_net_income_of_all_owners_when_the_filing_reports_only_the_one_of_the_parent()
+    {
+        let start = date(2022, 9, 25);
+        let end = date(2023, 9, 30);
+
+        let expected_result = vec![BigDecimal::from(100_000_000)];
+
+        let result = values_near_other_owners(ALL_OWNERS, PARENT, start, end);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_fourth_quarter_of_all_owners_when_the_filing_reports_only_the_income_of_the_parent()
+     {
+        let year_before = Period::Duration(
+            Duration::from_dates(date(2022, 9, 25), date(2023, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let mut candidates = net_incomes(FILED_TOTAL, FILED_TOTAL);
+        candidates.retain(|candidate| candidate.concept == PARENT);
+        candidates.push(with_rule(
+            value(&annual_report(), PARENT, year_before, "50000000"),
+            REPLACED_TOTAL,
+        ));
+
+        let expected_result = vec![BigDecimal::from(33_000_000)];
 
         let result: Vec<BigDecimal> = outcome_of(&candidates, &[], &[], Vec::new(), &[])
             .series
             .facts
             .into_iter()
-            .filter(|fact| fact.concept == parent && fact.period == fiscal_year())
+            .filter(|fact| fact.concept == ALL_OWNERS && fact.period == fourth_quarter())
             .map(|fact| fact.value)
             .collect();
 

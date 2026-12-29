@@ -77,3 +77,21 @@ Read on 2026-11-15, on `main` at `97dd816`.
 - STA-523 description, "Additional Notes": the three options and the rule on `Placed` (2026-11-15).
 - `xbrl/DESIGN.md`, "Groups" and "Derivation From a Closed Group", on `main` at `97dd816`.
 - `xbrl/src/core/elements/roll_up.rs` on `main` at `97dd816`: `Placement` and `Group`.
+
+## Amendment 1 (2026-12-29): A Second Exception in the Derivation
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-29.
+
+**Reason.** Some companies report the net income of all owners with the element for the net income of the parent. If a rule replaces
+that amount, the company has other owners. A missing `NetIncomeAttributableToNoncontrollingInterest` near that period is then not
+zero ([ADR 0193](0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
+
+**Decision.** The derivation holds this exception in its own module, `core::closed_group`, as decision 2 does for `ExchangeRateEffect`.
+The flag of the tree stays as it is, and the checks still read it.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): a condition in `core::closed_group`** | The exception depends on other values of the same company. The derivation has these values |
+| B: a third value of `zero_if_absent` | The placement of a concept knows no values of a company, so the derivation needs the same condition |
+
+**Consequence.** A third exception, or one that the checks also need, reopens the decision.
