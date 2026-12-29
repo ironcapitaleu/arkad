@@ -144,7 +144,13 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
+        let lined = add_balance_lines(
+            flows,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
         let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
         let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
         let classed = add_class_values(shared, &copies, registry);
@@ -794,7 +800,7 @@ mod tests {
         };
 
         let expected_result = vec![(
-            "us-gaap/balance-line/cash-and-equivalents@1".to_owned(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_owned(),
             BigDecimal::from(30),
         )];
 

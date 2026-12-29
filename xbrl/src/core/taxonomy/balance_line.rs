@@ -38,6 +38,8 @@ pub struct BalanceLineRule {
     pub element: CanonicalElementKind,
     /// The ID of the rule, of the kind [`RuleId::BALANCE_LINE_KIND`].
     pub rule: RuleId,
+    /// The ID of the rule for a line less the filed extra amount, of the kind [`RuleId::NET_BALANCE_LINE_KIND`].
+    pub net_rule: RuleId,
     /// The wider elements in priority order. Each holds the standard concept and an extra amount, for example
     /// cash with restricted cash.
     pub lines: Vec<ConceptName>,
@@ -55,6 +57,8 @@ pub struct BalanceLineRule {
     /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word reports
     /// the extra amount, also an element of the filer.
     pub extra_word: &'static str,
+    /// The word in lowercase that a label of a line contains if the line holds the extra amount, for example `restricted`.
+    pub extra_label_word: &'static str,
     /// The starts of the names of elements that contain the word, but report no extra amount alone.
     pub ignored_starts: &'static [&'static str],
     /// The groups of entities that a filer can report the standard concept for, or `None` if the concept has no such split.

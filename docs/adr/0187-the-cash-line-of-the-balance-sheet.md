@@ -182,3 +182,44 @@ The 48 dates come from 29 filings. The linkbase of each one adds `CashAndCashEqu
 - `mirror_filed_amounts` in gold holds no amount with dimensions. So the company file shows the value, but it does not name the
   filed fact behind it ([STA-1157](https://linear.app/state-machine/issue/STA-1157), accessed 2026-12-27). For this reason
   `gold/sql/files.sql` has no text for the rule.
+
+## Amendment 4 (2026-12-29): A Cash Line Next to Restricted Cash
+
+Date: 2026-12-29. Decided by the agent of STA-1142.
+
+**Context.** Decision 2 blocks each filing with an amount of restricted cash. So companies such as Chevron, Chubb, and Zoetis have no
+cash value, although their filings show what the line holds.
+
+**Decision.** This replaces decision 2 for a filing that proves one of these cases:
+
+1. **The label of the line names no restricted cash.** The wider element then counts as before, with the scope. Zoetis is an example: its line
+   "Cash and cash equivalents" has 2,312 million USD for 2025 (0001555280-26-000011).
+2. **Each label of the line names restricted cash.** The value is the line less the filed restricted cash. The instant must have
+   exactly one amount of it. V2X has 365.994 million USD for 2025 (0001601548-26-000015).
+3. **Another cash line and the restricted cash add up to the wider element.** The other line then holds no restricted cash and counts.
+   Chevron has 6,293 of cash and 174 and 818 of restricted cash, together 7,285 (0000093410-26-000078).
+
+A label with a word for a period, such as "Cash at end of year", comes from the cash flow statement and does not count. Case 2 has the
+rule ID `us-gaap/net-balance-line/cash-and-equivalents@1`, because it is another calculation. The rule ID of this ADR goes to `@2`. The
+values of cases 2 and 3 have no scope, because they leave the restricted cash out.
+
+**Options.** The pipeline ran on 2026-12-29 on the Notes files `2026_02` and `2026_08`, before and after the change. The program was
+not committed.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen):** the three cases | 56 companies get 121 values. No value changes and none goes away |
+| B: the wider element for each filing | Counts restricted cash as cash, although the label names it |
+| C: the line less the sum of all amounts of restricted cash | A filing can report one amount twice, as a total and as its parts. The sum is then too large |
+| D: one of several amounts proves case 3 | Popular shows why not: one of its three amounts fits by itself, but its line also holds another one (0000763901-26-000019) |
+
+**Check.** Where a filing reports the cash, the wider element, and the restricted cash, the cash is the wider element less the
+restricted cash in 2,298 of 2,654 dates in `2026_02` and in 1,776 of 2,081 in `2026_08`. Among the filings of `2026_02` that match case 2
+and also report the cash, this holds for 18 of 19.
+
+**Consequences.**
+
+- `TRANSFORM_VERSION` goes to 84. Stored units get the values only after a full replay.
+- A line whose label names restricted cash stays empty if the filing reports several amounts of it.
+- `mirror_filed_amounts` in gold holds no restricted cash. So the company file shows a value of case 2, but it does not name the filed
+  facts behind it.

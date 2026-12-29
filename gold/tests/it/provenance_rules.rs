@@ -79,7 +79,8 @@ const OPERATING_CASH_FLOW_ELEMENTS: [&str; 3] = [
 ];
 
 /// The rules of an earlier version that silver still holds values of.
-const EARLIER_RULES: [&str; 2] = [
+const EARLIER_RULES: [&str; 3] = [
+    "us-gaap/balance-line/cash-and-equivalents@1",
     "us-gaap/part/share-repurchases@2",
     "us-gaap/narrow-part/share-repurchases@2",
 ];
@@ -529,7 +530,8 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
         )
         .chain(confirmed_rules(&taxonomy))
         // The rule of `BalanceLineRule::split` has no text. Its input has a dimension, and `line_facts` joins only
-        // amounts without dimensions, so its values have no provenance.
+        // amounts without dimensions, so its values have no provenance. `BalanceLineRule::net_rule` has none either,
+        // because `mirror_filed_amounts` holds no restricted cash.
         .chain(
             taxonomy
                 .balance_line_rules()

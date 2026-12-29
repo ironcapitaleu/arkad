@@ -6,23 +6,39 @@
 //! The rules come from [`BalanceLineRules::balance_line_rules`], so this module names no concept of a taxonomy.
 
 use std::collections::BTreeSet;
+use std::iter;
 
-use bigdecimal::{BigDecimal, One, Zero};
+use bigdecimal::{BigDecimal, One, Signed, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
 use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::Copies;
-use super::fact::{Dimensions, FactValue};
+use super::fact::{AsIsFact, Dimensions, FactValue};
 use super::filed_sum::{
-    FiledSums, PeriodKey, Reported, SumsOfRole, Values, adds_up, instant_values, is_not_zero,
+    FiledSums, PeriodKey, Reported, SumsOfRole, Values, adds_up, half_unit, instant_values,
+    is_not_zero,
 };
 use super::filing::EntityId;
+use super::line_labels::LineLabels;
 use super::period::Period;
+use super::proven_part::words_of;
+use super::scope::Scope;
 use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
+
+/// The words of a label that names a period. Such a label belongs to the cash flow statement.
+const PERIOD_WORDS: [&str; 7] = [
+    "begin",
+    "beginning",
+    "end",
+    "ending",
+    "period",
+    "start",
+    "year",
+];
 
 /// Adds one candidate for each instant in which `sums`, the calculation linkbase of the filer, shows that another element
 /// is the line of the balance sheet for the standard concept.
@@ -45,7 +61,26 @@ use super::taxonomy::registry::Registry;
 /// - Its value equals the one of a wider element. Most filers end the cash flow statement with this element. For example,
 ///   Target reports both with 5,411 million USD, and the element of its cash line can also hold short-term investments.
 ///
-/// The candidate has the confidence [`Confidence::Synonym`], the rule [`BalanceLineRule::rule`], and the scope
+/// # Filings That Report an Extra Amount
+///
+/// If test 3 fails, the rule needs to know if the line holds the extra amount. One of these cases must hold:
+///
+/// 1. The line of tests 1 and 2 has a label in `labels` that names the standard concept without the extra amount, for example
+///    `Cash and cash equivalents`. The line counts as it is. A label that names a period, such as `Cash at end of year`,
+///    belongs to the cash flow statement and says nothing.
+/// 2. Each of its labels names the extra amount, and the filing reports exactly one extra amount for the instant. The value is the
+///    line less this amount.
+/// 3. The only cash line has another element, and the line and the extra amount add up to a wider element, within the
+///    rounding. The extra amount is the sum of all filed ones, or the largest one, because it can be the total of the
+///    others. For example, Chevron reports 6,293 million USD of cash and two amounts of restricted cash, together 7,285.
+///    The line counts as it is.
+///
+/// A value of case 2 has the confidence [`Confidence::Computed`] and the rule [`BalanceLineRule::net_rule`]. A value of case
+/// 2 or 3 has no scope, because the filing shows that it leaves the extra amount out.
+///
+/// # Candidate
+///
+/// Any other candidate has the confidence [`Confidence::Synonym`], the rule [`BalanceLineRule::rule`], and the scope
 /// [`BalanceLineRule::scope`]. So [`newest_filing`](super::dedup::newest_filing) prefers a filed total without a scope
 /// of an older filing. A narrow part or a line total of an older filing gives way to the candidate.
 #[must_use]
@@ -53,6 +88,7 @@ pub fn add_balance_lines(
     resolved: FilingCandidates,
     copies: &Copies<'_>,
     sums: &[CalculationArc],
+    labels: &LineLabels,
     registry: &Registry<'_>,
 ) -> FilingCandidates {
     let FilingCandidates {
@@ -66,10 +102,14 @@ pub fn add_balance_lines(
         for plugin in registry.attached_balance_line_rules() {
             for rule in plugin.balance_line_rules() {
                 let holders = holders_of_extra(copies, rule);
-                let found = instants
-                    .iter()
-                    .filter(|(key, _)| !holders.contains(&key.entity))
-                    .filter_map(|(key, values)| balance_line(plugin, rule, &sums, key, values));
+                let found = instants.iter().filter_map(|(key, values)| {
+                    let line = if holders.contains(&key.entity) {
+                        line_next_to_extra(rule, &sums, values, labels)
+                    } else {
+                        balance_line(rule, &sums, values)
+                    }?;
+                    Some(candidate(plugin, rule, key, &line))
+                });
                 candidates.extend(found.filter(|candidate| taken.insert(candidate.series_key())));
             }
         }
@@ -82,14 +122,6 @@ pub fn add_balance_lines(
 
 /// Returns each entity that reports an extra amount of `rule` other than zero, or one with a conflict, at any instant.
 fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet<&'a EntityId> {
-    let reports_extra = |concept: &ConceptName| {
-        let name = concept.local_name();
-        name.to_lowercase().contains(rule.extra_word)
-            && !rule
-                .ignored_starts
-                .iter()
-                .any(|start| name.starts_with(start))
-    };
     let single = copies
         .facts
         .iter()
@@ -99,40 +131,190 @@ fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet
     single
         .chain(conflicts)
         .filter(|fact| matches!(fact.context.period, Period::Instant { .. }))
-        .filter(|fact| reports_extra(&fact.concept))
+        .filter(|fact| is_extra(&fact.concept, rule))
         .map(|fact| &fact.context.entity)
         .collect()
 }
 
-/// Returns the candidate of the first line of `rule` that a sum of the balance sheet holds, or of the only cash line,
-/// if it equals a wider element.
-fn balance_line(
-    plugin: &dyn BalanceLineRules,
+/// Returns `true` if `concept` reports the extra amount of `rule` alone.
+fn is_extra(concept: &ConceptName, rule: &BalanceLineRule) -> bool {
+    let name = concept.local_name();
+    name.to_lowercase().contains(rule.extra_word)
+        && !rule
+            .ignored_starts
+            .iter()
+            .any(|start| name.starts_with(start))
+}
+
+/// A line of the balance sheet that gives the standard concept.
+struct FoundLine<'a> {
+    line: Reported<'a>,
+    /// The filed extra amount that the value leaves out, if the line holds it.
+    without: Option<Reported<'a>>,
+    scope: Option<Scope>,
+}
+
+/// Returns the first line of `rule` that a sum of the balance sheet holds, or the only cash line, if it equals a wider
+/// element.
+fn balance_line<'a>(
     rule: &BalanceLineRule,
     sums: &FiledSums<'_>,
-    key: &PeriodKey,
-    values: &Values<'_>,
-) -> Option<Candidate> {
-    let wider = || {
-        rule.lines
-            .iter()
-            .filter_map(|line| Some((line, (*values.get(line)?)?)))
-    };
-    let Reported { fact, value, .. } = wider()
-        .find(|(line, _)| {
-            sums.by_role
-                .values()
-                .any(|role| is_line_of_a_total(line, rule, role, values))
-        })
+    values: &Values<'a>,
+) -> Option<FoundLine<'a>> {
+    let line = wider_line(rule, sums, values)
         .map(|(_, reported)| reported)
         .or_else(|| {
-            wider().find_map(|(_, closing)| {
-                sums.by_role
-                    .values()
-                    .find_map(|role| only_line_of_a_total(rule, role, closing.value, values))
+            wider_elements(rule, values).find_map(|(_, closing)| {
+                only_lines(rule, sums, values).find(|line| line.value == closing.value)
             })
         })?;
-    Some(Candidate {
+    Some(FoundLine {
+        line,
+        without: None,
+        scope: Some(rule.scope),
+    })
+}
+
+/// Returns the line of a filing with an extra amount, by the three cases of [`add_balance_lines`].
+fn line_next_to_extra<'a>(
+    rule: &BalanceLineRule,
+    sums: &FiledSums<'_>,
+    values: &Values<'a>,
+    labels: &LineLabels,
+) -> Option<FoundLine<'a>> {
+    let extras: Vec<Reported<'a>> = values
+        .iter()
+        .filter(|(concept, _)| is_extra(concept, rule))
+        .map(|(_, reported)| *reported)
+        .collect::<Option<_>>()?;
+    let amounts: BTreeSet<&BigDecimal> = extras
+        .iter()
+        .map(|extra| extra.value)
+        .filter(|value| !value.is_zero())
+        .collect();
+    let Some((element, line)) = wider_line(rule, sums, values) else {
+        let all: BigDecimal = amounts.iter().copied().sum();
+        let largest = (*amounts.last()?).clone();
+        let line = only_lines(rule, sums, values).find(|line| {
+            [&all, &largest]
+                .into_iter()
+                .any(|extra| gives_wider_element(line, extra, &extras, rule, values))
+        })?;
+        return Some(FoundLine {
+            line,
+            without: None,
+            scope: None,
+        });
+    };
+    match label_of_line(element, rule, labels)? {
+        LineLabel::WithoutExtra => (!amounts.contains(line.value)).then_some(FoundLine {
+            line,
+            without: None,
+            scope: Some(rule.scope),
+        }),
+        LineLabel::WithExtra => {
+            let extra = extras.into_iter().find(|extra| !extra.value.is_zero())?;
+            let is_part = extra.value.is_positive() && extra.value < line.value;
+            (amounts.len() == 1 && is_part).then_some(FoundLine {
+                line,
+                without: Some(extra),
+                scope: None,
+            })
+        }
+    }
+}
+
+/// Returns `true` if `line` and the amount `extra` of `extras` add up to a wider element of `rule`, within the rounding.
+fn gives_wider_element(
+    line: &Reported<'_>,
+    extra: &BigDecimal,
+    extras: &[Reported<'_>],
+    rule: &BalanceLineRule,
+    values: &Values<'_>,
+) -> bool {
+    wider_elements(rule, values).any(|(_, closing)| {
+        let open = closing.value - line.value - extra;
+        let rounding: BigDecimal = extras
+            .iter()
+            .chain([&closing, line])
+            .map(|reported| half_unit(reported.fact.decimals))
+            .sum();
+        open.abs() <= rounding
+    })
+}
+
+/// What the labels of a line say about the extra amount.
+enum LineLabel {
+    /// A label names the standard concept, but not the extra amount.
+    WithoutExtra,
+    /// Each label names the extra amount.
+    WithExtra,
+}
+
+/// Returns what the labels of `line` say, or `None` if no label names a line of the balance sheet.
+fn label_of_line(
+    line: &ConceptName,
+    rule: &BalanceLineRule,
+    labels: &LineLabels,
+) -> Option<LineLabel> {
+    let names: Vec<String> = labels
+        .of(line)
+        .map(str::to_lowercase)
+        .filter(|label| {
+            label.contains(rule.word)
+                && !words_of(label)
+                    .iter()
+                    .any(|word| PERIOD_WORDS.contains(word))
+        })
+        .collect();
+    if names.is_empty() {
+        None
+    } else if names
+        .iter()
+        .all(|label| label.contains(rule.extra_label_word))
+    {
+        Some(LineLabel::WithExtra)
+    } else {
+        Some(LineLabel::WithoutExtra)
+    }
+}
+
+/// Returns each wider element of `rule` with a value, in priority order.
+fn wider_elements<'r, 'a>(
+    rule: &'r BalanceLineRule,
+    values: &Values<'a>,
+) -> impl Iterator<Item = (&'r ConceptName, Reported<'a>)> {
+    rule.lines
+        .iter()
+        .filter_map(|line| Some((line, (*values.get(line)?)?)))
+}
+
+/// Returns the first wider element of `rule` that passes tests 1 and 2 of [`add_balance_lines`].
+fn wider_line<'r, 'a>(
+    rule: &'r BalanceLineRule,
+    sums: &FiledSums<'_>,
+    values: &Values<'a>,
+) -> Option<(&'r ConceptName, Reported<'a>)> {
+    wider_elements(rule, values).find(|(line, _)| {
+        sums.by_role
+            .values()
+            .any(|role| is_line_of_a_total(line, rule, role, values))
+    })
+}
+
+/// Returns the candidate that `line` gives.
+fn candidate(
+    plugin: &dyn BalanceLineRules,
+    rule: &BalanceLineRule,
+    key: &PeriodKey,
+    line: &FoundLine<'_>,
+) -> Candidate {
+    let FoundLine {
+        line: Reported { fact, value, .. },
+        without,
+        scope,
+    } = *line;
+    Candidate {
         source: fact.source.clone(),
         entity: key.entity.clone(),
         concept: rule.element,
@@ -140,15 +322,26 @@ fn balance_line(
         unit: key.unit.clone(),
         dimensions: Dimensions::default(),
         value: CandidateValue::Reported {
-            value: value.clone(),
+            value: without.map_or_else(|| value.clone(), |extra| value - extra.value),
             decimals: fact.decimals,
-            confidence: Confidence::Synonym,
+            confidence: if without.is_some() {
+                Confidence::Computed
+            } else {
+                Confidence::Synonym
+            },
         },
-        rule: rule.rule.clone(),
+        rule: if without.is_some() {
+            rule.net_rule.clone()
+        } else {
+            rule.rule.clone()
+        },
         release: plugin.release().clone(),
-        inputs: vec![fact.key()],
-        scope: Some(rule.scope),
-    })
+        inputs: iter::once(fact)
+            .chain(without.map(|extra| extra.fact))
+            .map(AsIsFact::key)
+            .collect(),
+        scope,
+    }
 }
 
 /// Returns `true` if a sum of `sums`, one role of the linkbase, passes tests 1 and 2 of [`add_balance_lines`] for `line`.
@@ -172,30 +365,33 @@ fn is_line_of_a_total(
         })
 }
 
-/// Returns the only cash line of a total of `rule` if its value is `closing` and its name has [`BalanceLineRule::word`].
-/// A cash line has a value other than zero. It has this word in its name, or is one of [`BalanceLineRule::shares`].
-/// The lines must give the filed value of the total.
-fn only_line_of_a_total<'a>(
+/// Returns the only cash line of each total of `rule` in each role of the linkbase, if its name has [`BalanceLineRule::word`].
+/// A cash line has a value other than zero. It has this word in its name, or is one of [`BalanceLineRule::shares`]. A line
+/// with only the extra amount does not count. The lines must give the filed value of the total.
+fn only_lines<'a>(
     rule: &BalanceLineRule,
-    sums: &SumsOfRole<'_>,
-    closing: &BigDecimal,
+    sums: &FiledSums<'_>,
     values: &Values<'a>,
-) -> Option<Reported<'a>> {
+) -> impl Iterator<Item = Reported<'a>> {
     let has_word = |concept: &ConceptName| concept.local_name().to_lowercase().contains(rule.word);
-    sums.iter()
+    let is_cash_line = move |concept: &ConceptName| {
+        (has_word(concept) || rule.shares.contains(concept))
+            && !is_extra(concept, rule)
+            && is_not_zero(concept, values)
+    };
+    sums.by_role
+        .values()
+        .flatten()
         .filter(|(total, arcs)| rule.totals.contains(total) && adds_up(total, arcs, values))
-        .find_map(|(_, arcs)| {
-            let mut lines = arcs.iter().filter(|arc| {
-                (has_word(&arc.child) || rule.shares.contains(&arc.child))
-                    && is_not_zero(&arc.child, values)
-            });
+        .filter_map(move |(_, arcs)| {
+            let mut lines = arcs.iter().filter(|arc| is_cash_line(&arc.child));
             let line = lines
                 .next()
                 .filter(|arc| arc.weight.is_one() && has_word(&arc.child))?;
             if lines.next().is_some() {
                 return None;
             }
-            (*values.get(&line.child)?).filter(|reported| reported.value == closing)
+            *values.get(&line.child)?
         })
 }
 
@@ -209,8 +405,6 @@ mod tests {
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::elements::BalanceSheetConcept;
-    use crate::core::fact::AsIsFact;
-    use crate::core::scope::Scope;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -260,6 +454,15 @@ mod tests {
 
     /// Returns each candidate of the cash that `facts` and `sums` give.
     fn cash(facts: &[AsIsFact], sums: &[(&str, &str)]) -> Vec<Cash> {
+        cash_with_labels(facts, sums, &[])
+    }
+
+    /// Returns each candidate of the cash that `facts` and `sums` give, if the wider element has `labels`.
+    fn cash_with_labels(facts: &[AsIsFact], sums: &[(&str, &str)], labels: &[&str]) -> Vec<Cash> {
+        let labels = labels
+            .iter()
+            .map(|label| (concept(WIDER_CASH), (*label).to_owned()))
+            .collect();
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
@@ -267,7 +470,7 @@ mod tests {
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_balance_lines(resolved, &copies, &arcs(sums), &registry)
+        add_balance_lines(resolved, &copies, &arcs(sums), &labels, &registry)
             .candidates
             .into_iter()
             .filter(|candidate| {
@@ -291,7 +494,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -387,7 +590,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -410,7 +613,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -480,7 +683,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(5411),
-            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -581,7 +784,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(5411),
-            "us-gaap/balance-line/cash-and-equivalents@1".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -657,6 +860,171 @@ mod tests {
         )];
 
         let result = cash(&facts, &SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const RULE: &str = "us-gaap/balance-line/cash-and-equivalents@2";
+
+    fn one(value: i64, scope: Option<Scope>) -> Vec<Cash> {
+        vec![(BigDecimal::from(value), RULE.to_string(), scope)]
+    }
+
+    /// The cash line of V2X at the end of 2025, 0001601548-26-000015.
+    fn facts_with_restricted_cash() -> Vec<AsIsFact> {
+        rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCash", 3),
+        ])
+    }
+
+    #[test]
+    fn should_leave_the_restricted_cash_out_when_the_label_of_the_line_names_it() {
+        let labels = [
+            "Cash, cash equivalents and restricted cash",
+            "Cash and cash equivalents at end of year",
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(366),
+            "us-gaap/net-balance-line/cash-and-equivalents@1".to_string(),
+            None,
+        )];
+
+        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_whole_line_when_its_label_names_no_restricted_cash() {
+        // Arthur J. Gallagher has such labels, 0001628280-26-008662.
+        let labels = [
+            "Cash and cash equivalents",
+            "Cash, cash equivalents and restricted cash at end of period",
+        ];
+
+        let expected_result = one(369, Some(Scope::CanIncludeRestrictedCash));
+
+        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_each_label_names_a_period() {
+        let labels = ["Cash and cash equivalents at end of year"];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_filing_reports_two_amounts_of_restricted_cash() {
+        let mut facts = facts_with_restricted_cash();
+        facts.extend(rows(&[("RestrictedCashCurrent", 2)]));
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts, &SUMS, &["Cash and restricted cash"]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_whole_line_is_restricted_cash() {
+        let facts = rows(&[
+            (WIDER_CASH, 210),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1210),
+            ("RestrictedCash", 210),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts, &SUMS, &["Cash and restricted cash"]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_another_cash_line_when_it_and_all_restricted_cash_give_the_wider_element() {
+        // Chevron, 2025, 0000093410-26-000078.
+        let line = "CashAndCashEquivalentsExcludingTimeDeposits";
+        let facts = rows(&[
+            (line, 6293),
+            (RECEIVABLES, 1000),
+            (TOTAL, 7293),
+            (WIDER_CASH, 7285),
+            ("RestrictedCashCurrent", 174),
+            ("RestrictedCashNoncurrent", 818),
+        ]);
+
+        let expected_result = one(6293, None);
+
+        let result = cash(&facts, &[(TOTAL, line), (TOTAL, RECEIVABLES)]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_another_cash_line_and_the_restricted_cash_miss_the_wider_element() {
+        let line = "CashAndCashEquivalentsExcludingTimeDeposits";
+        let facts = rows(&[
+            (line, 6293),
+            (RECEIVABLES, 1000),
+            (TOTAL, 7293),
+            (WIDER_CASH, 7285),
+            ("RestrictedCashCurrent", 174),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &[(TOTAL, line), (TOTAL, RECEIVABLES)]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_only_cash_line_is_restricted_cash() {
+        // Antero Resources, 2025, 0001104659-26-013386.
+        let line = "RestrictedCashCurrent";
+        let facts = rows(&[
+            (line, 210),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1210),
+            (WIDER_CASH, 210),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &[(TOTAL, line), (TOTAL, RECEIVABLES)]);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Popular, the quarter to 2026-06-30, 0000763901-26-000019. The money market amount alone fits, but the line also holds
+    /// other restricted cash.
+    #[test]
+    fn should_give_nothing_when_only_a_smaller_one_of_the_restricted_amounts_fits() {
+        let line = "CashAndDueFromBanksOfTheFiler";
+        let facts = rows(&[
+            (line, 365),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1365),
+            (WIDER_CASH, 375),
+            ("RestrictedCashMoneyMarket", 10),
+            ("RestrictedCashAndCashEquivalents", 68),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &[(TOTAL, line), (TOTAL, RECEIVABLES)]);
 
         assert_eq!(result, expected_result);
     }

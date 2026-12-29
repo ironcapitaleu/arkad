@@ -719,12 +719,15 @@ fn cash_balance_line() -> BalanceLineRule {
         element: BalanceSheetConcept::CashAndEquivalents.element(),
         rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE)
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
+        net_rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_NET_BALANCE_LINE_RULE)
+            .expect("Given a rule ID of the definitions, the parse should always succeed"),
         lines: concepts(mappings::CASH_WITH_RESTRICTED_CASH),
         scope: Scope::CanIncludeRestrictedCash,
         totals: concepts(mappings::TOTALS_WITH_CASH),
         shares: concepts(mappings::SHARES_OF_CASH),
         word: "cash",
         extra_word: "restrictedcash",
+        extra_label_word: "restricted",
         ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
         split: Some(EntitySplit {
             rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE)

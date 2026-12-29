@@ -8,7 +8,7 @@
     "dimensions": [],
     "unit": "USD",
     "value": 1263000000,
-    "rule": "us-gaap/balance-line/cash-and-equivalents@1",
+    "rule": "us-gaap/balance-line/cash-and-equivalents@2",
     "inputs": [
       {
         "item": {
