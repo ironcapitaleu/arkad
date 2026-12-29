@@ -26,8 +26,10 @@ An example is Costamare Bulkers. Its 20-F reports a loss of 2.28 USD per share f
 1. **If a label of the filed element names both, the amount is the basic and the diluted one.** Only `and`, `&`, `/`, or
    `and fully` can stand between the words `basic` and `diluted`.
 2. **The filing must report the other amount nowhere,** for no period and for no class of shares. It
-   must also report no part of it, such as the diluted amount of the continuing operations.
-3. **The value counts as a filed total.** Its rule has the kind `shared-amount`, so a reader sees where it comes from. A newer
+   must also report no part that belongs only to the other amount, such as the diluted amount of the continuing operations. A
+   part that stands for both amounts does not count.
+3. **The value counts as a filed total.** Its rule has the kind `shared-amount`, so a reader sees where it comes from. Its
+   confidence is `Synonym`, because the filer used the other element. A newer
    filing replaces the value of an older one, as for each filed total.
 4. **The two readers keep the labels of the two elements,** also if no sum of the calculation linkbase has them.
 

@@ -38,8 +38,9 @@ const PAIRS: [(PerShareConcept, PerShareConcept); 2] = [
 ///
 /// 1. A label of its element in `labels` names both, for example `Basic and diluted`. Between the words `basic` and `diluted`
 ///    stands only `and`, `&`, `/`, or `and fully`.
-/// 2. The filing reports the other one in no period and for no class of shares, and also no part of it, such as the diluted
-///    amount of the continuing operations. A filer with two amounts can use such a label by mistake.
+/// 2. The filing reports the other one in no period and for no class of shares. It also reports no part that belongs
+///    only to the other one, such as the diluted amount of the continuing operations. A part that stands for both amounts
+///    does not count. A filer with two amounts can use such a label by mistake.
 ///
 /// A period with a candidate of the other one stays as it is. A blocked amount gives nothing.
 ///
@@ -100,7 +101,7 @@ fn is_reported(other: &ConceptAliases, filed: &ConceptAliases, copies: &Copies<'
 /// Returns `true` if `concept` is a part of the amount of `aliases`, such as the amount of the continuing operations.
 fn has_part(aliases: &ConceptAliases, concept: &ConceptName) -> bool {
     aliases.parts.as_ref().is_some_and(|parts| {
-        [&parts.parts, &parts.other_parts, &parts.other_part_totals]
+        [&parts.parts, &parts.other_parts]
             .into_iter()
             .any(|concepts| concepts.contains(concept))
     })
@@ -419,6 +420,31 @@ mod tests {
         ];
 
         let expected_result = one("1.07", "us-gaap/shared-amount/earnings-per-share-diluted@1");
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_diluted_amount_when_the_filing_reports_only_its_continuing_part() {
+        // The discontinued income in USD stops the part rule, so the diluted amount has no candidate.
+        let facts = [
+            amount(BASIC, None, "1.07"),
+            amount(CONTINUING_DILUTED, None, "1.05"),
+            amount(
+                "IncomeLossFromDiscontinuedOperationsNetOfTax",
+                None,
+                "5000000",
+            ),
+        ];
+
+        let expected_result: Vec<(String, String)> = vec![];
 
         let result = values_of(
             PerShareConcept::EarningsPerShareDiluted,
