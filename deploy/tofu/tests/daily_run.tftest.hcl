@@ -127,12 +127,12 @@ run "should_use_the_exit_code_of_gold_export_for_a_benchmark_that_did_not_pass_f
   }
 }
 
-# The site gets the release, and the failed execution shows that the benchmark did not pass.
+# The site gets the release, and the failed execution shows that a required benchmark did not pass.
 run "should_fail_after_the_deploy_hook_when_the_benchmark_did_not_pass_for_daily_run" {
   command = plan
 
   assert {
-    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch]) == jsonencode([false, [{ condition = "$${benchmark_not_passed}", steps = [{ raise_benchmark_not_passed = { raise = { context = { daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${export.metadata.name}", exit_code = "$${gold_export_exit_code}", job = "gold-export" }, event = "benchmark_not_passed", message = "The run deployed the release, but the release did not pass the benchmark, or the job did not read the answer key" } } }] }]])
+    condition     = jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch]) == jsonencode([false, [{ condition = "$${benchmark_not_passed}", steps = [{ raise_benchmark_not_passed = { raise = { context = { daily_filings = "$${execution.metadata.name}", deploy_hook_code = "$${deploy_hook.code}", execution = "$${export.metadata.name}", exit_code = "$${gold_export_exit_code}", job = "gold-export" }, event = "benchmark_not_passed", message = "The run deployed the release, but the release did not pass a required benchmark, or the job did not read its answer key" } } }] }]])
     error_message = "Got '${jsonencode([merge([for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.init if contains(keys(step), "init")][0].assign...).benchmark_not_passed, [for step in yamldecode(google_workflows_workflow.data_path["daily-run"].source_contents).main.steps : step.check_benchmark if contains(keys(step), "check_benchmark")][0].switch])}'."
   }
 }

@@ -881,23 +881,26 @@ files, which it needs anyway, and the report of the two checks of share counts t
 
 ### Benchmark of a Release
 
-If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the answer key of the benchmark D1.
+If `ARKAD_BENCHMARKS_BUCKET` is set, the job scores each release against the answer keys of the benchmarks D1 and D2.
 [`data_quality/DESIGN.md`](../../data_quality/DESIGN.md), "Benchmark", describes the key and the scores. Before the
-export, the job reads `benchmark-1/template.csv` from that bucket. After the pointer, it writes `report.csv` and
-`report.html` into the folder `benchmark-1/runs/<date>-<build>/`. The job logs these events:
+export, the job reads `<folder>/template.csv` of each benchmark from that bucket. The folder of D1 is `benchmark-1`, and
+the folder of D2 is `benchmark-2`. After the pointer, it writes `report.csv` and `report.html` into the folder
+`<folder>/runs/<date>-<build>/`. The job logs these events for each benchmark:
 
 | Event | Level | When |
 | ----- | ----- | ---- |
 | `benchmark_passed` | `info` | Every figure of the key that counts is correct |
 | `benchmark_failed` | `warn` | At least one figure is wrong or missing, or the `answer` of a row is `open`. A key without a figure that counts also gives this event |
-| `answer_key_read_failed` | `warn` | The read of the key failed, so the job scores no figure |
+| `answer_key_read_failed` | `warn` | The read of the key failed, so the job does not run this benchmark |
 | `benchmark_report_write_failed` | `warn` | The write of the report failed. The job still logs the scores |
 
-The first two events hold both scores, the bucket, and the folder of the report, or `none` if its write failed. They name
-no company and no figure, because the key is private. After `benchmark_failed` or `answer_key_read_failed`, the job exits
-with code 3. The workflow `daily-run` then deploys the release and ends as failed
-([`daily_run.md`](../../deploy/design/daily_run.md), "Failure"). A score stops no release
-([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendment 3).
+Each event holds the name of the benchmark. The first two events also hold both scores, the bucket, and the folder of
+the report, or `none` if its write failed. They name no company and no figure, because the key is private.
+
+After `benchmark_failed` or `answer_key_read_failed` of D1, the job exits with code 3. The workflow `daily-run` then
+deploys the release and ends as failed ([`daily_run.md`](../../deploy/design/daily_run.md), "Failure"). D2 only measures,
+so its events leave the exit code unchanged. A score stops no release
+([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendments 3 and 4).
 
 ## Bucket and Paths
 

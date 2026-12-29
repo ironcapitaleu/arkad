@@ -4,8 +4,8 @@
 # workflow, and no later step runs. So no hook call follows a failed export. One exception: if
 # `daily-filings` exits with code 3, each of its failures is a date without a daily index. Then the
 # run builds and deploys, and fails after the hook call with the event `missing_daily_index`.
-# Another exception: if `gold-export` exits with code 3, it wrote the release, but the benchmark did
-# not pass. Then the run deploys, and fails after the hook call with the event `benchmark_not_passed`.
+# Another exception: if `gold-export` exits with code 3, it wrote the release, but a required
+# benchmark did not pass. Then the run deploys, and fails after the hook call with the event `benchmark_not_passed`.
 # If both jobs exit with code 3, the run raises only `missing_daily_index`.
 # `deploy/design/daily_run.md` describes the steps.
 #
@@ -221,8 +221,8 @@ main:
                       gold_export: ${export.metadata.name}
                       deploy_hook_code: ${deploy_hook.code}
                       benchmark_not_passed: ${benchmark_not_passed}
-    # The run deployed the release, and a figure of the benchmark is wrong or missing, or the job did
-    # not read the answer key. The log of `gold-export` says which.
+    # The run deployed the release, and a figure of a required benchmark is wrong or missing, or the
+    # job did not read its answer key. The log of `gold-export` says which.
     - check_benchmark:
         switch:
           - condition: ${benchmark_not_passed}
@@ -230,7 +230,7 @@ main:
               - raise_benchmark_not_passed:
                   raise:
                     event: benchmark_not_passed
-                    message: The run deployed the release, but the release did not pass the benchmark, or the job did not read the answer key
+                    message: The run deployed the release, but the release did not pass a required benchmark, or the job did not read its answer key
                     context:
                       job: gold-export
                       execution: ${export.metadata.name}
