@@ -126,8 +126,9 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
    A filed total and a narrow part or line total give a quarter together only if a filed sum confirms both
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
-   child that is zero if absent counts as zero, except `ExchangeRateEffect`, and except a noncontrolling interest near a
-   value of the kind `replaced-total`, unless the period has a net income of the parent of another kind. `gross-profit` never
+   child that is zero if absent counts as zero. `ExchangeRateEffect` is an exception. A noncontrolling interest near a value
+   of the kind `replaced-total` is the other one. It still counts as zero if the period has a net income of the parent with
+   another kind of rule. `gross-profit` never
    derives `GrossProfit`. Some closed groups belong only to a template, such as `bank-revenue`. If one of
    them fails its check, each closed group that shares a member with it derives nothing. The rule
    repeats until no group gives a value. The groups of the template run first, then those of

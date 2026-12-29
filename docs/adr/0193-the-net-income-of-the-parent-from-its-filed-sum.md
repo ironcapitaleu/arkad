@@ -136,9 +136,9 @@ compares each of the 58 periods with the release:
     nine months of Sparta Commercial Services. The value was the net income of all owners.
 
   The count does not see a company that names the same line in two ways, such as Hawaiian Electric Industries. Decision 4 takes no value
-  of `NetIncome` from a period with a filed, proven, or subtracted net income of the parent. A quarter that subtracts two replacing
-  values is also subtracted. Without a `NetIncome` of its own, it gives `NetIncome` the income of the parent. No filing with this case is known,
-  because a filing with a replacing value also gives a `NetIncome`.
+  of `NetIncome` from a period with a filed, proven, or subtracted net income of the parent. This includes a fourth quarter from
+  two replacing values. If `NetIncome` has no value for that quarter, it gets the income of the parent, which is wrong. A filing with a
+  replacing value also gives a `NetIncome`, so this case is not expected. No filing with it is known.
 - **A guard for every proven value** would also stop right quarters. Freeport-McMoRan, American International Group, and Realty
   Income report the parent under `NetIncomeLoss` in one of the two reports. The other report has only a proven amount. So a proven value that fills a gap still fits a filed one.
 - **Benchmark.** The comparison read the net income of the parent of each benchmark company. No score falls, and no correct figure
@@ -147,7 +147,8 @@ compares each of the 58 periods with the release:
 **Consequences.**
 
 - A company can lose a fourth quarter that is right, if it files no noncontrolling interest for one of the two periods. If it files both,
-  `core/roll-up` gives the right quarter. FingerMotion files both. It reports the income of the parent as `NetIncomeLoss` for nine
+  `core/roll-up` gives the quarter. This quarter is wrong if the interest has the opposite sign or leaves out some owners.
+  FingerMotion files both, and its quarter is right. It reports the income of the parent as `NetIncomeLoss` for nine
   months (0001520138-26-000028), and the income of all owners for the year (0001520138-26-000194). A filed value also stays if the proven one is equal, for
   example with a noncontrolling interest of zero. It then gives no quarter with a replacing value.
 - A proven value that fills a gap can still meet a filed income of all owners. Equity LifeStyle Properties is an example: its annual
