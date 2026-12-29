@@ -583,12 +583,12 @@ rule_texts AS (
     ),
     STRUCT(
       'us-gaap/reversed-sign/pretax-income@1',
-      'Income before income taxes, with the other sign than filed',
+      'Income before income taxes, with the opposite of the filed sign',
       'The operating income and the net income of the filing both have the other sign. The amount less the income tax gives the net income only with the sign of these two lines.'
     ),
     STRUCT(
       'us-gaap/reversed-sign/pretax-income@2',
-      'Income before income taxes, from a line that stands for the total, with the other sign than filed',
+      'Income before income taxes, from a line that stands for the total, with the opposite of the filed sign',
       'The filing reports no total. The operating income and the net income of the filing both have the other sign. The amount less the income tax gives the net income only with the sign of these two lines.'
     ),
     STRUCT(

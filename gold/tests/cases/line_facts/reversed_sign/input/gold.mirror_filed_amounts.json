@@ -1,0 +1,15 @@
+[
+  {
+    "filing_id": "sec:0001213900-26-035653",
+    "cik": "0001861841",
+    "element": "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+    "period_start": "2025-01-01",
+    "period_end": "2025-12-31",
+    "quarters": 4,
+    "unit": "USD",
+    "value": 46421000,
+    "copy_rank": 0,
+    "source": "instance",
+    "unit_key": "2026-03-27"
+  }
+]

@@ -17,6 +17,11 @@ The rest of the same filing contradicts the amount. The operating income and the
 ## Assumptions
 
 - If two of the three incomes agree on the sign, the third one is wrong.
+- An operating income and a net income of the same sign are not both wrong. A company with a small operating profit and a large interest
+  cost can file its net loss as a positive amount. The rule then turns a right loss into a profit. No filing of the six months does this. The rule turns
+  a loss into a profit for two companies, and other lines prove both profits. Regentis Biomaterials reports 1.72 USD per share for 2024. Its
+  operating income of 932 thousand and its financial income of 3,869 thousand add up to 4,801 thousand (0001213900-26-019917). Huize reports 0.07 CNY per
+  share for 2023 (0001193125-26-175067).
 - The filings of January to June 2026 stand for the filings of other months.
 
 ## Decision
@@ -46,7 +51,9 @@ All 37 periods were read one by one. In each one, only the pretax income has the
 
 - The company file shows a loss for these companies. The list of filed facts next to it still has the filed sign, and the text of the
   rule explains the difference.
-- A fourth quarter names the rule of its filed element, so its text does not say that the sign of the year is reversed.
+- A fourth quarter from a reversed year has no provenance, because its filed facts do not add up to it.
+- A reversed proven part has the same rule as another reversed part. So a year and nine months of two bases can give a fourth quarter there. The
+  measurement did not count this case.
 - The rule does not correct a net income with the wrong sign.
 - **Benchmark.** The comparison read the pretax income of each benchmark company. No score falls, and no correct figure changes.
 - `TRANSFORM_VERSION` goes to 83. Stored units get the values only after a full replay.

@@ -621,6 +621,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_reverse_the_pretax_income_when_the_operating_and_the_net_income_contradict_it()
+    {
+        let input = quarterly_report(
+            "3669",
+            vec![
+                since(7, "OperatingIncomeLoss", "-48205"),
+                since(
+                    7,
+                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                    "46421",
+                ),
+                since(7, "ProfitLoss", "-46421"),
+            ],
+        );
+
+        let expected_result = vec![(
+            "us-gaap/reversed-sign/pretax-income@1".to_owned(),
+            BigDecimal::from(-46421),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_find_no_line_for_the_operating_income_when_the_costs_lead_to_the_pretax_income()
     {
         let revenue = since(7, "Revenues", "100");

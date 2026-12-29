@@ -207,14 +207,17 @@ mod tests {
         ]
     }
 
-    /// Returns the value and the rule of the first pretax income after [`reverse_wrong_signs`]. A blocked one has the value
-    /// `blocked`.
-    fn pretax_income_of(candidates: Vec<Candidate>) -> (String, String) {
-        let resolved = FilingCandidates {
+    /// Returns the output of [`reverse_wrong_signs`] for `candidates` without findings.
+    fn reversed(candidates: Vec<Candidate>) -> FilingCandidates {
+        reverse_wrong_signs(FilingCandidates {
             candidates,
             findings: Vec::new(),
-        };
-        reverse_wrong_signs(resolved)
+        })
+    }
+
+    /// Returns the value and the rule of the first pretax income in `resolved`. A blocked one has the value `blocked`.
+    fn pretax_income_in(resolved: &FilingCandidates) -> (String, String) {
+        resolved
             .candidates
             .iter()
             .find(|candidate| candidate.concept == PRETAX_INCOME)
@@ -238,17 +241,40 @@ mod tests {
 
         let expected_result = pretax_income("-46421000", REVERSED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_version_of_the_rule_when_a_part_gets_the_other_sign() {
+        let mut candidates = arbe_robotics();
+        candidates[1].rule = RuleId::from_str("us-gaap/part/pretax-income@2").expect(
+            "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+        );
+
+        let expected_result = pretax_income("-46421000", "us-gaap/reversed-sign/pretax-income@2");
+
+        let result = pretax_income_in(&reversed(candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_pretax_income_when_the_operating_income_has_a_conflict() {
+        let mut candidates = arbe_robotics();
+        candidates[0].value = CandidateValue::Blocked;
+
+        let expected_result = pretax_income("46421000", AS_FILED);
+
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_the_confidence_derived_for_a_reversed_pretax_income() {
-        let resolved = FilingCandidates {
-            candidates: arbe_robotics(),
-            findings: Vec::new(),
-        };
+        let candidates = arbe_robotics();
 
         let expected_result = CandidateValue::Reported {
             value: BigDecimal::from(-46_421_000),
@@ -256,7 +282,7 @@ mod tests {
             confidence: Confidence::Derived,
         };
 
-        let result = reverse_wrong_signs(resolved).candidates[1].value.clone();
+        let result = reversed(candidates).candidates[1].value.clone();
 
         assert_eq!(result, expected_result);
     }
@@ -273,7 +299,7 @@ mod tests {
 
         let expected_result = pretax_income("-229646000", REVERSED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -289,7 +315,7 @@ mod tests {
 
         let expected_result = pretax_income("4801000", REVERSED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -305,7 +331,7 @@ mod tests {
 
         let expected_result = pretax_income("-72800000", REVERSED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -320,7 +346,7 @@ mod tests {
 
         let expected_result = pretax_income("46421000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -337,7 +363,7 @@ mod tests {
 
         let expected_result = pretax_income("-29000000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -353,7 +379,7 @@ mod tests {
 
         let expected_result = pretax_income("-37396", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -369,7 +395,7 @@ mod tests {
 
         let expected_result = pretax_income("2000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -381,7 +407,7 @@ mod tests {
 
         let expected_result = pretax_income("46421000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -396,7 +422,7 @@ mod tests {
 
         let expected_result = pretax_income("46421000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -411,7 +437,7 @@ mod tests {
 
         let expected_result = pretax_income("46421000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -428,7 +454,7 @@ mod tests {
 
         let expected_result = pretax_income("1000000", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
@@ -440,7 +466,7 @@ mod tests {
 
         let expected_result = pretax_income("blocked", AS_FILED);
 
-        let result = pretax_income_of(candidates);
+        let result = pretax_income_in(&reversed(candidates));
 
         assert_eq!(result, expected_result);
     }
