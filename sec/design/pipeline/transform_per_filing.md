@@ -646,6 +646,7 @@ pub struct FilingRows {
   ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
   or later holds these findings. For a filing with its labels in the schema, an instance unit holds them only from
   version 74 on. A unit of an older version has none, until a full replay writes the unit again.
+  A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction
