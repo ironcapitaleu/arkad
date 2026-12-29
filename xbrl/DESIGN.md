@@ -2782,7 +2782,8 @@ elements, and 460.2 million as the income of its shareholders. The replaced amou
 candidate.
 
 A replacing value and a filed `NetIncomeLoss` give no fourth quarter, because the filed one can hold the net income of all owners.
-`core::dedup::Coverage` holds this rule.
+`core::dedup::Coverage` holds this rule. For a period that ends at most 371 days before or after one with a replacing value, a missing
+noncontrolling interest does not count as zero. So `core/roll-up` does not give the net income of all owners to the parent there.
 
 **A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
@@ -4111,7 +4112,8 @@ year-to-date only. The result has confidence `Derived`.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
   The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
-  part leaves out the income of equity method investments.
+  part leaves out the income of equity method investments. The same holds for a filed net income of the parent and one that
+  replaces a filed total.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

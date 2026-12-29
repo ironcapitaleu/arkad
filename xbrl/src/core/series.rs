@@ -120,6 +120,8 @@ fn merged(series: Series, added: Vec<StandardizedFact>) -> Series {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use bigdecimal::BigDecimal;
     use pretty_assertions::assert_eq;
 
@@ -260,6 +262,122 @@ mod tests {
             Duration::from_dates(date(2024, 6, 30), date(2024, 9, 28))
                 .expect("Given an end after the start, the creation should always succeed"),
         )
+    }
+
+    const FILED_TOTAL: &str = "us-gaap/alias/net-income-attributable-to-parent@1";
+    const REPLACED_TOTAL: &str = "us-gaap/replaced-total/net-income-attributable-to-parent@1";
+
+    /// Returns the net income of the parent and of all owners for the year and the nine months. `nine_months_rule` and
+    /// `year_rule` give the net income of the parent.
+    fn net_incomes(nine_months_rule: &str, year_rule: &str) -> Vec<Candidate> {
+        let parent = IncomeStatementConcept::NetIncomeAttributableToParent.element();
+        let all_owners = IncomeStatementConcept::NetIncome.element();
+        let with_rule = |candidate: Candidate, rule: &str| Candidate {
+            rule: RuleId::from_str(rule).expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            ),
+            ..candidate
+        };
+        vec![
+            with_rule(
+                value(&annual_report(), parent, nine_months(), "67000000"),
+                nine_months_rule,
+            ),
+            with_rule(
+                value(&annual_report(), parent, fiscal_year(), "100000000"),
+                year_rule,
+            ),
+            value(&annual_report(), all_owners, nine_months(), "70000000"),
+            value(&annual_report(), all_owners, fiscal_year(), "100000000"),
+        ]
+    }
+
+    /// Returns each value of the net income of the parent for [`fourth_quarter`] in the series of `candidates`.
+    fn fourth_quarters_of_the_parent(candidates: &[Candidate]) -> Vec<BigDecimal> {
+        outcome_of(candidates, &[], &[], Vec::new(), &[])
+            .series
+            .facts
+            .into_iter()
+            .filter(|fact| {
+                fact.concept == IncomeStatementConcept::NetIncomeAttributableToParent.element()
+                    && fact.period == fourth_quarter()
+            })
+            .map(|fact| fact.value)
+            .collect()
+    }
+
+    #[test]
+    fn should_give_no_fourth_quarter_of_the_parent_when_only_the_nine_months_replace_the_filed_total()
+     {
+        let candidates = net_incomes(REPLACED_TOTAL, FILED_TOTAL);
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarters_of_the_parent(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_fourth_quarter_of_the_parent_when_the_noncontrolling_interest_has_values() {
+        let interest =
+            IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest.element();
+        let mut candidates = net_incomes(REPLACED_TOTAL, FILED_TOTAL);
+        candidates.push(value(&annual_report(), interest, nine_months(), "3000000"));
+        candidates.push(value(&annual_report(), interest, fiscal_year(), "4000000"));
+
+        let expected_result = vec![BigDecimal::from(29_000_000)];
+
+        let result = fourth_quarters_of_the_parent(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_fourth_quarter_of_the_parent_when_no_value_replaces_a_filed_total() {
+        let candidates = net_incomes(FILED_TOTAL, FILED_TOTAL);
+
+        let expected_result = vec![BigDecimal::from(33_000_000)];
+
+        let result = fourth_quarters_of_the_parent(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_net_income_of_all_owners_to_the_parent_when_the_other_owners_are_two_years_older()
+     {
+        let parent = IncomeStatementConcept::NetIncomeAttributableToParent.element();
+        let two_years_before = Period::Duration(
+            Duration::from_dates(date(2021, 9, 26), date(2022, 9, 24))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let candidates = vec![
+            Candidate {
+                rule: RuleId::from_str(REPLACED_TOTAL).expect(
+                    "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+                ),
+                ..value(&annual_report(), parent, two_years_before, "67000000")
+            },
+            value(
+                &annual_report(),
+                IncomeStatementConcept::NetIncome.element(),
+                fiscal_year(),
+                "100000000",
+            ),
+        ];
+
+        let expected_result = vec![BigDecimal::from(100_000_000)];
+
+        let result: Vec<BigDecimal> = outcome_of(&candidates, &[], &[], Vec::new(), &[])
+            .series
+            .facts
+            .into_iter()
+            .filter(|fact| fact.concept == parent && fact.period == fiscal_year())
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
     }
 
     /// Returns the revenue of the fiscal year, 400, and of the nine months, 300, so the fourth

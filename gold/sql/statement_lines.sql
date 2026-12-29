@@ -230,7 +230,7 @@ WITH
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
   -- newest two values are of two kinds, the trailing value is NULL, unless both are confirmed or both have `is_zero`. It is also NULL
-  -- for a pretax income of the alias rule and one of a proven part, and for capital expenditures whose nine months exceed
+  -- for two values of two bases, see `basis`, and for capital expenditures whose nine months exceed
   -- the year with other filed lines.
   newest_fourth_quarters AS (
     SELECT

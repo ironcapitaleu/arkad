@@ -34,6 +34,10 @@ use super::unit::Unit;
 /// profit, and its cost of revenue can leave out depreciation.
 const NEVER_DERIVED: [CanonicalElementKind; 1] = [IncomeStatementConcept::GrossProfit.element()];
 
+/// The most days between the end of a period and the end of one that shows other owners, so that an absent noncontrolling
+/// interest does not count as zero. A fiscal year has up to 371 days.
+const DAYS_NEAR_OTHER_OWNERS: i32 = 371;
+
 /// The children that are zero if absent only in the check, not in the derivation.
 ///
 /// A filer that reports no exchange rate effect can still have one under a concept outside the
@@ -61,7 +65,9 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// step, or a child. The members satisfy parent = start + Σ(weight × child). A member is unknown if
 /// the series holds no value for it at the period. A child that is zero if absent counts as known
 /// with zero, except `ExchangeRateEffect`. Open groups derive nothing, and `gross-profit` never
-/// derives `GrossProfit`.
+/// derives `GrossProfit`. A noncontrolling interest does not count as zero near a filed total of all owners. That is so if a rule of
+/// the kind [`RuleId::REPLACED_TOTAL_KIND`] gives the net income of the parent for a period that ends at most a year before or
+/// after. The company then has other owners, so the group derives nothing without a value for them.
 ///
 /// `templates` gives the groups of each period. A period of a bank also gets the closed groups of a
 /// bank, such as `bank-revenue`. A period whose filing has no classified balance sheet skips the
@@ -314,12 +320,14 @@ impl Slot {
     }
 }
 
-/// The values of each slot by concept, and the concepts that dedup blocks in each slot, with the
-/// unit of the conflict.
+/// The values of each slot by concept, the concepts that dedup blocks in each slot, with the
+/// unit of the conflict, and the period ends of the values that show other owners.
 #[derive(Debug)]
 struct KnownValues {
     values: BTreeMap<Slot, BTreeMap<CanonicalElementKind, Vec<StandardizedFact>>>,
     blocked: BTreeMap<Slot, BTreeSet<(CanonicalElementKind, Unit)>>,
+    /// The end of each period whose net income of the parent replaces a filed total of all owners.
+    ends_with_other_owners: BTreeMap<EntityId, BTreeSet<Date>>,
 }
 
 impl KnownValues {
@@ -327,6 +335,7 @@ impl KnownValues {
         let mut known = Self {
             values: BTreeMap::new(),
             blocked: BTreeMap::new(),
+            ends_with_other_owners: BTreeMap::new(),
         };
         for key in series
             .blocked
@@ -346,9 +355,30 @@ impl KnownValues {
             .chain(fourth_quarters)
             .filter(|fact| fact.dimensions.is_empty())
         {
+            if fact.concept == IncomeStatementConcept::NetIncomeAttributableToParent.element()
+                && fact.rule.kind() == RuleId::REPLACED_TOTAL_KIND
+            {
+                known
+                    .ends_with_other_owners
+                    .entry(fact.entity.clone())
+                    .or_default()
+                    .insert(fact.period.end());
+            }
             known.insert(Slot::of(fact.series_key()), fact.clone());
         }
         known
+    }
+
+    /// Returns `true` if `concept` is the noncontrolling interest, and the entity of `slot` has other owners at most a year
+    /// before or after the end of `slot`.
+    fn has_other_owners(&self, concept: CanonicalElementKind, slot: &Slot) -> bool {
+        concept == IncomeStatementConcept::NetIncomeAttributableToNoncontrollingInterest.element()
+            && self
+                .ends_with_other_owners
+                .get(&slot.entity)
+                .into_iter()
+                .flatten()
+                .any(|end| (*end - slot.period_end).get_days().abs() <= DAYS_NEAR_OTHER_OWNERS)
     }
 
     fn slots(&self) -> Vec<Slot> {
@@ -397,6 +427,7 @@ impl KnownValues {
             }
             match values.get(&member.concept).map(Vec::as_slice) {
                 Some([fact]) => inputs.push((member.sign, fact)),
+                None if self.has_other_owners(member.concept, slot) => return None,
                 None if member.zero_if_absent && !ZERO_IN_CHECK_ONLY.contains(&member.concept) => {}
                 None if unknown.is_none() => unknown = Some(member),
                 _ => return None,

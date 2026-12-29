@@ -91,7 +91,9 @@ report the net income of the parent as the income for common shareholders. NextD
 3. **The replaced amount becomes the net income of all owners** if that figure has no candidate. Its rule is
    `us-gaap/proven-part/net-income@1`.
 4. **A replacing value has its own rule,** `us-gaap/replaced-total/net-income-attributable-to-parent@1`. It gives no fourth quarter,
-   and no other difference, with a filed `NetIncomeLoss`, because that amount can hold the net income of all owners.
+   and no other difference, with a filed `NetIncomeLoss`, because that amount can hold the net income of all owners. Near such a
+   value, a missing noncontrolling interest does not count as zero, so `core/roll-up` does not give the same quarter again. Near
+   means that the two periods end at most 371 days apart, the longest fiscal year.
 5. **A line of temporary equity counts only if a text names a noncontrolling or minority interest.** The redeemable shares of the
    parent are also temporary equity. Metal Sky Star Acquisition adds their accretion as
    `TemporaryEquityInterestInSubsidiaryEarnings` (0001493152-26-023814).
@@ -125,15 +127,15 @@ compares each of the 58 periods with the release:
   (0000354707-26-000037), and its annual report names no subsidiary (0000354707-26-000008). So the annual value stays, and decision 4
   stops the quarter.
 - **A guard for every proven value** would also stop right quarters. Freeport-McMoRan, American International Group, and Realty
-  Income report the parent under `NetIncomeLoss` in the year, or in the nine months, and only a proven amount in the other
-  report. So a proven value that fills a gap still fits a filed one.
+  Income report the parent under `NetIncomeLoss` in one of the two reports. The other report has only a proven amount. So a proven value that fills a gap still fits a filed one.
 - **Benchmark.** The comparison read the net income of the parent of each benchmark company. No score falls, and no correct figure
   changes.
 
 **Consequences.**
 
 - A company can lose a fourth quarter that is right. FingerMotion reports the income of the parent as `NetIncomeLoss` for nine
-  months (0001520138-26-000028), and the income of all owners for the year (0001520138-26-000194).
+  months (0001520138-26-000028), and the income of all owners for the year (0001520138-26-000194). A filed value also stays if the proven one is equal, for
+  example with a noncontrolling interest of zero. It then gives no quarter with a replacing value.
 - A proven value that fills a gap can still meet a filed income of all owners. Equity LifeStyle Properties is an example: its annual
   report subtracts a preferred dividend of the parent, so the filed value stays (0001628280-26-008722). Its fourth quarter is
   then too high, with and without this amendment.

@@ -584,7 +584,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/proven-part/net-income@1',
       'Net income of all owners, filed with the element for the net income of the parent company',
-      'The filing reports no total. The calculation of its income statement starts from this line and takes out the shares of other owners.'
+      'The filing reports no total. The calculation of its income statement starts from this line and subtracts the shares of other owners.'
     ),
     STRUCT(
       'us-gaap/part/net-income@1',
