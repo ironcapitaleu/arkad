@@ -115,7 +115,8 @@ pub struct NotesMaps {
 
 impl NotesMaps {
     /// Reads `sub.tsv`, `dim.tsv`, and `tag.tsv` of the archive whole, and selects the filings. Of
-    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names, and of `pre.tsv` the labels of their totals and lines.
+    /// `cal.tsv`, it keeps the groups that [`NotesMaps`] names. Of `pre.tsv`, it keeps the labels of their totals and lines,
+    /// and of [`LABELED_ELEMENTS`].
     ///
     /// If two rows of `dim.tsv` hold one `dimh`, or two rows of `tag.tsv` one `tag` and `version`,
     /// the first row counts.

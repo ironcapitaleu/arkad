@@ -3,21 +3,24 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs thirteen rules of `xbrl` in this order:
+//! The state runs these rules of `xbrl` in this order:
 //!
 //! 1. The facts of the filer in a combined report.
 //! 2. The dedup of copy ranks.
 //! 3. The resolution of aliases with the registry of the context.
 //! 4. The proven part.
-//! 5. The equity of the parent.
-//! 6. The flow parts.
-//! 7. The balance line.
-//! 8. The shared amount.
-//! 9. The line sum.
-//! 10. The filed sum.
-//! 11. The share total.
-//! 12. The share places.
-//! 13. The cadence filter with the filing.
+//! 5. The zero revenue.
+//! 6. The equity of the parent.
+//! 7. The flow parts.
+//! 8. The balance line.
+//! 9. The entity split.
+//! 10. The shared amount.
+//! 11. The value per class of shares.
+//! 12. The line sum.
+//! 13. The filed sum.
+//! 14. The share total.
+//! 15. The share places.
+//! 16. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.

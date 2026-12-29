@@ -25,7 +25,8 @@ An example is Costamare Bulkers. Its 20-F reports a loss of 2.28 USD per share f
 
 1. **If a label of the filed element names both, the amount is the basic and the diluted one.** Only `and`, `&`, `/`, or
    `and fully` can stand between the words `basic` and `diluted`.
-2. **The filing must report the other amount nowhere,** for no period and for no class of shares.
+2. **The filing must report the other amount nowhere,** for no period and for no class of shares. It
+   must also report no part of it, such as the diluted amount of the continuing operations.
 3. **The value counts as a filed total.** Its rule has the kind `shared-amount`, so a reader sees where it comes from. A newer
    filing replaces the value of an older one, as for each filed total.
 4. **The two readers keep the labels of the two elements,** also if no sum of the calculation linkbase has them.
@@ -37,15 +38,15 @@ models the options, and is not committed.
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the label, and no second amount in the filing** | 465 filings of 259 companies pass. 788 empty amounts of 248 companies get a value |
+| **A (chosen): the label, and no second amount in the filing** | 463 filings of 259 companies pass. 784 empty amounts of 248 companies get a value |
 | B: the label alone | Also passes for filers with two amounts. Of 160 pairs of amounts in such filings, 16 differ, as for Iridium (0001418819-26-000009) |
 | C: no second amount, without the label | Nothing in the filing says that the amount is both. A filer can leave out the diluted amount |
-| D: equal if the company has a loss | Leaves out companies with a profit, such as Costamare, and does not come from the filing |
+| D: equal if the company has a loss | Leaves out companies with a profit, such as Costamare Inc. (0001140361-26-007868), and does not come from the filing |
 
 ## Consequences
 
 - **Comparison for decision 4 of [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md).** Of the other periods that
-  pass, 57 equal the release and 12 of 9 companies do not. In each of the 12, the release has the amount of an older filing next to the
+  pass, 57 equal the release. 12 periods, from 9 companies, do not. In each of the 12, the release has the amount of an older filing next to the
   newer one. An example is NextPlat for the first quarter of 2025: -0.75 USD as the basic and -0.50 as the diluted amount
   (0001437749-26-017156). The rule gives -0.75 for both.
 - **Benchmark.** The comparison read the earnings per share of each benchmark company. No score falls, and no correct figure

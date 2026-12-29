@@ -1008,8 +1008,8 @@ gives this amount to both standard concepts
 classes, and needs three things:
 
 - A label of the element names both. Only `and`, `&`, `/`, or `and fully` can stand between the words `basic` and `diluted`.
-- The filing reports the other amount in no period and for no class of shares. Iridium has such a label, and also files a
-  diluted amount.
+- The filing reports the other amount in no period and for no class of shares, and also no part of it, such as the diluted
+  amount of the continuing operations. Iridium has such a label, and also files a diluted amount.
 - The filed amount has no dimension and no conflict.
 
 #### Earnings per Share of a Share Class

@@ -607,7 +607,8 @@ pub struct FilingRows {
 - `StandardizeFiling` gives earnings per share also to a filer that reports them only per class of shares
   ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
   holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
-- If a label of the filer says that one amount is the basic and the diluted earnings per share, both get this amount
+- If a label of the filer says that one amount is the basic and the diluted earnings per share, and the filing reports the other
+  amount nowhere, both get this amount
   ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80
   or later holds these values. A unit of an older version has only one of the two, until a full replay writes the unit again.
 - A proven revenue part replaces a filed total that the income statement does not use

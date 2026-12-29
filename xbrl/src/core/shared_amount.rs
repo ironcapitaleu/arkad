@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 
 use super::alias::{FilingCandidates, plugins};
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
+use super::concept::ConceptName;
+use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::elements::PerShareConcept;
 use super::line_labels::LineLabels;
@@ -36,12 +38,12 @@ const PAIRS: [(PerShareConcept, PerShareConcept); 2] = [
 ///
 /// 1. A label of its element in `labels` names both, for example `Basic and diluted`. Between the words `basic` and `diluted`
 ///    stands only `and`, `&`, `/`, or `and fully`.
-/// 2. The filing reports the other one in no period and for no class of shares. A filer with two amounts can use such a
-///    label by mistake.
+/// 2. The filing reports the other one in no period and for no class of shares, and also no part of it, such as the diluted
+///    amount of the continuing operations. A filer with two amounts can use such a label by mistake.
 ///
 /// A period with a candidate of the other one stays as it is. A blocked amount gives nothing.
 ///
-/// The new candidate has the value, the confidence, and the input of the filed amount. Its rule is the alias rule of its
+/// The new candidate has the value and the input of the filed amount, and the confidence [`Confidence::Synonym`]. Its rule is the alias rule of its
 /// concept with the kind [`RuleId::SHARED_AMOUNT_KIND`].
 #[must_use]
 pub fn add_shared_amounts(
@@ -64,7 +66,7 @@ pub fn add_shared_amounts(
             ) else {
                 continue;
             };
-            if !is_reported(other, copies) {
+            if !is_reported(other, filed, copies) {
                 let amounts = candidates
                     .iter()
                     .filter(|candidate| is_for_both(candidate, filed, labels))
@@ -81,14 +83,27 @@ pub fn add_shared_amounts(
     }
 }
 
-/// Returns `true` if a fact or a conflict of the filing has a concept of `aliases`, with or without dimensions.
-fn is_reported(aliases: &ConceptAliases, copies: &Copies<'_>) -> bool {
+/// Returns `true` if a fact or a conflict of the filing has a concept or a part of `other`, with or without dimensions. A part
+/// that `filed` also has says nothing about a second amount, so it does not count.
+fn is_reported(other: &ConceptAliases, filed: &ConceptAliases, copies: &Copies<'_>) -> bool {
     copies
         .facts
         .iter()
         .copied()
         .chain(copies.conflicts.iter().map(|ranks| ranks[0]))
-        .any(|fact| aliases.concepts.contains(&fact.concept))
+        .any(|fact| {
+            other.concepts.contains(&fact.concept)
+                || (has_part(other, &fact.concept) && !has_part(filed, &fact.concept))
+        })
+}
+
+/// Returns `true` if `concept` is a part of the amount of `aliases`, such as the amount of the continuing operations.
+fn has_part(aliases: &ConceptAliases, concept: &ConceptName) -> bool {
+    aliases.parts.as_ref().is_some_and(|parts| {
+        [&parts.parts, &parts.other_parts, &parts.other_part_totals]
+            .into_iter()
+            .any(|concepts| concepts.contains(concept))
+    })
 }
 
 /// Returns `true` if `candidate` is a value of the alias list `filed`, and a label of its element names both amounts. The
@@ -117,9 +132,14 @@ fn names_both(label: &str) -> bool {
 
 /// Returns the amount of `candidate` as the standard concept of `other`.
 fn shared_amount(candidate: &Candidate, other: &ConceptAliases) -> Candidate {
+    let mut value = candidate.value.clone();
+    if let CandidateValue::Reported { confidence, .. } = &mut value {
+        *confidence = Confidence::Synonym;
+    }
     Candidate {
         concept: other.element,
         rule: other.rule.with_kind(RuleId::SHARED_AMOUNT_KIND),
+        value,
         ..candidate.clone()
     }
 }
@@ -130,9 +150,10 @@ mod tests {
 
     use super::*;
     use crate::core::alias::resolve_aliases;
-    use crate::core::concept::{ConceptName, NamespaceFamily};
+    use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::fact::{AsIsFact, Decimals, Dimensions};
+    use crate::core::period::{Duration, Period};
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -141,6 +162,11 @@ mod tests {
     const ONE_FOR_BOTH: &str = "EarningsPerShareBasicAndDiluted";
     const CONTINUING_BASIC: &str = "IncomeLossFromContinuingOperationsPerBasicShare";
     const CONTINUING_DILUTED: &str = "IncomeLossFromContinuingOperationsPerDilutedShare";
+    const CONTINUING_FOR_BOTH: &str = "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare";
+    const DISCONTINUED_FOR_BOTH: &str =
+        "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare";
+    const DISCONTINUED_DILUTED: &str =
+        "IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare";
 
     /// The label of Costamare, 0001140361-26-007868.
     const LABEL: &str = "Earnings per common share, basic and diluted - Total (Note 16)";
@@ -347,10 +373,10 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_the_diluted_amount_when_it_comes_from_the_continuing_operations() {
+    fn should_keep_the_diluted_amount_when_a_part_for_both_amounts_gives_it() {
         let facts = [
             amount(BASIC, None, "1.07"),
-            amount(CONTINUING_DILUTED, None, "1.05"),
+            amount(CONTINUING_FOR_BOTH, None, "1.05"),
         ];
 
         let expected_result = one("1.05", "us-gaap/part/earnings-per-share-diluted@1");
@@ -361,6 +387,111 @@ mod tests {
             BASIC,
             LABEL,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_diluted_amount_when_the_filing_reports_only_its_parts() {
+        let facts = [
+            amount(BASIC, None, "1.07"),
+            amount(CONTINUING_DILUTED, None, "1.05"),
+            amount(DISCONTINUED_DILUTED, None, "0.01"),
+        ];
+
+        let expected_result: Vec<(String, String)> = vec![];
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_amount_when_the_filing_reports_a_part_for_both_amounts() {
+        let facts = [
+            amount(BASIC, None, "1.07"),
+            amount(DISCONTINUED_FOR_BOTH, None, "0.01"),
+        ];
+
+        let expected_result = one("1.07", "us-gaap/shared-amount/earnings-per-share-diluted@1");
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_diluted_amount_when_the_filing_reports_only_its_discontinued_part() {
+        let facts = [
+            amount(BASIC, None, "1.07"),
+            amount(DISCONTINUED_DILUTED, None, "0.01"),
+        ];
+
+        let expected_result: Vec<(String, String)> = vec![];
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_diluted_amount_when_the_filing_reports_one_for_another_period() {
+        let mut earlier = amount(DILUTED, None, "1.06");
+        earlier.context.period = Period::Duration(
+            Duration::from_dates(date(2022, 9, 25), date(2023, 9, 30))
+                .expect("Given an end after the start, the creation should always succeed"),
+        );
+        let facts = [amount(BASIC, None, "1.07"), earlier];
+
+        let expected_result = one("1.06", "us-gaap/alias/earnings-per-share-diluted@1");
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_confidence_of_a_synonym_when_the_amount_is_shared() {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed");
+        let facts = [amount(BASIC, None, "2.86")];
+        let copies = more_precise(&facts);
+        let labels = LineLabels::from_iter([(concept(BASIC), LABEL.to_owned())]);
+        let resolved = resolve_aliases(&copies, &registry);
+
+        let expected_result = Some(Confidence::Synonym);
+
+        let result = add_shared_amounts(resolved, &copies, &labels, &registry)
+            .candidates
+            .into_iter()
+            .find(|candidate| {
+                candidate.concept == PerShareConcept::EarningsPerShareDiluted.element()
+            })
+            .and_then(|candidate| match candidate.value {
+                CandidateValue::Reported { confidence, .. } => Some(confidence),
+                CandidateValue::Blocked => None,
+            });
 
         assert_eq!(result, expected_result);
     }
