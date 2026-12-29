@@ -371,6 +371,11 @@ mod tests {
                         Unit::from_str("USD/shares")
                             .expect("Given a hardcoded unit, the parse should always succeed"),
                     );
+                } else if name.contains("NumberOf") {
+                    row.unit = Some(
+                        Unit::from_str("shares")
+                            .expect("Given a hardcoded unit, the parse should always succeed"),
+                    );
                 }
                 row.context.dimensions =
                     Dimensions::new(class.map(|class| ("ClassOfStock", class)))
@@ -1106,6 +1111,28 @@ mod tests {
     #[test]
     fn should_give_no_value_when_the_only_class_is_an_adr_of_class_a() {
         let rows = [(DILUTED, Some("AdrOfClassAShares"), "2.58")];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_the_only_class_when_its_name_says_common_units_of_the_partners() {
+        let rows = [(DILUTED_UNIT, Some("LimitedPartnershipUnitsCommon"), "1.66")];
+
+        let expected_result = one("1.66");
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_only_class_is_a_class_b_of_common_units() {
+        let rows = [(DILUTED_UNIT, Some("ClassBCommonUnits"), "1.66")];
 
         let expected_result = Vec::new();
 

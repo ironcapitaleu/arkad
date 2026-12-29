@@ -767,7 +767,7 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
         other_common_stock: &["CommonClassUndefined", "CommonUnits", "LimitedPartner"],
         first_class: "CommonClassA",
         first_class_word: "classa",
-        only_class_words: &["classa", "commonunit", "unitscommon"],
+        only_class_words: &["classa", "unitscommon"],
         ignored_words: &["preferred", "warrant"],
         redemption_words: &["redeem", "redempt"],
         depositary_words: &["deposit", "adr", "ads"],

@@ -51,7 +51,7 @@ pub struct PerShareClassRule {
     /// `CommonClassA` and `CommonClassAAndClassB`.
     pub first_class_word: &'static str,
     /// The words in lowercase that the name of the only class of a filing contains if it is the main one, for example `classa`
-    /// or `commonunit`.
+    /// or `unitscommon`.
     pub only_class_words: &'static [&'static str],
     /// The words in lowercase of the members that are no common stock, for example `preferred`.
     pub ignored_words: &'static [&'static str],

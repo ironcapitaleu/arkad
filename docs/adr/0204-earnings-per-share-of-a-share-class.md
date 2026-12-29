@@ -48,12 +48,12 @@ the amount per unit on an axis for partners (0001070423-26-000014). Ares has one
    them, the first one with a class counts, in the order `ClassOfStock`, then these two.
 2. **`CommonClassUndefined`, `CommonUnits`, and `LimitedPartner` are the common stock too.** They count only if no class is a class A
    and no second one of them has a value. So a company with class A and partnership units keeps the value of class A.
-3. **If the filing reports one class, a name with class A or the common units is enough.** This replaces the test for class A in decision 4 above. A
-   class with redeemable shares gives no value here either. A depositary share gives none, even if its name holds class A.
+3. **If the filing reports one class, a name with class A or `UnitsCommon` is enough.** This replaces the test for class A in
+   decision 4 above. A partnership names its units `LimitedPartnershipUnitsCommon`, for example. A class with redeemable shares gives no value here either. A depositary share gives none, even if its name holds class A.
 4. **If no other test gives a class, class A counts if its shares divide the whole income.** Its value times its average number of
    shares gives the net income of the company in the same currency, within the rounding. The number of shares then counts every other class as shares of
    class A, so its value covers the whole company. A depositary share does not count here either.
-5. **Decision 4 gives no value in three cases:** two classes A pass, a class lacks its number of shares, or the products of all
+5. **Decision 4 of this amendment gives no value in three cases:** two classes A pass, a class lacks its number of shares, or the products of all
    classes add up to the income. In the last case the classes split the income.
 6. **The rule IDs go to `@2`**, because the tests change.
 
@@ -68,7 +68,7 @@ committed.
 
 **Consequences.**
 
-- If class A passes decision 4, a company with three or more classes that differ now has a value.
+- If class A passes decision 4 of this amendment, a company with three or more classes that differ now has a value.
 - Visa gets only its diluted amount. Its basic number of class A shares leaves the other classes out.
 - Berkshire Hathaway gets the basic amount of its class A, 24,889 USD for the first half of 2026 (0001193125-26-341032). It files no
   diluted one.

@@ -1030,7 +1030,7 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
 | Classes with a value | Value |
 | -------------------- | ----- |
 | Two or more, all equal | This value |
-| Only one: the common stock, or a name with class A or the common units | The value of this class |
+| Only one: the common stock, or a name with class A or `UnitsCommon` | The value of this class |
 | The common stock and others | The common stock |
 | `CommonClassA` and one other class, whose name does not hold class A | `CommonClassA` |
 | Any other set, if the shares of exactly one class A divide the whole income | This class A |
@@ -1039,8 +1039,9 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
 - The common stock is the member `CommonStock`. `CommonClassUndefined`, `CommonUnits`, or `LimitedPartner` stands for it if no
   class is a class A and no second one of the three has a value.
 - A depositary share can stand for several shares. So it is never the main class, unless all classes are equal.
-- The shares of a class divide the whole income if its value times its average number of shares is the net income of the
-  company in the same currency, within the rounding. The number of shares then counts every other class as shares of this one. Visa is an example.
+- To test a class, multiply its value by its average number of shares. If this gives the net income of the company in the same
+  currency, within the rounding, its shares divide the whole income. The number of shares then counts every other class as
+  shares of this one. Visa is an example.
   If the products of all classes add up to the income, they split it, and no class counts.
 - If a filing uses two of the axes, the first one with a class counts.
 - Preferred stock and warrants do not count as a class.
