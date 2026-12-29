@@ -195,3 +195,84 @@ The comparison does not cover the other files from before December 2025.
 Decided by the owner. The limit "only fills a gap" ends for a filed revenue that no income of the calculation uses.
 [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1, holds the rule and its measurement. The
 proof of a part stays as it is.
+
+## Amendment 5 (2026-12-29): Other Operating Income
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-29. It widens
+decision 1 of Amendment 3. The other decisions stay.
+
+**Reason.** Autohome reports a revenue of 6,452 million CNY for 2025 as contract revenue. The same filing reports 326 million CNY,
+the revenue from related parties, as `Revenues` (0001193125-26-155932). Its calculation adds other operating income
+of 202 million CNY after the costs. The proof accepts only a gain there, so it fails, and the 326 million stay.
+
+**Decision.** Other operating income after the costs does not stop the proof. The name of the line must start with
+`OtherOperatingIncomeExpense` and must not hold the word `Revenue`. The conditions for a gain in Amendment 3 hold for
+its place and its order. The element `OtherOperatingIncome` does not count, because the calculation tree of US GAAP adds it to
+`Revenues`.
+
+**Options.** Measured on 2026-12-29 on the Notes files `2026_01` to `2026_06`. A script models each option, and counts only
+the periods that the proof does not already cover. The release is the one of the gold build `0f79e0e3` of 2026-12-29.
+
+| Option | Periods | Companies | Quarters and years empty in the release that get a value |
+| ------ | ------: | --------: | -------------------------------------------------------: |
+| **A (chosen): other operating income after the costs** | 416 | 95 | 14 |
+| B: option A, and also `OtherOperatingIncome` | 431 | 100 | None that option A does not fill |
+| C: the chain can also end at the filed gross profit | 912 | 203 | None that option A does not fill |
+
+- Option B lost, because the element can hold a second revenue. The value is then too low.
+- Option C lost, because it does not see a revenue below the gross profit. Dollar Tree reports
+  19,411.8 million USD as `Revenues` for its fiscal year 2025, and 19,395.7 million USD of it as net sales
+  (0000935703-26-000025). Its gross profit holds only the net sales.
+- For 94 of the 95 companies of option A, the proven part is a line of the income statement, such as "Net sales" or "Total
+  revenues". The other company is Select Medical (0001320414-26-000007). Its proven part has the label "Total revenue" outside the
+  income statement, and equals the release. No label of the other operating income names a royalty, a license, a rent, or a revenue.
+- A filed total with another value exists in 6 periods of two companies, and the proven part replaces each one:
+
+  | Company | Period | Filed total | Proven part | Filing |
+  | ------- | ------ | ----------: | ----------: | ------ |
+  | Autohome | 2025, in million CNY | 325.6 | 6,452.0 | 0001193125-26-155932 |
+  | Autohome | 2025, in million USD | 46.6 | 922.6 | 0001193125-26-155932 |
+  | Autohome | 2024, in million CNY | 306.0 | 7,039.6 | 0001193125-26-155932 |
+  | Autohome | 2023, in million CNY | 134.4 | 7,184.1 | 0001193125-26-155932 |
+  | Lands' End | First quarter of 2026, in million USD | 205.1 | 238.9 | 0001193125-26-263736 |
+  | Lands' End | First quarter of 2025, in million USD | 227.8 | 261.2 | 0001193125-26-263736 |
+
+**Comparison for decision 4 of [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md).** The script compared each of the
+416 periods with the release:
+
+| Result | Periods | Companies |
+| ------ | ------: | --------: |
+| Equal to the release | 348 | 90 |
+| Empty in the release | 14 | 5 |
+| Another value in the release | 6 | 3 |
+| The release does not have the period | 9 | 7 |
+| A translation into another currency, which the release does not show | 5 | 5 |
+| Neither a quarter nor a year | 34 | 13 |
+
+- **The 6 other values.** Three are the years of Autohome, and two are the quarters of Lands' End. The sixth is 2023 of
+  NPK International. It goes from 749.6 to 207.6 million USD, the figure that its newer reports give after the sale of a
+  business (0000071829-26-000009).
+- **Benchmark.** The comparison read the revenue of each benchmark company with the API `companyfacts` of the SEC. Devon Energy
+  and Graphic Packaging report two values. Each newest report with a compared period uses the filed total in its calculation, so
+  the total stays: 0001193125-26-056485 and 0001193125-26-451216 for Devon Energy, 0001408075-26-000009 and
+  0001408075-26-000052 for Graphic Packaging. No score falls, and no correct figure changes.
+- **Older periods.** The calculations of these two companies before 2026 were not read, so the comparison does not cover the
+  periods that only those reports have.
+- **Fourth quarters.** For the quarter of Lands' End to 2026-01-30, the release subtracts two different revenues: 574.7 million
+  USD. The right value is 462.4 million. This change gives it only if the newest report with the nine months
+  (0001193125-26-486951) also proves the part. Its operating income adds up with the contract revenue and not with the filed
+  total, as in the report of 2025 (0001193125-25-312757). Their calculations did not go through the rule. The quarter to
+  2025-01-31 was not checked.
+
+**Consequences.**
+
+- Ormat Technologies (0001296445-26-000006), ARKO (0001193125-26-071464), ARKO Petroleum (0001193125-26-215664),
+  Cedar Realty Trust (0000761648-26-000008), and NPK International (0000071829-26-000009) get a revenue for quarters or
+  years that the release lacks.
+- The rule of a filed zero ([ADR 0196](0196-a-filed-revenue-of-zero-gives-way.md)) uses the same test. No filing of the six
+  files has a zero that this amendment changes.
+- A filer can report a second revenue after its costs under a name that starts with `OtherOperatingIncomeExpense`, such as an
+  own element that also holds royalties. Its revenue is then too low. No case is known.
+- `TRANSFORM_VERSION` goes to 79. Stored units get the values only after a full replay.
+
+The program of the measurement is not committed.

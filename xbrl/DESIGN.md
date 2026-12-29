@@ -999,6 +999,20 @@ this sum. The linkbase, if the filing has one, must add
 line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
+#### One Amount for Basic and Diluted Earnings per Share
+
+Some filers report one amount for both, but with only one of the two elements. Costamare reports 2.86 USD for 2025 as
+`EarningsPerShareBasic`, with the label "Earnings per common share, basic and diluted". `core::shared_amount::add_shared_amounts`
+gives this amount to both standard concepts
+([ADR 0215](../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). It runs before the rule of the share
+classes, and needs three things:
+
+- A label of the element names both. Only `and`, `&`, `/`, or `and fully` can stand between the words `basic` and `diluted`.
+- The filing reports the other amount in no period and for no class of shares. Iridium has such a label, and also files a
+  diluted amount. The filing also reports no part that belongs only to the other amount, such as the diluted amount of the
+  continuing operations. A part that stands for both amounts does not count.
+- The filed amount has no dimension and no conflict.
+
 #### Earnings per Share of a Share Class
 
 Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
@@ -1065,11 +1079,12 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `resolve_aliases` and before the line sum, on durations without dimensions. It fills a period that has no candidate of
   `Revenue`. A part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
   `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
-  with a weight above zero has no value or the value zero, and no conflict. The one exception
-  is a gain in the sum of the operating income. Its name holds the word `Gain` and not the word `Revenue`. It stands
+  with a weight above zero has no value or the value zero, and no conflict. The exceptions
+  are a gain and other operating income in the sum of the operating income. The name of a gain holds the word `Gain`. The
+  name of other operating income starts with `OtherOperatingIncomeExpense`. Neither name holds the word `Revenue`. The line stands
   after a cost line with a value other than zero, in the order of the linkbase. The lines also give the filed value of the
   sum, within the rounding. A filing without a calculation linkbase gives no proven part
-  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), with Amendments 3 and 5).
 - **Stray total.** A filer can report `Revenues` for an amount that is not the revenue of its income statement. Burlington
   Northern Santa Fe reports 105 million USD for 2025 as a side amount. Its revenue is 23,421 million. A proven part replaces
   the filed total of the period if both values differ by more than the rounding, and if the calculation uses no filed
@@ -1093,8 +1108,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
   calculation adds it to a result with the weight 1. A result is the gross profit, the operating income, or the pretax
   income. The line must be the only revenue with a value that the calculation adds to a result, and each role of the
   linkbase must agree. No other concept of the revenue can stand on the way, because the line is then only one line of that
-  revenue. A part must also be the only addition in each sum, apart from gains after the costs. The sums do not have to add
-  up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
+  revenue. A part must also be the only addition in each sum, apart from gains and other operating income after the costs.
+  The sums do not have to add up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
   business that it sold only in a note
   ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part
@@ -3943,6 +3958,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
+- `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
+  is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing

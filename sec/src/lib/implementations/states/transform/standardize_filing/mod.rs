@@ -3,20 +3,24 @@
 //! Provides the [`StandardizeFiling`] state, which turns the as-is facts of one source of one filing
 //! into a [`StandardizedFiling`].
 //!
-//! The state runs twelve rules of `xbrl` in this order:
+//! The state runs these rules of `xbrl` in this order:
 //!
 //! 1. The facts of the filer in a combined report.
 //! 2. The dedup of copy ranks.
 //! 3. The resolution of aliases with the registry of the context.
 //! 4. The proven part.
-//! 5. The equity of the parent.
-//! 6. The flow parts.
-//! 7. The balance line.
-//! 8. The line sum.
-//! 9. The filed sum.
-//! 10. The share total.
-//! 11. The share places.
-//! 12. The cadence filter with the filing.
+//! 5. The zero revenue.
+//! 6. The equity of the parent.
+//! 7. The flow parts.
+//! 8. The balance line.
+//! 9. The entity split.
+//! 10. The shared amount.
+//! 11. The value per class of shares.
+//! 12. The line sum.
+//! 13. The filed sum.
+//! 14. The share total.
+//! 15. The share places.
+//! 16. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -56,6 +60,7 @@ use xbrl::core::per_share_class::add_class_values;
 use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
+use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
 use xbrl::core::unreported_line::find_unreported_lines;
 use xbrl::core::zero_revenue::replace_zero_revenues;
@@ -105,9 +110,9 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
-    /// the equity of the parent, the flow parts, the balance line, the entity split, the value per class of shares, the line sum,
-    /// the filed sum, the share total, the share places, and the cadence filter. Then assigns the industry template,
-    /// finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
+    /// the equity of the parent, the flow parts, the balance line, the entity split, the shared amount, the value per
+    /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
+    /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
     ///
@@ -141,7 +146,8 @@ impl State for StandardizeFiling {
         );
         let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
         let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
-        let classed = add_class_values(split, &copies, registry);
+        let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
+        let classed = add_class_values(shared, &copies, registry);
         let summed = add_line_sums(classed, &copies, registry);
         let filed = add_filed_sums(
             summed,
@@ -838,6 +844,30 @@ mod tests {
             })
             .map(|candidate| candidate.rule.to_string())
             .collect()
+    }
+
+    #[tokio::test]
+    async fn should_take_the_basic_earnings_per_share_as_the_diluted_ones_when_the_label_names_both()
+     {
+        // Costamare, 0001140361-26-007868.
+        let amount = since(7, "EarningsPerShareBasic", "2.86");
+        let line_labels = LineLabels::from_iter([(
+            amount.concept.clone(),
+            "Earnings per common share, basic and diluted".to_owned(),
+        )]);
+        let input = ParsedFiling {
+            line_labels,
+            ..quarterly_report("4412", vec![amount])
+        };
+
+        let expected_result = vec![(
+            "us-gaap/shared-amount/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(286.into(), 2),
+        )];
+
+        let result = values_of(input, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
     }
 
     #[tokio::test]

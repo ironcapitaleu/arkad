@@ -188,6 +188,17 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   days, and up to 44 days for one of 17 weeks. No active company has a latest TTM with a quarter that starts
   more than 7 days late.
 
+## Amendment 7: `build_screener` Reads the Facts for the Length of a Year
+
+- **Date:** 2026-12-28
+- **Decided by:** the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185) (accessed 2026-12-28)
+- **Reason:** the fiscal year of a foreign company gives its TTM only if the year has 350 to 380 days
+  ([ADR 0165](0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 2). Only the fact holds the start of the year.
+- **Decision:** `build_screener` reads `mirror_standardized_facts` for this length. The consequence of Amendment 2 no
+  longer holds. Its decision stays: `build_statement_lines` computes the values of the TTM.
+- **Consequence:** the step bills at most 0.77 GB more
+  ([ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 12).
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

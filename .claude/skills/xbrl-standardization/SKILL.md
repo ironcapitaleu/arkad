@@ -52,7 +52,7 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - A filed revenue of zero gives way to the only revenue that the calculation linkbase of the filer adds to its gross profit
      or income (`core::zero_revenue`)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
-     part counts if it is the only addition on the way to the operating income, apart from gains after the costs
+     part counts if it is the only addition on the way to the operating income, apart from gains and other operating income after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. It also replaces a
      revenue of the part rule that is one line of it, if one filed sum shows this. A blocked
@@ -81,6 +81,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
+   - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` can
+     give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
+     only to the other amount
+     ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). Never use the label alone
    - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
      is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares

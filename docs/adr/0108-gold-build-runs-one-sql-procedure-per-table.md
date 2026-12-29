@@ -502,6 +502,48 @@ item 1 of [ADR 0106](0106-gold-in-bigquery-served-as-static-files.md), "Each tab
 - The clustering of BigQuery: [Introduction to clustered tables](https://docs.cloud.google.com/bigquery/docs/clustered-tables),
   accessed 2026-12-27.
 
+## Amendment 12: Two Output Steps Read the Facts for the Length of a Period
+
+Date: 2026-12-28. Decided by: the agent of STA-1185
+([STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-28).
+
+### Reason
+
+Item 2 of Amendment 3 says that an output step does not read the facts for a value that `build_statement_lines` can
+compute. `build_metrics` reads them for the length of the period behind a revenue
+([ADR 0214](0214-revenue-growth-of-periods-of-one-length.md)). `build_screener` needs the same length for the fiscal years
+of foreign companies ([ADR 0165](0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 2).
+
+### Decision
+
+This is an exception to item 2 of Amendment 3.
+
+1. `build_metrics` and `build_screener` can read `mirror_standardized_facts` for the length of a period, and for nothing
+   else.
+2. The read has a constant filter on `concept`. The table is clustered by it (Amendment 11), so the filter limits the
+   bytes.
+
+### Options
+
+| Option | Result |
+| ------ | ------ |
+| **Read the facts with a constant filter (chosen)** | At most 0.77 GB more per build. No stored table changes |
+| A column for the days in `statement_lines` | No read of the facts, but a stored table and each of its cases change |
+
+### Consequences
+
+- The estimate for a daily build with changed units is up to 46.7 GB. The bound of Amendment 10 is 48 GB, so about
+  1.3 GB of room stays.
+- If a third step needs the length, the column in `statement_lines` is the better option.
+
+### Sources
+
+- The 0.77 GB: a dry run of `screener.sql` on 2026-12-28, with this change and on `main` at `73dfa01`. The upper bounds are
+  2.74 GB and 1.96 GB.
+- The 46.7 GB: the 39.41 GB of the run `7ed574e5` of `gold-daily` on 2026-12-28, less its 0.15 GB of `refresh_mirror`. The sum
+  adds the 5.9 GB of `refresh_mirror` in Amendment 11, 0.81 GB more for `build_split_events` as in the run `0971f019`, and
+  the 0.77 GB.
+
 ## Options Considered
 
 Figures from BigQuery in dev (`arkad-dev-516509`, `europe-west6`), on the date each cell names.

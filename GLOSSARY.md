@@ -418,7 +418,8 @@ The lines that a statement shows for an industry template, in their order.
 Four quarters of a company in a row, as one period. The screener ends them with its latest quarter,
 which [`gold/DESIGN.md`](gold/DESIGN.md), "Latest Quarter", defines. A flow over the trailing twelve
 months is the sum of its four quarterly values. If they give no sum, it is the latest year, plus the year to date,
-less the same months of that year.
+less the same months of that year. For a foreign company without a later quarter, it is the latest
+fiscal year, as "Fiscal Year of a Foreign Company" in the same file says.
 
 - **Synonyms:** TTM.
 - **Related:** Derived Quarter.

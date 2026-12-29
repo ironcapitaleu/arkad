@@ -137,11 +137,12 @@ impl Proof {
 /// operating income, and each sum of the chain passes three tests:
 ///
 /// 1. The weight of the part, or of the sum below, is 1.
-/// 2. No other line with a weight above zero has a value other than zero or a conflict. The one exception is a
-///    gain in the sum of the operating income. Its name holds the word `Gain` and not the word `Revenue`. It stands
-///    after a cost line with a value other than zero, in the order of the linkbase. For example, Air T adds the gain
-///    on the sale of an aircraft after its operating expenses. The rule does not see a second revenue that a cost
-///    line nets, or that a cost line holds as a negative value.
+/// 2. No other line with a weight above zero has a value other than zero or a conflict. The exceptions are a gain
+///    and other operating income in the sum of the operating income. The name of a gain holds the word `Gain`. The
+///    name of other operating income starts with `OtherOperatingIncomeExpense`. Neither name holds the word `Revenue`. The
+///    line stands after a cost line with a value other than zero, in the order of the linkbase. For example, Air T
+///    adds the gain on the sale of an aircraft after its operating expenses. The rule does not see a second revenue
+///    that a cost line nets, or that a cost line holds as a negative value.
 /// 3. The lines give the filed value of the sum, within the rounding of the values. A line without a value counts
 ///    as zero.
 ///
@@ -512,8 +513,8 @@ fn adds_to_an_income<'a>(
 }
 
 /// Returns `true` if a chain of sums of `role` leads from `line` to one of `incomes`, and `line` is the only
-/// line that adds to each of them. Only a sum of `incomes` can also add gains. `seen` holds the lines of the chain,
-/// so a circle in the linkbase ends.
+/// line that adds to each of them. Only a sum of `incomes` can also add gains and other operating income. `seen` holds
+/// the lines of the chain, so a circle in the linkbase ends.
 fn leads_to<'a>(
     line: &'a ConceptName,
     incomes: &[ConceptName],
@@ -526,12 +527,12 @@ fn leads_to<'a>(
     }
     role.iter()
         .filter(|(sum, arcs)| {
-            let is_only_revenue = if incomes.contains(sum) {
-                is_only_revenue_apart_from_gains(line, arcs, values)
+            let is_proven = if incomes.contains(sum) {
+                is_only_revenue(line, arcs, values)
             } else {
                 is_only_addition(line, arcs, values)
             };
-            is_only_revenue && adds_up(sum, arcs, values)
+            is_proven && adds_up(sum, arcs, values)
         })
         .any(|(sum, _)| incomes.contains(sum) || leads_to(sum, incomes, role, values, seen))
 }
@@ -873,8 +874,9 @@ pub(super) fn is_only_addition(
     has_whole_value(line, arcs) && other_additions(line, arcs, values).next().is_none()
 }
 
-/// Returns `true` if `line` counts with the weight 1 in `arcs`, and each other addition is a gain after a cost.
-pub(super) fn is_only_revenue_apart_from_gains(
+/// Returns `true` if `line` counts with the weight 1 in `arcs`, and each other addition is a gain or other operating income
+/// after a cost.
+pub(super) fn is_only_revenue(
     line: &ConceptName,
     arcs: &[&CalculationArc],
     values: &Values<'_>,
@@ -884,7 +886,8 @@ pub(super) fn is_only_revenue_apart_from_gains(
         .position(|arc| arc.weight.is_negative() && is_not_zero(&arc.child, values));
     has_whole_value(line, arcs)
         && other_additions(line, arcs, values).all(|(position, addition)| {
-            is_gain(addition) && first_cost.is_some_and(|cost| cost < position)
+            (is_gain(addition) || is_other_operating_income(addition))
+                && first_cost.is_some_and(|cost| cost < position)
         })
 }
 
@@ -914,6 +917,14 @@ fn other_additions<'a>(
 fn is_gain(concept: &ConceptName) -> bool {
     let name = concept.local_name();
     name.contains("Gain") && !name.contains("Revenue")
+}
+
+/// Returns `true` if the name of `concept` says that the line is other operating income and no revenue, for example
+/// `OtherOperatingIncomeExpenseNet`. The element `OtherOperatingIncome` does not count, because the calculation tree of US GAAP
+/// adds it to the revenue.
+fn is_other_operating_income(concept: &ConceptName) -> bool {
+    let name = concept.local_name();
+    name.starts_with("OtherOperatingIncomeExpense") && !name.contains("Revenue")
 }
 
 /// Returns `true` if the name of `concept` says that the line is a loss, for example `LossOnExtinguishmentOfDebt`.
@@ -1261,6 +1272,144 @@ mod tests {
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_contract_revenue_when_other_operating_income_stands_after_the_costs() {
+        // Ormat Technologies, 2025, 0001296445-26-000006, with rounded values.
+        let facts = [
+            (CONTRACT, 990),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 820),
+            ("OtherOperatingIncomeExpenseNet", 15),
+            (INCOME, 185),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "OtherOperatingIncomeExpenseNet", 1),
+        ];
+
+        let expected_result = proven(990);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_other_operating_income_stands_before_the_costs() {
+        let facts = [
+            (CONTRACT, 990),
+            (OTHER_REVENUE, 20),
+            ("OtherOperatingIncomeExpenseNet", 15),
+            ("OperatingExpenses", 820),
+            (INCOME, 185),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OtherOperatingIncomeExpenseNet", 1),
+            (INCOME, "OperatingExpenses", -1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_name_of_the_other_operating_income_also_names_a_revenue() {
+        let facts = [
+            (CONTRACT, 990),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 820),
+            ("filer:OtherOperatingIncomeExpenseAndRevenue", 15),
+            (INCOME, 185),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "filer:OtherOperatingIncomeExpenseAndRevenue", 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_element_of_the_other_operating_income_belongs_to_the_revenue() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 700),
+            ("OtherOperatingIncome", 100),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "OtherOperatingIncome", 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_other_operating_income_also_holds_royalties() {
+        let facts = [
+            (CONTRACT, 990),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 820),
+            ("filer:RoyaltiesAndOtherOperatingIncomeExpense", 15),
+            (INCOME, 185),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "filer:RoyaltiesAndOtherOperatingIncomeExpense", 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_total_when_other_operating_income_stands_after_the_costs() {
+        // Autohome, 2025, 0001193125-26-155932, with rounded values. The filed total is the revenue from related parties.
+        let facts = [
+            ("Revenues", 326),
+            (CONTRACT, 6452),
+            (COSTS, 1784),
+            ("GrossProfit", 4668),
+            ("OperatingExpenses", 4100),
+            ("OtherOperatingIncomeExpenseNet", 202),
+            (INCOME, 770),
+        ];
+        let sums = [
+            ("GrossProfit", CONTRACT, 1),
+            ("GrossProfit", COSTS, -1),
+            (INCOME, "GrossProfit", 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "OtherOperatingIncomeExpenseNet", 1),
+        ];
+
+        let expected_result = proven(6452);
 
         let result = revenue(&facts, &sums);
 
