@@ -73,6 +73,8 @@ committed.
 - Berkshire Hathaway gets the basic amount of its class A, 24,889 USD for the first half of 2026 (0001193125-26-341032). It files no
   diluted one.
 - A fund whose classes differ, and a company with tracking stocks, still have no value.
+- This closes the gap for the partner axes that [ADR 0216](0216-a-partnership-unit-stands-for-a-share.md) names, as for Plains All
+  American. A partnership that reports the amount only on `CapitalUnitsByClass` still has no value.
 - `TRANSFORM_VERSION` goes to 83. Stored units get the values only after a full replay.
 
 ## Options Considered
