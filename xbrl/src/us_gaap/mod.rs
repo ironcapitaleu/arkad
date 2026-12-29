@@ -101,6 +101,14 @@ const EQUITY_COMPONENTS_AXIS: &str = "EquityComponents";
 /// The axis of the classes of shares.
 const CLASS_OF_STOCK_AXIS: &str = "ClassOfStock";
 
+/// The axes that filers use for the classes of an amount per share or per unit, in priority order. A partnership uses the
+/// last two.
+const PER_SHARE_CLASS_AXES: &[&str] = &[
+    CLASS_OF_STOCK_AXIS,
+    "LimitedPartnersCapitalAccountByClass",
+    "PartnerCapitalComponents",
+];
+
 /// The share-class axes of the plug-in, as written in `dimensions`.
 const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
     ShareClassAxis::new(CLASS_OF_STOCK_AXIS, ShareClassAxisKind::ClassOfStock),
@@ -737,25 +745,32 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
             PerShareConcept::EarningsPerShareBasic,
             mappings::EARNINGS_PER_SHARE_BASIC_CLASS_RULE,
             mappings::EARNINGS_PER_SHARE_BASIC,
+            mappings::WEIGHTED_AVERAGE_SHARES_BASIC,
         ),
         (
             PerShareConcept::EarningsPerShareDiluted,
             mappings::EARNINGS_PER_SHARE_DILUTED_CLASS_RULE,
             mappings::EARNINGS_PER_SHARE_DILUTED,
+            mappings::WEIGHTED_AVERAGE_SHARES_DILUTED,
         ),
     ]
     .into_iter()
-    .map(|(element, rule, names)| PerShareClassRule {
+    .map(|(element, rule, names, average_shares)| PerShareClassRule {
         element: element.element(),
         rule: RuleId::from_str(rule)
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         concepts: concepts(names),
-        axis: CLASS_OF_STOCK_AXIS,
+        average_shares: concepts(average_shares),
+        incomes: concepts(mappings::INCOME_OF_THE_COMMON_STOCK),
+        axes: PER_SHARE_CLASS_AXES,
         common_stock: "CommonStock",
+        other_common_stock: &["CommonClassUndefined", "CommonUnits", "LimitedPartner"],
         first_class: "CommonClassA",
         first_class_word: "classa",
+        only_class_words: &["classa", "unitscommon"],
         ignored_words: &["preferred", "warrant"],
         redemption_words: &["redeem", "redempt"],
+        depositary_words: &["deposit", "adr", "ads"],
     })
     .collect()
 }

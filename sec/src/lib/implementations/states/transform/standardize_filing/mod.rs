@@ -886,7 +886,7 @@ mod tests {
         let input = quarterly_report("2060", facts);
 
         let expected_result = vec![(
-            "us-gaap/share-class/earnings-per-share-diluted@1".to_owned(),
+            "us-gaap/share-class/earnings-per-share-diluted@2".to_owned(),
             BigDecimal::new(434.into(), 2),
         )];
 

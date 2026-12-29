@@ -33,6 +33,51 @@ report the same figure for every class with a value.
 5. **Preferred stock and warrants are no class** of the common stock.
 6. **The value has the scope `PerShareClass`.** So it gives way to a value for the whole company from an older filing.
 
+## Amendment 1 (2026-12-29): Units, Joined Classes, and Three or More Classes
+
+Decided by the agent of STA-1142.
+
+**Context.** Some companies still had no earnings per share, because the rules above did not know their classes. Plains All American reports
+the amount per unit on an axis for partners (0001070423-26-000014). Ares has one class whose name joins class A and the nonvoting stock
+(0001628280-26-011413). Coca-Cola Consolidated names its common stock `CommonClassUndefined` (0001628280-26-009057). Visa has five classes that differ
+(0001403161-26-000134).
+
+**Decision.**
+
+1. **The axes `LimitedPartnersCapitalAccountByClass` and `PartnerCapitalComponents` count next to `ClassOfStock`.** If a filing uses two of
+   them, the first one with a class counts, in the order `ClassOfStock`, then these two.
+2. **`CommonClassUndefined`, `CommonUnits`, and `LimitedPartner` are the common stock too.** They count only if no class is a class A
+   and no second one of them has a value. So a company with class A and partnership units keeps the value of class A.
+3. **If the filing reports one class, a name with class A or `UnitsCommon` is enough.** This replaces the test for class A in
+   decision 4 above. A partnership names its units `LimitedPartnershipUnitsCommon`, for example. A class with redeemable shares gives no value here either. A depositary share gives none, even if its name holds class A.
+4. **If no other test gives a class, class A counts if its shares divide the whole income.** Its value times its average number of
+   shares gives the net income of the company in the same currency, within the rounding. The number of shares then counts every other class as shares of
+   class A, so its value covers the whole company. A depositary share does not count here either.
+5. **Decision 4 of this amendment gives no value in three cases:** two classes A pass, a class lacks its number of shares, or the products of all
+   classes add up to the income. In the last case the classes split the income.
+6. **The rule IDs go to `@2`**, because the tests change.
+
+**Options.** The pipeline ran on 2026-12-29 on the Notes files `2026_02` and `2026_08`, before and after the change. The program was not
+committed.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen):** all decisions | 13 companies get 165 values for years and quarters. No value changes and none goes away |
+| B: without the last case of decision 5 | Procaccianti Hotel REIT also gets a value, 0.01 USD for its class A (0001104659-26-094721). Its three classes differ, and the rounding of such a small amount hides it |
+| C: class A of any filing with three or more classes | U-Haul shows why not: class A has 0.24 USD and the nonvoting stock 0.44, and most shares are nonvoting (0001193125-26-241850) |
+
+**Consequences.**
+
+- If class A passes decision 4 of this amendment, a company with three or more classes that differ now has a value.
+- Visa gets only its diluted amount. Its basic number of class A shares leaves the other classes out.
+- Berkshire Hathaway gets the basic amount of its class A, 24,889 USD for the first half of 2026 (0001193125-26-341032). It files no
+  diluted one.
+- A fund whose classes differ, and a company with tracking stocks, still have no value.
+- Decision 1 of this amendment closes the gap for the partner axes that
+  [ADR 0216](0216-a-partnership-unit-stands-for-a-share.md) names, as for Plains All American. A partnership that reports the
+  amount only on `CapitalUnitsByClass` still has no value.
+- `TRANSFORM_VERSION` goes to 83. Stored units get the values only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-27 on the Notes files of the SEC for 2026-02 to 2026-08 and 2026-10, with the code of this decision, against

@@ -609,7 +609,8 @@ pub struct FilingRows {
   writes the unit again.
 - `StandardizeFiling` gives earnings per share also to a filer that reports them only per class of shares
   ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
-  holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
+  holds these values. The values per class of partners, for a joined class, for a common stock with another member name, and
+  for three or more classes need version 83 or later. A unit of an older version has no value there, until a full replay writes the unit again.
 - If a label of the filer says that one amount is the basic and the diluted earnings per share, both can get this amount. The
   filing must report the other amount nowhere. It must also report no part that belongs only to the other amount
   ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80
