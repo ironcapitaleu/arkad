@@ -224,7 +224,8 @@ the periods that the proof does not already cover. The release is the one of the
   19,411.8 million USD as `Revenues` for its fiscal year 2025, and 19,395.7 million USD of it as net sales
   (0000935703-26-000025). Its gross profit holds only the net sales.
 - For 94 of the 95 companies of option A, the proven part is a line of the income statement, such as "Net sales" or "Total
-  revenues". No label of the other operating income names a royalty, a license, a rent, or a revenue.
+  revenues". The other company is Select Medical (0001320414-26-000007). Its proven part has the label "Total revenue" outside the
+  income statement, and equals the release. No label of the other operating income names a royalty, a license, a rent, or a revenue.
 - A filed total with another value exists in 6 periods of two companies, and the proven part replaces each one:
 
   | Company | Period | Filed total | Proven part | Filing |
@@ -251,12 +252,17 @@ the periods that the proof does not already cover. The release is the one of the
 - **The 6 other values.** Three are the years of Autohome, and two are the quarters of Lands' End. The sixth is 2023 of
   NPK International. It goes from 749.6 to 207.6 million USD, the figure that its newer reports give after the sale of a
   business (0000071829-26-000009).
-- **Benchmark.** The comparison read each revenue in the answer key with the API `companyfacts` of the SEC. Besides Autohome, only
-  Graphic Packaging has a proven part with another value than the key. Its calculation uses the filed total
-  (0001408075-26-000052), so the total stays. No score falls, and no correct figure changes.
-- **Fourth quarters.** The release subtracts two different revenues for the fourth quarter of 2025 of Lands' End: 574.7 million
-  USD. With the proven part in each quarter, it is 462.4 million. The filings after 2026-06 were not in the six files.
-- The older filings of Devon Energy and Graphic Packaging also have two values. Their calculations before 2026 were not read.
+- **Benchmark.** The comparison read each revenue in the answer key with the API `companyfacts` of the SEC. For Autohome, the
+  proven part equals the key, and the filed total does not. Devon Energy and Graphic Packaging also have two values, and the key
+  has the filed total. Each newest report with a period of the key uses the filed total in its calculation, so the total stays:
+  0001193125-26-056485 and 0001193125-26-451216 for Devon Energy, 0001408075-26-000009 and 0001408075-26-000052 for Graphic
+  Packaging. No score falls, and no figure that equals the key changes.
+- **Older periods.** The calculations of these two companies before 2026 were not read, so the comparison does not cover the
+  periods that only those reports have.
+- **Fourth quarters.** For the quarter of Lands' End to 2026-01-30, the release subtracts two different revenues: 574.7 million
+  USD. The right value is 462.4 million. This change gives it only if a report with the nine months also proves the part. In both
+  such reports (0001193125-25-312757 and 0001193125-26-486951), the operating income adds up with the contract revenue and not with
+  the filed total. Their calculations did not go through the rule. The quarter to 2025-01-31 was not checked.
 
 **Consequences.**
 
@@ -265,8 +271,8 @@ the periods that the proof does not already cover. The release is the one of the
   years that the release lacks.
 - The rule of a filed zero ([ADR 0196](0196-a-filed-revenue-of-zero-gives-way.md)) uses the same test. No filing of the six
   files has a zero that this amendment changes.
-- A filer that gives a second revenue the element `OtherOperatingIncome`, after its costs, gets a revenue that is too low.
-  No case is known.
+- A filer can report a second revenue after its costs under a name that starts with `OtherOperatingIncomeExpense`, such as an
+  own element that also holds royalties. Its revenue is then too low. No case is known.
 - `TRANSFORM_VERSION` goes to 79. Stored units get the values only after a full replay.
 
 The program of the measurement is not committed.
