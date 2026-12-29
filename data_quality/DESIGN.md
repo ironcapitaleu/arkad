@@ -94,10 +94,14 @@ their true figures. The key is not in the repository, because the repository is 
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, period, and figure. Its columns are `ticker`, `cik`,
-`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. Two columns are optional:
+`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. These columns are optional:
 
 - `period_kind` is `annual` or `quarterly`, the name of the block of the company file. A key without this column holds
   only fiscal years. If the column exists, each row needs a value.
+- `part` is the name of a part of the benchmark, such as `Quarters`.
+- `goal` is the percent that both scores of the part must reach. Each row of a part has the same goal. For
+  each part with a goal, the page shows both scores, each as a bar. A goal without a part is for the rows without a part.
+  A goal changes only the page. The daily run still needs every counted figure of D1 to be correct.
 - `note` holds a remark for the report.
 
 The read stops at:
@@ -108,6 +112,7 @@ The read stops at:
 - A value of the wrong type, such as an unknown `answer`
 - A blank text, or one with outer spaces
 - An amount that is not finite
+- A goal that is not from 0 to 100, or a part whose rows do not all have the same goal
 - A value that does not fit its answer
 
 | `answer` | Meaning | `filed_value` |
@@ -182,7 +187,7 @@ To score company files without a release, such as those of a change of the rules
 unpacked archive of a release. Keep the key and the output outside the repository:
 
 ```sh
-cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html [<name>]]]
 ```
 
 The answer key is the `template.csv` of the bucket:
@@ -209,8 +214,10 @@ a row holds:
 The company file names these sources in `provenance`. If it names none, or
 lacks one of the facts or rules, the cells are blank.
 
-With a fourth path, the example also writes an HTML page for people. The page shows the scores, the score of each figure,
-the figures that fail with their `note`, and the source of every figure. `page.html` holds its layout and its
+With a fourth path, the example also writes an HTML page for people. The page shows the scores, the goal of each part,
+the score of each figure, the figures that fail with their `note`, and the source of every figure. The fifth argument is
+the name of the benchmark in the heading of the page. Without it, the heading says `of a local run`. If you store the
+page, pass the name, such as `D2`. `page.html` holds its layout and its
 script. The page needs no network.
 
 ## Known False Hits
