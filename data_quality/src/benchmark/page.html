@@ -149,7 +149,7 @@ const start = Math.max(0, Math.min(90, Math.floor(lowest / 10) * 10));
 const position = (value) => (100 * (value - start)) / (100 - start);
 const track = (name, part, whole, goal) => `<div>${name} <b>${percent(part, whole)}</b>
   <span class="muted">goal ${goal}%, ${part} of ${whole}</span>
-  <div class="track"><i class="${whole && 100 * part >= goal * whole ? "met" : ""}" style="width:${whole ? position((100 * part) / whole) : 0}%"></i>
+  <div class="track"><i class="${(100 * part) / whole >= goal ? "met" : ""}" style="width:${whole ? position((100 * part) / whole) : 0}%"></i>
   <u style="left:calc(${position(goal)}% - 2px)"></u></div></div>`;
 byId("goals").hidden = !parts.length;
 byId("parts").innerHTML = `${parts.map(({ name, goal, count }) => `<div class="goal"><strong>${escape(name)}</strong>
