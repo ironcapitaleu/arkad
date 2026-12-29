@@ -113,6 +113,53 @@ The part rule changes, so its ID is `us-gaap/part/dividends-paid@2`.
 For fiscal year 2025, Bank of America gets dividends of 9,563 million USD, MetLife gets 1,703, and
 JPMorgan Chase gets intangible assets of 2,600.
 
+## Amendment 2: The Closing Cash Decides
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-29 |
+| Decided by | The agent of STA-1203 |
+| Ticket | [STA-1203](https://linear.app/state-machine/issue/STA-1203), accessed 2026-12-29 |
+
+**Context.** Banks do not agree on which lines are cash. At the end of June 2025, M&T Bank reports cash and due from banks of
+2,128 million USD and deposits in banks of 19,297 million (0000036270-25-000011). Its cash flow statement ends with 2,128
+million, so its deposits are no cash. We show the sum, 21,425 million. Union Bankshares also counts its federal funds
+sold, and we show no cash (0000706863-26-000073).
+
+**Decision.**
+
+1. **The closing cash of the cash flow statement is `CashAndEquivalents` if the lines of the bank prove it.**
+   `CashAndDueFromBanks`, alone or with some of the other lines, must equal it. The other lines are the deposits in banks, the
+   federal funds sold, and the resell agreements.
+2. **The amounts must be equal without a tolerance.** The closing cash can hold restricted cash from another line. An exact
+   sum shows that it does not.
+3. **It fills a gap, or replaces a narrow part or a line total.** It never replaces a filed total. If nothing is proven,
+   each value stays as it is.
+4. **The rule has its own ID, `us-gaap/closing-balance/cash-and-equivalents@1`, and its value has no scope.** So it counts as a
+   filed total.
+
+This replaces the consequence below that the cash of a bank can be larger than its closing cash, for each bank with a proof.
+
+**Options.** Measured on 2026-12-29 with a script on the Notes files `2025q1` to `2026_10`. The table counts the dates on which a
+filing reports `CashAndDueFromBanks` and no filed total:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): an exact sum of the lines** | 812 dates of 74 companies get a value. 232 dates of 20 companies change. 1,118 dates of 102 companies keep an equal value |
+| B: the closing cash without a proof | Also covers 507 dates that no lines prove. There, it can hold restricted cash |
+| C: never add the deposits | Loses the right sum of banks such as Bank of America and Truist |
+
+On no date did two different sets of lines equal the closing cash.
+
+**Consequences.**
+
+- The cash of M&T Bank for this date goes from 21,425 to 2,128 million USD. Northern Trust goes from 6,622 to 4,677 for the end of
+  2024 (0000073124-25-000235).
+- A bank whose closing cash holds another line, such as restricted cash, keeps its value or its gap.
+- No score of a benchmark falls, and no correct figure changes.
+- `TRANSFORM_VERSION` goes to 81. Stored units get the values only after a full replay.
+- The script was not committed.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the as-is facts of the 10-K and 10-Q filings in the Notes files of

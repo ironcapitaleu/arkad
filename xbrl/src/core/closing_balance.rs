@@ -21,8 +21,8 @@ use super::taxonomy::registry::Registry;
 
 /// Takes the closing balance of the cash flow statement as the standard concept, if the lines of the balance sheet prove it.
 ///
-/// For example, State Street reports cash and due from banks of 4,433 million USD and deposits in banks of 126,930 million.
-/// Its cash flow statement ends with 4,433 million, so the deposits are no cash. Another bank also counts the deposits.
+/// For example, M&T Bank reports cash and due from banks of 2,128 million USD and deposits in banks of 19,297 million.
+/// Its cash flow statement ends with 2,128 million, so the deposits are no cash. Another bank also counts the deposits.
 ///
 /// Only instants without dimensions count. The closing balance is the first of [`ClosingBalance::closings`] that the filing
 /// reports at the instant. It counts if it equals [`ClosingBalance::line`], alone or with some of

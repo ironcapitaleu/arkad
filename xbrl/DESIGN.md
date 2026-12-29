@@ -999,6 +999,12 @@ this sum. The linkbase, if the filing has one, must add
 line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
+**The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
+`core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
+`CashAndDueFromBanks`, alone or with some of the other lines, equals the closing cash exactly, `CashAndEquivalents` gets
+this amount. The rule runs before the rule of the cash line. It fills a gap, or replaces a narrow part or a line total, and never a filed
+total ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2).
+
 #### One Amount for Basic and Diluted Earnings per Share
 
 Some filers report one amount for both, but with only one of the two elements. Costamare reports 2.86 USD for 2025 as
@@ -3960,6 +3966,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   proves the split. It counts as a filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
+- `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
+  a filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing

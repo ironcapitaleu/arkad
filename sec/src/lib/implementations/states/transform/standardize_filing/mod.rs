@@ -910,6 +910,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_take_the_closing_cash_when_the_cash_line_of_a_bank_equals_it() {
+        let facts = vec![
+            instant("CashAndDueFromBanks", "40"),
+            instant("InterestBearingDepositsInBanks", "900"),
+            instant(
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                "40",
+            ),
+        ];
+        let input = quarterly_report("6022", facts);
+
+        let expected_result = vec!["us-gaap/closing-balance/cash-and-equivalents@1".to_owned()];
+
+        let result = cash_rules_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_take_the_cash_without_the_funds_when_the_balance_sheet_adds_the_cash() {
         let input = report_with_split_cash("CashAndCashEquivalentsAtCarryingValue");
 
