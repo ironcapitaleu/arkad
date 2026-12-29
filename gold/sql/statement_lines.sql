@@ -370,7 +370,8 @@ WITH
     -- The twelve months that end with a transition period: the fiscal year before it, plus the transition period, less the
     -- same months one year earlier. All three values come from one 10-KT. An older report can hold them on another basis,
     -- such as with a business that the company sold since then. The new year is zero or confirmed only if all three
-    -- values are. If they are of two kinds, the new year has the kind `mixed`, so only a confirmed value fits it.
+    -- values are. If they are of two kinds, the new year has the kind `mixed`. Then only a zero of the
+    -- kind `none_reported` fits it, or a confirmed value if the year is confirmed.
     SELECT
       transition.* REPLACE (
         year.value + transition.value - same_months.value AS value,
