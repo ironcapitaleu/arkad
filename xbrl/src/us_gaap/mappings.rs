@@ -2933,7 +2933,7 @@ pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
 
 /// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
-    "us-gaap/entity-split/cash-and-equivalents@1";
+    "us-gaap/entity-split/cash-and-equivalents@2";
 
 /// The ID of the rule that takes the closing cash of a bank, if its cash lines add up to it.
 pub const CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE: &str =
@@ -2954,13 +2954,18 @@ pub const CLOSING_CASH: &[&str] = &[
     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
 ];
 
-/// The elements of all restricted cash of a filer, in priority order.
+/// The ID of the rule that adds the cash of the groups of a filer, if the filer reports it only per group.
+pub const CASH_AND_EQUIVALENTS_ENTITY_SUM_RULE: &str = "us-gaap/entity-sum/cash-and-equivalents@1";
+
+/// The elements of all restricted or segregated cash of a filer, in priority order.
 ///
-/// An element of only the current or the noncurrent restricted cash is not in the list, because it can be a part.
-pub const ALL_RESTRICTED_CASH: &[&str] = &[
+/// The last one is a line of a broker, and it can also hold securities. An element of only the current or the noncurrent
+/// restricted cash is not in the list, because it can be a part.
+pub const CASH_NEXT_TO_THE_CASH_LINE: &[&str] = &[
     "RestrictedCashAndCashEquivalentsAtCarryingValue",
     "RestrictedCashAndCashEquivalents",
     "RestrictedCash",
+    "CashAndSecuritiesSegregatedUnderFederalAndOtherRegulations",
 ];
 
 /// The line totals of the standard concepts. Each element has an alias list in

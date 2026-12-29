@@ -1006,7 +1006,7 @@ mod tests {
     async fn should_take_the_cash_without_the_funds_when_the_balance_sheet_adds_the_cash() {
         let input = report_with_split_cash("CashAndCashEquivalentsAtCarryingValue");
 
-        let expected_result = vec!["us-gaap/entity-split/cash-and-equivalents@1".to_owned()];
+        let expected_result = vec!["us-gaap/entity-split/cash-and-equivalents@2".to_owned()];
 
         let result = cash_rules_of(input).await;
 
