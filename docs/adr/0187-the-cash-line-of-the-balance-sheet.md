@@ -227,7 +227,7 @@ rounding to 0.1 million USD (0001819810-26-000029).
 
 **Consequences.**
 
-- `TRANSFORM_VERSION` goes to 85. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.
 - A line whose label names restricted cash stays empty if the filing reports several amounts of it, or one with another
   element.
 - `mirror_filed_amounts` in gold holds no restricted cash. So the company file shows a value of case 2, but it does not name the filed
