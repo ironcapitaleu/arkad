@@ -323,7 +323,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -646,6 +646,7 @@ pub struct FilingRows {
   ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
   or later holds these findings. For a filing with its labels in the schema, an instance unit holds them only from
   version 74 on. A unit of an older version has none, until a full replay writes the unit again.
+  A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction
