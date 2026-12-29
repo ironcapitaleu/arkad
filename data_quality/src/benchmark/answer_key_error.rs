@@ -46,6 +46,12 @@ pub enum AnswerKeyError {
         /// The line of the company file.
         figure: String,
     },
+    /// The rows of one part do not all have the same goal, or only some of them have one.
+    #[error("[ConflictingGoal] The rows of the part '{part}' do not all have the same goal")]
+    ConflictingGoal {
+        /// The part of the benchmark, or a blank text for the rows without a part.
+        part: String,
+    },
     /// The text has no row below the header.
     #[error("[MissingKeyEntries] The answer key has no row")]
     MissingKeyEntries,
@@ -68,6 +74,20 @@ mod tests {
         };
 
         let expected_result = "[UnexpectedKeyValue] The value of 'Revenue' for CIK 1 and the quarterly period to 2025-12-31 does not fit its answer";
+
+        let result = error.to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_part_when_displaying_a_conflicting_goal() {
+        let error = AnswerKeyError::ConflictingGoal {
+            part: "Quarters".to_owned(),
+        };
+
+        let expected_result =
+            "[ConflictingGoal] The rows of the part 'Quarters' do not all have the same goal";
 
         let result = error.to_string();
 

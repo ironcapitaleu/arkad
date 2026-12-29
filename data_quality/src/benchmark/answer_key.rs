@@ -3,6 +3,7 @@
 //! Provides the [`AnswerKey`], the yearly and quarterly figures that a person or an agent read from the original
 //! reports.
 
+use std::collections::HashMap;
 use std::fmt::{self, Display, Formatter};
 
 use jiff::civil::Date;
@@ -25,6 +26,10 @@ pub struct AnswerKey {
 /// One figure of one company for one period.
 #[derive(Debug, Clone, PartialEq)]
 pub struct KeyEntry {
+    /// The part of the benchmark, such as `Quarters`, or a blank text if the row has no part.
+    pub part: String,
+    /// The percent that both scores of the part must reach, if the part has a goal.
+    pub goal: Option<f64>,
     /// The short name of the company at the exchange.
     pub ticker: String,
     /// The CIK of the company.
@@ -114,6 +119,10 @@ impl Display for Answer {
 /// A row of the CSV text.
 #[derive(Deserialize)]
 struct KeyRow {
+    #[serde(default, deserialize_with = "trimmed_text")]
+    part: String,
+    #[serde(default, deserialize_with = "valid_percent")]
+    goal: Option<f64>,
     #[serde(deserialize_with = "filled_text")]
     ticker: String,
     cik: u64,
@@ -143,18 +152,19 @@ enum AnswerName {
 
 impl AnswerKey {
     /// Reads the key from CSV text with a header row. The reader skips a column that it does not
-    /// know. The columns `note` and `period_kind` can be absent. Without `period_kind`, each row
+    /// know. The columns `note`, `period_kind`, `part`, and `goal` can be absent. Without `period_kind`, each row
     /// holds a figure of a fiscal year.
     ///
     /// # Errors
     ///
     /// Returns:
     /// - [`AnswerKeyError::InvalidKeyRow`] if a row is no CSV, lacks a column, has a blank text or
-    ///   one with outer spaces, or holds a value of the wrong type.
+    ///   one with outer spaces, holds a value of the wrong type, or has a goal outside 0 to 100.
     /// - [`AnswerKeyError::UnexpectedKeyValue`] if a filed figure has no value, or another answer
     ///   has one.
     /// - [`AnswerKeyError::DuplicateKeyEntry`] if two rows have the same company, period, and
     ///   figure.
+    /// - [`AnswerKeyError::ConflictingGoal`] if the rows of one part do not all have the same goal.
     /// - [`AnswerKeyError::MissingKeyEntries`] if the text has no row below the header.
     ///
     /// # Examples
@@ -186,6 +196,7 @@ impl AnswerKey {
             return Err(AnswerKeyError::MissingKeyEntries);
         }
         reject_duplicates(&entries)?;
+        reject_conflicting_goals(&entries)?;
         Ok(Self { entries })
     }
 
@@ -215,6 +226,8 @@ impl TryFrom<KeyRow> for KeyEntry {
             }
         };
         Ok(Self {
+            part: row.part,
+            goal: row.goal,
             ticker: row.ticker,
             cik: row.cik,
             accession: row.accession,
@@ -253,6 +266,19 @@ fn reject_duplicates(entries: &[KeyEntry]) -> Result<(), AnswerKeyError> {
     Ok(())
 }
 
+/// Returns an error if the entries of one part do not all have the same goal.
+fn reject_conflicting_goals(entries: &[KeyEntry]) -> Result<(), AnswerKeyError> {
+    let mut goals = HashMap::new();
+    for entry in entries {
+        if *goals.entry(&entry.part).or_insert(entry.goal) != entry.goal {
+            return Err(AnswerKeyError::ConflictingGoal {
+                part: entry.part.clone(),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// Reads a text that is not blank and has no outer spaces.
 fn filled_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
     let text = String::deserialize(deserializer)?;
@@ -262,6 +288,24 @@ fn filled_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::
         ));
     }
     Ok(text)
+}
+
+/// Reads a text that has no outer spaces. The text can be empty.
+fn trimmed_text<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    if text.trim() != text {
+        return Err(D::Error::custom("the part has outer spaces"));
+    }
+    Ok(text)
+}
+
+/// Reads a percent or an empty cell. No score can be above 100.
+fn valid_percent<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<f64>, D::Error> {
+    let percent = Option::<f64>::deserialize(deserializer)?;
+    if percent.is_some_and(|percent| !(0.0..=100.0).contains(&percent)) {
+        return Err(D::Error::custom("the goal is not a percent from 0 to 100"));
+    }
+    Ok(percent)
 }
 
 /// Reads an amount or an empty cell. The text `NaN` is a valid `f64`, but it equals no figure.
@@ -285,6 +329,8 @@ mod tests {
 
     fn entry(figure: &str, answer: Answer) -> KeyEntry {
         KeyEntry {
+            part: String::new(),
+            goal: None,
             ticker: "TEST".to_owned(),
             cik: 1,
             accession: "0000000001-26-000001".to_owned(),
@@ -495,6 +541,84 @@ mod tests {
             &result,
             Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
         ));
+    }
+
+    #[test]
+    fn should_read_the_part_and_the_goal_when_the_key_has_both_columns() {
+        let text = format!("{HEADER},part,goal\n{START},Revenue,filed,1000,,Quarters,99.5\n");
+
+        let expected_result = Ok(vec![("Quarters".to_owned(), Some(99.5))]);
+
+        let result = AnswerKey::from_csv(&text).map(|key| {
+            let entries = key.entries().iter();
+            entries
+                .map(|entry| (entry.part.clone(), entry.goal))
+                .collect()
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_reject_the_row_when_the_goal_is_above_100() {
+        let text = format!("{HEADER},goal\n{START},Revenue,filed,1000,,101\n");
+
+        let expected_reason = "the goal is not a percent from 0 to 100";
+
+        let result = AnswerKey::from_csv(&text);
+
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
+    }
+
+    #[test]
+    fn should_reject_the_row_when_the_part_has_an_outer_space() {
+        let text = format!("{HEADER},part\n{START},Revenue,filed,1000,,Quarters \n");
+
+        let expected_reason = "the part has outer spaces";
+
+        let result = AnswerKey::from_csv(&text);
+
+        // Leaves out the position that the CSV reader puts before the cause.
+        assert!(matches!(
+            &result,
+            Err(AnswerKeyError::InvalidKeyRow { reason }) if reason.ends_with(expected_reason)
+        ));
+    }
+
+    #[test]
+    fn should_return_an_error_when_only_one_row_of_a_part_has_a_goal() {
+        let text = format!(
+            "{HEADER},part,goal\n{START},Revenue,filed,1000,,Quarters,99\n\
+             {START},Assets,filed,5000,,Quarters,\n"
+        );
+
+        let expected_result = Err(AnswerKeyError::ConflictingGoal {
+            part: "Quarters".to_owned(),
+        });
+
+        let result = AnswerKey::from_csv(&text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_an_error_when_a_part_has_two_goals() {
+        let text = format!(
+            "{HEADER},part,goal\n{START},Revenue,filed,1000,,Quarters,99\n\
+             {START},Assets,filed,5000,,Quarters,98\n"
+        );
+
+        let expected_result = Err(AnswerKeyError::ConflictingGoal {
+            part: "Quarters".to_owned(),
+        });
+
+        let result = AnswerKey::from_csv(&text);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]
