@@ -195,3 +195,53 @@ The comparison does not cover the other files from before December 2025.
 Decided by the owner. The limit "only fills a gap" ends for a filed revenue that no income of the calculation uses.
 [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1, holds the rule and its measurement. The
 proof of a part stays as it is.
+
+## Amendment 5 (2026-12-29): Other Operating Income
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-29. It widens
+decision 1 of Amendment 3. The other decisions stay.
+
+**Reason.** Autohome reports a revenue of 6,452 million CNY for 2025 as contract revenue. The same filing reports 326 million CNY,
+the revenue from related parties, as `Revenues` (0001193125-26-155932). Its calculation adds other operating income
+of 202 million CNY after the costs. The proof accepts only a gain there, so it fails, and the 326 million stay.
+
+**Decision.** Other operating income after the costs does not stop the proof. The name of the line must start with
+`OtherOperatingIncome` and must not hold the word `Revenue`. The conditions for a gain in Amendment 3 hold for
+its place and its order.
+
+**Options.** Measured on 2026-12-29 on the Notes files `2026_01` to `2026_06`. A script models each option, and counts only
+the periods that the proof does not already cover. The release is the one of the gold build `0f79e0e3` of 2026-12-29.
+
+| Option | Periods | Companies | Quarters and years empty in the release that get a value |
+| ------ | ------: | --------: | -------------------------------------------------------: |
+| **A (chosen): other operating income after the costs** | 431 | 100 | 14 |
+| B: the chain can also end at the filed gross profit | 912 | 203 | None that option A does not fill |
+
+- Option B lost, because it does not see a revenue below the gross profit. Dollar Tree reports
+  19,411.8 million USD as `Revenues` for its fiscal year 2025, and 19,395.7 million USD of it as net sales
+  (0000935703-26-000025). Its gross profit holds only the net sales.
+- For 99 of the 100 companies of option A, the proven part is a line of the income statement, such as "Net sales" or "Total
+  revenues". No label of the other operating income names a royalty, a license, a rent, or a revenue.
+- A filed total with another value exists in 6 periods of two companies, and the proven part replaces each one:
+
+  | Company | Period | Filed total | Proven part | Filing |
+  | ------- | ------ | ----------: | ----------: | ------ |
+  | Autohome | 2025, in million CNY | 325.6 | 6,452.0 | 0001193125-26-155932 |
+  | Autohome | 2025, in million USD | 46.6 | 922.6 | 0001193125-26-155932 |
+  | Autohome | 2024, in million CNY | 306.0 | 7,039.6 | 0001193125-26-155932 |
+  | Autohome | 2023, in million CNY | 134.4 | 7,184.1 | 0001193125-26-155932 |
+  | Lands' End | First quarter of 2026, in million USD | 205.1 | 238.9 | 0001193125-26-263736 |
+  | Lands' End | First quarter of 2025, in million USD | 227.8 | 261.2 | 0001193125-26-263736 |
+
+**Consequences.**
+
+- Ormat Technologies (0001296445-26-000006), ARKO (0001193125-26-071464), ARKO Petroleum (0001193125-26-215664),
+  Cedar Realty Trust (0000761648-26-000008), and NPK International (0000071829-26-000009) get a revenue for quarters or
+  years that the release lacks.
+- The rule of a filed zero ([ADR 0196](0196-a-filed-revenue-of-zero-gives-way.md)) uses the same test. No filing of the six
+  files has a zero that this amendment changes.
+- A filer that gives a second revenue the element `OtherOperatingIncome`, after its costs, gets a revenue that is too low.
+  No case is known.
+- `TRANSFORM_VERSION` goes to 79. Stored units get the values only after a full replay.
+
+The program of the measurement is not committed.

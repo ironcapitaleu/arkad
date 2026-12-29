@@ -578,6 +578,9 @@ pub struct FilingRows {
   gives it ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md)). A unit of
   `transform_version` 44 or later holds these values. A unit of an older version has no value there, until a full
   replay writes the unit again.
+- Other operating income after the costs does not stop that proof (Amendment 5 of the same ADR). A unit of
+  `transform_version` 79 or later holds these values. A unit of an older version has no value there, or a filed total
+  that is not the revenue of the income statement, until a full replay writes the unit again.
 - The same linkbase can prove a part of the pretax income
   ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A unit of
   `transform_version` 46 or later holds these values. A unit of an older version has no value there, until a full

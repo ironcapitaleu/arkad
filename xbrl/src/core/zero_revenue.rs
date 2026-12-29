@@ -16,8 +16,7 @@ use super::dedup::Copies;
 use super::elements::IncomeStatementConcept;
 use super::filed_sum::{FiledSums, PeriodKey, SumsOfRole, Values, is_not_zero, values_by_period};
 use super::proven_part::{
-    aliases_of, candidate, has_whole_value, incomes_of, is_only_addition,
-    is_only_revenue_apart_from_gains,
+    aliases_of, candidate, has_whole_value, incomes_of, is_only_addition, is_only_revenue,
 };
 use super::taxonomy::Taxonomy;
 use super::taxonomy::reference::{CalculationArc, ConceptAliases, PartAliases};
@@ -39,7 +38,7 @@ use super::taxonomy::registry::Registry;
 /// 4. No role adds the element of the zero to a result without the line. The line can then belong to a table of a note.
 ///    Tupperware adds both elements to its gross profit, so its net sales take the place of the zero.
 /// 5. A part is also the only addition in each sum on the way, in each role that adds it to a result. The last sum can add
-///    gains after a cost. The same holds for a concept of the list that some filers report for one line only, as
+///    gains and other operating income after a cost. The same holds for a concept of the list that some filers report for one line only, as
 ///    [`PartAliases::parts_checked_for_segments`] names it.
 ///
 /// The sums do not have to add up, because an older period often has no value for each line. If the line that passes is
@@ -193,14 +192,15 @@ impl Calculation<'_> {
     }
 
     /// Returns `true` if `role` adds `line` to a result and no sum on the way adds another result. If `can_be_one_line`
-    /// is `true`, `line` must also be the only addition on the way, apart from gains after a cost in the last sum.
+    /// is `true`, `line` must also be the only addition on the way, apart from gains and other
+    /// operating income after a cost in the last sum.
     fn adds_only(&self, line: &ConceptName, can_be_one_line: bool, role: &SumsOfRole<'_>) -> bool {
         let accepts = |line: &ConceptName, sum: &ConceptName, arcs: &[&CalculationArc]| {
             let adds_other_result = arcs.iter().any(|arc| {
                 arc.child != *line && arc.weight.is_positive() && self.results.contains(&arc.child)
             });
             let is_only_line = if self.results.contains(sum) {
-                is_only_revenue_apart_from_gains
+                is_only_revenue
             } else {
                 is_only_addition
             };
