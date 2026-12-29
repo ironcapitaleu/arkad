@@ -776,6 +776,24 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_label_when_the_income_statement_shows_an_amount_per_unit() {
+        let elements = [
+            "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+            "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasic",
+            "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+        ];
+
+        let expected_result = vec![vec!["Basic and diluted".to_owned()]; 3];
+
+        let result: Vec<Vec<String>> = elements
+            .into_iter()
+            .map(|element| labels_of_row((SELECTED_ADSH, "IS", element, "Basic and diluted")))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_leave_out_the_label_of_an_amount_per_share_when_the_filing_is_not_selected() {
         let row = (
             "0000000000-24-000001",

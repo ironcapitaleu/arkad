@@ -1015,6 +1015,13 @@ classes, and needs three things:
   continuing operations. A part that stands for both amounts does not count.
 - The filed amount has no dimension and no conflict.
 
+#### Income per Partnership Unit
+
+A partnership has units in place of shares. Its net income per limited partnership unit is its earnings per share
+([ADR 0216](../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)). The elements for units come last in the alias lists, so an
+element for shares goes first. A label that names both amounts works as for shares. A class of units counts by the rule of the next
+section.
+
 #### Earnings per Share of a Share Class
 
 Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
@@ -2280,11 +2287,13 @@ also counts securities that can become common shares.
 
 | Standard concept | US GAAP elements, in order |
 | ---------------- | -------------------------- |
-| `WeightedAverageSharesBasic` | `WeightedAverageNumberOfSharesOutstandingBasic`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
-| `WeightedAverageSharesDiluted` | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
+| `WeightedAverageSharesBasic` | `WeightedAverageNumberOfSharesOutstandingBasic`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, then the units of a partnership |
+| `WeightedAverageSharesDiluted` | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, then the units of a partnership |
 
 - **The second element** is one value for both concepts, as for earnings per share. The 2026 schema
   does not hold it, but older filings report it.
+- **The units of a partnership**, such as `WeightedAverageLimitedPartnershipUnitsOutstanding`, count as shares
+  ([ADR 0216](../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)).
 - **The unit** is `shares`. A fact in another unit gives no candidate.
 - **A fact with a dimension**, such as an average per class of stock, gives no candidate. It stays in
   `as_is_facts`. So a company that files the average only per class has no value, and the cadence is
