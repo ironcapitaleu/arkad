@@ -63,6 +63,7 @@ use xbrl::core::share_total::add_share_totals;
 use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
 use xbrl::core::unreported_line::find_unreported_lines;
+use xbrl::core::unreported_per_share::find_unreported_per_share;
 use xbrl::core::wrong_sign::reverse_wrong_signs;
 use xbrl::core::zero_revenue::replace_zero_revenues;
 
@@ -179,17 +180,24 @@ impl State for StandardizeFiling {
                 .flat_map(|template| &mut template.inputs),
         );
         registrant.restore_conflicts(&mut kept.findings);
+        let mut not_reported = find_unreported_lines(
+            &self.input.filing.id,
+            &self.input.facts,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
+        not_reported.extend(find_unreported_per_share(
+            &self.input.filing.id,
+            &self.input.facts,
+            &self.input.filed_sums,
+            registry,
+        ));
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
             conflicts: kept.findings,
-            not_reported: find_unreported_lines(
-                &self.input.filing.id,
-                &self.input.facts,
-                &self.input.filed_sums,
-                &self.input.line_labels,
-                registry,
-            ),
+            not_reported,
             template,
         });
         Ok(())
@@ -681,6 +689,36 @@ mod tests {
             filing: input.filing.id.clone(),
             concept: IncomeStatementConcept::OperatingIncome.element(),
         }];
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_no_amount_per_share_when_the_filing_has_only_a_net_income() {
+        let net_income = since(7, "NetIncomeLoss", "10");
+        let cash_flow = since(7, "NetCashProvidedByUsedInOperatingActivities", "12");
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "4".to_owned(),
+                parent: cash_flow.concept.clone(),
+                child: net_income.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("4813", vec![net_income, cash_flow])
+        };
+
+        let expected_result = vec![
+            Finding::NotReported {
+                filing: input.filing.id.clone(),
+                concept: PerShareConcept::EarningsPerShareBasic.element(),
+            },
+            Finding::NotReported {
+                filing: input.filing.id.clone(),
+                concept: PerShareConcept::EarningsPerShareDiluted.element(),
+            },
+        ];
 
         let result = output_of(input).await.not_reported;
 

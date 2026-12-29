@@ -60,7 +60,8 @@ pub enum Finding {
         reason: String,
     },
     /// The filing proves that it reports no line for a standard concept, so the empty value is right. See
-    /// [`find_unreported_lines`](crate::core::unreported_line::find_unreported_lines).
+    /// [`find_unreported_lines`](crate::core::unreported_line::find_unreported_lines) and
+    /// [`find_unreported_per_share`](crate::core::unreported_per_share::find_unreported_per_share).
     NotReported {
         /// The filing.
         filing: FilingId,

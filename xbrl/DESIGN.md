@@ -2895,6 +2895,14 @@ and another line lowers. The proof has four parts:
 A filing without a calculation linkbase or without labels proves nothing, so its empty value has no reason
 ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
 
+**A filing can prove that it reports no earnings per share.** A company whose shares all belong to one parent, such as Qwest, reports
+none. `core::unreported_per_share::find_unreported_per_share` gives a `Finding::NotReported` for the basic and for the diluted
+amount. The proof has three parts (Amendment 2 of the same ADR):
+
+- A sum of the calculation linkbase has the net income as its total or as a line, so the filing holds the statements.
+- No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides.
+- No fact is an average number of shares or units.
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
