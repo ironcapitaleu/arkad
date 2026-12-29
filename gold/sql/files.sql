@@ -582,6 +582,11 @@ rule_texts AS (
       'The filing reports no total. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
     ),
     STRUCT(
+      'us-gaap/proven-part/net-income@1',
+      'Net income of all owners, filed with the element for the net income of the parent company',
+      'The filing reports no total. The calculation of its income statement starts from this line and takes out the shares of other owners.'
+    ),
+    STRUCT(
       'us-gaap/part/net-income@1',
       'Net income of the parent company',
       'The filing reports no total and no noncontrolling interest, so this line is the whole net income.'

@@ -25,7 +25,7 @@ use super::filed_sum::{
 };
 use super::line_labels::LineLabels;
 use super::taxonomy::Taxonomy;
-use super::taxonomy::reference::{CalculationArc, ConceptAliases};
+use super::taxonomy::reference::{CalculationArc, ConceptAliases, PartAliases};
 use super::taxonomy::registry::Registry;
 
 /// Each standard concept whose part a calculation can prove, with its proof.
@@ -197,9 +197,10 @@ impl Proof {
 /// dividend.
 ///
 /// It also replaces a filed net income of the parent that is the net income of all owners. That is so if the net income
-/// has the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
+/// has exactly the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
 /// 452.0 million USD for 2023 with both elements, and "Net (loss) income attributable to Olin Corporation" of 460.2 million.
-/// If the net income of all owners has no candidate, the filed amount becomes its candidate.
+/// The rule then has the kind [`RuleId::REPLACED_TOTAL_KIND`](super::rule::RuleId::REPLACED_TOTAL_KIND). If the net income of all
+/// owners has no candidate, the filed amount becomes its candidate.
 ///
 /// The effect of exchange rates is proven if one sum adds it to the change in cash with the weight 1 and passes test 3.
 /// No sum of the filer adds another part of the effect that has a value. No other line of the sum with a value is or
@@ -281,26 +282,22 @@ pub fn add_proven_parts(
                         None => add_if_missing(candidate, &mut candidates, &mut taken),
                         Some(position) => {
                             let present = &mut candidates[position];
-                            let gives_way = match proof {
-                                Proof::LeadsTo(_) => is_stray_total_or_line(
+                            if matches!(proof, Proof::LeadsTo(_))
+                                && is_stray_total_or_line(
                                     present, &candidate, whole, &incomes, &sums, values,
-                                ),
-                                Proof::LeftOf(_) => {
-                                    is_other_total(present, &candidate, whole)
-                                        && income_of_all_owners(whole, targets, values).is_some()
-                                }
-                                Proof::Bears(_) | Proof::OnlyEffectOf(_) => false,
-                            };
-                            if gives_way {
+                                )
+                            {
                                 *present = candidate;
-                                if matches!(proof, Proof::LeftOf(_)) {
-                                    let total = income_of_all_owners(whole, targets, values)
-                                        .and_then(|(line, reported)| {
-                                            self::candidate(plugin, target, key, line, reported)
-                                        });
-                                    if let Some(total) = total {
-                                        add_if_missing(total, &mut candidates, &mut taken);
-                                    }
+                            } else if matches!(proof, Proof::LeftOf(_))
+                                && is_other_total(present, &candidate, whole)
+                                && let Some((line, reported)) =
+                                    income_of_all_owners(whole, targets, values)
+                            {
+                                *present = as_replacement(candidate, whole);
+                                if let Some(total) =
+                                    self::candidate(plugin, target, key, line, reported)
+                                {
+                                    add_if_missing(total, &mut candidates, &mut taken);
                                 }
                             }
                         }
@@ -328,6 +325,15 @@ pub(super) fn incomes_of(plugin: &dyn Taxonomy) -> Vec<ConceptName> {
         aliases.concepts.iter().chain(parts).cloned()
     })
     .collect()
+}
+
+/// Returns `candidate` with the rule that says that it takes the place of a filed total of `whole`.
+fn as_replacement(candidate: Candidate, whole: &ConceptAliases) -> Candidate {
+    let rule = whole
+        .parts
+        .as_ref()
+        .map_or_else(|| candidate.rule.clone(), PartAliases::replaced_rule);
+    Candidate { rule, ..candidate }
 }
 
 /// Adds `candidate` to `candidates` if `taken`, the position of each series, has no candidate of its series.
@@ -3575,7 +3581,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(460),
-            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
         )];
 
         let result = parent_income(&facts, &sums, &labels);
@@ -3598,7 +3604,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(150),
-            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
         )];
 
         let result = parent_income(&facts, &sums, &labels);

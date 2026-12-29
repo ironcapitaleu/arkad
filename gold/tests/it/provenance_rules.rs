@@ -505,6 +505,7 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
                     [
                         IncomeStatementConcept::Revenue.element(),
                         IncomeStatementConcept::PretaxIncome.element(),
+                        IncomeStatementConcept::NetIncome.element(),
                     ]
                     .contains(&aliases.element)
                 })

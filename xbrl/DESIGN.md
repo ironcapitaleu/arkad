@@ -2776,10 +2776,13 @@ redeemable shares of the parent are also temporary equity. The value can differ 
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
-is so if `ProfitLoss` has the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
+is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
 `ProfitLoss` has another value, the filed `NetIncomeLoss` stays. For example, Olin reports 452.0 million USD for 2023 with both
 elements, and 460.2 million as the income of its shareholders. The replaced amount becomes the `NetIncome` if that concept has no
 candidate.
+
+A replacing value and a filed `NetIncomeLoss` give no fourth quarter, because the filed one can hold the net income of all owners.
+`core::dedup::Coverage` holds this rule.
 
 **A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
@@ -3597,7 +3600,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
   `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
   the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
-  `PretaxIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  `PretaxIncome`, `NetIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
   Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
@@ -3957,6 +3960,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
+  holds the net income of all owners. It counts as a filed total.
 - `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
   counts as a filed total.
 - `us-gaap/proven-part/exchange-rate-effect@1`: the effect of exchange rates in the cash flow statement, which the
