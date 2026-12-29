@@ -67,7 +67,8 @@ empty earnings per share count as a gap.
 1. **The filing gives the proof.** All three parts must hold:
    - A sum of the calculation linkbase has the net income as its total or as a line.
    - No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides, so an element
-     of the filer counts too.
+     of the filer counts too. A text counts too. TV Channels Network has only a policy text, and it says that the
+     company presents both amounts (0001952670-26-000018).
    - No fact is an average number of shares or units.
 2. **The proof covers the basic and the diluted amount together.** A filing that reports only one of them proves nothing.
 
@@ -83,8 +84,8 @@ Two have earnings per share in another filing: Tri Pointe Homes before its takeo
 
 Consequences:
 
-- A filing with a net income per share of an acquired company, or with an average number of shares for a plan of its parent, proves
-  nothing. Its empty value has no reason.
+- Two kinds of filing prove nothing, so their empty value has no reason. One holds a net income per share of an acquired company. The
+  other holds an average number of shares for a plan of its parent.
 - `TRANSFORM_VERSION` goes to 85. Stored units get the finding only after a full replay.
 
 ## Options Considered

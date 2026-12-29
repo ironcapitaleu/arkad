@@ -22,9 +22,6 @@ const INCOME_WORDS: [&str; 4] = ["income", "loss", "earning", "profit"];
 /// The words that name a share or a unit after `Per` in the name of an element.
 const SHARE_WORDS: [&str; 2] = ["Share", "Unit"];
 
-/// The words of each element for an average number of shares or units.
-const AVERAGE_NUMBER: &str = "WeightedAverageNumber";
-
 /// Returns a [`Finding::NotReported`] for the basic and for the diluted earnings per share if `filing` proves that it
 /// reports none.
 ///
@@ -33,7 +30,8 @@ const AVERAGE_NUMBER: &str = "WeightedAverageNumber";
 /// 1. A sum has the net income as its total or as a line. So the filing holds the financial statements. An amendment can hold
 ///    the net income only in a table on the pay of its managers, and that shows nothing.
 /// 2. `facts` holds no income per share or per unit, for any period and in any dimensions. This also covers an element of the
-///    filer and the income from continuing operations.
+///    filer and the income from continuing operations. A text counts too. A company with a policy for the
+///    earnings per share can report an amount without a fact for it.
 /// 3. `facts` holds no average number of shares or units. A filer needs this number only for an amount per share.
 #[must_use]
 pub fn find_unreported_per_share(
@@ -43,10 +41,10 @@ pub fn find_unreported_per_share(
     registry: &Registry<'_>,
 ) -> Vec<Finding> {
     let is_proven = holds_net_income(sums, registry)
-        && !facts.iter().any(|fact| {
-            let name = fact.concept.local_name();
-            is_income_per_share(name) || name.contains(AVERAGE_NUMBER)
-        });
+        && !facts
+            .iter()
+            .map(|fact| fact.concept.local_name())
+            .any(|name| is_income_per_share(name) || is_average_number(name));
     [
         PerShareConcept::EarningsPerShareBasic,
         PerShareConcept::EarningsPerShareDiluted,
@@ -95,6 +93,17 @@ fn is_income_per_share(name: &str) -> bool {
     is_per_share && INCOME_WORDS.iter().any(|word| lowercase.contains(word))
 }
 
+/// Returns `true` if `name`, the local name of an element, is an average number of shares or units, such as
+/// `WeightedAverageLimitedPartnershipUnitsOutstanding`.
+fn is_average_number(name: &str) -> bool {
+    name.contains("WeightedAverageNumber")
+        || name
+            .split_once("WeightedAverage")
+            .is_some_and(|(_, after)| {
+                after.contains("Outstanding") && SHARE_WORDS.iter().any(|word| after.contains(word))
+            })
+}
+
 #[cfg(test)]
 mod tests {
     use bigdecimal::BigDecimal;
@@ -102,7 +111,7 @@ mod tests {
 
     use super::*;
     use crate::core::concept::NamespaceFamily;
-    use crate::core::fact::Dimensions;
+    use crate::core::fact::{Dimensions, FactValue};
     use crate::core::taxonomy::registry::Plugin;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
@@ -140,6 +149,20 @@ mod tests {
         findings_with_sums(facts, &sums)
     }
 
+    /// Returns the findings for the basic and for the diluted amount.
+    fn both_unreported() -> Vec<Finding> {
+        vec![
+            Finding::NotReported {
+                filing: filing(),
+                concept: PerShareConcept::EarningsPerShareBasic.element(),
+            },
+            Finding::NotReported {
+                filing: filing(),
+                concept: PerShareConcept::EarningsPerShareDiluted.element(),
+            },
+        ]
+    }
+
     fn findings_with_sums(facts: &[AsIsFact], sums: &[CalculationArc]) -> Vec<Finding> {
         let us_gaap = UsGaap::new();
         let registry = Registry::with_plugins(vec![Plugin::Taxonomy(&us_gaap)])
@@ -151,16 +174,7 @@ mod tests {
     fn should_prove_both_amounts_when_the_filing_has_a_net_income_and_no_amount_per_share() {
         let facts = facts_of(&[NET_INCOME, "CommonStockParOrStatedValuePerShare"]);
 
-        let expected_result = vec![
-            Finding::NotReported {
-                filing: filing(),
-                concept: PerShareConcept::EarningsPerShareBasic.element(),
-            },
-            Finding::NotReported {
-                filing: filing(),
-                concept: PerShareConcept::EarningsPerShareDiluted.element(),
-            },
-        ];
+        let expected_result = both_unreported();
 
         let result = findings(&facts, NET_INCOME);
 
@@ -170,18 +184,23 @@ mod tests {
     /// Lesaka Technologies, 10-K/A for 2025, 0001562762-26-000013. The net income stands only next to the pay of the managers.
     #[test]
     fn should_prove_nothing_when_the_filing_has_no_sums() {
+        let facts = facts_of(&[NET_INCOME]);
+
         let expected_result: Vec<Finding> = vec![];
 
-        let result = findings_with_sums(&facts_of(&[NET_INCOME]), &[]);
+        let result = findings_with_sums(&facts, &[]);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_prove_nothing_when_no_sum_holds_the_net_income() {
+        let facts = facts_of(&[NET_INCOME]);
+        let line = "Depreciation";
+
         let expected_result: Vec<Finding> = vec![];
 
-        let result = findings(&facts_of(&[NET_INCOME]), "Depreciation");
+        let result = findings(&facts, line);
 
         assert_eq!(result, expected_result);
     }
@@ -204,16 +223,13 @@ mod tests {
 
     /// Wisconsin Electric Power, 10-K for 2025, 0000107815-26-000003.
     #[test]
-    fn should_prove_the_diluted_amount_when_the_sums_hold_only_the_income_for_common_shareholders()
-    {
+    fn should_prove_both_amounts_when_the_sums_hold_only_the_income_for_common_shareholders() {
         let line = "NetIncomeLossAvailableToCommonStockholdersBasic";
+        let facts = facts_of(&[line]);
 
-        let expected_result = Some(Finding::NotReported {
-            filing: filing(),
-            concept: PerShareConcept::EarningsPerShareDiluted.element(),
-        });
+        let expected_result = both_unreported();
 
-        let result = findings(&facts_of(&[line]), line).pop();
+        let result = findings(&facts, line);
 
         assert_eq!(result, expected_result);
     }
@@ -244,10 +260,12 @@ mod tests {
 
     #[test]
     fn should_find_no_income_per_share_when_the_name_only_holds_a_percent() {
+        // `UnitedStates` holds the word `Unit`.
+        let name = "EffectiveIncomeTaxRatePercentUnitedStates";
+
         let expected_result = false;
 
-        let result =
-            is_income_per_share("EffectiveIncomeTaxRateReconciliationOtherAdjustmentsPercent");
+        let result = is_income_per_share(name);
 
         assert_eq!(result, expected_result);
     }
@@ -255,21 +273,77 @@ mod tests {
     /// Northern States Power, 10-K for 2025, 0000072909-26-000003.
     #[test]
     fn should_find_no_income_per_share_when_no_share_follows_the_word_per() {
+        let name = "UnrestrictedRetainedEarningsPerStateRegulatoryCommissionsDividendRestrictions";
+
         let expected_result = false;
 
-        let result = is_income_per_share(
-            "UnrestrictedRetainedEarningsPerStateRegulatoryCommissionsDividendRestrictions",
-        );
+        let result = is_income_per_share(name);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_find_an_income_per_share_when_the_name_holds_words_before_the_unit() {
+        let name = "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax";
+
         let expected_result = true;
 
-        let result =
-            is_income_per_share("NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax");
+        let result = is_income_per_share(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_the_filing_reports_an_average_number_of_partnership_units() {
+        let facts = facts_of(&[
+            NET_INCOME,
+            "WeightedAverageLimitedPartnershipUnitsOutstanding",
+        ]);
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&facts, NET_INCOME);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_find_no_average_number_when_the_name_holds_an_average_price() {
+        let name = "ShareBasedCompensationWeightedAverageExercisePrice";
+
+        let expected_result = false;
+
+        let result = is_average_number(name);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// TV Channels Network, 10-Q to 2026-06-30, 0001952670-26-000018. The text says that the company presents both amounts.
+    #[test]
+    fn should_prove_nothing_when_a_text_is_about_the_earnings_per_share() {
+        let mut facts = facts_of(&[NET_INCOME, "EarningsPerSharePolicyTextBlock"]);
+        facts[1].value = FactValue::Text(
+            "The Company presents both basic and diluted net loss per share.".into(),
+        );
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&facts, NET_INCOME);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_an_element_of_the_filer_reports_an_income_per_unit() {
+        let mut facts = facts_of(&[NET_INCOME, "NetIncomePerCommonUnit"]);
+        let filer = NamespaceFamily::new("plains")
+            .expect("Given a hardcoded prefix, the creation should always succeed");
+        facts[1].concept = ConceptName::new(filer, "NetIncomePerCommonUnit")
+            .expect("Given a hardcoded local name, the creation should always succeed");
+
+        let expected_result: Vec<Finding> = vec![];
+
+        let result = findings(&facts, NET_INCOME);
 
         assert_eq!(result, expected_result);
     }
