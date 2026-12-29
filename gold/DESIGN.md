@@ -230,7 +230,26 @@ leaves it out. The exceptions are a line that the filer names itself and a stand
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
-A company without quarters still has an entry. Its TTM and balance columns are `null`.
+**Fiscal Year of a Foreign Company.** A company that files its annual report on form 20-F or 40-F files no
+quarterly report that gold reads. Its latest fiscal year is then its trailing twelve months. The rule applies if all
+three conditions hold:
+
+- The latest filing in the list `filings` of the company is a 20-F, a 40-F, or an amendment of one. Of two filings on
+  one day, the one with the higher accession number counts.
+- The year ends at most 15 days before the latest period of report of the company. So the old years of a company
+  that changed to IFRS do not count.
+- No quarter of the company ends after the year. A quarter that ends with the year does not count, because
+  the year gives the same twelve months.
+
+The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
+sum above. For a shorter or a longer year, such as one of 11 or 13 months, they are `null`. The growth compares the year with the
+one that ends 355 to 375 days earlier. The lengths of the two years differ by at most 10 days
+([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
+`Revenue`, or else of its `NetIncome`.
+
+The year counts also without a `Revenue` value. A company whose latest filing is a 10-K or a 10-Q never gets this rule. If it has no
+quarter, its entry has `null` in the TTM and balance columns, so a gap in our data stays visible.
+[ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 2, holds the decision.
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
@@ -242,7 +261,7 @@ latest quarter of the company file counts. No quarter has such a `Revenue`, or t
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the latest quarter, as "Latest Quarter" says |
+| `latest_quarter_end` | The end of the TTM and the date of the balances. It is the end of the latest quarter ("Latest Quarter") or of the latest fiscal year ("Fiscal Year of a Foreign Company") |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest filing in the list `filings` of the company |
 | `template` | The industry template, as in the company file |
@@ -260,7 +279,7 @@ latest quarter of the company file counts. No quarter has such a `Revenue`, or t
 | `long_term_debt` | `LongTermDebt` at the latest quarter end, without the part due within a year |
 | `net_debt` | `long_term_debt` minus `cash_and_investments` |
 | `equity` | `Equity` at the latest quarter end |
-| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter keeps its latest value ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md), Amendment 1) |
+| `shares_outstanding` | The latest value of `shares_outstanding` in the company file, if its date is at most 100 days before the latest quarter end. Empty for an older value, such as the last total of a company that now counts its shares only per class. A company without a quarter and without such a fiscal year keeps its latest value ([ADR 0144](../docs/adr/0144-one-concept-per-filed-share-count.md), Amendment 1) |
 | `shares_change_1y` | `shares_outstanding` against the value 320 to 410 days earlier, minus 1 |
 
 The screener holds fundamentals only. Silver has no prices, so the file has no market value and no

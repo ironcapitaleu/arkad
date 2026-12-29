@@ -61,7 +61,7 @@ flowchart TD
         se --> sh["Step 15<br/>build_shares<br/>in: mirror_share_totals, mirror_average_shares, mirror_filings, mirror_standardized_facts,<br/>statement_periods, split_events<br/>out: shares"]
         sh --> psl["Step 16<br/>build_per_share_lines<br/>in: statement_lines, split_events<br/>out: per_share_lines"]
         psl --> met["Step 17<br/>build_metrics<br/>in: statement_lines, statement_periods, companies,<br/>mirror_standardized_facts<br/>out: metrics"]
-        met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies<br/>out: screener"]
+        met --> scr["Step 18<br/>build_screener<br/>in: statement_lines, statement_periods, shares, companies,<br/>filings, mirror_standardized_facts<br/>out: screener"]
         scr --> seg["Step 19<br/>build_segments<br/>in: mirror_standardized_facts, mirror_segment_axes,<br/>mirror_filings, statement_periods, mirror_member_labels,<br/>mirror_filing_templates, companies<br/>out: segments"]
         seg --> sc["Step 20<br/>build_share_counts<br/>in: mirror_share_counts, mirror_filings, mirror_member_labels<br/>out: share_counts"]
         sc --> lf["Step 21<br/>build_line_facts<br/>in: statement_lines, mirror_filed_amounts, companies<br/>out: line_facts"]
@@ -115,7 +115,7 @@ is a UUID, so neither can hold a quote.
 | 15 | `CALL gold.build_shares()` | `mirror_share_totals`, `mirror_average_shares`, `mirror_filings`, `mirror_standardized_facts`, `statement_periods`, `split_events` | `shares` | 10 GB |
 | 16 | `CALL gold.build_per_share_lines()` | `statement_lines`, `split_events` | `per_share_lines` | 10 GB |
 | 17 | `CALL gold.build_metrics()` | `statement_lines`, `statement_periods`, `companies`, `mirror_standardized_facts` | `metrics` | 10 GB |
-| 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies` | `screener` | 10 GB |
+| 18 | `CALL gold.build_screener()` | `statement_lines`, `statement_periods`, `shares`, `companies`, `filings`, `mirror_standardized_facts` | `screener` | 10 GB |
 | 19 | `CALL gold.build_segments()` | `mirror_standardized_facts`, `mirror_segment_axes`, `mirror_filings`, `statement_periods`, `mirror_member_labels`, `mirror_filing_templates`, `companies` | `segments` | 10 GB |
 | 20 | `CALL gold.build_share_counts()` | `mirror_share_counts`, `mirror_filings`, `mirror_member_labels` | `share_counts` | 10 GB |
 | 21 | `CALL gold.build_line_facts()` | `statement_lines`, `mirror_filed_amounts`, `companies` | `line_facts` | 10 GB |
@@ -1048,7 +1048,7 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 5. `build_mirror_member_labels` | 3.46 GB | | 20 GB |
 | 6. `build_mirror_segment_axes` | 0.03 GB | | 20 GB |
 | 7. `build_mirror_filing_templates` | 0.05 GB | | 20 GB |
-| 8. `build_mirror_not_reported` | Less than 1 GB, an estimate | A dry run gives no size for an external table. The query `findings_per_kind_and_year.sql` in `sec/queries/silver_review/` reads more columns of all current units of `findings`, the series units included, and billed 0.6 GB on 2026-12-04. The 3 columns of `mirror_filings` add 0.02 GB, and `silver.unit_manifests` adds at most 0.05 GB | 20 GB |
+| 8. `build_mirror_not_reported` | 0.05 GB | The run `7ed574e5` on 2026-12-28 | 20 GB |
 | 9. `build_tickers` | 0.02 GB | | 10 GB |
 | 10. `build_companies` | 0.18 GB | | 10 GB |
 | 11. `build_filings` | 0.05 GB | | 10 GB |
@@ -1057,8 +1057,8 @@ unit, so step 4 is from the run `0971f019` in the mode `daily` on 2026-12-27. Ea
 | 14. `build_split_events` | 0.58 GB | The run `0971f019` in the mode `daily` billed 1.38 GB | 10 GB |
 | 15. `build_shares` | 0.42 GB | | 10 GB |
 | 16. `build_per_share_lines` | 1.64 GB | | 10 GB |
-| 17. `build_metrics` | 1.51 GB | | 10 GB |
-| 18. `build_screener` | 1.94 GB | | 10 GB |
+| 17. `build_metrics` | 2.22 GB | The run `7ed574e5` on 2026-12-28 | 10 GB |
+| 18. `build_screener` | At most 2.74 GB | The upper bound of a dry run on 2026-12-28. The read of `mirror_standardized_facts` is 0.77 GB of it | 10 GB |
 | 19. `build_segments` | 0.55 GB | | 10 GB |
 | 20. `build_share_counts` | 1.38 GB | | 10 GB |
 | 21. `build_line_facts` | 6.22 GB | | 10 GB |
@@ -1079,10 +1079,11 @@ candidate unit changes but no as-is unit, the guard can let the run start. The r
 cap of 20 GB of step 4, and the run fails. After a full
 silver replay, a person starts a run in the mode `full`, where the cap of step 4 is 140 GB.
 
-A daily run without a changed unit bills 38.33 GB, measured in the run `c378356a`. The estimate for a daily run with
-changed units and without a new Notes unit is 41 to 46 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
-1.38 GB, step 8 bills less than 1 GB, and the other steps bill 37.59 GB. The run `c378356a` had no step 8. 30 runs of
-46 GB bill about 1,380 GB, about 280 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
+A daily run without a changed unit billed 39.41 GB in the run `7ed574e5`, with 1.96 GB for step 18. The estimate for a daily run with
+changed units and without a new Notes unit is 43 to 47 GB. Step 4 bills 3.1 to 5.9 GB of it, step 14 bills 0.58 to
+1.38 GB, and step 8 bills 0.05 GB. The other steps bill at most 39.42 GB. This is their sum in the run `7ed574e5`,
+with 2.74 GB instead of 1.96 GB for step 18. 30 runs of
+47 GB bill about 1,410 GB, about 310 GB above the free tier of 1,100 GB. A new Notes unit adds the read of its files to step 4, and the facts grow with each new filing.
 
 [ADR 0108](../../docs/adr/0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 10, holds the bounds of a
 daily build and of a month. Its Amendment 11 holds the reason for the clustering by `concept`. A run in the mode `full` adds to the bill of a month, but the bound of a month does not
