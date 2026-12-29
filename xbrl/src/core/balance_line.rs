@@ -282,6 +282,7 @@ fn is_own_line(extra: &ConceptName, rule: &BalanceLineRule, sums: &FiledSums<'_>
 }
 
 /// Returns `true` if `line` and the amount `extra` of `extras` add up to a wider element of `rule`, within the rounding.
+/// The line must be smaller than this element.
 fn gives_wider_element(
     line: &Reported<'_>,
     extra: &BigDecimal,
@@ -296,7 +297,8 @@ fn gives_wider_element(
             .chain([&closing, line])
             .map(|reported| half_unit(reported.fact.decimals))
             .sum();
-        open.abs() <= rounding
+        // A line that equals the wider element can hold the extra amount.
+        line.value < closing.value && open.abs() <= rounding
     })
 }
 
@@ -1421,6 +1423,44 @@ mod tests {
         let expected_result: Vec<Cash> = vec![];
 
         let result = cash_with_labels(&facts, &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_line_equals_the_wider_element_next_to_a_small_restricted_amount()
+     {
+        let facts = rows(&[
+            (TARGET_LINE, 5411),
+            (WIDER_CASH, 5411),
+            (RECEIVABLES, 1000),
+            (TOTAL, 6411),
+            ("RestrictedCash", 1),
+        ]);
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash(&facts, &TARGET_SUMS);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_restricted_cash_out_when_two_elements_report_the_same_amount() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCashAndCashEquivalents", 3),
+            ("RestrictedCashAndCashEquivalentsAtCarryingValue", 3),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result = Some(BigDecimal::from(366));
+
+        let result = cash_with_labels(&facts, &SUMS, &labels)
+            .pop()
+            .map(|(value, ..)| value);
 
         assert_eq!(result, expected_result);
     }

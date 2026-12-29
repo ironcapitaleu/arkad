@@ -195,8 +195,8 @@ cash value, although their filings show what the line holds.
 1. **The label of the line names no restricted cash.** The wider element then counts as before, with the scope. Zoetis is an example: its line
    "Cash and cash equivalents" has 2,312 million USD for 2025 (0001555280-26-000011).
 2. **Each label of the line names restricted cash.** The value is the line less the filed restricted cash. The instant must have
-   exactly one amount of it. The element must be one of four that report nothing but restricted cash, for example `RestrictedCash`,
-   and not only its noncurrent part. If a sum of the filing adds the amount to a total other than the wider element or restricted
+   exactly one amount of it. The element must be one of four US GAAP elements that report only restricted cash, for example
+   `RestrictedCash`. An element of only the noncurrent part is not one of them. If a sum of the filing adds the amount to a total other than the wider element or restricted
    cash, the amount is a line of its own, and the instant gets no value.
    V2X has 365.994 million USD for 2025 (0001601548-26-000015).
 3. **Another cash line and the restricted cash add up to the wider element.** The other line then holds no restricted cash and
@@ -228,6 +228,7 @@ rounding to 0.1 million USD (0001819810-26-000029).
 **Consequences.**
 
 - `TRANSFORM_VERSION` goes to 85. Stored units get the values only after a full replay.
-- A line whose label names restricted cash stays empty if the filing reports several amounts of it.
+- A line whose label names restricted cash stays empty if the filing reports several amounts of it, or one with another
+  element.
 - `mirror_filed_amounts` in gold holds no restricted cash. So the company file shows a value of case 2, but it does not name the filed
   facts behind it.

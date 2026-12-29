@@ -2923,6 +2923,7 @@ pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
 /// The elements of restricted cash alone that the cash line of the balance sheet can hold.
 ///
 /// An element of only the noncurrent restricted cash is not in the list, because a line of the current assets cannot hold it.
+/// The rule does not check which total holds the line.
 pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
     "RestrictedCash",
     "RestrictedCashAndCashEquivalents",
