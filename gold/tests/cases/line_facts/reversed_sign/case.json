@@ -1,0 +1,6 @@
+{
+  "description": "Arbe Robotics reports its loss before income taxes as a positive amount in the tax note. Silver reverses the sign, so the filed amount counts with the sign -1.",
+  "sql": "line_facts.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -582,6 +582,16 @@ rule_texts AS (
       'The filing reports no total. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
     ),
     STRUCT(
+      'us-gaap/reversed-sign/pretax-income@1',
+      'Income before income taxes, with the opposite of the filed sign',
+      'The operating income and the net income of the filing both have the other sign. The amount less the income tax gives the net income only with the sign of these two lines.'
+    ),
+    STRUCT(
+      'us-gaap/reversed-sign/pretax-income@2',
+      'Income before income taxes, from a line that stands for the total, with the opposite of the filed sign',
+      'The filing reports no total. The operating income and the net income of the filing both have the other sign. The amount less the income tax gives the net income only with the sign of these two lines.'
+    ),
+    STRUCT(
       'us-gaap/proven-part/net-income@1',
       'Net income of all owners, filed with the element for the net income of the parent company',
       'The filing reports no total. The calculation of its income statement starts from this line and subtracts the shares of other owners.'

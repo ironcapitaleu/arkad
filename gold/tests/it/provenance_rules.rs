@@ -35,6 +35,13 @@ const FILES: &str = include_str!("../../sql/files.sql");
 const MIRROR_STANDARDIZED_FACTS: &str = include_str!("../../sql/mirror_standardized_facts.sql");
 const STATEMENT_LINES: &str = include_str!("../../sql/statement_lines.sql");
 
+/// The rules of a pretax income whose sign the crate reverses. The first one stands for a filed total, and the second one for a
+/// part.
+const REVERSED_SIGN_RULES: [&str; 2] = [
+    "us-gaap/reversed-sign/pretax-income@1",
+    "us-gaap/reversed-sign/pretax-income@2",
+];
+
 /// The lines with a section `provenance`.
 const LINES: [CanonicalElementKind; 26] = [
     CashFlowConcept::OperatingCashFlow.element(),
@@ -528,6 +535,7 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
             .map(str::to_owned),
         )
         .chain(confirmed_rules(&taxonomy))
+        .chain(REVERSED_SIGN_RULES.map(str::to_owned))
         // The rule of `BalanceLineRule::split` has no text. Its input has a dimension, and `line_facts` joins only
         // amounts without dimensions, so its values have no provenance.
         .chain(
