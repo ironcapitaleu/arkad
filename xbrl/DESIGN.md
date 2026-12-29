@@ -307,7 +307,9 @@ A child of a closed group can count as **zero if absent**. Most filers have no t
 noncontrolling interest, and no exchange rate effect, and they report no zero for it. If such a
 child has no value for the period, the group uses zero. `ExchangeRateEffect` is an exception: with
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
-Group"). The field `zero_if_absent` of `Placement::Child` records it
+Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
+the period has a net income of the parent of another kind
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines
@@ -742,8 +744,10 @@ So the check of that group is skipped for that period.
 
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
-be the parent, the start, or a child. A child that is zero if absent counts as known, except
-`ExchangeRateEffect` (see below).
+be the parent, the start, or a child. A child that is zero if absent counts as known.
+`ExchangeRateEffect` is an exception (see below). A noncontrolling interest near a value of the kind `replaced-total` is the
+other one. It still counts as known if the period has a net income of the parent with another kind of rule
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
   entity.
@@ -2791,8 +2795,20 @@ linkbase:
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
 deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
-have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+have a part of it. A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
+redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
+is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
+`ProfitLoss` has another value, the filed `NetIncomeLoss` stays. For example, Olin reports 452.0 million USD for 2023 with both
+elements, and 460.2 million as the income of its shareholders. The replaced amount becomes the `NetIncome` if that concept has no
+candidate.
+
+A replacing value and a filed `NetIncomeLoss` give no fourth quarter, because the filed one can hold the net income of all owners.
+`core::dedup::Coverage` holds this rule. For a period that ends at most 371 days before or after one with a replacing value, a missing
+noncontrolling interest does not count as zero. So `core/roll-up` does not give the net income of all owners to the parent there. If the
+period has a net income of the parent of another kind, the interest still counts as zero, so `NetIncome` keeps its value.
 
 **A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
@@ -3610,7 +3626,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
   `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
   the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
-  `PretaxIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  `PretaxIncome`, `NetIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
   Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
@@ -3970,6 +3986,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
+  holds the net income of all owners. It counts as a filed total.
+- `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
+  counts as a filed total.
 - `us-gaap/proven-part/exchange-rate-effect@1`: the effect of exchange rates in the cash flow statement, which the
   calculation linkbase of the filer proves to be the whole effect. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
@@ -4117,7 +4137,8 @@ year-to-date only. The result has confidence `Derived`.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
   The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
-  part leaves out the income of equity method investments.
+  part leaves out the income of equity method investments. The same holds for a filed net income of the parent and one that
+  replaces a filed total.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

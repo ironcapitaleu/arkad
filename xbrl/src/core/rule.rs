@@ -59,6 +59,10 @@ impl RuleId {
     /// a filed total.
     pub const PROVEN_PART_KIND: &'static str = "proven-part";
 
+    /// The kind of a rule that puts a proven part in place of a filed total that holds another figure, as in
+    /// `us-gaap/replaced-total/net-income-attributable-to-parent@1`. Its value counts as a filed total.
+    pub const REPLACED_TOTAL_KIND: &'static str = "replaced-total";
+
     /// The kind of a rule that takes a line of the balance sheet with another element, as in
     /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
     pub const BALANCE_LINE_KIND: &'static str = "balance-line";

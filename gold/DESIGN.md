@@ -231,7 +231,9 @@ linkbase of each filing proves the sum of that filing. The one exception is the 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
 quarters. A pretax income of the kind `alias` can hold the income of equity method investments. One of the kind `proven-part`
 leaves it out. The exceptions are a line that the filer names itself and a standard element that a label names. These two kinds never fit
-([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A net income of the parent of the kind `alias` can hold the
+net income of all owners. One of the kind `replaced-total` does not. These two kinds never fit
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
 **Fiscal Year of a Foreign Company.** A company that files its annual report on form 20-F or 40-F files no
@@ -526,7 +528,7 @@ quarter of silver:
    `parts-total`, a `filed-sum`, or `none-reported`. Two confirmed values always fit. Two values of 0 fit if each shorter value with the same start is also 0. The difference of a filed total and a part is no quarter
    ([ADR 0161](../docs/adr/0161-a-weaker-value-gives-way-to-a-filed-total.md)). An earlier value of the kind
    `none-reported` is 0 and fits every kind. A pretax income of the kind `alias` never fits one of the kind
-   `proven-part`.
+   `proven-part`. A net income of the parent of the kind `alias` never fits one of the kind `replaced-total`.
 4. The quarter is the first value minus the second. If several pairs exist, a pair with the same start wins,
    then the shortest first value, then the pair with the nearest starts.
 
