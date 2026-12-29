@@ -36,7 +36,7 @@ pub struct ParsedFiling {
     /// cash flow total, the operating income, the pretax income, the income tax, the net income available to common
     /// shareholders, cash with restricted cash, the total of the liabilities and the equity, or a cash line of the assets. An instance filing has every group. Empty if the filing has none, or if one row or arc of its linkbase breaks a rule.
     pub filed_sums: Vec<CalculationArc>,
-    /// The labels of the totals and lines of `filed_sums`. A Notes filing has only the labels of its cash flow statement, its income
+    /// The labels of the totals and lines of `filed_sums`, and of the earnings per share. A Notes filing has only the labels of its cash flow statement, its income
     /// statement, its statement of comprehensive income, and its balance sheet.
     pub line_labels: LineLabels,
     /// The raw document of the facts and the filing.

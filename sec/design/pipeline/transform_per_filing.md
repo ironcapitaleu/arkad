@@ -154,12 +154,14 @@ revenue that is only one line of the proven part (Amendment 2 of the same ADR). 
 rates on cash (Amendment 4 of ADR 0188). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
-`NotesMaps::read` also reads `pre.tsv`. For the totals and lines of the kept `cal` rows, it keeps the labels of the cash flow
+`NotesMaps::read` also reads `pre.tsv`. For the totals and lines of the kept `cal` rows, and for the earnings per share, it keeps the labels of the cash flow
 statement, the income statement, the statement of comprehensive income, and the balance sheet. `add_filed_sums` needs them to sort a line
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
 such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
-another element. `find_unreported_lines` needs them to find an operating income under another element.
+another element. `find_unreported_lines` needs them to find an operating income under another element. `add_shared_amounts` needs them to find
+earnings per share that stand for the basic and the diluted amount
+([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)).
 
 ### The Split
 
@@ -321,7 +323,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -335,7 +337,7 @@ pub struct ParsedFiling {
                                         // InvalidCalculationFile
     pub member_labels: Vec<MemberLabel>,
     pub filed_sums: Vec<CalculationArc>, // the calculation linkbase of the filer
-    pub line_labels: LineLabels,         // the labels of the totals and lines of `filed_sums`
+    pub line_labels: LineLabels,         // the labels of the totals and lines of `filed_sums`, and of the earnings per share
     pub source: SourceDocument,
     pub industry_source: Option<StoredIndustry>,
     pub counts: SourceCounts,           // rows in, rows dropped by reason
@@ -605,6 +607,9 @@ pub struct FilingRows {
 - `StandardizeFiling` gives earnings per share also to a filer that reports them only per class of shares
   ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
   holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
+- If a label of the filer says that one amount is the basic and the diluted earnings per share, both get this amount
+  ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80
+  or later holds these values. A unit of an older version has only one of the two, until a full replay writes the unit again.
 - A proven revenue part replaces a filed total that the income statement does not use
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
   `transform_version` 53 or later holds these values. A unit of an older version holds the filed total there, until a

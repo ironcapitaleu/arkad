@@ -20,6 +20,7 @@
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
+use xbrl::adapter::edgar::labels::LABELED_ELEMENTS;
 use xbrl::adapter::edgar::notes::NotesFiling;
 use xbrl::adapter::edgar::notes::row::{
     CalRow, DimRow, LineLabelRow, MemberTagRow, NumRow, SubRow, TagRow, TxtRow,
@@ -84,7 +85,7 @@ const LABELED_STATEMENTS: [&str; 4] = ["CF", "IS", "CI", "BS"];
 /// The `sub` rows of one Notes file by `adsh`, its `dim` rows by `dimh`, its `tag` rows by `tag`
 /// and `version`, the `tag` rows of its members, and the filed sums of its selected filings.
 ///
-/// It also holds the labels of the totals and lines of these sums. They come from the cash flow statement, the income statement,
+/// It also holds the labels of the totals and lines of these sums, and of [`LABELED_ELEMENTS`]. They come from the cash flow statement, the income statement,
 /// the statement of comprehensive income, and the balance sheet.
 ///
 /// The `sub` rows split into the selected filings, whose form is in [`SELECTED_FORMS`] or an
@@ -108,7 +109,7 @@ pub struct NotesMaps {
     standard_members: HashMap<String, MemberTagRow>,
     /// The `cal` rows by `adsh`. [`NotesMaps`] says which groups they hold.
     filed_sums: HashMap<String, Vec<CalRow>>,
-    /// The labels of the totals and lines of the filed sums in [`LABELED_STATEMENTS`] by `adsh`.
+    /// The labels of the totals and lines of the filed sums, and of [`LABELED_ELEMENTS`], in [`LABELED_STATEMENTS`] by `adsh`.
     line_labels: HashMap<String, Vec<LineLabelRow>>,
 }
 
@@ -151,7 +152,7 @@ impl NotesMaps {
                 .or_insert(tag);
         }
         maps.filed_sums = filed_sums(archive, &maps.selected)?;
-        maps.line_labels = line_labels(archive, &maps.filed_sums)?;
+        maps.line_labels = line_labels(archive, &maps.selected, &maps.filed_sums)?;
         Ok(maps)
     }
 
@@ -325,7 +326,8 @@ fn filed_sums(
     Ok(sums)
 }
 
-/// Returns the `pre` rows of [`LABELED_STATEMENTS`] whose tag is a total or a line of the filed sums `sums`, by `adsh`.
+/// Returns the `pre` rows of [`LABELED_STATEMENTS`] whose tag is a total or a line of the filed sums `sums`, or one of
+/// [`LABELED_ELEMENTS`] in a filing of `selected`, by `adsh`.
 ///
 /// # Errors
 ///
@@ -333,6 +335,7 @@ fn filed_sums(
 /// [`NotesReaderError::FailedTableRead`] if the table fails its table format checks.
 fn line_labels(
     archive: &NotesArchive,
+    selected: &BTreeMap<String, SubRow>,
     sums: &HashMap<String, Vec<CalRow>>,
 ) -> Result<HashMap<String, Vec<LineLabelRow>>, NotesReaderError> {
     let rows = archive.table(NotesTable::Pre)?;
@@ -348,7 +351,8 @@ fn line_labels(
                     .any(|(name, name_version)| name == tag && name_version == version)
             })
         };
-        if LABELED_STATEMENTS.contains(&stmt) && is_in_a_sum() {
+        let is_labeled = || selected.contains_key(adsh) && LABELED_ELEMENTS.contains(&tag);
+        if LABELED_STATEMENTS.contains(&stmt) && (is_labeled() || is_in_a_sum()) {
             labels
                 .entry(adsh.to_owned())
                 .or_default()
@@ -750,6 +754,39 @@ mod tests {
         let expected_result: Vec<String> = vec![];
 
         let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_label_when_the_income_statement_shows_an_amount_per_share() {
+        let row = (
+            SELECTED_ADSH,
+            "IS",
+            "EarningsPerShareBasic",
+            "Basic and diluted",
+        );
+
+        let expected_result = vec!["Basic and diluted"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_label_of_an_amount_per_share_when_the_filing_is_not_selected() {
+        let row = (
+            "0000000000-24-000001",
+            "IS",
+            "EarningsPerShareBasic",
+            "Basic",
+        );
+        let maps = maps_with_cal_and_pre(&[], &[row]);
+
+        let expected_result: HashMap<String, Vec<LineLabelRow>> = HashMap::new();
+
+        let result = maps.line_labels;
 
         assert_eq!(result, expected_result);
     }

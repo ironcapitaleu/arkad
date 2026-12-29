@@ -5,8 +5,8 @@
 //!
 //! A label file holds label links. Each link has locators that point to elements, label
 //! resources, and label arcs from a locator to a label. The parser follows each arc, and keeps the
-//! labels of members in the roles of [`LabelRole`], and the labels of the totals and lines of the filed sums in every role
-//! but the documentation. It keeps only the language [`LABEL_LANGUAGE`]. It reads no file.
+//! labels of members in the roles of [`LabelRole`], and the labels of the totals and lines of the filed sums and of
+//! [`LABELED_ELEMENTS`] in every role but the documentation. It keeps only the language [`LABEL_LANGUAGE`]. It reads no file.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -38,6 +38,10 @@ const ROLES: [(&str, LabelRole); 2] = [
     ),
 ];
 
+/// The elements whose labels the parser keeps, also if no filed sum has them.
+/// [`add_shared_amounts`](crate::core::shared_amount::add_shared_amounts) reads these labels.
+pub const LABELED_ELEMENTS: [&str; 2] = ["EarningsPerShareBasic", "EarningsPerShareDiluted"];
+
 /// The end of the URI of the role that explains an element. Its text is no label of a line.
 const DOCUMENTATION_ROLE: &str = "/documentation";
 
@@ -55,7 +59,7 @@ const LANG: &str = "lang";
 pub struct FilingLabels {
     /// The labels of the members, sorted by member, then by role.
     pub members: Vec<MemberLabel>,
-    /// The labels of the totals and lines of the filed sums.
+    /// The labels of the totals and lines of the filed sums, and of [`LABELED_ELEMENTS`].
     pub lines: LineLabels,
 }
 
@@ -68,7 +72,7 @@ pub struct FilingLabels {
 /// a name. If two labels share a member and a role, the label of the first arc counts, with the
 /// links in document order and the arcs of a link in document order.
 ///
-/// A total or a line of `sums` keeps its label in each role but the documentation. The label file does not say which role the
+/// A total or a line of `sums`, and each of [`LABELED_ELEMENTS`], keeps its label in each role but the documentation. The label file does not say which role the
 /// statement shows.
 ///
 /// # Errors
@@ -101,7 +105,8 @@ pub fn parse(
             }
             if !role_uri.ends_with(DOCUMENTATION_ROLE)
                 && let Ok(line) = concept(href, filing)
-                && elements_of_sums.contains(&line)
+                && (elements_of_sums.contains(&line)
+                    || LABELED_ELEMENTS.contains(&line.local_name()))
             {
                 line_labels.push((line, text.to_owned()));
             }
@@ -307,6 +312,20 @@ mod tests {
         let expected_result = vec!["Investing Cash Flow"];
 
         let result = labels_of(&text, "InvestingCashFlow", "PurchaseOfShips");
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_label_when_the_element_is_an_amount_per_share_outside_the_sums() {
+        let text = label_file(&member(
+            "EarningsPerShareBasic",
+            &[("label", "en-US", "Basic and diluted")],
+        ));
+
+        let expected_result = vec!["Basic and diluted"];
+
+        let result = labels_of(&text, "EarningsPerShareBasic", "PurchaseOfShips");
 
         assert_eq!(result, expected_result);
     }

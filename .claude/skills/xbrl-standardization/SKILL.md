@@ -81,6 +81,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
+   - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` gives it to
+     both ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)).
    - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
      is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares
