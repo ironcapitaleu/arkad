@@ -1,5 +1,5 @@
 {
-  "description": "No year-to-date value adds a quarter end here. Company 12: the end 2025-12-31 lies 61 days after a reported quarter end. Company 13: the end 2025-06-30 lies two days after a reported one. Company 14: the later value ends 59 days after the earlier one, far from each reported end. Company 15: it ends 120 days after the earlier one. Company 16: two such ends lie two days apart, so neither counts. Company 1017: the end 2025-06-30 has a value of one quarter, and that value does not count because another one ends two days earlier.",
+  "description": "No year-to-date value adds a quarter end here. Company 12: the end 2025-12-31 lies 61 days after a reported quarter end. Company 13: the end 2025-06-30 lies two days after a reported one. Company 14: the later value ends 59 days after the earlier one, far from each reported end. Company 15: it ends 120 days after the earlier one. Company 16: two such ends lie two days apart, so neither counts. Company 17: the end 2025-06-30 has a value of one quarter, and that value does not count because another one ends two days earlier. Company 18: as company 17, and the year-to-date end 2025-06-29 lies one day before 2025-06-30, so it does not count either.",
   "sql": "statement_periods.sql",
   "mode": "select",
   "args": {}

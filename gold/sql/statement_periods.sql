@@ -111,29 +111,34 @@ WITH
       FROM net_income_ends
     )
     GROUP BY cik, block, period_end
+  ),
+  separate_year_to_date_ends AS (
+    -- The ends of `year_to_date_ends` at least 75 days from each quarter end of `reported_ends`. If two such ends lie less
+    -- than 75 days apart, neither counts.
+    SELECT cik, period_end
+    FROM year_to_date_ends AS added
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM reported_ends
+      WHERE reported_ends.cik = added.cik
+        AND reported_ends.block = 'quarterly'
+        AND ABS(DATE_DIFF(reported_ends.period_end, added.period_end, DAY)) < 75
+    )
+    QUALIFY
+      IFNULL(DATE_DIFF(period_end, LAG(period_end) OVER ends, DAY) >= 75, TRUE)
+      AND IFNULL(DATE_DIFF(LEAD(period_end) OVER ends, period_end, DAY) >= 75, TRUE)
+    WINDOW ends AS (PARTITION BY cik ORDER BY period_end)
   )
 SELECT cik, block, period_end, has_revenue
 FROM reported_ends
 UNION ALL
--- An end of `year_to_date_ends` counts at least 75 days from each quarter end above, and only without a value of one
--- quarter. If two such ends lie less than 75 days apart, neither counts.
+-- If an end has a one-quarter value that the other rules drop, the year-to-date values do not add it.
 SELECT cik, 'quarterly' AS block, period_end, FALSE AS has_revenue
-FROM year_to_date_ends AS added
+FROM separate_year_to_date_ends AS added
 WHERE NOT EXISTS (
-  SELECT 1
-  FROM reported_ends
-  WHERE reported_ends.cik = added.cik
-    AND reported_ends.block = 'quarterly'
-    AND ABS(DATE_DIFF(reported_ends.period_end, added.period_end, DAY)) < 75
-)
-AND NOT EXISTS (
   SELECT 1
   FROM candidates
   WHERE candidates.cik = added.cik
     AND candidates.block = 'quarterly'
     AND candidates.period_end = added.period_end
 )
-QUALIFY
-  IFNULL(DATE_DIFF(period_end, LAG(period_end) OVER ends, DAY) >= 75, TRUE)
-  AND IFNULL(DATE_DIFF(LEAD(period_end) OVER ends, period_end, DAY) >= 75, TRUE)
-WINDOW ends AS (PARTITION BY cik ORDER BY period_end)

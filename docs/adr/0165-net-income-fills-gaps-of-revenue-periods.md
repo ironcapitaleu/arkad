@@ -133,7 +133,8 @@ TTM value. The same holds for the fourth quarter after a merger or a bankruptcy,
 2. The later value ends 75 to 100 days after the earlier one. This is the first limit of a full quarter in
    [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6. A quarter of 101 to 119 days adds no end.
 3. The end lies at least 75 days from each quarter end of the other rules. If two such ends lie less than 75 days apart,
-   neither counts. An end with a value of one quarter that does not count also adds no end.
+   neither counts. If an end has a one-quarter `NetIncome` that the other rules
+   drop, the year-to-date values do not add it.
 4. `has_revenue` is false for such an end, also if a `Revenue` exists there. So the end does not become the latest quarter of
    a company with revenue, unless its latest quarter with revenue ended more than 400 days before. With `has_revenue` true,
    the screener shows an older quarter for NaturalShrimp.
@@ -145,8 +146,10 @@ TTM value. The same holds for the fourth quarter after a merger or a bankruptcy,
 
 | Option | Quarters added | Existing TTM values that change |
 | ------ | -------------- | ------------------------------- |
-| **A (chosen)** | 1,291 | 1, of a shell company whose last filing is of 2022 |
+| **A (chosen)** | 1,290 | 1, of a shell company whose last filing is of 2022 |
 | B: `Revenue` pairs too, with `has_revenue`, and the sum always first | 1,320 | 11, and one company shows an older quarter |
+
+The count of option B is without the condition on one-quarter values.
 
 The one changed value of option A is the net income of Gobi Acquisition Corp. Its sum counted the quarter of June 2021
 twice, because two filings give two ends, one day apart.
@@ -156,7 +159,7 @@ twice, because two filings give two ends, one day apart.
 - Among the companies with a filing in 2026, 49 get `free_cash_flow_ttm`, 68 get `net_income_ttm`, and 10 get `revenue_ttm`.
 - 13 companies without a quarterly revenue show a later quarter, such as Barings BDC with 2026-09-30.
   None of them loses a TTM value, and no other company does.
-- 83 of the added ends have no `NetIncome` line, for example because the two values are of two kinds. Their columns hold the
+- 82 of the added ends have no `NetIncome` line, for example because the two values are of two kinds. Their columns hold the
   other lines.
 - `build_shares` reads the period ends too. No count of shares changes, and none is new.
 - The added ends get metrics, such as 177 values of `revenue_growth`. No existing metric changes.

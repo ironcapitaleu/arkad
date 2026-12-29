@@ -396,6 +396,8 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
     - The later value ends 75 to 100 days after the earlier one. A last quarter of 16 or 17 weeks adds no end.
     - The end lies at least 75 days from each other quarterly period end. If two such ends lie less than 75 days apart,
       neither counts.
+
+    If an end has a one-quarter `NetIncome` that the other rules drop, the year-to-date values do not add it.
 - **`lines`**: one array per standard concept, keyed by its name, such as `Revenue`.
   [`xbrl/DESIGN.md`, "Standard Concept Set"](../xbrl/DESIGN.md#standard-concept-set) lists the
   standard concepts and the statement of each. A line holds the current standardized facts of the
