@@ -69,7 +69,7 @@ WITH
         -- What the value covers. A narrow part, a line total, or a parts total can be lower than the total
         -- that a filing reports. The difference of two values of two kinds is no quarter. A zero that stands for
         -- no reported line fits every kind as the earlier value. Two zeros also fit, whatever their kinds, see
-        -- `is_zero`. The one exception is a pretax income, see `equity_income`.
+        -- `is_zero`. The exceptions are a pretax income and a net income of the parent, see `basis`.
         CASE REGEXP_REPLACE(SPLIT(facts.rule, '/')[SAFE_OFFSET(1)], '^confirmed-', '')
           WHEN 'narrow-part' THEN 'part_or_lines'
           WHEN 'total' THEN 'part_or_lines'
@@ -81,13 +81,16 @@ WITH
         -- The calculation linkbase of the filer proves the sum of the counted lines. Two such values fit, also if
         -- they are of two kinds. `payment_elements` names the one exception.
         IFNULL(REGEXP_CONTAINS(facts.rule, r'^[^/]+/(confirmed-|filed-sum/)'), FALSE) AS is_confirmed,
-        -- How a pretax income treats the income of equity method investments. The filed total can hold it. The part
+        -- Which figure the value can hold. A filed pretax income can hold the income of equity method investments. The part
         -- that the calculation of the filer proves leaves it out, unless the filer names the line itself or a label
-        -- names a standard element. Two such values do not fit.
+        -- names a standard element. A filed net income of the parent can hold the net income of all owners. A value
+        -- that replaces such a total does not. Two values of two bases do not fit.
         CASE
-          WHEN facts.rule LIKE '%/alias/pretax-income@%' THEN 'possible'
-          WHEN facts.rule LIKE '%/proven-part/pretax-income@%' THEN 'left_out'
-        END AS equity_income,
+          WHEN facts.rule LIKE '%/alias/pretax-income@%' THEN 'filed_total'
+          WHEN facts.rule LIKE '%/proven-part/pretax-income@%' THEN 'proven_part'
+          WHEN facts.rule LIKE '%/alias/net-income-attributable-to-parent@%' THEN 'filed_total'
+          WHEN facts.rule LIKE '%/replaced-total/net-income-attributable-to-parent@%' THEN 'proven_part'
+        END AS basis,
         -- A zero without inputs that stands for no reported line. A fourth quarter is one if the year and the
         -- nine months are.
         facts.concept = 'CapitalExpenditures'
@@ -154,7 +157,7 @@ WITH
   ),
   cumulative AS (
     SELECT
-      cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, equity_income, filing_id, filed, rule, inputs,
+      cik, concept, period_start, period_end, quarters, value, value_kind, is_confirmed, basis, filing_id, filed, rule, inputs,
       payment_elements, zero_without_facts, is_zero, is_derived_fourth_quarter, computed_at
     FROM facts
     WHERE quarters BETWEEN 1 AND 4 AND period_start IS NOT NULL AND NOT per_share
@@ -164,8 +167,8 @@ WITH
     -- ends at the previous quarter end. Their starts lie at most 4 days apart, because a filer can give the start
     -- of one fiscal year differently in two filings. A pair with the same start wins, then the shortest
     -- year-to-date value, then the nearest starts. Both values are of one kind, both are
-    -- confirmed, both have `is_zero`, or the earlier one is `none_reported`. A pretax income of the alias rule and one of a proven part
-    -- do not fit. The quarter takes the filing of the value that ends at the quarter end.
+    -- confirmed, both have `is_zero`, or the earlier one is `none_reported`. Two values of two bases
+    -- do not fit, see `basis`. The quarter takes the filing of the value that ends at the quarter end.
     -- For GrossProfit and OperatingExpenses, only the same start counts. `gross_profit` and
     -- `operating_expenses` derive them, and a filed total of OperatingExpenses can hold the cost of revenue.
     SELECT
@@ -206,7 +209,7 @@ WITH
         OR (earlier.is_confirmed AND later.is_confirmed)
         OR (earlier.is_zero AND later.is_zero)
       )
-      AND IFNULL(earlier.equity_income = later.equity_income, TRUE)
+      AND IFNULL(earlier.basis = later.basis, TRUE)
     LEFT JOIN filed_lines
       ON filed_lines.cik = quarter_ends.cik
       AND filed_lines.block = 'quarterly'
@@ -227,7 +230,7 @@ WITH
   -- identity or from a closed group of such quarters.
   -- Silver can take the year as originally filed, so the value of the quarter can differ. If the
   -- newest two values are of two kinds, the trailing value is NULL, unless both are confirmed or both have `is_zero`. It is also NULL
-  -- for a pretax income of the alias rule and one of a proven part, and for capital expenditures whose nine months exceed
+  -- for two values of two bases, see `basis`, and for capital expenditures whose nine months exceed
   -- the year with other filed lines.
   newest_fourth_quarters AS (
     SELECT
@@ -240,7 +243,7 @@ WITH
           OR (nine_months.is_confirmed AND year.is_confirmed)
           OR (nine_months.is_zero AND year.is_zero)
         )
-        AND IFNULL(nine_months.equity_income = year.equity_income, TRUE)
+        AND IFNULL(nine_months.basis = year.basis, TRUE)
         AND (nine_months.value <= year.value OR nine_months.payment_elements IS NOT DISTINCT FROM year.payment_elements),
         year.value - nine_months.value,
         NULL
@@ -364,7 +367,7 @@ WITH
         OR (part.is_confirmed AND year.is_confirmed)
         OR (part.is_zero AND year.is_zero)
       )
-      AND IFNULL(part.equity_income = year.equity_income, TRUE)
+      AND IFNULL(part.basis = year.basis, TRUE)
   ),
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
@@ -444,7 +447,7 @@ WITH
             OR (last_year.is_confirmed AND year.is_confirmed)
             OR (last_year.is_zero AND year.is_zero)
           )
-          AND IFNULL(last_year.equity_income = year.equity_income, TRUE)
+          AND IFNULL(last_year.basis = year.basis, TRUE)
         JOIN longest_parts AS part
           ON part.cik = last_year.cik
           AND part.concept = last_year.concept
@@ -454,7 +457,7 @@ WITH
             OR (part.is_confirmed AND year.is_confirmed)
             OR (part.is_zero AND year.is_zero)
           )
-          AND IFNULL(part.equity_income = year.equity_income, TRUE)
+          AND IFNULL(part.basis = year.basis, TRUE)
         LEFT JOIN exceeded_years AS exceeded
           ON exceeded.cik = year.cik
           AND exceeded.concept = year.concept

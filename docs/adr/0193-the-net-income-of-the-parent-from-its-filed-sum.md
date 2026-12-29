@@ -70,3 +70,93 @@ candidate of another rule changes.
   2026-12-27.
 - The filings 0000783325-26-000018 of WEC Energy, 0000065984-26-000174 of Entergy, 0001298675-26-000010 of CubeSmart,
   0001459200-26-000005 of Alarm.com, and 0001108426-26-000006 of TXNM Energy.
+
+## Amendment 1 (2026-12-29): The Income for Common Shareholders Replaces the Income of All Owners
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-29. This amendment
+replaces decision 4 for one case. The other decisions stay.
+
+**Reason.** Some filers report the net income of all owners as `NetIncomeLoss`, the element for the net income of the parent. They
+report the net income of the parent as the income for common shareholders. NextDecade is an example for 2024: 277.4 million USD in
+`NetIncomeLoss` and in `ProfitLoss`, and "Net loss attributable to common stockholders" of 61.8 million USD
+(0001612720-26-000009). Our value was the profit of all owners, and the shareholders of the parent had a loss.
+
+**Decision.**
+
+1. **The proven income for common shareholders replaces a filed `NetIncomeLoss` that holds the net income of all owners.** The
+   proof is the one of decisions 1 to 3. `NetIncomeLoss` holds the net income of all owners in two cases:
+   - `ProfitLoss` has exactly the same value.
+   - The filing has no value for `ProfitLoss`, and the sum starts from `NetIncomeLoss`.
+2. **If `ProfitLoss` has another value, the filed `NetIncomeLoss` stays.** The filer then reports both incomes.
+3. **The replaced amount becomes the net income of all owners** if that figure has no candidate. Its rule is
+   `us-gaap/proven-part/net-income@1`.
+4. **A replacing value has its own rule,** `us-gaap/replaced-total/net-income-attributable-to-parent@1`. It gives no fourth quarter,
+   and no other difference, with a filed `NetIncomeLoss`, because that amount can hold the net income of all owners. Near such a
+   value, a missing noncontrolling interest does not count as zero, so `core/roll-up` does not give the same quarter again. Near
+   means that the two periods end at most 371 days apart, the longest fiscal year. If the period has a net income of the
+   parent of another kind, the interest still counts as zero.
+5. **A line of temporary equity counts only if a text names a noncontrolling or minority interest.** The redeemable shares of the
+   parent are also temporary equity. Metal Sky Star Acquisition adds their accretion as
+   `TemporaryEquityInterestInSubsidiaryEarnings` (0001493152-26-023814).
+
+**Options.** Measured on 2026-12-29 on the Notes files `2026_01` to `2026_06`. The release is the one of the gold build `0f79e0e3` of
+2026-12-29.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): replace only the income of all owners** | 58 periods in 28 filings of 22 companies |
+| B: option A, and also replace a `NetIncomeLoss` that differs from `ProfitLoss` | Wrong for companies such as Charles River Laboratories, whose `NetIncomeLoss` already is the net income of the parent (0001100682-26-000022) |
+| C: subtract the filed noncontrolling interest from `NetIncomeLoss` | Wrong if the filer reports this interest with the opposite sign. Yalla adds it in its calculation (0001193125-26-168267) |
+
+**Comparison for decision 4 of [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md).** A script models option A, and
+compares each of the 58 periods with the release:
+
+| Result | Periods | Companies |
+| ------ | ------: | --------: |
+| The release shows the net income of all owners | 47 | 21 |
+| The release already shows the net income of the parent | 1 | 1 |
+| A translation into another currency, which the release does not show | 3 | 3 |
+| Neither a quarter nor a year | 7 | 4 |
+
+- Each of the 22 companies names the line as the income for its shareholders in its income statement. Olin is an example, with 460.2 million USD
+  for 2023 in place of 452.0 million (0000074303-26-000027).
+- **Decision 5 removes no value.** In the six files, only Metal Sky Star Acquisition has a line that it stops, and its filed
+  `NetIncomeLoss` stays.
+- **Fourth quarters.** The values of the year 2025 and of its nine months were read from the API `companyfacts` of the SEC, and the
+  calculations from the six files. Olin, NextDecade, Curbline Properties, and Zhen Ding Resources report the income of the parent the
+  same way in both. Hawaiian Electric Industries does not. Its quarterly report names the preferred stock "of subsidiaries"
+  (0000354707-26-000037), and its annual report names no subsidiary (0000354707-26-000008). So the annual value stays, and decision 4
+  stops the quarter.
+- **Values that decision 4 removes.** A count read the annual and quarterly reports of the 22 companies from `companyfacts`, for all
+  years. `companyfacts` holds no labels and no calculations, so the count is an estimate. It finds nine periods in which the net
+  income of the parent has no value, and none of the nine values is right:
+  - Four fourth quarters: Xeriant (fiscal years 2022 and 2024), Hapi Metaverse (2019), and MicroCloud Hologram (2021). Each one
+    subtracts an income of all owners from an income of the parent, or the reverse.
+  - Five periods with only a `ProfitLoss`: two half years of MicroCloud Hologram, two quarters of Sharing Economy International, and
+    nine months of Sparta Commercial Services. The value was the net income of all owners.
+
+  The count does not see a company that names the same line in two ways, such as Hawaiian Electric Industries. Decision 4 takes no value
+  of `NetIncome` from a period with a filed, proven, or subtracted net income of the parent. This includes a fourth quarter from
+  two replacing values. If `NetIncome` has no value for that quarter, it gets the income of the parent, which is wrong. A filing with a
+  replacing value also gives a `NetIncome`, so this case is not expected. No filing with it is known.
+- **A guard for every proven value** would also stop right quarters. Freeport-McMoRan, American International Group, and Realty
+  Income report the parent under `NetIncomeLoss` in one of the two reports. The other report has only a proven amount. So a proven value that fills a gap still fits a filed one.
+- **Benchmark.** The comparison read the net income of the parent of each benchmark company. No score falls, and no correct figure
+  changes.
+
+**Consequences.**
+
+- A company can lose a fourth quarter that is right, if it files no noncontrolling interest for one of the two periods. If it files both,
+  `core/roll-up` gives the quarter. This quarter is wrong if the interest has the opposite sign or leaves out some owners.
+  FingerMotion files both, and its quarter is right. It reports the income of the parent as `NetIncomeLoss` for nine
+  months (0001520138-26-000028), and the income of all owners for the year (0001520138-26-000194). A filed value also stays if the proven one is equal, for
+  example with a noncontrolling interest of zero. It then gives no quarter with a replacing value.
+- A proven value that fills a gap can still meet a filed income of all owners. Equity LifeStyle Properties is an example: its annual
+  report subtracts a preferred dividend of the parent, so the filed value stays (0001628280-26-008722). Its fourth quarter is
+  then too high, with and without this amendment.
+- The provenance of a derived fourth quarter names the rule by the element. For the net income of all owners, it then says that the
+  filing reports no noncontrolling interest, also if the year has the rule of decision 3.
+- A filer without a calculation, or with a line that no text explains, keeps the income of all owners in this field.
+- `TRANSFORM_VERSION` goes to 82. Stored units get the values only after a full replay.
+
+The program of the measurement is not committed.
