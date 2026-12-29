@@ -1,0 +1,6 @@
+{
+  "description": "No year-to-date value adds a quarter end here. The first company has a transition period of five months, so the end 2025-12-31 lies only 61 days after the first quarter. The second company has a value of one quarter that ends on 2025-06-28, two days before the end of its six months.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

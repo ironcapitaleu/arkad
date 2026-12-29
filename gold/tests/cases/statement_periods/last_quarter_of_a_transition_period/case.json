@@ -1,0 +1,6 @@
+{
+  "description": "A transition period of nine months ends on 2025-12-31. No value of one quarter ends on that day. NetIncome has a value of nine months and one of six months with the same start, and their ends lie 92 days apart, so the quarter end counts. Its has_revenue is false.",
+  "sql": "statement_periods.sql",
+  "mode": "select",
+  "args": {}
+}

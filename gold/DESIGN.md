@@ -206,6 +206,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   A derived quarter has no `trailing_value` if its earlier value exceeds the later one with other filed lines. With the same
   filed lines, a refund can explain the difference, so the TTM stays.
 
+If only the year-to-date values give one of the four quarter ends ("`financials`"), this value comes before the sum of the
+four quarters. A filed quarter can differ from the year to date after a correction.
+
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
@@ -379,6 +382,13 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
     conditions. The company has no `Revenue` in the block, or its latest `NetIncome` period end lies more
     than 400 days after its latest `Revenue` period end. A distance of more than 400 days means five
     quarters or two years.
+  - Two year-to-date values of `NetIncome` add a quarterly period end that no value of one quarter gives. An example is the last
+    quarter of a transition period, which the 10-KT reports only as a part of that period
+    ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 3). Three conditions hold:
+    - Both values start on the same day, and the earlier one is one quarter shorter.
+    - The later value ends 75 to 100 days after the earlier one, so the difference covers a full quarter.
+    - The end lies at least 75 days from each other quarterly period end. If two such ends lie less than 75 days apart,
+      neither counts.
 
     A bank, a fund, or a company without sales reports net income but no revenue. Some companies stop
     tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their
