@@ -369,12 +369,19 @@ WITH
   transition_years AS (
     -- The twelve months that end with a transition period: the fiscal year before it, plus the transition period, less the
     -- same months one year earlier. All three values come from one 10-KT. An older report can hold them on another basis,
-    -- such as with a business that the company sold since then.
+    -- such as with a business that the company sold since then. The new year is zero or confirmed only if all three
+    -- values are. If they are of two kinds, the new year has the kind `mixed`, so only a confirmed value fits it.
     SELECT
       transition.* REPLACE (
         year.value + transition.value - same_months.value AS value,
         DATE_ADD(same_months.period_end, INTERVAL 1 DAY) AS period_start,
-        4 AS quarters
+        4 AS quarters,
+        IF(
+          transition.value_kind = year.value_kind AND same_months.value_kind = year.value_kind, year.value_kind, 'mixed'
+        ) AS value_kind,
+        transition.is_confirmed AND year.is_confirmed AND same_months.is_confirmed AS is_confirmed,
+        transition.is_zero AND year.is_zero AND same_months.is_zero AS is_zero,
+        COALESCE(year.equity_income, transition.equity_income, same_months.equity_income) AS equity_income
       ),
       TRUE AS has_transition_period
     FROM facts AS transition
@@ -399,12 +406,15 @@ WITH
       AND (same_months.value_kind = year.value_kind OR (same_months.is_confirmed AND year.is_confirmed))
       AND IFNULL(transition.equity_income = year.equity_income, TRUE)
       AND IFNULL(same_months.equity_income = year.equity_income, TRUE)
+      AND IFNULL(same_months.equity_income = transition.equity_income, TRUE)
       -- For capital expenditures, all three values count the same filed lines.
       AND transition.payment_elements IS NOT DISTINCT FROM year.payment_elements
       AND same_months.payment_elements IS NOT DISTINCT FROM year.payment_elements
     QUALIFY ROW_NUMBER() OVER (
       PARTITION BY transition.cik, transition.concept, transition.period_end
-      ORDER BY transition.computed_at DESC, transition.period_start DESC, same_months.period_end DESC, transition.filing_id DESC
+      ORDER BY
+        transition.computed_at DESC, transition.period_start DESC, year.period_start DESC, same_months.period_end DESC,
+        transition.filing_id DESC
     ) = 1
   ),
   full_years AS (
@@ -420,7 +430,7 @@ WITH
     -- The same months can start on another day than the year. The year must then also fit the longest part with that
     -- start, and no shorter value of another kind can exceed it. A derived fourth quarter with an inexact start belongs
     -- to another fiscal calendar, so it does not count. An example is a quarter of a company before a merger.
-    -- A year of `transition_years` counts only if no filed year gives a value.
+    -- A year of `transition_years` counts only if no filed year is a candidate, also if that candidate does not fit.
     -- If the chosen value of the same months counts other payments than the year, no older value takes its place.
     SELECT * EXCEPT (fits)
     FROM (
@@ -613,13 +623,22 @@ WITH
     WHERE gross.concept = 'GrossProfit' AND reported.cik IS NULL
   ),
   four_quarter_sums AS (
-    -- The quarter ends where the four quarterly values of a concept add up to twelve months, by the rule of `screener`.
-    SELECT cik, concept, period_end
-    FROM with_gross_profit
-    WHERE block = 'quarterly' AND trailing_value IS NOT NULL
-    QUALIFY COUNT(*) OVER four_quarters = 4
-      AND DATE_DIFF(period_end, MIN(period_end) OVER four_quarters, DAY) BETWEEN 250 AND 290
-    WINDOW four_quarters AS (PARTITION BY cik, concept ORDER BY period_end ROWS BETWEEN 3 PRECEDING AND CURRENT ROW)
+    -- The quarter ends where each of the last four quarter ends has a value of the concept, by the rule of `screener`.
+    -- Only the lines of `transition_years` need them.
+    SELECT ends.cik, years.concept, ends.period_end
+    FROM quarter_ends AS ends
+    JOIN (SELECT DISTINCT cik, concept FROM transition_years) AS years ON years.cik = ends.cik
+    LEFT JOIN with_gross_profit AS line
+      ON line.cik = ends.cik
+      AND line.block = 'quarterly'
+      AND line.period_end = ends.period_end
+      AND line.concept = years.concept
+    WHERE TRUE
+    QUALIFY COUNT(line.trailing_value) OVER four_quarters = 4
+      AND DATE_DIFF(ends.period_end, MIN(ends.period_end) OVER four_quarters, DAY) BETWEEN 250 AND 290
+    WINDOW four_quarters AS (
+      PARTITION BY ends.cik, years.concept ORDER BY ends.period_end ROWS BETWEEN 3 PRECEDING AND CURRENT ROW
+    )
   )
 SELECT cik, block, period_end, concept, value, derived, filing_id, filed, trailing_value, sources
 FROM with_gross_profit
