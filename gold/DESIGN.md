@@ -182,6 +182,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
   months lie 355 to 375 days apart. A filer can give the start of one fiscal year differently in two filings. So the year to
   date can start up to 4 days before or after that day. The same months can start up to 4 days before or after the year. The
   values with the nearest starts win, before the rule for the ends below ([ADR 0192](../docs/adr/0192-year-to-date-values-with-starts-a-few-days-apart.md), Amendment 1).
+- After a transition period, no filed year ends right before the year to date. The year is then the fiscal year before the
+  transition period, plus the transition period, less the same months one year earlier. All three values come from one 10-KT
+  and are of one kind, or are confirmed. For capital expenditures, they count the same filed lines. Such a year counts only if no
+  filed year gives a value ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 9).
 - Several values can cover the same months, with ends a few days apart. The value that ends on the same day of the fiscal
   calendar counts: a month end for a month end, or the same weekday 52 weeks earlier. For an end that is no month end, 53
   weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the
@@ -210,7 +214,7 @@ If these values do not exist either, the TTM value is `null`. A gross profit tha
 
 If only year-to-date values give one of the four quarter ends ("`financials`"), the value from the year and the year to date
 comes before the sum. If it does not exist, the sum counts. A filed quarter can differ from the year to date after a
-correction.
+correction. A value across a transition period never comes before the sum.
 
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
