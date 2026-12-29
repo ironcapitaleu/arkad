@@ -103,8 +103,9 @@ const MONTHS: [&str; 24] = [
 ///    `Cash and cash equivalents`. The line counts as it is, unless its value is one of the extra amounts. A label that names a
 ///    period, or a date without the extra amount, belongs to the cash flow statement and says nothing.
 /// 2. Each of its labels names the extra amount, and the filing reports exactly one extra amount for the instant. The value is
-///    the line less this amount. If a sum adds this amount to another total, the amount is a line of its own, and the instant
-///    gets no value. The same holds if the name of its element also names another amount, such as `RestrictedCashAndInvestments`.
+///    the line less this amount. Each element that reports this amount must be one of [`BalanceLineRule::extras_of_line`].
+///    If a sum adds the amount to a total other than a wider element or another extra amount, it is a line of its own, and the
+///    instant gets no value.
 /// 3. The only cash line has another element, and the line and the extra amount add up to a wider element, within the
 ///    rounding. The extra amount is the sum of all filed ones. If the largest one is the sum of the others, it counts alone. For
 ///    example, Chevron reports 6,293 million USD of cash and two amounts of restricted cash, together 7,285. The line counts
@@ -171,7 +172,8 @@ fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet
         .collect()
 }
 
-/// Returns `true` if `concept` reports the extra amount of `rule` alone.
+/// Returns `true` if the name of `concept` contains [`BalanceLineRule::extra_word`] and has none of the ignored starts. The element
+/// can also hold another amount, so case 2 of [`add_balance_lines`] subtracts only [`BalanceLineRule::extras_of_line`].
 fn is_extra(concept: &ConceptName, rule: &BalanceLineRule) -> bool {
     let name = concept.local_name();
     name.to_lowercase().contains(rule.extra_word)
@@ -257,10 +259,9 @@ fn line_next_to_extra<'a>(
             let extra = *filed.first()?;
             let is_part = extra.value.is_positive() && extra.value < line.value;
             let is_known = amounts.len() == 1
-                && filed
-                    .iter()
-                    .map(|extra| &extra.fact.concept)
-                    .all(|name| is_extra_alone(name, rule) && !is_own_line(name, rule, sums));
+                && filed.iter().map(|extra| &extra.fact.concept).all(|name| {
+                    rule.extras_of_line.contains(name) && !is_own_line(name, rule, sums)
+                });
             (is_known && is_part).then_some(FoundLine {
                 line,
                 without: Some(extra),
@@ -268,16 +269,6 @@ fn line_next_to_extra<'a>(
             })
         }
     }
-}
-
-/// Returns `true` if the name of `extra`, an element with [`BalanceLineRule::extra_word`], names no other amount next to the extra
-/// one.
-fn is_extra_alone(extra: &ConceptName, rule: &BalanceLineRule) -> bool {
-    let name = extra.local_name().to_lowercase();
-    !rule
-        .inexact_extra_words
-        .iter()
-        .any(|word| name.contains(word))
 }
 
 /// Returns `true` if a sum adds `extra` to a total other than a wider element or another extra amount. The amount of `extra` is
@@ -1094,7 +1085,7 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_the_restricted_cash_is_a_line_of_its_own() {
-        let restricted = "RestrictedCashNoncurrent";
+        let restricted = "RestrictedCashCurrent";
         let facts = rows(&[
             (WIDER_CASH, 369),
             (RECEIVABLES, 1000),
@@ -1303,7 +1294,7 @@ mod tests {
 
     #[test]
     fn should_give_nothing_when_a_second_element_reports_the_same_line_of_its_own() {
-        let restricted = "RestrictedCashNoncurrent";
+        let restricted = "RestrictedCashCurrent";
         let facts = rows(&[
             (WIDER_CASH, 369),
             (RECEIVABLES, 1000),
@@ -1375,6 +1366,61 @@ mod tests {
         let result = cash_with_labels(&facts, &SUMS, &labels)
             .pop()
             .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_restricted_cash_is_noncurrent() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCashNoncurrent", 50),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts, &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_restricted_cash_has_an_element_with_securities() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCashAndMarketableSecurities", 50),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts, &SUMS, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_restricted_cash_has_an_element_with_the_cash_of_some_entities()
+    {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            (
+                "CashCashEquivalentsAndRestrictedCashOfVariableInterestEntities",
+                40,
+            ),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Vec<Cash> = vec![];
+
+        let result = cash_with_labels(&facts, &SUMS, &labels);
 
         assert_eq!(result, expected_result);
     }

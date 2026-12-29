@@ -54,12 +54,11 @@ pub struct BalanceLineRule {
     /// The word of the standard concept in lowercase, for example `cash`. An element whose name contains the word can also be
     /// the line, if its value equals the one of a wider element.
     pub word: &'static str,
-    /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word reports
-    /// the extra amount, also an element of the filer.
+    /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word stops the rule without a
+    /// further proof, also an element of the filer.
     pub extra_word: &'static str,
-    /// The words in lowercase of an element that contains [`Self::extra_word`], but does not report the extra amount alone, for
-    /// example `investment`.
-    pub inexact_extra_words: &'static [&'static str],
+    /// The elements that report nothing but an extra amount that the line can hold. Only such an amount is subtracted.
+    pub extras_of_line: Vec<ConceptName>,
     /// The word in lowercase that a label of a line contains if the line holds the extra amount, for example `restricted`.
     pub extra_label_word: &'static str,
     /// The starts of the names of elements that contain the word, but report no extra amount alone.

@@ -2920,6 +2920,16 @@ pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
     "CashAndCashEquivalentsRestrictedCashAnd",
 ];
 
+/// The elements of restricted cash alone that the cash line of the balance sheet can hold.
+///
+/// An element of only the noncurrent restricted cash is not in the list, because a line of the current assets cannot hold it.
+pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
+    "RestrictedCash",
+    "RestrictedCashAndCashEquivalents",
+    "RestrictedCashAndCashEquivalentsAtCarryingValue",
+    "RestrictedCashCurrent",
+];
+
 /// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
     "us-gaap/entity-split/cash-and-equivalents@1";

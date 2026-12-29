@@ -994,7 +994,7 @@ line holds (Amendment 4 of the same ADR). The first case that holds decides:
 | Case | Value |
 | ---- | ----- |
 | A label of the wider element names cash without restricted cash | The line, with the scope |
-| Each label names restricted cash, the instant has exactly one amount of it, and no sum adds this amount to another total | The line less this amount, without the scope |
+| Each label names restricted cash, and the instant has exactly one amount of it. Its element reports nothing but restricted cash, and no sum adds it to a total other than the wider element or restricted cash | The line less this amount, without the scope |
 | The only cash line has another element, and it gives the wider element together with the restricted cash | The line, without the scope |
 
 A label with a word for a period, such as `year`, belongs to the cash flow statement and does not count. The same holds for a

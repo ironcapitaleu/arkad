@@ -727,7 +727,7 @@ fn cash_balance_line() -> BalanceLineRule {
         shares: concepts(mappings::SHARES_OF_CASH),
         word: "cash",
         extra_word: "restrictedcash",
-        inexact_extra_words: &["unrestricted", "investment"],
+        extras_of_line: concepts(mappings::RESTRICTED_CASH_OF_THE_CASH_LINE),
         extra_label_word: "restricted",
         ignored_starts: mappings::CASH_WITH_RESTRICTED_CASH_STARTS,
         split: Some(EntitySplit {
