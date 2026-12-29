@@ -49,10 +49,10 @@ the amount per unit on an axis for partners (0001070423-26-000014). Ares has one
 2. **`CommonClassUndefined`, `CommonUnits`, and `LimitedPartner` are the common stock too.** They count only if no class is a class A
    and no second one of them has a value. So a company with class A and partnership units keeps the value of class A.
 3. **If the filing reports one class, a name with class A or the common units is enough.** This replaces the test for class A in decision 4 above. A
-   class with redeemable shares gives no value here either. A depositary share gives none, also if its name holds class A.
+   class with redeemable shares gives no value here either. A depositary share gives none, even if its name holds class A.
 4. **If no other test gives a class, class A counts if its shares divide the whole income.** Its value times its average number of
    shares gives the net income of the company in the same currency, within the rounding. The number of shares then counts every other class as shares of
-   class A, so its value covers the whole company.
+   class A, so its value covers the whole company. A depositary share does not count here either.
 5. **Decision 4 gives no value in three cases:** two classes A pass, a class lacks its number of shares, or the products of all
    classes add up to the income. In the last case the classes split the income.
 6. **The rule IDs go to `@2`**, because the tests change.

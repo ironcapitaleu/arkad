@@ -39,10 +39,10 @@ use super::unit::Unit;
 ///    has a value.
 /// 4. The filing reports the first class and one other class, whose name does not hold the first class. The value is the one
 ///    of the first class.
-/// 5. The name of a class holds the first class, it is no depositary share, and its value times its average number of shares gives the income of the
-///    company, within the rounding. So the number of shares counts every other class as shares of this one. No other
-///    class with such a name passes the test, and the products of all classes do not add up to the income. For example, Visa
-///    divides its whole net income by its class A shares.
+/// 5. The name of a class holds the first class, and the class is no depositary share. Its value times its average number of
+///    shares gives the income of the company in the same currency, within the rounding. So the number of shares counts
+///    every other class as shares of this one. No other class with such a name passes the test, and the products of all
+///    classes do not add up to the income. For example, Visa divides its whole net income by its class A shares.
 ///
 /// Tests 3 to 5 need a value other than zero. Tests 2 to 5 need a filing without a class with one of
 /// [`PerShareClassRule::redemption_words`]. In every other case, no class is the main one, and the rule gives no value. A
@@ -366,6 +366,12 @@ mod tests {
                 row.concept = ConceptName::new(family.clone(), *name)
                     .expect("Given a hardcoded local name, the creation should always succeed");
                 row.decimals = Some(Decimals::Finite(2));
+                if name.contains("PerShare") || name.contains("PerOutstanding") {
+                    row.unit = Some(
+                        Unit::from_str("USD/shares")
+                            .expect("Given a hardcoded unit, the parse should always succeed"),
+                    );
+                }
                 row.context.dimensions =
                     Dimensions::new(class.map(|class| ("ClassOfStock", class)))
                         .expect("Given at most one pair, the creation should always succeed");
@@ -735,19 +741,22 @@ mod tests {
         facts
     }
 
-    /// Returns the diluted values without dimensions that `facts` give.
-    fn diluted_of(facts: &[AsIsFact]) -> Vec<String> {
+    /// Returns the values of `element` without dimensions that `facts` give.
+    fn amounts_of(element: PerShareConcept, facts: &[AsIsFact]) -> Vec<String> {
         candidates_of(facts)
             .into_iter()
             .filter(|candidate| {
-                candidate.concept == PerShareConcept::EarningsPerShareDiluted.element()
-                    && candidate.dimensions.is_empty()
+                candidate.concept == element.element() && candidate.dimensions.is_empty()
             })
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => Some(value.to_string()),
                 CandidateValue::Blocked => None,
             })
             .collect()
+    }
+
+    fn diluted_of(facts: &[AsIsFact]) -> Vec<String> {
+        amounts_of(PerShareConcept::EarningsPerShareDiluted, facts)
     }
 
     /// Returns the facts of a filing with `classes`, each with an amount and a number of shares, and a net income of
@@ -1078,17 +1087,29 @@ mod tests {
 
         let expected_result = vec!["24889".to_owned()];
 
-        let result: Vec<_> = candidates_of(&facts)
-            .into_iter()
-            .filter(|candidate| {
-                candidate.concept == PerShareConcept::EarningsPerShareBasic.element()
-                    && candidate.dimensions.is_empty()
-            })
-            .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => Some(value.to_string()),
-                CandidateValue::Blocked => None,
-            })
-            .collect();
+        let result = amounts_of(PerShareConcept::EarningsPerShareBasic, &facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_only_class_has_a_short_name_of_a_depositary_share() {
+        let rows = [(DILUTED, Some("AdsEachRepresentingTwoClassAShares"), "2.58")];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_only_class_is_an_adr_of_class_a() {
+        let rows = [(DILUTED, Some("AdrOfClassAShares"), "2.58")];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
 
         assert_eq!(result, expected_result);
     }

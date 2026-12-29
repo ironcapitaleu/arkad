@@ -1040,7 +1040,7 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
   class is a class A and no second one of the three has a value.
 - A depositary share can stand for several shares. So it is never the main class, unless all classes are equal.
 - The shares of a class divide the whole income if its value times its average number of shares is the net income of the
-  company, within the rounding. The number of shares then counts every other class as shares of this one. Visa is an example.
+  company in the same currency, within the rounding. The number of shares then counts every other class as shares of this one. Visa is an example.
   If the products of all classes add up to the income, they split it, and no class counts.
 - If a filing uses two of the axes, the first one with a class counts.
 - Preferred stock and warrants do not count as a class.
