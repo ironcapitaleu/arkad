@@ -65,3 +65,42 @@ The rest belongs to 11 companies. Greif is an example: its two classes get unequ
 - The files `2026_02_notes.zip` to `2026_08_notes.zip` and `2026_10_notes.zip` of
   `https://www.sec.gov/files/dera/data/financial-statement-notes-data-sets/`, read on 2026-12-27 in our raw copy
 - The 10-K of Hershey for 2025, 4.34 USD per diluted share of the common stock and 4.05 per share of class B (0001628280-26-008586)
+
+## Amendment 1 (2026-12-29): Units, Joined Classes, and Three or More Classes
+
+Decided by the agent of STA-1142.
+
+**Context.** Some companies still had no earnings per share, because the rules above did not know their classes. Plains All American reports
+the amount per unit on an axis for partners (0001070423-26-000014). Ares has one class whose name joins class A and the nonvoting stock
+(0001628280-26-011413). Coca-Cola Consolidated names its common stock `CommonClassUndefined` (0001628280-26-009057). Visa has five classes that differ
+(0001403161-26-000134).
+
+**Decision.**
+
+1. **The axes `LimitedPartnersCapitalAccountByClass` and `PartnerCapitalComponents` count next to `ClassOfStock`.** If a filing uses two of
+   them, the first one with a class counts, in the order `ClassOfStock`, then these two.
+2. **`CommonClassUndefined`, `CommonUnits`, and `LimitedPartner` are the common stock too.**
+3. **If the filing reports one class, a name with class A or the common units is enough.** This replaces the test for class A in decision 4 above. A
+   class with redeemable shares gives no value here either.
+4. **If no other test gives a class, class A counts if its shares divide the whole income.** Its value times its average number of
+   shares gives the net income of the company, within the rounding. The number of shares then counts every other class as shares of
+   class A, so its value covers the whole company.
+5. **Decision 4 gives no value in three cases:** two classes A pass, a class lacks its number of shares, or the products of all
+   classes add up to the income. In the last case the classes split the income.
+
+**Options.** The pipeline ran on 2026-12-29 on the Notes files `2026_02` and `2026_08`, before and after the change. The program was not
+committed.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen):** all decisions | 13 companies get 165 values for years and quarters. No value changes and none goes away |
+| B: without the last case of decision 5 | Procaccianti Hotel REIT also gets a value, 0.01 USD for its class A (0001104659-26-094721). Its three classes differ, and the rounding of such a small amount hides it |
+| C: class A of any filing with three or more classes | U-Haul shows why not: class A has 0.24 USD and the nonvoting stock 0.44, and most shares are nonvoting (0001193125-26-241850) |
+
+**Consequences.**
+
+- This amendment ends the consequence that a company with three or more classes that differ has no value, if class A passes decision 4.
+- Visa gets only its diluted amount. Its basic number of class A shares leaves the other classes out.
+- Berkshire Hathaway gets the basic amount of its class A, 46,563 USD for 2025 (0001193125-26-083899). It files no diluted one.
+- A fund whose classes differ, and a company with tracking stocks, still have no value.
+- `TRANSFORM_VERSION` goes to 82. Stored units get the values only after a full replay.

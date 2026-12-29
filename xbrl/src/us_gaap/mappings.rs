@@ -588,6 +588,28 @@ pub const EARNINGS_PER_SHARE_DILUTED: &[&str] = &[
     "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
     "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
 ];
+/// The elements of [`AverageSharesConcept::WeightedAverageSharesBasic`], in priority order.
+pub const WEIGHTED_AVERAGE_SHARES_BASIC: &[&str] = &[
+    "WeightedAverageNumberOfSharesOutstandingBasic",
+    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+    "WeightedAverageLimitedPartnershipUnitsOutstanding",
+    "WeightedAverageLimitedPartnershipAndGeneralPartnershipUnitsOutstandingBasic",
+    "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
+];
+/// The elements of [`AverageSharesConcept::WeightedAverageSharesDiluted`], in priority order.
+pub const WEIGHTED_AVERAGE_SHARES_DILUTED: &[&str] = &[
+    "WeightedAverageNumberOfDilutedSharesOutstanding",
+    "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+    "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
+    "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
+];
+/// The elements of the income that belongs to the common stock. The earnings per share divide it by the average number of
+/// shares.
+pub const INCOME_OF_THE_COMMON_STOCK: &[&str] = &[
+    "NetIncomeLoss",
+    "NetIncomeLossAvailableToCommonStockholdersBasic",
+    "NetIncomeLossAvailableToCommonStockholdersDiluted",
+];
 /// The ID of the share class rule of [`PerShareConcept::EarningsPerShareBasic`].
 pub const EARNINGS_PER_SHARE_BASIC_CLASS_RULE: &str =
     "us-gaap/share-class/earnings-per-share-basic@1";
@@ -1173,24 +1195,13 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
     // earnings per share. The units of a partnership come after the shares, also as for earnings per share.
     ConceptDefinition::new(
         AverageSharesConcept::WeightedAverageSharesBasic.element(),
-        &[
-            "WeightedAverageNumberOfSharesOutstandingBasic",
-            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
-            "WeightedAverageLimitedPartnershipUnitsOutstanding",
-            "WeightedAverageLimitedPartnershipAndGeneralPartnershipUnitsOutstandingBasic",
-            "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
-        ],
+        WEIGHTED_AVERAGE_SHARES_BASIC,
         WEIGHTED_AVERAGE_SHARES_BASIC_RULE,
         false,
     ),
     ConceptDefinition::new(
         AverageSharesConcept::WeightedAverageSharesDiluted.element(),
-        &[
-            "WeightedAverageNumberOfDilutedSharesOutstanding",
-            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
-            "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
-            "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
-        ],
+        WEIGHTED_AVERAGE_SHARES_DILUTED,
         WEIGHTED_AVERAGE_SHARES_DILUTED_RULE,
         false,
     ),
