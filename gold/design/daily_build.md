@@ -899,7 +899,7 @@ the report, or `none` if its write failed. They name no company and no figure, b
 
 After `benchmark_failed` or `answer_key_read_failed` of D1, the job exits with code 3. The workflow `daily-run` then
 deploys the release and ends as failed ([`daily_run.md`](../../deploy/design/daily_run.md), "Failure"). D2 only measures,
-because no release has passed it yet, so its events leave the exit code unchanged. A score stops no release
+so its events leave the exit code unchanged. A score stops no release
 ([ADR 0190](../../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md), Amendments 3 and 4).
 
 ## Bucket and Paths

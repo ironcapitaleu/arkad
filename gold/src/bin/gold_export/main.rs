@@ -19,7 +19,8 @@
 //! On Cloud Run (`CLOUD_RUN_JOB` is set), the job takes its access token from the metadata
 //! server. Elsewhere it takes the token of the local `gcloud` login. The job exits with status 1
 //! if a setting is missing or if the export fails, and then writes no pointer. It exits with status
-//! 3 if it wrote the release, but a required benchmark did not pass or the job did not read its answer key.
+//! 3 if it wrote the release, but a required benchmark did not pass. An answer key that the job did
+//! not read counts as not passed.
 
 use std::env;
 use std::process::ExitCode;

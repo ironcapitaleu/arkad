@@ -29,8 +29,7 @@ impl Benchmark {
 
     /// Returns true if a run fails when the release does not pass this benchmark.
     ///
-    /// A benchmark that no release has passed yet only measures. Otherwise each run fails for the
-    /// gaps that are already known.
+    /// A benchmark that is not required only measures.
     #[must_use]
     pub const fn is_required(self) -> bool {
         match self {

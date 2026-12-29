@@ -108,11 +108,15 @@ Consequences:
 Decided by the agent of [STA-1201](https://linear.app/state-machine/issue/STA-1201), accessed 2026-12-29.
 
 1. **The job scores each release against D1 and D2.** Each benchmark has its own key, its own report, and its own log events.
-2. **Only D1 changes the exit code.** D2 starts with known gaps. If D2 counted, each daily run would end as failed until
-   the last gap is closed, and nobody would see a new fault of D1 in it.
-3. **D2 becomes required after a release passes it.** `Benchmark::is_required` holds this choice in the code.
+2. **Only a required benchmark changes the exit code, and only D1 is required.** A new benchmark first measures how good
+   the data is. If it is required from the first day, each daily run can end as failed for the same reason. A new fault
+   of D1 then changes nothing in the list of runs.
+3. **D2 becomes required after a release passes it.** A person or an agent then changes `Benchmark::is_required`.
+
+This narrows [ADR 0099](0099-one-trigger-starts-the-daily-run.md), Amendment 3, point 1: exit code 3 covers only a
+required benchmark.
 
 Consequences:
 
-- A figure of D2 that becomes worse shows only in the log and in the report of the run.
-- The rows of D1 are also in the key of D2, so a fault in them shows in both reports.
+- If a figure of D2 becomes wrong, only the log and the report of the run show it.
+- No run fails or stops when D2 passes for the first time, so somebody must read the log to see it.
