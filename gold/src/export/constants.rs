@@ -29,9 +29,6 @@ pub const PLAUSIBILITY_NAME: &str = "plausibility.json";
 /// The name of the pointer to the current release, at the root of the store.
 pub const POINTER_NAME: &str = "latest.json";
 
-/// The folder of the benchmark in the store of the benchmarks.
-pub const BENCHMARK_FOLDER: &str = "benchmark-1";
-
 /// The name of the answer key in the folder of a benchmark.
 pub const ANSWER_KEY_NAME: &str = "template.csv";
 

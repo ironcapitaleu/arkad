@@ -71,8 +71,8 @@ Each step runs only after the step before it succeeded, with one exception for e
   `missing_daily_index`.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
-- `gold-export` exits with code 3 if it wrote the release, but the benchmark did not pass or the job
-  did not read the answer key
+- `gold-export` exits with code 3 if it wrote the release, but benchmark D1 did not pass or the job
+  did not read its answer key
   ([`daily_build.md`](../../gold/design/daily_build.md), "Benchmark of a Release"). The step
   `gold_export` reads the code as `daily_filings` does. On code 3, the run calls the hook, and then
   `check_benchmark` raises the event `benchmark_not_passed`. So the site gets the release, and the
