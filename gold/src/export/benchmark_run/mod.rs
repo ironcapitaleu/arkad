@@ -95,7 +95,7 @@ where
         .write_csv(&mut csv)
         .expect("Given a vector as the writer, the write of the CSV text should always succeed");
     report
-        .write_html(&mut page)
+        .write_html(&benchmark.to_string(), &mut page)
         .expect("Given a vector as the writer, the write of the page should always succeed");
     for (name, content_type, bytes) in [
         (BENCHMARK_CSV_NAME, CSV_CONTENT_TYPE, csv),

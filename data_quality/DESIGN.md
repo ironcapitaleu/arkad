@@ -94,10 +94,13 @@ their true figures. The key is not in the repository, because the repository is 
 ([ADR 0190](../docs/adr/0190-the-benchmark-is-a-module-of-data-quality-and-its-key-stays-private.md)).
 
 The key is a CSV file with one row per company, period, and figure. Its columns are `ticker`, `cik`,
-`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. Two columns are optional:
+`accession`, `period`, `figure`, `answer`, and `filed_value`. The reader skips other columns. These columns are optional:
 
 - `period_kind` is `annual` or `quarterly`, the name of the block of the company file. A key without this column holds
   only fiscal years. If the column exists, each row needs a value.
+- `part` is the name of a part of the benchmark, such as `Quarters`.
+- `goal` is the percent that both scores of the part must reach. Each row of a part has the same goal. The page shows
+  each part with a goal as a bar. A goal without a part is for the rows without a part.
 - `note` holds a remark for the report.
 
 The read stops at:
@@ -108,6 +111,7 @@ The read stops at:
 - A value of the wrong type, such as an unknown `answer`
 - A blank text, or one with outer spaces
 - An amount that is not finite
+- A goal that is not from 0 to 100, or two goals for one part
 - A value that does not fit its answer
 
 | `answer` | Meaning | `filed_value` |
@@ -182,7 +186,7 @@ To score company files without a release, such as those of a change of the rules
 unpacked archive of a release. Keep the key and the output outside the repository:
 
 ```sh
-cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html]]
+cargo run -p data_quality --example benchmark -- <answer key>.csv <release>/companies [<figures>.csv [<page>.html [<name>]]]
 ```
 
 The answer key is the `template.csv` of the bucket:
