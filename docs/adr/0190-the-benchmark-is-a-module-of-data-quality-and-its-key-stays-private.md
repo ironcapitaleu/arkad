@@ -102,3 +102,21 @@ Consequences:
 - An environment without the bucket, such as production, scores no release.
 - A warning in the log reaches a person only if somebody reads the log.
 - The role also lets the job overwrite the key. The versions of the bucket keep each older key.
+
+## Amendment 4 (2026-12-29): `gold-export` Also Scores Benchmark D2, but D2 Fails No Run
+
+Decided by the agent of [STA-1201](https://linear.app/state-machine/issue/STA-1201), accessed 2026-12-29.
+
+1. **The job scores each release against D1 and D2.** Each benchmark has its own key, its own report, and its own log events.
+2. **Only a required benchmark changes the exit code, and only D1 is required.** A new benchmark first measures how good
+   the data is. If it is required from the first day, each daily run can end as failed for the same reason. A new fault
+   of D1 then changes nothing in the list of runs.
+3. **D2 becomes required after a release passes it.** A person or an agent then changes `Benchmark::is_required`.
+
+This narrows [ADR 0099](0099-one-trigger-starts-the-daily-run.md), Amendment 3, point 1: exit code 3 covers only a
+required benchmark.
+
+Consequences:
+
+- If a figure that only D2 holds becomes wrong, only the log and the report of the run show it.
+- If a release passes D2, only the log and the report show it. So somebody must read them before D2 can become required.

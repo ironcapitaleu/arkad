@@ -8,6 +8,7 @@
 //!
 //! ## Modules
 //!
+//! - [`benchmark`]: The [`Benchmark`]s that score a release.
 //! - [`benchmark_run_error`]: The [`BenchmarkRunError`] of a failed read of the answer key.
 
 use bytes::Bytes;
@@ -15,20 +16,21 @@ use data_quality::benchmark::{AnswerKey, BenchmarkReport};
 use jiff::civil::Date;
 
 use super::constants::{
-    ANSWER_KEY_NAME, BENCHMARK_CSV_NAME, BENCHMARK_FOLDER, BENCHMARK_PAGE_NAME, CSV_CONTENT_TYPE,
-    HTML_CONTENT_TYPE,
+    ANSWER_KEY_NAME, BENCHMARK_CSV_NAME, BENCHMARK_PAGE_NAME, CSV_CONTENT_TYPE, HTML_CONTENT_TYPE,
 };
 use crate::release_store::{ReleaseObject, ReleaseReader, ReleaseStore, ReleaseStoreError};
 use crate::shared::BuildId;
 
+pub mod benchmark;
 pub mod benchmark_run_error;
 
+pub use benchmark::Benchmark;
 pub use benchmark_run_error::BenchmarkRunError;
 
 /// The number of characters of the build ID in the folder of a run.
 const BUILD_ID_CHARACTERS: usize = 8;
 
-/// Reads the answer key, and returns a report that holds no figure of ours yet.
+/// Reads the answer key of the benchmark, and returns a report that holds no figure of ours yet.
 ///
 /// Pass the report to [`export()`](super::export), which fills it.
 ///
@@ -39,11 +41,14 @@ const BUILD_ID_CHARACTERS: usize = 8;
 /// - [`BenchmarkRunError::MissingAnswerKey`] if the store has no key.
 /// - [`BenchmarkRunError::InvalidText`] if the key is not UTF-8.
 /// - [`BenchmarkRunError::InvalidAnswerKey`] if a row of the key is not valid.
-pub async fn new_benchmark_report<R>(store: &R) -> Result<BenchmarkReport, BenchmarkRunError>
+pub async fn new_benchmark_report<R>(
+    store: &R,
+    benchmark: Benchmark,
+) -> Result<BenchmarkReport, BenchmarkRunError>
 where
     R: ReleaseReader + ?Sized,
 {
-    let object = format!("{BENCHMARK_FOLDER}/{ANSWER_KEY_NAME}");
+    let object = format!("{}/{ANSWER_KEY_NAME}", benchmark.folder());
     let Some(bytes) = store.get(&object).await? else {
         return Err(BenchmarkRunError::MissingAnswerKey { object });
     };
@@ -55,9 +60,9 @@ where
 }
 
 /// Writes the report as `report.csv` and `report.html` into the folder
-/// `benchmark-1/runs/<date>-<build>/`, and returns the name of the folder.
+/// `<benchmark>/runs/<date>-<build>/`, and returns the name of the folder.
 ///
-/// `<date>` is the day of the run, and `<build>` is the first 8 characters of the build ID.
+/// `<benchmark>` is the folder of the benchmark, `<date>` is the day of the run, and `<build>` is the first 8 characters of the build ID.
 ///
 /// The report holds the answer key and the scores, which are private. Pass a store of a private
 /// bucket, never the store of the releases.
@@ -71,6 +76,7 @@ where
 /// Never panics, because a write to a vector always succeeds.
 pub async fn write_benchmark_report<R>(
     store: &R,
+    benchmark: Benchmark,
     build_id: &BuildId,
     date: Date,
     report: &BenchmarkReport,
@@ -83,7 +89,7 @@ where
         .chars()
         .take(BUILD_ID_CHARACTERS)
         .collect();
-    let folder = format!("{BENCHMARK_FOLDER}/runs/{date}-{build}");
+    let folder = format!("{}/runs/{date}-{build}", benchmark.folder());
     let (mut csv, mut page) = (Vec::new(), Vec::new());
     report
         .write_csv(&mut csv)
@@ -149,7 +155,7 @@ mod tests {
             in_key: 1,
         });
 
-        let result = new_benchmark_report(&store)
+        let result = new_benchmark_report(&store, Benchmark::D1)
             .await
             .map(|report| report.scores());
 
@@ -164,7 +170,20 @@ mod tests {
             object: "benchmark-1/template.csv".to_owned(),
         });
 
-        let result = new_benchmark_report(&store).await;
+        let result = new_benchmark_report(&store, Benchmark::D1).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_read_the_key_of_its_own_folder_when_the_benchmark_is_d2() {
+        let store = store_with_key(KEY.as_bytes()).await;
+
+        let expected_result = Err(BenchmarkRunError::MissingAnswerKey {
+            object: "benchmark-2/template.csv".to_owned(),
+        });
+
+        let result = new_benchmark_report(&store, Benchmark::D2).await;
 
         assert_eq!(result, expected_result);
     }
@@ -180,7 +199,7 @@ mod tests {
             },
         ));
 
-        let result = new_benchmark_report(&store).await;
+        let result = new_benchmark_report(&store, Benchmark::D1).await;
 
         assert_eq!(result, expected_result);
     }
@@ -194,7 +213,7 @@ mod tests {
             reason: "invalid utf-8 sequence of 1 bytes from index 0".to_owned(),
         });
 
-        let result = new_benchmark_report(&store).await;
+        let result = new_benchmark_report(&store, Benchmark::D1).await;
 
         assert_eq!(result, expected_result);
     }
@@ -208,7 +227,7 @@ mod tests {
             data_quality::benchmark::AnswerKeyError::MissingKeyEntries,
         ));
 
-        let result = new_benchmark_report(&store).await;
+        let result = new_benchmark_report(&store, Benchmark::D1).await;
 
         assert_eq!(result, expected_result);
     }
@@ -234,7 +253,7 @@ mod tests {
             ),
         ];
 
-        write_benchmark_report(&store, &build_id, day, &report)
+        write_benchmark_report(&store, Benchmark::D1, &build_id, day, &report)
             .await
             .expect("Given a recording store, the write should always succeed");
         // The first 14 bytes tell the two formats apart.
@@ -264,7 +283,22 @@ mod tests {
             reason: "Simulated write error".to_owned(),
         });
 
-        let result = write_benchmark_report(&store, &build_id, day, &report).await;
+        let result = write_benchmark_report(&store, Benchmark::D1, &build_id, day, &report).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_write_into_its_own_folder_when_the_benchmark_is_d2() {
+        let store = RecordingReleaseStore::new();
+        let build_id = BuildId::new("run_1")
+            .expect("Given a hardcoded valid build ID, the creation should always succeed");
+        let day = date(2026, 12, 28);
+        let report = report();
+
+        let expected_result = Ok("benchmark-2/runs/2026-12-28-run_1".to_owned());
+
+        let result = write_benchmark_report(&store, Benchmark::D2, &build_id, day, &report).await;
 
         assert_eq!(result, expected_result);
     }
@@ -279,7 +313,7 @@ mod tests {
 
         let expected_result = Ok("benchmark-1/runs/2026-12-28-run_1".to_owned());
 
-        let result = write_benchmark_report(&store, &build_id, day, &report).await;
+        let result = write_benchmark_report(&store, Benchmark::D1, &build_id, day, &report).await;
 
         assert_eq!(result, expected_result);
     }
