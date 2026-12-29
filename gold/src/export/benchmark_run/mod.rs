@@ -233,6 +233,37 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_name_the_benchmark_on_the_page_when_the_benchmark_is_d2() {
+        let store = RecordingReleaseStore::new();
+        let build_id = BuildId::new("run_1")
+            .expect("Given a hardcoded valid build ID, the creation should always succeed");
+        let report = report();
+
+        let expected_result = Some(r#"{"name":"D2""#.to_owned());
+
+        write_benchmark_report(
+            &store,
+            Benchmark::D2,
+            &build_id,
+            date(2026, 12, 28),
+            &report,
+        )
+        .await
+        .expect("Given a recording store, the write should always succeed");
+        let result = store
+            .objects()
+            .into_iter()
+            .find(|object| object.name.ends_with("report.html"))
+            .and_then(|object| {
+                let page = String::from_utf8_lossy(&object.bytes).into_owned();
+                let start = page.find(r#"{"name":"#)?;
+                Some(page[start..start + 12].to_owned())
+            });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_write_both_files_into_the_folder_of_the_run_when_the_store_takes_them() {
         let store = RecordingReleaseStore::new();
         let build_id = BuildId::new("5d0f6c1e-8a4b-4f43-9a51-0c6b2f3e7d21")

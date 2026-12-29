@@ -46,8 +46,8 @@ pub enum AnswerKeyError {
         /// The line of the company file.
         figure: String,
     },
-    /// Two rows of one part have different goals.
-    #[error("[ConflictingGoal] The answer key has two goals for the part '{part}'")]
+    /// The rows of one part do not all have the same goal, or only some of them have one.
+    #[error("[ConflictingGoal] The rows of the part '{part}' do not all have the same goal")]
     ConflictingGoal {
         /// The part of the benchmark.
         part: String,
@@ -87,7 +87,7 @@ mod tests {
         };
 
         let expected_result =
-            "[ConflictingGoal] The answer key has two goals for the part 'Quarters'";
+            "[ConflictingGoal] The rows of the part 'Quarters' do not all have the same goal";
 
         let result = error.to_string();
 
