@@ -726,7 +726,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/balance-line/cash-and-equivalents@2',
       'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
-      'The sum with this line has no other cash line. If the filing also reports restricted cash, the label of the line does not name it, or the line and the restricted cash add up to a wider amount of the filing.'
+      'The sum with this line has no other cash line. If the filing also reports restricted cash, the label of the line does not name it, or the line and the restricted cash add up to a wider amount of the filing. If the filing reports no restricted cash and the element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
     ),
     STRUCT(
       'us-gaap/total/cash-and-equivalents@1',
