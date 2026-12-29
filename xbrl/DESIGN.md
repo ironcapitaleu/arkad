@@ -997,7 +997,8 @@ line holds (Amendment 4 of the same ADR). The first case that holds decides:
 | Each label names restricted cash, the instant has exactly one amount of it, and no sum adds this amount to another total | The line less this amount, without the scope |
 | The only cash line has another element, and it gives the wider element together with the restricted cash | The line, without the scope |
 
-A label with a word for a period, such as `year`, or with a month but without restricted cash, belongs to the cash flow statement, so it does not count here.
+A label with a word for a period, such as `year`, belongs to the cash flow statement and does not count. The same holds for a
+label with a month that does not name restricted cash.
 
 If the wider element is no line of the balance sheet, a line with another element can count, for example
 `CashCashEquivalentsAndShortTermInvestments` of Target. It must be the only cash line of the sum with a value, and its value
@@ -4018,8 +4019,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/balance-line/cash-and-equivalents@2`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total. The scope is missing if the filing shows that the line holds no
   restricted cash.
-- `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if the label of the line names
-  restricted cash. It counts as a filed total.
+- `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
+  names restricted cash. It counts as a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
 - `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a

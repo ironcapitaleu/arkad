@@ -47,18 +47,30 @@ const PERIOD_WORDS: [&str; 13] = [
 ];
 
 /// The words of a label that names a date. A label of the balance sheet names one only next to the extra amount.
-const MONTHS: [&str; 12] = [
+const MONTHS: [&str; 24] = [
+    "jan",
     "january",
+    "feb",
     "february",
+    "mar",
     "march",
+    "apr",
     "april",
     "may",
+    "jun",
     "june",
+    "jul",
     "july",
+    "aug",
     "august",
+    "sep",
+    "sept",
     "september",
+    "oct",
     "october",
+    "nov",
     "november",
+    "dec",
     "december",
 ];
 
@@ -90,8 +102,9 @@ const MONTHS: [&str; 12] = [
 /// 1. The line of tests 1 and 2 has a label in `labels` that names the standard concept without the extra amount, for example
 ///    `Cash and cash equivalents`. The line counts as it is, unless its value is one of the extra amounts. A label that names a
 ///    period, or a date without the extra amount, belongs to the cash flow statement and says nothing.
-/// 2. Each of its labels names the extra amount, and the filing reports exactly one extra amount for the instant. No sum adds
-///    this amount to another total, because it is then a line of its own. The value is the line less this amount.
+/// 2. Each of its labels names the extra amount, and the filing reports exactly one extra amount for the instant. The value is
+///    the line less this amount. If a sum adds this amount to another total, the amount is a line of its own, and the instant
+///    gets no value. The same holds if the name of its element also names another amount, such as `RestrictedCashAndInvestments`.
 /// 3. The only cash line has another element, and the line and the extra amount add up to a wider element, within the
 ///    rounding. The extra amount is the sum of all filed ones. If the largest one is the sum of the others, it counts alone. For
 ///    example, Chevron reports 6,293 million USD of cash and two amounts of restricted cash, together 7,285. The line counts
@@ -237,9 +250,17 @@ fn line_next_to_extra<'a>(
             scope: Some(rule.scope),
         }),
         LineLabel::WithExtra => {
-            let extra = extras.into_iter().find(|extra| !extra.value.is_zero())?;
+            let filed: Vec<Reported<'a>> = extras
+                .into_iter()
+                .filter(|extra| !extra.value.is_zero())
+                .collect();
+            let extra = *filed.first()?;
             let is_part = extra.value.is_positive() && extra.value < line.value;
-            let is_known = amounts.len() == 1 && !is_own_line(&extra.fact.concept, rule, sums);
+            let is_known = amounts.len() == 1
+                && filed
+                    .iter()
+                    .map(|extra| &extra.fact.concept)
+                    .all(|name| is_extra_alone(name, rule) && !is_own_line(name, rule, sums));
             (is_known && is_part).then_some(FoundLine {
                 line,
                 without: Some(extra),
@@ -249,11 +270,23 @@ fn line_next_to_extra<'a>(
     }
 }
 
-/// Returns `true` if a sum adds the `extra` amount to another total than a wider element of `rule`. The extra amount is then a line
-/// of its own, next to the cash line.
+/// Returns `true` if the name of `extra`, an element with [`BalanceLineRule::extra_word`], names no other amount next to the extra
+/// one.
+fn is_extra_alone(extra: &ConceptName, rule: &BalanceLineRule) -> bool {
+    let name = extra.local_name().to_lowercase();
+    !rule
+        .inexact_extra_words
+        .iter()
+        .any(|word| name.contains(word))
+}
+
+/// Returns `true` if a sum adds `extra` to a total other than a wider element or another extra amount. The amount of `extra` is
+/// then a line of its own, next to the cash line.
 fn is_own_line(extra: &ConceptName, rule: &BalanceLineRule, sums: &FiledSums<'_>) -> bool {
     sums.by_role.values().flatten().any(|(total, arcs)| {
-        !rule.lines.contains(total) && arcs.iter().any(|arc| arc.child == *extra)
+        !rule.lines.contains(total)
+            && !is_extra(total, rule)
+            && arcs.iter().any(|arc| arc.child == *extra)
     })
 }
 
@@ -302,14 +335,14 @@ fn label_of_line(
             let has_one_of = |names: &[&str]| words.iter().any(|word| names.contains(word));
             label.contains(rule.word)
                 && !has_one_of(&PERIOD_WORDS)
-                && (label.contains(rule.extra_label_word) || !has_one_of(&MONTHS))
+                && (has_one_of(&[rule.extra_label_word]) || !has_one_of(&MONTHS))
         })
         .collect();
     if names.is_empty() {
         None
     } else if names
         .iter()
-        .all(|label| label.contains(rule.extra_label_word))
+        .all(|label| words_of(label).contains(&rule.extra_label_word))
     {
         Some(LineLabel::WithExtra)
     } else {
@@ -922,6 +955,7 @@ mod tests {
 
     #[test]
     fn should_leave_the_restricted_cash_out_when_the_label_of_the_line_names_it() {
+        let facts = facts_with_restricted_cash();
         let labels = [
             "Cash, cash equivalents and restricted cash",
             "Cash and cash equivalents at end of year",
@@ -933,13 +967,14 @@ mod tests {
             None,
         )];
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+        let result = cash_with_labels(&facts, &SUMS, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_keep_the_whole_line_when_its_label_names_no_restricted_cash() {
+        let facts = facts_with_restricted_cash();
         // Arthur J. Gallagher has such labels, 0001628280-26-008662.
         let labels = [
             "Cash and cash equivalents",
@@ -948,18 +983,19 @@ mod tests {
 
         let expected_result = one(369, Some(Scope::CanIncludeRestrictedCash));
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+        let result = cash_with_labels(&facts, &SUMS, &labels);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_nothing_when_each_label_names_a_period() {
+        let facts = facts_with_restricted_cash();
         let labels = ["Cash and cash equivalents at end of year"];
 
         let expected_result: Vec<Cash> = vec![];
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels);
+        let result = cash_with_labels(&facts, &SUMS, &labels);
 
         assert_eq!(result, expected_result);
     }
@@ -1081,6 +1117,7 @@ mod tests {
 
     #[test]
     fn should_leave_the_restricted_cash_out_when_the_other_label_names_a_date() {
+        let facts = facts_with_restricted_cash();
         let labels = [
             "Cash, cash equivalents and restricted cash",
             "Cash and cash equivalents at December 31",
@@ -1088,7 +1125,7 @@ mod tests {
 
         let expected_result = Some(BigDecimal::from(366));
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels)
+        let result = cash_with_labels(&facts, &SUMS, &labels)
             .pop()
             .map(|(value, ..)| value);
 
@@ -1097,13 +1134,14 @@ mod tests {
 
     #[test]
     fn should_leave_the_restricted_cash_out_when_the_label_that_names_it_has_a_date() {
+        let facts = facts_with_restricted_cash();
         // Regency Centers has such a label, 0001193125-26-051668.
         let labels =
             ["Cash and restricted cash, including $3 of restricted cash at December 31, 2025"];
 
         let expected_result = Some(BigDecimal::from(366));
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels)
+        let result = cash_with_labels(&facts, &SUMS, &labels)
             .pop()
             .map(|(value, ..)| value);
 
@@ -1112,6 +1150,7 @@ mod tests {
 
     #[test]
     fn should_leave_the_restricted_cash_out_when_the_other_label_names_the_closing_balance() {
+        let facts = facts_with_restricted_cash();
         let labels = [
             "Cash, cash equivalents and restricted cash",
             "Cash and cash equivalents, closing balance",
@@ -1119,7 +1158,7 @@ mod tests {
 
         let expected_result = Some(BigDecimal::from(366));
 
-        let result = cash_with_labels(&facts_with_restricted_cash(), &SUMS, &labels)
+        let result = cash_with_labels(&facts, &SUMS, &labels)
             .pop()
             .map(|(value, ..)| value);
 
@@ -1215,6 +1254,127 @@ mod tests {
         let expected_result = one(365, None);
 
         let result = cash(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_restricted_cash_out_when_a_sum_adds_it_to_the_wider_element() {
+        let facts = facts_with_restricted_cash();
+        let sums = [
+            (TOTAL, WIDER_CASH),
+            (TOTAL, RECEIVABLES),
+            (WIDER_CASH, "RestrictedCash"),
+        ];
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result = Some(BigDecimal::from(366));
+
+        let result = cash_with_labels(&facts, &sums, &labels)
+            .pop()
+            .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_the_restricted_cash_out_when_a_sum_adds_it_to_another_restricted_total() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCashCurrent", 3),
+        ]);
+        let sums = [
+            (TOTAL, WIDER_CASH),
+            (TOTAL, RECEIVABLES),
+            ("RestrictedCash", "RestrictedCashCurrent"),
+        ];
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result = Some(BigDecimal::from(366));
+
+        let result = cash_with_labels(&facts, &sums, &labels)
+            .pop()
+            .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_a_second_element_reports_the_same_line_of_its_own() {
+        let restricted = "RestrictedCashNoncurrent";
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (restricted, 50),
+            (TOTAL, 1419),
+            ("RestrictedCash", 50),
+        ]);
+        let sums = [
+            (TOTAL, WIDER_CASH),
+            (TOTAL, RECEIVABLES),
+            (TOTAL, restricted),
+        ];
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Option<BigDecimal> = None;
+
+        let result = cash_with_labels(&facts, &sums, &labels)
+            .pop()
+            .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_element_reports_unrestricted_cash() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("UnrestrictedCashAndCashEquivalents", 366),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Option<BigDecimal> = None;
+
+        let result = cash_with_labels(&facts, &SUMS, &labels)
+            .pop()
+            .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_element_also_holds_investments() {
+        let facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCashAndInvestments", 50),
+        ]);
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result: Option<BigDecimal> = None;
+
+        let result = cash_with_labels(&facts, &SUMS, &labels)
+            .pop()
+            .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_whole_line_when_its_label_names_unrestricted_cash() {
+        let facts = facts_with_restricted_cash();
+        let labels = ["Unrestricted cash and cash equivalents"];
+
+        let expected_result = Some(BigDecimal::from(369));
+
+        let result = cash_with_labels(&facts, &SUMS, &labels)
+            .pop()
+            .map(|(value, ..)| value);
 
         assert_eq!(result, expected_result);
     }

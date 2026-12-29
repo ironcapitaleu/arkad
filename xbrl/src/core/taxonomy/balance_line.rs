@@ -57,6 +57,9 @@ pub struct BalanceLineRule {
     /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word reports
     /// the extra amount, also an element of the filer.
     pub extra_word: &'static str,
+    /// The words in lowercase of an element that contains [`Self::extra_word`], but does not report the extra amount alone, for
+    /// example `investment`.
+    pub inexact_extra_words: &'static [&'static str],
     /// The word in lowercase that a label of a line contains if the line holds the extra amount, for example `restricted`.
     pub extra_label_word: &'static str,
     /// The starts of the names of elements that contain the word, but report no extra amount alone.

@@ -195,14 +195,18 @@ cash value, although their filings show what the line holds.
 1. **The label of the line names no restricted cash.** The wider element then counts as before, with the scope. Zoetis is an example: its line
    "Cash and cash equivalents" has 2,312 million USD for 2025 (0001555280-26-000011).
 2. **Each label of the line names restricted cash.** The value is the line less the filed restricted cash. The instant must have
-   exactly one amount of it. No sum of the filing can add this amount to another total, because it is then a line of its own.
+   exactly one amount of it. If a sum of the filing adds this amount to another total, the amount is a line of its own, and the
+   instant gets no value. The same holds for an element that also names another amount, such as `RestrictedCashAndInvestments`.
    V2X has 365.994 million USD for 2025 (0001601548-26-000015).
 3. **Another cash line and the restricted cash add up to the wider element.** The other line then holds no restricted cash and
-   counts. If one amount of restricted cash is the sum of the others, it counts alone. Chevron has 6,293 of cash and 174 and 818 of restricted cash, together 7,285 (0000093410-26-000078).
+   counts. If one amount of restricted cash is the sum of the others, it counts alone. Chevron has 6,293 of cash
+   and 174 and 818 of restricted cash, together 7,285 (0000093410-26-000078).
 
 A label with a word for a period, such as "Cash at end of year", comes from the cash flow statement and does not count. The
-same holds for a label with a month that does not name restricted cash, such as "Cash at December 31". Case 2 has the rule ID `us-gaap/net-balance-line/cash-and-equivalents@1`, because it is another calculation. The rule ID of this ADR goes to `@2`. The
-values of cases 2 and 3 have no scope, because they leave the restricted cash out.
+same holds for a label with a month that does not name restricted cash, such as "Cash at December 31".
+
+Case 2 has the rule ID `us-gaap/net-balance-line/cash-and-equivalents@1`, because it is another calculation. The rule ID of this
+ADR goes to `@2`. The values of cases 2 and 3 have no scope, because they leave the restricted cash out.
 
 **Options.** The pipeline ran on 2026-12-29 on the Notes files `2026_02` and `2026_08`, before and after the change. The program was
 not committed.
@@ -221,7 +225,7 @@ rounding to 0.1 million USD (0001819810-26-000029).
 
 **Consequences.**
 
-- `TRANSFORM_VERSION` goes to 84. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 85. Stored units get the values only after a full replay.
 - A line whose label names restricted cash stays empty if the filing reports several amounts of it.
 - `mirror_filed_amounts` in gold holds no restricted cash. So the company file shows a value of case 2, but it does not name the filed
   facts behind it.
