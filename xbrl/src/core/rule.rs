@@ -84,6 +84,10 @@ impl RuleId {
     /// `us-gaap/shared-amount/earnings-per-share-diluted@1`. Its value counts as a filed total.
     pub const SHARED_AMOUNT_KIND: &'static str = "shared-amount";
 
+    /// The kind of a rule that reverses the sign of a filed amount, because other lines of the filing contradict it, as in
+    /// `us-gaap/reversed-sign/pretax-income@1`. Its value counts as a filed total.
+    pub const REVERSED_SIGN_KIND: &'static str = "reversed-sign";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 

@@ -170,7 +170,8 @@ WITH
   -- fourth quarter that silver derives lists the inputs of the year, then of the nine months. The rule of
   -- the cash roll-up subtracts each flow from the change in cash. The rule of the gross profit gives the
   -- cost of revenue as the revenue less the gross profit, and it gives the revenue as a sum. The rule of the
-  -- balance sheet gives the liabilities or the equity as the total less the other lines.
+  -- balance sheet gives the liabilities or the equity as the total less the other lines. A rule of the kind
+  -- `reversed-sign` counts the filed amount with the other sign.
   inputs AS (
     SELECT
       line.cik,
@@ -196,6 +197,8 @@ WITH
           AND input.element = 'GrossProfit' THEN -1
         WHEN source.rule = 'core/roll-up/liabilities-and-equity@1'
           AND input.element != 'LiabilitiesAndStockholdersEquity' THEN -1
+        -- The filed amount has the wrong sign, so it counts with the other one.
+        WHEN source.rule LIKE '%/reversed-sign/%' THEN -1
         ELSE 1
       END AS element_sign,
       input.filing_id,

@@ -323,7 +323,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -593,6 +593,9 @@ pub struct FilingRows {
   same ADR). A unit of `transform_version` 49 or later holds these values. So can a standard element with another meaning, if
   its label says that it is the income before the income tax (Amendment 3 of the same ADR). A unit of `transform_version`
   59 or later holds these values.
+- A filed pretax income gets the other sign if the operating income and the net income of the filing prove it
+  ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 84 or later
+  holds these values. A unit of an older version has the filed sign, until a full replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element

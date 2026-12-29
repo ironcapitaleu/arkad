@@ -87,6 +87,7 @@ WITH
         -- that replaces such a total does not. Two values of two bases do not fit.
         CASE
           WHEN facts.rule LIKE '%/alias/pretax-income@%' THEN 'filed_total'
+          WHEN facts.rule LIKE '%/reversed-sign/pretax-income@1' THEN 'filed_total'
           WHEN facts.rule LIKE '%/proven-part/pretax-income@%' THEN 'proven_part'
           WHEN facts.rule LIKE '%/alias/net-income-attributable-to-parent@%' THEN 'filed_total'
           WHEN facts.rule LIKE '%/replaced-total/net-income-attributable-to-parent@%' THEN 'proven_part'

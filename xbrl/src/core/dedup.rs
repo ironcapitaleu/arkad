@@ -311,6 +311,8 @@ enum Basis {
 
 impl Basis {
     /// Returns the basis of a value with `rule`.
+    ///
+    /// A reversed part has the same rule as a reversed proven part, so it has no basis.
     fn of(rule: &RuleId) -> Option<Self> {
         let proven_kind = if rule.as_str().contains("/pretax-income@") {
             RuleId::PROVEN_PART_KIND
@@ -324,6 +326,8 @@ impl Basis {
         };
         match rule.kind() {
             RuleId::ALIAS_KIND => Some(Self::FiledTotal),
+            // Version 1 reverses the alias, and version 2 reverses a part.
+            RuleId::REVERSED_SIGN_KIND if rule.version() == 1 => Some(Self::FiledTotal),
             kind if kind == proven_kind => Some(Self::ProvenPart),
             _ => None,
         }
