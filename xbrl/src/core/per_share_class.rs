@@ -187,6 +187,7 @@ mod tests {
     const BASIC: &str = "EarningsPerShareBasic";
     const DILUTED: &str = "EarningsPerShareDiluted";
     const BASIC_AND_DILUTED: &str = "EarningsPerShareBasicAndDiluted";
+    const DILUTED_UNIT: &str = "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted";
     const CLASS_RULE: &str = "us-gaap/share-class/earnings-per-share-diluted@1";
 
     /// An element, its class of shares, and its value.
@@ -281,6 +282,21 @@ mod tests {
         ];
 
         let expected_result = one("3.69");
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_class_a_when_a_partnership_reports_income_per_unit_of_two_classes()
+    {
+        let rows = [
+            (DILUTED_UNIT, Some("CommonClassA"), "3.10"),
+            (DILUTED_UNIT, Some("CommonClassB"), "4.20"),
+        ];
+
+        let expected_result = one("3.10");
 
         let result = diluted(&rows);
 

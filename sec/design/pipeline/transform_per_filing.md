@@ -611,6 +611,10 @@ pub struct FilingRows {
   filing must report the other amount nowhere. It must also report no part that belongs only to the other amount
   ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80
   or later holds these values. A unit of an older version has only one of the two, until a full replay writes the unit again.
+- `StandardizeFiling` takes the net income per limited partnership unit as the earnings per share, and the average number of units as
+  the average number of shares ([ADR 0216](../../../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)). A unit of
+  `transform_version` 81 or later holds these values. A unit of an older version has no value there, until a full replay writes the
+  unit again.
 - A proven revenue part replaces a filed total that the income statement does not use
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
   `transform_version` 53 or later holds these values. A unit of an older version holds the filed total there, until a

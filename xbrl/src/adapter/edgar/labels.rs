@@ -40,7 +40,13 @@ const ROLES: [(&str, LabelRole); 2] = [
 
 /// The elements whose labels the parser keeps, also if no filed sum has them.
 /// Their labels say if one amount is the basic and the diluted one.
-pub const LABELED_ELEMENTS: [&str; 2] = ["EarningsPerShareBasic", "EarningsPerShareDiluted"];
+pub const LABELED_ELEMENTS: [&str; 5] = [
+    "EarningsPerShareBasic",
+    "EarningsPerShareDiluted",
+    "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+    "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasic",
+    "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+];
 
 /// The end of the URI of the role that explains an element. Its text is no label of a line.
 const DOCUMENTATION_ROLE: &str = "/documentation";
