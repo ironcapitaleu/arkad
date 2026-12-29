@@ -149,7 +149,7 @@ TTM value. The same holds for the fourth quarter after a merger or a bankruptcy,
 | **A (chosen)** | 1,290 | 1, of a shell company whose last filing is of 2022 |
 | B: `Revenue` pairs too, with `has_revenue`, and the sum always first | 1,320 | 11, and one company shows an older quarter |
 
-The count of option B is without the condition on one-quarter values.
+The count of option B is without the condition on one-quarter values. Without it, option A adds 1,343.
 
 The one changed value of option A is the net income of Gobi Acquisition Corp. Its sum counted the quarter of June 2021
 twice, because two filings give two ends, one day apart.
