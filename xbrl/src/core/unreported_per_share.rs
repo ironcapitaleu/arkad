@@ -329,6 +329,17 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_find_no_average_number_when_no_share_word_follows_the_average() {
+        let name = "WeightedAverageInterestRateOfDebtOutstanding";
+
+        let expected_result = false;
+
+        let result = is_average_number(name);
+
+        assert_eq!(result, expected_result);
+    }
+
     /// TV Channels Network, 10-Q to 2026-06-30, 0001952670-26-000018. The text says that the company presents both amounts.
     #[test]
     fn should_prove_nothing_when_a_text_is_about_the_earnings_per_share() {

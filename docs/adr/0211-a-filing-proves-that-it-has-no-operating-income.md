@@ -67,8 +67,9 @@ empty earnings per share count as a gap.
 1. **The filing gives the proof.** All three parts must hold:
    - A sum of the calculation linkbase has the net income as its total or as a line.
    - No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides, so an element
-     of the filer counts too. A text counts too. TV Channels Network has only a policy text, and it says that the
-     company presents both amounts (0001952670-26-000018).
+     of the filer counts too. A text counts too. Without this rule, two more filings give the proof, and both are wrong: TV Channels
+     Network (0001952670-26-000018) and Global Asset Management Group (0001477932-26-005182). Their only text on earnings per share
+     describes how they compute a loss per share.
    - No fact is an average number of shares or units.
 2. **The proof covers the basic and the diluted amount together.** A filing that reports only one of them proves nothing.
 
@@ -88,8 +89,6 @@ Consequences:
   - A filing with a net income per share of an acquired company.
   - A filing with an average number of shares for a plan of its parent.
   - A filing with a text that says why it reports no earnings per share.
-- Without the rule for texts, two more filings give the proof, and both are wrong: TV Channels Network (0001952670-26-000018) and
-  Global Asset Management Group (0001477932-26-005182).
 - `TRANSFORM_VERSION` goes to 85. Stored units get the finding only after a full replay.
 
 ## Options Considered
