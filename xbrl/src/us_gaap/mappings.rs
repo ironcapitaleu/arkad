@@ -612,10 +612,10 @@ pub const INCOME_OF_THE_COMMON_STOCK: &[&str] = &[
 ];
 /// The ID of the share class rule of [`PerShareConcept::EarningsPerShareBasic`].
 pub const EARNINGS_PER_SHARE_BASIC_CLASS_RULE: &str =
-    "us-gaap/share-class/earnings-per-share-basic@1";
+    "us-gaap/share-class/earnings-per-share-basic@2";
 /// The ID of the share class rule of [`PerShareConcept::EarningsPerShareDiluted`].
 pub const EARNINGS_PER_SHARE_DILUTED_CLASS_RULE: &str =
-    "us-gaap/share-class/earnings-per-share-diluted@1";
+    "us-gaap/share-class/earnings-per-share-diluted@2";
 /// The ID of the alias rule of [`ShareCountConcept::SharesOutstanding`].
 pub const SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/shares-outstanding@1";
 /// The ID of the alias rule of [`ShareCountConcept::CommonSharesIssued`].

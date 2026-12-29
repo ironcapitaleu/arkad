@@ -1036,7 +1036,9 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
 | Any other set, if the shares of exactly one class A divide the whole income | This class A |
 | Any other set | None |
 
-- The common stock is one of the members `CommonStock`, `CommonClassUndefined`, `CommonUnits`, and `LimitedPartner`.
+- The common stock is the member `CommonStock`. `CommonClassUndefined`, `CommonUnits`, or `LimitedPartner` stands for it if no
+  class is a class A and no second one of the three has a value.
+- A depositary share can stand for several shares. So it is never the main class, unless all classes are equal.
 - The shares of a class divide the whole income if its value times its average number of shares is the net income of the
   company, within the rounding. The number of shares then counts every other class as shares of this one. Visa is an example.
   If the products of all classes add up to the income, they split it, and no class counts.
@@ -3977,7 +3979,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   proves the split. It counts as a filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
-- `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
+- `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.

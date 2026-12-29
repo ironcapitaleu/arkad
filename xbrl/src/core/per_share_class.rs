@@ -20,23 +20,26 @@ use super::filed_sum::{PeriodKey, half_unit};
 use super::scope::Scope;
 use super::taxonomy::per_share_class::{PerShareClassRule, PerShareClassRules};
 use super::taxonomy::registry::Registry;
+use super::unit::Unit;
 
 /// Adds the amount per share of a class of shares, if the filing reports no amount for the whole company.
 ///
 /// For example, Hershey reports its earnings per share for the common stock and for class B. Every value has a dimension.
 ///
-/// A period with a candidate without dimensions, blocked or not, stays as it is. The classes are the values of the first
-/// element of [`PerShareClassRule::concepts`] that has one of [`PerShareClassRule::axes`] as the only axis. If it has classes on
-/// two of these axes, the first axis counts. A class with one of [`PerShareClassRule::ignored_words`] does not count. The first
+/// A period with a candidate without dimensions, blocked or not, stays as it is. The classes are the values with one of
+/// [`PerShareClassRule::axes`] as the only axis. The first axis with a value counts, and on it the first element of
+/// [`PerShareClassRule::concepts`]. A class with one of [`PerShareClassRule::ignored_words`] does not count. The first
 /// test that holds gives the value:
 ///
 /// 1. The filing reports two or more classes, and all have the same value.
 /// 2. The filing reports only one class, and it is the common stock, or its name holds one of
-///    [`PerShareClassRule::only_class_words`].
-/// 3. The filing reports the common stock next to other classes. The value is the one of the common stock.
+///    [`PerShareClassRule::only_class_words`]. A depositary share does not count, because it can stand for several shares.
+/// 3. The filing reports [`PerShareClassRule::common_stock`] next to other classes. The value is the one of this member. One of
+///    [`PerShareClassRule::other_common_stock`] does the same if no name holds the first class and no second one of them
+///    has a value.
 /// 4. The filing reports the first class and one other class, whose name does not hold the first class. The value is the one
 ///    of the first class.
-/// 5. The name of a class holds the first class, and its value times its average number of shares gives the income of the
+/// 5. The name of a class holds the first class, it is no depositary share, and its value times its average number of shares gives the income of the
 ///    company, within the rounding. So the number of shares counts every other class as shares of this one. No other
 ///    class with such a name passes the test, and the products of all classes do not add up to the income. For example, Visa
 ///    divides its whole net income by its class A shares.
@@ -89,7 +92,7 @@ impl Class<'_> {
     }
 }
 
-/// Returns the classes of the first element of `rule` with one, and of its first axis with one, by period.
+/// Returns the classes of the first axis of `rule` with one, and there of the first element with one, by period.
 fn classes_by_period<'a>(
     copies: &Copies<'a>,
     rule: &PerShareClassRule,
@@ -118,7 +121,7 @@ fn classes_by_period<'a>(
         if let Some(key) = PeriodKey::whole_of(fact) {
             let ranks = ranked.entry(key).or_default();
             ranks
-                .entry((concept_rank, axis_rank))
+                .entry((axis_rank, concept_rank))
                 .or_default()
                 .push(class);
         }
@@ -142,13 +145,15 @@ fn main_class<'c, 'a>(
     if classes.len() > 1 && values.iter().all(|other| *other == value) {
         return Some((first, value));
     }
-    let has_redemption = classes
-        .iter()
-        .any(|class| class.has_word_of(rule.redemption_words));
-    let is_common_stock = |class: &&Class<'_>| rule.common_stock.contains(&class.name);
+    if has_redemption(rule, classes) {
+        return None;
+    }
     if classes.len() == 1 {
-        let is_main = is_common_stock(&first) || first.has_word_of(rule.only_class_words);
-        return (is_main && !has_redemption).then_some((first, value));
+        let is_main = first.name == rule.common_stock
+            || rule.other_common_stock.contains(&first.name)
+            || (first.has_word_of(rule.only_class_words)
+                && !first.has_word_of(rule.depositary_words));
+        return is_main.then_some((first, value));
     }
     let is_first_class_apart = || {
         classes.len() == 2
@@ -156,14 +161,39 @@ fn main_class<'c, 'a>(
                 class.name == rule.first_class || !class.has_word_of(&[rule.first_class_word])
             })
     };
-    let main = classes.iter().find(is_common_stock).or_else(|| {
-        classes
-            .iter()
-            .find(|class| class.name == rule.first_class)
-            .filter(|_| is_first_class_apart())
-    })?;
+    let class_named = |name: &str| classes.iter().find(|class| class.name == name);
+    let main = class_named(rule.common_stock)
+        .or_else(|| other_common_stock(rule, classes))
+        .or_else(|| class_named(rule.first_class).filter(|_| is_first_class_apart()))?;
     let value = main.value?;
-    (!value.is_zero() && !has_redemption).then_some((main, value))
+    (!value.is_zero()).then_some((main, value))
+}
+
+/// Returns `true` if the shareholders of one of `classes` can give their shares back.
+fn has_redemption(rule: &PerShareClassRule, classes: &[Class<'_>]) -> bool {
+    classes
+        .iter()
+        .any(|class| class.has_word_of(rule.redemption_words))
+}
+
+/// Returns the only class with one of the other names of the common stock, if no class holds the first class.
+fn other_common_stock<'c, 'a>(
+    rule: &PerShareClassRule,
+    classes: &'c [Class<'a>],
+) -> Option<&'c Class<'a>> {
+    if classes
+        .iter()
+        .any(|class| class.has_word_of(&[rule.first_class_word]))
+    {
+        return None;
+    }
+    let mut found = classes
+        .iter()
+        .filter(|class| rule.other_common_stock.contains(&class.name));
+    match (found.next(), found.next()) {
+        (Some(class), None) => Some(class),
+        _ => None,
+    }
 }
 
 /// Returns the first class of the common stock, if its value stands for the whole income by test 5 of [`add_class_values`].
@@ -173,16 +203,15 @@ fn class_with_the_whole_income<'c, 'a>(
     classes: &'c [Class<'a>],
     copies: &Copies<'_>,
 ) -> Option<(&'c Class<'a>, &'a BigDecimal)> {
-    let has_redemption = classes
-        .iter()
-        .any(|class| class.has_word_of(rule.redemption_words));
-    if has_redemption {
+    if has_redemption(rule, classes) {
         return None;
     }
+    let is_currency_of_key = |unit: &Unit| unit.numerator() == key.unit.numerator();
+    let whole = Dimensions::default();
     let incomes: Vec<Amount> = rule
         .incomes
         .iter()
-        .filter_map(|concept| filed_amount(concept, key, &Dimensions::default(), copies))
+        .filter_map(|concept| filed_amount(concept, key, &whole, is_currency_of_key, copies))
         .collect();
     let products: Vec<Amount> = classes
         .iter()
@@ -195,6 +224,7 @@ fn class_with_the_whole_income<'c, 'a>(
     let mut found = classes.iter().zip(&products).filter(|(class, product)| {
         !product.value.is_zero()
             && class.has_word_of(&[rule.first_class_word])
+            && !class.has_word_of(rule.depositary_words)
             && is_income(product)
     });
     match (found.next(), found.next()) {
@@ -211,21 +241,24 @@ fn income_of_class(
     copies: &Copies<'_>,
 ) -> Option<Amount> {
     let value = class.value?;
+    let dimensions = &class.fact.context.dimensions;
     let shares = rule
         .average_shares
         .iter()
-        .find_map(|concept| filed_amount(concept, key, &class.fact.context.dimensions, copies))?;
+        .find_map(|concept| filed_amount(concept, key, dimensions, |_| true, copies))?;
     Some(Amount {
         value: value * &shares.value,
         half_unit: half_unit(class.fact.decimals) * &shares.value + &shares.half_unit * value.abs(),
     })
 }
 
-/// Returns the amount of `concept` with `dimensions` in the entity and the period of `key`.
+/// Returns the amount of `concept` with `dimensions` in the entity and the period of `key`, in a unit that passes
+/// `is_unit`.
 fn filed_amount(
     concept: &ConceptName,
     key: &PeriodKey,
     dimensions: &Dimensions,
+    is_unit: impl Fn(&Unit) -> bool,
     copies: &Copies<'_>,
 ) -> Option<Amount> {
     let is_same = |fact: &&AsIsFact| {
@@ -233,6 +266,7 @@ fn filed_amount(
             && fact.context.entity == key.entity
             && fact.context.period == key.period
             && fact.context.dimensions == *dimensions
+            && fact.unit.as_ref().is_some_and(&is_unit)
     };
     let fact = copies.facts.iter().copied().find(is_same)?;
     match &fact.value {
@@ -298,6 +332,8 @@ fn candidate(
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use pretty_assertions::assert_eq;
 
     use super::*;
@@ -313,8 +349,9 @@ mod tests {
     const DILUTED: &str = "EarningsPerShareDiluted";
     const BASIC_AND_DILUTED: &str = "EarningsPerShareBasicAndDiluted";
     const DILUTED_UNIT: &str = "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted";
+    const BASIC_SHARES: &str = "WeightedAverageNumberOfSharesOutstandingBasic";
     const DILUTED_SHARES: &str = "WeightedAverageNumberOfDilutedSharesOutstanding";
-    const CLASS_RULE: &str = "us-gaap/share-class/earnings-per-share-diluted@1";
+    const CLASS_RULE: &str = "us-gaap/share-class/earnings-per-share-diluted@2";
 
     /// An element, its class of shares, and its value.
     type Row = (&'static str, Option<&'static str>, &'static str);
@@ -648,7 +685,7 @@ mod tests {
 
         let expected_result = vec![(
             "4.46".to_owned(),
-            "us-gaap/share-class/earnings-per-share-basic@1".to_owned(),
+            "us-gaap/share-class/earnings-per-share-basic@2".to_owned(),
         )];
 
         let result = values_of(PerShareConcept::EarningsPerShareBasic, &rows);
@@ -735,7 +772,7 @@ mod tests {
         facts
     }
 
-    /// The values of Visa for 2026, 0001403161-26-000134.
+    /// Three of the five classes of Visa for 2026, 0001403161-26-000134.
     #[test]
     fn should_give_the_value_of_class_a_when_its_shares_divide_the_whole_income() {
         let facts = facts_with_shares(&[
@@ -913,6 +950,145 @@ mod tests {
         let expected_result = one("6.81");
 
         let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_the_only_class_is_a_depositary_share_of_class_a() {
+        let rows = [(
+            DILUTED,
+            Some("AmericanDepositarySharesEachRepresentingEightClassAOrdinaryShares"),
+            "10.31",
+        )];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_only_a_depositary_share_of_class_a_divides_the_whole_income() {
+        let facts = facts_with_shares(&[
+            ("CommonClassA", "1.54", "10000000000"),
+            ("CommonClassB", "1.60", "5256000000"),
+            ("DepositarySharesOfClassA", "12.32", "1907000000"),
+        ]);
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = diluted_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_class_a_when_the_filing_also_reports_common_units() {
+        let rows = [
+            (DILUTED, Some("CommonClassA"), "3.69"),
+            (DILUTED, Some("CommonUnits"), "2.38"),
+        ];
+
+        let expected_result = one("3.69");
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_two_other_names_of_the_common_stock_differ() {
+        let rows = [
+            (DILUTED, Some("CommonUnits"), "1.66"),
+            (DILUTED, Some("LimitedPartner"), "1.20"),
+        ];
+
+        let expected_result = Vec::new();
+
+        let result = diluted(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_read_the_class_of_stock_when_a_partner_axis_holds_an_earlier_element() {
+        let mut facts = facts_on(
+            "PartnerCapitalComponents",
+            &[(DILUTED, Some("GeneralPartner"), "0.48")],
+        );
+        facts.extend(self::facts(&[(DILUTED_UNIT, Some("CommonClassA"), "3.10")]));
+
+        let expected_result = vec!["3.10".to_owned()];
+
+        let result = diluted_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_value_when_one_class_lacks_its_number_of_shares() {
+        let mut facts = facts_with_shares(&[
+            ("CommonClassA", "12.32", "1907000000"),
+            ("CommonClassB1", "19.10", "5000000"),
+        ]);
+        facts.extend(self::facts(&[(DILUTED, Some("CommonClassC"), "49.30")]));
+
+        let expected_result: Vec<String> = Vec::new();
+
+        let result = diluted_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_value_of_class_a_when_the_filing_also_reports_its_income_in_another_currency()
+     {
+        let mut facts = facts_with_shares(&[
+            ("CommonClassA", "12.32", "1907000000"),
+            ("CommonClassB1", "19.10", "5000000"),
+            ("CommonClassC", "49.30", "10000000"),
+        ]);
+        let mut translated = self::facts(&[("NetIncomeLoss", None, "160000000000")]);
+        translated[0].unit = Some(
+            Unit::from_str("CNY")
+                .expect("Given a hardcoded currency, the parse should always succeed"),
+        );
+        facts.append(&mut translated);
+
+        let expected_result = vec!["12.32".to_owned()];
+
+        let result = diluted_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The values of Berkshire Hathaway for the first half of 2026 have this shape, 0001193125-26-341032.
+    #[test]
+    fn should_give_the_basic_value_of_class_a_when_its_basic_shares_divide_the_whole_income() {
+        let mut facts = facts(&[
+            (BASIC, Some("EquivalentClassA"), "24889"),
+            (BASIC, Some("EquivalentClassB"), "16.59"),
+            (BASIC_SHARES, Some("EquivalentClassA"), "1438000"),
+            (BASIC_SHARES, Some("EquivalentClassB"), "2157000000"),
+            ("NetIncomeLoss", None, "35790000000"),
+        ]);
+        facts[4].decimals = Some(Decimals::Finite(-6));
+
+        let expected_result = vec!["24889".to_owned()];
+
+        let result: Vec<_> = candidates_of(&facts)
+            .into_iter()
+            .filter(|candidate| {
+                candidate.concept == PerShareConcept::EarningsPerShareBasic.element()
+                    && candidate.dimensions.is_empty()
+            })
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some(value.to_string()),
+                CandidateValue::Blocked => None,
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

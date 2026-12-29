@@ -763,17 +763,14 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
         average_shares: concepts(average_shares),
         incomes: concepts(mappings::INCOME_OF_THE_COMMON_STOCK),
         axes: PER_SHARE_CLASS_AXES,
-        common_stock: &[
-            "CommonStock",
-            "CommonClassUndefined",
-            "CommonUnits",
-            "LimitedPartner",
-        ],
+        common_stock: "CommonStock",
+        other_common_stock: &["CommonClassUndefined", "CommonUnits", "LimitedPartner"],
         first_class: "CommonClassA",
         first_class_word: "classa",
         only_class_words: &["classa", "commonunit", "unitscommon"],
         ignored_words: &["preferred", "warrant"],
         redemption_words: &["redeem", "redempt"],
+        depositary_words: &["deposit", "adr", "ads"],
     })
     .collect()
 }
