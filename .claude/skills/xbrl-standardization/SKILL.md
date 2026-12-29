@@ -82,7 +82,7 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
    - If a label of the filer names one amount as the basic and the diluted earnings per share, and the filing reports the
-     other amount nowhere, `core::shared_amount` gives it to both
+     other amount nowhere and no part that belongs only to it, `core::shared_amount` gives it to both
      ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). Never use the label alone
    - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class

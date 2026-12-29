@@ -38,9 +38,9 @@ const PAIRS: [(PerShareConcept, PerShareConcept); 2] = [
 ///
 /// 1. A label of its element in `labels` names both, for example `Basic and diluted`. Between the words `basic` and `diluted`
 ///    stands only `and`, `&`, `/`, or `and fully`.
-/// 2. The filing reports the other one in no period and for no class of shares. It also reports no part that belongs
-///    only to the other one, such as the diluted amount of the continuing operations. A part that stands for both amounts
-///    does not count. A filer with two amounts can use such a label by mistake.
+/// 2. The filing reports the other one in no period and for no class of shares. A filer with two amounts can use such a
+///    label by mistake. The filing also reports no part that belongs only to the other one, such as the diluted amount
+///    of the continuing operations. A part that stands for both amounts does not count.
 ///
 /// A period with a candidate of the other one stays as it is. A blocked amount gives nothing.
 ///
