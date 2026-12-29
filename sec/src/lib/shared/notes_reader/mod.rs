@@ -777,16 +777,18 @@ mod tests {
 
     #[test]
     fn should_keep_the_label_when_the_income_statement_shows_an_amount_per_unit() {
-        let row = (
-            SELECTED_ADSH,
-            "IS",
+        let elements = [
             "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
-            "Basic and diluted",
-        );
+            "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasic",
+            "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+        ];
 
-        let expected_result = vec!["Basic and diluted"];
+        let expected_result = vec![vec!["Basic and diluted".to_owned()]; 3];
 
-        let result = labels_of_row(row);
+        let result: Vec<Vec<String>> = elements
+            .into_iter()
+            .map(|element| labels_of_row((SELECTED_ADSH, "IS", element, "Basic and diluted")))
+            .collect();
 
         assert_eq!(result, expected_result);
     }

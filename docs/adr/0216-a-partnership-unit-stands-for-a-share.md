@@ -33,9 +33,10 @@ also files this number with elements of its own.
 5. **The elements of 2013 and before do not count,** such as `NetIncomeLossPerOutstandingLimitedPartnershipUnit`. Filers report them
    in units such as `USD` or `USD/unit`. Silver keeps such a unit, but gold reads earnings per share only in `USD/shares`.
 6. **The other rules for earnings per share read the elements too.** One amount counts as basic and diluted if its label names both
-   ([ADR 0215](0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). If the filing gives the amount
-   only per class of units, the main class counts ([ADR 0204](0204-earnings-per-share-of-a-share-class.md)).
-7. **The newest filing counts, also if it moves from shares to units.**
+   ([ADR 0215](0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). If the filing gives the amount only per class on the
+   axis `ClassOfStock`, the rule of [ADR 0204](0204-earnings-per-share-of-a-share-class.md) applies, with the classes that it names.
+7. **The newest filing counts, also if it moves from shares to units.** Every other figure follows this rule. A scope changes one known
+   value, so it is not worth a new variant.
 
 ## Options Considered
 
@@ -51,18 +52,20 @@ script is not committed.
 - Of the 642 values that differ, the filed amount is the lower one in 537, as the first claims on the income suggest.
 - 32 values of the release differ from an amount per unit of the same year, at 12 companies. At 11 of them the filing also
   reports an element for shares, or a later split explains the difference. The other one is System1 for 2021. Its value goes from
-  3.30 USD to the 1.61 per unit that its newer filing reports (0001805833-23-000078), by decision 7.
-- The pipeline ran on the Notes files `2026_02` and `2026_08` before and after the change. 40 companies get 673 values, for earnings per
-  share and average shares. No value changes and none goes away. Decision 6 gives the diluted amount of four companies, such as Star
-  Group (0001193125-26-037609) and Hess Midstream (0001193125-26-338055). The program was not committed.
+  3.30 USD to the 1.61 per unit that its newer filing reports (0001805833-23-000078), by decision 7. The revenue of 688 million USD
+  for 2021 comes from the same filing, so the two figures belong together.
+- The pipeline ran on the Notes files `2026_02` and `2026_08` before and after the change. 40 companies get 673 values, for
+  earnings per share and average shares. No value changes and none goes away. The class rule gives 11 of them, all for Hess
+  Midstream. Decision 6 gives the diluted amount of four companies, such as Star Group (0001193125-26-037609) and Hess Midstream
+  (0001193125-26-338055). The program was not committed.
 - In the same two files, no filing reports a different amount per share next to an amount per unit.
 
 ## Consequences
 
 - The site shows the income per unit as earnings per share.
 - A commodity fund gets the change of its net assets per unit, because it files this change with the same element.
-- A partnership that reports the amount only on an axis for partners, such as Plains All American, still has no value
-  (0001070423-26-000014).
+- A partnership that reports the amount only on another axis still has no value. Examples are the axis for partners, as for Plains
+  All American (0001070423-26-000014), and `CapitalUnitsByClass`.
 - A year before 2011 stays empty, because only the older elements give it.
 - `TRANSFORM_VERSION` goes to 81. Stored units get the values only after a full replay.
 
