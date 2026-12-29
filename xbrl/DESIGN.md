@@ -1026,21 +1026,32 @@ section.
 
 #### Earnings per Share of a Share Class
 
-Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
+Some filers report the earnings per share only per class: on the axis `ClassOfStock`, or for a partnership on
+`LimitedPartnersCapitalAccountByClass` or `PartnerCapitalComponents`. If no other rule gives a value for the period,
 `core::per_share_class::add_class_values` takes one
 ([ADR 0204](../docs/adr/0204-earnings-per-share-of-a-share-class.md)):
 
 | Classes with a value | Value |
 | -------------------- | ----- |
 | Two or more, all equal | This value |
-| Only `CommonStock`, or only `CommonClassA` | The value of this class |
-| `CommonStock` and others | `CommonStock` |
+| Only one: the common stock, or a name with class A or `UnitsCommon` | The value of this class |
+| The common stock and others | The common stock |
 | `CommonClassA` and one other class, whose name does not hold class A | `CommonClassA` |
+| Any other set, if the shares of exactly one class A divide the whole income | This class A |
 | Any other set | None |
 
+- The common stock is the member `CommonStock`. `CommonClassUndefined`, `CommonUnits`, or `LimitedPartner` stands for it if no
+  class is a class A and no second one of the three has a value.
+- A depositary share can stand for several shares. So it is never the main class, unless all classes are equal.
+- To test a class, multiply its value by its average number of shares. If this gives the net income of the company in the same
+  currency, within the rounding, its shares divide the whole income. The number of shares then counts every other class as
+  shares of this one. Visa is an example.
+  If the products of all classes add up to the income, they split it, and no class counts.
+- If a filing uses two of the axes, the first one with a class counts.
 - Preferred stock and warrants do not count as a class.
-- If the values differ, the main class must have a value other than zero, and no class can have redeemable shares. The
-  classes of a blank check company are an example of redeemable shares.
+- If the values differ, the main class must have a value other than zero.
+- If the values differ, or the filing reports one class, no class can have redeemable shares. The classes of a blank
+  check company are an example of redeemable shares.
 - A conflict on one class, or on the value of the whole company, gives no value.
 - The value has the scope `PerShareClass`, so it gives way to a value for the whole company from an older filing.
 - The rules come from the trait `PerShareClassRules`. A registry without them gives no such value.
@@ -4002,7 +4013,7 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
-- `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
+- `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
