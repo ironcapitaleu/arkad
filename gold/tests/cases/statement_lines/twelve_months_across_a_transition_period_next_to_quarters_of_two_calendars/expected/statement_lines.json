@@ -68,5 +68,75 @@
     "filing_id": "sec:0000000001-26-000002",
     "filed": "2026-11-09",
     "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-10-31",
+    "concept": "Revenue",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "trailing_value": 30,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2025-07-31",
+    "concept": "Revenue",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "trailing_value": 30,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-03-31",
+    "concept": "Revenue",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "trailing_value": 30,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "quarterly",
+    "period_end": "2026-06-30",
+    "concept": "Revenue",
+    "value": 30,
+    "derived": false,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "trailing_value": 30,
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "trailing",
+    "period_end": "2025-07-31",
+    "concept": "Revenue",
+    "value": 100,
+    "derived": true,
+    "filing_id": "sec:0000000002-26-000001",
+    "filed": "2026-02-24",
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "trailing",
+    "period_end": "2026-06-30",
+    "concept": "Revenue",
+    "value": 120,
+    "derived": true,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "sources": []
   }
 ]

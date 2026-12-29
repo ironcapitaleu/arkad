@@ -1,5 +1,5 @@
 {
-  "description": "The company has quarter ends of its old and of its new fiscal year. The last four quarter ends lie 242 days apart, so their four values are no twelve months. The twelve months to 2026-06-30 come from the transition period: 100 + 50 - 40 + 60 - 50 = 120.",
+  "description": "Each company has quarter ends of its old and of its new fiscal year. The last four quarter ends of company 1 lie 242 days apart, and those of company 2 lie 334 days apart. So their four values are no twelve months. The twelve months to 2026-06-30 come from the transition period: 100 + 50 - 40 + 60 - 50 = 120.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}
