@@ -1067,7 +1067,7 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
   with a weight above zero has no value or the value zero, and no conflict. The exceptions
   are a gain and other operating income in the sum of the operating income. The name of a gain holds the word `Gain`. The
-  name of other operating income starts with `OtherOperatingIncome`. Neither name holds the word `Revenue`. The line stands
+  name of other operating income starts with `OtherOperatingIncomeExpense`. Neither name holds the word `Revenue`. The line stands
   after a cost line with a value other than zero, in the order of the linkbase. The lines also give the filed value of the
   sum, within the rounding. A filing without a calculation linkbase gives no proven part
   ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), with Amendments 3 and 5).

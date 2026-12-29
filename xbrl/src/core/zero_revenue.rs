@@ -663,6 +663,27 @@ mod tests {
     }
 
     #[test]
+    fn should_take_the_contract_revenue_when_other_operating_income_stands_after_the_costs() {
+        let facts = facts_of(&[
+            ("Revenues", 0),
+            (CONTRACT, 900),
+            (COST, 700),
+            ("OtherOperatingIncomeExpenseNet", 100),
+        ]);
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, COST, -1),
+            (INCOME, "OtherOperatingIncomeExpenseNet", 1),
+        ];
+
+        let expected_result = from_part(900);
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_keep_the_zero_when_the_filing_has_no_calculation() {
         let facts = facts_of(&[("Revenues", 0), (NET_SALES, 20855)]);
         let sums = [];

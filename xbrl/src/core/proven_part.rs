@@ -139,7 +139,7 @@ impl Proof {
 /// 1. The weight of the part, or of the sum below, is 1.
 /// 2. No other line with a weight above zero has a value other than zero or a conflict. The exceptions are a gain
 ///    and other operating income in the sum of the operating income. The name of a gain holds the word `Gain`. The
-///    name of other operating income starts with `OtherOperatingIncome`. Neither name holds the word `Revenue`. The
+///    name of other operating income starts with `OtherOperatingIncomeExpense`. Neither name holds the word `Revenue`. The
 ///    line stands after a cost line with a value other than zero, in the order of the linkbase. For example, Air T
 ///    adds the gain on the sale of an aircraft after its operating expenses. The rule does not see a second revenue
 ///    that a cost line nets, or that a cost line holds as a negative value.
@@ -920,10 +920,11 @@ fn is_gain(concept: &ConceptName) -> bool {
 }
 
 /// Returns `true` if the name of `concept` says that the line is other operating income and no revenue, for example
-/// `OtherOperatingIncomeExpenseNet`.
+/// `OtherOperatingIncomeExpenseNet`. The element `OtherOperatingIncome` does not count, because the calculation tree of US GAAP
+/// adds it to the revenue.
 fn is_other_operating_income(concept: &ConceptName) -> bool {
     let name = concept.local_name();
-    name.starts_with("OtherOperatingIncome") && !name.contains("Revenue")
+    name.starts_with("OtherOperatingIncomeExpense") && !name.contains("Revenue")
 }
 
 /// Returns `true` if the name of `concept` says that the line is a loss, for example `LossOnExtinguishmentOfDebt`.
@@ -1328,13 +1329,35 @@ mod tests {
             (CONTRACT, 990),
             (OTHER_REVENUE, 20),
             ("OperatingExpenses", 820),
-            ("filer:OtherOperatingIncomeAndRevenue", 15),
+            ("filer:OtherOperatingIncomeExpenseAndRevenue", 15),
             (INCOME, 185),
         ];
         let sums = [
             (INCOME, CONTRACT, 1),
             (INCOME, "OperatingExpenses", -1),
-            (INCOME, "filer:OtherOperatingIncomeAndRevenue", 1),
+            (INCOME, "filer:OtherOperatingIncomeExpenseAndRevenue", 1),
+        ];
+
+        let expected_result: Vec<(BigDecimal, String)> = vec![];
+
+        let result = revenue(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_nothing_when_the_element_of_the_other_operating_income_belongs_to_the_revenue() {
+        let facts = [
+            (CONTRACT, 900),
+            (OTHER_REVENUE, 20),
+            ("OperatingExpenses", 700),
+            ("OtherOperatingIncome", 100),
+            (INCOME, 300),
+        ];
+        let sums = [
+            (INCOME, CONTRACT, 1),
+            (INCOME, "OperatingExpenses", -1),
+            (INCOME, "OtherOperatingIncome", 1),
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
@@ -1350,13 +1373,13 @@ mod tests {
             (CONTRACT, 990),
             (OTHER_REVENUE, 20),
             ("OperatingExpenses", 820),
-            ("filer:RoyaltiesAndOtherOperatingIncome", 15),
+            ("filer:RoyaltiesAndOtherOperatingIncomeExpense", 15),
             (INCOME, 185),
         ];
         let sums = [
             (INCOME, CONTRACT, 1),
             (INCOME, "OperatingExpenses", -1),
-            (INCOME, "filer:RoyaltiesAndOtherOperatingIncome", 1),
+            (INCOME, "filer:RoyaltiesAndOtherOperatingIncomeExpense", 1),
         ];
 
         let expected_result: Vec<(BigDecimal, String)> = vec![];
@@ -1368,15 +1391,15 @@ mod tests {
 
     #[test]
     fn should_replace_the_filed_total_when_other_operating_income_stands_after_the_costs() {
-        // Autohome, 2025, 0001193125-26-155932, in million CNY. The filed total is the revenue from related parties.
+        // Autohome, 2025, 0001193125-26-155932, with rounded values. The filed total is the revenue from related parties.
         let facts = [
             ("Revenues", 326),
             (CONTRACT, 6452),
             (COSTS, 1784),
             ("GrossProfit", 4668),
             ("OperatingExpenses", 4100),
-            ("OtherOperatingIncomeExpenseNet", 201),
-            (INCOME, 769),
+            ("OtherOperatingIncomeExpenseNet", 202),
+            (INCOME, 770),
         ];
         let sums = [
             ("GrossProfit", CONTRACT, 1),

@@ -206,21 +206,24 @@ the revenue from related parties, as `Revenues` (0001193125-26-155932). Its calc
 of 202 million CNY after the costs. The proof accepts only a gain there, so it fails, and the 326 million stay.
 
 **Decision.** Other operating income after the costs does not stop the proof. The name of the line must start with
-`OtherOperatingIncome` and must not hold the word `Revenue`. The conditions for a gain in Amendment 3 hold for
-its place and its order.
+`OtherOperatingIncomeExpense` and must not hold the word `Revenue`. The conditions for a gain in Amendment 3 hold for
+its place and its order. The element `OtherOperatingIncome` does not count, because the calculation tree of US GAAP adds it to
+`Revenues`.
 
 **Options.** Measured on 2026-12-29 on the Notes files `2026_01` to `2026_06`. A script models each option, and counts only
 the periods that the proof does not already cover. The release is the one of the gold build `0f79e0e3` of 2026-12-29.
 
 | Option | Periods | Companies | Quarters and years empty in the release that get a value |
 | ------ | ------: | --------: | -------------------------------------------------------: |
-| **A (chosen): other operating income after the costs** | 431 | 100 | 14 |
-| B: the chain can also end at the filed gross profit | 912 | 203 | None that option A does not fill |
+| **A (chosen): other operating income after the costs** | 416 | 95 | 14 |
+| B: option A, and also `OtherOperatingIncome` | 431 | 100 | None that option A does not fill |
+| C: the chain can also end at the filed gross profit | 912 | 203 | None that option A does not fill |
 
-- Option B lost, because it does not see a revenue below the gross profit. Dollar Tree reports
+- Option B lost, because the element can hold a second revenue. The value is then too low.
+- Option C lost, because it does not see a revenue below the gross profit. Dollar Tree reports
   19,411.8 million USD as `Revenues` for its fiscal year 2025, and 19,395.7 million USD of it as net sales
   (0000935703-26-000025). Its gross profit holds only the net sales.
-- For 99 of the 100 companies of option A, the proven part is a line of the income statement, such as "Net sales" or "Total
+- For 94 of the 95 companies of option A, the proven part is a line of the income statement, such as "Net sales" or "Total
   revenues". No label of the other operating income names a royalty, a license, a rent, or a revenue.
 - A filed total with another value exists in 6 periods of two companies, and the proven part replaces each one:
 
@@ -232,6 +235,28 @@ the periods that the proof does not already cover. The release is the one of the
   | Autohome | 2023, in million CNY | 134.4 | 7,184.1 | 0001193125-26-155932 |
   | Lands' End | First quarter of 2026, in million USD | 205.1 | 238.9 | 0001193125-26-263736 |
   | Lands' End | First quarter of 2025, in million USD | 227.8 | 261.2 | 0001193125-26-263736 |
+
+**Comparison for decision 4 of [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md).** The script compared each of the
+416 periods with the release:
+
+| Result | Periods | Companies |
+| ------ | ------: | --------: |
+| Equal to the release | 348 | 90 |
+| Empty in the release | 14 | 5 |
+| Another value in the release | 6 | 3 |
+| The release does not have the period | 9 | 7 |
+| A translation into another currency, which the release does not show | 5 | 5 |
+| Neither a quarter nor a year | 34 | 13 |
+
+- **The 6 other values.** Three are the years of Autohome, and two are the quarters of Lands' End. The sixth is 2023 of
+  NPK International. It goes from 749.6 to 207.6 million USD, the figure that its newer reports give after the sale of a
+  business (0000071829-26-000009).
+- **Benchmark.** The comparison read each revenue in the answer key with the API `companyfacts` of the SEC. Besides Autohome, only
+  Graphic Packaging has a proven part with another value than the key. Its calculation uses the filed total
+  (0001408075-26-000052), so the total stays. No score falls, and no correct figure changes.
+- **Fourth quarters.** The release subtracts two different revenues for the fourth quarter of 2025 of Lands' End: 574.7 million
+  USD. With the proven part in each quarter, it is 462.4 million. The filings after 2026-06 were not in the six files.
+- The older filings of Devon Energy and Graphic Packaging also have two values. Their calculations before 2026 were not read.
 
 **Consequences.**
 
