@@ -1,0 +1,6 @@
+{
+  "description": "A filed NetIncome of one quarter sets the quarter end 2025-12-31, and has_revenue is false there. The block `trailing` gives a net income of 38, but the sum of the four quarters, 40, comes first.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

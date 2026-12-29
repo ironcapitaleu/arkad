@@ -208,6 +208,10 @@ If the four quarters give no sum, the TTM value comes from the year and the year
 
 If these values do not exist either, the TTM value is `null`. A gross profit that gold derives has no such value.
 
+If only year-to-date values give one of the four quarter ends ("`financials`"), the value from the year and the year to date
+comes before the sum. If it does not exist, the sum counts. A filed quarter can differ from the year to date after a
+correction.
+
 For a fourth quarter that silver derived with a rule `core/period/` or `core/roll-up/`, the sum takes
 the newest year less the newest nine months, not the value of the quarterly block. Silver can derive
 that quarter from the year as originally filed. The sum would then keep the old basis, and the growth would compare two bases
@@ -253,9 +257,10 @@ quarter, its entry has `null` in the TTM and balance columns, so a gap in our da
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
-`Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. In two cases, the
-latest quarter of the company file counts. No quarter has such a `Revenue`, or the latest one lies more than
-400 days before the latest quarter.
+`Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. This also holds for a quarter whose
+end only year-to-date values give, even if gold derives its `Revenue`. In two cases, the
+latest quarter of the company file counts. No `Revenue` value sets a quarter, or the latest quarter that one sets lies more
+than 400 days before the latest quarter.
 
 | Column | Value |
 | ------ | ----- |
@@ -384,6 +389,15 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
     tagging revenue, and some fourth quarters have no derived revenue. Their periods then hold their
     net income, cash, debt, and equity. Their revenue, margins, and revenue growth stay `null` in a
     period without `Revenue`.
+  - Two year-to-date values of `NetIncome` add a quarterly period end that no value of one quarter gives. An example is the last
+    quarter of a transition period, which the 10-KT reports only as a part of that period
+    ([ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 3). Three conditions hold:
+    - Both values start on the same day, and the earlier one is one quarter shorter.
+    - The later value ends 75 to 100 days after the earlier one. A last quarter of 16 or 17 weeks adds no end.
+    - The end lies at least 75 days from each other quarterly period end. If two such ends lie less than 75 days apart,
+      neither counts.
+
+    If an end has a one-quarter `NetIncome` that the other rules drop, the year-to-date values do not add it.
 - **`lines`**: one array per standard concept, keyed by its name, such as `Revenue`.
   [`xbrl/DESIGN.md`, "Standard Concept Set"](../xbrl/DESIGN.md#standard-concept-set) lists the
   standard concepts and the statement of each. A line holds the current standardized facts of the
