@@ -71,16 +71,16 @@ Each step runs only after the step before it succeeded, with one exception for e
   `missing_daily_index`.
 - A result of `gold-daily` without a `build_id` that is a string and not empty raises
   `missing_build_id` before the export.
-- `gold-export` exits with code 3 if it wrote the release, but benchmark D1 did not pass or the job
-  did not read its answer key
+- `gold-export` exits with code 3 if it wrote the release, but a required benchmark did not pass
+  or the job did not read its answer key
   ([`daily_build.md`](../../gold/design/daily_build.md), "Benchmark of a Release"). The step
   `gold_export` reads the code as `daily_filings` does. On code 3, the run calls the hook, and then
   `check_benchmark` raises the event `benchmark_not_passed`. So the site gets the release, and the
-  failed run shows that the benchmark did not pass. If the hook call fails, the run raises
+  failed run shows that a required benchmark did not pass. If the hook call fails, the run raises
   `deploy_hook_failed` and no `benchmark_not_passed`.
 - If both jobs exit with code 3, the run raises only `missing_daily_index`, and
-  `benchmark_not_passed` in its context is `true`. A failed benchmark fails each later run too, but no
-  later run reads the first date of the window, `yesterday-3`, again.
+  `benchmark_not_passed` in its context is `true`. If a required benchmark fails, each
+  later run fails too, but no later run reads the first date of the window, `yesterday-3`, again.
 - Every other failure of the export raises before the run reads the secret. So no hook call follows a
   failed export, and the site keeps its last build.
 

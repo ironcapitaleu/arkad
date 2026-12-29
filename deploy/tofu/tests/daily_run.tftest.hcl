@@ -127,7 +127,7 @@ run "should_use_the_exit_code_of_gold_export_for_a_benchmark_that_did_not_pass_f
   }
 }
 
-# The site gets the release, and the failed execution shows that the benchmark did not pass.
+# The site gets the release, and the failed execution shows that a required benchmark did not pass.
 run "should_fail_after_the_deploy_hook_when_the_benchmark_did_not_pass_for_daily_run" {
   command = plan
 
