@@ -1,0 +1,6 @@
+{
+  "description": "Only year-to-date values give the quarter end 2025-12-31, and has_revenue is false there. The two values of NetIncome are of two kinds, so the end has no line of NetIncome. The block `trailing` gives a revenue of 390, and it still comes before the sum of the four quarters, 400.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}

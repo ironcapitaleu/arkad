@@ -59,7 +59,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
      meaning, if its label says that it is the income before the income tax. The net income available to common
-     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners.
+     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners. It also
+     replaces a filed `NetIncomeLoss` that holds the net income of all owners.
+     A filed pretax income gets the other sign if two tests pass. The operating income and the net income both contradict it. The
+     reversed amount less the tax gives the net income (`core::wrong_sign`).
      The effect of exchange rates in the cash flow statement counts if a filed sum shows that it is the only effect in
      the change in cash.
      `core::parent_equity` takes a line that the filer named itself as the equity of the parent. One sum must add the
@@ -128,7 +131,9 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
    A filed total and a narrow part or line total give a quarter together only if a filed sum confirms both
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
    after the period identity. A closed group with exactly one unknown member gives that member. A
-   child that is zero if absent counts as zero, except `ExchangeRateEffect`. `gross-profit` never
+   child that is zero if absent counts as zero. `ExchangeRateEffect` is an exception. A noncontrolling interest near a value
+   of the kind `replaced-total` is the other one. It still counts as zero if the period has a net income of the parent with
+   another kind of rule. `gross-profit` never
    derives `GrossProfit`. Some closed groups belong only to a template, such as `bank-revenue`. If one of
    them fails its check, each closed group that shares a member with it derives nothing. The rule
    repeats until no group gives a value. The groups of the template run first, then those of

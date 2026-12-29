@@ -157,8 +157,9 @@ On no date did two different sets of lines equal the closing cash.
   2024 (0000073124-25-000235).
 - A bank whose closing cash holds another line, such as restricted cash, keeps its value or its gap.
 - No score of a benchmark falls, and no correct figure changes.
-- `TRANSFORM_VERSION` goes to 81. Stored units get the values only after a full replay.
-- The script was not committed.
+- `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.
+- The script was not committed. A replay of the same amounts through `add_closing_balances` gave the same result as the script on
+  each date.
 
 ## Options Considered
 

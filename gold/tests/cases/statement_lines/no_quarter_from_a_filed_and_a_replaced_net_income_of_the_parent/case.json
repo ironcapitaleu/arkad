@@ -1,0 +1,6 @@
+{
+  "description": "The net income of the parent of two quarters is a filed total, which can hold the net income of all owners. The three quarters and the year replace such a total. Gold derives no third quarter from the two. The fourth quarter has two values that replace a total, so gold derives it.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

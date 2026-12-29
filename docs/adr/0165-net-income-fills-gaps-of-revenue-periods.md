@@ -116,6 +116,56 @@ with a quarter, so such a company had no TTM value and no balance.
 **Open question.** How many companies get values, and how many have a short year or an old one. No one measured it. The
 first build with this rule answers it.
 
+## Amendment 3: Year-to-Date Values Add a Quarter
+
+Date: 2026-12-29. Decided by: the agent of STA-850
+([STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2026-12-29).
+
+**Reason.** A quarter counted only with a `Revenue` or `NetIncome` value of one quarter. A 10-KT reports its last quarter
+only as a part of the transition period. So Starz Entertainment had no column for the quarter that ends on 2025-12-31, and no
+TTM value. The same holds for the fourth quarter after a merger or a bankruptcy, such as those of Skydance and Wolfspeed.
+
+**Decision.**
+
+1. Two year-to-date values of `NetIncome` add a quarterly period end. They have the same start, and the earlier value is one
+   quarter shorter. Two starts 1 to 4 days apart, which
+   [ADR 0192](0192-year-to-date-values-with-starts-a-few-days-apart.md) accepts for a line, add no end.
+2. The later value ends 75 to 100 days after the earlier one. This is the first limit of a full quarter in
+   [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6. A quarter of 101 to 119 days adds no end.
+3. The end lies at least 75 days from each quarter end of the other rules. If two such ends lie less than 75 days apart,
+   neither counts. If an end has a one-quarter `NetIncome` that the other rules
+   drop, the year-to-date values do not add it.
+4. `has_revenue` is false for such an end, also if a `Revenue` exists there. So the end does not become the latest quarter of
+   a company with revenue, unless its latest quarter with revenue ended more than 400 days before. With `has_revenue` true,
+   the screener shows an older quarter for NaturalShrimp.
+5. If such an end is one of the four quarters, the twelve months from the year and the year to date come before the sum. A
+   filed quarter can differ from the year to date after a correction, as for Vroom and RemSleep.
+   [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 8, names this exception.
+
+**Options.** Measured on 2026-12-29 on the gold tables in dev. No option removes a period end or changes a line of an existing one.
+
+| Option | Quarters added | Existing TTM values that change |
+| ------ | -------------- | ------------------------------- |
+| **A (chosen)** | 1,290 | 1, of a shell company whose last filing is of 2022 |
+| B: `Revenue` pairs too, with `has_revenue`, and the sum always first | 1,320 | 11, and one company shows an older quarter |
+
+The count of option B is without the condition on one-quarter values. Without it, option A adds 1,343.
+
+The one changed value of option A is the net income of Gobi Acquisition Corp. Its sum counted the quarter of June 2021
+twice, because two filings give two ends, one day apart.
+
+**Consequences.**
+
+- Among the companies with a filing in 2026, 49 get `free_cash_flow_ttm`, 68 get `net_income_ttm`, and 10 get `revenue_ttm`.
+- 13 companies without a quarterly revenue show a later quarter, such as Barings BDC with 2026-09-30.
+  None of them loses a TTM value, and no other company does.
+- 82 of the added ends have no `NetIncome` line, for example because the two values are of two kinds. Their columns hold the
+  other lines.
+- `build_shares` reads the period ends too. No count of shares changes, and none is new.
+- The added ends get metrics, such as 177 values of `revenue_growth`. No existing metric changes.
+- The last part of a transition period is often no full quarter. An example is Ferguson Enterprises, whose period of five
+  months has only 61 days after its first quarter. Such a company still has no TTM value.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for

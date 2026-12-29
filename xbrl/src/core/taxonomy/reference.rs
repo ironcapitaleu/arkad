@@ -173,6 +173,13 @@ impl PartAliases {
         self.rule.with_kind(RuleId::PROVEN_PART_KIND)
     }
 
+    /// Returns the ID of the rule for a proven part that takes the place of a filed total with another figure:
+    /// [`PartAliases::rule`] with the kind [`RuleId::REPLACED_TOTAL_KIND`].
+    #[must_use]
+    pub fn replaced_rule(&self) -> RuleId {
+        self.rule.with_kind(RuleId::REPLACED_TOTAL_KIND)
+    }
+
     /// Returns the other parts of `part`: each concept of [`PartAliases::other_parts`], then the
     /// own other parts of `part`. The list leaves out `part` itself.
     pub fn other_parts_of<'a>(

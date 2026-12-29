@@ -307,7 +307,9 @@ A child of a closed group can count as **zero if absent**. Most filers have no t
 noncontrolling interest, and no exchange rate effect, and they report no zero for it. If such a
 child has no value for the period, the group uses zero. `ExchangeRateEffect` is an exception: with
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
-Group"). The field `zero_if_absent` of `Placement::Child` records it
+Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
+the period has a net income of the parent of another kind
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines
@@ -742,8 +744,10 @@ So the check of that group is skipped for that period.
 
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
-be the parent, the start, or a child. A child that is zero if absent counts as known, except
-`ExchangeRateEffect` (see below).
+be the parent, the start, or a child. A child that is zero if absent counts as known.
+`ExchangeRateEffect` is an exception (see below). A noncontrolling interest near a value of the kind `replaced-total` is the
+other one. It still counts as known if the period has a net income of the parent with another kind of rule
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
   entity.
@@ -1019,23 +1023,41 @@ classes, and needs three things:
   continuing operations. A part that stands for both amounts does not count.
 - The filed amount has no dimension and no conflict.
 
+#### Income per Partnership Unit
+
+A partnership has units in place of shares. Its net income per limited partnership unit is its earnings per share
+([ADR 0216](../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)). The elements for units come last in the alias lists, so an
+element for shares goes first. A label that names both amounts works as for shares. A class of units counts by the rule of the next
+section.
+
 #### Earnings per Share of a Share Class
 
-Some filers report the earnings per share only on the axis `ClassOfStock`. If no other rule gives a value for the period,
+Some filers report the earnings per share only per class: on the axis `ClassOfStock`, or for a partnership on
+`LimitedPartnersCapitalAccountByClass` or `PartnerCapitalComponents`. If no other rule gives a value for the period,
 `core::per_share_class::add_class_values` takes one
 ([ADR 0204](../docs/adr/0204-earnings-per-share-of-a-share-class.md)):
 
 | Classes with a value | Value |
 | -------------------- | ----- |
 | Two or more, all equal | This value |
-| Only `CommonStock`, or only `CommonClassA` | The value of this class |
-| `CommonStock` and others | `CommonStock` |
+| Only one: the common stock, or a name with class A or `UnitsCommon` | The value of this class |
+| The common stock and others | The common stock |
 | `CommonClassA` and one other class, whose name does not hold class A | `CommonClassA` |
+| Any other set, if the shares of exactly one class A divide the whole income | This class A |
 | Any other set | None |
 
+- The common stock is the member `CommonStock`. `CommonClassUndefined`, `CommonUnits`, or `LimitedPartner` stands for it if no
+  class is a class A and no second one of the three has a value.
+- A depositary share can stand for several shares. So it is never the main class, unless all classes are equal.
+- To test a class, multiply its value by its average number of shares. If this gives the net income of the company in the same
+  currency, within the rounding, its shares divide the whole income. The number of shares then counts every other class as
+  shares of this one. Visa is an example.
+  If the products of all classes add up to the income, they split it, and no class counts.
+- If a filing uses two of the axes, the first one with a class counts.
 - Preferred stock and warrants do not count as a class.
-- If the values differ, the main class must have a value other than zero, and no class can have redeemable shares. The
-  classes of a blank check company are an example of redeemable shares.
+- If the values differ, the main class must have a value other than zero.
+- If the values differ, or the filing reports one class, no class can have redeemable shares. The classes of a blank
+  check company are an example of redeemable shares.
 - A conflict on one class, or on the value of the whole company, gives no value.
 - The value has the scope `PerShareClass`, so it gives way to a value for the whole company from an older filing.
 - The rules come from the trait `PerShareClassRules`. A registry without them gives no such value.
@@ -2284,11 +2306,13 @@ also counts securities that can become common shares.
 
 | Standard concept | US GAAP elements, in order |
 | ---------------- | -------------------------- |
-| `WeightedAverageSharesBasic` | `WeightedAverageNumberOfSharesOutstandingBasic`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
-| `WeightedAverageSharesDiluted` | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` |
+| `WeightedAverageSharesBasic` | `WeightedAverageNumberOfSharesOutstandingBasic`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, then the units of a partnership |
+| `WeightedAverageSharesDiluted` | `WeightedAverageNumberOfDilutedSharesOutstanding`, `WeightedAverageNumberOfShareOutstandingBasicAndDiluted`, then the units of a partnership |
 
 - **The second element** is one value for both concepts, as for earnings per share. The 2026 schema
   does not hold it, but older filings report it.
+- **The units of a partnership**, such as `WeightedAverageLimitedPartnershipUnitsOutstanding`, count as shares
+  ([ADR 0216](../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)).
 - **The unit** is `shares`. A fact in another unit gives no candidate.
 - **A fact with a dimension**, such as an average per class of stock, gives no candidate. It stays in
   `as_is_facts`. So a company that files the average only per class has no value, and the cadence is
@@ -2777,8 +2801,20 @@ linkbase:
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
 deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
-have a part of it. The rule only fills a gap. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
+have a part of it. A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
+redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
+is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
+`ProfitLoss` has another value, the filed `NetIncomeLoss` stays. For example, Olin reports 452.0 million USD for 2023 with both
+elements, and 460.2 million as the income of its shareholders. The replaced amount becomes the `NetIncome` if that concept has no
+candidate.
+
+A replacing value and a filed `NetIncomeLoss` give no fourth quarter, because the filed one can hold the net income of all owners.
+`core::dedup::Coverage` holds this rule. For a period that ends at most 371 days before or after one with a replacing value, a missing
+noncontrolling interest does not count as zero. So `core/roll-up` does not give the net income of all owners to the parent there. If the
+period has a net income of the parent of another kind, the interest still counts as zero, so `NetIncome` keeps its value.
 
 **A calculation can prove the equity of the parent.** Some filers report no `StockholdersEquity`, only a line with a name of
 their own. WEC Energy is an example, with "Total common shareholders' equity". `core::parent_equity::add_parent_equity` checks
@@ -2827,6 +2863,17 @@ such as "and other items", does not count. A noncontrolling interest can stand t
 it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
 taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
 
+**A filed `PretaxIncome` can have the wrong sign.** Some filers give a loss in the tax note as a positive amount. Arbe Robotics
+reports 46,421 thousand USD for 2025, next to an operating loss and a net loss (0001213900-26-035653).
+`core::wrong_sign::reverse_wrong_signs` runs after the proven part and reverses the sign if both of these hold:
+
+- The operating income and the net income have the other sign.
+- The reversed amount less the income tax is the net income, within the rounding and within 1% of the amount.
+
+The value then has the rule `us-gaap/reversed-sign/pretax-income@1`, or `@2` for a part. A filing without an operating income
+keeps its value, because the net income can be the wrong one
+([ADR 0217](../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)).
+
 **A filing can prove that it reports no `OperatingIncome`.** Many filers subtract all costs from the revenue in one step.
 Johnson & Johnson and Exxon Mobil are examples. The empty value is then right. `core::unreported_line::find_unreported_lines`
 gives a `Finding::NotReported`, and never a value. A **result** is a sum of the calculation linkbase that a revenue adds to
@@ -2842,6 +2889,14 @@ and another line lowers. The proof has four parts:
 
 A filing without a calculation linkbase or without labels proves nothing, so its empty value has no reason
 ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)).
+
+**A filing can prove that it reports no earnings per share.** A company whose shares all belong to one parent, such as Qwest, reports
+none. `core::unreported_per_share::find_unreported_per_share` gives a `Finding::NotReported` for the basic and for the diluted
+amount. The proof has three parts (Amendment 2 of the same ADR):
+
+- A sum of the calculation linkbase has the net income as its total or as a line, so the filing holds the statements.
+- No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides.
+- No fact is an average number of shares or units.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
@@ -3596,7 +3651,7 @@ vendored ([ADR 0058](../docs/adr/0058-generated-table-of-removed-us-gaap-element
   only through the part rule, `us-gaap/part/<standard concept>@<version>`, or
   `us-gaap/narrow-part/<standard concept>@<version>` for a narrow part. A line that the calculation linkbase of
   the filer proves is the exception: `us-gaap/proven-part/<standard concept>@<version>`. It exists for `Revenue`,
-  `PretaxIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
+  `PretaxIncome`, `NetIncome`, `NetIncomeAttributableToParent`, `ExchangeRateEffect`, and `EquityAttributableToParent` (see "Revenue of Banks, Utilities, and
   Producers" and "Lines of the Bank"). `PART_CONCEPTS` in
   `mappings.rs` names the parts of a standard concept and its other parts. The other parts are the
   concepts that sum to the total with the part: the siblings of the part, and the siblings of each
@@ -3956,6 +4011,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
 - `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
   calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
+  holds the net income of all owners. It counts as a filed total.
+- `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
+  counts as a filed total.
 - `us-gaap/proven-part/exchange-rate-effect@1`: the effect of exchange rates in the cash flow statement, which the
   calculation linkbase of the filer proves to be the whole effect. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
@@ -3964,11 +4023,13 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
+- `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a
+  filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
   a filed total.
-- `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
+- `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
   reports in place of a total.
@@ -4105,7 +4166,9 @@ year-to-date only. The result has confidence `Derived`.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
   The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
-  part leaves out the income of equity method investments.
+  part leaves out the income of equity method investments. A value of the rule `us-gaap/reversed-sign/pretax-income@1` counts as
+  one of the alias rule. A filed net income of the parent also does not fit one that
+  replaces a filed total.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
   only if the nine months have it.

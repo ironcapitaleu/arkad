@@ -103,6 +103,14 @@ const EQUITY_COMPONENTS_AXIS: &str = "EquityComponents";
 /// The axis of the classes of shares.
 const CLASS_OF_STOCK_AXIS: &str = "ClassOfStock";
 
+/// The axes that filers use for the classes of an amount per share or per unit, in priority order. A partnership uses the
+/// last two.
+const PER_SHARE_CLASS_AXES: &[&str] = &[
+    CLASS_OF_STOCK_AXIS,
+    "LimitedPartnersCapitalAccountByClass",
+    "PartnerCapitalComponents",
+];
+
 /// The share-class axes of the plug-in, as written in `dimensions`.
 const SHARE_CLASS_AXES: &[ShareClassAxis] = &[
     ShareClassAxis::new(CLASS_OF_STOCK_AXIS, ShareClassAxisKind::ClassOfStock),
@@ -746,25 +754,32 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
             PerShareConcept::EarningsPerShareBasic,
             mappings::EARNINGS_PER_SHARE_BASIC_CLASS_RULE,
             mappings::EARNINGS_PER_SHARE_BASIC,
+            mappings::WEIGHTED_AVERAGE_SHARES_BASIC,
         ),
         (
             PerShareConcept::EarningsPerShareDiluted,
             mappings::EARNINGS_PER_SHARE_DILUTED_CLASS_RULE,
             mappings::EARNINGS_PER_SHARE_DILUTED,
+            mappings::WEIGHTED_AVERAGE_SHARES_DILUTED,
         ),
     ]
     .into_iter()
-    .map(|(element, rule, names)| PerShareClassRule {
+    .map(|(element, rule, names, average_shares)| PerShareClassRule {
         element: element.element(),
         rule: RuleId::from_str(rule)
             .expect("Given a rule ID of the definitions, the parse should always succeed"),
         concepts: concepts(names),
-        axis: CLASS_OF_STOCK_AXIS,
+        average_shares: concepts(average_shares),
+        incomes: concepts(mappings::INCOME_OF_THE_COMMON_STOCK),
+        axes: PER_SHARE_CLASS_AXES,
         common_stock: "CommonStock",
+        other_common_stock: &["CommonClassUndefined", "CommonUnits", "LimitedPartner"],
         first_class: "CommonClassA",
         first_class_word: "classa",
+        only_class_words: &["classa", "unitscommon"],
         ignored_words: &["preferred", "warrant"],
         redemption_words: &["redeem", "redempt"],
+        depositary_words: &["deposit", "adr", "ads"],
     })
     .collect()
 }
@@ -4604,12 +4619,32 @@ mod tests {
                     "us-gaap",
                     "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
                 ),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageLimitedPartnershipUnitsOutstanding",
+                ),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageLimitedPartnershipAndGeneralPartnershipUnitsOutstandingBasic",
+                ),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
+                ),
             ],
             vec![
                 concept("us-gaap", "WeightedAverageNumberOfDilutedSharesOutstanding"),
                 concept(
                     "us-gaap",
                     "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+                ),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
+                ),
+                concept(
+                    "us-gaap",
+                    "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
                 ),
             ],
         ];
@@ -4694,6 +4729,18 @@ mod tests {
                 vec![
                     concept("us-gaap", "EarningsPerShareBasic"),
                     concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
+                    concept(
+                        "us-gaap",
+                        "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+                    ),
+                    concept(
+                        "us-gaap",
+                        "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasic",
+                    ),
+                    concept(
+                        "us-gaap",
+                        "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
+                    ),
                 ],
             ),
             (
@@ -4702,6 +4749,14 @@ mod tests {
                 vec![
                     concept("us-gaap", "EarningsPerShareDiluted"),
                     concept("us-gaap", "EarningsPerShareBasicAndDiluted"),
+                    concept(
+                        "us-gaap",
+                        "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+                    ),
+                    concept(
+                        "us-gaap",
+                        "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
+                    ),
                 ],
             ),
             (
@@ -8309,6 +8364,149 @@ mod tests {
         facts[1].context.dimensions = Dimensions::new([axis_and_member])
             .expect("Given one hardcoded axis and member, the creation should always succeed");
         facts
+    }
+
+    /// The values of Enterprise Products Partners for 2025, 0001061219-26-000006.
+    #[test]
+    fn should_give_the_diluted_earnings_per_share_when_a_partnership_reports_income_per_unit() {
+        let facts = facts_of(&[(
+            "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+            "2.66",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/earnings-per-share-diluted@1"),
+            BigDecimal::new(266.into(), 2),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_basic_average_shares_when_a_partnership_reports_its_average_units() {
+        let mut facts = facts_of(&[(
+            "WeightedAverageLimitedPartnershipUnitsOutstanding",
+            "2170000000",
+        )]);
+        facts[0].unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/weighted-average-shares-basic@1"),
+            BigDecimal::from(2_170_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_average_shares_when_a_partnership_reports_its_diluted_average_units()
+    {
+        let mut facts = facts_of(&[(
+            "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
+            "2191000000",
+        )]);
+        facts[0].unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/weighted-average-shares-diluted@1"),
+            BigDecimal::from(2_191_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The values of Energy Transfer for 2025, 0001276187-26-000013.
+    #[test]
+    fn should_give_the_basic_earnings_per_share_when_a_partnership_reports_income_per_unit() {
+        let facts = facts_of(&[(
+            "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+            "1.22",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/earnings-per-share-basic@1"),
+            BigDecimal::new(122.into(), 2),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareBasic.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// The values of Cheniere Energy Partners for 2025, 0001383650-26-000005.
+    #[test]
+    fn should_give_the_diluted_earnings_per_share_when_one_value_per_unit_is_basic_and_diluted() {
+        let facts = facts_of(&[(
+            "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
+            "5.17",
+        )]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/earnings-per-share-diluted@1"),
+            BigDecimal::new(517.into(), 2),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_earnings_per_share_when_the_filing_also_reports_income_per_unit() {
+        let facts = facts_of(&[
+            ("EarningsPerShareDiluted", "1.50"),
+            (
+                "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+                "1.40",
+            ),
+        ]);
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/earnings-per-share-diluted@1"),
+            BigDecimal::new(150.into(), 2),
+            Confidence::Exact,
+        )];
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareDiluted.element());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_earnings_per_share_when_the_income_is_per_unit_of_the_general_partner() {
+        let facts = facts_of(&[(
+            "NetIncomeLossPerOutstandingGeneralPartnershipUnitNetOfTax",
+            "1.40",
+        )]);
+
+        let expected_result: Vec<(RuleId, BigDecimal, Confidence)> = Vec::new();
+
+        let result = reported_values(&facts, PerShareConcept::EarningsPerShareBasic.element());
+
+        assert_eq!(result, expected_result);
     }
 
     /// The values of Monster Beverage for 2025.

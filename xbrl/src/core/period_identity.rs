@@ -56,7 +56,9 @@ const SHORT_YEAR_DAYS: i64 = 357;
 /// The two inputs must cover the same: both are filed totals, both a narrow part or a line total, both a parts
 /// total, or both confirmed values (see [`newest_filing`](super::dedup::newest_filing)). Nine months that report none of
 /// the line fit every year, but they never replace newer nine months. A pretax income of the alias rule and one of a
-/// proven part do not fit, because the standard element of the part leaves out the income of equity method investments. If the two do not fit, the rule takes the
+/// proven part do not fit, because the standard element of the part leaves out the income of equity method investments.
+/// A net income of the parent of the alias rule and one that replaces a filed total do not fit, because the filed one can hold
+/// the net income of all owners. If the two do not fit, the rule takes the
 /// newest other nine months that fit the year. If no filing reports them, it takes the newest year that
 /// fits the nine months. Without such a year, it derives nothing.
 ///
@@ -1129,6 +1131,88 @@ mod tests {
         ];
 
         let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_pretax_income_when_the_nine_months_leave_the_equity_income_out_of_a_reversed_year()
+     {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/proven-part/pretax-income@2",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/reversed-sign/pretax-income@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_no_net_income_of_the_parent_when_only_the_nine_months_replace_the_filed_total()
+    {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/replaced-total/net-income-attributable-to-parent@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/alias/net-income-attributable-to-parent@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_net_income_of_the_parent_when_both_values_replace_the_filed_total() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/replaced-total/net-income-attributable-to-parent@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/replaced-total/net-income-attributable-to-parent@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = vec![BigDecimal::from(33_000_000)];
+
+        let result = fourth_quarter_values(&candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_the_net_income_of_the_parent_when_the_nine_months_fill_a_gap() {
+        let candidates = vec![
+            with_rule(
+                dollar_tree_nine_months(&first_quarterly_report(), "67000000"),
+                "us-gaap/proven-part/net-income-attributable-to-parent@1",
+            ),
+            with_rule(
+                dollar_tree_year(&first_annual_report(), "100000000"),
+                "us-gaap/alias/net-income-attributable-to-parent@1",
+            ),
+        ];
+
+        let expected_result: Vec<BigDecimal> = vec![BigDecimal::from(33_000_000)];
 
         let result = fourth_quarter_values(&candidates);
 
