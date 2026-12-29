@@ -35,8 +35,9 @@ also files this number with elements of its own.
 6. **The other rules for earnings per share read the elements too.** One amount counts as basic and diluted if its label names both
    ([ADR 0215](0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). If the filing gives the amount only per class on the
    axis `ClassOfStock`, the rule of [ADR 0204](0204-earnings-per-share-of-a-share-class.md) applies, with the classes that it names.
-7. **The newest filing counts, also if it moves from shares to units.** Every other figure follows this rule. A scope changes one known
-   value, so it is not worth a new variant.
+7. **The newest filing counts, also if it moves from shares to units.** An amount per unit for the whole company has no scope, so it
+   replaces an older amount per share. A scope changes one known value, so it is not worth a new variant. An amount from the class
+   rule of decision 6 keeps the scope `PerShareClass`, so it gives way to an older amount for the whole company.
 
 ## Options Considered
 
