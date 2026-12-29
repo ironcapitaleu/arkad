@@ -49,7 +49,7 @@ pub enum AnswerKeyError {
     /// The rows of one part do not all have the same goal, or only some of them have one.
     #[error("[ConflictingGoal] The rows of the part '{part}' do not all have the same goal")]
     ConflictingGoal {
-        /// The part of the benchmark.
+        /// The part of the benchmark, or a blank text for the rows without a part.
         part: String,
     },
     /// The text has no row below the header.

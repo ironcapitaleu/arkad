@@ -143,8 +143,8 @@ byId("scores").innerHTML = [
 const rest = rows.some((row) => row.part) ? "Figures without a part" : "All figures";
 const parts = [...groups(rows.filter((row) => row.goal != null), (row) => row.part)].map(([name, list]) =>
   ({ name: name || rest, goal: list[0].goal, count: counts(list) }));
-const lowest = Math.min(...parts.filter(({ count }) => count.inKey)
-  .flatMap(({ goal, count }) => [goal, (100 * count.correct) / count.inKey]));
+const lowest = Math.min(...parts.flatMap(({ goal, count }) =>
+  (count.inKey ? [goal, (100 * count.correct) / count.inKey] : [goal])));
 const start = Math.max(0, Math.min(90, Math.floor(lowest / 10) * 10));
 const position = (value) => (100 * (value - start)) / (100 - start);
 const track = (name, part, whole, goal) => `<div>${name} <b>${percent(part, whole)}</b>

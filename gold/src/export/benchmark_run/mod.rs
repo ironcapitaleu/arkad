@@ -237,19 +237,14 @@ mod tests {
         let store = RecordingReleaseStore::new();
         let build_id = BuildId::new("run_1")
             .expect("Given a hardcoded valid build ID, the creation should always succeed");
+        let day = date(2026, 12, 28);
         let report = report();
 
         let expected_result = Some(r#"{"name":"D2""#.to_owned());
 
-        write_benchmark_report(
-            &store,
-            Benchmark::D2,
-            &build_id,
-            date(2026, 12, 28),
-            &report,
-        )
-        .await
-        .expect("Given a recording store, the write should always succeed");
+        write_benchmark_report(&store, Benchmark::D2, &build_id, day, &report)
+            .await
+            .expect("Given a recording store, the write should always succeed");
         let result = store
             .objects()
             .into_iter()

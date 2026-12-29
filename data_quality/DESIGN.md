@@ -216,7 +216,8 @@ lacks one of the facts or rules, the cells are blank.
 
 With a fourth path, the example also writes an HTML page for people. The page shows the scores, the goal of each part,
 the score of each figure, the figures that fail with their `note`, and the source of every figure. The fifth argument is
-the name of the benchmark in the heading of the page. `page.html` holds its layout and its
+the name of the benchmark in the heading of the page. Without it, the heading says `of a local run`. If you store the
+page, pass the name, such as `D2`. `page.html` holds its layout and its
 script. The page needs no network.
 
 ## Known False Hits
