@@ -1,0 +1,122 @@
+[
+  {
+    "cik": "0001000011",
+    "concept": "NetIncome",
+    "period_start": "2025-04-01",
+    "period_end": "2025-06-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 20,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "NetIncome",
+    "period_start": "2025-04-01",
+    "period_end": "2025-09-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 45,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "NetIncome",
+    "period_start": "2025-07-01",
+    "period_end": "2025-09-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 25,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "NetIncome",
+    "period_start": "2025-04-01",
+    "period_end": "2025-12-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 60,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "NetIncome",
+    "period_start": "2026-01-01",
+    "period_end": "2026-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 15,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "Revenue",
+    "period_start": "2025-04-01",
+    "period_end": "2025-06-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 100,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "Revenue",
+    "period_start": "2025-04-01",
+    "period_end": "2025-09-30",
+    "quarters": 2,
+    "unit": "USD",
+    "value": 210,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "Revenue",
+    "period_start": "2025-07-01",
+    "period_end": "2025-09-30",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 110,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "Revenue",
+    "period_start": "2025-04-01",
+    "period_end": "2025-12-31",
+    "quarters": 3,
+    "unit": "USD",
+    "value": 330,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  },
+  {
+    "cik": "0001000011",
+    "concept": "Revenue",
+    "period_start": "2026-01-01",
+    "period_end": "2026-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": 90,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0001000011-26-000001",
+    "computed_at": "2026-12-24T07:00:00Z"
+  }
+]
