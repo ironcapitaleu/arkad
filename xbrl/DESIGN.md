@@ -1065,11 +1065,12 @@ Some filers report their own revenue lines and no concept of the alias list or t
   `resolve_aliases` and before the line sum, on durations without dimensions. It fills a period that has no candidate of
   `Revenue`. A part is proven if one role of the calculation linkbase holds a chain of sums from it to a concept of
   `OperatingIncome`. In each sum of the chain, the part or the sum below has the weight 1. Each other line
-  with a weight above zero has no value or the value zero, and no conflict. The one exception
-  is a gain in the sum of the operating income. Its name holds the word `Gain` and not the word `Revenue`. It stands
+  with a weight above zero has no value or the value zero, and no conflict. The exceptions
+  are a gain and other operating income in the sum of the operating income. The name of a gain holds the word `Gain`. The
+  name of other operating income starts with `OtherOperatingIncomeExpense`. Neither name holds the word `Revenue`. The line stands
   after a cost line with a value other than zero, in the order of the linkbase. The lines also give the filed value of the
   sum, within the rounding. A filing without a calculation linkbase gives no proven part
-  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md)).
+  ([ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md), with Amendments 3 and 5).
 - **Stray total.** A filer can report `Revenues` for an amount that is not the revenue of its income statement. Burlington
   Northern Santa Fe reports 105 million USD for 2025 as a side amount. Its revenue is 23,421 million. A proven part replaces
   the filed total of the period if both values differ by more than the rounding, and if the calculation uses no filed
@@ -1093,8 +1094,8 @@ Some filers report their own revenue lines and no concept of the alias list or t
   calculation adds it to a result with the weight 1. A result is the gross profit, the operating income, or the pretax
   income. The line must be the only revenue with a value that the calculation adds to a result, and each role of the
   linkbase must agree. No other concept of the revenue can stand on the way, because the line is then only one line of that
-  revenue. A part must also be the only addition in each sum, apart from gains after the costs. The sums do not have to add
-  up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
+  revenue. A part must also be the only addition in each sum, apart from gains and other operating income after the costs.
+  The sums do not have to add up. If no line passes, the zero stays. Logiq shows a revenue of zero in its income statement, and the revenue of the
   business that it sold only in a note
   ([ADR 0196](../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)).
 - **Part that counts only with the proof.** `RegulatedOperatingRevenue` is in `PartAliases::parts_only_proven`. The part

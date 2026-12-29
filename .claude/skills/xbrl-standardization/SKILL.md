@@ -52,7 +52,7 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - A filed revenue of zero gives way to the only revenue that the calculation linkbase of the filer adds to its gross profit
      or income (`core::zero_revenue`)
    - If another part blocks the revenue part, `core::proven_part` reads the calculation linkbase of the filer. The
-     part counts if it is the only addition on the way to the operating income, apart from gains after the costs
+     part counts if it is the only addition on the way to the operating income, apart from gains and other operating income after the costs
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. It also replaces a
      revenue of the part rule that is one line of it, if one filed sum shows this. A blocked
