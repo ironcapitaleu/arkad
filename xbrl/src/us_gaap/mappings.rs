@@ -569,11 +569,25 @@ pub const EARNINGS_PER_SHARE_BASIC_RULE: &str = "us-gaap/alias/earnings-per-shar
 /// The ID of the alias rule of [`PerShareConcept::EarningsPerShareDiluted`].
 pub const EARNINGS_PER_SHARE_DILUTED_RULE: &str = "us-gaap/alias/earnings-per-share-diluted@1";
 /// The elements of [`PerShareConcept::EarningsPerShareBasic`], in priority order.
-pub const EARNINGS_PER_SHARE_BASIC: &[&str] =
-    &["EarningsPerShareBasic", "EarningsPerShareBasicAndDiluted"];
+///
+/// A partnership has units in place of shares, so its net income per limited partnership unit comes after the elements for
+/// shares. The net income per unit of the general partner alone is not in the list.
+pub const EARNINGS_PER_SHARE_BASIC: &[&str] = &[
+    "EarningsPerShareBasic",
+    "EarningsPerShareBasicAndDiluted",
+    "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+    "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasic",
+    "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
+];
 /// The elements of [`PerShareConcept::EarningsPerShareDiluted`], in priority order.
-pub const EARNINGS_PER_SHARE_DILUTED: &[&str] =
-    &["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"];
+///
+/// The elements for units follow the rule of [`EARNINGS_PER_SHARE_BASIC`].
+pub const EARNINGS_PER_SHARE_DILUTED: &[&str] = &[
+    "EarningsPerShareDiluted",
+    "EarningsPerShareBasicAndDiluted",
+    "NetIncomeLossNetOfTaxPerOutstandingLimitedPartnershipUnitDiluted",
+    "NetIncomeLossPerOutstandingLimitedPartnershipAndGeneralPartnershipUnitBasicAndDiluted",
+];
 /// The ID of the share class rule of [`PerShareConcept::EarningsPerShareBasic`].
 pub const EARNINGS_PER_SHARE_BASIC_CLASS_RULE: &str =
     "us-gaap/share-class/earnings-per-share-basic@1";
@@ -1156,12 +1170,15 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         false,
     ),
     // `WeightedAverageNumberOfShareOutstandingBasicAndDiluted` is one value for both, as for
-    // earnings per share.
+    // earnings per share. The units of a partnership come after the shares, also as for earnings per share.
     ConceptDefinition::new(
         AverageSharesConcept::WeightedAverageSharesBasic.element(),
         &[
             "WeightedAverageNumberOfSharesOutstandingBasic",
             "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+            "WeightedAverageLimitedPartnershipUnitsOutstanding",
+            "WeightedAverageLimitedPartnershipAndGeneralPartnershipUnitsOutstandingBasic",
+            "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
         ],
         WEIGHTED_AVERAGE_SHARES_BASIC_RULE,
         false,
@@ -1171,6 +1188,8 @@ pub const OPTIONAL_CONCEPTS: &[ConceptDefinition] = &[
         &[
             "WeightedAverageNumberOfDilutedSharesOutstanding",
             "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+            "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
+            "WeightedAverageNumberOfLimitedPartnershipAndGeneralPartnershipUnitOutstandingBasicAndDiluted",
         ],
         WEIGHTED_AVERAGE_SHARES_DILUTED_RULE,
         false,
