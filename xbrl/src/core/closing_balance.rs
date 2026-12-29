@@ -153,18 +153,24 @@ mod tests {
     const FEDERAL_FUNDS: &str = "FederalFundsSold";
     const RESELL_AGREEMENTS: &str = "SecuritiesPurchasedUnderAgreementsToResell";
     const CLOSING_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+    const OTHER_CLOSING_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations";
     const CLOSING_RULE: &str = "us-gaap/closing-balance/cash-and-equivalents@1";
 
-    /// Returns one fact for each concept and value in million USD, all at the end of 2025.
+    /// Returns one fact for each concept and value in million USD, all at the end of 2025. A second value of a concept is
+    /// another copy of the fact.
     fn facts(rows: &[(&str, i64)]) -> Vec<AsIsFact> {
         let filing = source("0000000001-26-000001", date(2026, 2, 25));
         let family = NamespaceFamily::new("us-gaap")
             .expect("Given a hardcoded prefix, the creation should always succeed");
         rows.iter()
-            .map(|(name, value)| {
+            .enumerate()
+            .map(|(place, (name, value))| {
+                let copies = rows[..place].iter().filter(|(other, _)| other == name);
                 let mut row = fact(&filing, "Assets", &format!("{value}000000"));
                 row.concept = ConceptName::new(family.clone(), *name)
                     .expect("Given a hardcoded local name, the creation should always succeed");
+                row.copy_rank = u16::try_from(copies.count())
+                    .expect("Given a few rows, the count should always fit");
                 row.context.period = Period::Instant {
                     end: date(2025, 12, 31),
                 };
@@ -235,6 +241,72 @@ mod tests {
         ];
 
         let expected_result = vec![(BigDecimal::from(950), CLOSING_RULE.to_string())];
+
+        let result = cash(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_narrow_part_when_the_sum_with_the_resell_agreements_is_the_closing_cash()
+    {
+        let rows = [
+            (DUE_FROM_BANKS, 40),
+            (RESELL_AGREEMENTS, 10),
+            (CLOSING_CASH, 50),
+        ];
+
+        let expected_result = vec![(BigDecimal::from(50), CLOSING_RULE.to_string())];
+
+        let result = cash(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_other_closing_cash_when_the_filing_does_not_report_the_first_one() {
+        let rows = [
+            (DUE_FROM_BANKS, 40),
+            (DEPOSITS, 900),
+            (OTHER_CLOSING_CASH, 40),
+        ];
+
+        let expected_result = vec![(BigDecimal::from(40), CLOSING_RULE.to_string())];
+
+        let result = cash(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_line_total_when_the_closing_cash_has_a_conflict() {
+        let rows = [
+            (DUE_FROM_BANKS, 40),
+            (DEPOSITS, 900),
+            (CLOSING_CASH, 40),
+            (CLOSING_CASH, 60),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(940),
+            "us-gaap/total/cash-and-equivalents@1".to_string(),
+        )];
+
+        let result = cash(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_filed_total_has_a_conflict() {
+        let rows = [
+            (CASH, 940),
+            (CASH, 950),
+            (DUE_FROM_BANKS, 40),
+            (CLOSING_CASH, 40),
+        ];
+
+        let expected_result = Vec::new();
 
         let result = cash(&rows);
 

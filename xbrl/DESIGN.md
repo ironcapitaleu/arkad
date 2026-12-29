@@ -2744,8 +2744,8 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports no total, both children, and no blocking line of its cash,
-  their sum is `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
+- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). Without that proof,
+  the sum of both children is `CashAndEquivalents` if the bank reports both and no blocking line ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
   without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
@@ -4403,7 +4403,9 @@ value is higher, this table decides:
   counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as
   `InterestExpenseNonoperating` and `RevenueFromContractWithCustomerExcludingAssessedTax`.
-- A line total or a narrow part above the filed total wins, because a total cannot be lower than its
+- A line total or a narrow part always gives way to the closing cash of a bank, `us-gaap/closing-balance/cash-and-equivalents@1`. The
+  closing cash can prove that a line, such as the deposits in banks, is no cash.
+- A line total or a narrow part above any other filed total wins, because a total cannot be lower than its
   part. PepsiCo files 500 million USD as its intangible assets of 2025, and the lines of the next
   filing give 15,066.
 - The kept total has `restated` only if a filing before it reports another value.

@@ -30,9 +30,9 @@ pub trait BalanceLineRules: Taxonomy {
 /// The rule that takes a line of the balance sheet with another element, or only per group of entities, as one standard
 /// concept.
 ///
-/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it, and
+/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`, and
-/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) its `closing`.
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies its `closing`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.

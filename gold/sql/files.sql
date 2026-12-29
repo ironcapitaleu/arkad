@@ -734,7 +734,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/closing-balance/cash-and-equivalents@1',
       'Cash at the end of the period, from the cash flow statement',
-      'The filing of a bank reports no total. Its cash and due from banks, alone or with other lines, equals this amount.'
+      'The filing reports no total. Its cash and due from banks, alone or with other lines, equals this amount.'
     ),
     STRUCT(
       'us-gaap/total/cash-and-equivalents@1',

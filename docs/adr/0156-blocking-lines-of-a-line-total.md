@@ -136,7 +136,8 @@ sold, and we show no cash (0000706863-26-000073).
 3. **It fills a gap, or replaces a narrow part or a line total.** It never replaces a filed total. If nothing is proven,
    each value stays as it is.
 4. **The rule has its own ID, `us-gaap/closing-balance/cash-and-equivalents@1`, and its value has no scope.** So it counts as a
-   filed total.
+   filed total. A narrow part or a line total of a newer filing always gives way to it, also if it is higher. No filing of the
+   measurement has this case.
 
 This replaces the consequence below that the cash of a bank can be larger than its closing cash, for each bank with a proof.
 
@@ -156,7 +157,12 @@ On no date did two different sets of lines equal the closing cash.
 - The cash of M&T Bank for this date goes from 21,425 to 2,128 million USD. Northern Trust goes from 6,622 to 4,677 for the end of
   2024 (0000073124-25-000235).
 - A bank whose closing cash holds another line, such as restricted cash, keeps its value or its gap.
-- No score of a benchmark falls, and no correct figure changes.
+- The benchmark D2 has 4 figures that the rule changes or fills, and each new value equals the answer key. D1 has none. This
+  comes from the script, not from a run of the benchmark.
+- The deposits in banks stay below the cash in the layout. If the closing cash leaves them out, the row "Other cash" is negative.
+  The rule adds 33 such banks to 5 with a filed total. STA-1210 moves the deposits, and must come before a full replay.
+- `mirror_filed_amounts` gets the second element of the closing cash. Units from before this change get it only from a run of the
+  gold build in the mode `full`.
 - `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.
 - The script was not committed. A replay of the same amounts through `add_closing_balances` gave the same result as the script on
   each date.
