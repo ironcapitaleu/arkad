@@ -230,9 +230,10 @@ linkbase of each filing proves the sum of that filing. The one exception is the 
 
 Nine months of the kind `none-reported` fit a year of every kind. The TTM does not compare the kinds of the other
 quarters. A pretax income of the kind `alias` can hold the income of equity method investments. One of the kind `proven-part`
-leaves it out. The exceptions are a line that the filer names itself and a standard element that a label names. These two kinds never fit.
-A value of the rule `us-gaap/reversed-sign/pretax-income@1` counts as one of the kind `alias`
-([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A net income of the parent of the kind `alias` can hold the
+leaves it out. The exceptions are a line that the filer names itself and a standard element that a label names. These two kinds never fit
+([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)). A value of the rule
+`us-gaap/reversed-sign/pretax-income@1` counts as one of the kind `alias`
+([ADR 0217](../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A net income of the parent of the kind `alias` can hold the
 net income of all owners. One of the kind `replaced-total` does not. These two kinds never fit
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.

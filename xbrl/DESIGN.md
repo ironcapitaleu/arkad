@@ -4139,7 +4139,8 @@ year-to-date only. The result has confidence `Derived`.
 - Second, a filed total, a narrow part or line total, and a parts total are of three kinds. If the two inputs are of
   two kinds and not both are confirmed, the rule replaces one of them with a value that fits, or derives nothing ("Weaker Value of a Newer Filing").
   The same holds for a pretax income of the alias rule and one of the proven part, because the standard element of the
-  part leaves out the income of equity method investments. The same holds for a filed net income of the parent and one that
+  part leaves out the income of equity method investments. A value of the rule `us-gaap/reversed-sign/pretax-income@1` counts as
+  one of the alias rule. A filed net income of the parent also does not fit one that
   replaces a filed total.
 - With the original year, the four quarters can differ in total from the restated year. The Q4 names
   the filing of the original year in its `inputs`. The original year has no `restated`, so the Q4 has it
