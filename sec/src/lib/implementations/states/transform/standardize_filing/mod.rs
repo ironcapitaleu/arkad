@@ -50,6 +50,7 @@ use xbrl::adapter::edgar::registrant::FilerFacts;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
+use xbrl::core::closing_balance::add_closing_balances;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::entity_split::add_split_lines;
 use xbrl::core::filed_sum::add_filed_sums;
@@ -110,7 +111,7 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
-    /// the equity of the parent, the flow parts, the balance line, the entity split, the shared amount, the value per
+    /// the equity of the parent, the flow parts, the closing balance, the balance line, the entity split, the shared amount, the value per
     /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
@@ -144,7 +145,8 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let lined = add_balance_lines(flows, &copies, &self.input.filed_sums, registry);
+        let closed = add_closing_balances(flows, &copies, registry);
+        let lined = add_balance_lines(closed, &copies, &self.input.filed_sums, registry);
         let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
         let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
         let classed = add_class_values(shared, &copies, registry);

@@ -15,6 +15,7 @@
 //! - [`candidate`]: The value one filing gives for one standard concept.
 //! - [`chronology`]: The gap check over time.
 //! - [`closed_group`]: The derivation of a member of a closed group of the roll-up tree.
+//! - [`closing_balance`]: The line of the balance sheet that the closing balance of the cash flow statement gives.
 //! - [`concept`]: Concept names, namespace families, and namespaces.
 //! - [`confidence`]: How a standardized value was resolved.
 //! - [`contradicted_total`]: The filed totals of the costs that hold only some lines.
@@ -79,6 +80,7 @@ mod cash_balance;
 mod check_tolerance;
 pub mod chronology;
 pub mod closed_group;
+pub mod closing_balance;
 pub mod concept;
 pub mod confidence;
 pub mod contradicted_total;
