@@ -52,6 +52,13 @@ const PROOFS: [(CanonicalElementKind, Proof); 4] = [
 /// lowercase.
 const OTHER_OWNERS: [&str; 4] = ["noncontrolling", "non-controlling", "minority", "subsidiar"];
 
+/// The texts of [`OTHER_OWNERS`] that name the owners themselves, in lowercase.
+const NONCONTROLLING_OWNERS: [&str; 3] = ["noncontrolling", "non-controlling", "minority"];
+
+/// The texts in the name or the label of a line that name temporary equity, in lowercase. The parent can also have such equity,
+/// such as the redeemable shares of a blank check company.
+const TEMPORARY_EQUITY: [&str; 2] = ["temporaryequity", "temporary equity"];
+
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
 /// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
 /// interests, so this rule then gives no value.
@@ -189,6 +196,11 @@ impl Proof {
 /// does a line that is no share of the net income, such as an accretion, a change in a redemption value, or a deemed
 /// dividend.
 ///
+/// It also replaces a filed net income of the parent that is the net income of all owners. That is so if the net income
+/// has the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
+/// 452.0 million USD for 2023 with both elements, and "Net (loss) income attributable to Olin Corporation" of 460.2 million.
+/// If the net income of all owners has no candidate, the filed amount becomes its candidate.
+///
 /// The effect of exchange rates is proven if one sum adds it to the change in cash with the weight 1 and passes test 3.
 /// No sum of the filer adds another part of the effect that has a value. No other line of the sum with a value is or
 /// holds an effect, by its name or by the sums of the filer below it. For example, Restaurant Brands International Limited
@@ -255,9 +267,7 @@ pub fn add_proven_parts(
                                 },
                             )
                         }),
-                        Proof::LeftOf(_) => first_part(whole, values, |part| {
-                            is_left_of(part, targets, &sums, values, labels)
-                        }),
+                        Proof::LeftOf(_) => income_left_of(whole, targets, &sums, values, labels),
                         Proof::OnlyEffectOf(_) => first_part(whole, values, |part| {
                             is_only_effect_of(part, whole, targets, &sums, values)
                         }),
@@ -267,23 +277,31 @@ pub fn add_proven_parts(
                     else {
                         continue;
                     };
-                    match taken.entry(candidate.series_key()) {
-                        Entry::Vacant(entry) => {
-                            entry.insert(candidates.len());
-                            candidates.push(candidate);
-                        }
-                        Entry::Occupied(entry) => {
-                            let present = &mut candidates[*entry.get()];
-                            let is_stray_total = || {
-                                is_other_total(present, &candidate, whole)
-                                    && !leads_any(&whole.concepts, &incomes, &sums, values)
-                                    && !uses_a_total(whole, &candidate, &incomes, &sums, values)
+                    match taken.get(&candidate.series_key()).copied() {
+                        None => add_if_missing(candidate, &mut candidates, &mut taken),
+                        Some(position) => {
+                            let present = &mut candidates[position];
+                            let gives_way = match proof {
+                                Proof::LeadsTo(_) => is_stray_total_or_line(
+                                    present, &candidate, whole, &incomes, &sums, values,
+                                ),
+                                Proof::LeftOf(_) => {
+                                    is_other_total(present, &candidate, whole)
+                                        && income_of_all_owners(whole, targets, values).is_some()
+                                }
+                                Proof::Bears(_) | Proof::OnlyEffectOf(_) => false,
                             };
-                            if matches!(proof, Proof::LeadsTo(_))
-                                && (is_stray_total()
-                                    || is_line_of(present, &candidate, whole, &sums, values))
-                            {
+                            if gives_way {
                                 *present = candidate;
+                                if matches!(proof, Proof::LeftOf(_)) {
+                                    let total = income_of_all_owners(whole, targets, values)
+                                        .and_then(|(line, reported)| {
+                                            self::candidate(plugin, target, key, line, reported)
+                                        });
+                                    if let Some(total) = total {
+                                        add_if_missing(total, &mut candidates, &mut taken);
+                                    }
+                                }
                             }
                         }
                     }
@@ -310,6 +328,34 @@ pub(super) fn incomes_of(plugin: &dyn Taxonomy) -> Vec<ConceptName> {
         aliases.concepts.iter().chain(parts).cloned()
     })
     .collect()
+}
+
+/// Adds `candidate` to `candidates` if `taken`, the position of each series, has no candidate of its series.
+fn add_if_missing(
+    candidate: Candidate,
+    candidates: &mut Vec<Candidate>,
+    taken: &mut BTreeMap<SeriesKey, usize>,
+) {
+    if let Entry::Vacant(entry) = taken.entry(candidate.series_key()) {
+        entry.insert(candidates.len());
+        candidates.push(candidate);
+    }
+}
+
+/// Returns `true` if `present` gives way to `proven`, the part that leads to one of `incomes`. It does if it is a filed total
+/// that no income uses, or a line of `proven`.
+fn is_stray_total_or_line(
+    present: &Candidate,
+    proven: &Candidate,
+    whole: &ConceptAliases,
+    incomes: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+) -> bool {
+    let is_stray_total = is_other_total(present, proven, whole)
+        && !leads_any(&whole.concepts, incomes, sums, values)
+        && !uses_a_total(whole, proven, incomes, sums, values);
+    is_stray_total || is_line_of(present, proven, whole, sums, values)
 }
 
 /// Returns `true` if `present` is a filed total of `whole` with another value than `proven`. Two values that agree
@@ -570,6 +616,56 @@ fn is_taxed(
         .any(|(sum, arcs)| subtracts_from(line, expenses, arcs) && adds_up(sum, arcs, values))
 }
 
+/// Returns the first part of `whole`, the net income of the parent, that a sum gives from the net income of all owners less the
+/// shares of the other owners, with its value. The sum starts from one of `totals`, or from a concept of `whole` that
+/// holds the net income of all owners.
+fn income_left_of<'a>(
+    whole: &'a ConceptAliases,
+    totals: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'a>,
+    labels: &LineLabels,
+) -> Option<(&'a ConceptName, Reported<'a>)> {
+    let filed_as_parent = income_of_all_owners(whole, totals, values);
+    let incomes: Vec<ConceptName> = totals
+        .iter()
+        .chain(filed_as_parent.map(|(line, _)| line))
+        .cloned()
+        .collect();
+    first_part(whole, values, |part| {
+        is_left_of(part, &incomes, sums, values, labels)
+    })
+}
+
+/// Returns the first concept of `whole`, the net income of the parent, that holds the net income of all owners, with its
+/// value. `totals` holds the concepts of the net income of all owners. [`holds_the_income_of_all_owners`] says when it does.
+fn income_of_all_owners<'a>(
+    whole: &'a ConceptAliases,
+    totals: &[ConceptName],
+    values: &Values<'a>,
+) -> Option<(&'a ConceptName, Reported<'a>)> {
+    whole
+        .concepts
+        .iter()
+        .filter_map(|line| Some((line, (*values.get(line)?)?)))
+        .find(|(line, _)| holds_the_income_of_all_owners(line, totals, values))
+}
+
+/// Returns `true` if `line` has a value, and no concept of `totals` has another value or a conflict.
+fn holds_the_income_of_all_owners(
+    line: &ConceptName,
+    totals: &[ConceptName],
+    values: &Values<'_>,
+) -> bool {
+    let Some(Some(income)) = values.get(line) else {
+        return false;
+    };
+    totals
+        .iter()
+        .filter_map(|total| values.get(total))
+        .all(|total| total.is_some_and(|total| total.value == income.value))
+}
+
 /// Returns `true` if a sum of `sums` gives `part` from one of `incomes`, and each other line with a value belongs to other
 /// owners.
 fn is_left_of(
@@ -588,7 +684,10 @@ fn is_left_of(
                     .iter()
                     .map(|arc| &arc.child)
                     .filter(|line| !incomes.contains(line) && is_not_zero(line, values))
-                    .all(|line| belongs_to_other_owners(line, labels))
+                    .all(|line| {
+                        belongs_to_other_owners(line, labels)
+                            && !can_be_temporary_equity_of_the_parent(line, labels)
+                    })
                 && adds_up(part, arcs, values)
         })
 }
@@ -666,6 +765,14 @@ pub(super) fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -
     names_one_of(line, labels, &OTHER_OWNERS)
         && !names_one_of(line, labels, &NO_SHARE_OF_OTHERS)
         && (!names_one_of(line, labels, &["prefer"]) || names_one_of(line, labels, &["subsidiar"]))
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of [`TEMPORARY_EQUITY`], and none holds a text of
+/// [`NONCONTROLLING_OWNERS`]. For example, a blank check company files the accretion of its redeemable shares as
+/// `TemporaryEquityInterestInSubsidiaryEarnings`.
+fn can_be_temporary_equity_of_the_parent(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &TEMPORARY_EQUITY)
+        && !names_one_of(line, labels, &NONCONTROLLING_OWNERS)
 }
 
 /// Returns `true` if the name or a label of `line` holds a text of [`OTHER_OWNERS`]. Unlike [`belongs_to_other_owners`],
@@ -3448,6 +3555,269 @@ mod tests {
         )];
 
         let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_income_of_the_parent_when_it_equals_the_income_of_all_owners() {
+        let facts = [
+            ("ProfitLoss", 452),
+            ("NetIncomeLoss", 452),
+            (NONCONTROLLING, -8),
+            (FOR_COMMON, 460),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(460),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_income_of_the_parent_when_the_sum_starts_from_it() {
+        let facts = [
+            ("NetIncomeLoss", 148),
+            (NONCONTROLLING, -2),
+            (FOR_COMMON, 150),
+        ];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(150),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_sum_starts_from_it_and_the_income_of_all_owners_differs()
+     {
+        let facts = [
+            ("ProfitLoss", 25),
+            ("NetIncomeLoss", 22),
+            (NONCONTROLLING, 12),
+            (FOR_COMMON, 10),
+        ];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(22),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_sum_subtracts_a_preferred_dividend_of_the_parent()
+     {
+        let facts = [("NetIncomeLoss", 100), (PREFERRED, 4), (FOR_COMMON, 96)];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, PREFERRED, -1),
+        ];
+        let labels = labels(&[(PREFERRED, "Preferred stock dividends")]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_sum_does_not_give_the_income_for_common_shareholders()
+     {
+        let facts = [
+            ("ProfitLoss", 452),
+            ("NetIncomeLoss", 452),
+            (NONCONTROLLING, -8),
+            (FOR_COMMON, 444),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(452),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_of_all_owners_when_the_filed_income_of_the_parent_gives_way() {
+        let facts = [
+            ("NetIncomeLoss", 148),
+            (NONCONTROLLING, -2),
+            (FOR_COMMON, 150),
+        ];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(148),
+            "us-gaap/proven-part/net-income@1".to_string(),
+        )];
+
+        let result = candidates_of(IncomeStatementConcept::NetIncome, &facts, &arcs(&sums));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_income_for_common_shareholders_is_equal()
+    {
+        let facts = [
+            ("ProfitLoss", 452),
+            ("NetIncomeLoss", 452),
+            (NONCONTROLLING, 0),
+            (FOR_COMMON, 452),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(452),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_income_of_all_owners_has_two_values() {
+        let facts = [
+            ("ProfitLoss", 140),
+            ("ProfitLoss", 141),
+            ("NetIncomeLoss", 148),
+            (NONCONTROLLING, -2),
+            (FOR_COMMON, 150),
+        ];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(148),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_sum_adds_the_share_of_temporary_equity()
+    {
+        let facts = [
+            ("NetIncomeLoss", -114),
+            ("TemporaryEquityInterestInSubsidiaryEarnings", -9),
+            (FOR_COMMON, -123),
+        ];
+        let sums = [
+            (FOR_COMMON, "NetIncomeLoss", 1),
+            (FOR_COMMON, "TemporaryEquityInterestInSubsidiaryEarnings", 1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(-114),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_for_common_shareholders_when_the_label_of_the_temporary_equity_names_a_noncontrolling_interest()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            ("TemporaryEquityNetIncome", 10),
+            (FOR_COMMON, 80),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, "TemporaryEquityNetIncome", -1),
+        ];
+        let labels = labels(&[(
+            "TemporaryEquityNetIncome",
+            "Net income attributable to redeemable noncontrolling interests",
+        )]);
+
+        let expected_result = vec![(
+            BigDecimal::from(80),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_all_owners_when_the_filed_income_of_the_parent_gives_way() {
+        let facts = [
+            ("ProfitLoss", 452),
+            ("NetIncomeLoss", 452),
+            (NONCONTROLLING, -8),
+            (FOR_COMMON, 460),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, NONCONTROLLING, -1),
+        ];
+
+        let expected_result = vec![(
+            BigDecimal::from(452),
+            "us-gaap/alias/net-income@1".to_string(),
+        )];
+
+        let result = candidates_of(IncomeStatementConcept::NetIncome, &facts, &arcs(&sums));
 
         assert_eq!(result, expected_result);
     }
