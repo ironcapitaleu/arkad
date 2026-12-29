@@ -101,6 +101,7 @@ committed.
 
 - This amendment ends the consequence that a company with three or more classes that differ has no value, if class A passes decision 4.
 - Visa gets only its diluted amount. Its basic number of class A shares leaves the other classes out.
-- Berkshire Hathaway gets the basic amount of its class A, 46,563 USD for 2025 (0001193125-26-083899). It files no diluted one.
+- Berkshire Hathaway gets the basic amount of its class A, 24,889 USD for the first half of 2026 (0001193125-26-341032). It files no
+  diluted one.
 - A fund whose classes differ, and a company with tracking stocks, still have no value.
 - `TRANSFORM_VERSION` goes to 82. Stored units get the values only after a full replay.
