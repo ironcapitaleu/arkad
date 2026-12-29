@@ -130,14 +130,15 @@ impl Proof {
     }
 }
 
-/// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total or a smaller part.
+/// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total, a smaller part, or a net
+/// income of the parent that holds the net income of all owners.
 ///
 /// The concepts are the revenue, the pretax income, the net income of the parent, and the effect of exchange rates on
 /// cash. `sums` is the calculation linkbase of the filer. It proves that the part is the whole. `labels` holds the labels
 /// of its totals and lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
-/// stays as it is, apart from a stray total and a smaller part. The parts are tried in their order, then the parts of
+/// stays as it is, apart from these three cases. The parts are tried in their order, then the parts of
 /// [`PartAliases::parts_only_proven`](super::taxonomy::reference::PartAliases::parts_only_proven).
 ///
 /// A part of the revenue is proven if one role of the linkbase holds a chain of sums from the part to the
