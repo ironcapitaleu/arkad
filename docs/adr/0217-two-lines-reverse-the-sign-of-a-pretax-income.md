@@ -49,14 +49,14 @@ All 37 periods were read one by one. In each one, only the pretax income has the
 ## Consequences
 
 - The company file shows these values with the opposite of the filed sign. Most of them become a loss. Those of Regentis Biomaterials and Huize
-  become a profit. The list of filed facts next to it still has the filed sign, and the text of the
-  rule explains the difference.
+  become a profit. The list of filed facts next to each value still has the filed sign, and the text of
+  the rule explains the difference.
 - A fourth quarter from a reversed year has no provenance, because its filed facts do not add up to it.
 - A reversed proven part has the same rule as another reversed part. So a year and nine months of two bases can give a fourth quarter there. The
   measurement did not count this case.
 - The rule does not correct a net income with the wrong sign.
 - **Benchmark.** The comparison read the pretax income of each benchmark company. No score falls, and no correct figure changes.
-- `TRANSFORM_VERSION` goes to 83. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 84. Stored units get the values only after a full replay.
 
 ## Open Questions
 

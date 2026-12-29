@@ -594,7 +594,7 @@ pub struct FilingRows {
   its label says that it is the income before the income tax (Amendment 3 of the same ADR). A unit of `transform_version`
   59 or later holds these values.
 - A filed pretax income gets the other sign if the operating income and the net income of the filing prove it
-  ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 83 or later
+  ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 84 or later
   holds these values. A unit of an older version has the filed sign, until a full replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
