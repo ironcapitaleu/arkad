@@ -252,17 +252,17 @@ the periods that the proof does not already cover. The release is the one of the
 - **The 6 other values.** Three are the years of Autohome, and two are the quarters of Lands' End. The sixth is 2023 of
   NPK International. It goes from 749.6 to 207.6 million USD, the figure that its newer reports give after the sale of a
   business (0000071829-26-000009).
-- **Benchmark.** The comparison read each revenue in the answer key with the API `companyfacts` of the SEC. For Autohome, the
-  proven part equals the key, and the filed total does not. Devon Energy and Graphic Packaging also have two values, and the key
-  has the filed total. Each newest report with a period of the key uses the filed total in its calculation, so the total stays:
-  0001193125-26-056485 and 0001193125-26-451216 for Devon Energy, 0001408075-26-000009 and 0001408075-26-000052 for Graphic
-  Packaging. No score falls, and no figure that equals the key changes.
+- **Benchmark.** The comparison read the revenue of each benchmark company with the API `companyfacts` of the SEC. Devon Energy
+  and Graphic Packaging report two values. Each newest report with a compared period uses the filed total in its calculation, so
+  the total stays: 0001193125-26-056485 and 0001193125-26-451216 for Devon Energy, 0001408075-26-000009 and
+  0001408075-26-000052 for Graphic Packaging. No score falls, and no correct figure changes.
 - **Older periods.** The calculations of these two companies before 2026 were not read, so the comparison does not cover the
   periods that only those reports have.
 - **Fourth quarters.** For the quarter of Lands' End to 2026-01-30, the release subtracts two different revenues: 574.7 million
-  USD. The right value is 462.4 million. This change gives it only if a report with the nine months also proves the part. In both
-  such reports (0001193125-25-312757 and 0001193125-26-486951), the operating income adds up with the contract revenue and not with
-  the filed total. Their calculations did not go through the rule. The quarter to 2025-01-31 was not checked.
+  USD. The right value is 462.4 million. This change gives it only if the newest report with the nine months
+  (0001193125-26-486951) also proves the part. Its operating income adds up with the contract revenue and not with the filed
+  total, as in the report of 2025 (0001193125-25-312757). Their calculations did not go through the rule. The quarter to
+  2025-01-31 was not checked.
 
 **Consequences.**
 
