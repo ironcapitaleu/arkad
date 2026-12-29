@@ -1017,8 +1017,8 @@ classes, and needs three things:
 
 A partnership has units in place of shares. Its net income per limited partnership unit is its earnings per share
 ([ADR 0216](../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)). The elements for units come last in the alias lists, so an
-element for shares goes first. An amount for limited and general partners together counts. An amount for the general partner alone
-does not.
+element for shares goes first. A label that
+names both amounts, and a class of units, work as for shares.
 
 #### Earnings per Share of a Share Class
 

@@ -8361,6 +8361,57 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    #[test]
+    fn should_give_the_basic_average_shares_when_a_partnership_reports_its_average_units() {
+        let mut facts = facts_of(&[(
+            "WeightedAverageLimitedPartnershipUnitsOutstanding",
+            "2170000000",
+        )]);
+        facts[0].unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/weighted-average-shares-basic@1"),
+            BigDecimal::from(2_170_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            AverageSharesConcept::WeightedAverageSharesBasic.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_average_shares_when_a_partnership_reports_its_diluted_average_units()
+    {
+        let mut facts = facts_of(&[(
+            "WeightedAverageLimitedPartnershipUnitsOutstandingDiluted",
+            "2191000000",
+        )]);
+        facts[0].unit = Some(
+            Unit::from_str("shares")
+                .expect("Given a hardcoded unit with one measure, the parse should always succeed"),
+        );
+
+        let expected_result = vec![(
+            rule("us-gaap/alias/weighted-average-shares-diluted@1"),
+            BigDecimal::from(2_191_000_000_i64),
+            Confidence::Synonym,
+        )];
+
+        let result = reported_values(
+            &facts,
+            AverageSharesConcept::WeightedAverageSharesDiluted.element(),
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
     /// The values of Energy Transfer for 2025, 0001276187-26-000013.
     #[test]
     fn should_give_the_basic_earnings_per_share_when_a_partnership_reports_income_per_unit() {

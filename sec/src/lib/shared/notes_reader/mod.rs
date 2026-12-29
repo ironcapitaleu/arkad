@@ -776,6 +776,22 @@ mod tests {
     }
 
     #[test]
+    fn should_keep_the_label_when_the_income_statement_shows_an_amount_per_unit() {
+        let row = (
+            SELECTED_ADSH,
+            "IS",
+            "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax",
+            "Basic and diluted",
+        );
+
+        let expected_result = vec!["Basic and diluted"];
+
+        let result = labels_of_row(row);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_leave_out_the_label_of_an_amount_per_share_when_the_filing_is_not_selected() {
         let row = (
             "0000000000-24-000001",
