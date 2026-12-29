@@ -129,14 +129,16 @@ TTM value. The same holds for the fourth quarter after a merger or a bankruptcy,
 
 1. Two year-to-date values of `NetIncome` add a quarterly period end. They have the same start, and the earlier value is one
    quarter shorter.
-2. The later value ends 75 to 100 days after the earlier one. This is the full quarter of
-   [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6.
+2. The later value ends 75 to 100 days after the earlier one. This is the first limit of a full quarter in
+   [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 6. A quarter of 101 to 119 days adds no end.
 3. The end lies at least 75 days from each quarter end of the other rules. If two such ends lie less than 75 days apart,
    neither counts.
 4. `has_revenue` is false for such an end, also if a `Revenue` exists there. So the end does not become the latest quarter of
-   a company with revenue. NaturalShrimp otherwise shows an older quarter than today.
+   a company with revenue, unless its latest quarter with revenue ended more than 400 days before. With `has_revenue` true,
+   the screener shows an older quarter for NaturalShrimp.
 5. If such an end is one of the four quarters, the twelve months from the year and the year to date come before the sum. A
    filed quarter can differ from the year to date after a correction, as for Vroom and RemSleep.
+   [ADR 0160](0160-fourth-quarter-of-one-basis.md), Amendment 8, names this exception.
 
 **Options.** Measured on 2026-12-29 on the gold tables in dev. No option removes a period end or changes a line of an existing one.
 
@@ -152,6 +154,10 @@ twice, because two filings give two ends, one day apart.
 
 - Among the companies with a filing in 2026, 49 get `free_cash_flow_ttm`, 68 get `net_income_ttm`, and 10 get `revenue_ttm`.
 - 13 companies without a quarterly revenue show a later quarter, such as Barings BDC with 2026-09-30.
+  None of them loses a TTM value, and no other company does.
+- 82 of the added ends have no `NetIncome` line, for example because the two values are of two kinds. Their columns hold the
+  other lines.
+- `build_shares` reads the period ends too, so a company can get a count of shares at an added end.
 - The last part of a transition period is often no full quarter. An example is Ferguson Enterprises, whose period of five
   months has only 61 days after its first quarter. Such a company still has no TTM value.
 

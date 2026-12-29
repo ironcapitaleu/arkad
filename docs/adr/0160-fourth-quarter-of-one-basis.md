@@ -199,6 +199,17 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Consequence:** the step bills at most 0.77 GB more
   ([ADR 0108](0108-gold-build-runs-one-sql-procedure-per-table.md), Amendment 12).
 
+## Amendment 8: The Year to Date Comes First With a Quarter That Only It Gives
+
+- **Date:** 2026-12-29
+- **Decided by:** the agent of [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed 2026-12-29)
+- **Reason:** two year-to-date values can now give a quarter end that no value of one quarter gives
+  ([ADR 0165](0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 3). The four quarters then give a sum where only
+  the formula of Amendment 3 gave a TTM value.
+- **Decision:** this adds an exception to Amendment 3, decision 3. If one of the four quarter ends is such an end, the value
+  of the formula comes before the sum. If the formula gives no value, the sum counts.
+- **Consequence:** a present TTM value of the formula stays.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

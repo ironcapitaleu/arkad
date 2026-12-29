@@ -2,8 +2,9 @@
 -- One row per company of the file `screener.json`.
 -- `gold/DESIGN.md`, "screener.json", defines each column. The trailing twelve months (TTM) are
 -- the four quarters up to the latest quarter. They sum the `trailing_value` of each line, which
--- `statement_lines.sql` computes. For a balance, it is the value of the line. If the four quarters give no sum,
--- or only year-to-date values give one of the four quarter ends, the block `trailing` of `statement_lines` gives the TTM value. For a company of `annual_companies`, the
+-- `statement_lines.sql` computes. For a balance, it is the value of the line. The block `trailing` of
+-- `statement_lines` gives the TTM value in two cases. The four quarters give no sum, or only year-to-date values give one
+-- of their ends. In the second case, the sum counts if `trailing` has no value. For a company of `annual_companies`, the
 -- latest fiscal year is the TTM.
 WITH
   quarter_lines AS (
@@ -23,15 +24,12 @@ WITH
       MAX(IF(line.concept = 'LongTermDebt', line.trailing_value, NULL)) AS long_term_debt,
       MAX(IF(line.concept = 'Equity', line.trailing_value, NULL)) AS equity,
       -- Only the year-to-date values give this quarter end, as `statement_periods.sql` says. An end that a one-quarter
-      -- NetIncome sets has that value in the line.
-      IFNULL(
-        LOGICAL_OR(
-          NOT period.has_revenue
-          AND line.concept = 'NetIncome'
-          AND EXISTS (SELECT 1 FROM UNNEST(line.sources) AS source WHERE source.year_to_date_difference)
-        ),
-        FALSE
-      ) AS is_year_to_date_end
+      -- NetIncome sets has a NetIncome line that is no difference of two year-to-date values.
+      NOT IFNULL(ANY_VALUE(period.has_revenue), TRUE)
+        AND COUNTIF(
+          line.concept = 'NetIncome'
+          AND NOT EXISTS (SELECT 1 FROM UNNEST(line.sources) AS source WHERE source.year_to_date_difference)
+        ) = 0 AS is_year_to_date_end
     FROM `${gold}.statement_periods` AS period
     LEFT JOIN `${gold}.statement_lines` AS line
       ON line.cik = period.cik
@@ -96,14 +94,38 @@ WITH
       quarters.short_term_investments,
       quarters.long_term_debt,
       quarters.equity,
-      IF(four_quarters AND revenue_count = 4 AND NOT (has_year_to_date_end AND year_values.revenue IS NOT NULL), revenue_sum, year_values.revenue) AS revenue,
-      IF(four_quarters AND gross_profit_count = 4 AND NOT (has_year_to_date_end AND year_values.gross_profit IS NOT NULL), gross_profit_sum, year_values.gross_profit) AS gross_profit,
-      IF(four_quarters AND operating_income_count = 4 AND NOT (has_year_to_date_end AND year_values.operating_income IS NOT NULL), operating_income_sum, year_values.operating_income) AS operating_income,
-      IF(four_quarters AND pretax_income_count = 4 AND NOT (has_year_to_date_end AND year_values.pretax_income IS NOT NULL), pretax_income_sum, year_values.pretax_income) AS pretax_income,
-      IF(four_quarters AND net_income_count = 4 AND NOT (has_year_to_date_end AND year_values.net_income IS NOT NULL), net_income_sum, year_values.net_income) AS net_income,
-      IF(four_quarters AND research_development_count = 4 AND NOT (has_year_to_date_end AND year_values.research_development IS NOT NULL), research_development_sum, year_values.research_development) AS research_development,
-      IF(four_quarters AND operating_cash_flow_count = 4 AND NOT (has_year_to_date_end AND year_values.operating_cash_flow IS NOT NULL), operating_cash_flow_sum, year_values.operating_cash_flow) AS operating_cash_flow,
-      IF(four_quarters AND capital_expenditures_count = 4 AND NOT (has_year_to_date_end AND year_values.capital_expenditures IS NOT NULL), capital_expenditures_sum, year_values.capital_expenditures) AS capital_expenditures
+      COALESCE(
+        IF(has_year_to_date_end, year_values.revenue, NULL),
+        IF(four_quarters AND revenue_count = 4, revenue_sum, year_values.revenue)
+      ) AS revenue,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.gross_profit, NULL),
+        IF(four_quarters AND gross_profit_count = 4, gross_profit_sum, year_values.gross_profit)
+      ) AS gross_profit,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.operating_income, NULL),
+        IF(four_quarters AND operating_income_count = 4, operating_income_sum, year_values.operating_income)
+      ) AS operating_income,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.pretax_income, NULL),
+        IF(four_quarters AND pretax_income_count = 4, pretax_income_sum, year_values.pretax_income)
+      ) AS pretax_income,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.net_income, NULL),
+        IF(four_quarters AND net_income_count = 4, net_income_sum, year_values.net_income)
+      ) AS net_income,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.research_development, NULL),
+        IF(four_quarters AND research_development_count = 4, research_development_sum, year_values.research_development)
+      ) AS research_development,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.operating_cash_flow, NULL),
+        IF(four_quarters AND operating_cash_flow_count = 4, operating_cash_flow_sum, year_values.operating_cash_flow)
+      ) AS operating_cash_flow,
+      COALESCE(
+        IF(has_year_to_date_end, year_values.capital_expenditures, NULL),
+        IF(four_quarters AND capital_expenditures_count = 4, capital_expenditures_sum, year_values.capital_expenditures)
+      ) AS capital_expenditures
     FROM (
       SELECT *, quarter_count = 4 AND span_days BETWEEN 250 AND 290 AS four_quarters
       FROM quarter_windows
