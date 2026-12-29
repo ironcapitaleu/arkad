@@ -563,7 +563,7 @@ pub struct FilingRows {
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay
   writes the unit again.
 - The net income available to common shareholders replaces a filed net income of the parent that holds the net income of all
-  owners (Amendment 1 of the same ADR). A unit of `transform_version` 81 or later holds these values. A unit of an older version
+  owners (Amendment 1 of the same ADR). A unit of `transform_version` 82 or later holds these values. A unit of an older version
   has the net income of all owners there, until a full replay writes the unit again.
 - A line that the filer named itself can give the equity of the parent
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
