@@ -12,15 +12,15 @@ use super::{BenchmarkReport, FigureResult, FigureSource, FiledFact};
 const TEMPLATE: &str = include_str!("page.html");
 
 impl BenchmarkReport {
-    /// Writes one HTML page with the scores, the figures that fail, and the source of each figure. The page loads
-    /// nothing from the network.
+    /// Writes one HTML page with the scores, the goals of the key, the figures that fail, and the source of each figure. The page loads
+    /// nothing from the network. `name` is the name of the benchmark in the title, such as `D1`.
     ///
     /// # Errors
     ///
     /// Returns an [`io::Error`] if `writer` cannot take the text.
-    pub fn write_html(&self, mut writer: impl Write) -> io::Result<()> {
+    pub fn write_html(&self, name: &str, mut writer: impl Write) -> io::Result<()> {
         let rows: Vec<_> = self.figures().iter().map(row).collect();
-        let data = json!({"release": self.release, "rows": rows});
+        let data = json!({"name": name, "release": self.release, "rows": rows});
         // A text with `</script>` would end the script, so the page holds no `<` of the data.
         let data = data.to_string().replace('<', "\\u003c");
         writer.write_all(TEMPLATE.replacen("{{DATA}}", &data, 1).as_bytes())
@@ -37,6 +37,8 @@ fn row(figure: &FigureResult) -> Value {
     } = figure;
     let (rules, added, subtracted, left_out) = source.as_ref().map_or_else(Default::default, lists);
     json!({
+        "part": entry.part,
+        "goal": entry.goal,
         "ticker": entry.ticker,
         "company": company.as_ref().unwrap_or(&entry.ticker),
         "figure": entry.figure,
@@ -93,8 +95,8 @@ mod tests {
     /// Returns the report of one made-up figure with `note`, before it reads a company file.
     fn report(note: &str) -> BenchmarkReport {
         let key = AnswerKey::from_csv(&format!(
-            "ticker,cik,accession,period,figure,answer,filed_value,note\n\
-             TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000,{note}\n"
+            "ticker,cik,accession,period,figure,answer,filed_value,note,part,goal\n\
+             TEST,1,0000000001-26-000001,2025-12-31,Revenue,filed,1000,{note},Years,99.5\n"
         ))
         .expect("Given a key with every column, the read should always succeed");
         BenchmarkReport::new(&key)
@@ -104,7 +106,7 @@ mod tests {
     fn page_from_data(page: &[u8]) -> String {
         let page = String::from_utf8_lossy(page);
         let (_, data) = page
-            .split_once("const { release, rows } = ")
+            .split_once("const { name: benchmark, release, rows } = ")
             .expect("Given the template, the page should always hold the data");
         data.to_owned()
     }
@@ -143,7 +145,9 @@ mod tests {
         report.add_company(1, &company);
         let mut page = Vec::new();
 
-        let expected_result = json!({"release": "2026-01-31", "rows": [{
+        let expected_result = json!({"name": "D1", "release": "2026-01-31", "rows": [{
+            "part": "Years",
+            "goal": 99.5,
             "ticker": "TEST",
             "company": "Test Inc.",
             "figure": "Revenue",
@@ -164,7 +168,7 @@ mod tests {
         }]});
 
         report
-            .write_html(&mut page)
+            .write_html("D1", &mut page)
             .expect("Given a vector, the write should always succeed");
         let result = data_of(&page);
 
@@ -176,7 +180,9 @@ mod tests {
         let report = report("");
         let mut page = Vec::new();
 
-        let expected_result = json!({"release": null, "rows": [{
+        let expected_result = json!({"name": "D1", "release": null, "rows": [{
+            "part": "Years",
+            "goal": 99.5,
             "ticker": "TEST",
             "company": "TEST",
             "figure": "Revenue",
@@ -195,7 +201,7 @@ mod tests {
         }]});
 
         report
-            .write_html(&mut page)
+            .write_html("D1", &mut page)
             .expect("Given a vector, the write should always succeed");
         let result = data_of(&page);
 
@@ -210,7 +216,7 @@ mod tests {
         let expected_result = Some(r"\u003c/script>\u003cb>".to_owned());
 
         report
-            .write_html(&mut page)
+            .write_html("D1", &mut page)
             .expect("Given a vector, the write should always succeed");
         let result = page_from_data(&page)
             .split_once(r#""note":""#)
