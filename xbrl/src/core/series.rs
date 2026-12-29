@@ -418,6 +418,26 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_net_income_of_all_owners_when_the_year_has_only_a_replacing_value() {
+        let candidates = vec![with_rule(
+            value(&annual_report(), PARENT, fiscal_year(), "67000000"),
+            REPLACED_TOTAL,
+        )];
+
+        let expected_result: Vec<BigDecimal> = Vec::new();
+
+        let result: Vec<BigDecimal> = outcome_of(&candidates, &[], &[], Vec::new(), &[])
+            .series
+            .facts
+            .into_iter()
+            .filter(|fact| fact.concept == ALL_OWNERS && fact.period == fiscal_year())
+            .map(|fact| fact.value)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_the_fourth_quarter_of_all_owners_when_the_filing_reports_only_the_income_of_the_parent()
      {
         let year_before = Period::Duration(

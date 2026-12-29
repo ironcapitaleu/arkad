@@ -84,7 +84,7 @@ Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-11
 
 **Reason.** Some companies report the net income of all owners with the element for the net income of the parent. If a rule replaces
 that amount, the company has other owners. A missing `NetIncomeAttributableToNoncontrollingInterest` near that period is then not
-zero ([ADR 0193](0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
+zero, unless the period has a net income of the parent of another kind ([ADR 0193](0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 **Decision.** The derivation holds this exception in its own module, `core::closed_group`, as decision 2 does for `ExchangeRateEffect`.
 The flag of the tree stays as it is, and the checks still read it.

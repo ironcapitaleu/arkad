@@ -307,7 +307,8 @@ A child of a closed group can count as **zero if absent**. Most filers have no t
 noncontrolling interest, and no exchange rate effect, and they report no zero for it. If such a
 child has no value for the period, the group uses zero. `ExchangeRateEffect` is an exception: with
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
-Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception
+Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
+the period has a net income of the parent of another kind
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
@@ -744,7 +745,8 @@ So the check of that group is skipped for that period.
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
 be the parent, the start, or a child. A child that is zero if absent counts as known, except
-`ExchangeRateEffect` (see below), and except a noncontrolling interest near a value of the kind `replaced-total`
+`ExchangeRateEffect` (see below), and except a noncontrolling interest near a value of the kind `replaced-total`, unless the period
+has a net income of the parent of another kind
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
