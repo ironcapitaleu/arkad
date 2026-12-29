@@ -118,5 +118,5 @@ required benchmark.
 
 Consequences:
 
-- If a figure of D2 becomes wrong, only the log and the report of the run show it.
-- No run fails or stops when D2 passes for the first time, so somebody must read the log to see it.
+- If a figure that only D2 holds becomes wrong, only the log and the report of the run show it.
+- If a release passes D2, only the log and the report show it. So somebody must read them before D2 can become required.
