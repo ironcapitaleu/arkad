@@ -63,6 +63,7 @@ use xbrl::core::share_total::add_share_totals;
 use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
 use xbrl::core::unreported_line::find_unreported_lines;
+use xbrl::core::wrong_sign::reverse_wrong_signs;
 use xbrl::core::zero_revenue::replace_zero_revenues;
 
 use crate::error::State as StateError;
@@ -109,7 +110,7 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
     /// the equity of the parent, the flow parts, the balance line, the entity split, the shared amount, the value per
     /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
@@ -129,7 +130,8 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let revenues = replace_zero_revenues(proven, &copies, &self.input.filed_sums, registry);
+        let signed = reverse_wrong_signs(proven);
+        let revenues = replace_zero_revenues(signed, &copies, &self.input.filed_sums, registry);
         let equity = add_parent_equity(
             revenues,
             &copies,

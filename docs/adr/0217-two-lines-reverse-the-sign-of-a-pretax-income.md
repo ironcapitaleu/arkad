@@ -1,0 +1,60 @@
+# ADR 0217: Two Lines Reverse the Sign of a Pretax Income
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2026-12-29 |
+| Decided by | The agent of STA-1185 |
+| Ticket | [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2026-12-29 |
+
+## Context
+
+Many companies without an income tax show no pretax income on the income statement. They report it only in the tax note. Some of them
+give the loss there as a positive amount, because the note says "loss before taxes". The product then shows a profit for a company
+with a loss. Arbe Robotics is an example, with 46,421 thousand USD for 2025 (0001213900-26-035653).
+
+The rest of the same filing contradicts the amount. The operating income and the net income are both losses.
+
+## Assumptions
+
+- If two of the three incomes agree on the sign, the third one is wrong.
+- The filings of January to June 2026 stand for the filings of other months.
+
+## Decision
+
+1. **A filed pretax income gets the other sign if two tests pass.** The operating income and the net income both have the other sign.
+   The reversed amount less the income tax is the net income, within the rounding of the three values and within 1% of the amount.
+2. **A missing income tax counts as zero.** Most of these companies pay none. The second test stops the rule if this is false.
+3. **A missing operating income stops the rule.** ALR Technologies reports a negative pretax income and a positive net income of the same
+   amount (0001903596-26-000182). Its filing cannot show which of the two is wrong.
+4. **The value has its own rule,** `us-gaap/reversed-sign/pretax-income@1`, or `@2` for a part. The reader of a company file sees that the
+   sign is not the filed one.
+
+## Options Considered
+
+The options ran as a script on the Notes files of January to June 2026.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): two lines decide, and the amounts add up** | Changes 37 periods in 19 filings of 18 companies |
+| A without the limit of 1% | Also changes Dana for March 2025. It rounds to tens of millions, and its net income holds a discontinued operation (0001437749-26-017296) |
+| B: the net income alone decides | Also changes right values. Guochun International, Eva Live, and two more companies report a net loss as a positive amount (0001765048-26-000009, 0001493152-26-023770) |
+| C: remove the value | Leaves the line empty if the company reports no tax, although the filing proves the amount |
+
+All 37 periods were read one by one. In each one, only the pretax income has the wrong sign.
+
+## Consequences
+
+- The company file shows a loss for these companies. The list of filed facts next to it still has the filed sign, and the text of the
+  rule explains the difference.
+- A fourth quarter names the rule of its filed element, so its text does not say that the sign of the year is reversed.
+- The rule does not correct a net income with the wrong sign.
+- **Benchmark.** The comparison read the pretax income of each benchmark company. No score falls, and no correct figure changes.
+- `TRANSFORM_VERSION` goes to 83. Stored units get the values only after a full replay.
+
+## Open Questions
+
+- The net income and the operating income can also have the wrong sign. The same three lines can prove it.
+
+## Sources
+
+- SEC Financial Statement and Notes data, `2026_01` to `2026_06`, read on 2026-12-28.

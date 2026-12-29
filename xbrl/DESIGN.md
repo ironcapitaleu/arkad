@@ -2846,6 +2846,17 @@ such as "and other items", does not count. A noncontrolling interest can stand t
 it. An investment income does not count, because a fund leaves the gains on its investments out of it. The label of the
 taxonomy decides only if the filer has no label of its own (Amendment 3 of the same ADR).
 
+**A filed `PretaxIncome` can have the wrong sign.** Some filers give a loss in the tax note as a positive amount. Arbe Robotics
+reports 46,421 thousand USD for 2025, next to an operating loss and a net loss (0001213900-26-035653).
+`core::wrong_sign::reverse_wrong_signs` runs after the proven part and reverses the sign if both of these hold:
+
+- The operating income and the net income have the other sign.
+- The reversed amount less the income tax is the net income, within the rounding and within 1% of the amount.
+
+The value then has the rule `us-gaap/reversed-sign/pretax-income@1`, or `@2` for a part. A filing without an operating income
+keeps its value, because the net income can be the wrong one
+([ADR 0217](../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)).
+
 **A filing can prove that it reports no `OperatingIncome`.** Many filers subtract all costs from the revenue in one step.
 Johnson & Johnson and Exxon Mobil are examples. The empty value is then right. `core::unreported_line::find_unreported_lines`
 gives a `Finding::NotReported`, and never a value. A **result** is a sum of the calculation linkbase that a revenue adds to
@@ -3987,6 +3998,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   element. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
+- `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a
+  filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@1`: the earnings per share of the main class of shares, if the filing reports
