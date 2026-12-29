@@ -17,6 +17,7 @@ pub enum Confidence {
     /// - A part that the filing reports with no other part.
     /// - A part that the calculation linkbase of the filer proves to be the whole.
     /// - A line of the balance sheet that the filer reports with another element.
+    /// - The basic earnings per share that the filer also labels as the diluted ones, or the reverse.
     /// - The operating expenses that replace a contradicted total.
     /// - An ESEF anchor, in a planned `ifrs` plug-in.
     Synonym,

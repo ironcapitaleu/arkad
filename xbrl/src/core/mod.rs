@@ -36,7 +36,7 @@
 //! - [`graph`]: The resolution and validation engine.
 //! - [`invalid_value`]: The error of a core value type.
 //! - [`issued_shares`]: The correction of a share total that counts the issued shares.
-//! - [`line_labels`]: The labels that a filing gives the totals and lines of its filed sums.
+//! - [`line_labels`]: The labels that a filing gives the totals and lines of its filed sums, and its earnings per share.
 //! - [`line_sum`]: The lines of revenue that a filing reports only per member.
 //! - [`member_label`]: The label that a filing gives one member of an axis.
 //! - `member_total`: The total of a line that a filing reports only by member.
@@ -59,6 +59,7 @@
 //! - [`series`]: The rules that run on every filing of one entity.
 //! - [`share_place`]: The share counts of one filing per class of stock and per component of equity.
 //! - [`share_total`]: The total of shares outstanding of one filing from its component of common stock.
+//! - [`shared_amount`]: The earnings per share of a filer that reports one amount as the basic and the diluted one.
 //! - [`standardized`]: One value of one standard concept.
 //! - [`statement`]: The financial statements, laid out by their roll-up trees.
 //! - [`sum_check`]: The checks of the sums of disclosures on a standardized series.
@@ -122,6 +123,7 @@ pub mod segment_sum;
 pub mod series;
 pub mod share_place;
 pub mod share_total;
+pub mod shared_amount;
 pub mod standardized;
 pub mod statement;
 pub mod sum_check;
