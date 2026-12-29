@@ -6,9 +6,10 @@ use std::fmt::{self, Display, Formatter};
 
 use serde_json::Value;
 
+use super::answer_key::PeriodKind;
 use crate::values::items;
 
-/// The filed facts and the rules behind a yearly figure of a company file.
+/// The filed facts and the rules behind a figure of a company file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FigureSource {
     /// The rules in the order of the file.
@@ -44,12 +45,17 @@ pub struct FiledFact {
 }
 
 impl FigureSource {
-    /// Returns the source of the yearly `figure` with the period end `period_end`. Returns `None` if the company file
-    /// names no source for it or lacks one of the facts or rules.
-    pub(super) fn of(body: &Value, figure: &str, period_end: &str) -> Option<Self> {
+    /// Returns the source of the `figure` of the period of this kind that ends on `period_end`. Returns `None` if
+    /// the company file names no source for it or lacks one of the facts or rules.
+    pub(super) fn of(
+        body: &Value,
+        kind: PeriodKind,
+        figure: &str,
+        period_end: &str,
+    ) -> Option<Self> {
         let provenance = &body["provenance"];
         let source = items(&provenance["values"]).find(|value| {
-            value["block"] == "annual"
+            value["block"] == kind.name()
                 && value["concept"] == figure
                 && value["period_end"] == period_end
         })?;
@@ -174,7 +180,12 @@ mod tests {
             )],
         });
 
-        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
+        let result = FigureSource::of(
+            &body,
+            PeriodKind::Annual,
+            "CapitalExpenditures",
+            "2025-12-31",
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -185,7 +196,12 @@ mod tests {
 
         let expected_result = None;
 
-        let result = FigureSource::of(&body, "CapitalExpenditures", "2024-12-31");
+        let result = FigureSource::of(
+            &body,
+            PeriodKind::Annual,
+            "CapitalExpenditures",
+            "2024-12-31",
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -197,7 +213,12 @@ mod tests {
 
         let expected_result = None;
 
-        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
+        let result = FigureSource::of(
+            &body,
+            PeriodKind::Annual,
+            "CapitalExpenditures",
+            "2025-12-31",
+        );
 
         assert_eq!(result, expected_result);
     }
@@ -209,7 +230,12 @@ mod tests {
 
         let expected_result = None;
 
-        let result = FigureSource::of(&body, "CapitalExpenditures", "2025-12-31");
+        let result = FigureSource::of(
+            &body,
+            PeriodKind::Annual,
+            "CapitalExpenditures",
+            "2025-12-31",
+        );
 
         assert_eq!(result, expected_result);
     }

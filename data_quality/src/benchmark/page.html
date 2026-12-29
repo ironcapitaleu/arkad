@@ -116,8 +116,9 @@ const table = (id, heads, lines) => {
 const total = counts(rows);
 const names = [...new Set(rows.map((row) => row.figure))];
 const companies = new Set(rows.map((row) => row.ticker));
-const years = groups(rows, (row) => `${row.ticker} ${row.period}`);
-byId("title").textContent = `Benchmark: ${rows.length} yearly figures of ${companies.size} companies, release ${release}`;
+const span = (row) => `${row.period}, ${row.period_kind}`;
+const periods = groups(rows, (row) => `${row.ticker} ${span(row)}`);
+byId("title").textContent = `Benchmark: ${rows.length} figures of ${companies.size} companies, release ${release}`;
 byId("scores").innerHTML = [
   ["Correct", percent(total.correct, total.shown), `${total.correct} of ${total.shown} shown figures`],
   ["Complete", percent(total.correct, total.inKey), `${total.correct} of ${total.inKey} counted figures of the key`],
@@ -137,14 +138,14 @@ table("by-figure", ["Figure", "Counted figures", "Correct", "Missing", "Wrong", 
 
 table("failures", ["Company", "Period", "Figure", "Filed", "Ours", "Outcome", "Note"],
   rows.filter((row) => row.outcome === "missing" || row.outcome === "wrong").map((row) => [escape(row.company),
-    `<span class="period">${escape(row.period)}</span>`, escape(label(row.figure)), amount(row.filed, row), amount(row.ours, row), outcomeOf(row),
+    `<span class="period">${escape(span(row))}</span>`, escape(label(row.figure)), amount(row.filed, row), amount(row.ours, row), outcomeOf(row),
     escape(row.answer === "open" ? `Not read yet. ${row.note}` : row.note)]));
 
 byId("map").innerHTML = `<thead><tr><th></th>${names.map((name) => `<th>${escape(label(name))}</th>`).join("")}</tr></thead>`
-  + `<tbody>${[...years].map(([year, list]) => `<tr><th>${escape(year)}</th>${names.map((name) => {
+  + `<tbody>${[...periods].map(([period, list]) => `<tr><th>${escape(period)}</th>${names.map((name) => {
     const row = list.find((other) => other.figure === name);
     if (!row) return "<td></td>";
-    const text = escape(`${row.company}, ${row.period}, ${label(name)}: ${OUTCOMES[row.outcome]}`);
+    const text = escape(`${row.company}, ${span(row)}, ${label(name)}: ${OUTCOMES[row.outcome]}`);
     return `<td><button class="${row.outcome}" style="--color:var(--${row.outcome})" data-index="${rows.indexOf(row)}"
       title="${text}" aria-label="${text}">${LETTERS[row.outcome]}</button></td>`;
   }).join("")}</tr>`).join("")}</tbody>`;
@@ -159,7 +160,7 @@ const facts = (title, list, row) => (list.length ? `<div><b>${title}:</b><br>${l
   `<code>${escape(fact.element)}</code> ${amount(fact.value, row)} (${escape(fact.accession)}) ${escape(fact.reason)}`)
   .join("<br>")}</div>` : "");
 const details = (row) => `<tr class="details"><td colspan="6">
-  <div><b>Report:</b> ${escape(row.accession)}, fiscal year to ${escape(row.period)}</div>
+  <div><b>Report:</b> ${escape(row.accession)}, ${escape(span(row))}</div>
   ${row.ours != null && !row.rules.length ? "<div>The company file does not name the origin of our figure.</div>" : ""}
   ${facts("Filed facts added", row.added, row)}${facts("Filed facts subtracted", row.subtracted, row)}
   ${row.rules.map((rule) => `<div><b>Rule:</b> ${escape(rule.formula)}. ${escape(rule.reason)}<br>
@@ -177,7 +178,7 @@ const draw = () => {
     && (!byId("figure").value || row.figure === byId("figure").value));
   byId("figures").innerHTML = "<tr><th>Company</th><th>Period</th><th>Figure</th><th class=number>Filed</th><th class=number>Ours</th>"
     + `<th>Outcome</th></tr>${shown.map((row) => `<tr class="figure" tabindex="0" data-index="${rows.indexOf(row)}">
-      <td>${escape(row.company)}</td><td class="period">${escape(row.period)}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
+      <td>${escape(row.company)}</td><td class="period">${escape(span(row))}</td><td>${escape(label(row.figure))}</td><td class="number">${amount(row.filed, row)}</td>
       <td class="number">${amount(row.ours, row)}</td><td>${outcomeOf(row)}</td></tr>`).join("")}`;
 };
 

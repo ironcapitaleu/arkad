@@ -26,6 +26,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let key = AnswerKey::from_csv(&text)?;
     let mut report = BenchmarkReport::new(&key);
     let mut ciks: Vec<u64> = key.entries().iter().map(|entry| entry.cik).collect();
+    ciks.sort_unstable();
     ciks.dedup();
     let mut files_read = 0;
     for cik in ciks {
@@ -71,9 +72,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         let show = |value: Option<f64>| value.map_or_else(|| "none".to_owned(), |v| v.to_string());
         let entry = &figure.entry;
         println!(
-            "{outcome}: {} {} {}, key {}, ours {} ({})",
+            "{outcome}: {} {} {} {}, key {}, ours {} ({})",
             entry.ticker,
             entry.figure,
+            entry.period_kind,
             entry.period,
             show(entry.answer.filed_value()),
             show(figure.our_value),

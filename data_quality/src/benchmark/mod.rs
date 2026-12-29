@@ -18,7 +18,7 @@ pub mod benchmark_report;
 pub mod figure_source;
 mod page;
 
-pub use answer_key::{Answer, AnswerKey, KeyEntry};
+pub use answer_key::{Answer, AnswerKey, KeyEntry, PeriodKind};
 pub use answer_key_error::AnswerKeyError;
 pub use benchmark_report::{BenchmarkReport, FigureResult, Outcome, Scores};
 pub use figure_source::{AppliedRule, FigureSource, FiledFact};
