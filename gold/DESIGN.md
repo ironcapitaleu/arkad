@@ -259,8 +259,8 @@ quarter, its entry has `null` in the TTM and balance columns, so a gap in our da
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
 `Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. This also holds for a quarter whose
 end only year-to-date values give, even if gold derives its `Revenue`. In two cases, the
-latest quarter of the company file counts. No quarter has such a `Revenue`, or the latest one lies more than
-400 days before the latest quarter.
+latest quarter of the company file counts. No `Revenue` value sets a quarter, or the latest quarter that one sets lies more
+than 400 days before the latest quarter.
 
 | Column | Value |
 | ------ | ----- |

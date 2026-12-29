@@ -24,7 +24,8 @@ WITH
       MAX(IF(line.concept = 'LongTermDebt', line.trailing_value, NULL)) AS long_term_debt,
       MAX(IF(line.concept = 'Equity', line.trailing_value, NULL)) AS equity,
       -- Only the year-to-date values give this quarter end, as `statement_periods.sql` says. An end that a one-quarter
-      -- NetIncome sets has a NetIncome line that is no difference of two year-to-date values.
+      -- NetIncome sets has a NetIncome line that is no difference of two year-to-date values. A NetIncome in another currency
+      -- gives no line, so such an end counts here too.
       NOT IFNULL(ANY_VALUE(period.has_revenue), TRUE)
         AND COUNTIF(
           line.concept = 'NetIncome'
