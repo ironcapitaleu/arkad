@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use super::ToolError;
 use super::answer_header::{
-    AnswerHeader, EMPTY_FIGURE_NOTE, has_an_empty_figure, latest, period_count,
+    AnswerHeader, EMPTY_FIGURE_NOTE, OLD_YEAR_MONTHS, has_an_empty_figure, latest,
+    old_figures_note, period_count,
 };
 use crate::shared::company_file::{CompanyFile, Figures, Segment, SegmentAxis};
 
@@ -75,7 +76,7 @@ pub struct SegmentFigures {
 ///
 /// An entry without a figure in the years of the answer is left out. If more entries remain than the
 /// answer holds, the ones with the largest revenue in the latest year stay, and a note gives the
-/// number of the others. The caller checks that the plan of the account holds segments.
+/// number of the others. If the latest year is old, the first note says so. The caller checks that the plan of the account holds segments.
 ///
 /// # Errors
 ///
@@ -94,12 +95,15 @@ pub fn get_segments(
         .filter(has_a_figure)
         .collect();
 
-    let first_note = if segments.is_empty() {
+    let entry_note = if segments.is_empty() {
         NO_ENTRY_NOTE
     } else {
         OVERLAP_NOTE
     };
-    let mut notes = vec![first_note.to_owned()];
+    let year_ends = &file.segments.fiscal_year_ends;
+    let old_note = old_figures_note(year_ends, OLD_YEAR_MONTHS, file.as_of);
+    let mut notes: Vec<_> = old_note.into_iter().collect();
+    notes.push(entry_note.to_owned());
     if let Some(left_out) = segments.len().checked_sub(MAX_ENTRIES).filter(|&n| n > 0) {
         let has_two_axes = segments.iter().any(|entry| entry.axis != segments[0].axis);
         segments.sort_by_key(|segment| Reverse(latest_revenue(segment)));
@@ -122,7 +126,7 @@ pub fn get_segments(
     }
     Ok(GetSegmentsAnswer {
         header: AnswerHeader::new(file, site_url),
-        fiscal_year_ends: latest(&file.segments.fiscal_year_ends, years).to_vec(),
+        fiscal_year_ends: latest(year_ends, years).to_vec(),
         segments,
         notes,
     })
@@ -165,6 +169,7 @@ fn latest_revenue(segment: &SegmentFigures) -> Option<i128> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use serde_json::{Value, json};
 
@@ -247,6 +252,24 @@ mod tests {
             let figures = json!(answer.segments[0].operating_income);
             (figures, answer.notes.last().cloned())
         });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_start_with_the_note_on_old_figures_when_the_latest_year_is_old() {
+        let mut file = sample_company_file();
+        file.as_of = date(2027, 7, 1);
+        let input = input();
+
+        let expected_result = Ok(
+            "These figures are old. The latest period ends on 2025-12-31, more than 18 months \
+             before the date of the data. We have no newer figures of this kind, so do not present \
+             these as current."
+                .to_owned(),
+        );
+
+        let result = call(&file, &input).map(|answer| answer.notes[0].clone());
 
         assert_eq!(result, expected_result);
     }
