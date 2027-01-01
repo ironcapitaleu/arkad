@@ -108,8 +108,8 @@ result of the changed `companies.sql`.
   keeps `USD`, and its lines hold only the translated values.
 - The rule does not cover a single value of `Assets` in another currency whose period end is later than every other one. That
   value sets the currency.
-- This changes a consequence of [ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2. A foreign company
-  without `Revenue` no longer always has the currency `USD`.
+- The new rule 3 changes a consequence of [ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2. A foreign
+  company without `Revenue` no longer always has the currency `USD`.
 
 ## Options Considered
 
