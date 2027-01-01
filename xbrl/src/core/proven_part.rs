@@ -60,7 +60,7 @@ const NONCONTROLLING_OWNERS: [&str; 3] = ["noncontrolling", "non-controlling", "
 const TEMPORARY_EQUITY: [&str; 2] = ["temporaryequity", "temporary equity"];
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
-/// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
+/// shareholders of the parent also hold a part of it, in lowercase. [`adjusts_a_redeemable_interest`] holds the exception. The text `deemed` also stops a line that names redeemed
 /// interests, so this rule then gives no value.
 const NO_SHARE_OF_OTHERS: [&str; 6] = [
     "accretion",
@@ -70,6 +70,20 @@ const NO_SHARE_OF_OTHERS: [&str; 6] = [
     "deemed",
     "participating",
 ];
+
+/// The texts of [`NO_SHARE_OF_OTHERS`] that also stop an adjustment of a redeemable interest, in lowercase, and the text of
+/// preferred stock.
+const NO_ADJUSTMENT_OF_OTHERS: [&str; 4] = ["repurchase", "deemed", "participating", "prefer"];
+
+/// The texts in the name or the label of a line that say that an interest is redeemable, in lowercase.
+const REDEEMABLE: [&str; 2] = ["redeemable", "redemption"];
+
+/// The start of the name of an element of the filer that holds a net income, in lowercase.
+const NET_INCOME_NAME: &str = "netincome";
+
+/// The text in the name of an element of the filer that says that a net income covers only the continuing or only the
+/// discontinued operations, in lowercase.
+const ONE_KIND_OF_OPERATIONS: &str = "continu";
 
 /// The text in the name of an element of the filer that says that the line is the income before the income tax.
 /// A name that puts other income between the two words, such as `BeforeEquityMethodInvestmentsIncomeTaxes`,
@@ -194,8 +208,15 @@ impl Proof {
 /// with the weight 1, and passes test 3. Each other line with a value must be a share of the owners of a subsidiary, by
 /// its name or by one of its labels. If one of these texts names preferred stock, one of them must name a subsidiary. For example, WEC
 /// Energy subtracts "Preferred stock dividends of subsidiary". A preferred dividend of the parent stops the rule. So
-/// does a line that is no share of the net income, such as an accretion, a change in a redemption value, or a deemed
-/// dividend.
+/// does a line that is no share of the net income, such as a deemed dividend.
+///
+/// The adjustment of a redeemable noncontrolling interest to its redemption value also counts. The
+/// net income of the parent is the amount after this adjustment. For example, `FirstService` subtracts a "Non-controlling interest
+/// redemption increment" from its net earnings.
+///
+/// `NetIncomeLossAttributableToParentDiluted` counts with the same proof. So does the only line that the filer named
+/// itself, if its name starts with `NetIncome` and the sum subtracts an amount of other owners. Its name must not
+/// limit it to the continuing or the discontinued operations.
 ///
 /// It also replaces a filed net income of the parent that is the net income of all owners. That is so if the net income
 /// has exactly the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
@@ -269,7 +290,9 @@ pub fn add_proven_parts(
                                 },
                             )
                         }),
-                        Proof::LeftOf(_) => income_left_of(whole, targets, &sums, values, labels),
+                        Proof::LeftOf(_) => {
+                            income_left_of(whole, targets, &sums, values, labels, registry)
+                        }
                         Proof::OnlyEffectOf(_) => first_part(whole, values, |part| {
                             is_only_effect_of(part, whole, targets, &sums, values)
                         }),
@@ -624,14 +647,16 @@ fn is_taxed(
 }
 
 /// Returns the first part of `whole`, the net income of the parent, that a sum gives from the net income of all owners less the
-/// shares of the other owners, with its value. The sum starts from one of `totals`, or from a concept of `whole` that
-/// holds the net income of all owners.
+/// amounts of the other owners, with its value. The sum starts from one of `totals`, or from a concept of `whole` that
+/// holds the net income of all owners. Without such a part, returns the only line that the filer named itself and that
+/// passes [`is_own_income_of_the_parent`].
 fn income_left_of<'a>(
     whole: &'a ConceptAliases,
     totals: &[ConceptName],
     sums: &FiledSums<'_>,
     values: &Values<'a>,
     labels: &LineLabels,
+    registry: &Registry<'_>,
 ) -> Option<(&'a ConceptName, Reported<'a>)> {
     let filed_as_parent = income_of_all_owners(whole, totals, values);
     let incomes: Vec<ConceptName> = totals
@@ -642,6 +667,37 @@ fn income_left_of<'a>(
     first_part(whole, values, |part| {
         is_left_of(part, &incomes, sums, values, labels)
     })
+    .or_else(|| {
+        own_line(registry, values, |line| {
+            is_own_income_of_the_parent(line, &incomes, sums, values, labels)
+        })
+    })
+}
+
+/// Returns `true` if `line`, an element of the filer, is the net income of the parent. Its name starts with
+/// [`NET_INCOME_NAME`], names no single kind of operations, and no text of it names other owners. [`is_left_of`] accepts
+/// it, and no income of `incomes` has its value. So the sum subtracts an amount of other owners.
+fn is_own_income_of_the_parent(
+    line: &ConceptName,
+    incomes: &[ConceptName],
+    sums: &FiledSums<'_>,
+    values: &Values<'_>,
+    labels: &LineLabels,
+) -> bool {
+    let name = line.local_name().to_lowercase();
+    let value_of = |line| {
+        values
+            .get(line)
+            .and_then(|reported| reported.as_ref())
+            .map(|reported| reported.value)
+    };
+    name.starts_with(NET_INCOME_NAME)
+        && !name.contains(ONE_KIND_OF_OPERATIONS)
+        && !names_other_owners(line, labels)
+        && incomes
+            .iter()
+            .all(|income| value_of(income) != value_of(line))
+        && is_left_of(line, incomes, sums, values, labels)
 }
 
 /// Returns the first concept of `whole`, the net income of the parent, that holds the net income of all owners, with its
@@ -673,8 +729,8 @@ fn holds_the_income_of_all_owners(
         .all(|total| total.is_some_and(|total| total.value == income.value))
 }
 
-/// Returns `true` if a sum of `sums` gives `part` from one of `incomes`, and each other line with a value belongs to other
-/// owners.
+/// Returns `true` if a sum of `sums` gives `part` from one of `incomes`, and each other line with a value is a
+/// share of other owners or an adjustment of their redeemable interest.
 fn is_left_of(
     part: &ConceptName,
     incomes: &[ConceptName],
@@ -692,7 +748,8 @@ fn is_left_of(
                     .map(|arc| &arc.child)
                     .filter(|line| !incomes.contains(line) && is_not_zero(line, values))
                     .all(|line| {
-                        belongs_to_other_owners(line, labels)
+                        (belongs_to_other_owners(line, labels)
+                            || adjusts_a_redeemable_interest(line, labels))
                             && !can_be_temporary_equity_of_the_parent(line, labels)
                     })
                 && adds_up(part, arcs, values)
@@ -772,6 +829,15 @@ pub(super) fn belongs_to_other_owners(line: &ConceptName, labels: &LineLabels) -
     names_one_of(line, labels, &OTHER_OWNERS)
         && !names_one_of(line, labels, &NO_SHARE_OF_OTHERS)
         && (!names_one_of(line, labels, &["prefer"]) || names_one_of(line, labels, &["subsidiar"]))
+}
+
+/// Returns `true` if `line` is an adjustment of a redeemable interest in a subsidiary to its redemption value, such as
+/// "Accretion of redeemable noncontrolling interests". A text of the line names noncontrolling or minority owners, a text
+/// holds a word of [`REDEEMABLE`], and none holds a word of [`NO_ADJUSTMENT_OF_OTHERS`].
+fn adjusts_a_redeemable_interest(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &NONCONTROLLING_OWNERS)
+        && names_one_of(line, labels, &REDEEMABLE)
+        && !names_one_of(line, labels, &NO_ADJUSTMENT_OF_OTHERS)
 }
 
 /// Returns `true` if the name or a label of `line` holds a text of [`TEMPORARY_EQUITY`], and none holds a text of
@@ -3367,8 +3433,8 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_a_change_in_the_redemption_value()
-    {
+    fn should_give_the_income_for_common_shareholders_when_the_redemption_value_of_a_minority_interest_changes()
+     {
         let facts = [
             ("ProfitLoss", 90),
             ("MinorityInterestChangeInRedemptionValue", 15),
@@ -3380,7 +3446,10 @@ mod tests {
         ];
         let labels = labels(&[]);
 
-        let expected_result = Vec::<(BigDecimal, String)>::new();
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
 
         let result = parent_income(&facts, &sums, &labels);
 
@@ -3442,10 +3511,297 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_income_of_the_parent_when_the_sum_subtracts_an_accretion() {
+    fn should_give_the_income_for_common_shareholders_when_a_redeemable_noncontrolling_interest_accretes()
+     {
         let line = "abc:AccretionOfRedeemableNoncontrollingInterest";
         let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
         let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_adjusted_interest_is_not_redeemable() {
+        let facts = [
+            ("ProfitLoss", 90),
+            ("abc:AccretionOfNoncontrollingInterest", 15),
+            (FOR_COMMON, 75),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, "abc:AccretionOfNoncontrollingInterest", -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redeemable_interest_is_preferred_stock() {
+        let facts = [
+            ("ProfitLoss", 90),
+            ("abc:AccretionOfRedeemableNoncontrollingInterest", 15),
+            (FOR_COMMON, 75),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (
+                FOR_COMMON,
+                "abc:AccretionOfRedeemableNoncontrollingInterest",
+                -1,
+            ),
+        ];
+        let labels = labels(&[(
+            "abc:AccretionOfRedeemableNoncontrollingInterest",
+            "Accretion of redeemable preferred stock",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redeemable_stock_belongs_to_the_parent() {
+        let facts = [
+            ("ProfitLoss", 90),
+            ("abc:AccretionOfRedeemableShares", 15),
+            (FOR_COMMON, 75),
+        ];
+        let sums = [
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, "abc:AccretionOfRedeemableShares", -1),
+        ];
+        let labels = labels(&[(
+            "abc:AccretionOfRedeemableShares",
+            "Accretion of redeemable shares",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_income_of_the_parent_when_the_sum_subtracts_only_amounts_of_other_owners()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("NetIncomeLossAttributableToParentDiluted", 75),
+        ];
+        let sums = [
+            ("NetIncomeLossAttributableToParentDiluted", "ProfitLoss", 1),
+            (
+                "NetIncomeLossAttributableToParentDiluted",
+                NONCONTROLLING,
+                -1,
+            ),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_of_the_filer_when_the_sum_subtracts_the_share_of_other_owners() {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeAttributableToCompany", 75),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_replace_the_filed_income_of_the_parent_when_the_line_of_the_filer_is_lower() {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeAttributableToCompany", 75),
+            ("NetIncomeLoss", 90),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(75),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prefer_the_income_for_common_shareholders_when_the_calculation_also_proves_a_line_of_the_filer()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeAttributableToCompany", 75),
+            (FOR_COMMON, 70),
+            ("abc:NoncontrollingInterestOfFund", 20),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+            (FOR_COMMON, "ProfitLoss", 1),
+            (FOR_COMMON, "abc:NoncontrollingInterestOfFund", -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(70),
+            "us-gaap/proven-part/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_calculation_proves_two_lines_of_the_filer() {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeAttributableToCompany", 75),
+            ("abc:NetIncomeOfShareholders", 75),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+            ("abc:NetIncomeOfShareholders", "ProfitLoss", 1),
+            ("abc:NetIncomeOfShareholders", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_line_of_the_filer_covers_only_the_continuing_operations()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeFromContinuingOperations", 75),
+        ];
+        let sums = [
+            ("abc:NetIncomeFromContinuingOperations", "ProfitLoss", 1),
+            ("abc:NetIncomeFromContinuingOperations", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_name_of_the_line_of_the_filer_is_no_net_income()
+    {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:AmountAttributableToCompany", 75),
+        ];
+        let sums = [
+            ("abc:AmountAttributableToCompany", "ProfitLoss", 1),
+            ("abc:AmountAttributableToCompany", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_label_of_the_line_of_the_filer_names_other_owners()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 15),
+            ("abc:NetIncomeAttributableToCompany", 75),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+        ];
+        let labels = labels(&[(
+            "abc:NetIncomeAttributableToCompany",
+            "Net income attributable to minority owners",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_line_of_the_filer_equals_the_income_of_all_owners()
+     {
+        let facts = [
+            ("ProfitLoss", 90),
+            (NONCONTROLLING, 0),
+            ("abc:NetIncomeAttributableToCompany", 90),
+        ];
+        let sums = [
+            ("abc:NetIncomeAttributableToCompany", "ProfitLoss", 1),
+            ("abc:NetIncomeAttributableToCompany", NONCONTROLLING, -1),
+        ];
         let labels = labels(&[]);
 
         let expected_result = Vec::<(BigDecimal, String)>::new();

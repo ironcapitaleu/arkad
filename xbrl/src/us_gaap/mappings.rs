@@ -2029,9 +2029,12 @@ pub const PART_CONCEPTS: &[PartDefinition] = &[
         &[],
         NET_INCOME_ATTRIBUTABLE_TO_PARENT_PART_RULE,
     )
-    // It is the net income of the parent only if the parent pays no preferred dividends. Only the calculation of the filer
-    // shows this.
-    .with_parts_only_proven(&["NetIncomeLossAvailableToCommonStockholdersBasic"]),
+    // The first one is the net income of the parent only if the parent pays no preferred dividends. The second one can also
+    // add back the dividends of dilutive securities. Only the calculation of the filer shows this.
+    .with_parts_only_proven(&[
+        "NetIncomeLossAvailableToCommonStockholdersBasic",
+        "NetIncomeLossAttributableToParentDiluted",
+    ]),
     // The US GAAP elements have no part of this equity. Only a line that the filer named itself can count, if its
     // calculation proves it.
     PartDefinition::new(
