@@ -220,9 +220,10 @@ tools read its form:
 
 If no company has the text as its identifier or as its full name, the answer depends on the kind:
 
-- **Our list holds the kind.** The answer says that we do not cover the identifier. Similar names come
-  after that, and the text says that they are other companies, unless the client meant a name. The
-  company can still have another ticker in our list, so the answer asks for a search by name.
+- **Our list holds the kind.** The answer says that we do not cover the identifier. If the text is a
+  name, the right company can be one of the similar names, and the error asks for a call with its CIK.
+  Otherwise they are other companies. The company can still have another ticker in our list, so the
+  answer asks for a search by name.
 - **Our list does not hold the kind.** The answer says that we can still have the company, and
   asks for the ticker, the name, or the CIK. Apple has the LEI `HWUPKR0MPOU8FGXBT394`, and a text that
   says "no company matches" would be wrong.
@@ -230,6 +231,10 @@ If no company has the text as its identifier or as its full name, the answer dep
 A CIK and a CUSIP can both have nine digits. The tools look for a company with this CIK first. If no
 company has it, they read a CUSIP, because this answer never says that we lack the company. The tools
 check no check digit.
+
+A sign in a ticker counts, so `NG.L` is not our ticker `NGL`. A text without the sign, such as `BRKB`,
+still finds `BRK-B`.
+
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md), "Amendment 1", records why.
 
 ### The Note on Old Figures

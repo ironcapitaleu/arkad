@@ -103,9 +103,11 @@ fn missing_identifier(
     matches: &[(MatchKind, &ListedCompany)],
     query: &str,
 ) -> Option<SearchedIdentifier> {
-    let has_equal_match = matches
-        .first()
-        .is_some_and(|(kind, _)| *kind <= MatchKind::Name);
+    // A sign counts, so `NG.L` is not the ticker `NGL`. `BRKB` has no sign, so it finds `BRK-B`.
+    let has_sign = query.contains(['.', '/', '-']);
+    let has_equal_match = matches.iter().any(|(kind, company)| {
+        *kind <= MatchKind::Name && (!has_sign || is_named_exactly(company, query))
+    });
     SearchedIdentifier::read(query).filter(|_| !has_equal_match)
 }
 
@@ -118,11 +120,9 @@ fn note_on(identifier: &SearchedIdentifier, has_matches: bool) -> String {
             its name, or its CIK."
         );
     }
-    let on_matches = if has_matches {
-        " Unless the text is a name, every match is another company."
-    } else {
-        ""
-    };
+    let on_matches = has_matches
+        .then_some(" Unless the text is a name, every match is another company.")
+        .unwrap_or_default();
     format!(
         "We do not cover the {identifier}. The company can have another identifier in our list, so \
         search for its name.{on_matches}"
@@ -770,32 +770,25 @@ mod tests {
     }
 
     #[test]
-    fn should_say_that_we_do_not_cover_a_ticker_when_no_name_holds_it() {
-        let companies = similar_companies();
-        let text = "IKEA";
-
-        let expected_result = "[UncoveredIdentifier] We do not cover the ticker 'IKEA', call find_company with the \
-             name of the company, because it can have another identifier in our list, and if it \
-             finds none, tell the user so";
-
-        let result = resolve_company(&companies, text)
-            .expect_err("No company has the ticker, so the text should name no company")
-            .to_string();
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_not_say_that_we_lack_the_company_when_the_list_holds_no_identifier_of_the_kind() {
+    fn should_say_what_an_identifier_means_when_no_company_matches_it() {
         let companies = companies();
-        let text = "HWUPKR0MPOU8FGXBT394";
+        let texts = ["IKEA", "HWUPKR0MPOU8FGXBT394"];
 
-        let expected_result = "[UnlistedIdentifierKind] Our list holds no LEI, so we can still have the company, \
-             call again with its ticker, its full name, or its CIK";
+        let expected_result = [
+            "[UncoveredIdentifier] We do not cover the ticker 'IKEA', call find_company with the \
+             name of the company, because it can have another identifier in our list, and if it \
+             finds none, tell the user so"
+                .to_owned(),
+            "[UnlistedIdentifierKind] Our list holds no LEI, so we can still have the company, \
+             call again with its ticker, its full name, or its CIK"
+                .to_owned(),
+        ];
 
-        let result = resolve_company(&companies, text)
-            .expect_err("The list holds no LEI, so the text should name no company")
-            .to_string();
+        let result = texts.map(|text| {
+            resolve_company(&companies, text)
+                .expect_err("No company has the identifier, so the text should name no company")
+                .to_string()
+        });
 
         assert_eq!(result, expected_result);
     }
@@ -817,11 +810,17 @@ mod tests {
     #[test]
     fn should_note_a_missing_identifier_when_a_search_has_the_form_of_one() {
         let companies = similar_companies();
-        let queries = ["SAP", "999999", "US0378331005"];
+        let queries = ["SAP", "HU.N", "999999", "US0378331005"];
 
         let expected_result = [
             vec![
                 "We do not cover the ticker 'SAP'. The company can have another identifier in our \
+                 list, so search for its name. Unless the text is a name, every match is another \
+                 company."
+                    .to_owned(),
+            ],
+            vec![
+                "We do not cover the ticker 'HU.N'. The company can have another identifier in our \
                  list, so search for its name. Unless the text is a name, every match is another \
                  company."
                     .to_owned(),
