@@ -162,7 +162,7 @@ On no date did two different sets of lines equal the closing cash.
 - The deposits in banks stay below the cash in the layout. If the closing cash leaves them out, the row "Other cash" is negative.
   The rule adds 33 such banks to 5 with a filed total. Each new filing of such a bank shows this from the first daily run after
   the deploy. Its older dates keep the sum until a full replay, and a date that both filings report gets `restated`. We accept
-  this in `development`. Amendment 3 moves the deposits.
+  this in `development`. STA-1210 moves the deposits, and must come before the 10-K filings of early 2027 and before a full replay.
 - `mirror_filed_amounts` gets the second element of the closing cash. Units from before this change get it only from a run of the
   gold build in the mode `full`.
 - `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.
@@ -184,14 +184,18 @@ such as Bank of America count their deposits as cash. So the place of the line d
 **Decision.**
 
 1. **A new standard concept, `DepositsOutsideCash`, is a line of `Assets` in the bank template.** It has the same label as
-   `InterestBearingDepositsInBanks`. A filing gives one of the two, never both.
+   `InterestBearingDepositsInBanks`. For one date, a filing gives one of the two.
 2. **The filing must prove that the deposits are outside.** `CashAndDueFromBanks`, alone or with the federal funds sold and the
    resell agreements, equals `CashAndEquivalents` exactly. No such sum with the deposits equals it. Deposits of zero stay below
    the cash.
 3. **It also counts for a filed total.** The cash of the Bank of New York Mellon is one and leaves its deposits out
    (0001390777-25-000118).
-4. **If the filings of one date disagree, the series keeps only `DepositsOutsideCash`.** It has a proof, and both lines would count
-   the deposits twice.
+4. **Across filings, the cash that stands decides.** For one date, both concepts are one series, so the newest filing gives the amount.
+   The deposits are outside only if the cash of the series agrees with the cash of a filing with the proof. If a newer filing counts
+   the deposits as cash, they go back below it. With both lines, the assets would count the deposits twice.
+   M&T Bank shows the case. For the end of 2024, its older filings have a cash of 1,909 million USD without the deposits
+   (0000036270-25-000024). A newer one has 20,782 with them (0000036270-26-000010). It is the only such date of the 258 dates with a proof
+   (here, a date counts once per company).
 5. **The rule ID is `us-gaap/outside-line/deposits-outside-cash@1`.** The value and its filed fact stay the same.
 
 **Options.** Measured on 2027-01-01 on the Notes files `2025q1` to `2026_10`, on the dates with both lines. In the measurement, the cash is

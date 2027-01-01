@@ -1024,7 +1024,8 @@ total ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment
 would make the row "Other cash" negative. So `core::closing_balance::move_outside_lines` gives them the standard concept
 `DepositsOutsideCash`, a line of `Assets`. It needs an exact proof: `CashAndDueFromBanks`, alone or with other lines except the
 deposits, equals `CashAndEquivalents`, and no such sum with the deposits does. It runs after the rule of the cash line.
-If two filings of one date disagree, the series keeps only `DepositsOutsideCash`
+For one date of the series, the newest filing gives the amount of the deposits. They are outside the cash only if the cash that
+stands agrees with the cash of a filing with such a proof. So a newer filing that counts the deposits as cash puts them back below it
 ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 3).
 
 #### One Amount for Basic and Diluted Earnings per Share
@@ -2763,10 +2764,10 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). If the cash leaves the deposits out, they are a line of `Assets`. Without that proof,
+- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). Without that proof,
   the sum of both children is `CashAndEquivalents` if the bank reports both and no blocking line ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
-  without a value is transparent.
+  without a value is transparent. If the cash leaves the deposits out, they are a line of `Assets`.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
   rule `us-gaap/template/deposits@1` tests it before it assigns the template.
 
@@ -3154,6 +3155,7 @@ Assets
     Cash and due from banks
     Interest-bearing deposits in banks
     Other cash
+  Interest-bearing deposits in banks
   Securities available for sale
   Securities held to maturity
   Loans, net of the allowance
@@ -4288,7 +4290,7 @@ The as-is layer keeps every copy of every fact. The standardized layer applies t
 | Rule ID | Scope | Rule |
 | ------- | ----- | ---- |
 | `core/dedup/more-precise@1` | Facts of one filing with the same value key except `copy_rank`, whose values agree with rank 0 (see "Agreement of copies") | Take `copy_rank` 0 |
-| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing"). If `DepositsOutsideCash` and `InterestBearingDepositsInBanks` have a value for one date, only the first one stays |
+| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing"). `DepositsOutsideCash` and `InterestBearingDepositsInBanks` are one series (see "The deposits of a bank outside its cash") |
 
 Agreement of copies:
 

@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::{BigDecimal, Zero};
+use bigdecimal::BigDecimal;
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
@@ -148,7 +148,8 @@ pub fn move_outside_lines(
     }
 }
 
-/// Returns `true` if the lines of `closing` add up to `balance` only without the outside line, and this line is not zero.
+/// Returns `true` if the lines of `closing` add up to `balance` only without the outside line. A line of zero
+/// changes no sum, so it gives `false`.
 fn leaves_out(closing: &ClosingBalance, values: &Values<'_>, balance: &BigDecimal) -> bool {
     let reported = |concept| {
         values
@@ -167,9 +168,7 @@ fn leaves_out(closing: &ClosingBalance, values: &Values<'_>, balance: &BigDecima
         .filter(|other| **other != closing.outside.line)
         .filter_map(reported)
         .collect();
-    !outside.is_zero()
-        && adds_some(line.clone(), &others, balance)
-        && !adds_some(line + outside, &others, balance)
+    adds_some(line.clone(), &others, balance) && !adds_some(line + outside, &others, balance)
 }
 
 /// Returns `true` if `present` is a narrow part or a line total, and its value is not `balance`.
@@ -573,6 +572,17 @@ mod tests {
         )];
 
         let result = cash(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_deposits_below_the_cash_when_they_are_zero() {
+        let rows = [(CASH, 40), (DUE_FROM_BANKS, 40), (DEPOSITS, 0)];
+
+        let expected_result = Vec::new();
+
+        let result = values_of(BalanceSheetConcept::DepositsOutsideCash, &rows);
 
         assert_eq!(result, expected_result);
     }

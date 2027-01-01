@@ -32,7 +32,8 @@ pub trait BalanceLineRules: Taxonomy {
 ///
 /// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`, and
-/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies its `closing`.
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) and
+/// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) apply its `closing`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.
@@ -72,7 +73,8 @@ pub struct BalanceLineRule {
 
 /// The parts of a line of the balance sheet, and the closing balance of the cash flow statement that says which parts count.
 ///
-/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies it. For example, one bank counts
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) and
+/// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) apply it. For example, one bank counts
 /// its deposits in other banks as cash, and another bank does not.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct ClosingBalance {
