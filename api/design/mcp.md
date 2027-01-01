@@ -197,6 +197,29 @@ of the tools. The schema of the tools does not show it.
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md) records why these rules
 hold.
 
+### The Note on Old Figures
+
+If the latest period of an answer with figures is old, the first note names its end and tells the
+client not to present the figures as current. The age counts from `data_date`.
+
+| Latest period | Old after |
+| ------------- | --------- |
+| Fiscal year, in `get_financials` and `get_segments` | 18 months |
+| Fiscal quarter, in `get_financials` | 9 months |
+
+The rule reads the last period end of the table that the answer comes from, so it holds for each
+company. It does not check each line. If one line stops and the others go on, its later figures are
+`null`, and the answer has no note on old figures.
+
+The note gives no reason, because the company file holds none. A company can have stopped filing, or
+its newer reports can use a standard that we do not read, such as IFRS.
+
+```json
+{ "notes": ["These figures are old. The latest period ends on 2020-03-31, more than 18 months before the date of the data. We have no newer figures of this kind, so do not present these as current."] }
+```
+
+[ADR 0218](../../docs/adr/0218-figures-are-old-after-18-and-9-months.md) records the limits.
+
 ### `get_financials`
 
 | Input | Type | Rule |
