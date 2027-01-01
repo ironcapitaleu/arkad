@@ -10,6 +10,7 @@
 //! - [`mod@find_company`]: The search of a company by name, ticker, or CIK.
 //! - [`mod@get_financials`]: The lines of the statements and the metrics of one company.
 //! - [`mod@get_segments`]: The figures of the segments of one company.
+//! - [`searched_identifier`]: The [`SearchedIdentifier`] that a text of a call has the form of.
 //! - [`tool_error`]: The [`ToolError`] that a client reads in the answer of a tool.
 
 use std::sync::Arc;
@@ -45,6 +46,7 @@ pub mod call_count;
 pub mod find_company;
 pub mod get_financials;
 pub mod get_segments;
+pub mod searched_identifier;
 pub mod tool_error;
 
 pub use answer_header::AnswerHeader;
@@ -52,6 +54,7 @@ pub use call_count::count_tool_calls;
 pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company, resolve_company};
 pub use get_financials::{GetFinancialsAnswer, GetFinancialsInput, get_financials};
 pub use get_segments::{GetSegmentsAnswer, GetSegmentsInput, get_segments};
+pub use searched_identifier::{IdentifierKind, SearchedIdentifier};
 pub use tool_error::ToolError;
 
 /// The path of the MCP server.
@@ -126,7 +129,7 @@ impl McpServer {
         description = "Finds a company that files with the SEC by name, ticker, or CIK. Use this when \
             you do not know the ticker of the company. If you know it, call get_financials or \
             get_segments at once. Returns the CIK, the name, and the tickers of the 5 best matches at most, the \
-            best one first.",
+            best one first. Read the notes of the answer before you use a match.",
         annotations(read_only_hint = true)
     )]
     async fn find_company(
@@ -217,7 +220,10 @@ impl McpServer {
             .company(&cik)
             .await
             .map_err(|error| match error {
-                CompanyDataError::UnknownCompany { .. } => ToolError::UnknownCompany,
+                CompanyDataError::UnknownCompany { .. } => SearchedIdentifier::read(text)
+                    .map_or(ToolError::UnknownCompany, |identifier| {
+                        ToolError::UncoveredIdentifier { identifier }
+                    }),
                 error => unavailable_data(&error),
             })
     }

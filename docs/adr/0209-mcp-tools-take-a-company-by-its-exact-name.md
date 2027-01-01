@@ -36,6 +36,41 @@ company, and the user cannot see the error in the figures.
 4. **If the text does not name exactly one company, the tool returns no figures.** The error names 5
    candidates of `find_company` at most, each with its CIK and its tickers.
 
+## Amendment 1: An Identifier That No Company Has Gets Its Own Answer
+
+Date: 2027-01-01. Decided by: The owner asked to cover identifiers in general, not only tickers. The
+agent of [STA-1197](https://linear.app/state-machine/issue/STA-1197), accessed 2027-01-01, chose the
+rules below.
+
+**Reason.** Decision 4 names candidates by name for every text. Two kinds of calls got a misleading
+answer on 2027-01-01:
+
+- `SAP` gave Sapient, Sapiens, and Chesapeake Utilities, and `TSM` gave Huntsman. Nothing said that we
+  do not cover SAP SE or Taiwan Semiconductor.
+- The LEI `HWUPKR0MPOU8FGXBT394` and the ISIN `US0378331005` of Apple gave "No company in our list
+  matches the text". We cover Apple, but the list holds only the CIK and the tickers.
+
+**Decision.**
+
+1. **The tools read the kind of an identifier from the form of the text:** CIK, ticker, LEI, FIGI,
+   ISIN, or CUSIP.
+2. **If the list holds the kind, and no company has the identifier, the answer says that we do not
+   cover it.** Similar names come last, as other companies.
+3. **If the list does not hold the kind, the answer never says that we lack the company.** It asks for
+   the ticker, the full name, or the CIK.
+
+Decision 4 stays for each other text. The tools store no identifier of a call, so
+[ADR 0010](0010-identifier-schemes-by-licence.md) does not limit the kinds that they recognize.
+
+**Consequences.**
+
+- The form is a guess. `APPLE` in capital letters has the form of a ticker, so the answer first says
+  that we do not cover the ticker, and then names Apple Inc. So the text limits "other companies" to a
+  call that is not a name. All 7,310 tickers of the list match the form. Of the 16,189
+  names, 11 have it too, and an equal name still counts as a match.
+- A CUSIP of nine digits has the form of a CIK, so the answer names it a CIK.
+- If the list gets the LEI, a call by LEI returns figures, and the texts stay.
+
 ## Options Considered
 
 | Option | Calls for a known ticker | Can return the wrong company |

@@ -174,9 +174,13 @@ space. So `ikea` does not find this company.
 ```json
 {
   "matches": [{ "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] }],
-  "more_matches": false
+  "more_matches": false,
+  "notes": []
 }
 ```
+
+If the query has the form of an identifier and no company has it, a note says so. See "Identifiers That
+Match No Company".
 
 ### The Company of a Call
 
@@ -190,12 +194,42 @@ that knows the ticker needs no call of `find_company`.
 - A full name counts without regard to case and signs, so `apple inc` names `Apple Inc.`.
 - A tool returns figures only if the text names exactly one company. Otherwise the client gets the
   best matches of `find_company`, and never a guess.
+- If the text has the form of an identifier and no company has it, the error says so first. See
+  "Identifiers That Match No Company".
 
 The input also accepts the name `cik` in place of `company`, because a client can hold an older list
 of the tools. The schema of the tools does not show it.
 
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md) records why these rules
 hold.
+
+### Identifiers That Match No Company
+
+A similar name does not help a client that gave an identifier. `SAP` is a part of `SAPIENT CORP`, but
+Sapient is not the company that the client asks for. So the tools first read the form of the text:
+
+| Kind | Form | In our list |
+| ---- | ---- | ----------- |
+| CIK | 1 to 10 digits | Yes |
+| Ticker | 1 to 5 capital letters, such as `SAP`, or a root of 1 to 6 capital letters and digits with a suffix of 1 to 3 capital letters, such as `BRK.B` or `7203.T` | Yes |
+| LEI | 20 capital letters and digits, the last 2 are digits | No |
+| FIGI | `BBG`, then 9 capital letters and digits, the last one is a digit | No |
+| ISIN | 2 capital letters, then 10 capital letters and digits, the last one is a digit | No |
+| CUSIP | 9 capital letters and digits, the first and the last one are digits | No |
+
+If no company has the text as its identifier or as its full name, the answer depends on the kind:
+
+- **Our list holds the kind.** The answer says that we do not cover the identifier. Similar names come
+  after that, and the text says that they are other companies, unless the client meant a name. The
+  company can still have another ticker in our list, so the error asks for a search by name.
+- **Our list does not hold the kind.** The answer says that we can have the company all the same, and
+  asks for the ticker, the name, or the CIK. Apple has the LEI `HWUPKR0MPOU8FGXBT394`, and a text that
+  says "no company matches" would be wrong.
+
+The tools check no check digit. A CUSIP of nine digits has the form of a CIK, so the answer names it a
+CIK. `searched_identifier` holds the kinds. If our list gets identifiers of another kind, such as the
+LEI, `is_listed` and the search change, and the texts stay.
+[ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md), "Amendment 1", records why.
 
 ### The Note on Old Figures
 
@@ -314,7 +348,9 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
 | No figures for any period | A tool error that says so |
-| An unknown company | A tool error that asks the client to call `find_company` |
+| A ticker or a CIK that no company has | A tool error that says that we do not cover it. Similar names come last |
+| An LEI, a FIGI, an ISIN, or a CUSIP | A tool error that asks for the ticker, the full name, or the CIK |
+| A name that matches no company | A tool error that asks the client to call `find_company` |
 | A text that does not name exactly one company | A tool error that names 5 possible companies at most, each with its CIK |
 | An unknown line | A tool error that names the lines and metrics of this company for the asked kind of period |
 | An empty search, or an input outside its rule | A tool error that names the rule |

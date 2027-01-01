@@ -6,7 +6,7 @@
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
-use super::ToolError;
+use super::{SearchedIdentifier, ToolError};
 use crate::shared::cik::Cik;
 use crate::shared::listed_company::ListedCompany;
 
@@ -27,6 +27,8 @@ pub struct FindCompanyAnswer {
     pub matches: Vec<ListedCompany>,
     /// Whether more companies match than the answer holds.
     pub more_matches: bool,
+    /// What the client must know before it uses a match.
+    pub notes: Vec<String>,
 }
 
 /// How well a company matches a search, the best kind first.
@@ -51,6 +53,9 @@ enum MatchKind {
 ///
 /// Among matches of one kind, a company with a ticker comes first, then the shorter name.
 ///
+/// If `query` has the form of an identifier and no company has it, a note says so. The matches are
+/// then companies with a similar name.
+///
 /// # Errors
 ///
 /// Returns [`ToolError::EmptySearch`] if `query` has no letter and no digit.
@@ -58,6 +63,26 @@ pub fn find_company(
     companies: &[ListedCompany],
     query: &str,
 ) -> Result<FindCompanyAnswer, ToolError> {
+    let matches = search(companies, query)?;
+    Ok(FindCompanyAnswer {
+        notes: missing_identifier(&matches, query)
+            .map(|identifier| note_on(&identifier))
+            .into_iter()
+            .collect(),
+        more_matches: matches.len() > MAX_MATCHES,
+        matches: matches
+            .into_iter()
+            .take(MAX_MATCHES)
+            .map(|(_, company)| company.clone())
+            .collect(),
+    })
+}
+
+/// Returns every company that matches `query`, the best match first.
+fn search<'a>(
+    companies: &'a [ListedCompany],
+    query: &str,
+) -> Result<Vec<(MatchKind, &'a ListedCompany)>, ToolError> {
     let text = normalize(query);
     if text.is_empty() {
         return Err(ToolError::EmptySearch);
@@ -70,14 +95,35 @@ pub fn find_company(
         })
         .collect();
     matches.sort_by_key(|(kind, company)| (*kind, company.tickers.is_empty(), company.name.len()));
-    Ok(FindCompanyAnswer {
-        more_matches: matches.len() > MAX_MATCHES,
-        matches: matches
-            .into_iter()
-            .take(MAX_MATCHES)
-            .map(|(_, company)| company.clone())
-            .collect(),
-    })
+    Ok(matches)
+}
+
+/// Returns `query` as an identifier if it has the form of one, and no company of `matches` has it as
+/// an identifier or as its full name.
+fn missing_identifier(
+    matches: &[(MatchKind, &ListedCompany)],
+    query: &str,
+) -> Option<SearchedIdentifier> {
+    let has_equal_match = matches
+        .first()
+        .is_some_and(|(kind, _)| *kind <= MatchKind::Name);
+    SearchedIdentifier::read(query).filter(|_| !has_equal_match)
+}
+
+/// Returns what the answer of a search says about an identifier that no company has.
+fn note_on(identifier: &SearchedIdentifier) -> String {
+    let kind = identifier.kind();
+    if kind.is_listed() {
+        format!(
+            "We do not cover the {identifier}. Unless the text is a name, every match is another \
+            company."
+        )
+    } else {
+        format!(
+            "Our list holds no {kind}, so we can have the company all the same. Search for its \
+            ticker, its name, or its CIK."
+        )
+    }
 }
 
 /// Returns the CIK of the one company that `text` names exactly, by its ticker or its full name.
@@ -90,24 +136,36 @@ pub fn find_company(
 ///
 /// Returns:
 /// - [`ToolError::EmptySearch`] if `text` has no letter and no digit.
+/// - [`ToolError::UnlistedIdentifierKind`] if `text` has the form of an identifier of a kind that the
+///   list does not hold, such as an LEI.
+/// - [`ToolError::UncoveredIdentifier`] if `text` has the form of another identifier, and no company
+///   has it. If names hold the text, it is [`ToolError::UncoveredIdentifierInNames`].
 /// - [`ToolError::UnknownCompany`] if [`find_company`] finds no company.
 /// - [`ToolError::AmbiguousCompany`] with the matches of [`find_company`] if `text` names no
 ///   company exactly, or more than one.
 pub fn resolve_company(companies: &[ListedCompany], text: &str) -> Result<Cik, ToolError> {
-    let found = find_company(companies, text)?;
+    let matches = search(companies, text)?;
     let mut exact = companies
         .iter()
         .filter(|company| is_named_exactly(company, text));
-    match (exact.next(), exact.next()) {
-        (Some(company), None) => Ok(company.cik.clone()),
-        _ if found.matches.is_empty() => Err(ToolError::UnknownCompany),
-        _ => {
-            let candidates: Vec<_> = found.matches.iter().map(candidate).collect();
-            Err(ToolError::AmbiguousCompany {
-                candidates: candidates.join(", "),
-            })
-        }
+    if let (Some(company), None) = (exact.next(), exact.next()) {
+        return Ok(company.cik.clone());
     }
+    let best = matches.iter().take(MAX_MATCHES);
+    let candidates: Vec<_> = best.map(|(_, company)| candidate(company)).collect();
+    let candidates = candidates.join(", ");
+    Err(match missing_identifier(&matches, text) {
+        Some(identifier) if !identifier.kind().is_listed() => ToolError::UnlistedIdentifierKind {
+            kind: identifier.kind(),
+        },
+        Some(identifier) if matches.is_empty() => ToolError::UncoveredIdentifier { identifier },
+        Some(identifier) => ToolError::UncoveredIdentifierInNames {
+            identifier,
+            candidates,
+        },
+        None if matches.is_empty() => ToolError::UnknownCompany,
+        None => ToolError::AmbiguousCompany { candidates },
+    })
 }
 
 fn is_named_exactly(company: &ListedCompany, text: &str) -> bool {
@@ -646,11 +704,140 @@ mod tests {
     #[test]
     fn should_return_an_unknown_company_when_no_company_matches_the_text() {
         let companies = companies();
-        let text = "IKEA";
+        let text = "Ikea";
 
         let expected_result = Err(ToolError::UnknownCompany);
 
         let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns companies whose names hold `sap` or `tsm`, and one with the ticker `ASML`.
+    fn similar_companies() -> Vec<ListedCompany> {
+        vec![
+            company("1008817", "SAPIENT CORP", &[]),
+            company("1307954", "Huntsman CORP", &["HUN"]),
+            company("937966", "ASML HOLDING NV", &["ASML"]),
+        ]
+    }
+
+    #[test]
+    fn should_say_that_we_do_not_cover_a_ticker_when_only_names_hold_it() {
+        let companies = similar_companies();
+        let texts = ["SAP", "TSM"];
+
+        let expected_result = [
+            "[UncoveredIdentifier] We do not cover the ticker 'SAP', tell the user so, or call \
+             find_company with the name of the company, because it can have another identifier in \
+             our list, unless the text is a name, these are other companies: SAPIENT CORP (CIK \
+             0001008817)"
+                .to_owned(),
+            "[UncoveredIdentifier] We do not cover the ticker 'TSM', tell the user so, or call \
+             find_company with the name of the company, because it can have another identifier in \
+             our list, unless the text is a name, these are other companies: Huntsman CORP (CIK \
+             0001307954, HUN)"
+                .to_owned(),
+        ];
+
+        let result = texts.map(|text| {
+            resolve_company(&companies, text)
+                .expect_err("No company has the ticker, so the text should name no company")
+                .to_string()
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_say_that_we_do_not_cover_a_ticker_when_no_name_holds_it() {
+        let companies = similar_companies();
+        let text = "IKEA";
+
+        let expected_result = "[UncoveredIdentifier] We do not cover the ticker 'IKEA', tell the user so, or call \
+             find_company with the name of the company, because it can have another identifier in \
+             our list";
+
+        let result = resolve_company(&companies, text)
+            .expect_err("No company has the ticker, so the text should name no company")
+            .to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_say_that_we_lack_the_company_when_the_list_holds_no_identifier_of_the_kind() {
+        let companies = companies();
+        let text = "HWUPKR0MPOU8FGXBT394";
+
+        let expected_result = "[UnlistedIdentifierKind] Our list holds no LEI, so we can have the company all the \
+             same, call again with its ticker, its full name, or its CIK";
+
+        let result = resolve_company(&companies, text)
+            .expect_err("The list holds no LEI, so the text should name no company")
+            .to_string();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_candidates_when_a_ticker_lacks_the_sign_before_the_share_class() {
+        let companies = [company("1067983", "BERKSHIRE HATHAWAY INC", &["BRK-B"])];
+        let text = "BRKB";
+
+        let expected_result = Err(ToolError::AmbiguousCompany {
+            candidates: "BERKSHIRE HATHAWAY INC (CIK 0001067983, BRK-B)".to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_note_a_missing_identifier_when_a_search_has_the_form_of_one() {
+        let companies = similar_companies();
+        let queries = ["SAP", "999999", "US0378331005"];
+
+        let expected_result = [
+            vec![
+                "We do not cover the ticker 'SAP'. Unless the text is a name, every match is \
+                 another company."
+                    .to_owned(),
+            ],
+            vec![
+                "We do not cover the CIK '999999'. Unless the text is a name, every match is \
+                 another company."
+                    .to_owned(),
+            ],
+            vec![
+                "Our list holds no ISIN, so we can have the company all the same. Search for its \
+                 ticker, its name, or its CIK."
+                    .to_owned(),
+            ],
+        ];
+
+        let result = queries.map(|query| {
+            find_company(&companies, query)
+                .expect("Given a text with letters or digits, the search should succeed")
+                .notes
+        });
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_note_when_a_search_finds_the_identifier_or_has_the_form_of_a_name() {
+        let companies = similar_companies();
+        let queries = ["ASML", "asml", "937966", "Sapient", "sap"];
+
+        let expected_result: [Vec<String>; 5] = [vec![], vec![], vec![], vec![], vec![]];
+
+        let result = queries.map(|query| {
+            find_company(&companies, query)
+                .expect("Given a text with letters or digits, the search should succeed")
+                .notes
+        });
 
         assert_eq!(result, expected_result);
     }

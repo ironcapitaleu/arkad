@@ -120,3 +120,11 @@ To change the key later, remove the connector and add it again
 For some companies, our latest figures are years old. An answer then starts its notes with "These
 figures are old" and names the end of the latest period. If the client shows such figures without
 this note, ask it for the notes of the answer.
+
+## Companies We Do Not Cover
+
+If no company in our list has a ticker or a CIK, the answer says "We do not cover" and names it. Companies
+with a similar name can follow. They are other companies, so the client must not use their figures.
+
+The tools cannot search by LEI, ISIN, FIGI, or CUSIP. If you have only one of these, ask with the ticker
+or the name of the company.
