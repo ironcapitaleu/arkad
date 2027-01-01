@@ -913,6 +913,31 @@ mod tests {
     }
 
     #[test]
+    fn should_name_the_deposits_in_banks_when_the_deposits_outside_the_cash_have_a_gap() {
+        let facts = [date(2023, 9, 30), date(2024, 3, 30)]
+            .map(|end| StandardizedFact {
+                concept: BalanceSheetConcept::DepositsOutsideCash.element(),
+                ..standardized(Period::Instant { end }, "100")
+            })
+            .to_vec();
+        let filings = quarterly_filings();
+
+        let expected_result = vec![BalanceSheetConcept::InterestBearingDepositsInBanks.element()];
+
+        let result: Vec<CanonicalElementKind> =
+            check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new())
+                .findings
+                .into_iter()
+                .filter_map(|finding| match finding {
+                    Finding::Gap { concept, .. } => Some(concept),
+                    _ => None,
+                })
+                .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_reason_conflict_when_blocked_period_lies_between_values() {
         let facts = vec![value(date(2023, 9, 30), 4), value(date(2024, 6, 29), 1)];
         let blocked = vec![value(date(2024, 3, 30), 1).series_key()];
