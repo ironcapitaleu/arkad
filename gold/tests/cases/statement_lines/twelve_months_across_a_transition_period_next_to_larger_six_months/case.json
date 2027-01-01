@@ -1,0 +1,6 @@
+{
+  "description": "The year from the 10-KT is 100 + 50 - 40 = 110, and the first six months of 2025 are 460. If the six months are of another kind, the year misses an amount, so companies 1 and 2 have no row of the block `trailing`. The six months of company 2 start two days after the year. The six months of company 3 are of the kind of the year, and those of company 4 are confirmed, as the year is. So the twelve months of these two are 110 + 90 - 75 = 125.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

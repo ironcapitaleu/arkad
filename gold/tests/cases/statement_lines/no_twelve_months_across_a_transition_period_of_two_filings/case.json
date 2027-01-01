@@ -1,0 +1,6 @@
+{
+  "description": "A transition period gives twelve months only if one 10-KT holds the year, the transition period, and the same months one year earlier. The same months of company 1 come from an older 10-Q. The year of company 2 comes from an older 10-K. The filing of company 3 is a 10-K. The 10-KT of company 4 ends on another day than the transition period. The earlier months of company 5 end 406 days before the transition period. No row of the block `trailing` exists.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
