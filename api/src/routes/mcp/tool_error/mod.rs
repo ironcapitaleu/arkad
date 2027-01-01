@@ -43,7 +43,7 @@ pub enum ToolError {
         identifier: SearchedIdentifier,
     },
 
-    /// The same as [`ToolError::UncoveredIdentifier`], but the text is also a part of names.
+    /// The same as [`ToolError::UncoveredIdentifier`], but the search finds similar companies.
     #[error(
         "[UncoveredIdentifierInNames] We do not cover the {identifier}, if the text is a name, \
         call again with the CIK of the right company: {candidates}, otherwise these are other \

@@ -144,7 +144,7 @@ fn note_on(identifier: &SearchedIdentifier, has_matches: bool) -> String {
 /// - [`ToolError::UnlistedIdentifierKind`] if `text` has the form of an identifier of a kind that the
 ///   list does not hold, such as an LEI.
 /// - [`ToolError::UncoveredIdentifier`] if `text` has the form of another identifier, and no company
-///   has it. If names hold the text, it is [`ToolError::UncoveredIdentifierInNames`].
+///   has it. If the search finds similar companies, it is [`ToolError::UncoveredIdentifierInNames`].
 /// - [`ToolError::UnknownCompany`] if [`find_company`] finds no company.
 /// - [`ToolError::AmbiguousCompany`] with the matches of [`find_company`] if `text` names no
 ///   company exactly, or more than one.
@@ -717,12 +717,12 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns companies whose names hold `sap` or `tsm`, and one with the ticker `ASML`.
+    /// Returns companies whose names hold `sap` or `tsm`, and one with the ticker `BRK-B`.
     fn similar_companies() -> Vec<ListedCompany> {
         vec![
             company("1008817", "SAPIENT CORP", &[]),
             company("1307954", "Huntsman CORP", &["HUN"]),
-            company("937966", "ASML HOLDING NV", &["ASML"]),
+            company("1067983", "BERKSHIRE HATHAWAY INC", &["BRK-B"]),
         ]
     }
 
@@ -851,7 +851,7 @@ mod tests {
     #[test]
     fn should_give_no_note_when_a_search_finds_the_identifier_or_has_the_form_of_a_name() {
         let companies = similar_companies();
-        let queries = ["ASML", "asml", "937966", "000937966", "Sapient", "sap"];
+        let queries = ["HUN", "BRK.B", "1067983", "001067983", "Sapient", "sap"];
 
         let expected_result: [Vec<String>; 6] = [vec![], vec![], vec![], vec![], vec![], vec![]];
 
