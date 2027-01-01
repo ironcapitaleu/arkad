@@ -89,6 +89,10 @@ pub fn add_closing_balances(
 ///
 /// The candidate of [`OutsideLine::inside`] then gets the concept [`OutsideLine::outside`] and the rule [`OutsideLine::rule`].
 /// It keeps its value and its input. A blocked candidate, a blocked balance, and a line of zero change nothing.
+///
+/// [`OutsideLine::inside`]: super::taxonomy::balance_line::OutsideLine::inside
+/// [`OutsideLine::outside`]: super::taxonomy::balance_line::OutsideLine::outside
+/// [`OutsideLine::rule`]: super::taxonomy::balance_line::OutsideLine::rule
 #[must_use]
 pub fn move_outside_lines(
     resolved: FilingCandidates,
