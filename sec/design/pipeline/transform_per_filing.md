@@ -149,8 +149,8 @@ confirms the value of another rule. It also passes them to `add_flow_parts`, whi
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
 ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also replaces a
-revenue that is only one line of the proven part (Amendment 2 of the same ADR). It also gives a missing net income of the parent
-([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)), and a missing effect of exchange
+revenue that is only one line of the proven part (Amendment 2 of the same ADR). It also gives a missing net income of the parent, and replaces a filed one that holds the net income of all owners
+([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). It gives a missing effect of exchange
 rates on cash (Amendment 4 of ADR 0188). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
 
@@ -323,7 +323,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -562,6 +562,9 @@ pub struct FilingRows {
   ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). A unit of `transform_version` 55
   or later holds these values. A unit of an older version has no value there, or a derived one, until a full replay
   writes the unit again.
+- The net income available to common shareholders replaces a filed net income of the parent that holds the net income of all
+  owners (Amendment 1 of the same ADR). A unit of `transform_version` 82 or later holds these values. A unit of an older version
+  has the net income of all owners there, until a full replay writes the unit again.
 - A line that the filer named itself can give the equity of the parent
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
   values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
@@ -590,6 +593,9 @@ pub struct FilingRows {
   same ADR). A unit of `transform_version` 49 or later holds these values. So can a standard element with another meaning, if
   its label says that it is the income before the income tax (Amendment 3 of the same ADR). A unit of `transform_version`
   59 or later holds these values.
+- A filed pretax income gets the other sign if the operating income and the net income of the filing prove it
+  ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 84 or later
+  holds these values. A unit of an older version has the filed sign, until a full replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element
@@ -606,11 +612,16 @@ pub struct FilingRows {
   writes the unit again.
 - `StandardizeFiling` gives earnings per share also to a filer that reports them only per class of shares
   ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
-  holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
+  holds these values. The values per class of partners, for a joined class, for a common stock with another member name, and
+  for three or more classes need version 83 or later. A unit of an older version has no value there, until a full replay writes the unit again.
 - If a label of the filer says that one amount is the basic and the diluted earnings per share, both can get this amount. The
   filing must report the other amount nowhere. It must also report no part that belongs only to the other amount
   ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80
   or later holds these values. A unit of an older version has only one of the two, until a full replay writes the unit again.
+- `StandardizeFiling` takes the net income per limited partnership unit as the earnings per share, and the average number of units as
+  the average number of shares ([ADR 0216](../../../docs/adr/0216-a-partnership-unit-stands-for-a-share.md)). A unit of
+  `transform_version` 81 or later holds these values. A unit of an older version has no value there, until a full replay writes the
+  unit again.
 - A proven revenue part replaces a filed total that the income statement does not use
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). A unit of
   `transform_version` 53 or later holds these values. A unit of an older version holds the filed total there, until a
@@ -635,6 +646,7 @@ pub struct FilingRows {
   ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
   or later holds these findings. For a filing with its labels in the schema, an instance unit holds them only from
   version 74 on. A unit of an older version has none, until a full replay writes the unit again.
+  A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction

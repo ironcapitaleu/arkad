@@ -59,6 +59,10 @@ impl RuleId {
     /// a filed total.
     pub const PROVEN_PART_KIND: &'static str = "proven-part";
 
+    /// The kind of a rule that puts a proven part in place of a filed total that holds another figure, as in
+    /// `us-gaap/replaced-total/net-income-attributable-to-parent@1`. Its value counts as a filed total.
+    pub const REPLACED_TOTAL_KIND: &'static str = "replaced-total";
+
     /// The kind of a rule that takes a line of the balance sheet with another element, as in
     /// `us-gaap/balance-line/cash-and-equivalents@1`. Its value has a scope, so it gives way to a filed total.
     pub const BALANCE_LINE_KIND: &'static str = "balance-line";
@@ -68,12 +72,16 @@ impl RuleId {
     pub const ENTITY_SPLIT_KIND: &'static str = "entity-split";
 
     /// The kind of a rule that takes the amount per share of one class of shares, as in
-    /// `us-gaap/share-class/earnings-per-share-diluted@1`. Its value has a scope, so it gives way to a filed total.
+    /// `us-gaap/share-class/earnings-per-share-diluted@2`. Its value has a scope, so it gives way to a filed total.
     pub const SHARE_CLASS_KIND: &'static str = "share-class";
 
     /// The kind of a rule that takes one filed amount for two concepts, because the label of the filer names both, as in
     /// `us-gaap/shared-amount/earnings-per-share-diluted@1`. Its value counts as a filed total.
     pub const SHARED_AMOUNT_KIND: &'static str = "shared-amount";
+
+    /// The kind of a rule that reverses the sign of a filed amount, because other lines of the filing contradict it, as in
+    /// `us-gaap/reversed-sign/pretax-income@1`. Its value counts as a filed total.
+    pub const REVERSED_SIGN_KIND: &'static str = "reversed-sign";
 
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";

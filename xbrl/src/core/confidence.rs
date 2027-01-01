@@ -21,7 +21,8 @@ pub enum Confidence {
     /// - The operating expenses that replace a contradicted total.
     /// - An ESEF anchor, in a planned `ifrs` plug-in.
     Synonym,
-    /// Tier 3: Derived from other standardized values by an accounting identity or a period identity.
+    /// Tier 3: Derived from other standardized values by an accounting identity or a period identity. A filed amount with a
+    /// sign that such an identity reverses is also derived.
     Derived,
     /// Tier 4: Computed as a sum along the calculation tree of a plug-in, or as the line total of a
     /// plug-in, or as the sum of the members that cover the company. The line total runs with tiers

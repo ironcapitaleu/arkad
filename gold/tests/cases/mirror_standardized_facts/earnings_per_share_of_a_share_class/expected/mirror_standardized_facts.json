@@ -8,7 +8,7 @@
     "unit": "USD/shares",
     "dimensions": [],
     "value": 4.34,
-    "rule": "us-gaap/share-class/earnings-per-share-diluted@1",
+    "rule": "us-gaap/share-class/earnings-per-share-diluted@2",
     "restated": false,
     "filing_id": "sec:0001628280-26-008586",
     "computed_at": "2026-12-01T10:00:00Z",

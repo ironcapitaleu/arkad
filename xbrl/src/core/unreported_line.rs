@@ -214,7 +214,10 @@ fn lines_below<'a>(
 }
 
 /// Returns the concepts of the alias list of `element` and its parts, also the parts that need a proof.
-fn concepts_of(plugin: &dyn Taxonomy, element: CanonicalElementKind) -> BTreeSet<&ConceptName> {
+pub(super) fn concepts_of(
+    plugin: &dyn Taxonomy,
+    element: CanonicalElementKind,
+) -> BTreeSet<&ConceptName> {
     aliases_of(plugin, element)
         .into_iter()
         .flat_map(|aliases| {

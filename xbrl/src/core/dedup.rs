@@ -290,30 +290,45 @@ pub(super) struct Coverage {
     kind: ValueKind,
     /// `true` if the calculation linkbase of the filer proves the sum of the counted lines.
     is_confirmed: bool,
-    /// How a pretax income treats the income of equity method investments. `None` if the rule does not say it, or
-    /// if the value is no pretax income.
-    equity_income: Option<EquityIncome>,
+    /// Which figure the value can hold, for a concept with a filed total that some filers use for another figure. `None`
+    /// if the value fits both.
+    basis: Option<Basis>,
 }
 
-/// How a pretax income treats the income of equity method investments.
+/// Which figure a pretax income or a net income of the parent holds. The difference of two values of two bases is no
+/// quarter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum EquityIncome {
-    /// The filed total can hold the income.
-    Possible,
-    /// The proven part leaves the income out. A line that the filer names itself, or a standard element that
-    /// a label names, has the same rule, and it can hold the income. So the two can differ, but only if the filer changes its element within a year.
-    LeftOut,
+enum Basis {
+    /// The filed total. A pretax income can hold the income of equity method investments. A net income of the
+    /// parent can hold the net income of all owners.
+    FiledTotal,
+    /// The proven part. A pretax income leaves the income of equity method investments out. A line that the filer names
+    /// itself, or a standard element that a label names, has the same rule, and it can hold the income. So the two can
+    /// differ, but only if the filer changes its element within a year. A net income of the parent is of this basis only
+    /// if it replaces a filed total.
+    ProvenPart,
 }
 
-impl EquityIncome {
-    /// Returns how a value with `rule` treats the income.
+impl Basis {
+    /// Returns the basis of a value with `rule`.
+    ///
+    /// A reversed part has the same rule as a reversed proven part, so it has no basis.
     fn of(rule: &RuleId) -> Option<Self> {
-        if !rule.as_str().contains("/pretax-income@") {
+        let proven_kind = if rule.as_str().contains("/pretax-income@") {
+            RuleId::PROVEN_PART_KIND
+        } else if rule
+            .as_str()
+            .contains("/net-income-attributable-to-parent@")
+        {
+            RuleId::REPLACED_TOTAL_KIND
+        } else {
             return None;
-        }
+        };
         match rule.kind() {
-            RuleId::ALIAS_KIND => Some(Self::Possible),
-            RuleId::PROVEN_PART_KIND => Some(Self::LeftOut),
+            RuleId::ALIAS_KIND => Some(Self::FiledTotal),
+            // Version 1 reverses the alias, and version 2 reverses a part.
+            RuleId::REVERSED_SIGN_KIND if rule.version() == 1 => Some(Self::FiledTotal),
+            kind if kind == proven_kind => Some(Self::ProvenPart),
             _ => None,
         }
     }
@@ -348,7 +363,7 @@ impl Coverage {
         Self {
             kind,
             is_confirmed: confirmed_kind.is_some() || kind == ValueKind::FiledSum,
-            equity_income: EquityIncome::of(rule),
+            basis: Basis::of(rule),
         }
     }
 
@@ -359,10 +374,10 @@ impl Coverage {
 
     /// Returns `true` if a value with this coverage less an `earlier` value is a quarter: both are of one kind, or
     /// both are confirmed. An earlier zero of a statement without the line fits every value, because it subtracts
-    /// nothing. The other way around, a year without such a line contradicts earlier months that have one. A pretax
-    /// income of the alias rule does not fit one of the proven part.
+    /// nothing. The other way around, a year without such a line contradicts earlier months that have one. Two values of
+    /// two [`Basis`] values do not fit.
     pub(super) fn can_subtract(self, earlier: Self) -> bool {
-        let is_one_basis = match (self.equity_income, earlier.equity_income) {
+        let is_one_basis = match (self.basis, earlier.basis) {
             (Some(own), Some(other)) => own == other,
             _ => true,
         };

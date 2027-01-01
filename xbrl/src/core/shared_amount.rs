@@ -160,6 +160,7 @@ mod tests {
 
     const BASIC: &str = "EarningsPerShareBasic";
     const DILUTED: &str = "EarningsPerShareDiluted";
+    const BASIC_UNIT: &str = "NetIncomeLossPerOutstandingLimitedPartnershipUnitBasicNetOfTax";
     const ONE_FOR_BOTH: &str = "EarningsPerShareBasicAndDiluted";
     const CONTINUING_BASIC: &str = "IncomeLossFromContinuingOperationsPerBasicShare";
     const CONTINUING_DILUTED: &str = "IncomeLossFromContinuingOperationsPerDilutedShare";
@@ -232,6 +233,22 @@ mod tests {
             PerShareConcept::EarningsPerShareDiluted,
             &facts,
             BASIC,
+            LABEL,
+        );
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_amount_when_the_label_of_the_basic_income_per_unit_names_both() {
+        let facts = [amount(BASIC_UNIT, None, "0.41")];
+
+        let expected_result = one("0.41", "us-gaap/shared-amount/earnings-per-share-diluted@1");
+
+        let result = values_of(
+            PerShareConcept::EarningsPerShareDiluted,
+            &facts,
+            BASIC_UNIT,
             LABEL,
         );
 

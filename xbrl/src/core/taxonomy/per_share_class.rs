@@ -35,20 +35,31 @@ pub struct PerShareClassRule {
     pub rule: RuleId,
     /// The elements that report the amount, in priority order.
     pub concepts: Vec<ConceptName>,
-    /// The axis of the classes, without a prefix.
-    pub axis: &'static str,
+    /// The elements of the average number of shares that divides the amount, in priority order.
+    pub average_shares: Vec<ConceptName>,
+    /// The elements of the income that belongs to the common stock, in any order.
+    pub incomes: Vec<ConceptName>,
+    /// The axes of the classes, without a prefix, in priority order.
+    pub axes: &'static [&'static str],
     /// The member for the common stock without a class.
     pub common_stock: &'static str,
+    /// The other members for the common stock without a class, or for the units of the limited partners.
+    pub other_common_stock: &'static [&'static str],
     /// The member for the first class of the common stock.
     pub first_class: &'static str,
     /// The word in lowercase that the name of a member with the first class contains, for example `classa` for the members
     /// `CommonClassA` and `CommonClassAAndClassB`.
     pub first_class_word: &'static str,
+    /// The words in lowercase that the name of the only class of a filing contains if it is the main one, for example `classa`
+    /// or `unitscommon`.
+    pub only_class_words: &'static [&'static str],
     /// The words in lowercase of the members that are no common stock, for example `preferred`.
     pub ignored_words: &'static [&'static str],
     /// The words in lowercase of the members that split the common stock by the right to give the shares back, for
     /// example `redeem`. No class with such a member is the main one.
     pub redemption_words: &'static [&'static str],
+    /// The words in lowercase of the members that can stand for several shares, for example `deposit`.
+    pub depositary_words: &'static [&'static str],
 }
 
 #[cfg(test)]

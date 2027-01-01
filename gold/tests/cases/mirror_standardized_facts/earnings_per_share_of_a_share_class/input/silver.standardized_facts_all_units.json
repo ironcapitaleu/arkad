@@ -8,7 +8,7 @@
     "dimensions": [],
     "unit": "USD/shares",
     "value": 4.34,
-    "rule": "us-gaap/share-class/earnings-per-share-diluted@1",
+    "rule": "us-gaap/share-class/earnings-per-share-diluted@2",
     "inputs": [
       {
         "item": {

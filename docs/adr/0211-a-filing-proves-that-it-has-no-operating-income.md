@@ -58,6 +58,39 @@ Consequences:
 - The silver rows exist from `TRANSFORM_VERSION` 72 on. So most companies get the key only after a full silver replay.
 - A company without an entry can still have an empty value. Gold then does not know why.
 
+## Amendment 2: A Filing Proves That It Has No Earnings per Share
+
+Date: 2026-12-29. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
+2026-12-29. Reason: a company whose shares all belong to one parent files a 10-K for its bonds, and has no amount per share. Its
+empty earnings per share count as a gap.
+
+1. **The filing gives the proof.** All three parts must hold:
+   - A sum of the calculation linkbase has the net income as its total or as a line.
+   - No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides, so an element
+     of the filer counts too. A text counts too. Without this rule, two more filings give the proof, and both are wrong: TV Channels
+     Network (0001952670-26-000018) and Global Asset Management Group (0001477932-26-005182). Their only text on earnings per share
+     describes how they compute a loss per share.
+   - No fact is an average number of shares or units.
+2. **The proof covers the basic and the diluted amount together.** A filing that reports only one of them proves nothing.
+
+Measured on 2026-12-29 on the Notes files `2026_02` and `2026_08`. 100 filings of 79 companies give the proof, and 30 of them are 10-Ks.
+Nearly all of them are subsidiaries, cooperatives, Federal Home Loan Banks, or companies before their first listing or after a takeover.
+Two have earnings per share in another filing: Tri Pointe Homes before its takeover, and Obsidian Therapeutics in its prospectus.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the three parts** | Qwest (0000068622-26-000005), Wisconsin Electric Power (0000107815-26-000003), and Athene (0001527469-26-000013) get the reason |
+| B: A without the first part | Also covers an amendment without statements. The 10-K/A of Lesaka Technologies holds the net income only next to the pay of its managers (0001562762-26-000013) |
+| C: the unit of the fact decides, not the name | A Notes file gives an amount per share the unit `USD`, so C finds nothing there |
+
+Consequences:
+
+- Some correct filings prove nothing, so their empty value has no reason. Examples:
+  - A filing with a net income per share of an acquired company.
+  - A filing with an average number of shares for a plan of its parent.
+  - A filing with a text that says why it reports no earnings per share.
+- `TRANSFORM_VERSION` goes to 85. Stored units get the finding only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code of this ADR. 958 of them have no fact of the element.

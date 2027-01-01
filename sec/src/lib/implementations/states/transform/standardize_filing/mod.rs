@@ -63,6 +63,8 @@ use xbrl::core::share_total::add_share_totals;
 use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
 use xbrl::core::unreported_line::find_unreported_lines;
+use xbrl::core::unreported_per_share::find_unreported_per_share;
+use xbrl::core::wrong_sign::reverse_wrong_signs;
 use xbrl::core::zero_revenue::replace_zero_revenues;
 
 use crate::error::State as StateError;
@@ -109,7 +111,7 @@ impl StandardizeFiling {
 
 #[async_trait]
 impl State for StandardizeFiling {
-    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the zero revenue,
+    /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
     /// the equity of the parent, the flow parts, the balance line, the entity split, the shared amount, the value per
     /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
@@ -129,7 +131,8 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let revenues = replace_zero_revenues(proven, &copies, &self.input.filed_sums, registry);
+        let signed = reverse_wrong_signs(proven);
+        let revenues = replace_zero_revenues(signed, &copies, &self.input.filed_sums, registry);
         let equity = add_parent_equity(
             revenues,
             &copies,
@@ -171,17 +174,24 @@ impl State for StandardizeFiling {
                 .flat_map(|template| &mut template.inputs),
         );
         registrant.restore_conflicts(&mut kept.findings);
+        let mut not_reported = find_unreported_lines(
+            &self.input.filing.id,
+            &self.input.facts,
+            &self.input.filed_sums,
+            &self.input.line_labels,
+            registry,
+        );
+        not_reported.extend(find_unreported_per_share(
+            &self.input.filing.id,
+            &self.input.facts,
+            &self.input.filed_sums,
+            registry,
+        ));
         self.output = Some(StandardizedFiling {
             parsed: self.input.clone(),
             candidates: kept.candidates,
             conflicts: kept.findings,
-            not_reported: find_unreported_lines(
-                &self.input.filing.id,
-                &self.input.facts,
-                &self.input.filed_sums,
-                &self.input.line_labels,
-                registry,
-            ),
+            not_reported,
             template,
         });
         Ok(())
@@ -619,6 +629,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_reverse_the_pretax_income_when_the_operating_and_the_net_income_contradict_it()
+    {
+        let input = quarterly_report(
+            "3669",
+            vec![
+                since(7, "OperatingIncomeLoss", "-48205"),
+                since(
+                    7,
+                    "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+                    "46421",
+                ),
+                since(7, "ProfitLoss", "-46421"),
+            ],
+        );
+
+        let expected_result = vec![(
+            "us-gaap/reversed-sign/pretax-income@1".to_owned(),
+            BigDecimal::from(-46421),
+        )];
+
+        let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_find_no_line_for_the_operating_income_when_the_costs_lead_to_the_pretax_income()
     {
         let revenue = since(7, "Revenues", "100");
@@ -647,6 +683,36 @@ mod tests {
             filing: input.filing.id.clone(),
             concept: IncomeStatementConcept::OperatingIncome.element(),
         }];
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_no_amount_per_share_when_the_filing_has_only_a_net_income() {
+        let net_income = since(7, "NetIncomeLoss", "10");
+        let cash_flow = since(7, "NetCashProvidedByUsedInOperatingActivities", "12");
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "4".to_owned(),
+                parent: cash_flow.concept.clone(),
+                child: net_income.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("4813", vec![net_income, cash_flow])
+        };
+
+        let expected_result = vec![
+            Finding::NotReported {
+                filing: input.filing.id.clone(),
+                concept: PerShareConcept::EarningsPerShareBasic.element(),
+            },
+            Finding::NotReported {
+                filing: input.filing.id.clone(),
+                concept: PerShareConcept::EarningsPerShareDiluted.element(),
+            },
+        ];
 
         let result = output_of(input).await.not_reported;
 
@@ -886,7 +952,7 @@ mod tests {
         let input = quarterly_report("2060", facts);
 
         let expected_result = vec![(
-            "us-gaap/share-class/earnings-per-share-diluted@1".to_owned(),
+            "us-gaap/share-class/earnings-per-share-diluted@2".to_owned(),
             BigDecimal::new(434.into(), 2),
         )];
 

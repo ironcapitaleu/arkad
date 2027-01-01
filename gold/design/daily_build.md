@@ -252,7 +252,7 @@ A fact that counts has no `reason`, and its `sign` is the product of three signs
 | ---- | ----- |
 | Of the source | The source is the earlier year-to-date value, or a source of the cost in a derived gross profit. If both hold, the sign is 1 |
 | Of the period | The input covers 3 quarters and another input of the source covers 4, as in `core/period/q4-from-fy@2` |
-| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Liabilities or equity from a roll-up are the total of the balance sheet less the other lines. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
+| Of the element | The rule subtracts the element. The operating cash flow is the change in cash less the other flows. A cost of revenue from a roll-up is the revenue less the gross profit. Liabilities or equity from a roll-up are the total of the balance sheet less the other lines. A rule of the kind `reversed-sign` counts the filed amount with the other sign. Or the filer files a purchase as a negative amount. Then only the amounts without their signs add up to the capital expenditures |
 
 The facts that count, each times its sign, add up to the value. If they do not, or if a fact has no amount,
 the value gets no row. So the counted facts of a value always add up to it.
