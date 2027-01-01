@@ -4,6 +4,8 @@
 
 use thiserror::Error;
 
+use super::searched_identifier::{IdentifierKind, SearchedIdentifier};
+
 /// Separates the reasons why a tool gives no figures.
 ///
 /// The client reads the text and can correct its call, so the text says what to do. It names no
@@ -30,7 +32,42 @@ pub enum ToolError {
     #[error("[InvalidPeriods] The number of periods must be from 1 to 12")]
     InvalidPeriods,
 
-    /// No company has the CIK, or no company matches the text.
+    /// The text has the form of an identifier of a kind that our list holds, and no company has it.
+    #[error(
+        "[UncoveredIdentifier] We do not cover the {identifier}, call find_company with the \
+        name of the company, because it can have another identifier in our list, and if it finds \
+        none, tell the user so"
+    )]
+    UncoveredIdentifier {
+        /// The identifier of the call.
+        identifier: SearchedIdentifier,
+    },
+
+    /// The same as [`ToolError::UncoveredIdentifier`], but the search finds similar companies.
+    #[error(
+        "[UncoveredIdentifierInNames] We do not cover the {identifier}, if the text is a name, \
+        call again with the CIK of the right company: {candidates}, otherwise these are other \
+        companies, so call find_company with the name of the company, and if it finds none, tell \
+        the user so"
+    )]
+    UncoveredIdentifierInNames {
+        /// The identifier of the call.
+        identifier: SearchedIdentifier,
+        /// The best matches by name, each with its CIK and its tickers, separated by commas.
+        candidates: String,
+    },
+
+    /// The text has the form of an identifier of a kind that our list does not hold.
+    #[error(
+        "[UnlistedIdentifierKind] Our list holds no {kind}, so we can still have the company, \
+        call again with its ticker, its full name, or its CIK"
+    )]
+    UnlistedIdentifierKind {
+        /// The kind of the identifier of the call.
+        kind: IdentifierKind,
+    },
+
+    /// No company matches the text, and the text does not have the form of an identifier.
     #[error(
         "[UnknownCompany] No company in our list matches the text, call find_company with a ticker or a shorter name"
     )]
@@ -68,4 +105,16 @@ pub enum ToolError {
     /// The company data cannot be read now. The log holds the cause.
     #[error("[UnavailableData] The company data is not available now, try again in a minute")]
     UnavailableData,
+}
+
+impl From<SearchedIdentifier> for ToolError {
+    /// Returns the error for an identifier that no company has.
+    fn from(identifier: SearchedIdentifier) -> Self {
+        let kind = identifier.kind();
+        if kind.is_listed() {
+            Self::UncoveredIdentifier { identifier }
+        } else {
+            Self::UnlistedIdentifierKind { kind }
+        }
+    }
 }

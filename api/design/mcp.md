@@ -174,9 +174,13 @@ space. So `ikea` does not find this company.
 ```json
 {
   "matches": [{ "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] }],
-  "more_matches": false
+  "more_matches": false,
+  "notes": []
 }
 ```
+
+If the query has the form of an identifier that no company has, a note says what this means. See
+"Identifiers That Match No Company".
 
 ### The Company of a Call
 
@@ -190,12 +194,48 @@ that knows the ticker needs no call of `find_company`.
 - A full name counts without regard to case and signs, so `apple inc` names `Apple Inc.`.
 - A tool returns figures only if the text names exactly one company. Otherwise the client gets the
   best matches of `find_company`, and never a guess.
+- If the text has the form of an identifier that no company has, the error says what this means. See
+  "Identifiers That Match No Company".
 
 The input also accepts the name `cik` in place of `company`, because a client can hold an older list
 of the tools. The schema of the tools does not show it.
 
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md) records why these rules
 hold.
+
+### Identifiers That Match No Company
+
+A similar name does not help a client that gave an identifier. `SAP` is a part of `SAPIENT CORP`, but
+Sapient is not the company that the client asks for. So if no company has the text, the
+tools read its form:
+
+| Kind | Form | In our list |
+| ---- | ---- | ----------- |
+| CIK | 1 to 10 digits, but not 9 | Yes |
+| Ticker | 1 to 5 capital letters, such as `SAP`, or a root of 1 to 6 capital letters and digits with a suffix of 1 to 3 capital letters, such as `BRK.B` or `7203.T` | Yes |
+| LEI | 20 capital letters and digits, the last 2 are digits | No |
+| FIGI | `BBG`, then 9 capital letters and digits, the last one is a digit | No |
+| ISIN | 2 capital letters, then 10 capital letters and digits, the last one is a digit | No |
+| CUSIP | 9 capital letters and digits, at most one letter at the start, the last one is a digit | No |
+
+If no company has the text as its identifier or as its full name, the answer depends on the kind:
+
+- **Our list holds the kind.** The answer says that we do not cover the identifier. If the text is a
+  name, the right company can be one of the similar names, and the error asks for a call with its CIK.
+  Otherwise they are other companies. The company can still have another ticker in our list, so the
+  answer asks for a search by name.
+- **Our list does not hold the kind.** The answer says that we can still have the company, and
+  asks for the ticker, the name, or the CIK. Apple has the LEI `HWUPKR0MPOU8FGXBT394`, and a text that
+  says "no company matches" would be wrong.
+
+A CIK and a CUSIP can both have nine digits. The tools look for a company with this CIK first. If no
+company has it, they read a CUSIP, because this answer never says that we lack the company. The tools
+check no check digit.
+
+A sign in a ticker counts, so `NG.L` is not our ticker `NGL`. A text without the sign, such as `BRKB`,
+still finds `BRK-B`.
+
+[ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md), "Amendment 1", records why.
 
 ### The Note on Old Figures
 
@@ -314,7 +354,9 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
 | No figures for any period | A tool error that says so |
-| An unknown company | A tool error that asks the client to call `find_company` |
+| A ticker or a CIK that no company has | A tool error that says that we do not cover it, and gives the companies with a similar name, if there are any |
+| An LEI, a FIGI, an ISIN, or a CUSIP | A tool error that asks for the ticker, the full name, or the CIK |
+| A name that matches no company | A tool error that asks the client to call `find_company` |
 | A text that does not name exactly one company | A tool error that names 5 possible companies at most, each with its CIK |
 | An unknown line | A tool error that names the lines and metrics of this company for the asked kind of period |
 | An empty search, or an input outside its rule | A tool error that names the rule |
