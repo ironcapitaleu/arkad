@@ -156,6 +156,10 @@ pub struct Series {
 /// does not go to [`Series::blocked`]. Inside one filing,
 /// [`resolve_aliases`](super::alias::resolve_aliases) is stricter: claims with a member or with a
 /// conflict also block the line.
+///
+/// **Deposits of a bank.** One filing can prove that the deposits in banks are no cash, and another filing of the same
+/// date proves nothing. Then `DepositsOutsideCash` and `InterestBearingDepositsInBanks` both have a value for one amount. The
+/// rule keeps only the first one.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -198,6 +202,7 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
         }
     }
     drop_double_claims(&mut result.facts);
+    drop_double_deposits(&mut result.facts);
     result
 }
 
@@ -217,6 +222,26 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
         fact.scope != Some(Scope::IncludesUnpaidClaims)
             || !fact.dimensions.is_empty()
             || !claims.iter().any(|(entity, period, unit)| {
+                *entity == fact.entity && *period == fact.period && *unit == fact.unit
+            })
+    });
+}
+
+/// Drops the deposits inside the cash, if `facts` holds them next to the cash at the same date, as [`newest_filing`]
+/// defines it.
+fn drop_double_deposits(facts: &mut Vec<StandardizedFact>) {
+    let outside: Vec<(EntityId, Period, Unit)> = facts
+        .iter()
+        .filter(|fact| {
+            fact.concept == BalanceSheetConcept::DepositsOutsideCash.element()
+                && fact.dimensions.is_empty()
+        })
+        .map(|fact| (fact.entity.clone(), fact.period, fact.unit.clone()))
+        .collect();
+    facts.retain(|fact| {
+        fact.concept != BalanceSheetConcept::InterestBearingDepositsInBanks.element()
+            || !fact.dimensions.is_empty()
+            || !outside.iter().any(|(entity, period, unit)| {
                 *entity == fact.entity && *period == fact.period && *unit == fact.unit
             })
     });
@@ -940,6 +965,24 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_only_the_deposits_outside_the_cash_when_an_older_filing_has_them_inside() {
+        let mut candidates =
+            total_and_newer("900", "900", "us-gaap/outside-line/deposits-outside-cash@1");
+        candidates[0].concept = BalanceSheetConcept::DepositsOutsideCash.element();
+        candidates[1].concept = BalanceSheetConcept::InterestBearingDepositsInBanks.element();
+
+        let expected_result = vec![BalanceSheetConcept::DepositsOutsideCash.element()];
+
+        let result: Vec<CanonicalElementKind> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.concept)
             .collect();
 
         assert_eq!(result, expected_result);

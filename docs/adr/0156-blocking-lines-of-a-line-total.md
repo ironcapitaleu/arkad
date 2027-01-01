@@ -162,12 +162,57 @@ On no date did two different sets of lines equal the closing cash.
 - The deposits in banks stay below the cash in the layout. If the closing cash leaves them out, the row "Other cash" is negative.
   The rule adds 33 such banks to 5 with a filed total. Each new filing of such a bank shows this from the first daily run after
   the deploy. Its older dates keep the sum until a full replay, and a date that both filings report gets `restated`. We accept
-  this in `development`. STA-1210 moves the deposits, and must come before the 10-K filings of early 2027 and before a full replay.
+  this in `development`. Amendment 3 moves the deposits.
 - `mirror_filed_amounts` gets the second element of the closing cash. Units from before this change get it only from a run of the
   gold build in the mode `full`.
 - `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.
 - The script was not committed. A replay of the same amounts through `add_closing_balances` gave the same result as the script on
   each date.
+
+## Amendment 3: Deposits Outside the Cash
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2027-01-01 |
+| Decided by | The agent of STA-1210 |
+| Ticket | [STA-1210](https://linear.app/state-machine/issue/STA-1210), accessed 2027-01-01 |
+
+**Context.** The cash of M&T Bank at the end of June 2025 is 2,128 million USD and leaves out its deposits in banks of 19,297
+million (0000036270-25-000011). The layout shows the deposits below the cash, so the row "Other cash" is −19,297 million. Banks
+such as Bank of America count their deposits as cash. So the place of the line depends on the filing.
+
+**Decision.**
+
+1. **A new standard concept, `DepositsOutsideCash`, is a line of `Assets` in the bank template.** It has the same label as
+   `InterestBearingDepositsInBanks`. A filing gives one of the two, never both.
+2. **The filing must prove that the deposits are outside.** `CashAndDueFromBanks`, alone or with the federal funds sold and the
+   resell agreements, equals `CashAndEquivalents` exactly. No such sum with the deposits equals it. Deposits of zero stay below
+   the cash.
+3. **It also counts for a filed total.** The cash of the Bank of New York Mellon is one and leaves its deposits out
+   (0001390777-25-000118).
+4. **If the filings of one date disagree, the series keeps only `DepositsOutsideCash`.** It has a proof, and both lines would count
+   the deposits twice.
+5. **The rule ID is `us-gaap/outside-line/deposits-outside-cash@1`.** The value and its filed fact stay the same.
+
+**Options.** Measured on 2027-01-01 on the Notes files `2025q1` to `2026_10`, on the dates with both lines. In the measurement, the cash is
+the filed total or the proven closing cash:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): each filing decides, with an exact proof** | The deposits of 444 dates of 35 companies move. 428 of these dates have a negative row without the change. The row stays negative on 24 dates of 4 companies |
+| B: the deposits are always a line of `Assets` | Counts them twice for each bank that holds them in its cash |
+| C: no row for a negative rest | The deposits still show as a part of a smaller amount, and "Other assets" stays too high |
+| D: move the deposits if the rest is negative, without a proof | Also moves the 24 dates of option A that stay. Goldman Sachs counts almost all of its deposits as cash: 169,577 million USD of cash next to 6,880 and 162,700 (0000886982-25-001411) |
+
+**Check.** The function `move_outside_lines` ran on the amounts of these dates, 2,175 different sets. It gave the same result as the script
+on each one. Neither program was committed.
+
+**Consequences.**
+
+- "Other assets" of these banks gets lower by the deposits, because the deposits are now a line of their own.
+- Goldman Sachs, UMB Financial, First Business Financial Services, and Discover keep a negative row for these 24 dates. Their cash
+  holds almost all of the deposits, so another place would be wrong.
+- `TRANSFORM_VERSION` goes to 88. A stored unit keeps the deposits below the cash until a full replay.
 
 ## Options Considered
 

@@ -1,13 +1,14 @@
 //! # Closing Balance
 //!
 //! Provides [`add_closing_balances`], which takes the closing balance of the cash flow statement as a line of the balance
-//! sheet, if the filer reports only the parts of this line there.
+//! sheet, if the filer reports only the parts of this line there. Also provides [`move_outside_lines`], which gives a part
+//! another standard concept if the balance leaves it out.
 //!
 //! The rules come from [`BalanceLineRule::closing`], so this module names no concept of a taxonomy.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::BigDecimal;
+use bigdecimal::{BigDecimal, Zero};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue, SeriesKey};
@@ -72,6 +73,99 @@ pub fn add_closing_balances(
         candidates,
         findings,
     }
+}
+
+/// Gives a line its standard concept next to the balance, if the balance leaves this line out.
+///
+/// For example, the cash of M&T Bank is its cash and due from banks of 2,128 million USD. Its deposits in banks of 19,297
+/// million are no cash, so they are a line of their own.
+///
+/// Only instants without dimensions count. The balance is the candidate of [`BalanceLineRule::element`], so this function
+/// runs after [`add_closing_balances`] and
+/// [`add_balance_lines`](super::balance_line::add_balance_lines). It leaves the line out if two tests hold, without a tolerance:
+///
+/// 1. [`ClosingBalance::line`], alone or with some of the other lines, equals the balance without this line.
+/// 2. No such sum with this line equals the balance.
+///
+/// The candidate of [`OutsideLine::inside`] then gets the concept [`OutsideLine::outside`] and the rule [`OutsideLine::rule`].
+/// It keeps its value and its input. A blocked candidate, a blocked balance, and a line of zero change nothing.
+#[must_use]
+pub fn move_outside_lines(
+    resolved: FilingCandidates,
+    copies: &Copies<'_>,
+    registry: &Registry<'_>,
+) -> FilingCandidates {
+    let FilingCandidates {
+        mut candidates,
+        findings,
+    } = resolved;
+    let periods = instant_values(copies);
+    for plugin in registry.attached_balance_line_rules() {
+        for rule in plugin.balance_line_rules() {
+            let Some(closing) = &rule.closing else {
+                continue;
+            };
+            let outside: BTreeSet<SeriesKey> = candidates
+                .iter()
+                .filter(|candidate| {
+                    candidate.concept == rule.element && candidate.dimensions.is_empty()
+                })
+                .filter(|candidate| {
+                    let CandidateValue::Reported { value, .. } = &candidate.value else {
+                        return false;
+                    };
+                    let key = PeriodKey {
+                        entity: candidate.entity.clone(),
+                        period: candidate.period,
+                        unit: candidate.unit.clone(),
+                    };
+                    periods
+                        .get(&key)
+                        .is_some_and(|values| leaves_out(closing, values, value))
+                })
+                .map(|candidate| SeriesKey {
+                    concept: closing.outside.inside,
+                    ..candidate.series_key()
+                })
+                .collect();
+            for candidate in &mut candidates {
+                if matches!(candidate.value, CandidateValue::Reported { .. })
+                    && outside.contains(&candidate.series_key())
+                {
+                    candidate.concept = closing.outside.outside;
+                    candidate.rule = closing.outside.rule.clone();
+                }
+            }
+        }
+    }
+    FilingCandidates {
+        candidates,
+        findings,
+    }
+}
+
+/// Returns `true` if the lines of `closing` add up to `balance` only without the outside line, and this line is not zero.
+fn leaves_out(closing: &ClosingBalance, values: &Values<'_>, balance: &BigDecimal) -> bool {
+    let reported = |concept| {
+        values
+            .get(concept)
+            .copied()
+            .flatten()
+            .map(|reported| reported.value)
+    };
+    let (Some(line), Some(outside)) = (reported(&closing.line), reported(&closing.outside.line))
+    else {
+        return false;
+    };
+    let others: Vec<&BigDecimal> = closing
+        .others
+        .iter()
+        .filter(|other| **other != closing.outside.line)
+        .filter_map(reported)
+        .collect();
+    !outside.is_zero()
+        && adds_some(line.clone(), &others, balance)
+        && !adds_some(line + outside, &others, balance)
 }
 
 /// Returns `true` if `present` is a narrow part or a line total, and its value is not `balance`.
@@ -179,8 +273,8 @@ mod tests {
             .collect()
     }
 
-    /// Returns the value in million USD and the rule of each candidate of the cash that a filing with `rows` gives.
-    fn cash(rows: &[(&str, i64)]) -> Vec<(BigDecimal, String)> {
+    /// Returns the value in million USD and the rule of each candidate of `concept` that a filing with `rows` gives.
+    fn values_of(concept: BalanceSheetConcept, rows: &[(&str, i64)]) -> Vec<(BigDecimal, String)> {
         let facts = facts(rows);
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
@@ -189,12 +283,11 @@ mod tests {
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(&facts);
         let resolved = resolve_aliases(&copies, &registry);
-        add_closing_balances(resolved, &copies, &registry)
+        let closed = add_closing_balances(resolved, &copies, &registry);
+        move_outside_lines(closed, &copies, &registry)
             .candidates
             .into_iter()
-            .filter(|candidate| {
-                candidate.concept == BalanceSheetConcept::CashAndEquivalents.element()
-            })
+            .filter(|candidate| candidate.concept == concept.element())
             .filter_map(|candidate| match candidate.value {
                 CandidateValue::Reported { value, .. } => {
                     Some((value / 1_000_000, candidate.rule.to_string()))
@@ -202,6 +295,126 @@ mod tests {
                 CandidateValue::Blocked => None,
             })
             .collect()
+    }
+
+    /// Returns the value and the rule of each candidate of the cash, as [`values_of`] does.
+    fn cash(rows: &[(&str, i64)]) -> Vec<(BigDecimal, String)> {
+        values_of(BalanceSheetConcept::CashAndEquivalents, rows)
+    }
+
+    /// Returns the values of the deposits inside the cash, and of those outside the cash.
+    fn deposits(rows: &[(&str, i64)]) -> (Vec<BigDecimal>, Vec<BigDecimal>) {
+        let values = |concept| {
+            values_of(concept, rows)
+                .into_iter()
+                .map(|(value, _)| value)
+                .collect()
+        };
+        (
+            values(BalanceSheetConcept::InterestBearingDepositsInBanks),
+            values(BalanceSheetConcept::DepositsOutsideCash),
+        )
+    }
+
+    #[test]
+    fn should_place_the_deposits_outside_the_cash_when_the_closing_cash_equals_the_cash_line() {
+        let rows = [(DUE_FROM_BANKS, 40), (DEPOSITS, 900), (CLOSING_CASH, 40)];
+
+        let expected_result = (Vec::new(), vec![BigDecimal::from(900)]);
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_place_the_deposits_outside_the_cash_when_the_filed_total_equals_the_cash_line() {
+        let rows = [(CASH, 40), (DUE_FROM_BANKS, 40), (DEPOSITS, 900)];
+
+        let expected_result = (Vec::new(), vec![BigDecimal::from(900)]);
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_place_the_deposits_outside_the_cash_when_only_the_federal_funds_are_cash() {
+        let rows = [
+            (DUE_FROM_BANKS, 40),
+            (DEPOSITS, 900),
+            (FEDERAL_FUNDS, 5),
+            (CLOSING_CASH, 45),
+        ];
+
+        let expected_result = (Vec::new(), vec![BigDecimal::from(900)]);
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_deposits_in_the_cash_when_the_closing_cash_holds_them() {
+        let rows = [(DUE_FROM_BANKS, 40), (DEPOSITS, 900), (CLOSING_CASH, 940)];
+
+        let expected_result = (vec![BigDecimal::from(900)], Vec::new());
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_deposits_in_the_cash_when_no_lines_add_up_to_the_filed_total() {
+        let rows = [(CASH, 830), (DUE_FROM_BANKS, 40), (DEPOSITS, 900)];
+
+        let expected_result = (vec![BigDecimal::from(900)], Vec::new());
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_deposits_in_the_cash_when_a_sum_with_them_also_equals_the_cash() {
+        let rows = [
+            (DUE_FROM_BANKS, 40),
+            (DEPOSITS, 5),
+            (FEDERAL_FUNDS, 5),
+            (CLOSING_CASH, 45),
+        ];
+
+        let expected_result = (vec![BigDecimal::from(5)], Vec::new());
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_deposits_when_the_filing_gives_no_cash() {
+        let rows = [(DEPOSITS, 900), (CLOSING_CASH, 900)];
+
+        let expected_result = (vec![BigDecimal::from(900)], Vec::new());
+
+        let result = deposits(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_name_the_rule_of_the_line_when_the_deposits_are_outside_the_cash() {
+        let rows = [(DUE_FROM_BANKS, 40), (DEPOSITS, 900), (CLOSING_CASH, 40)];
+
+        let expected_result = vec![(
+            BigDecimal::from(900),
+            "us-gaap/outside-line/deposits-outside-cash@1".to_string(),
+        )];
+
+        let result = values_of(BalanceSheetConcept::DepositsOutsideCash, &rows);
+
+        assert_eq!(result, expected_result);
     }
 
     #[test]

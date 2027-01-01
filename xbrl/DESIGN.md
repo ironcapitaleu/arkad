@@ -855,7 +855,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `ExchangeRateEffect` | child of `net-change-in-cash` |
 | `CashAndRestrictedCash` | top of the cash flow statement |
 | `CashAndDueFromBanks`, `InterestBearingDepositsInBanks` | child of `bank-cash` |
-| `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
+| `DepositsOutsideCash`, `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
 | `Deposits` | child of `bank-liabilities` |
 | `LoansOriginatedNet` | child of `bank-investing-cash-flow` |
 | `DepositsChange` | child of `bank-financing-cash-flow` |
@@ -1019,6 +1019,13 @@ the cash line of the balance sheet of these filers. They show the cash of the fu
 `CashAndDueFromBanks`, alone or with some of the other lines, equals the closing cash exactly, `CashAndEquivalents` gets
 this amount. The rule runs before the rule of the cash line. It fills a gap, or replaces a narrow part or a line total, and never a filed
 total ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2).
+
+**The deposits of a bank outside its cash.** The cash of some banks leaves their deposits in banks out. Below the cash, these deposits
+would make the row "Other cash" negative. So `core::closing_balance::move_outside_lines` gives them the standard concept
+`DepositsOutsideCash`, a line of `Assets`. It needs an exact proof: `CashAndDueFromBanks`, alone or with other lines except the
+deposits, equals `CashAndEquivalents`, and no such sum with the deposits does. It runs after the rule of the cash line.
+If two filings of one date disagree, the series keeps only `DepositsOutsideCash`
+([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 3).
 
 #### One Amount for Basic and Diluted Earnings per Share
 
@@ -2715,6 +2722,7 @@ A filing that reports a concept of this table gets its value, whatever its templ
 | `OccupancyExpense` | Occupancy | `noninterest-expense` | +1 | flow | `OccupancyNet` |
 | `CashAndDueFromBanks` | Cash and due from banks | `bank-cash` | +1 | balance | `CashAndDueFromBanks` |
 | `InterestBearingDepositsInBanks` | Interest-bearing deposits in banks | `bank-cash` | +1 | balance | `InterestBearingDepositsInBanks` |
+| `DepositsOutsideCash` | Interest-bearing deposits in banks | `bank-assets` | +1 | balance | None. The candidate of the line above, if the cash leaves the deposits out |
 | `AvailableForSaleSecurities` | Securities available for sale | `bank-assets` | +1 | balance | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities` |
 | `HeldToMaturitySecurities` | Securities held to maturity | `bank-assets` | +1 | balance | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
 | `LoansNet` | Loans, net of the allowance | `bank-assets` | +1 | balance | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet` |
@@ -2755,7 +2763,7 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). Without that proof,
+- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). If the cash leaves the deposits out, they are a line of `Assets`. Without that proof,
   the sum of both children is `CashAndEquivalents` if the bank reports both and no blocking line ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
   without a value is transparent.
@@ -4043,6 +4051,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
   a filed total.
+- `us-gaap/outside-line/deposits-outside-cash@1`: the deposits in banks of a bank whose cash leaves them out. It counts as a
+  filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
@@ -4278,7 +4288,7 @@ The as-is layer keeps every copy of every fact. The standardized layer applies t
 | Rule ID | Scope | Rule |
 | ------- | ----- | ---- |
 | `core/dedup/more-precise@1` | Facts of one filing with the same value key except `copy_rank`, whose values agree with rank 0 (see "Agreement of copies") | Take `copy_rank` 0 |
-| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing") |
+| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing"). If `DepositsOutsideCash` and `InterestBearingDepositsInBanks` have a value for one date, only the first one stays |
 
 Agreement of copies:
 
