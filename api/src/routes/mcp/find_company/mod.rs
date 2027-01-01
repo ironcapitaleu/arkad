@@ -53,8 +53,7 @@ enum MatchKind {
 ///
 /// Among matches of one kind, a company with a ticker comes first, then the shorter name.
 ///
-/// If `query` has the form of an identifier and no company has it, a note says so. The matches are
-/// then companies with a similar name.
+/// If `query` has the form of an identifier that no company has, a note says what this means.
 ///
 /// # Errors
 ///
@@ -66,7 +65,7 @@ pub fn find_company(
     let matches = search(companies, query)?;
     Ok(FindCompanyAnswer {
         notes: missing_identifier(&matches, query)
-            .map(|identifier| note_on(&identifier))
+            .map(|identifier| note_on(&identifier, !matches.is_empty()))
             .into_iter()
             .collect(),
         more_matches: matches.len() > MAX_MATCHES,
@@ -111,19 +110,23 @@ fn missing_identifier(
 }
 
 /// Returns what the answer of a search says about an identifier that no company has.
-fn note_on(identifier: &SearchedIdentifier) -> String {
+fn note_on(identifier: &SearchedIdentifier, has_matches: bool) -> String {
     let kind = identifier.kind();
-    if kind.is_listed() {
-        format!(
-            "We do not cover the {identifier}. Unless the text is a name, every match is another \
-            company."
-        )
-    } else {
-        format!(
-            "Our list holds no {kind}, so we can have the company all the same. Search for its \
-            ticker, its name, or its CIK."
-        )
+    if !kind.is_listed() {
+        return format!(
+            "Our list holds no {kind}, so we can still have the company. Search for its ticker, \
+            its name, or its CIK."
+        );
     }
+    let on_matches = if has_matches {
+        " Unless the text is a name, every match is another company."
+    } else {
+        ""
+    };
+    format!(
+        "We do not cover the {identifier}. The company can have another identifier in our list, so \
+        search for its name.{on_matches}"
+    )
 }
 
 /// Returns the CIK of the one company that `text` names exactly, by its ticker or its full name.
@@ -155,14 +158,13 @@ pub fn resolve_company(companies: &[ListedCompany], text: &str) -> Result<Cik, T
     let candidates: Vec<_> = best.map(|(_, company)| candidate(company)).collect();
     let candidates = candidates.join(", ");
     Err(match missing_identifier(&matches, text) {
-        Some(identifier) if !identifier.kind().is_listed() => ToolError::UnlistedIdentifierKind {
-            kind: identifier.kind(),
-        },
-        Some(identifier) if matches.is_empty() => ToolError::UncoveredIdentifier { identifier },
-        Some(identifier) => ToolError::UncoveredIdentifierInNames {
-            identifier,
-            candidates,
-        },
+        Some(identifier) if identifier.kind().is_listed() && !matches.is_empty() => {
+            ToolError::UncoveredIdentifierInNames {
+                identifier,
+                candidates,
+            }
+        }
+        Some(identifier) => identifier.into(),
         None if matches.is_empty() => ToolError::UnknownCompany,
         None => ToolError::AmbiguousCompany { candidates },
     })
@@ -728,15 +730,17 @@ mod tests {
         let texts = ["SAP", "TSM"];
 
         let expected_result = [
-            "[UncoveredIdentifier] We do not cover the ticker 'SAP', tell the user so, or call \
-             find_company with the name of the company, because it can have another identifier in \
-             our list, unless the text is a name, these are other companies: SAPIENT CORP (CIK \
-             0001008817)"
+            "[UncoveredIdentifierInNames] We do not cover the ticker 'SAP', if the text is a \
+             name, call again with the CIK of the right company: SAPIENT CORP (CIK \
+             0001008817), otherwise these are other \
+             companies, so call find_company with the name of the company, and if it finds none, \
+             tell the user so"
                 .to_owned(),
-            "[UncoveredIdentifier] We do not cover the ticker 'TSM', tell the user so, or call \
-             find_company with the name of the company, because it can have another identifier in \
-             our list, unless the text is a name, these are other companies: Huntsman CORP (CIK \
-             0001307954, HUN)"
+            "[UncoveredIdentifierInNames] We do not cover the ticker 'TSM', if the text is a \
+             name, call again with the CIK of the right company: Huntsman CORP (CIK \
+             0001307954, HUN), otherwise these are other \
+             companies, so call find_company with the name of the company, and if it finds none, \
+             tell the user so"
                 .to_owned(),
         ];
 
@@ -750,13 +754,29 @@ mod tests {
     }
 
     #[test]
+    fn should_name_apple_as_a_candidate_when_its_name_has_the_form_of_a_ticker() {
+        let companies = [company("320193", "Apple Inc.", &["AAPL"])];
+        let text = "APPLE";
+
+        let expected_result = Err(ToolError::UncoveredIdentifierInNames {
+            identifier: SearchedIdentifier::read("APPLE")
+                .expect("Given five capital letters, the text should have the form of a ticker"),
+            candidates: "Apple Inc. (CIK 0000320193, AAPL)".to_owned(),
+        });
+
+        let result = resolve_company(&companies, text);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_say_that_we_do_not_cover_a_ticker_when_no_name_holds_it() {
         let companies = similar_companies();
         let text = "IKEA";
 
-        let expected_result = "[UncoveredIdentifier] We do not cover the ticker 'IKEA', tell the user so, or call \
-             find_company with the name of the company, because it can have another identifier in \
-             our list";
+        let expected_result = "[UncoveredIdentifier] We do not cover the ticker 'IKEA', call find_company with the \
+             name of the company, because it can have another identifier in our list, and if it \
+             finds none, tell the user so";
 
         let result = resolve_company(&companies, text)
             .expect_err("No company has the ticker, so the text should name no company")
@@ -770,8 +790,8 @@ mod tests {
         let companies = companies();
         let text = "HWUPKR0MPOU8FGXBT394";
 
-        let expected_result = "[UnlistedIdentifierKind] Our list holds no LEI, so we can have the company all the \
-             same, call again with its ticker, its full name, or its CIK";
+        let expected_result = "[UnlistedIdentifierKind] Our list holds no LEI, so we can still have the company, \
+             call again with its ticker, its full name, or its CIK";
 
         let result = resolve_company(&companies, text)
             .expect_err("The list holds no LEI, so the text should name no company")
@@ -801,18 +821,19 @@ mod tests {
 
         let expected_result = [
             vec![
-                "We do not cover the ticker 'SAP'. Unless the text is a name, every match is \
-                 another company."
+                "We do not cover the ticker 'SAP'. The company can have another identifier in our \
+                 list, so search for its name. Unless the text is a name, every match is another \
+                 company."
                     .to_owned(),
             ],
             vec![
-                "We do not cover the CIK '999999'. Unless the text is a name, every match is \
-                 another company."
+                "We do not cover the CIK '999999'. The company can have another identifier in our \
+                 list, so search for its name."
                     .to_owned(),
             ],
             vec![
-                "Our list holds no ISIN, so we can have the company all the same. Search for its \
-                 ticker, its name, or its CIK."
+                "Our list holds no ISIN, so we can still have the company. Search for its ticker, \
+                 its name, or its CIK."
                     .to_owned(),
             ],
         ];

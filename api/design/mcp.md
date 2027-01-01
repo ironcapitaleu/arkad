@@ -210,25 +210,25 @@ Sapient is not the company that the client asks for. So the tools first read the
 
 | Kind | Form | In our list |
 | ---- | ---- | ----------- |
-| CIK | 1 to 10 digits | Yes |
+| CIK | 1 to 10 digits, but not 9 | Yes |
 | Ticker | 1 to 5 capital letters, such as `SAP`, or a root of 1 to 6 capital letters and digits with a suffix of 1 to 3 capital letters, such as `BRK.B` or `7203.T` | Yes |
 | LEI | 20 capital letters and digits, the last 2 are digits | No |
 | FIGI | `BBG`, then 9 capital letters and digits, the last one is a digit | No |
 | ISIN | 2 capital letters, then 10 capital letters and digits, the last one is a digit | No |
-| CUSIP | 9 capital letters and digits, the first and the last one are digits | No |
+| CUSIP | 9 capital letters and digits, at most one letter at the start, the last one is a digit | No |
 
 If no company has the text as its identifier or as its full name, the answer depends on the kind:
 
 - **Our list holds the kind.** The answer says that we do not cover the identifier. Similar names come
   after that, and the text says that they are other companies, unless the client meant a name. The
   company can still have another ticker in our list, so the error asks for a search by name.
-- **Our list does not hold the kind.** The answer says that we can have the company all the same, and
+- **Our list does not hold the kind.** The answer says that we can still have the company, and
   asks for the ticker, the name, or the CIK. Apple has the LEI `HWUPKR0MPOU8FGXBT394`, and a text that
   says "no company matches" would be wrong.
 
-The tools check no check digit. A CUSIP of nine digits has the form of a CIK, so the answer names it a
-CIK. `searched_identifier` holds the kinds. If our list gets identifiers of another kind, such as the
-LEI, `is_listed` and the search change, and the texts stay.
+A CIK and a CUSIP can both have nine digits. So the tools first look for a company with this CIK. If no
+company has it, they read a CUSIP, because this answer never says that we lack the company. The tools
+check no check digit.
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md), "Amendment 1", records why.
 
 ### The Note on Old Figures

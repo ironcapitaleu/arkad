@@ -28,8 +28,9 @@ pub enum IdentifierKind {
 impl IdentifierKind {
     /// Returns the kind that `text` has the form of, or `None` if it has the form of a name.
     ///
-    /// The form proves no more than that. `APPLE` has the form of a ticker, and a CUSIP of nine
-    /// digits has the form of a CIK. The check digits do not count.
+    /// The form proves no more than that, and `APPLE` has the form of a ticker. Nine digits are a
+    /// CUSIP, so look for a company with this CIK before you read the text. The check digits do not
+    /// count.
     fn of(text: &str) -> Option<Self> {
         let is_code = text
             .bytes()
@@ -46,11 +47,11 @@ impl IdentifierKind {
                 .all(|byte| byte.is_ascii_uppercase())
         };
         match text.len() {
+            9 if is_code && !starts_with_letters(2) && ends_with_digits(1) => Some(Self::Cusip),
             1..=10 if text.bytes().all(|byte| byte.is_ascii_digit()) => Some(Self::Cik),
             20 if is_code && ends_with_digits(2) => Some(Self::Lei),
             12 if is_code && text.starts_with("BBG") && ends_with_digits(1) => Some(Self::Figi),
             12 if is_code && starts_with_letters(2) && ends_with_digits(1) => Some(Self::Isin),
-            9 if is_code && !starts_with_letters(1) && ends_with_digits(1) => Some(Self::Cusip),
             _ if is_ticker(text) => Some(Self::Ticker),
             _ => None,
         }
@@ -109,7 +110,7 @@ impl SearchedIdentifier {
     /// ```rust
     /// use api::routes::mcp::SearchedIdentifier;
     ///
-    /// let text = "SAP";
+    /// let text = " SAP ";
     ///
     /// let expected_result = Some("ticker 'SAP'".to_owned());
     ///
@@ -153,13 +154,28 @@ mod tests {
     }
 
     #[test]
+    const fn should_implement_auto_traits_for_identifier_kind() {
+        implements_auto_traits::<IdentifierKind>();
+    }
+
+    #[test]
+    fn should_read_a_cusip_for_each_form_of_a_cusip() {
+        let texts = ["037833100", "38259P508", "G1151C101"];
+
+        let expected_result = [Some(IdentifierKind::Cusip); 3];
+
+        let result = texts.map(IdentifierKind::of);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_read_the_kind_for_each_form_of_an_identifier() {
         let texts = [
             "320193",
             "HWUPKR0MPOU8FGXBT394",
             "US0378331005",
             "BBG000B9XRY4",
-            "38259P508",
         ];
 
         let expected_result = [
@@ -167,7 +183,6 @@ mod tests {
             Some(IdentifierKind::Lei),
             Some(IdentifierKind::Isin),
             Some(IdentifierKind::Figi),
-            Some(IdentifierKind::Cusip),
         ];
 
         let result = texts.map(IdentifierKind::of);
@@ -204,17 +219,6 @@ mod tests {
         let expected_result = [None; 10];
 
         let result = texts.map(IdentifierKind::of);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_ignore_the_spaces_at_both_ends_when_it_reads_a_text() {
-        let text = " SAP ";
-
-        let expected_result = Some("ticker 'SAP'".to_owned());
-
-        let result = SearchedIdentifier::read(text).map(|identifier| identifier.to_string());
 
         assert_eq!(result, expected_result);
     }

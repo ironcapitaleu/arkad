@@ -891,13 +891,30 @@ async fn should_return_the_filed_figures_for_the_business_segments_of_apple() {
 }
 
 #[tokio::test]
+async fn should_not_say_that_we_lack_the_company_when_the_text_is_a_cusip_of_nine_digits() {
+    let server = apple_server().await;
+    let message = call_get_segments(&json!({ "company": "037833100" }));
+
+    let expected_result = json!(
+        "[UnlistedIdentifierKind] Our list holds no CUSIP, so we can still have the company, call \
+        again with its ticker, its full name, or its CIK"
+    );
+
+    let answer = body_of(server.post(&message).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}
+
+#[tokio::test]
 async fn should_say_that_we_do_not_cover_a_cik_when_no_company_has_it() {
     let server = apple_server().await;
     let message = call_get_segments(&json!({ "cik": "2" }));
 
     let expected_result = json!(
-        "[UncoveredIdentifier] We do not cover the CIK '2', tell the user so, or call find_company \
-        with the name of the company, because it can have another identifier in our list"
+        "[UncoveredIdentifier] We do not cover the CIK '2', call find_company with the name of the \
+        company, because it can have another identifier in our list, and if it finds none, tell \
+        the user so"
     );
 
     let answer = body_of(server.post(&message).await).await;

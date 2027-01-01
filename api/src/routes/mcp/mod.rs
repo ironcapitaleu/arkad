@@ -221,9 +221,7 @@ impl McpServer {
             .await
             .map_err(|error| match error {
                 CompanyDataError::UnknownCompany { .. } => SearchedIdentifier::read(text)
-                    .map_or(ToolError::UnknownCompany, |identifier| {
-                        ToolError::UncoveredIdentifier { identifier }
-                    }),
+                    .map_or(ToolError::UnknownCompany, ToolError::from),
                 error => unavailable_data(&error),
             })
     }

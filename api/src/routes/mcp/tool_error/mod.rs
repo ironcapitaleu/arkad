@@ -34,8 +34,9 @@ pub enum ToolError {
 
     /// The text has the form of an identifier of a kind that our list holds, and no company has it.
     #[error(
-        "[UncoveredIdentifier] We do not cover the {identifier}, tell the user so, or call \
-        find_company with the name of the company, because it can have another identifier in our list"
+        "[UncoveredIdentifier] We do not cover the {identifier}, call find_company with the \
+        name of the company, because it can have another identifier in our list, and if it finds \
+        none, tell the user so"
     )]
     UncoveredIdentifier {
         /// The identifier of the call.
@@ -44,9 +45,10 @@ pub enum ToolError {
 
     /// The same as [`ToolError::UncoveredIdentifier`], but the text is also a part of names.
     #[error(
-        "[UncoveredIdentifier] We do not cover the {identifier}, tell the user so, or call \
-        find_company with the name of the company, because it can have another identifier in our \
-        list, unless the text is a name, these are other companies: {candidates}"
+        "[UncoveredIdentifierInNames] We do not cover the {identifier}, if the text is a name, \
+        call again with the CIK of the right company: {candidates}, otherwise these are other \
+        companies, so call find_company with the name of the company, and if it finds none, tell \
+        the user so"
     )]
     UncoveredIdentifierInNames {
         /// The identifier of the call.
@@ -57,8 +59,8 @@ pub enum ToolError {
 
     /// The text has the form of an identifier of a kind that our list does not hold.
     #[error(
-        "[UnlistedIdentifierKind] Our list holds no {kind}, so we can have the company all the \
-        same, call again with its ticker, its full name, or its CIK"
+        "[UnlistedIdentifierKind] Our list holds no {kind}, so we can still have the company, \
+        call again with its ticker, its full name, or its CIK"
     )]
     UnlistedIdentifierKind {
         /// The kind of the identifier of the call.
@@ -103,4 +105,16 @@ pub enum ToolError {
     /// The company data cannot be read now. The log holds the cause.
     #[error("[UnavailableData] The company data is not available now, try again in a minute")]
     UnavailableData,
+}
+
+impl From<SearchedIdentifier> for ToolError {
+    /// Returns the error for an identifier that no company has.
+    fn from(identifier: SearchedIdentifier) -> Self {
+        let kind = identifier.kind();
+        if kind.is_listed() {
+            Self::UncoveredIdentifier { identifier }
+        } else {
+            Self::UnlistedIdentifierKind { kind }
+        }
+    }
 }

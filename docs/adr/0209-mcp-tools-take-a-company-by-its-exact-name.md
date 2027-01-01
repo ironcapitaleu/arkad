@@ -66,9 +66,12 @@ Decision 4 stays for each other text. The tools store no identifier of a call, s
 
 - The form is a guess. `APPLE` in capital letters has the form of a ticker, so the answer first says
   that we do not cover the ticker, and then names Apple Inc. So the text limits "other companies" to a
-  call that is not a name. All 7,310 tickers of the list match the form. Of the 16,189
-  names, 11 have it too, and an equal name still counts as a match.
-- A CUSIP of nine digits has the form of a CIK, so the answer names it a CIK.
+  call that is not a name.
+- On 2027-01-01, the `companies.json` of the development environment held 16,189 companies and 7,310
+  tickers. The pattern `[A-Z]{1,5}|[A-Z0-9]{1,6}[./-][A-Z]{1,3}` matches each ticker and 12 of the
+  names. An equal name still counts as a match.
+- A CIK and a CUSIP can both have nine digits. The tools first look for a company with this CIK. If no
+  company has it, they read a CUSIP, so rule 3 holds.
 - If the list gets the LEI, a call by LEI returns figures, and the texts stay.
 
 ## Options Considered
