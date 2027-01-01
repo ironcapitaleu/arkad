@@ -1,0 +1,6 @@
+{
+  "description": "Companies 1 to 5 have no Revenue value. Company 1 has Assets only in CAD, so its currency is CAD. Company 2 has old Assets in USD and later ones in CAD, so its currency is CAD. Company 3 has Assets in CNY and USD with one period end, so USD counts first. Company 4 has only a NetIncome in CAD, so its currency is USD. Company 5 has Assets in HKD and CNY with one period end, so the first unit in alphabetical order, CNY, counts. Company 6 has an old Revenue value in USD and later Assets in CAD, so USD is its currency.",
+  "sql": "companies.sql",
+  "mode": "select",
+  "args": {}
+}
