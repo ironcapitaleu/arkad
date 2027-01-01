@@ -9,18 +9,20 @@
 //! 2. The dedup of copy ranks.
 //! 3. The resolution of aliases with the registry of the context.
 //! 4. The proven part.
-//! 5. The zero revenue.
-//! 6. The equity of the parent.
-//! 7. The flow parts.
-//! 8. The balance line.
-//! 9. The entity split.
-//! 10. The shared amount.
-//! 11. The value per class of shares.
-//! 12. The line sum.
-//! 13. The filed sum.
-//! 14. The share total.
-//! 15. The share places.
-//! 16. The cadence filter with the filing.
+//! 5. The wrong sign.
+//! 6. The zero revenue.
+//! 7. The equity of the parent.
+//! 8. The flow parts.
+//! 9. The closing balance.
+//! 10. The balance line.
+//! 11. The entity split.
+//! 12. The shared amount.
+//! 13. The value per class of shares.
+//! 14. The line sum.
+//! 15. The filed sum.
+//! 16. The share total.
+//! 17. The share places.
+//! 18. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
