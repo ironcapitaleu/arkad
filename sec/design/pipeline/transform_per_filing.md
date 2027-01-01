@@ -323,7 +323,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::closing_balance::add_closing_balances`, `core::balance_line::add_balance_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -614,6 +614,10 @@ pub struct FilingRows {
   ([ADR 0204](../../../docs/adr/0204-earnings-per-share-of-a-share-class.md)). A unit of `transform_version` 68 or later
   holds these values. The values per class of partners, for a joined class, for a common stock with another member name, and
   for three or more classes need version 83 or later. A unit of an older version has no value there, until a full replay writes the unit again.
+- `StandardizeFiling` takes the closing cash of a bank as `CashAndEquivalents` if the cash lines of the bank add up to it
+  ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2). A unit of `transform_version` 86 or
+  later holds these values. A unit of an older version has the sum of two lines or no value there, until a full replay
+  writes the unit again.
 - If a label of the filer says that one amount is the basic and the diluted earnings per share, both can get this amount. The
   filing must report the other amount nowhere. It must also report no part that belongs only to the other amount
   ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). A unit of `transform_version` 80

@@ -71,6 +71,10 @@ impl RuleId {
     /// `us-gaap/entity-split/cash-and-equivalents@1`. Its value counts as a filed total.
     pub const ENTITY_SPLIT_KIND: &'static str = "entity-split";
 
+    /// The kind of a rule that takes the closing balance of the cash flow statement, if lines of the balance sheet add up to
+    /// it, as in `us-gaap/closing-balance/cash-and-equivalents@1`. Its value counts as a filed total.
+    pub const CLOSING_BALANCE_KIND: &'static str = "closing-balance";
+
     /// The kind of a rule that takes the amount per share of one class of shares, as in
     /// `us-gaap/share-class/earnings-per-share-diluted@2`. Its value has a scope, so it gives way to a filed total.
     pub const SHARE_CLASS_KIND: &'static str = "share-class";

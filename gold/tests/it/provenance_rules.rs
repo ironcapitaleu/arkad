@@ -538,12 +538,13 @@ fn should_explain_every_rule_of_the_lines_with_facts_for_files() {
         .chain(REVERSED_SIGN_RULES.map(str::to_owned))
         // The rule of `BalanceLineRule::split` has no text. Its input has a dimension, and `line_facts` joins only
         // amounts without dimensions, so its values have no provenance.
-        .chain(
-            taxonomy
-                .balance_line_rules()
-                .iter()
-                .map(|rule| rule.rule.to_string()),
-        )
+        .chain(taxonomy.balance_line_rules().iter().flat_map(|rule| {
+            let closing = rule
+                .closing
+                .as_ref()
+                .map(|closing| closing.rule.to_string());
+            std::iter::once(rule.rule.to_string()).chain(closing)
+        }))
         .chain([
             operating_cash_flow_parts(&taxonomy).sum_rule.to_string(),
             operating_cash_flow_parts(&taxonomy).part_rule.to_string(),
