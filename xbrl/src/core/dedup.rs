@@ -70,7 +70,8 @@ impl<'a> Copies<'a> {
 ///
 /// A rank is a copy of the lowest rank if both have the same exact start, or if either is an
 /// instant. A copy conflicts if its value disagrees. Two numeric values agree if they are equal
-/// after rounding both to the precision of the less precise one. If either has no `decimals`, they
+/// after rounding both to the precision of the less precise one. A half can round to the even digit or
+/// away from zero. If either has no `decimals`, they
 /// agree only if they are equal. Two values that are not both numeric agree only if they are equal.
 ///
 /// A rank with another exact start is another fact, such as a 4-month stub next to a quarter. It
@@ -500,6 +501,9 @@ fn facts_agree(first: &AsIsFact, copy: &AsIsFact) -> bool {
 
 /// Returns `true` if the two values are equal after rounding both to the precision of the less
 /// precise one, or if they are equal and one has no `decimals`.
+///
+/// Filers round a half in two ways: to the even digit, or away from zero. The values agree if either way
+/// makes them equal.
 pub(crate) fn numbers_agree(
     left: &BigDecimal,
     left_decimals: Option<Decimals>,
@@ -510,8 +514,11 @@ pub(crate) fn numbers_agree(
         (Some(left_decimals), Some(right_decimals)) => match left_decimals.min(right_decimals) {
             Decimals::Finite(places) => {
                 let places = i64::from(places);
-                left.with_scale_round(places, RoundingMode::HalfEven)
-                    == right.with_scale_round(places, RoundingMode::HalfEven)
+                [RoundingMode::HalfEven, RoundingMode::HalfUp]
+                    .into_iter()
+                    .any(|mode| {
+                        left.with_scale_round(places, mode) == right.with_scale_round(places, mode)
+                    })
             }
             Decimals::Infinite => left == right,
         },
@@ -561,6 +568,93 @@ mod tests {
         let expected_result = Copies {
             facts: vec![&rounded],
             conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_away_from_zero() {
+        // Apogee Therapeutics files both values of its operating cash flow of 2025.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227450000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_to_the_even_digit() {
+        // The half lies between 227.4 and 227.5 million USD, and 4 is the even digit.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227400000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227450000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_past_the_half() {
+        // 227.449 million USD rounds to 227.4 in both ways.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227449000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: Vec::new(),
+            conflicts: vec![vec![&rounded, &exact]],
         };
 
         let result = more_precise(&facts);
