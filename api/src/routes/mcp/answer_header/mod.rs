@@ -25,7 +25,7 @@ pub const EMPTY_FIGURE_NOTE: &str = "null means that we have no value. It does n
 /// The age in months above which the latest fiscal year of an answer is old.
 ///
 /// A company that files on time shows a year until the next annual report, which comes at most
-/// about 16 months after the year ends.
+/// about 16 months after the year ends. If the company changes its fiscal year, it can take longer.
 pub const OLD_YEAR_MONTHS: i32 = 18;
 
 /// The age in months above which the latest fiscal quarter of an answer is old.
@@ -92,6 +92,8 @@ pub fn has_an_empty_figure(figures: &Figures) -> bool {
 
 /// Returns a note if the last of `period_ends` lies more than `months` before `data_date`.
 ///
+/// If the month of the limit lacks the day, the last day of that month counts.
+///
 /// A file does not say why newer figures are missing, so the note gives no reason.
 #[must_use]
 pub fn old_figures_note(period_ends: &[Date], months: i32, data_date: Date) -> Option<String> {
@@ -147,9 +149,26 @@ mod tests {
         let period_ends = [date(2025, 6, 27)];
         let data_date = date(2026, 12, 28);
 
-        let expected_result = true;
+        let expected_result = Some(
+            "These figures are old. The latest period ends on 2025-06-27, more than 18 months \
+             before the date of the data. We have no newer figures of this kind, so do not present \
+             these as current."
+                .to_owned(),
+        );
 
-        let result = old_figures_note(&period_ends, OLD_YEAR_MONTHS, data_date).is_some();
+        let result = old_figures_note(&period_ends, OLD_YEAR_MONTHS, data_date);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_no_note_when_the_limit_falls_on_the_last_day_of_a_short_month() {
+        let period_ends = [date(2025, 8, 31)];
+        let data_date = date(2027, 2, 28);
+
+        let expected_result = None;
+
+        let result = old_figures_note(&period_ends, OLD_YEAR_MONTHS, data_date);
 
         assert_eq!(result, expected_result);
     }

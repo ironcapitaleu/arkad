@@ -296,50 +296,54 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Returns the first note of an answer on `period`, if the data of the sample company is from
-    /// `data_date`. Its latest year ends on 2025-12-31, and its latest quarter on 2026-09-30.
-    fn first_note(period: PeriodKind, data_date: Date) -> Option<String> {
+    /// Returns the sample company with data of 2027-07-01. Its latest year ends on 2025-12-31, and
+    /// its latest quarter on 2026-09-30.
+    fn file_with_old_figures() -> CompanyFile {
         let mut file = sample_company_file();
-        file.as_of = data_date;
-        let input = GetFinancialsInput {
-            period,
-            ..input(&["Revenue"])
-        };
-        get_financials(&file, &input, Depth::Full, "https://example.com")
-            .expect("Given a file with figures and a known line, the tool should return an answer")
-            .notes
-            .into_iter()
-            .next()
+        file.as_of = date(2027, 7, 1);
+        file
     }
 
     #[test]
     fn should_start_with_the_note_on_old_figures_when_the_latest_year_is_old() {
-        let data_date = date(2027, 7, 1);
+        let file = file_with_old_figures();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Annual,
+            ..input(&["Revenue", "Goodwill"])
+        };
 
-        let expected_result = Some(
+        let expected_result = Ok(vec![
             "These figures are old. The latest period ends on 2025-12-31, more than 18 months \
              before the date of the data. We have no newer figures of this kind, so do not present \
              these as current."
                 .to_owned(),
-        );
+            "null means that we have no value. It does not mean 0.".to_owned(),
+        ]);
 
-        let result = first_note(PeriodKind::Annual, data_date);
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com")
+            .map(|answer| answer.notes);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_start_with_the_note_on_old_figures_when_the_latest_quarter_is_old() {
-        let data_date = date(2027, 7, 1);
+        let file = file_with_old_figures();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Quarterly,
+            ..input(&["Revenue", "gross_margin"])
+        };
 
-        let expected_result = Some(
+        let expected_result = Ok(vec![
             "These figures are old. The latest period ends on 2026-09-30, more than 9 months \
              before the date of the data. We have no newer figures of this kind, so do not present \
              these as current."
                 .to_owned(),
-        );
+            "null means that we have no value. It does not mean 0.".to_owned(),
+        ]);
 
-        let result = first_note(PeriodKind::Quarterly, data_date);
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com")
+            .map(|answer| answer.notes);
 
         assert_eq!(result, expected_result);
     }

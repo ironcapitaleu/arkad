@@ -119,4 +119,4 @@ To change the key later, remove the connector and add it again
 
 For some companies, our latest figures are years old. An answer then starts its notes with "These
 figures are old" and names the end of the latest period. If the client shows such figures without
-this remark, ask it for the notes of the answer.
+this note, ask it for the notes of the answer.

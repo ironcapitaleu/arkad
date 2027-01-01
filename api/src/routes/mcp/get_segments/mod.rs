@@ -76,7 +76,8 @@ pub struct SegmentFigures {
 ///
 /// An entry without a figure in the years of the answer is left out. If more entries remain than the
 /// answer holds, the ones with the largest revenue in the latest year stay, and a note gives the
-/// number of the others. If the latest year is old, the first note says so. The caller checks that the plan of the account holds segments.
+/// number of the others. If the answer has an entry and the latest
+/// year is old, the first note says so. The caller checks that the plan of the account holds segments.
 ///
 /// # Errors
 ///
@@ -95,15 +96,14 @@ pub fn get_segments(
         .filter(has_a_figure)
         .collect();
 
-    let entry_note = if segments.is_empty() {
-        NO_ENTRY_NOTE
-    } else {
-        OVERLAP_NOTE
-    };
     let year_ends = &file.segments.fiscal_year_ends;
-    let old_note = old_figures_note(year_ends, OLD_YEAR_MONTHS, file.as_of);
-    let mut notes: Vec<_> = old_note.into_iter().collect();
-    notes.push(entry_note.to_owned());
+    let mut notes = Vec::new();
+    if segments.is_empty() {
+        notes.push(NO_ENTRY_NOTE.to_owned());
+    } else {
+        notes.extend(old_figures_note(year_ends, OLD_YEAR_MONTHS, file.as_of));
+        notes.push(OVERLAP_NOTE.to_owned());
+    }
     if let Some(left_out) = segments.len().checked_sub(MAX_ENTRIES).filter(|&n| n > 0) {
         let has_two_axes = segments.iter().any(|entry| entry.axis != segments[0].axis);
         segments.sort_by_key(|segment| Reverse(latest_revenue(segment)));
@@ -270,6 +270,25 @@ mod tests {
         );
 
         let result = call(&file, &input).map(|answer| answer.notes[0].clone());
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_note_on_old_figures_when_the_answer_has_no_entry() {
+        let mut file = sample_company_file();
+        file.as_of = date(2027, 7, 1);
+        let input = GetSegmentsInput {
+            axis: Some(SegmentAxis::Product),
+            ..input()
+        };
+
+        let expected_result = Ok(vec![
+            "We have no entry for this call. It does not mean that the company reports none."
+                .to_owned(),
+        ]);
+
+        let result = call(&file, &input).map(|answer| answer.notes);
 
         assert_eq!(result, expected_result);
     }

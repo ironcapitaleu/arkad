@@ -19,7 +19,8 @@ one of them warns about a company and the other does not.
 ## Assumptions
 
 - A company that files on time publishes a 10-K at most about 3 months after its year ends, and a
-  20-F at most about 4 months after. So its latest year is at most about 16 months old.
+  20-F at most about 4 months after. So its latest year is at most about 16 months old, unless it
+  changes its fiscal year.
 - Its latest quarter is at most about 7 months old, because the fourth quarter comes with the annual
   report. A company that files on time and gets the note shows one of these to be false.
 
@@ -50,6 +51,13 @@ Measured on 2027-01-01 on 400 random company files of the release in development
 
 - About half of the company files get a note, because gold keeps companies that stopped filing.
 - A company that files its annual report more than 2 months late can get the note until it files.
+- A company that changes its fiscal year can get the note although it files on time. Ferguson has no
+  fiscal year between 2025-07-31 and 2026-12-31
+  ([ADR 0213](0213-both-paths-keep-transition-reports.md)).
+- The rule reads the periods of the table, not one line. If one line stops and the others go on, the
+  answer gets no note. The later figures of the line are empty.
+- If the month of the limit lacks the day, the last day of that month counts. 2025-08-31 plus 18
+  months is 2027-02-28. Both repositories must add months in this way.
 - A change of a limit needs a change in both repositories.
 
 ## Sources
@@ -57,3 +65,9 @@ Measured on 2027-01-01 on 400 random company files of the release in development
 - `api/src/routes/mcp/` on `main` at `59a0351`.
 - The company files and `screener.json` at `https://arkadic.dev/data/` on 2027-01-01, with the date of
   the data 2027-01-01.
+- The filing deadlines, from search results that quote the staff of the SEC. Nobody opened the pages:
+  90 days at most for a 10-K
+  ([Financial Reporting Manual, Topic 1](https://www.sec.gov/about/divisions-offices/division-corporation-finance/financial-reporting-manual/frm-topic-1),
+  accessed 2027-01-01), and four months for a 20-F
+  ([Exchange Act Forms](https://sec.gov/rules-regulations/staff-guidance/compliance-disclosure-interpretations/exchange-act-forms#110.10),
+  accessed 2027-01-01).
