@@ -4615,7 +4615,7 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
 `core::chronology::check_chronology` fixes these rules where the list above leaves a choice:
 
 - **Timeline.** One entity, standard concept, unit, and dimensions. `DepositsOutsideCash` and `InterestBearingDepositsInBanks` are one
-  timeline, because the deposits of a bank can change sides. Values of every length belong
+  timeline, because the deposits of a bank can change sides. A gap of it names `InterestBearingDepositsInBanks`. Values of every length belong
   to it. A value of any length fills an expected period if its end lies within 7 days of the
   expected end. A short duration is the exception: it fills only an expected period of 0
   quarters (see "Durations Under 46 Days"). A 52-53 week year ends up to 6 days away from the end of its month.
