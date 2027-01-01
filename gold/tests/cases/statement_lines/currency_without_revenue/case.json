@@ -1,5 +1,5 @@
 {
-  "description": "The company has no Revenue value. Its latest Assets are in CAD, and older ones are in USD. So its currency is CAD, and the lines hold only the CAD values. An example is a shell company in USD that merged with a Canadian company.",
+  "description": "The companies have no Revenue value. The latest Assets of company 1 are in CAD, and older ones are in USD. So its currency is CAD, and its lines hold only the CAD values. An example is a shell company in USD that merged with a Canadian company. Company 2 has Assets in CNY and USD with one period end. USD counts first, so its lines hold only the USD values.",
   "sql": "statement_lines.sql",
   "mode": "select",
   "args": {}

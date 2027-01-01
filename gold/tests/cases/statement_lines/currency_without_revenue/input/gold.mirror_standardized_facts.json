@@ -44,5 +44,51 @@
     "rule": "us-gaap/alias/x@1",
     "filing_id": "sec:0000000001-23-000001",
     "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "Assets",
+    "period_end": "2023-03-31",
+    "quarters": 0,
+    "unit": "CNY",
+    "value": 70000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "Assets",
+    "period_end": "2023-03-31",
+    "quarters": 0,
+    "unit": "USD",
+    "value": 10000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "NetIncome",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "CNY",
+    "value": -7000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
+  },
+  {
+    "cik": "0000000002",
+    "concept": "NetIncome",
+    "period_start": "2023-01-01",
+    "period_end": "2023-03-31",
+    "quarters": 1,
+    "unit": "USD",
+    "value": -1000000,
+    "rule": "us-gaap/alias/x@1",
+    "filing_id": "sec:0000000002-23-000001",
+    "computed_at": "2026-12-03T07:00:00Z"
   }
 ]
