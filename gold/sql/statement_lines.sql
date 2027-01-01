@@ -425,7 +425,32 @@ WITH
   full_years AS (
     SELECT * FROM filed_years
     UNION ALL
-    SELECT * FROM transition_years
+    -- A year of `transition_years` passes the same checks as a filed year: it fits its longest part, and no shorter value
+    -- of another kind exceeds it. `exceeded_years` holds only the filed years.
+    SELECT year.*
+    FROM transition_years AS year
+    LEFT JOIN longest_parts AS longest
+      ON longest.cik = year.cik
+      AND longest.concept = year.concept
+      AND longest.period_start = year.period_start
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM cumulative AS part
+      WHERE part.cik = year.cik
+        AND part.concept = year.concept
+        AND ABS(DATE_DIFF(part.period_start, year.period_start, DAY)) <= 4
+        AND part.quarters < 4
+        AND part.value_kind != year.value_kind
+        AND NOT (part.is_confirmed AND year.is_confirmed)
+        AND ABS(part.value) > ABS(year.value)
+    )
+      AND (
+        longest.cik IS NULL
+        OR longest.value_kind IN (year.value_kind, 'none_reported')
+        OR (longest.is_confirmed AND year.is_confirmed)
+        OR (longest.is_zero AND year.is_zero)
+      )
+      AND IFNULL(longest.basis = year.basis, TRUE)
   ),
   trailing_years AS (
     -- The twelve months that end at a quarter end. At the end of a fiscal year, they are the year. Later, they are
