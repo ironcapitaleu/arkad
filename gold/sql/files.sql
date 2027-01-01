@@ -732,6 +732,11 @@ rule_texts AS (
       'The sum with this line has no other cash line, and the filing reports no amount of restricted cash. If its element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
     ),
     STRUCT(
+      'us-gaap/closing-balance/cash-and-equivalents@1',
+      'Cash at the end of the period, from the cash flow statement',
+      'The filing reports no total. Its cash and due from banks, alone or with other lines, equals this amount.'
+    ),
+    STRUCT(
       'us-gaap/total/cash-and-equivalents@1',
       'Cash and due from banks + interest-bearing deposits in banks',
       'The filing of a bank reports no total, so its two lines add up.'

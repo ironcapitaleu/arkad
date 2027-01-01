@@ -91,6 +91,13 @@ value with the same start is also 0. This holds for every line except a pretax i
 [ADR 0173](0173-capital-expenditures-from-the-parts-of-property-and-equipment.md), Amendment 3, holds the reason and the
 measurement.
 
+## Amendment 5: The Closing Cash of a Bank Stays
+
+Date: 2026-12-29. Decided by the agent of
+[STA-1203](https://linear.app/state-machine/issue/STA-1203), accessed 2026-12-29. It limits decision 2. A line total or a
+narrow part always gives way to a value of the kind `closing-balance`, also if it is higher. Such a value can prove that a line
+is no part of the total. [ADR 0156](0156-blocking-lines-of-a-line-total.md), Amendment 2, holds the reason and the measurement.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the `candidates` of `transform_version` 17, for six concepts: cash,

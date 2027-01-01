@@ -32,7 +32,9 @@ use crate::core::release::{Sha256, TaxonomyRelease, TaxonomyReleaseId};
 use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
 use crate::core::taxonomy::Taxonomy;
-use crate::core::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, EntitySplit};
+use crate::core::taxonomy::balance_line::{
+    BalanceLineRule, BalanceLineRules, ClosingBalance, EntitySplit,
+};
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
@@ -713,7 +715,7 @@ fn flow_part_rule(definition: &mappings::FlowPartDefinition) -> FlowPartRule {
 }
 
 /// Returns the rule that takes the cash line of the balance sheet, if the filer reports it with another element than
-/// the one for cash and cash equivalents, or only per group of entities.
+/// the one for cash and cash equivalents, only per group of entities, or only as the cash lines of a bank.
 fn cash_balance_line() -> BalanceLineRule {
     BalanceLineRule {
         element: BalanceSheetConcept::CashAndEquivalents.element(),
@@ -734,6 +736,13 @@ fn cash_balance_line() -> BalanceLineRule {
             start: "ConsolidatedEntityExcluding",
             ignored_members: &["ParentCompany"],
             extras: concepts(mappings::ALL_RESTRICTED_CASH),
+        }),
+        closing: Some(ClosingBalance {
+            rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE)
+                .expect("Given a rule ID of the definitions, the parse should always succeed"),
+            line: concept(US_GAAP_FAMILY, "CashAndDueFromBanks"),
+            others: concepts(mappings::OTHER_CASH_LINES_OF_A_BANK),
+            closings: concepts(mappings::CLOSING_CASH),
         }),
     }
 }
