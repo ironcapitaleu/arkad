@@ -16,23 +16,5 @@
     "value": 500,
     "derived": false,
     "trailing_value": null
-  },
-  {
-    "cik": "0000000002",
-    "block": "annual",
-    "period_end": "2025-12-31",
-    "concept": "Revenue",
-    "value": 300,
-    "derived": false,
-    "trailing_value": null
-  },
-  {
-    "cik": "0000000002",
-    "block": "annual",
-    "period_end": "2025-12-31",
-    "concept": "Equity",
-    "value": 200,
-    "derived": false,
-    "trailing_value": null
   }
 ]

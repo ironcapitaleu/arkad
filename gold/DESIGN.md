@@ -245,16 +245,16 @@ net income of all owners. One of the kind `replaced-total` does not. These two k
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
-**Fiscal Year of a Foreign Company.** A company that files its annual report on form 20-F or 40-F files no
-quarterly report that gold reads. Its latest fiscal year is then its trailing twelve months. The rule applies if all
-three conditions hold:
+**Fiscal Year Without a Quarter.** A company that files its annual report on form 20-F or 40-F files no
+quarterly report that gold reads. A company that files a 10-K can also have no quarter for the end of its year, for example in
+its first report. The latest fiscal year is then the trailing twelve months. The rule applies if all three conditions hold:
 
-- The latest filing in the list `filings` of the company is a 20-F, a 40-F, or an amendment of one. Of two filings on
+- The latest filing in the list `filings` of the company is a 10-K, a 20-F, a 40-F, or an amendment of one. Of two filings on
   one day, the one with the higher accession number counts.
 - The year ends at most 15 days before the latest period of report of the company. So the old years of a company
   that changed to IFRS do not count.
-- No quarter of the company ends after the year. A quarter that ends with the year does not count, because
-  the year gives the same twelve months.
+- No quarter of the company ends after the year. If a quarter ends with the year, the form of the latest filing decides. With a
+  10-K or a 10-K/A, the quarter counts. With another form, the year counts, because it gives the same twelve months.
 
 The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
 sum above. For a shorter or a longer year, such as one of 11 or 13 months, they are `null`. The growth compares the year with the
@@ -262,9 +262,9 @@ one that ends 355 to 375 days earlier. The lengths of the two years differ by at
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.
 
-The year counts also without a `Revenue` value. A company whose latest filing is a 10-K or a 10-Q never gets this rule. If it has no
-quarter, its entry has `null` in the TTM and balance columns, so a gap in our data stays visible.
-[ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 2, holds the decision.
+The year counts also without a `Revenue` value. A company whose latest filing is a 10-Q never gets this rule. If it has no
+quarter, its entry has `null` in the TTM and balance columns.
+[ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendments 2 and 4, hold the decision.
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
@@ -277,7 +277,7 @@ than 400 days before the latest quarter.
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the TTM and the date of the balances. It is the end of the latest quarter ("Latest Quarter") or of the latest fiscal year ("Fiscal Year of a Foreign Company") |
+| `latest_quarter_end` | The end of the TTM and the date of the balances. It is the end of the latest quarter ("Latest Quarter") or of the latest fiscal year ("Fiscal Year Without a Quarter") |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest filing in the list `filings` of the company |
 | `template` | The industry template, as in the company file |

@@ -135,9 +135,10 @@ WITH
       ON year_values.cik = quarters.cik
       AND year_values.period_end = quarters.period_end
   ),
-  -- The companies whose latest report is a 20-F or a 40-F, and that have no quarter after their latest fiscal
-  -- year. Their reports give years only. A company whose latest report is a 10-K or a 10-Q is not one of
-  -- them, so without quarters its values stay null.
+  -- The companies whose latest report gives a fiscal year, and that have no quarter after that year. The reports of a
+  -- company with a 20-F or a 40-F give years only. A company with a 10-K has the quarter that ends with the year, so
+  -- the quarter counts. If it has no such quarter, the year counts. A company whose latest report is a 10-Q is
+  -- not one of them, so without quarters its values stay null.
   -- The latest fiscal year must reach the latest period of report of the company. A company that changes to IFRS keeps old
   -- years only, and an old year is no trailing twelve months. A Notes file gives the nearest month end as the
   -- period of report, so the two dates can differ by up to 15 days.
@@ -157,9 +158,11 @@ WITH
       QUALIFY ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC, accession_number DESC) = 1
     ) AS latest_report
       ON latest_report.cik = ends.cik
-      AND latest_report.form IN ('20-F', '20-F/A', '40-F', '40-F/A')
+      AND latest_report.form IN ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A')
       AND ends.year_end >= DATE_SUB(latest_report.period_of_report, INTERVAL 15 DAY)
-    WHERE ends.quarter_end IS NULL OR ends.quarter_end <= ends.year_end
+    WHERE ends.quarter_end IS NULL
+      OR ends.quarter_end < ends.year_end
+      OR (ends.quarter_end = ends.year_end AND latest_report.form NOT IN ('10-K', '10-K/A'))
   ),
   -- The fiscal years of about twelve months, with their days. A period of eleven months also has four quarters in
   -- silver, so the days decide, by the limits of `filed_years` in `statement_lines.sql`. The days are those of the

@@ -1,0 +1,6 @@
+{
+  "description": "The latest report of each company is a 10-K or a 10-K/A. Company 1 has no quarter, so its latest fiscal year gives the TTM, the balances, and the growth. Company 2 has a quarter before the end of its latest fiscal year, so the year counts too. Company 3 has a quarter that ends with the year, so the quarter counts. It is the only quarter, so the TTM values are null. Company 4 has only a year that is older than its latest report, so each value except the shares is null.",
+  "sql": "screener.sql",
+  "mode": "select",
+  "args": {}
+}
