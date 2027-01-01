@@ -1012,13 +1012,14 @@ members (Amendments 3 and 5 of the same ADR):
 | Proof | Value |
 | ----- | ----- |
 | The members add up to the wider element, and one of them leaves the consolidated funds out | The member without the funds, which is the cash line of the balance sheet. The filer shows the cash of the funds on another line |
-| The members add up to the wider element, and none of them leaves entities out | The sum of the members |
-| The member `ParentCompany` equals the wider element, and the filing has no restricted cash | This amount |
+| The members add up to the wider element, none of them leaves entities out, and no name says that the member holds consolidated entities or funds | The sum of the members |
+| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount |
 
-The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated cash
-of the filing. If it fits without a filed amount of restricted cash, a member holds this cash, and the value has the scope
-`CanIncludeRestrictedCash`. The linkbase, if the filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to
-`AssetsCurrent` or `Assets`, and must not add the wider element. If no proof holds, the line has no value.
+The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
+cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has
+the scope `CanIncludeRestrictedCash`. Restricted cash only of the consolidated funds gives the member without them no scope. The
+linkbase, if the filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add
+the wider element. If no proof holds, the line has no value.
 
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If

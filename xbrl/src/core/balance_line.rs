@@ -138,7 +138,7 @@ pub fn add_balance_lines(
         let instants = instant_values(copies);
         for plugin in registry.attached_balance_line_rules() {
             for rule in plugin.balance_line_rules() {
-                let holders = holders_of_extra(copies, rule);
+                let holders = holders_of_extra(copies, rule, |_| true);
                 let found = instants.iter().filter_map(|(key, values)| {
                     let line = if holders.contains(&key.entity) {
                         line_next_to_extra(rule, &sums, values, labels)
@@ -157,8 +157,13 @@ pub fn add_balance_lines(
     }
 }
 
-/// Returns each entity that reports an extra amount of `rule` other than zero, or one with a conflict, at any instant.
-fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet<&'a EntityId> {
+/// Returns each entity that reports an extra amount of `rule` other than zero, or one with a conflict, at any instant. Only the
+/// facts for which `counts` is true can show it.
+pub(super) fn holders_of_extra<'a>(
+    copies: &Copies<'a>,
+    rule: &BalanceLineRule,
+    counts: impl Fn(&AsIsFact) -> bool,
+) -> BTreeSet<&'a EntityId> {
     let single = copies
         .facts
         .iter()
@@ -168,7 +173,7 @@ fn holders_of_extra<'a>(copies: &Copies<'a>, rule: &BalanceLineRule) -> BTreeSet
     single
         .chain(conflicts)
         .filter(|fact| matches!(fact.context.period, Period::Instant { .. }))
-        .filter(|fact| is_extra(&fact.concept, rule))
+        .filter(|fact| is_extra(&fact.concept, rule) && counts(fact))
         .map(|fact| &fact.context.entity)
         .collect()
 }

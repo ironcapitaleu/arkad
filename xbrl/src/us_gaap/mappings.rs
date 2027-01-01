@@ -2931,7 +2931,7 @@ pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
     "RestrictedCashCurrent",
 ];
 
-/// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.
+/// The ID of the rule that takes the cash of one group of entities, if the filing proves that it is the cash line.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
     "us-gaap/entity-split/cash-and-equivalents@2";
 
@@ -2956,6 +2956,12 @@ pub const CLOSING_CASH: &[&str] = &[
 
 /// The ID of the rule that adds the cash of the groups of a filer, if the filer reports it only per group.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SUM_RULE: &str = "us-gaap/entity-sum/cash-and-equivalents@1";
+
+/// The words in the name of a group of entities whose cash many filers show apart from their cash line.
+///
+/// For example, `ConsolidatedSponsoredInvestmentProducts` and `VotingInterestEntities` are names that managers of funds use.
+pub const ENTITIES_APART_FROM_THE_CASH_LINE: &[&str] =
+    &["Consolidated", "InterestEntit", "RightsEntit", "Fund"];
 
 /// The elements of all restricted or segregated cash of a filer, in priority order.
 ///

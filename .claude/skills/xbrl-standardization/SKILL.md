@@ -84,9 +84,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If a bank reports no total of its cash, `core::closing_balance` takes the closing cash of the cash flow statement. The
      cash lines of the bank must add up to it exactly. Never take the closing cash without that proof, because it can hold
      restricted cash
-   - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
-     the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
-     the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
+   - If the cash has no value, `core::entity_split` reads the cash per group of entities. It takes the member without the
+     consolidated funds, the sum of the groups, or the parent company alone. Each one needs its own proof (`xbrl/DESIGN.md`,
+     "The cash of groups of entities"). Never take a member without that proof
    - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` can
      give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
      only to the other amount

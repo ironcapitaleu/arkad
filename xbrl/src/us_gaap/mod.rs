@@ -741,6 +741,7 @@ fn cash_balance_line() -> BalanceLineRule {
             axis: "ConsolidatedEntities",
             start: "ConsolidatedEntityExcluding",
             alone_members: &["ParentCompany"],
+            apart_words: mappings::ENTITIES_APART_FROM_THE_CASH_LINE,
             extras: concepts(mappings::CASH_NEXT_TO_THE_CASH_LINE),
         }),
         closing: Some(ClosingBalance {

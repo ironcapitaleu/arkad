@@ -86,7 +86,7 @@ pub struct ClosingBalance {
     pub closings: Vec<ConceptName>,
 }
 
-/// The two parts of a line of the balance sheet: the filer without some consolidated entities, and these entities.
+/// The groups of entities that a filer can report a line of the balance sheet for, instead of one line for all.
 ///
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies it. For example, a manager of funds
 /// reports its cash without the consolidated funds, and the cash of the funds.
@@ -104,8 +104,10 @@ pub struct EntitySplit {
     pub start: &'static str,
     /// The members that stand for one entity of the filer alone, such as the parent company. They are no part of the sum.
     pub alone_members: &'static [&'static str],
+    /// The words in the name of a member that can hold entities apart from the line, such as consolidated funds.
+    pub apart_words: &'static [&'static str],
     /// The elements of the extra amount in the wider element, in priority order, for example restricted cash. Only the
-    /// first with a value counts.
+    /// first with a value other than zero counts.
     pub extras: Vec<ConceptName>,
 }
 
