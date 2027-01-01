@@ -850,9 +850,9 @@ mod tests {
     #[test]
     fn should_give_no_note_when_a_search_finds_the_identifier_or_has_the_form_of_a_name() {
         let companies = similar_companies();
-        let queries = ["ASML", "asml", "937966", "Sapient", "sap"];
+        let queries = ["ASML", "asml", "937966", "000937966", "Sapient", "sap"];
 
-        let expected_result: [Vec<String>; 5] = [vec![], vec![], vec![], vec![], vec![]];
+        let expected_result: [Vec<String>; 6] = [vec![], vec![], vec![], vec![], vec![], vec![]];
 
         let result = queries.map(|query| {
             find_company(&companies, query)

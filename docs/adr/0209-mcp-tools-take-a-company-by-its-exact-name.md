@@ -55,7 +55,8 @@ answer on 2027-01-01:
 1. **The tools read the kind of an identifier from the form of the text:** CIK, ticker, LEI, FIGI,
    ISIN, or CUSIP.
 2. **If the list holds the kind, and no company has the identifier, the answer says that we do not
-   cover it.** Similar names come last, as other companies.
+   cover it.** It also gives the companies with a similar name. If the text is a name, the right
+   company can be one of them. Otherwise they are other companies.
 3. **If the list does not hold the kind, the answer never says that we lack the company.** It asks for
    the ticker, the full name, or the CIK.
 

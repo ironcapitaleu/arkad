@@ -28,9 +28,8 @@ pub enum IdentifierKind {
 impl IdentifierKind {
     /// Returns the kind that `text` has the form of, or `None` if it has the form of a name.
     ///
-    /// The form proves no more than that, and `APPLE` has the form of a ticker. Nine digits are a
-    /// CUSIP, so look for a company with this CIK before you read the text. The check digits do not
-    /// count.
+    /// The form proves no more than that, and `APPLE` has the form of a ticker. The check
+    /// digits do not count.
     fn of(text: &str) -> Option<Self> {
         let is_code = text
             .bytes()
@@ -104,6 +103,8 @@ pub struct SearchedIdentifier {
 impl SearchedIdentifier {
     /// Reads `text` as an identifier, or returns `None` if it has the form of a name. It ignores
     /// spaces at both ends.
+    ///
+    /// Nine digits are a CUSIP, so look for a company with this CIK before you read the text.
     ///
     /// # Examples
     ///

@@ -206,7 +206,8 @@ hold.
 ### Identifiers That Match No Company
 
 A similar name does not help a client that gave an identifier. `SAP` is a part of `SAPIENT CORP`, but
-Sapient is not the company that the client asks for. So the tools first read the form of the text:
+Sapient is not the company that the client asks for. So if no
+company has the text, the tools read its form:
 
 | Kind | Form | In our list |
 | ---- | ---- | ----------- |
@@ -221,12 +222,12 @@ If no company has the text as its identifier or as its full name, the answer dep
 
 - **Our list holds the kind.** The answer says that we do not cover the identifier. Similar names come
   after that, and the text says that they are other companies, unless the client meant a name. The
-  company can still have another ticker in our list, so the error asks for a search by name.
+  company can still have another ticker in our list, so the answer asks for a search by name.
 - **Our list does not hold the kind.** The answer says that we can still have the company, and
   asks for the ticker, the name, or the CIK. Apple has the LEI `HWUPKR0MPOU8FGXBT394`, and a text that
   says "no company matches" would be wrong.
 
-A CIK and a CUSIP can both have nine digits. So the tools first look for a company with this CIK. If no
+A CIK and a CUSIP can both have nine digits. The tools look for a company with this CIK first. If no
 company has it, they read a CUSIP, because this answer never says that we lack the company. The tools
 check no check digit.
 [ADR 0209](../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md), "Amendment 1", records why.
@@ -348,7 +349,7 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
 | No figures for any period | A tool error that says so |
-| A ticker or a CIK that no company has | A tool error that says that we do not cover it. Similar names come last |
+| A ticker or a CIK that no company has | A tool error that says that we do not cover it, and gives the companies with a similar name |
 | An LEI, a FIGI, an ISIN, or a CUSIP | A tool error that asks for the ticker, the full name, or the CIK |
 | A name that matches no company | A tool error that asks the client to call `find_company` |
 | A text that does not name exactly one company | A tool error that names 5 possible companies at most, each with its CIK |
