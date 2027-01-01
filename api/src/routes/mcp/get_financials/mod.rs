@@ -10,7 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use super::ToolError;
 use super::answer_header::{
-    AnswerHeader, EMPTY_FIGURE_NOTE, has_an_empty_figure, latest, period_count,
+    AnswerHeader, EMPTY_FIGURE_NOTE, OLD_QUARTER_MONTHS, OLD_YEAR_MONTHS, has_an_empty_figure,
+    latest, old_figures_note, period_count,
 };
 use crate::shared::company_file::{CompanyFile, Figures, Financials, StatementTable};
 use crate::shared::depth::Depth;
@@ -107,7 +108,8 @@ pub struct LineFigures {
 
 /// Returns the lines and metrics in `file` that `input` asks for.
 ///
-/// `depth` can give fewer periods than the call asks for. A note then names the limit.
+/// `depth` can give fewer periods than the call asks for. A note then names the limit. If the
+/// latest period is old, the first note says so.
 ///
 /// # Errors
 ///
@@ -124,9 +126,9 @@ pub fn get_financials(
     site_url: &str,
 ) -> Result<GetFinancialsAnswer, ToolError> {
     let Financials { annual, quarterly } = &file.financials;
-    let (table, other) = match input.period {
-        PeriodKind::Annual => (annual, quarterly),
-        PeriodKind::Quarterly => (quarterly, annual),
+    let (table, other, old_months) = match input.period {
+        PeriodKind::Annual => (annual, quarterly, OLD_YEAR_MONTHS),
+        PeriodKind::Quarterly => (quarterly, annual, OLD_QUARTER_MONTHS),
     };
     let asked = period_count(input.periods)?.min(table.period_ends.len());
     if asked == 0 {
@@ -136,7 +138,8 @@ pub fn get_financials(
             ToolError::MissingPeriods
         });
     }
-    let mut notes = Vec::new();
+    let old_note = old_figures_note(&table.period_ends, old_months, file.as_of);
+    let mut notes: Vec<_> = old_note.into_iter().collect();
     let periods = match depth {
         Depth::Full => asked,
         Depth::Recent { fiscal_years } => {
@@ -230,6 +233,7 @@ fn unit(table: &StatementTable, name: &str, currency: &str) -> String {
 mod tests {
     use std::num::NonZeroU16;
 
+    use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use serde_json::json;
 
@@ -288,6 +292,58 @@ mod tests {
 
         let result =
             call(&input, Depth::Full).map(|answer| json!([answer.lines[0].values, answer.notes]));
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the sample company with data of 2027-07-01. Its latest year ends on 2025-12-31, and
+    /// its latest quarter on 2026-09-30.
+    fn file_with_old_figures() -> CompanyFile {
+        let mut file = sample_company_file();
+        file.as_of = date(2027, 7, 1);
+        file
+    }
+
+    #[test]
+    fn should_start_with_the_note_on_old_figures_when_the_latest_year_is_old() {
+        let file = file_with_old_figures();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Annual,
+            ..input(&["Revenue", "Goodwill"])
+        };
+
+        let expected_result = Ok(vec![
+            "These figures are old. The latest period ends on 2025-12-31, more than 18 months \
+             before the date of the data. We have no newer figures of this kind, so do not present \
+             these as current."
+                .to_owned(),
+            "null means that we have no value. It does not mean 0.".to_owned(),
+        ]);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com")
+            .map(|answer| answer.notes);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_start_with_the_note_on_old_figures_when_the_latest_quarter_is_old() {
+        let file = file_with_old_figures();
+        let input = GetFinancialsInput {
+            period: PeriodKind::Quarterly,
+            ..input(&["Revenue", "gross_margin"])
+        };
+
+        let expected_result = Ok(vec![
+            "These figures are old. The latest period ends on 2026-09-30, more than 9 months \
+             before the date of the data. We have no newer figures of this kind, so do not present \
+             these as current."
+                .to_owned(),
+            "null means that we have no value. It does not mean 0.".to_owned(),
+        ]);
+
+        let result = get_financials(&file, &input, Depth::Full, "https://example.com")
+            .map(|answer| answer.notes);
 
         assert_eq!(result, expected_result);
     }

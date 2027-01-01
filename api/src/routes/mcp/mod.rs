@@ -149,7 +149,8 @@ impl McpServer {
             call it once per company. Give the ticker if you know it. A figure marked as \
             derived comes from other filed figures, such as a fourth quarter. Earnings per \
             share are adjusted for later stock splits, so an older figure can differ from its \
-            filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%.",
+            filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%. \
+            Read the notes of the answer before you present a figure.",
         annotations(read_only_hint = true)
     )]
     async fn get_financials(
