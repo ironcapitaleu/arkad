@@ -84,7 +84,7 @@ example in the 10-Q 0001213900-26-108211. Rule 3 gave it `USD`. So gold showed o
 it merged with. It showed no value of the last two years.
 
 **Decision.** Rule 3 is: if a company has no `Revenue` value, its currency is the unit with the latest value of `Assets` without
-dimensions. On a tie, `USD` counts first, then the first unit in alphabetical order. A company without both values has the
+dimensions. On a tie, `USD` counts first, then the first unit in alphabetical order. A company with neither value has the
 currency `USD`. `statement_lines.sql` and `companies.sql` both follow this rule.
 
 `USD` counts first on a tie because nothing shows which of the two units is the translation. So these companies keep the
@@ -103,7 +103,13 @@ result of the changed `companies.sql`.
 - Two companies with only foreign forms enter gold, because they have a `NetIncome` in their currency: Horizon Quantum
   Holdings (CIK 0002088256) in `SGD` and Genenta Science (CIK 0001838716) in `EUR`. No company leaves gold.
 - Three companies have a tie and keep `USD`: ATRenew (CIK 0001838957), Gracell Biotechnologies (CIK 0001826492), and China
-  Enterprises (CIK 0000908256).
+  Enterprises (CIK 0000908256). This count, and the one of the rejected option, come from a query on `mirror_standardized_facts`.
+- On a tie, the rule does not cover a company that reports in another currency and translates its balance sheet into `USD`. It
+  keeps `USD`, and its lines hold only the translated values.
+- The rule does not cover a single value of `Assets` in another currency whose period end is later than every other one. That
+  value sets the currency.
+- This changes a consequence of [ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2. A foreign company
+  without `Revenue` no longer always has the currency `USD`.
 
 ## Options Considered
 

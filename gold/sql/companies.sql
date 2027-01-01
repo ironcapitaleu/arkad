@@ -29,7 +29,7 @@ WITH
   -- The unit of the Revenue value with the latest period end. On a tie, the unit with the
   -- latest value of Assets counts first, then the first unit in alphabetical order. Without a Revenue value,
   -- the unit with the latest value of Assets counts. On a tie, USD counts first, then the first unit in
-  -- alphabetical order. A company without both values has the currency USD.
+  -- alphabetical order. A company with neither value has the currency USD.
   -- `statement_lines.sql` must pick the unit of the lines by the same rule.
   currencies AS (
     SELECT
