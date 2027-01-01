@@ -185,8 +185,9 @@ If the four quarters give no sum, the TTM value comes from the year and the year
 - After a transition period, often no filed year ends right before the year to date. The year is then the fiscal year before
   the transition period, plus the transition period, less the same months one year earlier. All three values come from one
   10-KT and are of one kind, or are confirmed. For capital expenditures, they count the same filed lines. The transition
-  period has one to three quarters in silver, so a period of about eleven months gives no such year. Such a year counts only
-  if no filed year is a candidate, also if that candidate does not fit ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 9).
+  period has one to three quarters in silver, so a period of about eleven months gives no such year. One check is stricter
+  than for a filed year: no shorter value of another kind that starts within 4 days of such a year exceeds it, unless both are
+  confirmed. This also holds if the same months start on the same day as the year. Such a year counts only if no filed year is a candidate, also if that candidate does not fit ([ADR 0160](../docs/adr/0160-fourth-quarter-of-one-basis.md), Amendment 9).
 - Several values can cover the same months, with ends a few days apart. The value that ends on the same day of the fiscal
   calendar counts: a month end for a month end, or the same weekday 52 weeks earlier. For an end that is no month end, 53
   weeks also fit. If two values fit, or none, the one of the newest filing counts. If both have the same filing date, the

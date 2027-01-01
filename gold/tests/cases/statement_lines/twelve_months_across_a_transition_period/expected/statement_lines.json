@@ -20,5 +20,27 @@
     "filing_id": "sec:0000000001-26-000002",
     "filed": "2026-11-09",
     "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "trailing",
+    "period_end": "2025-12-31",
+    "concept": "Revenue",
+    "value": 110,
+    "derived": true,
+    "filing_id": "sec:0000000002-26-000001",
+    "filed": "2026-02-24",
+    "sources": []
+  },
+  {
+    "cik": "0000000002",
+    "block": "trailing",
+    "period_end": "2026-09-30",
+    "concept": "Revenue",
+    "value": 125,
+    "derived": true,
+    "filing_id": "sec:0000000002-26-000002",
+    "filed": "2026-11-09",
+    "sources": []
   }
 ]
