@@ -85,9 +85,10 @@ fn is_ticker(text: &str) -> bool {
     text.split_once(['.', '/', '-']).map_or_else(
         || is_letters(text, 5),
         |(root, suffix)| {
-            let mut bytes = root.bytes();
             (1..=MAX_TICKER_ROOT).contains(&root.len())
-                && bytes.all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
+                && root
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
                 && is_letters(suffix, 3)
         },
     )

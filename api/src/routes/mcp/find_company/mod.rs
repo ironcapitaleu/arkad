@@ -120,9 +120,11 @@ fn note_on(identifier: &SearchedIdentifier, has_matches: bool) -> String {
             its name, or its CIK."
         );
     }
-    let on_matches = has_matches
-        .then_some(" Unless the text is a name, every match is another company.")
-        .unwrap_or_default();
+    let on_matches = if has_matches {
+        " Unless the text is a name, every match is another company."
+    } else {
+        ""
+    };
     format!(
         "We do not cover the {identifier}. The company can have another identifier in our list, so \
         search for its name.{on_matches}"
