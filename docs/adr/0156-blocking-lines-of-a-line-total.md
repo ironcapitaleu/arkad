@@ -199,7 +199,7 @@ such as Bank of America count their deposits as cash. So the place of the line d
 5. **The rule ID is `us-gaap/outside-line/deposits-outside-cash@1`.** The value and its filed fact stay the same.
 
 **Options.** Measured on 2027-01-01 on the Notes files `2025q1` to `2026_10`, on the dates with both lines. In the measurement, the cash is
-the filed total or the proven closing cash:
+the filed total or the proven closing cash. A date counts once per filing:
 
 | Option | Result |
 | ------ | ------ |

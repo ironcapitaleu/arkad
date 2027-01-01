@@ -1073,6 +1073,31 @@ mod tests {
     }
 
     #[test]
+    fn should_give_the_deposits_outside_the_cash_when_a_newer_line_total_gives_way_to_the_closing_cash()
+     {
+        let mut candidates = total_and_newer("40000000", "940000000", "us-gaap/total/cash@1");
+        candidates[1].rule = RuleId::from_str("us-gaap/closing-balance/cash@1")
+            .expect("Given a hardcoded rule ID, the parse should always succeed");
+        let mut deposits = total_and_newer("900000000", "900000000", "us-gaap/alias/deposits@1");
+        deposits[0].concept = INSIDE.element();
+        deposits[1].concept = OUTSIDE.element();
+        candidates.extend(deposits);
+
+        let expected_result = vec![
+            BalanceSheetConcept::CashAndEquivalents.element(),
+            OUTSIDE.element(),
+        ];
+
+        let result: Vec<CanonicalElementKind> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.concept)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_the_deposits_inside_the_cash_when_a_newer_filing_reports_only_a_higher_cash() {
         let mut candidates = total_and_newer("40000000", "940000000", "us-gaap/alias/cash@1");
         let mut deposits = candidates[1].clone();

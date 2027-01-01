@@ -11,7 +11,7 @@ use jiff::civil::Date;
 
 use super::candidate::{Candidate, SeriesKey};
 use super::dedup::Series;
-use super::elements::{Cadence, CanonicalElementKind};
+use super::elements::{BalanceSheetConcept, Cadence, CanonicalElementKind};
 use super::fact::Dimensions;
 use super::filing::{EntityId, Filing};
 use super::finding::{Finding, GapReason, MissingReportReason};
@@ -163,10 +163,17 @@ struct Timeline {
 }
 
 impl Timeline {
+    /// Returns the timeline of `key`. The deposits of a bank can be inside its cash at one date and outside at another, so both
+    /// concepts are one timeline.
     fn of(key: &SeriesKey) -> Self {
+        let concept = if key.concept == BalanceSheetConcept::DepositsOutsideCash.element() {
+            BalanceSheetConcept::InterestBearingDepositsInBanks.element()
+        } else {
+            key.concept
+        };
         Self {
             entity: key.entity.clone(),
-            concept: key.concept,
+            concept,
             unit: key.unit.clone(),
             dimensions: key.dimensions.clone(),
         }
@@ -873,6 +880,31 @@ mod tests {
 
         let result =
             check_chronology(series(facts, Vec::new()), &[], &filings, Vec::new()).findings;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_report_no_gap_when_the_deposits_of_a_bank_are_outside_its_cash_for_one_quarter() {
+        let mut facts = vec![
+            value(date(2023, 9, 30), 4),
+            value(date(2023, 12, 30), 1),
+            value(date(2024, 3, 30), 1),
+        ];
+        for fact in &mut facts {
+            fact.concept = BalanceSheetConcept::InterestBearingDepositsInBanks.element();
+        }
+        facts[1].concept = BalanceSheetConcept::DepositsOutsideCash.element();
+
+        let expected_result = Vec::new();
+
+        let result = check_chronology(
+            series(facts, Vec::new()),
+            &[],
+            &quarterly_filings(),
+            Vec::new(),
+        )
+        .findings;
 
         assert_eq!(result, expected_result);
     }
