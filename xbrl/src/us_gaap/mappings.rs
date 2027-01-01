@@ -2884,7 +2884,12 @@ pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
 /// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with another
 /// element than the one for cash and cash equivalents.
 pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
-    "us-gaap/balance-line/cash-and-equivalents@1";
+    "us-gaap/balance-line/cash-and-equivalents@2";
+
+/// The ID of the rule that takes the cash line of the balance sheet less the filed restricted cash, if each label of the line
+/// names restricted cash.
+pub const CASH_AND_EQUIVALENTS_NET_BALANCE_LINE_RULE: &str =
+    "us-gaap/net-balance-line/cash-and-equivalents@1";
 
 /// The elements that hold cash with restricted cash and that a filer uses for the cash line of its balance sheet.
 ///
@@ -2913,6 +2918,17 @@ pub const SHARES_OF_CASH: &[&str] = &[
 pub const CASH_WITH_RESTRICTED_CASH_STARTS: &[&str] = &[
     "CashCashEquivalentsRestrictedCash",
     "CashAndCashEquivalentsRestrictedCashAnd",
+];
+
+/// The elements of restricted cash alone that the cash line of the balance sheet can hold.
+///
+/// An element of only the noncurrent restricted cash is not in the list, because a line of the current assets cannot hold it.
+/// The rule does not check which total holds the line.
+pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
+    "RestrictedCash",
+    "RestrictedCashAndCashEquivalents",
+    "RestrictedCashAndCashEquivalentsAtCarryingValue",
+    "RestrictedCashCurrent",
 ];
 
 /// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.

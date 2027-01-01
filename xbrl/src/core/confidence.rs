@@ -25,8 +25,8 @@ pub enum Confidence {
     /// sign that such an identity reverses is also derived.
     Derived,
     /// Tier 4: Computed as a sum along the calculation tree of a plug-in, or as the line total of a
-    /// plug-in, or as the sum of the members that cover the company. The line total runs with tiers
-    /// 1 and 2.
+    /// plug-in, or as the sum of the members that cover the company, or as a line of the balance sheet less a filed
+    /// amount. The line total runs with tiers 1 and 2.
     Computed,
 }
 

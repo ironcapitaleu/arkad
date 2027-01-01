@@ -731,6 +731,13 @@ rule_texts AS (
       'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
       'The sum with this line has no other cash line, and the filing reports no amount of restricted cash. If its element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
     ),
+    -- Silver holds values of both versions of the rule. The version changes which filings the rule accepts, not
+    -- the calculation.
+    STRUCT(
+      'us-gaap/balance-line/cash-and-equivalents@2',
+      'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
+      'The sum with this line has no other cash line. If the filing also reports restricted cash, the label of the line does not name it, or the line and the restricted cash add up to a wider amount of the filing. If the filing reports no restricted cash and the element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
+    ),
     STRUCT(
       'us-gaap/closing-balance/cash-and-equivalents@1',
       'Cash at the end of the period, from the cash flow statement',
