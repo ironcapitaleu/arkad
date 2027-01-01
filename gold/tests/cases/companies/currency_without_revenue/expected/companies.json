@@ -1,0 +1,56 @@
+[
+  {
+    "cik": "0000887001",
+    "name": "CANADIAN DEVELOPER CORP",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000887002",
+    "name": "FORMER DOLLAR SHELL CORP",
+    "tickers": [],
+    "currency": "CAD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000887003",
+    "name": "TRANSLATING CORP",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000887004",
+    "name": "NO BALANCE SHEET CORP",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000887005",
+    "name": "TWO FOREIGN UNITS CORP",
+    "tickers": [],
+    "currency": "CNY",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  },
+  {
+    "cik": "0000887006",
+    "name": "OLD REVENUE CORP",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2025-03-01"
+  }
+]

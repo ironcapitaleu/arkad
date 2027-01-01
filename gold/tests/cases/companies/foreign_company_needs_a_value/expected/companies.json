@@ -34,5 +34,14 @@
     "fiscal_year_end_month": 12,
     "sic": "3711",
     "latest_filed": "2026-04-01"
+  },
+  {
+    "cik": "0000888012",
+    "name": "EURO FILER WITHOUT REVENUE",
+    "tickers": [],
+    "currency": "EUR",
+    "fiscal_year_end_month": 12,
+    "sic": "3711",
+    "latest_filed": "2026-04-01"
   }
 ]
