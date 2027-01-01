@@ -5,9 +5,6 @@
 
 use std::fmt::{self, Display, Formatter};
 
-/// How many characters before a suffix, such as `7203` in `7203.T`, a ticker has at most.
-const MAX_TICKER_ROOT: usize = 6;
-
 /// The kind of an identifier, as the form of a text shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IdentifierKind {
@@ -76,8 +73,9 @@ impl Display for IdentifierKind {
     }
 }
 
-/// Returns whether `text` is one to five capital letters, such as `SAP`, or has a suffix of one to
-/// three capital letters for a share class or an exchange, such as `BRK.B` or `7203.T`.
+/// Returns whether `text` is one to five capital letters, such as `SAP`, or one to six capital
+/// letters and digits with a suffix for a share class or an exchange, such as `BRK.B` or `7203.T`.
+/// The suffix has one to three capital letters.
 fn is_ticker(text: &str) -> bool {
     let is_letters = |part: &str, most: usize| {
         (1..=most).contains(&part.len()) && part.bytes().all(|byte| byte.is_ascii_uppercase())
@@ -85,7 +83,7 @@ fn is_ticker(text: &str) -> bool {
     text.split_once(['.', '/', '-']).map_or_else(
         || is_letters(text, 5),
         |(root, suffix)| {
-            (1..=MAX_TICKER_ROOT).contains(&root.len())
+            (1..=6).contains(&root.len())
                 && root
                     .bytes()
                     .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit())
@@ -161,23 +159,15 @@ mod tests {
     }
 
     #[test]
-    fn should_read_a_cusip_for_each_form_of_a_cusip() {
-        let texts = ["037833100", "38259P508", "G1151C101"];
-
-        let expected_result = [Some(IdentifierKind::Cusip); 3];
-
-        let result = texts.map(IdentifierKind::of);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
     fn should_read_the_kind_for_each_form_of_an_identifier() {
         let texts = [
             "320193",
             "HWUPKR0MPOU8FGXBT394",
             "US0378331005",
             "BBG000B9XRY4",
+            "38259P508",
+            "037833100",
+            "G1151C101",
         ];
 
         let expected_result = [
@@ -185,6 +175,9 @@ mod tests {
             Some(IdentifierKind::Lei),
             Some(IdentifierKind::Isin),
             Some(IdentifierKind::Figi),
+            Some(IdentifierKind::Cusip),
+            Some(IdentifierKind::Cusip),
+            Some(IdentifierKind::Cusip),
         ];
 
         let result = texts.map(IdentifierKind::of);
