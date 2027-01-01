@@ -160,7 +160,9 @@ On no date did two different sets of lines equal the closing cash.
 - The benchmark D2 has 4 figures that the rule changes or fills, and each new value equals the answer key. D1 has none. This
   comes from the script, not from a run of the benchmark.
 - The deposits in banks stay below the cash in the layout. If the closing cash leaves them out, the row "Other cash" is negative.
-  The rule adds 33 such banks to 5 with a filed total. STA-1210 moves the deposits, and must come before a full replay.
+  The rule adds 33 such banks to 5 with a filed total. Each new filing of such a bank shows this from the first daily run after
+  the deploy. Its older dates keep the sum until a full replay, and a date that both filings report gets `restated`. We accept
+  this in `development`. STA-1210 moves the deposits, and must come before the 10-K filings of early 2027 and before a full replay.
 - `mirror_filed_amounts` gets the second element of the closing cash. Units from before this change get it only from a run of the
   gold build in the mode `full`.
 - `TRANSFORM_VERSION` goes to 86. Stored units get the values only after a full replay.

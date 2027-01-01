@@ -4390,8 +4390,8 @@ value is higher, this table decides:
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
 | Value with a scope, such as the debt with finance leases, the cost of the treasury shares, or the future policy benefits with the unpaid claims | `scope` | Always |
-| Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
-| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
+| Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower. Always to a closing cash |
+| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower. Always to a closing cash |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
 | None reported | The kind `none-reported` of the rule | Like the parts total. It also gives way to a parts total |
 
