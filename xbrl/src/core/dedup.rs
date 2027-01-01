@@ -135,7 +135,8 @@ pub struct Series {
 ///
 /// - A value with a scope gives way to a value without one.
 /// - A narrow part or a line total gives way to a higher total, by absolute value. If it is as high
-///   or higher, it wins, because a total cannot be lower than its part.
+///   or higher, it wins, because a total cannot be lower than its part. It always gives way to a value of the kind
+///   [`RuleId::CLOSING_BALANCE_KIND`], because that value can prove that a line does not count.
 /// - A value with a rule of the kind [`RuleId::PARTS_TOTAL_KIND`] or
 ///   [`RuleId::NONE_REPORTED_KIND`] gives way to an equal or higher value of any other kind, also to a
 ///   narrow part or line total. These two are the weakest values, because no concept of the taxonomy names the
@@ -406,6 +407,8 @@ fn gives_way(weaker: &Candidate, stronger: &Candidate) -> bool {
         ) => {
             weaker.scope.is_some()
                 || value.abs() < total.abs()
+                || (Coverage::of(&weaker.rule).kind == ValueKind::PartOrLines
+                    && stronger.rule.kind() == RuleId::CLOSING_BALANCE_KIND)
                 || ((is_weakest(weaker) || Coverage::of(&stronger.rule).is_confirmed)
                     && numbers_agree(&value.abs(), *decimals, &total.abs(), *total_decimals))
         }
@@ -915,6 +918,23 @@ mod tests {
         let candidates = total_and_newer("4074000000", "1229000000", "us-gaap/total/cash@1");
 
         let expected_result = vec![(BigDecimal::from(4_074_000_000_i64), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_closing_balance_when_a_newer_filing_gives_a_higher_line_total() {
+        let mut candidates = total_and_newer("2128000000", "21425000000", "us-gaap/total/cash@1");
+        candidates[1].rule = RuleId::from_str("us-gaap/closing-balance/cash@1")
+            .expect("Given a hardcoded rule ID, the parse should always succeed");
+
+        let expected_result = vec![(BigDecimal::from(2_128_000_000_i64), false)];
 
         let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
             .facts

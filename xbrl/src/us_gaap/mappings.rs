@@ -2935,6 +2935,25 @@ pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
 pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
     "us-gaap/entity-split/cash-and-equivalents@1";
 
+/// The ID of the rule that takes the closing cash of a bank, if its cash lines add up to it.
+pub const CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE: &str =
+    "us-gaap/closing-balance/cash-and-equivalents@1";
+
+/// The lines of the balance sheet that some banks count as cash next to `CashAndDueFromBanks`.
+pub const OTHER_CASH_LINES_OF_A_BANK: &[&str] = &[
+    "InterestBearingDepositsInBanks",
+    "FederalFundsSold",
+    "SecuritiesPurchasedUnderAgreementsToResell",
+    "FederalFundsSoldAndSecuritiesPurchasedUnderAgreementsToResell",
+    "FederalFundsSoldAndSecuritiesBorrowedOrPurchasedUnderAgreementsToResell",
+];
+
+/// The elements of the closing cash of the cash flow statement, in priority order.
+pub const CLOSING_CASH: &[&str] = &[
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+    "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
+];
+
 /// The elements of all restricted cash of a filer, in priority order.
 ///
 /// An element of only the current or the noncurrent restricted cash is not in the list, because it can be a part.

@@ -9,18 +9,20 @@
 //! 2. The dedup of copy ranks.
 //! 3. The resolution of aliases with the registry of the context.
 //! 4. The proven part.
-//! 5. The zero revenue.
-//! 6. The equity of the parent.
-//! 7. The flow parts.
-//! 8. The balance line.
-//! 9. The entity split.
-//! 10. The shared amount.
-//! 11. The value per class of shares.
-//! 12. The line sum.
-//! 13. The filed sum.
-//! 14. The share total.
-//! 15. The share places.
-//! 16. The cadence filter with the filing.
+//! 5. The wrong sign.
+//! 6. The zero revenue.
+//! 7. The equity of the parent.
+//! 8. The flow parts.
+//! 9. The closing balance.
+//! 10. The balance line.
+//! 11. The entity split.
+//! 12. The shared amount.
+//! 13. The value per class of shares.
+//! 14. The line sum.
+//! 15. The filed sum.
+//! 16. The share total.
+//! 17. The share places.
+//! 18. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -50,6 +52,7 @@ use xbrl::adapter::edgar::registrant::FilerFacts;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
+use xbrl::core::closing_balance::add_closing_balances;
 use xbrl::core::dedup::more_precise;
 use xbrl::core::entity_split::add_split_lines;
 use xbrl::core::filed_sum::add_filed_sums;
@@ -112,7 +115,7 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
-    /// the equity of the parent, the flow parts, the balance line, the entity split, the shared amount, the value per
+    /// the equity of the parent, the flow parts, the closing balance, the balance line, the entity split, the shared amount, the value per
     /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
@@ -147,8 +150,9 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
+        let closed = add_closing_balances(flows, &copies, registry);
         let lined = add_balance_lines(
-            flows,
+            closed,
             &copies,
             &self.input.filed_sums,
             &self.input.line_labels,
@@ -975,6 +979,25 @@ mod tests {
                 CandidateValue::Blocked => None,
             })
             .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_take_the_closing_cash_when_the_cash_line_of_a_bank_equals_it() {
+        let facts = vec![
+            instant("CashAndDueFromBanks", "40"),
+            instant("InterestBearingDepositsInBanks", "900"),
+            instant(
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                "40",
+            ),
+        ];
+        let input = quarterly_report("6022", facts);
+
+        let expected_result = vec!["us-gaap/closing-balance/cash-and-equivalents@1".to_owned()];
+
+        let result = cash_rules_of(input).await;
 
         assert_eq!(result, expected_result);
     }

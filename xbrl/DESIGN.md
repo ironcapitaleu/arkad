@@ -1014,6 +1014,12 @@ this sum. The linkbase, if the filing has one, must add
 line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
 the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
 
+**The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
+`core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
+`CashAndDueFromBanks`, alone or with some of the other lines, equals the closing cash exactly, `CashAndEquivalents` gets
+this amount. The rule runs before the rule of the cash line. It fills a gap, or replaces a narrow part or a line total, and never a filed
+total ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2).
+
 #### One Amount for Basic and Diluted Earnings per Share
 
 Some filers report one amount for both, but with only one of the two elements. Costamare reports 2.86 USD for 2025 as
@@ -2749,8 +2755,8 @@ The groups of the bank template:
   `InterestExpense`, and the second is a part of it
   ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The layout of a bank
   shows only `OperatingInterestExpense`.
-- **Bank cash.** If a bank reports no total, both children, and no blocking line of its cash,
-  their sum is `CashAndEquivalents` ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
+- **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). Without that proof,
+  the sum of both children is `CashAndEquivalents` if the bank reports both and no blocking line ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
   without a value is transparent.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
@@ -4035,6 +4041,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
+- `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
+  a filed total.
 - `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
@@ -4396,8 +4404,8 @@ value is higher, this table decides:
 | Weaker value | Mark | Gives way to the filed total |
 | ------------ | ---- | ---------------------------- |
 | Value with a scope, such as the debt with finance leases, the cost of the treasury shares, or the future policy benefits with the unpaid claims | `scope` | Always |
-| Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower |
-| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower |
+| Line total, except of `Revenue` and `ProvisionForCreditLosses` | The kind `total` of the rule | If its absolute value is lower. Always to a closing cash |
+| Narrow part | The kind `narrow-part` of the rule | If its absolute value is lower. Always to a closing cash |
 | Parts total | The kind `parts-total` of the rule | If its absolute value is lower, or if the two agree after rounding. It also gives way to an equal or higher line total or narrow part |
 | None reported | The kind `none-reported` of the rule | Like the parts total. It also gives way to a parts total |
 
@@ -4409,7 +4417,9 @@ value is higher, this table decides:
   counts only if the filing reports no foreign amount, so it is usually the whole.
 - Every other part can replace a total. Filers use some of them as the new name of the total, such as
   `InterestExpenseNonoperating` and `RevenueFromContractWithCustomerExcludingAssessedTax`.
-- A line total or a narrow part above the filed total wins, because a total cannot be lower than its
+- A line total or a narrow part always gives way to the closing cash of a bank, `us-gaap/closing-balance/cash-and-equivalents@1`. The
+  closing cash can prove that a line, such as the deposits in banks, is no cash.
+- A line total or a narrow part above any other filed total wins, because a total cannot be lower than its
   part. PepsiCo files 500 million USD as its intangible assets of 2025, and the lines of the next
   filing give 15,066.
 - The kept total has `restated` only if a filing before it reports another value.

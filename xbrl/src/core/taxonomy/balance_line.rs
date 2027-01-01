@@ -30,8 +30,9 @@ pub trait BalanceLineRules: Taxonomy {
 /// The rule that takes a line of the balance sheet with another element, or only per group of entities, as one standard
 /// concept.
 ///
-/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it, and
-/// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`.
+/// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
+/// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`, and
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies its `closing`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.
@@ -65,6 +66,24 @@ pub struct BalanceLineRule {
     pub ignored_starts: &'static [&'static str],
     /// The groups of entities that a filer can report the standard concept for, or `None` if the concept has no such split.
     pub split: Option<EntitySplit>,
+    /// The lines whose sum can be the closing balance of the cash flow statement, or `None` if the concept has no such balance.
+    pub closing: Option<ClosingBalance>,
+}
+
+/// The parts of a line of the balance sheet, and the closing balance of the cash flow statement that says which parts count.
+///
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies it. For example, one bank counts
+/// its deposits in other banks as cash, and another bank does not.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct ClosingBalance {
+    /// The ID of the rule, of the kind [`RuleId::CLOSING_BALANCE_KIND`].
+    pub rule: RuleId,
+    /// The part that always counts.
+    pub line: ConceptName,
+    /// The parts that count only if the closing balance holds them.
+    pub others: Vec<ConceptName>,
+    /// The elements of the closing balance, in priority order.
+    pub closings: Vec<ConceptName>,
 }
 
 /// The two parts of a line of the balance sheet: the filer without some consolidated entities, and these entities.
@@ -86,4 +105,16 @@ pub struct EntitySplit {
     /// The elements of the extra amount in the wider element, in priority order, for example restricted cash. Only the
     /// first with a value counts.
     pub extras: Vec<ConceptName>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+
+    #[test]
+    const fn should_implement_auto_traits_for_closing_balance() {
+        implements_auto_traits::<ClosingBalance>();
+    }
 }

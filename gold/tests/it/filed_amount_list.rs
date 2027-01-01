@@ -181,13 +181,16 @@ fn counting_elements(taxonomy: &UsGaap, line: CanonicalElementKind) -> Vec<Strin
     elements.into_iter().map(str::to_owned).collect()
 }
 
-/// Returns each wider element that a balance line rule can take. Such an element is no left-out element, because most
+/// Returns each wider element and each closing balance that a balance line rule can take. Such an element is no left-out element, because most
 /// filers use it only in the cash flow statement.
 fn balance_line_elements(taxonomy: &UsGaap) -> impl Iterator<Item = String> {
     taxonomy
         .balance_line_rules()
         .iter()
-        .flat_map(|rule| &rule.lines)
+        .flat_map(|rule| {
+            let closings = rule.closing.iter().flat_map(|closing| &closing.closings);
+            rule.lines.iter().chain(closings)
+        })
         .map(|line| line.local_name().to_owned())
 }
 
