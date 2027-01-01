@@ -162,7 +162,7 @@ WITH
     WHERE ends.quarter_end IS NULL OR ends.quarter_end <= ends.year_end
   ),
   -- The fiscal years of about twelve months, with their days. A period of eleven months also has four quarters in
-  -- silver, so the days decide, by the limits of `full_years` in `statement_lines.sql`. The days are those of the
+  -- silver, so the days decide, by the limits of `filed_years` in `statement_lines.sql`. The days are those of the
   -- fact behind the Revenue, or else behind the NetIncome.
   full_years AS (
     SELECT cik, period_end, days

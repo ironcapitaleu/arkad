@@ -1,0 +1,6 @@
+{
+  "description": "Company 1 has a quarter end at 2026-04-30 without a value. Company 2 has no value at 2026-06-30. So one of the last four quarter ends of each company has no value, and the quarters give no sum. The twelve months to 2026-09-30 come from the transition period: 110 + 90 - 75 = 125.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}

@@ -1,0 +1,6 @@
+{
+  "description": "The four quarters to 2026-09-30 have values, so they give the twelve months. The transition period also gives twelve months, 125, but it fills only a gap. So the block `trailing` has no row at 2026-09-30. The row at 2025-12-31, 110, comes from the filed year to 2025-07-31 and the year to date, so it needs no year of the 10-KT.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
