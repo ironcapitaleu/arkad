@@ -74,6 +74,35 @@ years are translations for the reader.
 - The rule does not cover a single amount in another currency whose period end is later than every other `Revenue` value. That
   amount still sets the currency.
 
+## Amendment 2: Without Revenue, the Currency of the Balance Sheet Counts
+
+**Date:** 2027-01-01. **Decided by:** the agent that works on
+[STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2027-01-01.
+
+**Reason.** New Horizon Aircraft (CIK 0001930021) develops an aircraft and has no `Revenue` value. It reports in `CAD`, for
+example in the 10-Q 0001213900-26-108211. Rule 3 gave it `USD`, so gold showed only the old values of the shell company that it merged
+with, and no value of the last two years.
+
+**Decision.** Rule 3 is: if a company has no `Revenue` value, its currency is the unit with the latest value of `Assets` without
+dimensions. On a tie, `USD` counts first, then the first unit in alphabetical order. A company without both values has the
+currency `USD`. `statement_lines.sql` and `companies.sql` both follow this rule.
+
+`USD` counts first on a tie because nothing shows which of the two units is the translation. So these companies keep the
+currency that rule 3 gave them before.
+
+**The rejected option.** The latest value of `Assets` can also count before `Revenue`. This changes only two more companies in the
+dev data of 2027-01-01, and the last values of both are from 2019 or earlier. So the rule for a company with `Revenue` stays.
+
+**Consequences.** In the dev data of 2027-01-01:
+
+- Six companies get another currency. Five get `CAD`: NexMetals Mining (CIK 0000795800), New Horizon Aircraft, Silver North
+  Resources (CIK 0001409036), Corvus Gold (CIK 0001507964), and Event Cardio Group (CIK 0001394130). Consolidated Gems
+  (CIK 0001423417) gets `AUD`. None of them has a value of `Assets` in `USD` with the same or a later period end.
+- Two companies with only foreign forms enter gold, because they have a `NetIncome` in their currency: Horizon Quantum
+  Holdings (CIK 0002088256) in `SGD` and Genenta Science (CIK 0001838716) in `EUR`. No company leaves gold.
+- Three companies have a tie and keep `USD`: ATRenew (CIK 0001838957), Gracell Biotechnologies (CIK 0001826492), and China
+  Enterprises (CIK 0000908256).
+
 ## Options Considered
 
 Reviewed on 2026-12-05 on commit `6591bd37` of `feat/gold-statements` and commit `f12b2f1f` of
