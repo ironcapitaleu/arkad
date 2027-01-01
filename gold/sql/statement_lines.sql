@@ -426,8 +426,8 @@ WITH
     SELECT * FROM filed_years
     UNION ALL
     -- A year of `transition_years` fits its longest part, as a filed year does. No shorter value of another kind that
-    -- starts within 4 days exceeds it. For a filed year, `trailing_years` checks these days only if the same months start
-    -- on another day. `exceeded_years` holds only the filed years.
+    -- starts within 4 days exceeds it, unless both are confirmed. For a filed year, `trailing_years` checks these days
+    -- only if the same months start on another day. `exceeded_years` holds only the filed years.
     SELECT year.*
     FROM transition_years AS year
     LEFT JOIN longest_parts AS longest

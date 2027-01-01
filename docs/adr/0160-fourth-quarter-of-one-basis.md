@@ -221,7 +221,8 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
 - **Decision:**
   1. The year that ends with a transition period is the fiscal year before it, plus the transition period, less the same
      months one year earlier. The formula of Amendment 3 then uses it like a filed year, with one stricter check. No
-     shorter value of another kind that starts within 4 days of it exceeds it, also if the same months start on its first day.
+     shorter value of another kind that starts within 4 days of it can exceed it, unless both are confirmed. This also
+     holds if the same months start on its first day.
   2. All three values come from one 10-KT. They have one kind, or are confirmed. For capital expenditures, they count
      the same filed lines.
   3. This year fills only a gap. A filed year and the sum of four quarters come first. A filed year of the formula
