@@ -65,9 +65,8 @@ Measured on 2027-01-01 on 400 random company files of the release in development
 - `api/src/routes/mcp/` on `main` at `59a0351`.
 - The company files and `screener.json` at `https://arkadic.dev/data/` on 2027-01-01, with the date of
   the data 2027-01-01.
-- The filing deadlines, from search results that quote the staff of the SEC. Nobody opened the pages:
-  90 days at most for a 10-K
+- The filing deadlines, as web search results quote the staff of the SEC: 90 days at most for a 10-K
   ([Financial Reporting Manual, Topic 1](https://www.sec.gov/about/divisions-offices/division-corporation-finance/financial-reporting-manual/frm-topic-1),
-  accessed 2027-01-01), and four months for a 20-F
+  web search result, 2027-01-01), and four months for a 20-F
   ([Exchange Act Forms](https://sec.gov/rules-regulations/staff-guidance/compliance-disclosure-interpretations/exchange-act-forms#110.10),
-  accessed 2027-01-01).
+  web search result, 2027-01-01).

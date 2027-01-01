@@ -25,7 +25,8 @@ pub const EMPTY_FIGURE_NOTE: &str = "null means that we have no value. It does n
 /// The age in months above which the latest fiscal year of an answer is old.
 ///
 /// A company that files on time shows a year until the next annual report, which comes at most
-/// about 16 months after the year ends. If the company changes its fiscal year, it can take longer.
+/// about 16 months after the year ends. If the company changes its fiscal year, the
+/// next annual report can come later.
 pub const OLD_YEAR_MONTHS: i32 = 18;
 
 /// The age in months above which the latest fiscal quarter of an answer is old.
@@ -167,6 +168,23 @@ mod tests {
         let data_date = date(2027, 2, 28);
 
         let expected_result = None;
+
+        let result = old_figures_note(&period_ends, OLD_YEAR_MONTHS, data_date);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_return_a_note_when_the_data_is_one_day_past_the_limit_in_a_short_month() {
+        let period_ends = [date(2025, 8, 31)];
+        let data_date = date(2027, 3, 1);
+
+        let expected_result = Some(
+            "These figures are old. The latest period ends on 2025-08-31, more than 18 months \
+             before the date of the data. We have no newer figures of this kind, so do not present \
+             these as current."
+                .to_owned(),
+        );
 
         let result = old_figures_note(&period_ends, OLD_YEAR_MONTHS, data_date);
 

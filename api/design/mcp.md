@@ -208,7 +208,7 @@ client not to present the figures as current. The age counts from `data_date`.
 | Fiscal quarter, in `get_financials` | 9 months |
 
 The rule reads the last period end of the table that the answer comes from, so it holds for each
-company. It reads no single line. If one line stops and the others go on, its later figures are
+company. It does not check each line. If one line stops and the others go on, its later figures are
 `null`, and the answer has no note on old figures.
 
 The note gives no reason, because the company file holds none. A company can have stopped filing, or
