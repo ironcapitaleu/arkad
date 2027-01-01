@@ -386,7 +386,7 @@ WITH
         ) AS value_kind,
         transition.is_confirmed AND year.is_confirmed AND same_months.is_confirmed AS is_confirmed,
         transition.is_zero AND year.is_zero AND same_months.is_zero AS is_zero,
-        COALESCE(year.equity_income, transition.equity_income, same_months.equity_income) AS equity_income
+        COALESCE(year.basis, transition.basis, same_months.basis) AS basis
       ),
       TRUE AS has_transition_period
     FROM facts AS transition
@@ -409,9 +409,9 @@ WITH
     WHERE transition.quarters < 4
       AND (transition.value_kind = year.value_kind OR (transition.is_confirmed AND year.is_confirmed))
       AND (same_months.value_kind = year.value_kind OR (same_months.is_confirmed AND year.is_confirmed))
-      AND IFNULL(transition.equity_income = year.equity_income, TRUE)
-      AND IFNULL(same_months.equity_income = year.equity_income, TRUE)
-      AND IFNULL(same_months.equity_income = transition.equity_income, TRUE)
+      AND IFNULL(transition.basis = year.basis, TRUE)
+      AND IFNULL(same_months.basis = year.basis, TRUE)
+      AND IFNULL(same_months.basis = transition.basis, TRUE)
       -- For capital expenditures, all three values count the same filed lines.
       AND transition.payment_elements IS NOT DISTINCT FROM year.payment_elements
       AND same_months.payment_elements IS NOT DISTINCT FROM year.payment_elements
