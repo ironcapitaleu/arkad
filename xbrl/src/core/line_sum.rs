@@ -485,7 +485,7 @@ fn line_candidates(
 }
 
 /// Returns the lowest precision of `facts`, or `None` if one of them has none.
-fn lowest_decimals(facts: &[&AsIsFact]) -> Option<Decimals> {
+pub(super) fn lowest_decimals(facts: &[&AsIsFact]) -> Option<Decimals> {
     let decimals: Option<Vec<Decimals>> = facts.iter().map(|fact| fact.decimals).collect();
     decimals?.into_iter().min()
 }

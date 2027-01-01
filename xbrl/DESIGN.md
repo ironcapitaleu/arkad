@@ -985,13 +985,24 @@ the bank template (see "Lines of the Bank"). The concepts of filings before 2018
 `core::balance_line::add_balance_lines` then gives `CashAndEquivalents` its value, with the scope
 `CanIncludeRestrictedCash`. It runs after the proven part and before the line sum, on instants without dimensions that
 have no candidate of `CashAndEquivalents`. The calculation linkbase must add the line to `AssetsCurrent` or `Assets`,
-and the lines must give the filed total. The same sum holds no other cash line with a value. The filing reports no
-amount of restricted cash other than zero, at any instant and in any dimensions
+and the lines must give the filed total. The same sum holds no other cash line with a value
 ([ADR 0187](../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)).
+
+A filing that reports an amount of restricted cash other than zero, at any instant and in any dimensions, needs a proof of what the
+line holds (Amendment 4 of the same ADR). The first case that holds decides:
+
+| Case | Value |
+| ---- | ----- |
+| A label of the wider element names cash without restricted cash | The line, with the scope |
+| Each label names restricted cash, and the instant has exactly one amount of it. Its element is in `RESTRICTED_CASH_OF_THE_CASH_LINE`, which leaves out noncurrent amounts and elements of filers. No sum adds it to a total other than the wider element or restricted cash | The line less this amount, without the scope |
+| The only cash line has another element and is smaller than the wider element. Together with the restricted cash, it gives the wider element | The line, without the scope |
+
+A label with a word for a period, such as `year`, belongs to the cash flow statement and does not count. The same holds for a
+label with a month that does not name restricted cash.
 
 If the wider element is no line of the balance sheet, a line with another element can count, for example
 `CashCashEquivalentsAndShortTermInvestments` of Target. It must be the only cash line of the sum with a value, and its value
-must equal the wider element, with which most filers end the cash flow statement. The other tests stay (Amendment 2 of the
+must equal the wider element, with which most filers end the cash flow statement. The tests of the sum stay (Amendment 2 of the
 same ADR).
 
 **The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
@@ -4019,8 +4030,11 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   calculation linkbase of the filer proves to be the whole effect. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
   proves to be the equity of the parent. It counts as a filed total.
-- `us-gaap/balance-line/cash-and-equivalents@1`: a line of the balance sheet that the filer reports with another
-  element. Its value has a scope, so it gives way to a filed total.
+- `us-gaap/balance-line/cash-and-equivalents@2`: a line of the balance sheet that the filer reports with another
+  element. Its value has a scope, so it gives way to a filed total. The scope is missing if the filing shows that the line holds no
+  restricted cash.
+- `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
+  names restricted cash. It counts as a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
   proves the split. It counts as a filed total.
 - `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a

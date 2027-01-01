@@ -210,6 +210,34 @@ Version 1 gives a fourth quarter of −5,199.5M. The first filed pair gives 7,72
   of the formula comes before the sum. If the formula gives no value, the sum counts.
 - **Consequence:** a present TTM value of the formula stays.
 
+## Amendment 9: A 10-KT Gives the Year That Ends With a Transition Period
+
+- **Date:** 2026-12-29
+- **Decided by:** the agent of [STA-850](https://linear.app/state-machine/issue/STA-850) (accessed 2026-12-29). The owner
+  approved the change.
+- **Reason:** the formula of Amendment 3 needs a year that ends right before the year to date. After a transition period, often
+  no filing has such a year. So [ADR 0165](0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 3, says that a company
+  such as Ferguson Enterprises has no TTM value. That consequence no longer holds.
+- **Decision:**
+  1. The year that ends with a transition period is the fiscal year before it, plus the transition period, less the same
+     months one year earlier. The formula of Amendment 3 then uses it like a filed year, with one stricter check. No
+     shorter value of another kind that starts within 4 days of it can exceed it, unless both are confirmed. This also
+     holds if the same months start on its first day.
+  2. All three values come from one 10-KT. They have one kind, or are confirmed. For capital expenditures, they count
+     the same filed lines.
+  3. This year fills only a gap. A filed year and the sum of four quarters come first. A filed year of the formula
+     also comes first if its values do not fit. The TTM then stays `null`.
+- **Options:** measured on 2026-12-29 on the gold tables in dev.
+  - **Values of several filings.** The free cash flow of Starz Entertainment moves from 22.5M to 409.6M. Its older reports
+    hold the months of a business that it no longer owns.
+  - **The new year next to the filed ones, without decision 3.** The net income of three companies moves, such as that of
+    Americrew from -2.27M to -2.03M.
+  - **Chosen.** No present value changes.
+- **Consequence:** 64 values are new. Among the companies with a filing in 2026, Ferguson Enterprises, Lifecore Biomedical, and Zeo
+  ScientifiX get `revenue_ttm`. These three and KEEMO Fashion get `net_income_ttm`. Nexscient gets two margins.
+- **Consequence:** no company gets a `free_cash_flow_ttm`. The 10-KT of Ferguson Enterprises (0002011641-26-000006) and that of
+  Lifecore (0001005286-26-000009) report no cash flow for the same months one year earlier.
+
 ## Options Considered
 
 Measured on 2026-12-23 on the SEC company facts of a random sample of 500 active companies. The

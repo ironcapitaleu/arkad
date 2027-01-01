@@ -1,0 +1,6 @@
+{
+  "description": "The year from the 10-KT starts on 2025-01-01. Its nine months are of another kind for company 1 and of another basis for company 2, so the year can miss an amount. Other nine months start two days later and fit the year, but a year that does not fit its own nine months does not count. No row of the block `trailing` exists.",
+  "sql": "statement_lines.sql",
+  "mode": "select",
+  "args": {}
+}
