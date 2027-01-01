@@ -601,7 +601,7 @@ pub struct FilingRows {
   holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element
   counts if it equals the element of cash with restricted cash (Amendment 2 of the same ADR). A unit of
   `transform_version` 64 or later holds these values. A filing with an amount of restricted cash gets a value if its labels or its
-  amounts show what the line holds (Amendment 4 of the same ADR). A unit of `transform_version` 85 or later holds these values.
+  amounts show what the line holds (Amendment 4 of the same ADR). A unit of `transform_version` 86 or later holds these values.
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay

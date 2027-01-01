@@ -200,7 +200,8 @@ cash value, although their filings show what the line holds.
    cash, the amount is a line of its own, and the instant gets no value.
    V2X has 365.994 million USD for 2025 (0001601548-26-000015).
 3. **Another cash line and the restricted cash add up to the wider element.** The other line then holds no restricted cash and
-   counts. If one amount of restricted cash is the sum of the others, it counts alone. Chevron has 6,293 of cash
+   counts. The line must be smaller than the wider element, because an equal line can hold the restricted cash. If one amount of
+   restricted cash is the sum of the others, it counts alone. Chevron has 6,293 of cash
    and 174 and 818 of restricted cash, together 7,285 (0000093410-26-000078).
 
 A label with a word for a period, such as "Cash at end of year", comes from the cash flow statement and does not count. The

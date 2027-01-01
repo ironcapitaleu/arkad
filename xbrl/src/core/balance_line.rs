@@ -22,6 +22,7 @@ use super::filed_sum::{
 };
 use super::filing::EntityId;
 use super::line_labels::LineLabels;
+use super::line_sum::lowest_decimals;
 use super::period::Period;
 use super::proven_part::words_of;
 use super::scope::Scope;
@@ -107,7 +108,7 @@ const MONTHS: [&str; 24] = [
 ///    If a sum adds the amount to a total other than a wider element or another extra amount, it is a line of its own, and the
 ///    instant gets no value.
 /// 3. The only cash line has another element, and the line and the extra amount add up to a wider element, within the
-///    rounding. The extra amount is the sum of all filed ones. If the largest one is the sum of the others, it counts alone. For
+///    rounding. The line must be smaller than the wider element, because an equal line can hold the extra amount. The extra amount is the sum of all filed ones. If the largest one is the sum of the others, it counts alone. For
 ///    example, Chevron reports 6,293 million USD of cash and two amounts of restricted cash, together 7,285. The line counts
 ///    as it is.
 ///
@@ -387,7 +388,7 @@ fn candidate(
         dimensions: Dimensions::default(),
         value: CandidateValue::Reported {
             value: without.map_or_else(|| value.clone(), |extra| value - extra.value),
-            decimals: fact.decimals,
+            decimals: without.map_or(fact.decimals, |extra| lowest_decimals(&[fact, extra.fact])),
             confidence: if without.is_some() {
                 Confidence::Computed
             } else {
@@ -469,6 +470,7 @@ mod tests {
     use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::elements::BalanceSheetConcept;
+    use crate::core::fact::Decimals;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -523,6 +525,25 @@ mod tests {
 
     /// Returns each candidate of the cash that `facts` and `sums` give, if the wider element has `labels`.
     fn cash_with_labels(facts: &[AsIsFact], sums: &[(&str, &str)], labels: &[&str]) -> Vec<Cash> {
+        cash_candidates(facts, sums, labels)
+            .into_iter()
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported { value, .. } => Some((
+                    value / 1_000_000,
+                    candidate.rule.to_string(),
+                    candidate.scope,
+                )),
+                CandidateValue::Blocked => None,
+            })
+            .collect()
+    }
+
+    /// Returns the candidates for the cash, when the wider element has `labels`.
+    fn cash_candidates(
+        facts: &[AsIsFact],
+        sums: &[(&str, &str)],
+        labels: &[&str],
+    ) -> Vec<Candidate> {
         let labels = labels
             .iter()
             .map(|label| (concept(WIDER_CASH), (*label).to_owned()))
@@ -539,14 +560,6 @@ mod tests {
             .into_iter()
             .filter(|candidate| {
                 candidate.concept == BalanceSheetConcept::CashAndEquivalents.element()
-            })
-            .filter_map(|candidate| match candidate.value {
-                CandidateValue::Reported { value, .. } => Some((
-                    value / 1_000_000,
-                    candidate.rule.to_string(),
-                    candidate.scope,
-                )),
-                CandidateValue::Blocked => None,
             })
             .collect()
     }
@@ -1461,6 +1474,32 @@ mod tests {
         let result = cash_with_labels(&facts, &SUMS, &labels)
             .pop()
             .map(|(value, ..)| value);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_lowest_precision_when_the_restricted_cash_is_less_precise_than_the_line() {
+        let mut facts = rows(&[
+            (WIDER_CASH, 369),
+            (RECEIVABLES, 1000),
+            (TOTAL, 1369),
+            ("RestrictedCash", 3),
+        ]);
+        facts[0].decimals = Some(Decimals::Finite(-3));
+        facts[3].decimals = Some(Decimals::Finite(-6));
+        let labels = ["Cash and restricted cash"];
+
+        let expected_result = vec![CandidateValue::Reported {
+            value: BigDecimal::from(366_000_000),
+            decimals: Some(Decimals::Finite(-6)),
+            confidence: Confidence::Computed,
+        }];
+
+        let result: Vec<CandidateValue> = cash_candidates(&facts, &SUMS, &labels)
+            .into_iter()
+            .map(|candidate| candidate.value)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
