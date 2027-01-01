@@ -136,9 +136,10 @@ WITH
       AND year_values.period_end = quarters.period_end
   ),
   -- The companies whose latest report gives a fiscal year, and that have no quarter after that year. The reports of a
-  -- company with a 20-F or a 40-F give years only. A company with a 10-K has the quarter that ends with the year, so
-  -- the quarter counts. If it has no such quarter, the year counts. A company whose latest report is a 10-Q is
-  -- not one of them, so without quarters its values stay null.
+  -- company with a 20-F or a 40-F give years only. If a company with a 10-K has a quarter that ends with the year, the
+  -- quarter counts. If not, the year counts. It also counts if the year has a Revenue and that quarter has none, because
+  -- `latest_ends` then picks an earlier quarter. A company whose latest report is a 10-Q is not one of them, so without
+  -- quarters its values stay null.
   -- The latest fiscal year must reach the latest period of report of the company. A company that changes to IFRS keeps old
   -- years only, and an old year is no trailing twelve months. A Notes file gives the nearest month end as the
   -- period of report, so the two dates can differ by up to 15 days.
@@ -148,7 +149,9 @@ WITH
       SELECT
         cik,
         MAX(IF(block = 'annual', period_end, NULL)) AS year_end,
-        MAX(IF(block = 'quarterly', period_end, NULL)) AS quarter_end
+        MAX(IF(block = 'quarterly', period_end, NULL)) AS quarter_end,
+        MAX(IF(block = 'annual' AND has_revenue, period_end, NULL)) AS revenue_year_end,
+        MAX(IF(block = 'quarterly' AND has_revenue, period_end, NULL)) AS revenue_quarter_end
       FROM `${gold}.statement_periods`
       GROUP BY cik
     ) AS ends
@@ -162,7 +165,17 @@ WITH
       AND ends.year_end >= DATE_SUB(latest_report.period_of_report, INTERVAL 15 DAY)
     WHERE ends.quarter_end IS NULL
       OR ends.quarter_end < ends.year_end
-      OR (ends.quarter_end = ends.year_end AND latest_report.form NOT IN ('10-K', '10-K/A'))
+      OR (
+        ends.quarter_end = ends.year_end
+        AND (
+          latest_report.form NOT IN ('10-K', '10-K/A')
+          OR (
+            ends.revenue_year_end = ends.year_end
+            AND ends.revenue_quarter_end < ends.year_end
+            AND DATE_DIFF(ends.quarter_end, ends.revenue_quarter_end, DAY) <= 400
+          )
+        )
+      )
   ),
   -- The fiscal years of about twelve months, with their days. A period of eleven months also has four quarters in
   -- silver, so the days decide, by the limits of `filed_years` in `statement_lines.sql`. The days are those of the

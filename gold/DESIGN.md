@@ -255,7 +255,9 @@ its first report. The latest fiscal year is then the trailing twelve months. The
 - The year ends at most 15 days before the latest period of report of the company. So the old years of a company
   that changed to IFRS do not count.
 - No quarter of the company ends after the year. If a quarter ends with the year, the form of the latest filing decides. With a
-  10-K or a 10-K/A, the quarter counts. With another form, the year counts, because it gives the same twelve months.
+  10-K or a 10-K/A, the quarter counts. The exception is a quarter without `Revenue` at the end of a year with `Revenue`, because
+  the rule of "Latest Quarter" then gives an earlier quarter. With another form, the year counts, because it gives the same
+  twelve months.
 
 The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
 sum above. For a shorter or a longer year, such as one of 11 or 13 months, they are `null`. The growth compares the year with the
@@ -263,7 +265,7 @@ one that ends 355 to 375 days earlier. The lengths of the two years differ by at
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.
 
-The year counts also without a `Revenue` value. A company whose latest filing is a 10-Q never gets this rule. If it has no
+The year counts also without a `Revenue` value. A company whose latest filing is a 10-Q, a 10-KT, or a 10-QT never gets this rule. If it has no
 quarter, its entry has `null` in the TTM and balance columns.
 [ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendments 2 and 4, hold the decision.
 

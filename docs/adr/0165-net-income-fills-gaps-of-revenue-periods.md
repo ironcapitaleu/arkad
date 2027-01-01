@@ -174,14 +174,16 @@ Date: 2027-01-01. Decided by: the agent of STA-850
 **Reason.** Amendment 2 keeps `null` for a 10-K filer without quarters, so that a gap in our data stays visible. But such a company
 often has no quarter to show. Vision Marine Technologies (CIK 0001813783) filed its first 10-K in November 2026, after years of 20-F.
 The last 10-Q of VisitIQ (CIK 0001470129) in gold is of January 2013. SL Green Operating Partnership (CIK 0001492869) and Madison Gas & Electric (CIK 0000061339) share their reports with
-their parent companies, and gold has only years of them. All of them have a complete fiscal year.
+their parent companies. Gold has only years of the first one, and the latest quarter of the second one is of 2015. All of them have a complete fiscal year.
 
 **Decision.** This changes item 1 of Amendment 2.
 
 1. A company whose latest filing is a 10-K or a 10-K/A also ends with its latest fiscal year, if no quarter ends with that year or
    later.
 2. If a quarter ends with the year, the quarter counts, as before. So no company with a complete calendar of quarters changes.
-3. Items 2 and 4 of Amendment 2 hold for these companies too.
+3. If that quarter has no `Revenue` but the year has one, the year counts. Item 4 of Amendment 1 otherwise picks an earlier quarter,
+   although the year is complete. This holds if the earlier quarter ends at most 400 days before.
+4. Items 2 and 4 of Amendment 2 hold for these companies too.
 
 **Options.**
 
@@ -193,7 +195,7 @@ their parent companies, and gold has only years of them. All of them have a comp
 
 **Consequences.** Measured on the gold tables in dev on 2027-01-01:
 
-- 48 companies get another entry, and 20 of them gain `free_cash_flow_ttm`. Eight of the 48 have a filing in 2026.
+- 60 companies get another entry, and 25 of them gain `free_cash_flow_ttm`. Ten of the 60 have a filing in 2026. Item 3 gives 12 of the 60.
 - FuboTV (CIK 0001484769) changed its fiscal year and has no fourth quarter of 2026. Its entry moves from 2026-06-30 to the year
   that ends on 2026-09-30.
 - An entry can lose a TTM value, if the year is no full one or has no such line. JMB 245 Park Avenue Associates

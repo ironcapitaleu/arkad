@@ -34,5 +34,14 @@
     "fiscal_year_end_month": 12,
     "sic": "7372",
     "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000005",
+    "name": "Year End Without Revenue Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
   }
 ]
