@@ -179,8 +179,8 @@ space. So `ikea` does not find this company.
 }
 ```
 
-If the query has the form of an identifier and no company has it, a note says so. See "Identifiers That
-Match No Company".
+If the query has the form of an identifier that no company has, a note says what this means. See
+"Identifiers That Match No Company".
 
 ### The Company of a Call
 
@@ -194,7 +194,7 @@ that knows the ticker needs no call of `find_company`.
 - A full name counts without regard to case and signs, so `apple inc` names `Apple Inc.`.
 - A tool returns figures only if the text names exactly one company. Otherwise the client gets the
   best matches of `find_company`, and never a guess.
-- If the text has the form of an identifier and no company has it, the error says so first. See
+- If the text has the form of an identifier that no company has, the error says what this means. See
   "Identifiers That Match No Company".
 
 The input also accepts the name `cik` in place of `company`, because a client can hold an older list
@@ -206,8 +206,8 @@ hold.
 ### Identifiers That Match No Company
 
 A similar name does not help a client that gave an identifier. `SAP` is a part of `SAPIENT CORP`, but
-Sapient is not the company that the client asks for. So if no
-company has the text, the tools read its form:
+Sapient is not the company that the client asks for. So if no company has the text, the
+tools read its form:
 
 | Kind | Form | In our list |
 | ---- | ---- | ----------- |
@@ -349,7 +349,7 @@ looks for the segment in the whole file. If the file has no entry for it, `part_
 | Fewer periods than the call asks for, because of the plan | A note names the limit of the plan |
 | No figures for the asked kind of period, but some for the other kind | A tool error that asks for the other kind |
 | No figures for any period | A tool error that says so |
-| A ticker or a CIK that no company has | A tool error that says that we do not cover it, and gives the companies with a similar name |
+| A ticker or a CIK that no company has | A tool error that says that we do not cover it, and gives the companies with a similar name, if there are any |
 | An LEI, a FIGI, an ISIN, or a CUSIP | A tool error that asks for the ticker, the full name, or the CIK |
 | A name that matches no company | A tool error that asks the client to call `find_company` |
 | A text that does not name exactly one company | A tool error that names 5 possible companies at most, each with its CIK |

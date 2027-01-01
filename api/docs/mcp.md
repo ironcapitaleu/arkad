@@ -124,7 +124,9 @@ this note, ask it for the notes of the answer.
 ## Companies We Do Not Cover
 
 If no company in our list has the ticker or the CIK that you give, the answer says "We do not cover"
-and repeats it. Companies with a similar name can follow. They are other companies, so the client must not use their figures.
+and repeats it. Companies with a similar name can follow. If you gave a name, such as `APPLE`, the
+right company can be one of them. Otherwise they are other companies, so the client must not use their
+figures.
 
 The tools cannot search by LEI, ISIN, FIGI, or CUSIP. If you have only one of these, ask with the ticker
 or the name of the company.
