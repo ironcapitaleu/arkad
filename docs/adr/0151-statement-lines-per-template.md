@@ -707,7 +707,8 @@ The options for the debt, as the median other share of `Liabilities` before deci
   of another template. For example, Starbucks gets an `OperationsAndMaintenance` of 584.6 million USD. `FuelAndPurchasedPower` comes only together with the fuel rule. Without the
   rule, 7 utilities get a value that is too low. After STA-957, a company file holds a line of a template only for a company with that template.
   Until the crate ties a new concept to a template, no company file holds it. STA-1126 to STA-1130 of Amendments 8, 9, and 11 wait for STA-957 for the same reason.
-  STA-1123 and STA-1124 come before STA-957. Until they build the new templates, Annaly, Ares Capital, and UnitedHealth have the template `industrial`, and STA-957 cannot keep their own lines.
+  STA-1123 and STA-1124, and a full replay with their rules, come before the first run of STA-957 on real data. Until the replay, the stored filings of Annaly, Ares Capital, and
+  UnitedHealth have the template `industrial`, and STA-957 cannot keep their own lines. The project lead starts the replay.
 - STA-1134 writes the metrics in version 6 of the company file. The API (STA-1235) and the frontend (STA-1236) must accept it
   first.
 

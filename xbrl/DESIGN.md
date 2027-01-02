@@ -4465,8 +4465,7 @@ The list is the same for every filing. `ImpairmentExpense` is not in it, because
 **Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. Every filing
 gets the values, and some are wrong for a company of another template. Today gold writes each concept with a value. So STA-1126 to STA-1133 wait for
 [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, which leaves these concepts out of the company file of such a company. [`gold/DESIGN.md`, "Lines of a template"](../gold/DESIGN.md#statement-layouts),
-holds the results that STA-957 must reach. STA-1123 and STA-1124 come before STA-957, because Annaly, Ares Capital, and UnitedHealth have the template `industrial` until then.
-So STA-957 cannot keep their own lines without the new templates. In the latest 10-Ks of the 5,347 other companies:
+holds the results that STA-957 must reach. In the latest 10-Ks of the 5,347 other companies:
 
 - `OperationsAndMaintenance`: 330 have `OtherCostAndExpenseOperating` in their calculation, such as Starbucks with 584.6 million USD. It is no maintenance cost there.
 - `ProductionCosts`: 48 have `DirectOperatingCosts` there, such as Piedmont Realty with 227.9. It is the cost of its buildings.

@@ -377,8 +377,9 @@ of rows:
     `CostOfRevenue`. STA-1134 builds the part of the broker-dealer, when `NetRevenue` exists.
   - **Metrics.** A metric reads the value of the concept, resolved or derived, also if the file leaves the line out.
 
-  The tests of STA-957 cover each example above, except the broker-dealer under "Exceptions". STA-1123 and STA-1124 come before STA-957, because Annaly, Ares Capital, and
-  UnitedHealth have the template `industrial` until then. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
+  The tests of STA-957 cover each result above with its examples, except the broker-dealer under "Exceptions". STA-1123 and STA-1124, and a full replay with their rules,
+  come before the first run of STA-957 on real data. Until the replay, the stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead
+  starts the replay. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
   the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
