@@ -330,3 +330,12 @@ against the filings.
   2026-12-27).
 - `gold.share_counts` in dev on 2026-12-27: no count of a balance has a `period_start`, so the comparison of the periods
   finds each balance.
+
+## Amendment 8: The Net Revenue of a Broker-Dealer
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+For a broker-dealer, the section covers `NetRevenue`. It has no entry for `Revenue`, `CostOfRevenue`, `GrossProfit`, and
+`OperatingIncome`, because the file does not hold these lines. The entries of its segments stay.

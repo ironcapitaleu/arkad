@@ -401,7 +401,7 @@ values of the same fiscal year.
 ### Funds From Operations
 
 The net income of a real estate company without the depreciation, the impairment, and the gains on sales of its
-real estate. Our figure is an estimate from the filed lines.
+real estate.
 
 - **Example:** our estimate for Realty Income is 3,887.7 million USD for fiscal year 2025.
 - **Synonyms:** FFO.

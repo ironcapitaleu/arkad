@@ -32,6 +32,7 @@ The files cover two groups of companies
 - Every foreign company that files only 20-F, 40-F, and their amendments, if it has at least one
   standardized `Revenue` or `NetIncome` for one year or one quarter, in its currency. These values give
   the period ends of the file. A company that always reported in IFRS has none, because silver standardizes US GAAP only.
+  For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
 
 `companies.json`, `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 companies of the first group.
@@ -77,7 +78,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   first, then the first unit in alphabetical order. Without a `Revenue` value, the unit with the latest value
   of `Assets` counts. On a tie, `USD` counts first, then the first unit in alphabetical order. A company with
   neither value has the currency `USD`
-  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)). A line holds only
+  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)).
+  For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`. A line holds only
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
@@ -266,6 +268,7 @@ one that ends 355 to 375 days earlier. The lengths of the two years differ by at
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.
 
+For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
 The year counts also without a `Revenue` value. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT never gets this
 rule. If it has no quarter, its entry has `null` in the TTM and balance columns.
 [ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendments 2 and 4, hold the decision.
@@ -351,7 +354,7 @@ of rows:
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
   the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
-  A broker-dealer has neither of the two and no `Revenue` ("Metrics of Each Template"). The
+  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
   build does not apply these rules yet: the file holds each concept with a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
@@ -520,15 +523,23 @@ company with another template has `null`. "Every company" includes a company wit
   for a bank. `Revenue` of StoneX holds 132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
   `NetRevenue`. Its revenue of fiscal year 2025 grows by 32.5%, and its net revenue by 16.2%.
 - **Periods of a broker-dealer.** `NetRevenue` also takes the place of `Revenue` in each rule that finds a period or the
-  currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year of a Foreign Company", and
+  currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year Without a Quarter", and
   the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.
-- **Company file of a broker-dealer.** Schema version 5 leaves `Revenue`, `GrossProfit`, and `OperatingIncome` out of
-  `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and `provenance` covers `NetRevenue`.
-  - The layout has no row for the three lines. A `Revenue` next to the margins gives a reader a second, wrong base.
+- **Company file of a broker-dealer.** Schema version 5 leaves `Revenue`, `CostOfRevenue`, `GrossProfit`, and
+  `OperatingIncome` out of `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and `provenance` covers `NetRevenue`.
+  - The layout has no row for the four lines. A `Revenue` next to the margins gives a reader a second, wrong base.
   - Of 10 10-Ks, four report an operating income. Three of them also have a `PretaxIncome`, which the file keeps. TOP
     Financial has only its `NetIncome`. StoneX alone reports a gross profit, after the cost of its commodities.
+  - `CostOfRevenue` of StoneX is 128,251 million USD, its `Revenue` less its gross profit. `NetRevenue` of 2,053 million is
+    already after this cost, so a reader who subtracts it counts it twice.
+  - Every other concept of `statement::groups()` stays. `OperatingExpenses` fits `NetRevenue`: in 4 of the 5 10-Ks that
+    report it, `NetRevenue` less it gives the filed operating or pretax income. Edward Jones reports neither of the two.
+    `InterestExpense` is a filed cost and no second revenue. For the four companies with a revenue after interest expense,
+    `NetRevenue` is already after it, as for a bank. No other concept holds a revenue or a result on `Revenue`.
   - The checks `gross_profit_mismatch` and `operating_income_above_revenue` of `data_quality` find nothing there,
     because their lines are absent.
+  - `companies_with_segment_excess` of the manifest skips a broker-dealer, because it compares with the `Revenue` of the
+    file. `NetRevenue` is no base for it, because the segments keep `Revenue`.
 - **Known limit: segments of a broker-dealer.** `segments` keeps `Revenue`, because silver resolves the revenue of a segment to
   it. Step 6 of "`segments`" also compares with `Revenue`. So the segments can add up to more than `NetRevenue`.
 - **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
@@ -648,7 +659,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
   value up to 15 days earlier counts as one of that date.
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
-  value is empty and no entry names the concept, gold does not know why.
+  value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
+  broker-dealer are exceptions, because they leave the line out.
 
 ### `shares`
 

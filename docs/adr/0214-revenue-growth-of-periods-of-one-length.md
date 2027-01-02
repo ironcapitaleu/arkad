@@ -25,6 +25,15 @@ one in 2026 has 92 days. The growth without a check of the lengths is +70%.
 3. **If a length is not known, the metric does not compare the lengths.**
 4. **A quarter that gold derives runs from the previous period end.** It has no fact.
 
+## Amendment 1: The Growth of a Broker-Dealer Reads Its Net Revenue
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+For a broker-dealer, `revenue_growth` compares `NetRevenue`, and the lengths are those of its periods. Each decision of this
+ADR holds for it.
+
 ## Options Considered
 
 | Option | Result |

@@ -57,6 +57,18 @@ build of the file.
 | B: a generated file in the repository, compiled in | The file that readers get | Only after a change to the file |
 | C: a SQL file | The rows in SQL | No |
 
+## Amendment 2: The File of a Broker-Dealer Leaves Out Four Lines
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+This extends decision 3. The file of a broker-dealer holds no `Revenue`, no `CostOfRevenue`, no `GrossProfit`, and no
+`OperatingIncome`. They have another base than `NetRevenue`, which each margin reads. Silver keeps the values.
+
+Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
+leaves out. Three of the four also report a pretax income, which the file keeps.
+
 ## Options Considered
 
 | Option | New line needs |

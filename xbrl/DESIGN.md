@@ -3343,7 +3343,8 @@ The groups of the broker-dealer template:
   derived fourth quarter mixes the two. So does the growth of the TTM value.
 - **Known limit: years before 2019.** `SalesRevenueNet` is an alias of `Revenue` and not of `NetRevenue`. In the US GAAP
   trees of 2011 to 2017, it is a part of `Revenues`, next to `InvestmentBankingRevenue` and `FinancialServicesRevenue`. So
-  it can leave out revenue of a broker-dealer. A filing with only this element has no `NetRevenue`.
+  it can leave out revenue of a broker-dealer. A filing with only this element has no `NetRevenue`, and the company
+  file shows no revenue for that year.
 - **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
   `CommissionRevenue` has a value in 3 of 10 10-Ks.
 
@@ -3423,7 +3424,7 @@ The layout of a statement comes from the groups of its template. Seven rules joi
 - Rule 3 also covers `NetRevenue`: its children stand above it.
 - Rule 4 covers `real-estate-net-income`, from `Revenue` to `NetIncome`, and `broker-pretax-income`, from
   `NetRevenue` to `PretaxIncome`. The layout of real estate also leaves out `PretaxIncome`, and that of a
-  broker-dealer leaves out `Revenue`.
+  broker-dealer leaves out `Revenue`, `CostOfRevenue`, `GrossProfit`, and `OperatingIncome`.
 - Rule 6 covers both templates.
 - A shared line is a row of the group that shares it, and has no second row.
 
