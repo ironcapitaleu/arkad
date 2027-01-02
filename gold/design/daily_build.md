@@ -258,9 +258,9 @@ The facts that count, each times its sign, add up to the value. If they do not, 
 the value gets no row. So the counted facts of a value always add up to it.
 
 `mirror_filed_amounts` holds only facts without dimensions. So a value that a combined report gives only under the
-member of the filer gets no row, and its `amount` is still in `statement_lines`. The same holds for a value of the rule
-`us-gaap/entity-split/cash-and-equivalents@1`, whose input is a member, and of the rule
-`us-gaap/net-balance-line/cash-and-equivalents@1`, because the mirror holds no restricted cash.
+member of the filer gets no row, and its `amount` is still in `statement_lines`. The same holds for a value of the rules
+`us-gaap/entity-split/cash-and-equivalents@2` and `us-gaap/entity-sum/cash-and-equivalents@1`, because their inputs are members. It
+also holds for the rule `us-gaap/net-balance-line/cash-and-equivalents@1`, because the mirror holds no restricted cash.
 
 A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
 lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
