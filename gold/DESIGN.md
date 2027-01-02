@@ -623,8 +623,8 @@ company with another template has `null`. "Every company" includes a company wit
   - Both are `null` if an input is `null`, or if `Revenue` is 0 or negative. Losses on investments can make it negative.
   - `management_fee_share` is also `null` if the fees are more than `Revenue`, as for DigitalBridge and Blue Owl.
   - `compensation_ratio` can be above 1. DigitalBridge has 2.027, because negative performance income reduces its revenue.
-  - In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second. Blue Owl has no second one only because its `Revenue` is
-    wrong. With its total of 2,870 million USD, 16 have it.
+  - In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second. Blue Owl has no `management_fee_share`, because its
+    `Revenue` is wrong. With its total of 2,870 million USD, 16 companies have the metric.
 - **Limits of these two metrics.** `Revenue` of Blackstone holds gains on investments, and that of BlackRock does not, so their
   values are not fully comparable. `Revenue` of Blue Owl and Ares is not their total ("Lines of the Asset Manager", "a wrong `Revenues`"). So
   `compensation_ratio` is too high for both, and so is `management_fee_share` of Ares.
