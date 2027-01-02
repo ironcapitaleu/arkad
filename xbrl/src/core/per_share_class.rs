@@ -254,7 +254,7 @@ fn income_of_class(
 
 /// Returns the amount of `concept` with `dimensions` in the entity and the period of `key`, in a unit that passes
 /// `is_unit`.
-fn filed_amount(
+pub(super) fn filed_amount(
     concept: &ConceptName,
     key: &PeriodKey,
     dimensions: &Dimensions,
@@ -279,14 +279,14 @@ fn filed_amount(
 }
 
 /// An amount with half of its rounding.
-struct Amount {
-    value: BigDecimal,
-    half_unit: BigDecimal,
+pub(super) struct Amount {
+    pub(super) value: BigDecimal,
+    pub(super) half_unit: BigDecimal,
 }
 
 impl Amount {
     /// Returns `true` if the two amounts differ by no more than their rounding.
-    fn is_equal_to(&self, other: &Self) -> bool {
+    pub(super) fn is_equal_to(&self, other: &Self) -> bool {
         (&self.value - &other.value).abs() <= &self.half_unit + &other.half_unit
     }
 }

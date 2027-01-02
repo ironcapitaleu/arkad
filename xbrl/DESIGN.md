@@ -1079,6 +1079,22 @@ A partnership has units in place of shares. Its net income per limited partnersh
 element for shares goes first. A label that names both amounts works as for shares. A class of units counts by the rule of the next
 section.
 
+#### Earnings per Share From Two Parts
+
+Some filers report the earnings per share only in two parts: one for the continuing and one for the discontinued operations.
+`core::per_share_sum::add_per_share_sums` adds them if the filing proves the sum
+([ADR 0222](../docs/adr/0222-earnings-per-share-from-two-proven-parts.md)). agilon health is an example. Two tests must hold, within
+the rounding of the values:
+
+- The sum times the average number of shares gives the income after preferred dividends. If the filing does not report this income
+  for the period, the net income counts. The continuing part alone must not be nearer to this income than the sum. So the rule does not
+  count a part twice if the continuing part already is the whole.
+- The discontinued part times the same number gives the income of the discontinued operations.
+
+The rounding of an amount per share is at most one cent. If the filer calls an amount exact, its last digit gives the rounding. A filed
+total always stays. The rule runs before the one of the share classes. The rules come from the trait `PerShareSumRules`. A registry without
+them gives no such value.
+
 #### Earnings per Share of a Share Class
 
 Some filers report the earnings per share only per class: on the axis `ClassOfStock`, or for a partnership on
@@ -5528,6 +5544,9 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   filed sum confirms. The start `confirmed-` can stand before `alias`, `total`, and `parts-total`.
 - `us-gaap/proven-sum/operating-cash-flow@1`: the sum of the continuing and the discontinued flow, which the filing proves
   to be separate. It counts as a filed total.
+- `us-gaap/proven-sum/earnings-per-share-diluted@1`: the sum of the diluted earnings per share of the continuing and the
+  discontinued operations, which the income of the filing proves. The rule for the basic amount has the same form. It counts as a
+  filed total.
 - `us-gaap/proven-part/operating-cash-flow@1`: the continuing flow, which the filing proves to hold the discontinued
   flow. It counts as a filed total.
 - `us-gaap/none-reported/capital-expenditures@1`: the value 0 of a line that a complete statement does not show.
