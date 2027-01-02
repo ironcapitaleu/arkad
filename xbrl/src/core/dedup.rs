@@ -70,9 +70,9 @@ impl<'a> Copies<'a> {
 ///
 /// A rank is a copy of the lowest rank if both have the same exact start, or if either is an
 /// instant. A copy conflicts if its value disagrees. Two numeric values agree if they are equal
-/// after rounding both to the precision of the less precise one. A half can round to the even digit or
-/// away from zero. If either has no `decimals`, they
-/// agree only if they are equal. Two values that are not both numeric agree only if they are equal.
+/// after rounding both to the precision of the less precise one. A half agrees with the rounded value
+/// on each side. If either has no `decimals`, they agree only if they are equal. Two values that are
+/// not both numeric agree only if they are equal.
 ///
 /// A rank with another exact start is another fact, such as a 4-month stub next to a quarter. It
 /// gets no candidate. It conflicts only if its length lies nearer to its whole number of quarters
@@ -571,8 +571,8 @@ fn facts_agree(first: &AsIsFact, copy: &AsIsFact) -> bool {
 /// Returns `true` if the two values are equal after rounding both to the precision of the less
 /// precise one, or if they are equal and one has no `decimals`.
 ///
-/// Filers round a half in two ways: to the even digit, or away from zero. The values agree if either way
-/// makes them equal.
+/// Filers round a half to the even digit, away from zero, or toward zero. The values agree if one of
+/// these ways makes them equal.
 pub(crate) fn numbers_agree(
     left: &BigDecimal,
     left_decimals: Option<Decimals>,
@@ -583,11 +583,15 @@ pub(crate) fn numbers_agree(
         (Some(left_decimals), Some(right_decimals)) => match left_decimals.min(right_decimals) {
             Decimals::Finite(places) => {
                 let places = i64::from(places);
-                [RoundingMode::HalfEven, RoundingMode::HalfUp]
-                    .into_iter()
-                    .any(|mode| {
-                        left.with_scale_round(places, mode) == right.with_scale_round(places, mode)
-                    })
+                [
+                    RoundingMode::HalfEven,
+                    RoundingMode::HalfUp,
+                    RoundingMode::HalfDown,
+                ]
+                .into_iter()
+                .any(|mode| {
+                    left.with_scale_round(places, mode) == right.with_scale_round(places, mode)
+                })
             }
             Decimals::Infinite => left == right,
         },
@@ -704,7 +708,7 @@ mod tests {
 
     #[test]
     fn should_keep_both_ranks_as_a_conflict_when_the_value_is_below_the_half() {
-        // 227.449 million USD rounds to 227.4 in both ways.
+        // 227.449 million USD rounds to 227.4 in each way.
         let filing = source("0001974640-26-000002", date(2026, 3, 2));
         let mut rounded = fact(
             &filing,
@@ -732,9 +736,8 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_both_ranks_as_a_conflict_when_the_filer_rounds_a_half_toward_zero_to_the_odd_digit()
-     {
-        // 227.55 million USD rounds to 227.6 in both ways.
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_toward_zero() {
+        // 227.55 million USD lies between 227.5 and 227.6, and 6 is the even digit.
         let filing = source("0001974640-26-000002", date(2026, 3, 2));
         let mut rounded = fact(
             &filing,
@@ -749,11 +752,11 @@ mod tests {
         );
         exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
-        let facts = vec![rounded.clone(), exact.clone()];
+        let facts = vec![rounded.clone(), exact];
 
         let expected_result = Copies {
-            facts: Vec::new(),
-            conflicts: vec![vec![&rounded, &exact]],
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
         };
 
         let result = more_precise(&facts);
