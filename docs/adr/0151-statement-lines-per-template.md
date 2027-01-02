@@ -329,6 +329,63 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
+## Amendment 8: Lines of the Utility, Oil and Gas, and Health Plan Templates
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2027-01-02 |
+| Decided by | The agent of [STA-1121](https://linear.app/state-machine/issue/STA-1121) (accessed 2027-01-02) |
+
+### Reason
+
+[ADR 0142](0142-industry-template-per-filing.md), Amendment 4, adds the three templates. Before their lines, the median
+other share of `Assets` is 24% for utilities, 53% for oil and gas companies, and 36% for health plans. For `Liabilities`,
+it is 35%, 57%, and 66%.
+
+### Decision
+
+1. **The statement starts from one total of costs.** The new concept `TotalCosts` leads from `Revenue` to
+   `OperatingIncome` in an open step. The step replaces the gross profit and the operating expenses in the layout.
+2. **A cost line needs a proof from the filer.** It counts only if the calculation of the filer subtracts the element on the way
+   to operating income, pretax income, or net income.
+3. **One element can give two concepts, and two templates can list one group.** A concept keeps one place.
+4. **A property line stands next to `PropertyPlantEquipment`** only if the filing has no such total, or if the line is at least
+   twice the total.
+5. **Only standard elements of US GAAP count.** `OperatingLeaseExpense` gives no production cost, although 27 of 71 oil and
+   gas companies use it for that.
+
+[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md) holds the lines, from "Shared Lines of the Utility, Oil and Gas, and Health Plan Templates" on.
+
+The options for the total of costs:
+
+| Option | Keeps operating income | Changes other templates |
+| ------ | ---------------------- | ----------------------- |
+| **A (chosen): new concept `TotalCosts`** | Yes | No |
+| B: `BenefitsLossesAndExpenses` of the insurer | No, its step leads to pretax income | No |
+| C: `OperatingExpenses` | Yes | Yes, it leaves out the cost of revenue for an industrial company |
+| D: a group can borrow a concept of another group | Yes | Yes, in the checks, the derivation, and the layout |
+
+The options for the source of a cost line, from the latest 10-K of each company:
+
+| Option | Devon, total costs | Duke Energy, depreciation | `OperatingIncome` equals `Revenue` less the costs |
+| ------ | ------------------ | ------------------------- | ------------------------------------------------- |
+| **A (chosen): proof by the calculation** | No value | No value | 64 of 70, 48 of 55, 8 of 9 |
+| B: alias list only | 14,507, from a note. The statement has 13,722 | 7,704, from the cash flow statement. The income statement has 6,324 | 63 of 72, 49 of 57, 8 of 9 |
+
+The last column gives utilities, oil and gas companies, and health plans. Option B also counts `OperatingCostsAndExpenses`. That
+element is often one line of the costs, as for Chesapeake Utilities with 24 of its 674 million USD, so option A leaves it out.
+
+### Consequence
+
+- The median other share after the lines is 9%, 8%, and 22% for `Assets`, and 20%, 21%, and 24% for `Liabilities`.
+- The costs stay open: no line names 44% of the costs of the median utility and 52% for oil and gas. Most of these lines have
+  only extension elements.
+- A filing without calculation arcs gets no cost line.
+- Every filing resolves the new concepts, so the transform version rises and a full replay follows.
+
+Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. They hold 80 utilities, 71 oil and
+gas companies, and 10 health plans.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

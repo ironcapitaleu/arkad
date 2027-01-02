@@ -449,7 +449,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs seven more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs 13 more metrics. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -479,6 +479,12 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `fuel_share` | `FuelAndPurchasedPower` over `Revenue` | `utility` |
+| `operations_ratio` | `OperationsAndMaintenance` over `Revenue` | `utility` |
+| `depletion_share` | `DepreciationExpense` over `Revenue` | `oil_gas` |
+| `reinvestment_rate` | `CapitalExpenditures` over `OperatingCashFlow` | `oil_gas` |
+| `medical_cost_ratio` | `MedicalCosts` over `PremiumsEarned` | `health_plan` |
+| `administrative_cost_ratio` | `AdministrativeExpense` over `Revenue` | `health_plan` |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -497,6 +503,15 @@ company with another template has `null`. "Every company" includes a company wit
   place of the rule above that the line keeps its value. The elements mean something else there
   ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
+- **Utility, oil and gas, and health plan.** STA-1134 builds the six metrics of these templates, after STA-1131,
+  STA-1132, and STA-1133 build their lines ("Lines of the Utility" and the next two sections of
+  [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `gross_margin` is `null`, because
+  their layout has no gross profit. `operating_margin` stays.
+- **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 32 of 80, `operations_ratio` 46 of 80,
+  `depletion_share` 49 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
+  `reinvestment_rate` with the capital expenditures of silver.
+- **No production cost metric.** Only 9 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
   of average balances holds.
@@ -511,8 +526,23 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| Entergy | `fuel_share` | 3,600 / 12,947 | 0.278094 |
+| Portland General Electric | `fuel_share` | 1,411 / 3,576 | 0.394575 |
+| Duke Energy | `operations_ratio` | 6,698 / 32,237 | 0.207774 |
+| NextEra Energy | `operations_ratio` | 5,399 / 27,412 | 0.196958 |
+| Xcel Energy | `operations_ratio` | 2,732 / 14,669 | 0.186243 |
+| Devon Energy | `reinvestment_rate` | 3,592 / 6,711 | 0.535241 |
+| EOG Resources | `depletion_share` | 4,461 / 22,632 | 0.197110 |
+| Diamondback Energy | `depletion_share` | 5,038 / 15,026 | 0.335286 |
+| Coterra Energy | `depletion_share` | 2,370 / 7,645 | 0.310007 |
+| UnitedHealth | `medical_cost_ratio` | 313,995 / 352,229 | 0.891451 |
+| Elevance Health | `medical_cost_ratio` | 148,223 / 164,639 | 0.900291 |
+| Cigna | `administrative_cost_ratio` | 14,617 / 274,900 | 0.053172 |
+| Humana | `medical_cost_ratio` | 110,812 / 122,825 | 0.902194 |
 
 `loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
+`fuel_share` of Duke Energy is `null`: it has no fuel value without dimensions. The ratios of Entergy read the
+exact filed values, and the table rounds them to a million.
 
 The screener gets these columns. It fills them by the same rules:
 
@@ -522,8 +552,10 @@ The screener gets these columns. It fills them by the same rules:
 | `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
 | `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+| `medical_cost_ratio_ttm` | TTM `MedicalCosts` over TTM `PremiumsEarned` |
 
-`provision_share` and `investment_income_share` are on the company page only. The screener keeps
+`provision_share`, `investment_income_share`, and the other five metrics of the utility, oil and gas, and health plan
+templates are on the company page only. The screener keeps
 `pretax_margin_ttm` for every template.
 
 #### Quarters From Year-to-Date Values

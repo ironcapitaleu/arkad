@@ -3050,6 +3050,266 @@ The members in million USD, for the 10-K of 2025:
 | MetLife | 77,084 | 49,779 | 22,559 | 49,718 | 72,423 | 4,661 |
 | Aflac | 17,164 | 13,548 | 4,076 | 7,293 | 12,631 | 4,533 |
 
+#### Shared Lines of the Utility, Oil and Gas, and Health Plan Templates
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the lines. The first of them
+> to merge also builds this shared part.
+
+The three templates take every row of `industrial`, except the steps that `operating-income-from-costs` replaces.
+Their companies report one total of costs, and seldom a gross profit. So the income statement leads from
+`Revenue` less `TotalCosts` to `OperatingIncome`.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `TotalCosts` | Total costs and expenses | `operating-income-from-costs` | −1 | flow | `CostsAndExpenses`, `BenefitsLossesAndExpenses`, `UtilitiesOperatingExpense`. Part: `OperatingExpenses`, only if the filing reports no `GrossProfit`, no `CostOfRevenue`, and no `CostOfGoodsAndServicesSold` |
+| `CostOfProductsAndServices` | Cost of products and services | `total-costs` | +1 | flow | `CostOfGoodsAndServicesSold` |
+| `AdministrativeExpense` | Administrative expense | `total-costs` | +1 | flow | `SellingGeneralAndAdministrativeExpense`, `GeneralAndAdministrativeExpense` |
+| `TaxesOtherThanIncome` | Taxes other than income taxes | `total-costs` | +1 | flow | `ProductionTaxExpense`, `TaxesExcludingIncomeAndExciseTaxes`, `UtilitiesOperatingExpenseTaxes`, `TaxesOther` |
+| `DepreciationExpense` | Depreciation, depletion, and amortization | `total-costs` | +1 | flow | `UtilitiesOperatingExpenseDepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAndAmortization` |
+| `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `combined-current-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrent`, only if the filing reports no `AccountsPayableCurrent` and no `AccruedLiabilitiesCurrent` |
+| `CurrentLongTermDebt` | Current part of long-term debt | `combined-current-liabilities` | +1 | balance | `LongTermDebtCurrent`, only if the filing reports no `DebtCurrent` and no `LongTermDebtAndCapitalLeaseObligationsCurrent` |
+| `AssetRetirementObligations` | Asset retirement obligations | `asset-retirement` | +1 | balance | `AssetRetirementObligationsNoncurrent` |
+
+The shared groups. All are open:
+
+| Group | Kind | Parent | Start | Templates |
+| ----- | ---- | ------ | ----- | --------- |
+| `operating-income-from-costs` | step | `OperatingIncome` | `Revenue` | all three |
+| `total-costs` | breakdown | `TotalCosts` | | all three |
+| `combined-current-liabilities` | breakdown | `CurrentLiabilities` | | all three |
+| `asset-retirement` | breakdown | `NonCurrentLiabilities` | | `utility`, `oil_gas` |
+
+- **Proof of a cost line.** `TotalCosts` and each child of it count only if the calculation of the filer subtracts
+  the element on the way to one of these totals: operating income, pretax income, or net income. Without the
+  proof, a value of a note or of the cash flow statement takes the place of the line:
+  - Devon tags 14,507 million USD as `CostsAndExpenses` in a note. Its income statement has 13,722, in an
+    extension element.
+  - Duke Energy has 7,704 million USD of `DepreciationDepletionAndAmortization` in its cash flow statement. Its
+    income statement has 6,324, in an extension element.
+
+  `StandardizeFiling` already passes the arcs of the calculation to `core::filed_sum`. All 161 10-Ks below have
+  arcs. A filing without arcs gets no cost line.
+- **One element, two concepts.** `SellingGeneralAndAdministrativeExpense` also gives `SellingGeneralAdmin`, and
+  `BenefitsLossesAndExpenses` names a concept of the insurer. A concept has one place, so each needs a second
+  concept here. [ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md) does the same
+  for interest expense.
+- **Layout.** `operating-income-from-costs` replaces the items and other lines of `gross-profit`,
+  `operating-income`, and `operating-expenses`, as rule 4 of "Layout of a Template" does for a bank.
+  `OperatingIncome` and the lines below it stay. Breakdowns of one template that share a parent join and give one
+  other line, also if `statement::groups()` has no group for the parent.
+- **The step is open.** A gain on a sale can stand between the costs and the operating income. For Duke Energy it is
+  45 million USD, and for NextEra Energy 260.
+- **Required concept:** `TotalCosts`, for each of the three templates. 73 of 80 utilities, 62 of 71 oil and gas
+  companies, and 9 of 10 health plans report it.
+
+The median other share, before and after the lines of the template:
+
+| Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` | `TotalCosts` |
+| -------- | ----- | -------- | ------------- | ------------------- | ------------------- | ------------ |
+| `utility` | 80 | 24%, then 9% | 35%, then 20% | 4%, then 4% | 5%, then 5% | 44% after |
+| `oil_gas` | 71 | 53%, then 8% | 57%, then 21% | 8%, then 3% | 15%, then 15% | 52% after |
+| `health_plan` | 10 | 36%, then 22% | 66%, then 24% | 7%, then 7% | 10%, then 10% | 1% after |
+
+- **Target.** The four totals meet the target of 25% in each template. `TotalCosts` is no total of the target.
+  It stays high for utilities and for oil and gas companies, because many cost lines have only extension elements.
+- **Small sample.** With 10 health plans, one filing can move the median by several points.
+- **The cash flow shares are estimates.** The count adds the filed lines of the capital expenditures, and it does
+  not run the filed sum of the product. It counts some purchases twice. The lines are more than the total in 38 of 80
+  utilities and 32 of 66 oil and gas companies. So the shares are too low by an amount that no one measured.
+- **The other line is negative** for `Assets` of American Water, and for `Liabilities` of Tucson Electric Power,
+  HighPeak Energy, and Kosmos Energy. American Water files 37,955 million USD of plant, more than its
+  total assets of 35,442.
+
+The counts read the latest 10-K of each company in the Notes data sets of November 2025 to October 2026. The rules
+of "Planned Template Rules" select the companies. The shares read values without dimensions.
+
+#### Lines of the Utility
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> STA-1131 builds the lines.
+
+The template has the shared lines above and these:
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `FuelAndPurchasedPower` | Fuel and purchased power | `utility-costs` | +1 | flow | Sum of the filed lines: `UtilitiesOperatingExpenseFuelUsed` else `FuelCosts`, `UtilitiesOperatingExpensePurchasedPower`, `UtilitiesOperatingExpenseGasAndPetroleumPurchased` |
+| `OperationsAndMaintenance` | Operations and maintenance | `utility-costs` | +1 | flow | `UtilitiesOperatingExpenseMaintenanceAndOperations`, `UtilitiesOperatingExpenseMaintenanceOperationsAndOtherCostsAndExpenses` |
+| `RegulatoryAssetsCurrent` | Regulatory assets, current | `utility-current-assets` | +1 | balance | `RegulatoryAssetsCurrent` |
+| `UtilityPlant` | Utility plant, net | `utility-noncurrent-assets` | +1 | balance | `PublicUtilitiesPropertyPlantAndEquipmentNet`, with the condition below |
+| `RegulatoryAssetsNoncurrent` | Regulatory assets, noncurrent | `utility-noncurrent-assets` | +1 | balance | `RegulatoryAssetsNoncurrent` |
+| `RegulatoryLiabilitiesCurrent` | Regulatory liabilities, current | `utility-current-liabilities` | +1 | balance | `RegulatoryLiabilityCurrent` |
+| `RegulatoryLiabilitiesNoncurrent` | Regulatory liabilities, noncurrent | `utility-noncurrent-liabilities` | +1 | balance | `RegulatoryLiabilityNoncurrent` |
+
+The groups of the utility template. All are open:
+
+| Group | Kind | Parent | Start |
+| ----- | ---- | ------ | ----- |
+| `utility-costs` | breakdown | `TotalCosts` | |
+| `utility-current-assets` | breakdown | `CurrentAssets` | |
+| `utility-noncurrent-assets` | breakdown | `NonCurrentAssets` | |
+| `utility-current-liabilities` | breakdown | `CurrentLiabilities` | |
+| `utility-noncurrent-liabilities` | breakdown | `NonCurrentLiabilities` | |
+
+- **Required concept:** `TotalCosts`.
+- **`UtilityPlant` counts only as its own line.** It counts if the filing reports no `PropertyPlantAndEquipmentNet`, or
+  if the plant is at least twice that value. A part cannot be larger than its whole, so a larger plant stands next to the property. Entergy
+  reports 52,855 million USD of plant and 482 of other property. Duke Energy reports 129,959 under both elements, so it
+  gets only `PropertyPlantEquipment`. The factor of 2 covers Pinnacle West, whose plant is 13% above its property total.
+- **Known limit.** Many utilities tag their fuel only with an extension element or by segment. 33 of 80 have a value.
+  Duke Energy, NextEra Energy, and Xcel Energy have none, and the amount stays in the other line.
+- **Known limit.** `UtilitiesOperatingExpenseTaxes` does not name its taxes, so it can hold income taxes.
+- **Known limit.** ONE Gas files costs of goods sold that are more than its total costs. The other line is negative there.
+- **Not in the set.** Pension liabilities and decommissioning funds are not needed for the target.
+
+| Identity or check | Relation | Holds in |
+| ----------------- | -------- | -------- |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 64 of 70 10-Ks |
+| `utility-fuel`: `FuelAndPurchasedPower` and `TotalCosts` | `AtMost` | 32 of 32 |
+| `utility-operations`: `OperationsAndMaintenance` and `TotalCosts` | `AtMost` | 46 of 46 |
+
+The six exceptions of the step are Duke Energy, NextEra Energy, IDACORP, Otter Tail, Artesian Resources, and
+Watermark. The two `AtMost` rows become a `TemplateCheck`.
+
+The members in million USD, for the 10-K of 2025. A dash means no value:
+
+| Filing | `Revenue` | Fuel | Operations | Other taxes | `DepreciationExpense` | `TotalCosts` | `OperatingIncome` |
+| ------ | --------- | ---- | ---------- | ----------- | --------------------- | ------------ | ----------------- |
+| Duke Energy | 32,237 | – | 6,698 | 1,597 | – | 23,656 | 8,626 |
+| NextEra Energy | 27,412 | – | 5,399 | 2,469 | – | 19,392 | 8,280 |
+| Xcel Energy | 14,669 | – | 2,732 | 686 | 2,953 | 12,086 | 2,583 |
+| Entergy | 12,947 | 3,600 | 3,055 | 819 | – | 9,744 | 3,202 |
+| Portland General Electric | 3,576 | 1,411 | 450 | 190 | 578 | 3,021 | 555 |
+
+| Filing | `Assets` | Property or plant | Regulatory assets, current and noncurrent | Regulatory liabilities, current and noncurrent | `AssetRetirementObligations` |
+| ------ | -------- | ----------------- | ----------------------------------------- | ---------------------------------------------- | ---------------------------- |
+| Duke Energy | 195,736 | 129,959 | 1,934 and 14,379 | 1,271 and 15,682 | 9,046 |
+| NextEra Energy | 212,721 | 156,197 | 433 and 5,639 | 356 and 11,474 | 3,669 |
+| Xcel Energy | 81,371 | 65,639 | 529 and 2,998 | 714 and 6,277 | 3,888 |
+| Entergy | 71,891 | 482 and 52,855 | – and 5,006 | – and 3,912 | 4,948 |
+| Portland General Electric | 13,230 | 10,993 | 168 and 619 | 73 and 1,490 | 299 |
+
+#### Lines of the Oil and Gas Company
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> STA-1132 builds the lines.
+
+The template has the shared lines above and these:
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `ProductionCosts` | Production costs | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsProductionOrLiftingCosts` |
+| `TransportationCosts` | Gathering and transportation | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsTransportationCosts` |
+| `ExplorationExpense` | Exploration expense | `oil-gas-costs` | +1 | flow | `ExplorationExpense` |
+| `PropertyImpairment` | Impairment | `oil-gas-costs` | +1 | flow | `ImpairmentOfOilAndGasProperties`, `AssetImpairmentCharges` |
+| `OilGasProperty` | Oil and gas property, net | `oil-gas-noncurrent-assets` | +1 | balance | `OilAndGasPropertySuccessfulEffortMethodNet`, `OilAndGasPropertyFullCostMethodNet`, with the condition below |
+| `PropertySaleProceeds` | Proceeds from sales of property | `oil-gas-investing-cash-flow` | +1 | flow | `ProceedsFromSaleOfOilAndGasPropertyAndEquipment`, `ProceedsFromSaleOfProductiveAssets`, `ProceedsFromSaleOfPropertyPlantAndEquipment` |
+
+The groups of the oil and gas template. All are open:
+
+| Group | Kind | Parent | Start |
+| ----- | ---- | ------ | ----- |
+| `oil-gas-costs` | breakdown | `TotalCosts` | |
+| `oil-gas-noncurrent-assets` | breakdown | `NonCurrentAssets` | |
+| `oil-gas-investing-cash-flow` | breakdown | `InvestingCashFlow` | |
+
+- **Required concept:** `TotalCosts`.
+- **`OilGasProperty` follows the condition of `UtilityPlant`.** It counts without `PropertyPlantAndEquipmentNet`, or if it is
+  at least twice that value. 27 of 71 companies get the line. Permian Resources reports 16,249 million USD of it and 57
+  of other property. Devon reports 23,731 inside its property of 25,419, so it gets no second line.
+- **Exploration, transportation, and production costs barely change the other share.** They carry the story of the template.
+- **Known limit.** 9 of 71 companies have `ProductionCosts`. 27 companies, such as EOG and Diamondback, tag this cost with
+  `OperatingLeaseExpense`, an element for the rent of a lessee. The line does not read it, so the amount stays in
+  the other line. This is an open point for the lead.
+- **Known limit.** Devon tags its total costs with an extension element and reports no operating income. It has no
+  `TotalCosts`, so its cost lines have no parent value and no other line.
+- **Known limit.** Derivative gains can stand in revenue, in costs, or below operating income. No line names them.
+
+| Identity or check | Relation | Holds in |
+| ----------------- | -------- | -------- |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 48 of 55 10-Ks |
+| `oil-gas-depletion`: `DepreciationExpense` and `TotalCosts` | `AtMost` | 44 of 44 |
+| `oil-gas-production`: `ProductionCosts` and `TotalCosts` | `AtMost` | 8 of 8 |
+
+The seven exceptions of the step are Chord Energy, VAALCO Energy, PEDEVCO, Barnwell Industries, BKV, Reserve Petroleum, and
+HighPeak Energy. The two `AtMost` rows become a `TemplateCheck`.
+
+The members in million USD, for the 10-K of 2025. A dash means no value:
+
+| Filing | `Revenue` | Production | Transport | Other taxes | `DepreciationExpense` | Impairment | Administrative | `TotalCosts` | `OperatingIncome` |
+| ------ | --------- | ---------- | --------- | ----------- | --------------------- | ---------- | -------------- | ------------ | ----------------- |
+| Devon Energy | 17,188 | 3,567 | – | – | 3,595 | 254 | 492 | – | – |
+| EOG Resources | 22,632 | – | – | – | 4,461 | 843 | 820 | 16,247 | 6,385 |
+| Diamondback Energy | 15,026 | – | – | 851 | 5,038 | 3,652 | 288 | 13,760 | 1,266 |
+| Coterra Energy | 7,645 | – | 1,089 | 366 | 2,370 | – | 323 | 5,198 | 2,452 |
+
+| Filing | `Assets` | `PropertyPlantEquipment` | `OilGasProperty` | `AssetRetirementObligations` |
+| ------ | -------- | ------------------------ | ---------------- | ---------------------------- |
+| Devon Energy | 31,599 | 25,419 | – | 863 |
+| EOG Resources | 51,799 | 42,341 | – | 1,521 |
+| Diamondback Energy | 71,059 | 68,621 | – | 511 |
+| Permian Resources | 17,912 | 57 | 16,249 | 167 |
+
+#### Lines of the Health Plan
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> STA-1133 builds the lines.
+
+The template has the shared lines above, except `AssetRetirementObligations`, and these:
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `MedicalCosts` | Medical costs | `health-plan-costs` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet` |
+| `CombinedReceivables` | Receivables | `health-plan-current-assets` | +1 | balance | `AccountsAndOtherReceivablesNetCurrent`, `ReceivablesNetCurrent`, only if the filing reports no `AccountsReceivableNetCurrent` |
+| `LongTermInvestments` | Long-term investments | `health-plan-noncurrent-assets` | +1 | balance | `LongTermInvestments`, `AvailableForSaleSecuritiesDebtSecuritiesNoncurrent` |
+| `MedicalClaimsPayable` | Medical claims payable | `health-plan-current-liabilities` | +1 | balance | `LiabilityForClaimsAndClaimsAdjustmentExpense` |
+
+The groups of the health plan template. All are open:
+
+| Group | Kind | Parent | Start |
+| ----- | ---- | ------ | ----- |
+| `insurer-revenue` | breakdown | `Revenue` | |
+| `health-plan-costs` | breakdown | `TotalCosts` | |
+| `health-plan-current-assets` | breakdown | `CurrentAssets` | |
+| `health-plan-noncurrent-assets` | breakdown | `NonCurrentAssets` | |
+| `health-plan-current-liabilities` | breakdown | `CurrentLiabilities` | |
+
+- **`insurer-revenue` is the group of the insurer.** The health plan lists it too, so `PremiumsEarned`, `NetInvestmentIncome`,
+  `CustomerRevenue`, and `LeaseIncome` keep their aliases and their place.
+- **Required concept:** `TotalCosts`.
+- **Medical costs and medical claims payable** need their own concepts, because the concepts of the insurer stand below other parents.
+  A health plan pays its claims within a year, so the claims stand in current liabilities.
+- **Known limit.** Molina tags its medical costs as `CostOfGoodsAndServicesSold`. They stand in "Cost of products and services".
+- **Known limit.** Centene reports no `PremiumsEarnedNet`. Its `CustomerRevenue` of 174,581 million USD holds the premiums.
+- **Known limit.** UnitedHealth tags its investment income as `InvestmentIncomeInterestAndDividend`, which is no alias of
+  `NetInvestmentIncome`. The 3,920 million USD stand in "Other revenue".
+- **Known limit.** Premium taxes have only extension elements, as for Centene and Molina. They stay in the other line.
+
+| Identity or check | Relation | Holds in |
+| ----------------- | -------- | -------- |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 8 of 9 10-Ks |
+| `health-plan-medical-costs`: `MedicalCosts` and `TotalCosts` | `AtMost` | 7 of 7 |
+| `health-plan-claims-payable`: `MedicalClaimsPayable` and `CurrentLiabilities` | `AtMost` | 8 of 8 |
+
+Elevance Health is the exception of the step. Its total of costs includes the interest and leads to the pretax income of 6,710. The
+7,199 million USD of `OperatingIncomeLoss` are not on its income statement. The two `AtMost` rows become a `TemplateCheck`.
+
+The members in million USD, for the 10-K of 2025. A dash means no value:
+
+| Filing | `Revenue` | `PremiumsEarned` | `MedicalCosts` | Products and services | Administrative | `TotalCosts` | `OperatingIncome` |
+| ------ | --------- | ---------------- | -------------- | --------------------- | -------------- | ------------ | ----------------- |
+| UnitedHealth | 447,567 | 352,229 | 313,995 | 50,655 | 59,592 | 428,603 | 18,964 |
+| Elevance Health | 199,125 | 164,639 | 148,223 | 21,178 | 20,984 | 192,415 | 7,199 |
+| Cigna | 274,900 | 40,261 | 34,349 | 214,991 | 14,617 | 265,700 | 9,200 |
+| Humana | 129,664 | 122,825 | 110,812 | – | 15,450 | 126,960 | 2,704 |
+
+| Filing | `Assets` | `LongTermInvestments` | `CurrentLiabilities` | `MedicalClaimsPayable` | `PayablesAndAccruedLiabilities` |
+| ------ | -------- | --------------------- | -------------------- | ---------------------- | ------------------------------- |
+| UnitedHealth | 309,581 | 54,251 | 114,897 | 39,337 | 38,032 |
+| Elevance Health | 121,494 | 1,121 | 41,035 | 17,084 | 7,322 |
+| Cigna | 157,919 | 18,471 | 56,342 | – | – |
+| Humana | 48,909 | 493 | 16,346 | 9,967 | 5,717 |
+
 #### Layout of a Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and
