@@ -106,6 +106,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
      is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares
+   - If one hundredth of the earnings per share, times the average number of shares, gives the income, the filer reports cents.
+     `core::cents_per_share` then divides the amount by 100. The amount itself must give no income. Never use a label for this
    - After these rules, `core::filed_sum` reads the calculation linkbase of the filer. It adds the
      lines that the words of `FiledSumRules` count. Only in a gap, the labels of the filer
      sort a line with an unclear name. The sum replaces a value that differs from it, and confirms a value

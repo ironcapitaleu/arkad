@@ -101,6 +101,10 @@ impl RuleId {
     /// `us-gaap/reversed-sign/pretax-income@1`. Its value counts as a filed total.
     pub const REVERSED_SIGN_KIND: &'static str = "reversed-sign";
 
+    /// The kind of a rule that divides an amount per share by 100, because the filer reports it in cents, as in
+    /// `us-gaap/cents/earnings-per-share-basic@1`. Its value counts as a filed total.
+    pub const CENTS_KIND: &'static str = "cents";
+
     /// The kind of a rule that adds the lines of a total, as in `us-gaap/total/revenue@1`.
     pub const LINE_TOTAL_KIND: &'static str = "total";
 

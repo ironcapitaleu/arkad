@@ -20,11 +20,12 @@
 //! 13. The shared amount.
 //! 14. The sum of two amounts per share.
 //! 15. The value per class of shares.
-//! 16. The line sum.
-//! 17. The filed sum.
-//! 18. The share total.
-//! 19. The share places.
-//! 20. The cadence filter with the filing.
+//! 16. The amount per share in cents.
+//! 17. The line sum.
+//! 18. The filed sum.
+//! 19. The share total.
+//! 20. The share places.
+//! 21. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -54,6 +55,7 @@ use xbrl::adapter::edgar::registrant::FilerFacts;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
+use xbrl::core::cents_per_share::convert_cents;
 use xbrl::core::closing_balance::{add_closing_balances, move_outside_lines};
 use xbrl::core::dedup::more_precise;
 use xbrl::core::entity_split::add_split_lines;
@@ -120,7 +122,7 @@ impl StandardizeFiling {
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
     /// the equity of the parent, the flow parts, the closing balance, the balance line, the outside line, the entity split, the shared amount,
-    /// the sum of two amounts per share, the value per class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
+    /// the sum of two amounts per share, the value per class of shares, the amount in cents, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -167,7 +169,8 @@ impl State for StandardizeFiling {
         let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
         let whole = add_per_share_sums(shared, &copies, registry);
         let classed = add_class_values(whole, &copies, registry);
-        let summed = add_line_sums(classed, &copies, registry);
+        let converted = convert_cents(classed, &copies, registry);
+        let summed = add_line_sums(converted, &copies, registry);
         let filed = add_filed_sums(
             summed,
             &copies,
@@ -301,6 +304,8 @@ impl Serialize for StandardizeFiling {
 
 #[cfg(test)]
 mod tests {
+    use std::str::FromStr;
+
     use bigdecimal::BigDecimal;
     use jiff::civil::date;
     use pretty_assertions::assert_eq;
@@ -318,6 +323,7 @@ mod tests {
     use xbrl::core::period::Period;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::taxonomy::reference::CalculationArc;
+    use xbrl::core::unit::Unit;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
     use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, over, since};
@@ -649,6 +655,71 @@ mod tests {
         )];
 
         let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns a filing with the earnings per share of Wise in cents, for the year to March 2026, 0001193125-26-282911, on the dates of
+    /// a quarter.
+    fn earnings_per_share_in_cents() -> ParsedFiling {
+        let in_unit = |mut fact: AsIsFact, unit: &str| {
+            fact.unit = Some(
+                Unit::from_str(unit)
+                    .expect("Given a hardcoded unit, the parse should always succeed"),
+            );
+            fact
+        };
+        quarterly_report(
+            "7389",
+            vec![
+                in_unit(since(7, "EarningsPerShareBasic", "48.92"), "USD/shares"),
+                in_unit(
+                    since(
+                        7,
+                        "WeightedAverageNumberOfSharesOutstandingBasic",
+                        "1019500000",
+                    ),
+                    "shares",
+                ),
+                since(7, "NetIncomeLoss", "498700000"),
+            ],
+        )
+    }
+
+    #[tokio::test]
+    async fn should_divide_the_shared_diluted_amount_by_100_when_the_basic_shares_prove_cents() {
+        // Magnolia Bancorp, 0000927089-26-000033, also reports one amount for both and only basic shares. The amounts are those of Wise.
+        let filing = earnings_per_share_in_cents();
+        let line_labels = LineLabels::from_iter([(
+            filing.facts[0].concept.clone(),
+            "Earnings per common share, basic and diluted".to_owned(),
+        )]);
+        let input = ParsedFiling {
+            line_labels,
+            ..filing
+        };
+
+        let expected_result = vec![(
+            "us-gaap/cents/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(4892.into(), 4),
+        )];
+
+        let result = values_of(input, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_divide_the_earnings_per_share_by_100_when_the_income_proves_that_they_are_in_cents()
+     {
+        let input = earnings_per_share_in_cents();
+
+        let expected_result = vec![(
+            "us-gaap/cents/earnings-per-share-basic@1".to_owned(),
+            BigDecimal::new(4892.into(), 4),
+        )];
+
+        let result = values_of(input, PerShareConcept::EarningsPerShareBasic.element()).await;
 
         assert_eq!(result, expected_result);
     }

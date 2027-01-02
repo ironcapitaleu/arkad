@@ -326,7 +326,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::closing_balance::add_closing_balances`, `core::balance_line::add_balance_lines`, `core::closing_balance::move_outside_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_sum::add_per_share_sums`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share`, `core::unreported_cash::find_unreported_cash` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::closing_balance::add_closing_balances`, `core::balance_line::add_balance_lines`, `core::closing_balance::move_outside_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_sum::add_per_share_sums`, `core::per_share_class::add_class_values`, `core::cents_per_share::convert_cents`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share`, `core::unreported_cash::find_unreported_cash` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -636,6 +636,9 @@ pub struct FilingRows {
   and its income proves the sum
   ([ADR 0222](../../../docs/adr/0222-earnings-per-share-from-two-proven-parts.md)). A unit of `transform_version` 98 or later
   holds these values. A unit of an older version has no value there, until a full replay writes the unit again.
+- `StandardizeFiling` divides earnings per share that a filer reports in cents by 100
+  ([ADR 0223](../../../docs/adr/0223-the-income-proves-an-amount-per-share-in-cents.md)). A unit of `transform_version` 99 or later
+  holds these values. A unit of an older version has the amount in cents, until a full replay writes the unit again.
 - `StandardizeFiling` takes the closing cash of a bank as `CashAndEquivalents` if the cash lines of the bank add up to it
   ([ADR 0156](../../../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2). A unit of `transform_version` 86 or
   later holds these values. A unit of an older version has the sum of two lines or no value there, until a full replay

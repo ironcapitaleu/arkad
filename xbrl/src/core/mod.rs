@@ -13,6 +13,7 @@
 //! - [`cadence_filter`]: The filter that keeps a candidate only at the dates its concept has
 //!   values.
 //! - [`candidate`]: The value one filing gives for one standard concept.
+//! - [`cents_per_share`]: The amount per share that the filer reports in cents.
 //! - [`chronology`]: The gap check over time.
 //! - [`closed_group`]: The derivation of a member of a closed group of the roll-up tree.
 //! - [`closing_balance`]: The line of the balance sheet that the closing balance of the cash flow statement gives, and
@@ -82,6 +83,7 @@ pub mod balance_line;
 pub mod cadence_filter;
 pub mod candidate;
 mod cash_balance;
+pub mod cents_per_share;
 mod check_tolerance;
 pub mod chronology;
 pub mod closed_group;
