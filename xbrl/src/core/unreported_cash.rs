@@ -16,7 +16,7 @@ use super::filed_sum::{Values, half_unit, instant_values, is_not_zero};
 use super::filing::FilingId;
 use super::finding::Finding;
 use super::period::Period;
-use super::taxonomy::balance_line::BalanceLineRule;
+use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
@@ -43,7 +43,7 @@ pub fn find_unreported_cash(
 ) -> Vec<Finding> {
     registry
         .attached_balance_line_rules()
-        .flat_map(|plugin| plugin.balance_line_rules())
+        .flat_map(BalanceLineRules::balance_line_rules)
         .filter(|rule| {
             !holds_other_cash(rule, copies, sums)
                 && is_all_restricted_at_each_date(rule, copies, sums)
