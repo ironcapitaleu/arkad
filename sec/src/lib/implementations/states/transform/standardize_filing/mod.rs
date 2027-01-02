@@ -1061,6 +1061,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_prove_the_diluted_sum_with_the_diluted_income_when_the_filing_also_reports_the_basic_one()
+     {
+        let facts = vec![
+            since(
+                7,
+                "IncomeLossFromContinuingOperationsPerDilutedShare",
+                "0.90",
+            ),
+            since(
+                7,
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerDilutedShare",
+                "0.05",
+            ),
+            since(
+                7,
+                "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "100000000",
+            ),
+            since(
+                7,
+                "NetIncomeLossAvailableToCommonStockholdersBasic",
+                "90000000",
+            ),
+            since(
+                7,
+                "NetIncomeLossAvailableToCommonStockholdersDiluted",
+                "95000000",
+            ),
+            since(
+                7,
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                "5000000",
+            ),
+        ];
+        let report = quarterly_report("4412", facts);
+
+        let expected_result = vec![(
+            "us-gaap/proven-sum/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(95.into(), 2),
+        )];
+
+        let result = values_of(report, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_add_the_earnings_per_share_of_the_two_parts_when_the_filing_reports_no_total() {
         // agilon health, 0001628280-26-011655.
         let facts = vec![

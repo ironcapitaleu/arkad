@@ -51,9 +51,11 @@ reports both parts and a total, and the tests accept the sum.
 | D: no rounding for an amount that the filer calls exact | 2,254 | 2,141 | 106 | 7 | 56 |
 | E: no value | 0 | 0 | 0 | 0 | 0 |
 
-- The filer rounds each part and the total on its own. So a right sum can differ from the total by one cent. This explains the 146
-  sums of option A.
-- In option B, 10 of the 156 sums count the discontinued operations twice.
+- The filer rounds each part and the total on its own. So a right sum can differ from the total by one cent. This can explain
+  the 146 sums of option A. A part that still counts twice looks the same, but then the total equals the continuing part. That holds for
+  one of the 146: Restaurant Brands (0001618756-26-000045). Its sum is nearer to the income than its total.
+- In option B, 10 of the 156 sums count the discontinued operations twice. Decision 2 rejects them. It also rejects 28 sums that
+  equal the total, and 6 of the 102 new values. An empty value is better than a wrong one.
 - The seven sums with a larger difference belong to Hut 8 (0001104659-26-019392) and Trulieve (0001754195-26-000019). Both gave the
   amount of the continuing operations the element of the total. In these periods, the sum agrees with the net income.
 - Option C accepts 18 more sums that differ from the total by more than one cent, such as the one of Forum Markets
