@@ -7,14 +7,5 @@
     "fiscal_year_end_month": 12,
     "sic": "7372",
     "latest_filed": "2026-03-01"
-  },
-  {
-    "cik": "0000000002",
-    "name": "Example Group",
-    "tickers": [],
-    "currency": "USD",
-    "fiscal_year_end_month": 12,
-    "sic": "7372",
-    "latest_filed": "2026-03-01"
   }
 ]
