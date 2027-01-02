@@ -453,6 +453,26 @@ A reader that lists the product values leaves it out
 read of the report takes the rows with `step = series`, and the rows of `UndeclaredFamily`,
 `UnmappedRow`, `InvalidLabelFile`, `InvalidCalculationFile`, `RoundedValue`, and `NotReported`, which have only `step = filing`.
 
+> **Status:** the kind `RepeatedLine` is planned. STA-1126 builds it, and the code does not know it yet.
+
+The standardize filing step will also write `RepeatedLine`, with only a filing row. It marks a line of a statement whose
+amount another line of the same group already holds
+([`xbrl/DESIGN.md`](../../../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). The step has the
+calculation linkbase, the values, and the template of the filing, so it needs no other filing. The value of the line
+stays in `candidates` and `standardized_facts`. One finding stands for one line and one period:
+
+| Column | Value for `RepeatedLine` |
+| ------ | ------------------------ |
+| `concepts` | The line, then the line that holds it: the upper line of case 1, the total of case 2, or the start of case 3. If two upper lines hold it, the first in the order of the group |
+| `periods` | The one period of the values |
+| `unit`, `dimensions` | The unit of the value. `dimensions` is empty, because the linkbase has none |
+| `reason` | The name of the group, for example `broker-pretax-income` |
+| `filing_id` | The filing with the linkbase |
+| `subject`, `confirmed_by`, `confidence`, `change`, `computed_at` | Null |
+
+The roll-up checks of the series step read these rows, and so does a read of the report. Gold reads them for the company
+file.
+
 ### `member_labels`
 
 One row per filing, member, and label role, per raw document. A member is an element whose name

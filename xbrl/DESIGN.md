@@ -3123,26 +3123,45 @@ shows this in three cases, and the group then leaves one line out. Cases 1 and 2
 step:
 
 1. **Nested line.** If a line lies below another line of the breakdown in one role, leave out the lower one. Any role
-   counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role.
+   counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role. Both
+   lines stay if the statement role of the total has both below the total and does not put the lower one below the other. The
+   balance sheet then adds them side by side, so neither is a part of the other.
 2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that does
    not lie below the total in the statement role of the total. The excess proves an overlap, and such a
    line is not in the sum of the statement.
 3. **Line inside the start of a step.** Take the element that gives the start of the step, such as
-   `RevenuesNetOfInterestExpense` for `NetRevenue`, and its statement role. If a line of the step lies below this element
-   in this role, with the sign that it has in the step, leave it out. The start already holds the amount, so the step
-   counts it twice. The sign is the product of the weights on the way. A statement sum goes only if
-   each of its counted elements lies there.
+   `RevenuesNetOfInterestExpense` for `NetRevenue`. If a line of the step lies below this element in one role, with the
+   sign that it has in the step, leave it out. The start already holds the amount, so the step counts it twice. The sign
+   is the product of the weights on the way. Any role counts, because the sign is the proof: a start that
+   subtracts a cost is after this cost in every role. A statement sum goes only if each of its counted elements lies there.
+   - **Start from several elements.** If the start is a sum or a difference of elements, one of them is enough. The sign
+     is then also multiplied by the sign of this element in the start.
 
-- A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
-  metrics do not change. In case 3, the amount is in the start, and the other line of the step no longer hides it.
-- Gold has no linkbase. So silver must store which lines the rule leaves out. The builder chooses the form.
+- A line that is left out has no row and is no term of the other line, and its children do not take its place. Its concept
+  keeps its value in silver and in the company file. In case 3, the amount is in the start, and the other line of the
+  step no longer hides it.
+- **The mark.** Gold has no linkbase. So the standardize filing step writes one finding `RepeatedLine` per line and
+  period ([`silver_layer.md`](../sec/design/pipeline/silver_layer.md), "`findings`"). Gold writes it as `repeated` to
+  the company file, and [`gold/DESIGN.md`](../gold/DESIGN.md), "Statement Layouts", says what each reader does with it.
+- **One mark per line.** In the layout of its template, a line that the rule can leave out is a term of one group only.
+  So the mark needs no group. A test must check this for each template that uses the rule.
+- **Checks.** The roll-up checks compute the same other lines, so they also leave out a marked line. If not, the lines
+  of Pebblebrook give a false `NegativeOther`.
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
   the assets of a broker-dealer from 14% to 26%.
 - **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, the nested-line
   rule can leave out a correct line.
 - **Two filings.** The values of one period can come from two filings. The linkbase of the filing that gives the value of
-  the total, or of the start, decides. If the other filing uses other elements, cases 1 and 3 do not find the overlap.
+  the total, or of the start, decides. The finding needs a value of the line in this filing too. If the other filing uses
+  other elements, cases 1 and 3 do not find the overlap.
+- **Derived quarter.** Such a quarter is a longer value minus a shorter one. The mark of the longer value of the start
+  decides, such as the one of the 10-K for a fourth quarter. So the quarter and the year agree.
+- **Known limit: a year with two linkbases.** If only the 10-K puts the line below the start, the year and the fourth
+  quarter leave it out, and the first three quarters keep it. The other lines of the four quarters then do not add up to
+  that of the year.
+- **Known limit: a part of a statement sum.** If only some elements of the sum lie below the start, the sum stays, and
+  this part counts twice.
 - **Known limit: no arcs.** If the linkbase places nothing below the start, case 3 finds no overlap. This holds for TOP
   Financial, and for 56 of the 197 real estate companies with a revenue.
 - Real estate and the broker-dealer use cases 1 and 2 for `Assets`, and case 3 for `real-estate-net-income` and
@@ -3231,11 +3250,12 @@ The groups of the real estate template. All are open:
   reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
   for the list, so the amount stays in the other line.
 - **No line inside the revenue.** Case 3 of "Overlapping lines" leaves out no line in the 210 10-Ks. No cost, gain, or income of
-  joint ventures of the step lies below the element of `Revenue`, in any role.
+  joint ventures of the step lies below the element of `Revenue`, in any role, with any sign.
 - **Overlapping assets.** "Overlapping lines" leaves out a line in 19 of 210 10-Ks: 13 nested lines and 6 cases with
   lines of a note. 10 of the 13 nested lines lie below the real estate in the statement role of `Assets` itself. The
   other 3, of Pebblebrook, Blackstone Real Estate, and Starwood Real Estate, lie below it only in a note. Of these, only
-  Pebblebrook has an excess. No nested line also stands beside the real estate on the balance sheet. After the
+  Pebblebrook has an excess. No nested line also stands beside the real estate on the balance sheet, so each of
+  the 13 goes. After the
   rule, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
 
 | Company | Excess, million USD | Line left out | Cause in the linkbase |
@@ -3337,8 +3357,12 @@ The groups of the broker-dealer template:
 - **Costs inside `NetRevenue`.** Case 3 of "Overlapping lines" leaves out one line in the 10 10-Ks: `ClearingExpense` of
   StoneX. Its linkbase takes four costs from the gross profit of 4,126.9 million USD: interest of 1,402.7 and 77.8,
   clearing fees of 382.2, and commissions of 211.4. This gives the net revenue of 2,052.8
-  (0000913760-25-000196). So the clearing fees have no row, and the value stays in silver. No compensation, technology, or
-  occupancy line lies below `NetRevenue` in any of the 10.
+  (0000913760-25-000196). So the clearing fees have no row, and the value keeps its place in the company file with the mark.
+  - The 382.2 and the 211.4 are negative amounts in "Other revenue", the other line of `broker-net-revenue`.
+  - Every role of the 10 linkbases was checked. No other line of `broker-pretax-income` lies below the element of
+    `NetRevenue` with the sign of the step.
+  - The three 10-Qs of fiscal year 2026 (0000913760-26-000017, 0000913760-26-000031, and 0000913760-26-000038) put the
+    clearing fees below the net revenue too.
 - **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
   has no current subtotals.
 - **Checks.** Each holds on the 10-Ks with both values:
@@ -3405,14 +3429,33 @@ The members in million USD, for the 10-K of fiscal year 2025. An empty cell has 
 The absolute value of the other line of `broker-pretax-income` has a median of 20.1% of `NetRevenue`, on the 8 10-Ks with a
 pretax income.
 
-The tests of case 3 need these filed values of fiscal year 2025, in million USD:
+The values of StoneX for fiscal year 2025, in million USD. The nine months are in the 10-Q of June 2026:
+
+| Line | Year | Nine months | Fourth quarter, derived |
+| ---- | ---- | ----------- | ----------------------- |
+| `NetRevenue` | 2,052.8 | 1,467.7 | 585.1 |
+| `CompensationExpense` | 1,107.7 | 786.9 | 320.8 |
+| `OccupancyExpense` | 55.7 | 40.4 | 15.3 |
+| `ClearingExpense`, left out | 382.2 | 273.2 | 109.0 |
+| `PretaxIncome` | 408.8 | 299.6 | 109.2 |
+| Other line | −480.6 | −340.8 | −139.8 |
+
+The nine months and the fourth quarter add up to the year in each row. Without the mark on the fourth quarter, its other
+line is −30.8, and the sum is wrong by 109.0.
+
+The tests of the rule need these filed values of fiscal year 2025, in million USD:
 
 | Case | Input | Expected |
 | ---- | ----- | -------- |
 | Regression: a cost below the start, with the weight −1 | StoneX, 0000913760-25-000196 | `ClearingExpense` has no row, and the other line is −480.6. Without the rule, it is −98.4 |
-| The value of a line that is left out | StoneX | Silver holds `ClearingExpense` of 382.2 |
+| The value of a line that is left out | StoneX | Silver and the company file hold `ClearingExpense` of 382.2, and its mark is `true` |
+| A derived quarter | StoneX, the year and the nine months of the table above | The fourth quarter has the mark of the year, and its other line is −139.8 |
+| A cost below the start only in a note, in a role with fewer elements than another role | A made-up linkbase | The cost goes |
+| A start from a sum of two elements, with a cost below the second one and the weight −1 | A made-up linkbase | The cost goes |
+| A nested line | Pebblebrook. A note puts `OperatingLeaseRightOfUseAsset` below the real estate | The lease assets go, and the lines are not more than `Assets` |
+| A nested line that the balance sheet adds beside the other one | Victory Capital, 0001193125-26-077057. A note puts the cash of 163.7 below `OtherReceivables` of 4.8 | With a line for each, both stay |
 | A cost beside the start | Jefferies. Only its interest expense is below the start | `ClearingExpense` of 489.2 stays, and the other line is −1,398.7 |
-| A start without arcs | TOP Financial | Each line stays |
+| A start without arcs | TOP Financial | Each line stays, without a mark |
 | A cost through a subtotal, and a line below the start with the other sign | Made-up linkbases | The first goes, and the second stays |
 | A statement sum with one element below the start and one beside it | A made-up linkbase | The sum stays |
 

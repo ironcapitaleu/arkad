@@ -280,16 +280,24 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
-> **Status:** the next paragraph is planned. STA-1134 builds the company file of a broker-dealer, and
-> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, changes the API. The API reads only
-> version 4 of the file, and it does not read the field `template`. It must accept version 5 before gold writes it, so
-> STA-1233 blocks STA-957. If gold writes version 5 first, each read of a company file fails, for every company.
+> **Status:** the next two paragraphs are planned. [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed
+> 2027-01-02, changes the API. The API reads only version 4 of the company file, and it does not read the field
+> `template`. Before gold writes version 5, the API must accept versions 4 and 5. If not, each read of a company file
+> fails, for every company. So STA-1233 blocks two tickets: STA-957, which raises the version to 5 for banks and insurers, and
+> STA-1134, which adds the metrics, the lines of a broker-dealer, and the values of the key `repeated`.
 
 For a company with the template `broker_dealer`, `NetRevenue` takes the place of `Revenue`, and the main lines leave out
 `GrossProfit` and `OperatingIncome`. Its company file holds
 none of the three, and no `CostOfRevenue`
 ([`gold/DESIGN.md`](../../gold/DESIGN.md), "Metrics of Each Template"). If a call names one of
 the four, the answer is the error for an unknown line, which names `NetRevenue`.
+
+A line whose amount another line already holds keeps its filed value in the answer. If a value in the answer has this
+mark, the line has the key `repeated`, with one `true` or `false` per period, as `derived` has. The answer then also has
+this note: "The values marked as repeated are already counted in another line of the same statement, so do not add or
+subtract them again." For example, a call for `ClearingExpense` of StoneX gives 382,200,000 and `true` for fiscal year
+2025, because `NetRevenue` is after these fees. A file of version 4 has no such key, and the answer then has none
+either.
 
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }

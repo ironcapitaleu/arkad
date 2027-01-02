@@ -350,6 +350,18 @@ of rows:
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
   the parent has none. A term with `start` that has no value gives `null`.
+- **Repeated lines.** Planned for version 5 of the company file, which STA-1134 builds. `repeated` marks a value that
+  another line of the same group already holds, as [`xbrl/DESIGN.md`, "Shared Lines and Statement
+  Sums"](../xbrl/DESIGN.md#shared-lines-and-statement-sums) says. For example, the net revenue of StoneX is already
+  after its clearing fees of 382.2 million USD. The value stays in `lines`. Each reader has one rule:
+
+  | Reader | What it does with a marked value |
+  | ------ | -------------------------------- |
+  | A company page, with its tables and charts | The cell is empty. A row whose cells are all empty or marked is hidden |
+  | The computation of an `other` row | The term counts as 0. Its `children` do not take its place |
+  | `get_financials` | Shows the filed value and the key `repeated` ([`mcp.md`](../api/design/mcp.md), "`get_financials`") |
+  | `ffo` | Reads each line as filed. Its third condition reads an other line, so it skips a marked term |
+  | Every other metric, and `screener.json` | Reads the filed value. It reads no row and no other line, so the mark changes nothing |
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
@@ -441,6 +453,16 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
     that a company reports only as year-to-date values, as "Quarters From Year-to-Date Values"
     says. Per-share values are never derived, because they do not add up over periods.
   - A derived subtotal, as "Derived Subtotals" says.
+- **`repeated`**: planned for schema version 5, as a required key. For each line with at least one marked value, one boolean
+  per period, as in `derived`. It is `{}` if no line has a mark. STA-957 writes version 5 first,
+  so it writes `{}`, and STA-1134 fills the key. `true` marks a value that another line of its group
+  already holds ("Statement Layouts", "Repeated lines").
+  - Gold reads the finding `RepeatedLine` of the filing that gives the value of the total or of the start, for the same
+    period and unit.
+  - A derived quarter takes the finding of the longer value of the total or of the start, such as the one of the year for
+    a fourth quarter. This holds for a quarter that silver derives and for one that gold derives.
+  - A line without a value in a period has `false` there.
+  - `left_out` of `provenance` is another thing: it names facts that do not count in a value.
 - **`metrics`**: values computed from the lines of the same period.
 
 | Metric | Value |
@@ -474,8 +496,9 @@ fixtures.
 #### Metrics of Each Template
 
 > **Status:** decided for STA-845 and STA-880. The build does not compute these metrics yet. They raise
-> `schema_version` of the company files and of `screener.json` to 5. The API must accept version 5 of the company file before
-> gold writes it ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02).
+> `schema_version` of the company files and of `screener.json` to 5. Before gold writes
+> version 5, the API must accept versions 4 and 5. If not, each read of a company file fails, for every company
+> ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02).
 
 A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
 company with another template has `null`. "Every company" includes a company without a template.
@@ -527,7 +550,8 @@ company with another template has `null`. "Every company" includes a company wit
   currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year Without a Quarter", and
   the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.
 - **Company file of a broker-dealer.** Schema version 5 leaves `Revenue`, `CostOfRevenue`, `GrossProfit`, and
-  `OperatingIncome` out of `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and `provenance` covers `NetRevenue`.
+  `OperatingIncome` out of `lines`, `derived`, `repeated`, and `provenance`. Gold derives no subtotal for it, and
+  `provenance` covers `NetRevenue`.
   - The layout has no row for the four lines. `Revenue`, `CostOfRevenue`, and `GrossProfit` have
     another base than the margins. `OperatingIncome` can fit `NetRevenue`, as for MarketAxess. It has no row, because the
     layout leads from `NetRevenue` to `PretaxIncome`.

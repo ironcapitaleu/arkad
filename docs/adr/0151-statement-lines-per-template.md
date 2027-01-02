@@ -341,10 +341,12 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
 2. **Eight concepts are statement sums.** These are debt, property costs, depreciation, impairment, gains, and three
    investing flows. Each adds the listed elements that one role of the calculation linkbase places below the
    root. This is the role where the most elements with a value lie below the root.
-3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
-   the total, in the role of decision 2, goes only if the lines are more than the total.
-   **A step leaves out a line that its start already holds.** The line lies below the element of the start, in the statement
-   role of that element, with the sign of the step. The value stays in silver.
+3. **A breakdown leaves out an overlapping line.** A line below another line in any role goes, unless the role of
+   decision 2 adds both side by side. A line outside the sum of the total, in the role of decision 2, goes only if the
+   lines are more than the total.
+   **A step leaves out a line that its start already holds.** The line lies below an element of the start, in any
+   role, with the sign of the step. The value stays in silver and in the company file, with a mark per period. A
+   derived quarter takes the mark of its longer value.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
@@ -432,6 +434,23 @@ Which lines a breakdown of `Assets` leaves out, for real estate and the broker-d
 | **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
 | Each line outside the sum of the total | 0 | 183 | 26% |
 
+When a nested line stays. The 13 nested lines of real estate and the one of a broker-dealer go under each option. Victory
+Capital, an asset manager, shows the difference. A note puts its cash of 163.7 million USD below other receivables of 4.8,
+and its balance sheet adds both:
+
+| Option | Result |
+| ------ | ------ |
+| A: never | The cash of Victory Capital goes, and the other line holds it |
+| B: if it is larger than the line that holds it | The cash stays. A cash of 4 million in the same note goes, although the balance sheet adds it too |
+| **C (chosen): if the balance sheet adds both lines side by side** | The cash stays, at every amount |
+
+Which roles count for a line inside a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the role with the most elements below the start | A note with many kinds of revenue can win over the income statement, and the cost counts twice |
+| **B (chosen): any role, with the sign as the proof** | The same one line in 10 broker-dealers, and none in 210 real estate companies |
+
 What a step does with a cost that its start already subtracts, such as the clearing fees of StoneX of 382.2 million USD:
 
 | Option | Result |
@@ -457,7 +476,7 @@ hold the script.
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
-- Silver must store which lines a breakdown leaves out, because gold has no linkbase.
+- Silver must store which lines a breakdown or a step leaves out, because gold has no linkbase.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.

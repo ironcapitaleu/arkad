@@ -67,9 +67,22 @@ This extends decision 3. The file of a broker-dealer holds no `Revenue`, no `Cos
 `OperatingIncome`. The first three have another base than `NetRevenue`, which each margin reads. `OperatingIncome` has
 no row, because the layout leads from `NetRevenue` to `PretaxIncome`. Silver keeps the values.
 
-The API must accept version 5 of the company file before gold writes it
-([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02). It rejects each version that it
-does not know. So if gold writes first, each read of a company file fails.
+Before gold writes version 5, the API must accept versions 4 and 5. If not, each read of a company file fails, for every
+company ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02). The API rejects each version
+that it does not know.
+
+**The assumption "A layout depends only on the template, not on the company" holds for the rows, not for each value.**
+In some filings, one line already holds the amount of another one (ADR 0151, Amendment 8, decision 3). `layouts.json`
+cannot say so, because it has one layout per template. So version 5 of the company file also gets the key `repeated`:
+for each line with such a value, one boolean per period. A reader shows no cell for a marked value and does not subtract
+it from the parent. The filed value stays in the file.
+
+| Option for a line that another line already holds | Result |
+| ------------------------------------------------- | ------ |
+| **A (chosen): keep the value, and mark it** | The reader computes the correct other line, and the filed value is not lost |
+| B: leave the value out of the file | `get_financials` says that StoneX has no clearing fees. The company reports 382.2 million USD |
+| C: a layout inside each company file | The layout can change from period to period, so a file needs one per period |
+| D: gold writes the value of each other row | The reader still shows the row of the marked line, so the rows do not add up |
 
 Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
 leaves out. Three of the four also report a pretax income, which the file keeps.
