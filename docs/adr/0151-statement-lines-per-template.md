@@ -705,8 +705,8 @@ The options for the debt, as the median other share of `Liabilities` before deci
   although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks.
 - The three tickets add the concepts only after [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, is built. Gold writes each concept with a value today, and some of the values are wrong for a company
   of another template. For example, Starbucks gets an `OperationsAndMaintenance` of 584.6 million USD. `FuelAndPurchasedPower` comes only together with the fuel rule. Without the
-  rule, 7 utilities get a value that is too low. After STA-957, a company file holds only a concept that a list of the crate names for the company. So a new line
-  reaches it only with its groups, after STA-1234 is built.
+  rule, 7 utilities get a value that is too low. After STA-957, a company file holds a line of a template only for a company with that template.
+  Until the crate ties a new concept to a template, no company file holds it. STA-1126 to STA-1130 of Amendments 8, 9, and 11 wait for STA-957 for the same reason.
 - STA-1134 writes the metrics in version 6 of the company file. The API (STA-1235) and the frontend (STA-1236) must accept it
   first.
 

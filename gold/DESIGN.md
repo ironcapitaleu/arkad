@@ -363,23 +363,21 @@ of rows:
   The same holds for STA-1128 and the groups of the asset manager.
   The same holds for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
-- **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
-  only if the company has that template. The file keeps a concept only if one of these lists names it for the company:
-  - For every company: `statement::groups()`, with the parents and the starts of its groups, the disclosures, and `CashAndRestrictedCash`. This
-    concept is a top line in no group, so the filter names it.
-  - For the template of the company: `own_groups()`, `shared_members()`, and `own_tops()`. The last two are planned.
+- **Lines of a template.** The build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
+  designs how the build knows the template of a concept. These results must hold:
+  - **Own lines only.** `lines` of a company file holds a concept of a template, such as `Deposits`, only if the company has that template. This
+    also covers a main line that is only the parent or the start of a group, such as `NetInterestIncome` of a lender and `NetInvestmentIncome` of a fund. It
+    covers a line that several templates share, too.
+  - **No template yet.** If the crate ties a concept neither to a template nor to every company yet, no company file holds it. A line that the files hold today is the exception.
+  - **Correct figures stay.** If a correct figure belongs to a line of every company or of the template of the company, it does not leave the file
+    ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Examples are `LeaseIncome` of Realty Income, `PremiumsEarned` of UnitedHealth,
+    `CompensationExpense` of Jefferies, and `CashAndRestrictedCash` of every company that reports it. STA-957 compares the files before and after, and lists each line that leaves.
+  - **Exceptions.** A bank has no `GrossProfit` and no `OperatingIncome`. A broker-dealer has neither of the two, no `Revenue`, and no
+    `CostOfRevenue` ("Metrics of Each Template"). These lines leave the file also if the figure is correct.
+  - **Metrics.** A metric reads the resolved concept, not `lines` of the file.
 
-  These rules follow from the lists:
-  - **No list yet.** If no list holds the group of a concept yet, no company file holds the concept. So a new line reaches a company file only with its groups, after STA-1234 is built.
-  - **No group.** `NetRevenue` and `NetAssetValuePerShare` are top lines of one template, so `own_tops()` names them. `PreferredEquity` is only the
-    input of a metric, so no list names it, and no company file holds it.
-  - **Exceptions.** Two templates leave out a concept that a list names. A bank has no `GrossProfit` and no `OperatingIncome`.
-    A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template").
-  - **Metrics.** The filter applies only to `lines` of the file. A metric reads the resolved concept, also if the file leaves it out.
-
-  The build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
-  builds them. STA-1126 to STA-1133 add their concepts only after it, because every filing resolves them, and some of the values are wrong for a company of another template.
-  STA-957 adds two tests in `gold`. A concept in no list is in no company file, and `CashAndRestrictedCash` stays in the file of every template.
+  The tests of STA-957 cover each example above. STA-1126 to STA-1133 add their concepts only after it, because every filing resolves them, and some of
+  the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
