@@ -250,13 +250,14 @@ quarter adds to the sum.
 quarterly report that gold reads. A company that files a 10-K can also have no quarter for the end of its year, for example in
 its first report. The latest fiscal year is then the trailing twelve months. The rule applies if all three conditions hold:
 
-- The latest filing in the list `filings` of the company is a 10-K, a 20-F, a 40-F, or an amendment of one. Of two filings on
-  one day, the one with the higher accession number counts.
-- The year ends at most 15 days before the latest period of report of the company. So the old years of a company
+- The latest report of the company is a 10-K, a 20-F, a 40-F, or an amendment of one. The latest report is the filing in the list
+  `filings` with the latest period of report. Of two such filings, the one filed last counts, and on one day the one with the
+  higher accession number.
+- The year ends at most 15 days before that period of report. So the old years of a company
   that changed to IFRS do not count.
-- No quarter of the company ends after the year. If a quarter ends with the year, the form of the latest filing decides. With a
-  10-K or a 10-K/A, the quarter counts. The exception is a quarter without `Revenue` at the end of a year with `Revenue`, because
-  the rule of "Latest Quarter" then gives an earlier quarter. With another form, the year counts, because it gives the same
+- No quarter of the company ends after the year. If a quarter ends with the year, the form of the latest report decides. With a
+  10-K or a 10-K/A, the quarter counts. In one case the year counts: a `Revenue` value sets the year, but none sets the quarter, and
+  "Latest Quarter" gives an earlier quarter. This holds also if gold derives a `Revenue` for the quarter. With another form, the year counts, because it gives the same
   twelve months.
 
 The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
@@ -265,8 +266,8 @@ one that ends 355 to 375 days earlier. The lengths of the two years differ by at
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.
 
-The year counts also without a `Revenue` value. A company whose latest filing is a 10-Q, a 10-KT, or a 10-QT never gets this rule. If it has no
-quarter, its entry has `null` in the TTM and balance columns.
+The year counts also without a `Revenue` value. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT never gets this
+rule. If it has no quarter, its entry has `null` in the TTM and balance columns.
 [ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendments 2 and 4, hold the decision.
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a

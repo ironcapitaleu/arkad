@@ -178,12 +178,14 @@ their parent companies. Gold has only years of the first one, and the latest qua
 
 **Decision.** This changes item 1 of Amendment 2.
 
-1. A company whose latest filing is a 10-K or a 10-K/A also ends with its latest fiscal year, if no quarter ends with that year or
+1. A company whose latest report is a 10-K or a 10-K/A also ends with its latest fiscal year, if no quarter ends with that year or
    later.
-2. If a quarter ends with the year, the quarter counts, as before. So no company with a complete calendar of quarters changes.
-3. If that quarter has no `Revenue` but the year has one, the year counts. Item 4 of Amendment 1 otherwise picks an earlier quarter,
-   although the year is complete. This holds if the earlier quarter ends at most 400 days before.
-4. Items 2 and 4 of Amendment 2 hold for these companies too.
+2. If a quarter ends with the year, the quarter counts, as before. So no company changes if a `Revenue` value sets that quarter.
+3. If no `Revenue` value sets that quarter, but one sets the year, the year counts, also if gold derives a `Revenue` for the
+   quarter. Item 4 of Amendment 1 otherwise picks an earlier quarter. This holds if the earlier quarter ends at most 400 days before.
+4. The latest report is the filing with the latest period of report, not the one filed last. This also holds for a 20-F or a 40-F. So
+   a late amendment of an older report does not take the year away.
+5. Items 2 and 4 of Amendment 2 hold for these companies too.
 
 **Options.**
 
@@ -195,12 +197,14 @@ their parent companies. Gold has only years of the first one, and the latest qua
 
 **Consequences.** Measured on the gold tables in dev on 2027-01-01:
 
-- 60 companies get another entry, and 25 of them gain `free_cash_flow_ttm`. Ten of the 60 have a filing in 2026. Item 3 gives 12 of the 60.
+- 61 companies get another entry, and 25 of them gain `free_cash_flow_ttm`. Ten of the 61 have a filing in 2026. Item 3 gives 12 of
+  the 61, and item 4 gives one, LUB Liquidating Trust (CIK 0000016099).
 - FuboTV (CIK 0001484769) changed its fiscal year and has no fourth quarter of 2026. Its entry moves from 2026-06-30 to the year
   that ends on 2026-09-30.
 - An entry can lose a TTM value, if the year is no full one or has no such line. JMB 245 Park Avenue Associates
-  (CIK 0000747159) loses each TTM value, because its last year ends in November 2017 and is no full one. Three other companies lose
-  one TTM value. The last filing of each of the four is of 2022 or earlier.
+  (CIK 0000747159) loses each TTM value, because its last year ends in November 2017 and is no full one. LUB Liquidating Trust loses
+  its net income and its free cash flow. Three other companies lose one TTM value. The last filing of each of the five is of 2022
+  or earlier.
 - A missing last quarter of a 10-K filer no longer shows as `null` in the screener. The company file still shows the gap.
 
 ## Options Considered

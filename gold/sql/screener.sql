@@ -137,9 +137,10 @@ WITH
   ),
   -- The companies whose latest report gives a fiscal year, and that have no quarter after that year. The reports of a
   -- company with a 20-F or a 40-F give years only. If a company with a 10-K has a quarter that ends with the year, the
-  -- quarter counts. If not, the year counts. It also counts if the year has a Revenue and that quarter has none, because
-  -- `latest_ends` then picks an earlier quarter. A company whose latest report is a 10-Q is not one of them, so without
-  -- quarters its values stay null.
+  -- quarter counts. If not, the year counts. It also counts if a Revenue value sets the year and none sets that quarter,
+  -- because `latest_ends` then picks an earlier quarter. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT is
+  -- not one of them, so without quarters its values stay null. The latest report is the one with the latest period, so a
+  -- late amendment of an older quarter does not hide the year.
   -- The latest fiscal year must reach the latest period of report of the company. A company that changes to IFRS keeps old
   -- years only, and an old year is no trailing twelve months. A Notes file gives the nearest month end as the
   -- period of report, so the two dates can differ by up to 15 days.
@@ -156,9 +157,11 @@ WITH
       GROUP BY cik
     ) AS ends
     JOIN (
-      SELECT cik, form, MAX(period_of_report) OVER (PARTITION BY cik) AS period_of_report
+      SELECT cik, form, period_of_report
       FROM `${gold}.filings`
-      QUALIFY ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC, accession_number DESC) = 1
+      QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY cik ORDER BY period_of_report DESC, filed DESC, accession_number DESC
+      ) = 1
     ) AS latest_report
       ON latest_report.cik = ends.cik
       AND latest_report.form IN ('10-K', '10-K/A', '20-F', '20-F/A', '40-F', '40-F/A')
