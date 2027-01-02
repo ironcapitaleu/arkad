@@ -5254,10 +5254,10 @@ mod tests {
                     own_other_parts: vec![],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    parts_only_proven: vec![concept(
-                        "us-gaap",
-                        "NetIncomeLossAvailableToCommonStockholdersBasic",
-                    )],
+                    parts_only_proven: vec![
+                        concept("us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic"),
+                        concept("us-gaap", "NetIncomeLossAttributableToParentDiluted"),
+                    ],
                     narrow_parts: vec![],
                     parts_proven_on_axis: vec![],
                     parts_only_without: vec![],
