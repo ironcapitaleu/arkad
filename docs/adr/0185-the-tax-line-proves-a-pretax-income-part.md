@@ -223,3 +223,43 @@ others hold the income of equity method investments, which the wider part leaves
   label of the filer, and the wider part can then stay empty. For another element, such a label can
   decide although the filer has its own label. No such label is known.
 - `TRANSFORM_VERSION` goes to 59. Stored units get the values only after a full replay.
+
+## Amendment 4 (2027-01-02): The Income Statement Wins Over the Tax Note
+
+The owner decided on 2027-01-01 that the pretax income of the income statement counts if the tax note shows another one. The agent of
+[STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2027-01-02, decided the test. This amendment replaces the last two
+sentences of Amendment 1.
+
+**Reason.** Some filers report two pretax incomes. Advanced Micro Devices shows 4,140 million USD for 2025 in its income statement
+and takes its tax from it. Its tax note adds the 26 million of equity method investments and shows 4,166 million with the element of the alias
+(0000002488-26-000018). The alias went first, so the product showed the amount of the note.
+
+**Decision.** The wider part replaces the filed total of its period if all of these hold:
+
+1. The calculation proves the part, as decision 1 and Amendment 3 say.
+2. The two values differ by more than the rounding.
+3. No sum of the filer subtracts the income tax from a total of the pretax income. A sum that does not give its filed value counts too.
+
+A line that the filer names itself and a standard element with another meaning still only fill a gap. The rule keeps its ID
+`us-gaap/proven-part/pretax-income@2`, because the proof is the same.
+
+**Options.** Measured on 2027-01-02 on the Notes files `2026_01` to `2026_06`:
+
+| Option | Filed totals that it replaces | Why it won or lost |
+| ------ | ----------------------------: | ------------------ |
+| **The test of the decision (chosen)** | 84 of 33 companies | Each total stands only in a note |
+| Without point 3 | 92 of 36 companies | For Kestrel, Lamb Weston, and Hesai, a sum also takes the tax from the total, so nothing decides between the two |
+| Only if the two differ by the income of equity method investments | 59 | Leaves the other 25 wrong. Nomura shows 539,821 million JPY in its income statement and 531,550 million in its note (0001193125-26-277134) |
+| The total goes first | 0 | Shows an amount that the income statement does not show |
+
+**Check.** In all 84 periods, the income statement shows the part, and it does not show the total. In 76, the part less the tax
+gives the filed net income, with or without the income of equity method investments. The other eight have another line after the tax, or the filing
+lacks the tax or the net income of the period.
+
+**Consequences.**
+
+- Two filers with the wrong sign in their note, Tuniu and Huize, get the amount of the income statement.
+- Two fourth quarters of `AeroVironment` go away. Both were wrong, because its year held the income of equity method investments and its
+  nine months did not. Decision 5 now keeps the two apart.
+- A filer with the same amount in both places keeps its alias value.
+- `TRANSFORM_VERSION` goes to 94. Stored units get the values only after a full replay.

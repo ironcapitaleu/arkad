@@ -2910,6 +2910,12 @@ Fiserv uses "Income before income taxes and income from investments in unconsoli
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
 
+**The income statement wins over the tax note.** A filer can report two pretax incomes: one in its income statement, and one in its tax
+note with the income of equity method investments. The proven part replaces the filed total if both values differ by more than the rounding. The total
+stays if a sum of the filer subtracts the income tax from a total of the pretax income. For example, Advanced Micro Devices shows
+4,140 million USD for 2025 in its income statement, and 4,166 million in its tax note (0000002488-26-000018). A line that the
+filer names itself and a standard element with another meaning never replace a filed total (Amendment 4 of the same ADR).
+
 If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
 McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`, with no gain or loss after
 these words.
