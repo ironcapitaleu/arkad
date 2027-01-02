@@ -649,23 +649,30 @@ company with another template has `null`. "Every company" includes a company wit
     costs. A filed `GrossProfit` stays in the file with its `gross_margin` and `gross_margin_ttm`, and the layout has no row for it. 7
     of 161 10-Ks report one. Without one, both margins are `null`
     ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 4). `OperatingExpenses` gets a derived value only from a
-    filed `GrossProfit`. Every other concept stays.
-  - **Comparison first.** Before it merges, STA-1134 compares the gross profit, the operating expenses, and the gross margins of all companies of these templates, before and after the
-    change. No filed value can change.
+    filed `GrossProfit`. Every other concept stays. Of the 161 10-Ks, 26 lose a derived `GrossProfit`, and 19 of them also a derived
+    `OperatingExpenses`.
+  - **Comparison first.** STA-1134 compares the gross profit, the operating expenses, and the gross margins of all these companies with and without the
+    change. It does this before the merge. The change merges only if no score of the benchmark falls and no correct figure changes, as
+    [ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks. A derived value is such a figure too. If a correct one
+    goes, the owner decides first.
   - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, gold still derives the line.
   - **Segments.** The segments keep their lines. A segment gets no statement sum, and so none of the new cost lines.
   - **`provenance`** does not cover the new lines. A user cannot see there which elements the fuel line adds.
-- **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is a positive
-  fraction of 1. Four divide by the whole `Revenue`, `medical_cost_ratio` by the premiums only, and `reinvestment_rate` by the cash flow.
+- **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is
+  positive, and 1 means 100%. Four divide by the whole `Revenue`, `medical_cost_ratio` by the premiums only, and `reinvestment_rate` by the cash flow.
 - **Bases that mix.**
   - `fuel_share` uses an interim rule for the fuel, which also reads elements of the filer ("Lines of the Utility" of `xbrl/DESIGN.md`). The line
     can hold delivery or transmission, as for NorthWestern Energy and Eversource. It leaves out energy cost in `CostOfSales`, so the metric
     is too low if a utility splits its fuel.
   - The fuel line of Oncor holds only wholesale transmission, 1,475 million USD for 2025. So its `fuel_share` is wrong.
+    Only the label of the line says so, and the fuel rule never reads a label. Dayton Power and Light, DPL, and Portland General Electric also file
+    only the element for purchased power, and there it holds energy. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed 2027-01-02, covers the fuel rule.
   - `Revenue` of an oil and gas company can hold derivative gains, as 172 million USD for Ovintiv. They change `depletion_share`.
   - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
     `administrative_cost_ratio` is low next to a company that only insures.
-- **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
+- **Zero or negative base.** Each of the six metrics is also `null` if its base is 0 or negative. `Revenue` of an oil and gas company can be negative after
+  losses on derivatives. In the 161 10-Ks, no `Revenue` is negative, and Sable Offshore reports one of 0. No `PremiumsEarned` is 0 or negative. 11 oil and gas companies have a
+  negative `OperatingCashFlow`.
 - **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
   `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
@@ -829,7 +836,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
   value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
-  broker-dealer are exceptions, because they leave the line out.
+  broker-dealer are exceptions, because they leave the line out. For a utility, an oil and gas company, and a health plan, an empty `GrossProfit` means that
+  the company files none, because gold derives none ("Metrics of Each Template").
 
 ### `shares`
 

@@ -282,7 +282,7 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
-> **Status:** the next two paragraphs are planned. They hold from version 6 of the company file on, and STA-1235 adds them to the
+> **Status:** the next three paragraphs are planned. They hold from version 6 of the company file on, and STA-1235 adds them to the
 > API. The API reads only version 4 today, and it does not read the field `template`.
 >
 > STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
@@ -301,6 +301,9 @@ the four, the answer is the error for an unknown line, which names `NetRevenue`.
 Three more templates change the main lines. For `lender`, `NetInterestIncome` takes the place of `Revenue`. For `investment_fund`,
 `NetInvestmentIncome` does. `finance_company` keeps `Revenue`. All three leave out `GrossProfit` and `OperatingIncome`. Their company files
 still hold these lines, so a call can name them.
+
+For `utility`, `oil_gas`, and `health_plan`, the main lines leave out only `GrossProfit`. If the company files one, its
+company file holds it, and a call can name it.
 
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }

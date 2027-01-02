@@ -107,27 +107,32 @@ Date: 2027-01-02. Decided by the agent of
 1. **A filed `GrossProfit` stays in the file, with its gross margin.** The element means the same as for an industrial company. So the
    reason of decision 3 does not hold here. The layout has no row for it.
 2. **Gold derives no `GrossProfit` from `Revenue` and `CostOfRevenue` for these templates.** The gross margin is then `null`. The cost of revenue is
-   often only one of several costs. National Fuel Gas has 2,515 million USD of revenue in fiscal 2026 and a cost of revenue of 312, which is purchased gas. The derived
-   gross margin is 0.875783, next to an operating margin of 0.393.
+   often only one of several costs. National Fuel Gas (0000070145-25-000039) has 2,277.5 million USD of revenue in fiscal 2025 and a cost of revenue of 213.4, which is purchased gas. The derived
+   gross margin is 0.906284, next to an operating margin of 0.357165.
+3. **`OperatingExpenses` loses its derived value too**, because gold derives it from `GrossProfit`. It gets one only from a filed `GrossProfit`.
 
 Of the latest 10-Ks of 161 such companies, measured on 2027-01-02:
 
 - 7 report a gross profit: 2 utilities, 4 oil and gas companies, and 1 health plan. For Genie Energy and VIA Renewables, it equals the revenue less the
   cost of revenue, 124.7 and 141.6 million USD. All 7 keep the line.
-- 31 report a revenue and a cost of revenue, and no gross profit: 10 utilities, 16 oil and gas companies, and 5 health plans. They can lose a derived value.
+- 31 report a revenue and a cost of revenue, and no gross profit: 10 utilities, 16 oil and gas companies, and 5 health plans. For 26 of them, our
+  files hold both values, so a derived gross profit goes: 9 utilities, 15 oil and gas companies, and 2 health plans.
+- 19 of these 26 also lose a derived `OperatingExpenses`: 7 utilities, 11 oil and gas companies, and 1 health plan. The other 7 have a filed value or no
+  `OperatingIncome`.
 
 | Option | Result |
 | ------ | ------ |
 | **A (chosen): the filed value only** | The file holds the gross profit that the company states, and no other |
 | B: no `GrossProfit`, as for a bank | 7 companies lose a correct filed figure |
-| C: also the derived value | National Fuel Gas shows a gross margin of 0.875783 |
+| C: also the derived value | National Fuel Gas shows a gross margin of 0.906284 |
 
 Consequence: a derived value that subtracts most costs goes too. Molina Healthcare loses a margin of 0.130718 for fiscal 2025, because its cost of
 revenue holds its medical costs. The company does not report this figure.
 
 **A comparison comes before the change.** [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks for it before a
-present figure goes. STA-1134 compares `GrossProfit`, `OperatingExpenses`, and the gross margins of all companies of the three templates, before and after the
-change. It merges only if no filed value changes.
+present figure goes. STA-1134 compares `GrossProfit`, `OperatingExpenses`, and the gross margins of all companies of the three templates, with and without the
+change. The change merges only if no score of the benchmark falls and no correct figure changes. A derived value is such a figure too. If a correct one
+goes, the owner decides first.
 
 STA-1134 writes version 6, and the change comes with it. The order of the versions in Amendment 2 holds here too.
 [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend.

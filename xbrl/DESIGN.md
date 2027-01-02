@@ -4421,6 +4421,15 @@ and gas companies in it change no value of the 210 real estate 10-Ks. `Depreciat
 If only `CostOfRevenue` and `CostOfGoodsAndServicesSold` are left in step 4 of the statement sum, `TotalCosts` has no value. They are
 then one cost next to others, not the total. OGE Energy and Genie Energy report no total of costs, and so have none.
 
+`TotalCosts` also has no value if it leaves out a cost. This is so if a line with a value meets all of these conditions:
+
+- It is an element of a cost line of the template, or a fuel line that the filed sum of a utility counts.
+- It lies below `OperatingIncomeLoss` in the statement role.
+- It is no element that the sum adds, and it does not lie below one.
+
+ONE Gas for fiscal 2020 is such a case. Its statement shows 537.4 million USD of purchased gas beside a total of 689.3. An empty value is better than a
+total that is too low. The counts are in the list below.
+
 The shared groups. All are open:
 
 | Group | Kind | Parent | Start | Templates |
@@ -4448,17 +4457,30 @@ The shared groups. All are open:
 | `operating-income-from-costs` | | None |
 | `pretax-income` | 3 | Range Resources, Gran Tierra, and CNX: `InterestExpense` of 104.9, 101.3, and 170.6 inside `TotalCosts`. They report no `OperatingIncome`, so the step starts from `Revenue`, and `TotalCosts` joins it |
 
-- **The steps.** In 58 of the 143 10-Ks with the three values, the linkbase places nothing below the filed revenue, so test 1 sees no overlap there. In the
-  other 85, no element of `TotalCosts` lies below the revenue.
+- **The steps.** 143 10-Ks have the three values: 74 utilities, 59 oil and gas companies, and 10 health plans. In 58 of them,
+  the linkbase places nothing below the filed revenue, so test 1 sees no overlap there. In the other 85, no element of `TotalCosts` lies below the revenue.
 - **Cost lines.** No cost line of the 161 10-Ks lies completely inside another one, in any role. This includes the filed sum of the fuel. No value of the crate is
   missing for this result: with the aliases of the script for `SellingGeneralAdmin`, two more 10-Ks have the line, and none loses one.
 - **Fuel inside the cost of sales.** In the 10-Ks of Tucson Electric for fiscal 2018 to 2021, test 3 leaves out the fuel, because it lies below `CostOfGoodsAndServicesSold`. For
   fiscal 2020, the fuel is 449.6 and `CostOfSales` is 515.0. The lines are then 1,113.9 of total costs of 1,142.6, and without the rule 1,563.5. So
-  `total-costs` and `utility-costs` need the rule together.
-- **Known limit: a total of costs without the energy.** In 7 older 10-Ks, test 4 leaves out a correct fuel line: ONE Gas for fiscal 2016 to 2021, and Gas
-  Natural for fiscal 2016. Their income statement shows the purchased gas beside a total of the other operating costs. `TotalCosts` takes only that total. For
-  ONE Gas in fiscal 2020, it is 689.3, and the gas is 537.4. So the other line of the step to the operating income holds the gas. In the latest 10-K of ONE Gas, the sum has both elements. These 7
-  and the 4 of Tucson Electric are all cases in the 221 10-Ks of fiscal 2016 to 2021 and 2023 that have a fuel value of the filed sum and a `TotalCosts`.
+  `total-costs` and `utility-costs` need the rule together. These 4 are all cases in 212 older 10-Ks.
+  The 212 are of fiscal 2016 to 2021 and 2023, and have a fuel value of the filed sum and a `TotalCosts`.
+- **A total that leaves out a cost.** The condition above removes no `TotalCosts` from the 161 10-Ks. It cannot run on 9 of the 153 with a value, because no role
+  places the total below an operating income. Below their pretax or net income, none of the 9 has such a line. In the older
+  10-Ks of fiscal 2016 to 2021 and 2023, it removes 13 of 571 values. In all 13, the calculation subtracts the cost beside the total, so each total was too low, and no correct one goes:
+
+| Filer | Fiscal years | Cost beside the total |
+| ----- | ------------ | --------------------- |
+| ONE Gas | 2016 to 2021 | Purchased gas, 537.4 million USD for 2020 |
+| Gas Natural | 2016 | Purchased gas, 45.8 |
+| DPL | 2016 to 2018 | Fuel, 268.8 for 2016 |
+| El Paso Electric | 2016 and 2017 | Fuel and purchased power, 173.7 and 59.7 for 2016 |
+| Summer Energy | 2017 | Purchased power, 52.9 |
+
+  In the latest 10-K of ONE Gas, the sum has both elements, so the total stays. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed
+  2027-01-02, covers the missing total of ONE Gas and Gas Natural, and the layout of Tucson Electric.
+- **Known limit: a cost beside the total under another element.** If no line of the template lists the element, the condition does not see it. The total is then too
+  low, and the other line of the step to the operating income holds the cost. No one counted such filings.
 - **Known limit: no `Liabilities`.** 74 of 161 companies report no `Liabilities`, so test 4 does not run on their lines. Only HighPeak Energy has lines above the
   total then, by 3.7%. It tags its total current liabilities of 230.3 as `AccountsPayableAndAccruedLiabilitiesCurrent`, and its current debt of 60.0 counts again.
 - **Open layouts.** Two of the eight layouts of that section occur: H2O America in `Assets`, and Blue Dolphin Energy in `TotalCosts`. The cost lines of Blue
@@ -4477,7 +4499,7 @@ The shared groups. All are open:
     expenditures of 481.9. Its cash flow statement subtracts both side by side, so nothing counts twice.
 - **Why not an alias list.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
   64 of 70 utilities, 48 of 55 oil and gas companies, and 8 of 9 health plans. The statement sum gives it in 67 of 73, 51 of 59, and 9 of
-  10. These counts read the revenue of the script. With the revenue of the crate, the statement sum gives it in 71 of 74, 51 of 58, and 9 of 10. It also names more of the costs, as the table of shares shows.
+  10. These counts read the revenue of the script. With the revenue of the crate, the statement sum gives it in 71 of 74, 52 of 59, and 9 of 10. It also names more of the costs, as the table of shares shows.
 - **Debt.** `Borrowings` is all debt, as for real estate. The two lines split it at `LiabilitiesCurrent`, so they always add up to
   it. These templates keep their current subtotals, and one line cannot stand in both. `Borrowings` itself has no row here.
 - **Concepts without a row:** `ShortTermDebt` and `LongTermDebt`, and for `utility` and `oil_gas` also
@@ -4512,8 +4534,8 @@ The median other share, before and after the lines of the template:
   stays at 30%, because 26 companies tag their production cost with an element for rent ("Lines of the Oil and Gas Company").
 - **Small sample.** With 10 health plans, one filing can move the median by several points.
 - **Dividends without a value.** 12 10-Ks report dividends, but the crate gives no `DividendsPaid`. In 7 of them, such as American Electric Power with 2,008 million USD, a
-  dividend to noncontrolling interests blocks the value. [STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02, covers this gap. The other 5 are
-  PPL, PG&E, Berkshire Hathaway Energy, Gulfport, and Matador. So the financing shares are slightly too high. None of the three templates has the line
+  dividend to noncontrolling interests blocks the value. [STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02, covers this gap. It also covers the other 5, whose
+  cause is open: PPL, PG&E, Berkshire Hathaway Energy, Gulfport, and Matador. So the financing shares are slightly too high. None of the three templates has the line
   `NoncontrollingDistributions`, so no element counts in two of their lines.
 - **Negative other line.** For `Assets`, `Liabilities`, and `TotalCosts`, it is below −0.5% of the total in two 10-Ks. One is `TotalCosts` of SM Energy, at −7.2%. A derivative gain
   of 178 million USD lowers its total costs, and no line names it. The other is `Liabilities` of HighPeak Energy, at −3.7%.
@@ -4521,6 +4543,17 @@ The median other share, before and after the lines of the template:
   elements in two roles. The statement role holds one of them, so `TotalCosts` is 7,777 million USD for Ovintiv and 1,454.2 for IDACORP.
 - **Known limit: no property.** American Electric Power and Otter Tail report property, but their linkbase does not place the
   listed elements below `Assets`. They get no `TotalProperty`.
+
+The first of STA-1131, STA-1132, and STA-1133 to merge adds these unit tests of the shared rules on the PR lane. Each filing is a 10-K, and the amounts
+are in million USD:
+
+| Filing | Expected result |
+| ------ | --------------- |
+| OGE Energy, fiscal 2025 (0001193125-26-055414), only a cost of sales | No `TotalCosts`. `CostOfSales` is 1,259.9 |
+| ONE Gas, fiscal 2020 (0001587732-21-000030), purchased gas beside the total | No `TotalCosts`, not 689.3 |
+| ONE Gas, fiscal 2025 (0001587732-26-000009), two elements that add up | `TotalCosts` of 1,970.0 |
+| Duke Energy, fiscal 2025 (0001326160-26-000014), no sum below `Liabilities` | The second root gives `Borrowings` of 89,836: `CurrentBorrowings` of 9,728 and `NoncurrentBorrowings` of 80,108 |
+| Ovintiv, fiscal 2025 (0001193125-26-064309), costs under two elements in two roles | `TotalCosts` of 7,777, and no role counts twice |
 
 The counts read the latest 10-K of each company in the Notes data sets of November 2025 to October 2026. The rules
 of "Planned Template Rules" select the companies. The shares read values without dimensions. A script outside the repository measured
@@ -4653,8 +4686,9 @@ STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the am
 | A year with a filed sum, and nine months with an unconfirmed statement sum | No fourth quarter |
 | A year with a confirmed statement sum, and nine months with an unconfirmed one | The fourth quarter is the difference |
 
-An end-to-end test runs the rule over the 10-Ks of the utilities. A committed file lists each
-known name with its result. The test fails if a name is not in the file, or if its result differs.
+An end-to-end test runs the rule over a fixed set of 10-Ks: the latest 10-K of each of the 80 utilities. A committed file lists each
+known name with its result. The test fails if a name is not in the file, or if its result differs. It cannot find a name that only a later
+filing has, so that limit of the rule stays.
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
@@ -4724,7 +4758,7 @@ The groups of the oil and gas template. All are open:
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
-| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 51 of 58 10-Ks |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 52 of 59 10-Ks, with Sable Offshore and its revenue of zero |
 | `oil-gas-depletion`: `DepreciationExpense` and `TotalCosts` | `AtMost` | 65 of 65 |
 | `oil-gas-production`: `ProductionCosts` and `TotalCosts` | `AtMost` | 12 of 12 |
 
@@ -4802,6 +4836,15 @@ The groups of the health plan template. All are open:
 
 Elevance Health is the exception of the step. Its total of costs includes the interest and leads to the pretax income of 6,710. The
 7,199 million USD of `OperatingIncomeLoss` are not on its income statement. The two `AtMost` rows become a `TemplateCheck`.
+
+STA-1133 adds these unit tests on the PR lane. Each filing is the 10-K of fiscal 2025, and the amounts are in million USD:
+
+| Filing | Expected result |
+| ------ | --------------- |
+| UnitedHealth, 0000731766-26-000062 | `MedicalCosts` of 313,995, and `UnpaidClaims` of 39,337 in current liabilities |
+| Cigna, 0001739940-26-000006, receivables on the balance sheet and in a note | `CombinedReceivables` of 28,768, not 239 |
+| Elevance Health, 0001156039-26-000013, two long-term investments | `LongTermInvestments` of 1,121 + 10,839 = 11,960 |
+| Molina, 0001179929-26-000005, medical costs under a cost of sales | No `MedicalCosts`. `CostOfSales` is 39,488 |
 
 The members in million USD, for the 10-K of 2025. A dash means no value:
 
