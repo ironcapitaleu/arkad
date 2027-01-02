@@ -3313,7 +3313,7 @@ Each new rule starts at `@1`.
 
 | Measure | Sum |
 | ------- | --- |
-| `RegulatoryBalances` | The four sums of the last table. The first one with a value counts |
+| `RegulatoryBalances` | The four sums of the table "Sum of `RegulatoryBalances`". The first one with a value counts |
 | `PayablesToCustomers` | `srt:PayablesToCustomers`, else `us-gaap:PayablesToCustomers` |
 | `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
 | `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
@@ -3330,10 +3330,10 @@ Each new rule starts at `@1`.
 
 | Sum of `RegulatoryBalances` | Required | Optional, the first one with a value of each list counts |
 | --------------------------- | -------- | -------------------------------------------------------- |
-| 1 | `RegulatoryAssetsNoncurrent`, `RegulatoryLiabilityNoncurrent` | `RegulatoryAssetsCurrent`. `RegulatoryLiabilityCurrent` |
-| 2 | `RegulatoryAssetsNoncurrent` | `RegulatoryAssetsCurrent`. `RegulatoryLiabilities`, `RegulatoryLiabilityCurrent` |
-| 3 | `RegulatoryLiabilityNoncurrent` | `RegulatoryLiabilityCurrent`. `RegulatoryAssets`, `RegulatoryAssetsCurrent` |
-| 4 | None | `RegulatoryAssets`, `RegulatoryAssetsCurrent`. `RegulatoryLiabilities`, `RegulatoryLiabilityCurrent` |
+| 1 | `RegulatoryAssetsNoncurrent`, `RegulatoryLiabilityNoncurrent` | [`RegulatoryAssetsCurrent`], [`RegulatoryLiabilityCurrent`] |
+| 2 | `RegulatoryAssetsNoncurrent` | [`RegulatoryAssetsCurrent`], [`RegulatoryLiabilities`, `RegulatoryLiabilityCurrent`] |
+| 3 | `RegulatoryLiabilityNoncurrent` | [`RegulatoryLiabilityCurrent`], [`RegulatoryAssets`, `RegulatoryAssetsCurrent`] |
+| 4 | None | [`RegulatoryAssets`, `RegulatoryAssetsCurrent`], [`RegulatoryLiabilities`, `RegulatoryLiabilityCurrent`] |
 
 A `LenderSignal` is a value of one of these elements: `InterestIncomeExpenseNet`,
 `InterestIncomeOperating`, `InterestAndDividendIncomeOperating`,
