@@ -329,7 +329,64 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
-## Amendment 8: Lines of the Utility, Oil and Gas, and Health Plan Templates
+## Amendment 8: Real Estate and Broker-Dealers Share Lines and Sum Their Statements
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
+target of 25%, and real estate misses it for three of four totals. Two lines of other templates, such as the compensation
+of a bank, also belong to a broker-dealer, and a concept can be a child of only one group.
+
+1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
+   group, and a weight. The placement of the concept does not change. Other templates can use it too.
+2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
+   investing flows of real estate add the listed elements that the calculation linkbase of the filing places
+   in the statement.
+3. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+   `NetRevenue` to `PretaxIncome`.
+
+[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-real-estate), "Lines of Real Estate" and "Lines of the
+Broker-Dealer", holds the lines. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+broker-dealers, in the SEC Notes files of November 2025 to October 2026:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `real_estate` | 94%, then 7% | 100%, then 11% | 100%, then 8% | 8%, then 8% |
+| `broker_dealer` | 84%, then 14% | 100%, then 6% | 26%, then 26% | 34%, then 17% |
+
+How a template gets a line of another group:
+
+| Option | Code | Values |
+| ------ | ---- | ------ |
+| **A (chosen): a list of shared lines** | One more list per template | One value per concept |
+| B: a second concept with the same elements | No new mechanism | Silver holds the same amount twice |
+| C: more than one placement per concept | Changes the public trait `Placed` and each implementor | One value per concept |
+
+How debt gets its value:
+
+| Option | Reason |
+| ------ | ------ |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 188 10-Ks |
+| B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
+| C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Where the income statement of real estate ends:
+
+| Option | 10-Ks with the end of the step |
+| ------ | ------------------------------ |
+| **A (chosen): `NetIncome`** | 206 of 210 |
+| B: `PretaxIncome` | 101 of 210 |
+
+Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
+real estate company with debt on its balance sheet and no value, makes this false for that filer.
+
+Consequences:
+
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- A statement sum gives no value for a segment, and none for a filing without a linkbase.
+- Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
+  largest case. To name it, the lead has to approve an element of the filer.
+
+## Amendment 10: Lines of the Utility, Oil and Gas, and Health Plan Templates
 
 | Field | Value |
 | ----- | ----- |
@@ -346,13 +403,13 @@ it is 35%, 57%, and 66%.
 
 1. **The statement starts from one total of costs.** The new concept `TotalCosts` leads from `Revenue` to
    `OperatingIncome` in an open step. The step replaces the gross profit and the operating expenses in the layout.
-2. **A cost line needs a proof from the filer.** It counts only if the calculation of the filer subtracts the element on the way
-   to operating income, pretax income, or net income.
-3. **One element can give two concepts, and two templates can list one group.** A concept keeps one place.
-4. **A property line stands next to `PropertyPlantEquipment`** only if the filing has no such total, or if the line is at least
-   twice the total.
-5. **Only standard elements of US GAAP count.** `OperatingLeaseExpense` gives no production cost, although 27 of 71 oil and
-   gas companies use it for that.
+2. **The cost lines, the property, and the debt are statement sums of Amendment 8.** The lines of other groups are its shared lines. No
+   second mechanism exists.
+3. **`Borrowings` keeps one meaning: all debt.** `CurrentBorrowings` and `NoncurrentBorrowings` split it at `LiabilitiesCurrent`, because
+   these templates keep their current subtotals. `Borrowings` gets the second root `LiabilitiesAndStockholdersEquity`, for a
+   filing that gives no sum below `Liabilities`.
+4. **Only standard elements of US GAAP count, in their own meaning.** `OperatingLeaseExpense` gives no production cost, although 26 of 71
+   oil and gas companies use it for that.
 
 [`xbrl/DESIGN.md`](../../xbrl/DESIGN.md) holds the lines, from "Shared Lines of the Utility, Oil and Gas, and Health Plan Templates" on.
 
@@ -363,24 +420,33 @@ The options for the total of costs:
 | **A (chosen): new concept `TotalCosts`** | Yes | No |
 | B: `BenefitsLossesAndExpenses` of the insurer | No, its step leads to pretax income | No |
 | C: `OperatingExpenses` | Yes | Yes, it leaves out the cost of revenue for an industrial company |
-| D: a group can borrow a concept of another group | Yes | Yes, in the checks, the derivation, and the layout |
 
-The options for the source of a cost line, from the latest 10-K of each company:
+The options for the source of a cost line, for utilities, oil and gas companies, and health plans:
 
-| Option | Devon, total costs | Duke Energy, depreciation | `OperatingIncome` equals `Revenue` less the costs |
-| ------ | ------------------ | ------------------------- | ------------------------------------------------- |
-| **A (chosen): proof by the calculation** | No value | No value | 64 of 70, 48 of 55, 8 of 9 |
-| B: alias list only | 14,507, from a note. The statement has 13,722 | 7,704, from the cash flow statement. The income statement has 6,324 | 63 of 72, 49 of 57, 8 of 9 |
+| Option | `OperatingIncome` equals `Revenue` less the costs | 10-Ks with `TotalCosts` | Median share of the costs without a name |
+| ------ | ------------------------------------------------- | ----------------------- | ---------------------------------------- |
+| **A (chosen): statement sum** | 67 of 75, 50 of 59, 9 of 10 | 78, 67, 10 | 16%, 30%, 3% |
+| B: alias list, only with a proof by the calculation | 64 of 70, 48 of 55, 8 of 9 | 73, 62, 9 | 44%, 52%, 1% |
+| C: alias list only | 63 of 72, 49 of 57, 8 of 9 | 75, 65, 9 | 46%, 39%, 1% |
 
-The last column gives utilities, oil and gas companies, and health plans. Option B also counts `OperatingCostsAndExpenses`. That
-element is often one line of the costs, as for Chesapeake Utilities with 24 of its 674 million USD, so option A leaves it out.
+- C reads values of notes, so its shares are too low. Devon tags 14,507 million USD in a note, and its statement has 13,722.
+- B and C read one element per line. A also has longer lists, which explain most of its lower share: with the lists of B, the sum leaves 43%
+  and 50%.
+
+The options for the debt, as the median other share of `Liabilities`:
+
+| Option | `utility` | `oil_gas` | `health_plan` |
+| ------ | --------- | --------- | ------------- |
+| **A (chosen): `Borrowings`, in two lines** | 14% | 11% | 24% |
+| B: `ShortTermDebt`, `LongTermDebt`, and the current part of long-term debt | 20% | 21% | 24% |
 
 ### Consequence
 
-- The median other share after the lines is 9%, 8%, and 22% for `Assets`, and 20%, 21%, and 24% for `Liabilities`.
-- The costs stay open: no line names 44% of the costs of the median utility and 52% for oil and gas. Most of these lines have
-  only extension elements.
-- A filing without calculation arcs gets no cost line.
+- The median other share after the lines is 9%, 8%, and 22% for `Assets`, and 14%, 11%, and 24% for `Liabilities`.
+- The second root can also give `Borrowings` to real estate companies and broker-dealers that had none. No one counted them.
+- `DepreciationExpense` and `RealEstateDepreciation` overlap in meaning, and so do `PropertyImpairment` and `RealEstateImpairment`. Silver then
+  holds an amount twice, as option B of the shared lines in Amendment 8. One name for each pair is open.
+- A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 
 Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. They hold 80 utilities, 71 oil and

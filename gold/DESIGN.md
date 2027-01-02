@@ -449,7 +449,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs 13 more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs 16 more metrics. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -479,12 +479,15 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
+| `ffo` | `NetIncome` plus `RealEstateDepreciation` plus `RealEstateImpairment` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
+| `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
 | `fuel_share` | `FuelAndPurchasedPower` over `Revenue` | `utility` |
 | `operations_ratio` | `OperationsAndMaintenance` over `Revenue` | `utility` |
 | `depletion_share` | `DepreciationExpense` over `Revenue` | `oil_gas` |
 | `reinvestment_rate` | `CapitalExpenditures` over `OperatingCashFlow` | `oil_gas` |
 | `medical_cost_ratio` | `MedicalCosts` over `PremiumsEarned` | `health_plan` |
-| `administrative_cost_ratio` | `AdministrativeExpense` over `Revenue` | `health_plan` |
+| `administrative_cost_ratio` | `SellingGeneralAdmin` over `Revenue` | `health_plan` |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -498,6 +501,18 @@ company with another template has `null`. "Every company" includes a company wit
   value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
   10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
   Presurance Holdings has a ratio above 0.8.
+- **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
+  the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
+  estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
+  `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
+  exception to "Missing input". The value is `null` in three cases:
+  - `NetIncome` or `RealEstateDepreciation` has no value.
+  - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
+  - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
+
+  Of 210 10-Ks, 196 have both inputs. The second case removes 38, and the third one 12, so 146 get a value.
+- **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
+  value is 0.093354.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
   version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
   place of the rule above that the line keeps its value. The elements mean something else there
@@ -508,10 +523,10 @@ company with another template has `null`. "Every company" includes a company wit
   [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `gross_margin` is `null`, because
   their layout has no gross profit. `operating_margin` stays.
 - **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
-- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 32 of 80, `operations_ratio` 46 of 80,
-  `depletion_share` 49 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 32 of 80, `operations_ratio` 61 of 80,
+  `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
   `reinvestment_rate` with the capital expenditures of silver.
-- **No production cost metric.** Only 9 of 71 oil and gas companies have `ProductionCosts`.
+- **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
   of average balances holds.
@@ -526,6 +541,15 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| Realty Income | `debt_to_real_estate` | 26,771.3 / 53,413.9 | 0.501205 |
+| AvalonBay | `debt_to_real_estate` | 8,588.9 / 20,806.2 | 0.412806 |
+| Kimco | `debt_to_real_estate` | 8,185.9 / 16,769.3 | 0.488150 |
+| Realty Income | `ffo` | 1,069.8 + 2,524.2 + 471.3 − 177.6 | 3,887.7 million USD |
+| AvalonBay | `ffo` | 1,056.6 + 913.4 + 1.3 − 335.7 | 1,635.5 million USD |
+| BXP | `ffo` | 384.0 + 912.1 + 85.8 − 176.7 | 1,205.2 million USD |
+| Jefferies | `compensation_ratio` | 3,860.3 / 7,343.8 | 0.525652 |
+| Interactive Brokers | `compensation_ratio` | 626.0 / 6,205.0 | 0.100886 |
+| StoneX | `compensation_ratio` | 1,107.7 / 2,052.8 | 0.539604 |
 | Entergy | `fuel_share` | 3,600 / 12,947 | 0.278094 |
 | Portland General Electric | `fuel_share` | 1,411 / 3,576 | 0.394575 |
 | Duke Energy | `operations_ratio` | 6,698 / 32,237 | 0.207774 |
@@ -540,7 +564,8 @@ Examples from the 10-Ks for 2025:
 | Cigna | `administrative_cost_ratio` | 14,617 / 274,900 | 0.053172 |
 | Humana | `medical_cost_ratio` | 110,812 / 122,825 | 0.902194 |
 
-`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
+`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities. `ffo` of Kimco is `null`: it sold real
+estate for 108.6 million USD and reports no gain under a standard element.
 `fuel_share` of Duke Energy is `null`: it has no fuel value without dimensions. The ratios of Entergy read the
 exact filed values, and the table rounds them to a million.
 
@@ -552,6 +577,9 @@ The screener gets these columns. It fills them by the same rules:
 | `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
 | `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` at the latest quarter end |
+| `ffo_ttm` | `ffo` of the TTM lines, with its conditions on the TTM values |
+| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue` |
 | `medical_cost_ratio_ttm` | TTM `MedicalCosts` over TTM `PremiumsEarned` |
 
 `provision_share`, `investment_income_share`, and the other five metrics of the utility, oil and gas, and health plan

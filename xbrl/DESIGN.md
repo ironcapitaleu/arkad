@@ -2381,8 +2381,8 @@ pub struct TemplateCheck {
   one alias list per concept. The template chooses only the required concepts, the groups, and the
   checks.
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
-  concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
-  broker-dealer and real estate. Their four lists are empty. Metrics are part of gold.
+  concepts, groups, and checks of the bank, the insurer, real estate, and the broker-dealer. The code does not
+  hold those of real estate and the broker-dealer yet, so their lists are empty. Metrics are part of gold.
 - **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule.
   `Template::concepts_without_row` names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
@@ -2443,8 +2443,8 @@ finding. "Lines of Every Template" names the lines that can overlap.
 The target is a median other share of at most 25% for each of the four totals. The bank and the
 insurer meet it. Two cases miss it:
 
-- **Real estate.** Its main lines are real estate and debt without a current part. STA-880 fixes
-  them, and those of the broker-dealer, against the same target.
+- **Real estate.** Its main lines are real estate and debt without a current part. "Lines of Real Estate"
+  adds them, and then the four totals meet the target.
 - **Liabilities of the industrial template.** The rest is debt and other lines that filers tag with
   many concepts.
 
@@ -3050,9 +3050,252 @@ The members in million USD, for the 10-K of 2025:
 | MetLife | 77,084 | 49,779 | 22,559 | 49,718 | 72,423 | 4,661 |
 | Aflac | 17,164 | 13,548 | 4,076 | 7,293 | 12,631 | 4,533 |
 
+#### Shared Lines and Statement Sums
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1126 builds both parts, because real estate needs them first.
+
+**Shared lines.** A concept has one placement, so it is a child of one group. A real estate company and a
+broker-dealer need lines that belong to another group, such as `InterestExpense` or `CompensationExpense`.
+`Template::shared_members()` lists them. Each entry names a group of the template, a concept, and a weight.
+The concept then counts as a child of that group, for the layout and the checks of this template only. Its own
+placement does not change. If a step of the template spans the group of that placement, the line stays in the
+step.
+
+**Statement sum.** Filers split debt or property costs over many elements, and repeat amounts in notes. A
+statement sum adds only the lines of the statement itself. The rule ID is
+`us-gaap/statement-sum/<standard concept>@1`, and the confidence is `Computed`:
+
+1. Take each element of the list that the calculation linkbase of the filing places below the root, directly or
+   through subtotals. The element needs a value.
+2. Leave out each element that lies below another taken element. So a total hides its parts.
+3. Add the rest. If no element is left, the concept has no value.
+
+- **Roots.** `Borrowings` has the root `Liabilities`. If it gives no sum, the root is `LiabilitiesAndStockholdersEquity`, because
+  only 26 of 80 utilities place their debt below `Liabilities`. With both roots, 79 have a value. The cash flow sums have the root
+  `NetCashProvidedByUsedInInvestingActivities`. The income sums take the first of `ProfitLoss`, `NetIncomeLoss`,
+  `NetIncomeLossAvailableToCommonStockholdersBasic`, the two comprehensive incomes, and `OperatingIncomeLoss`
+  that gives a sum.
+- **A filing without a calculation linkbase gives no value.** All 220 10-Ks of the two templates have one.
+- **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
+- **Elements of the filer do not count.** The amount lands in the other line.
+
+#### Lines of Real Estate
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1126 builds the lines, and STA-1134 builds the metrics.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `RealEstateInvestments` | Real estate, net | `real-estate-assets` | +1 | balance | `RealEstateInvestmentPropertyNet`, `RealEstateInvestments`, `PropertyPlantAndEquipmentNet` |
+| `EquityMethodInvestments` | Investments in joint ventures | `real-estate-assets` | +1 | balance | `EquityMethodInvestments`, `RealEstateInvestmentsUnconsolidatedRealEstateAndOtherJointVentures`, `InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures` |
+| `LoansNet` | Loans, net of the allowance | `real-estate-assets`, shared | +1 | balance | As for the bank |
+| `Borrowings` | Debt | `real-estate-liabilities` | +1 | balance | Statement sum, see below |
+| `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `real-estate-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent`, `AccountsPayableAndOtherAccruedLiabilities` |
+| `LeaseIncome` | Rental revenue | `real-estate-revenue`, shared | +1 | flow | As for the insurer |
+| `PropertyCosts` | Property operating costs | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `RealEstateDepreciation` | Depreciation and amortization | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `SellingGeneralAdmin` | General and administrative | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstateImpairment` | Impairment | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `InterestExpense` | Interest expense | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstateGains` | Gains on sales of real estate | `real-estate-net-income` | +1 | flow | Statement sum, see below |
+| `EquityMethodIncome` | Income of joint ventures | `real-estate-net-income` | +1 | flow | `IncomeLossFromEquityMethodInvestments` |
+| `IncomeTaxExpense` | Income tax expense | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstatePurchases` | Purchases of real estate | `real-estate-investing-cash-flow` | −1 | flow | Statement sum, see below |
+| `RealEstateImprovements` | Development and improvements | `real-estate-investing-cash-flow` | −1 | flow | Statement sum, see below |
+| `RealEstateSales` | Proceeds from sales of real estate | `real-estate-investing-cash-flow` | +1 | flow | Statement sum, see below |
+| `NoncontrollingDistributions` | Distributions to noncontrolling interests | `real-estate-financing-cash-flow` | −1 | flow | `PaymentsToMinorityShareholders`, `PaymentsOfDividendsMinorityInterest` |
+
+The elements of each statement sum:
+
+| Concept | Elements |
+| ------- | -------- |
+| `Borrowings` | `DebtLongtermAndShorttermCombinedAmount`, `DebtAndCapitalLeaseObligations`, `LongTermDebt`, `LongTermDebtAndCapitalLeaseObligations`, `LongTermDebtNoncurrent`, `LongTermDebtCurrent`, `DebtCurrent`, `SecuredDebt`, `SecuredLongTermDebt`, `UnsecuredDebt`, `UnsecuredLongTermDebt`, `SeniorNotes`, `SeniorLongTermNotes`, `NotesPayable`, `NotesPayableCurrent`, `LongTermNotesPayable`, `OtherNotesPayable`, `NotesAndLoansPayable`, `LineOfCredit`, `LongTermLineOfCredit`, `LinesOfCreditCurrent`, `LoansPayable`, `LoansPayableToBank`, `LongTermLoansPayable`, `OtherLoansPayable`, `ConstructionLoan`, `ConvertibleDebt`, `ConvertibleNotesPayable`, `SubordinatedDebt`, `JuniorSubordinatedNotes`, `CommercialPaper`, `ShortTermBorrowings`, `OtherShortTermBorrowings`, `OtherLongTermDebt`, `OtherBorrowings`, `SecuredDebtRepurchaseAgreements`, `OtherSecuredFinancings`, `srt:BankLoans` |
+| `PropertyCosts` | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization`, `OtherCostOfOperatingRevenue`, `OperatingCostsAndExpenses`, `DirectOperatingCosts`, `DirectCostsOfLeasedAndRentedPropertyOrEquipment`, `CostOfOtherPropertyOperatingExpense`, `CostOfPropertyRepairsAndMaintenance`, `RealEstateTaxExpense`, `RealEstateTaxesAndInsurance`, `RealEstateInsurance`, `GeneralInsuranceExpense`, `UtilitiesOperatingExpense`, `OperatingLeaseExpense`, `OperatingLeaseInitialDirectCostExpenseOverTerm`, `OccupancyNet` |
+| `RealEstateDepreciation` | `DepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `CostOfGoodsAndServicesSoldDepreciationAndAmortization`, `CostDepreciationAmortizationAndDepletion`, `Depreciation`, `AmortizationOfIntangibleAssets`, `OtherDepreciationAndAmortization` |
+| `RealEstateImpairment` | `ImpairmentOfRealEstate`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `ImpairmentOfLongLivedAssetsHeldForUse` |
+| `RealEstateGains` | `GainsLossesOnSalesOfInvestmentRealEstate`, `GainLossOnSaleOfProperties`, `GainLossOnDispositionOfAssets1`, `GainLossOnDispositionOfAssets`, `GainLossOnSaleOfPropertyPlantEquipment`, `GainLossOnDispositionOfRealEstateDiscontinuedOperations` |
+| `RealEstatePurchases` | `PaymentsToAcquireRealEstate`, `PaymentsToAcquireCommercialRealEstate`, `PaymentsToAcquireResidentialRealEstate`, `PaymentsToAcquireRealEstateHeldForInvestment`, `PaymentsToAcquireOtherRealEstate`, `PaymentsToAcquireRealEstateAndRealEstateJointVentures`, `PaymentsToAcquireAndDevelopRealEstate`, `PaymentsToAcquireLand`, `PaymentsToAcquireBuildings` |
+| `RealEstateImprovements` | `PaymentsForCapitalImprovements`, `PaymentsToDevelopRealEstateAssets`, `PaymentsForConstructionInProcess`, `PaymentsForTenantImprovements`, `PaymentsForLeasingCosts`, `PaymentsForLeasingCostsCommissionsAndTenantImprovements`, `PaymentsToAcquireProductiveAssets`, `PaymentsToAcquirePropertyPlantAndEquipment`, `PaymentsToAcquireOtherPropertyPlantAndEquipment`, `PaymentsToAcquireOtherProductiveAssets`, `PaymentsToAcquireFurnitureAndFixtures` |
+| `RealEstateSales` | `ProceedsFromSaleOfRealEstateHeldforinvestment`, `ProceedsFromRealEstateAndRealEstateJointVentures`, `ProceedsFromSaleOfRealEstate`, `ProceedsFromSaleOfOtherRealEstate`, `ProceedsFromSaleOfPropertyHeldForSale`, `ProceedsFromSaleOfProductiveAssets`, `ProceedsFromSaleOfPropertyPlantAndEquipment`, `ProceedsFromSaleOfLandHeldForUse`, `ProceedsFromSaleOfBuildings` |
+
+`PropertyCosts` also leaves out each element with a line of depreciation, impairment, general and
+administrative expense, or interest below it. Such an element is a total of all expenses.
+
+The groups of the real estate template. All are open:
+
+| Group | Kind | Parent | Start | Closed |
+| ----- | ---- | ------ | ----- | ------ |
+| `real-estate-revenue` | breakdown | `Revenue` | | no |
+| `real-estate-net-income` | step | `NetIncome` | `Revenue` | no |
+| `real-estate-assets` | breakdown | `Assets` | | no |
+| `real-estate-liabilities` | breakdown | `Liabilities` | | no |
+| `real-estate-investing-cash-flow` | breakdown | `InvestingCashFlow` | | no |
+| `real-estate-financing-cash-flow` | breakdown | `FinancingCashFlow` | | no |
+
+- **Required concepts:** `RealEstateInvestments`. 197 of 210 10-Ks report it. The other 13, among them Camden and
+  Macerich, have no value of the listed elements.
+- **The step leads to `NetIncome`, not to `PretaxIncome`.** Only 101 of 210 report a pretax income, and 206
+  report a net income. So the layout leaves out `GrossProfit`, `OperatingIncome`, and `PretaxIncome`.
+- **Concepts without a row:** `PropertyPlantEquipment`, `ShortTermDebt`, `LongTermDebt`, and
+  `CapitalExpenditures`. `RealEstateInvestments`, `Borrowings`, and `RealEstateImprovements` hold their amounts. With a
+  row for property next to real estate, the two lines are more than `Assets` in 5 filings, among them
+  DiamondRock. Current subtotals have no row, as rule 6 of "Layout of a Template" says for a bank.
+- **Checks.** Each holds on the 10-Ks with both values:
+
+| Check | Terms | Relation | Whole | Holds in |
+| ----- | ----- | -------- | ----- | -------- |
+| `real-estate-property` | `RealEstateInvestments` | `AtMost` | `Assets` | 197 of 197 10-Ks |
+| `real-estate-borrowings` | `Borrowings` | `AtMost` | `Liabilities` | 187 of 188 |
+| `real-estate-rent` | `LeaseIncome` | `AtMost` | `Revenue` | 132 of 134 |
+
+- **The one failure of `real-estate-borrowings`** is Bluerock Homes Trust. Its linkbase adds `LongTermDebt` and
+  `LongTermDebtNoncurrent`, and both hold the same debt.
+- **Customer revenue gets no row.** With `CustomerRevenue` next to the rent, the two lines are more than
+  `Revenue` in 14 of 134 10-Ks. Hotels and other services land in "Other revenue".
+- **Known limit: no rent.** The part of `LeaseIncome` needs a filing without investment income and without
+  finance lease income. 12 of 210 10-Ks fail this, among them Vornado and W. P. Carey, and have no rental revenue.
+- **Known limit: debt under an element of the filer.** 22 of 210 10-Ks give no `Borrowings`. Some have
+  no debt. Others, such as Ventas and Brixmor, use an element of their own.
+- **Rent.** `LeaseIncome` is the rental revenue, and it covers operating leases. The two failures of
+  `real-estate-rent` are Camden and Agree Realty.
+- **Known limit: part of the property costs.** `PropertyCosts` of Kimco holds only its real estate taxes. Kimco
+  reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
+  for the list, so the amount stays in the other line.
+- **Known limit: overlapping assets.** The lines are more than `Assets` by 1% to 8% in 7 of 210 10-Ks, for
+  example Pebblebrook. No one checked which two lines overlap in each of them.
+
+The median other share of the 210 10-Ks, and the number with at most 25%:
+
+| Total | Before | With these lines | At most 25% |
+| ----- | ------ | ---------------- | ----------- |
+| `Assets` | 94% | 7% | 190 of 210 |
+| `Liabilities` | 100% | 11% | 150 of 209 |
+| `InvestingCashFlow` | 100% | 8% | 137 of 205 |
+| `FinancingCashFlow` | 8% | 8% | 143 of 204 |
+
+The other line of `real-estate-net-income` has a median of 16% of `Revenue`, on 196 10-Ks.
+
+The members in million USD, for the 10-K of 2025. An empty cell has no value:
+
+| Line | Realty Income | AvalonBay | BXP | Kimco |
+| ---- | ------------- | --------- | --- | ----- |
+| `LeaseIncome` | 5,437.3 | 3,033.7 | 3,236.0 | 2,121.4 |
+| `Revenue` | 5,749.4 | 3,040.7 | 3,482.3 | 2,140.1 |
+| `PropertyCosts` | 428.8 | 1,120.9 | 1,335.1 | 277.5 |
+| `RealEstateDepreciation` | 2,524.2 | 913.4 | 912.1 | 627.1 |
+| `SellingGeneralAdmin` | 202.6 | 86.7 | 168.8 | 133.0 |
+| `RealEstateImpairment` | 471.3 | 1.3 | 85.8 | 9.5 |
+| `InterestExpense` | 1,134.9 | 259.2 | 653.1 | 330.2 |
+| `RealEstateGains` | 177.6 | 335.7 | 176.7 | |
+| `EquityMethodIncome` | 13.3 | | −103.6 | 96.8 |
+| `IncomeTaxExpense` | 85.3 | −1.1 | | 1.0 |
+| Other line | −23.4 | 60.5 | −16.6 | −265.8 |
+| `NetIncome` | 1,069.8 | 1,056.6 | 384.0 | 592.8 |
+| `RealEstateInvestments` | 53,413.9 | 20,806.2 | 20,899.9 | 16,769.3 |
+| `Borrowings` | 26,771.3 | 8,588.9 | 16,609.5 | 8,185.9 |
+
+#### Lines of the Broker-Dealer
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1127 builds the lines, and STA-1134 builds the metrics.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `CommissionRevenue` | Commissions | `broker-net-revenue` | +1 | flow | `BrokerageCommissionsRevenue` |
+| `NetInterestIncome` | Net interest income | `broker-net-revenue`, shared | +1 | flow | As for the bank, with its group `net-interest-income` |
+| `NetRevenue` | Net revenue | `broker-pretax-income` | start | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
+| `CompensationExpense` | Compensation and benefits | `broker-pretax-income`, shared | −1 | flow | As for the bank |
+| `ClearingExpense` | Brokerage, clearing, and exchange fees | `broker-pretax-income` | −1 | flow | `FloorBrokerageExchangeAndClearanceFees` |
+| `TechnologyExpense` | Communications and technology | `broker-pretax-income` | −1 | flow | `CommunicationsAndInformationTechnology` |
+| `OccupancyExpense` | Occupancy | `broker-pretax-income`, shared | −1 | flow | As for the bank |
+| `SegregatedCash` | Cash and securities segregated for customers | `broker-dealer-assets` | +1 | balance | `CashAndSecuritiesSegregatedUnderFederalAndOtherRegulations`, `CashAndSecuritiesSegregatedUnderSecuritiesExchangeCommissionRegulation` |
+| `ReceivablesFromCustomers` | Receivables from customers | `broker-dealer-assets` | +1 | balance | `ReceivablesFromCustomers` |
+| `ReceivablesFromBrokers` | Receivables from brokers and clearing organizations | `broker-dealer-assets` | +1 | balance | `ReceivablesFromBrokersDealersAndClearingOrganizations` |
+| `SecuritiesBorrowed` | Securities borrowed | `broker-dealer-assets` | +1 | balance | `SecuritiesBorrowed` |
+| `ReverseRepurchaseAgreements` | Securities purchased under agreements to resell | `broker-dealer-assets` | +1 | balance | `SecuritiesPurchasedUnderAgreementsToResell` |
+| `TradingAssets` | Financial instruments owned | `broker-dealer-assets` | +1 | balance | `FinancialInstrumentsOwnedAtFairValue`, `SecurityOwnedAndSoldNotYetPurchasedFairValueSecurityOwned`, `TradingSecurities` |
+| `PayablesToCustomers` | Payables to customers | `broker-dealer-liabilities` | +1 | balance | `srt:PayablesToCustomers`, `PayablesToCustomers` |
+| `PayablesToBrokers` | Payables to brokers and clearing organizations | `broker-dealer-liabilities` | +1 | balance | `srt:PayablesToBrokerDealersAndClearingOrganizations`, `PayablesToBrokerDealersAndClearingOrganizations` |
+| `SecuritiesLoaned` | Securities loaned | `broker-dealer-liabilities` | +1 | balance | `SecuritiesLoaned` |
+| `RepurchaseAgreements` | Securities sold under agreements to repurchase | `broker-dealer-liabilities` | +1 | balance | `SecuritiesSoldUnderAgreementsToRepurchase` |
+| `TradingLiabilities` | Financial instruments sold, not yet purchased | `broker-dealer-liabilities` | +1 | balance | `FinancialInstrumentsSoldNotYetPurchasedAtFairValue`, `SecurityOwnedAndSoldNotYetPurchasedFairValueSecuritySoldNotYetPurchased` |
+| `AccruedCompensation` | Accrued compensation | `broker-dealer-liabilities` | +1 | balance | `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` |
+| `Borrowings` | Debt | `broker-dealer-liabilities`, shared | +1 | balance | As for real estate |
+| `NoncontrollingDistributions` | Distributions to noncontrolling interests | `broker-financing-cash-flow`, shared | −1 | flow | As for real estate |
+
+The groups of the broker-dealer template:
+
+| Group | Kind | Parent | Start | Closed |
+| ----- | ---- | ------ | ----- | ------ |
+| `net-interest-income` | breakdown | `NetInterestIncome` | | yes |
+| `broker-net-revenue` | breakdown | `NetRevenue` | | no |
+| `broker-pretax-income` | step | `PretaxIncome` | `NetRevenue` | no |
+| `broker-dealer-assets` | breakdown | `Assets` | | no |
+| `broker-dealer-liabilities` | breakdown | `Liabilities` | | no |
+| `broker-financing-cash-flow` | breakdown | `FinancingCashFlow` | | no |
+
+- **`srt` elements.** The FASB keeps the two payables in the SEC Reporting Taxonomy (`srt`) since the release of
+  2019. Filings before it use the `us-gaap` element, so both names are in the list. The rule `broker-assets` of
+  "Planned Template Rules" needs both names too.
+- **Required concepts:** `NetRevenue` and `CompensationExpense`. 10 of 10 and 9 of 10 10-Ks report them.
+- **`NetRevenue` replaces `Revenue` in the layout.** Four of the 10 report a revenue after interest expense.
+  StoneX reports `Revenues` of 132,378 million USD with the sales of its physical commodities, and a net revenue of
+  2,053 million. `Revenue` keeps its value in silver, and it has no row.
+- **Interest without a pair.** Jefferies reports only the interest expense. So `NetInterestIncome` has no value, and
+  the amount stays in the other line of `broker-net-revenue`.
+- **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
+  has no current subtotals.
+- **Checks.** Each holds on the 10-Ks with both values:
+
+| Check | Terms | Relation | Whole | Holds in |
+| ----- | ----- | -------- | ----- | -------- |
+| `broker-compensation` | `CompensationExpense` | `AtMost` | `NetRevenue` | 9 of 9 10-Ks |
+| `broker-borrowings` | `Borrowings` | `AtMost` | `Liabilities` | 9 of 9 |
+
+- **Small group.** 10 active companies have the template, so each share and count rests on few filings.
+- **Known limit: advisors.** LPL tags its largest cost, the pay of its advisors, with an element of its own.
+  `CompensationExpense` holds only its employees, and the other line is 13,413 million USD, or 79% of net revenue.
+- **Known limit: partnerships.** Edward Jones reports no pretax income element, so the step has no other line there.
+  TOP Financial reports none either.
+- **Known limit: two bases.** If a 10-K reports `RevenuesNetOfInterestExpense` and its 10-Qs only `Revenues`, the
+  derived fourth quarter mixes the two.
+- **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
+  `CommissionRevenue` has a value in 3 of 10 10-Ks.
+
+The median other share of the 10 10-Ks, and the number with at most 25%:
+
+| Total | Before | With these lines | At most 25% |
+| ----- | ------ | ---------------- | ----------- |
+| `Assets` | 84% | 14% | 6 of 10 |
+| `Liabilities` | 100% | 6% | 8 of 10 |
+| `InvestingCashFlow` | 26% | 26% | 5 of 10 |
+| `FinancingCashFlow` | 34% | 17% | 5 of 9 |
+
+`InvestingCashFlow` misses the target by one point. Its flow is at most 1.5% of `Assets` in 6 of 10 filings, and no element of
+its other line appears in more than 4 filings. So it gets no new line.
+
+The members in million USD, for the 10-K of fiscal year 2025. An empty cell has no value:
+
+| Line | Jefferies | Interactive Brokers | LPL | StoneX | Oppenheimer |
+| ---- | --------- | ------------------- | --- | ------ | ----------- |
+| `NetRevenue` | 7,343.8 | 6,205.0 | 16,989.5 | 2,052.8 | 1,638.1 |
+| `CompensationExpense` | 3,860.3 | 626.0 | 1,586.0 | 1,107.7 | 1,016.5 |
+| `ClearingExpense` | 489.2 | | 178.1 | 382.2 | 27.8 |
+| `TechnologyExpense` | 598.2 | | 85.8 | | 105.8 |
+| `OccupancyExpense` | 126.4 | | 577.2 | 55.7 | 63.7 |
+| Other line | −1,398.7 | −808.0 | −13,412.7 | −98.4 | −213.1 |
+| `PretaxIncome` | 871.0 | 4,771.0 | 1,149.5 | 408.8 | 211.2 |
+| `PayablesToCustomers` | 5,216.7 | 154,336.0 | 2,308.3 | 19,864.1 | 393.7 |
+| `Borrowings` | 20,549.0 | 19.0 | 7,258.7 | 1,941.0 | 76.8 |
+| `Liabilities` | 65,369.7 | 182,768.0 | 13,148.3 | 42,890.6 | 2,725.4 |
+
+The counts of these two sections were measured on 2027-01-02, on the latest 10-K of each active company in the SEC
+Notes files of November 2025 to October 2026. The planned template rules chose the companies.
+
 #### Shared Lines of the Utility, Oil and Gas, and Health Plan Templates
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
 > STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the lines. The first of them
 > to merge also builds this shared part.
 
@@ -3062,14 +3305,26 @@ Their companies report one total of costs, and seldom a gross profit. So the inc
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| `TotalCosts` | Total costs and expenses | `operating-income-from-costs` | −1 | flow | `CostsAndExpenses`, `BenefitsLossesAndExpenses`, `UtilitiesOperatingExpense`. Part: `OperatingExpenses`, only if the filing reports no `GrossProfit`, no `CostOfRevenue`, and no `CostOfGoodsAndServicesSold` |
-| `CostOfProductsAndServices` | Cost of products and services | `total-costs` | +1 | flow | `CostOfGoodsAndServicesSold` |
-| `AdministrativeExpense` | Administrative expense | `total-costs` | +1 | flow | `SellingGeneralAndAdministrativeExpense`, `GeneralAndAdministrativeExpense` |
-| `TaxesOtherThanIncome` | Taxes other than income taxes | `total-costs` | +1 | flow | `ProductionTaxExpense`, `TaxesExcludingIncomeAndExciseTaxes`, `UtilitiesOperatingExpenseTaxes`, `TaxesOther` |
-| `DepreciationExpense` | Depreciation, depletion, and amortization | `total-costs` | +1 | flow | `UtilitiesOperatingExpenseDepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAndAmortization` |
-| `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `combined-current-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrent`, only if the filing reports no `AccountsPayableCurrent` and no `AccruedLiabilitiesCurrent` |
-| `CurrentLongTermDebt` | Current part of long-term debt | `combined-current-liabilities` | +1 | balance | `LongTermDebtCurrent`, only if the filing reports no `DebtCurrent` and no `LongTermDebtAndCapitalLeaseObligationsCurrent` |
+| `TotalCosts` | Total costs and expenses | `operating-income-from-costs` | −1 | flow | Statement sum, see below |
+| `CostOfSales` | Cost of sales | `total-costs` | +1 | flow | Statement sum, see below |
+| `SellingGeneralAdmin` | Administrative expense | `total-costs`, shared | +1 | flow | As for every company |
+| `TaxesOtherThanIncome` | Taxes other than income taxes | `total-costs` | +1 | flow | Statement sum, see below |
+| `DepreciationExpense` | Depreciation, depletion, and amortization | `total-costs` | +1 | flow | Statement sum, see below |
+| `TotalProperty` | Property, with utility plant and oil and gas property | `property` | +1 | balance | Statement sum, see below |
+| `CurrentPayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `combined-current-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrent`, only if the filing reports no `AccountsPayableCurrent` and no `AccruedLiabilitiesCurrent` |
+| `CurrentBorrowings` | Debt, current | `combined-current-liabilities` | +1 | balance | The elements of `Borrowings` below `LiabilitiesCurrent` |
+| `NoncurrentBorrowings` | Debt, noncurrent | `noncurrent-debt` | +1 | balance | The other elements of `Borrowings` |
 | `AssetRetirementObligations` | Asset retirement obligations | `asset-retirement` | +1 | balance | `AssetRetirementObligationsNoncurrent` |
+
+The elements of each statement sum:
+
+| Concept | Elements |
+| ------- | -------- |
+| `TotalCosts` | `CostsAndExpenses`, `BenefitsLossesAndExpenses`, `UtilitiesOperatingExpense`, `OperatingExpenses`, `OperatingCostsAndExpenses`, `CostOfRevenue`, `CostOfGoodsAndServicesSold` |
+| `CostOfSales` | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization`, `UtilitiesOperatingExpenseProductsAndServices` |
+| `TaxesOtherThanIncome` | `ProductionTaxExpense`, `TaxesExcludingIncomeAndExciseTaxes`, `UtilitiesOperatingExpenseTaxes`, `TaxesOther`, `RealEstateTaxExpense` |
+| `DepreciationExpense` | The elements of `RealEstateDepreciation`, and `UtilitiesOperatingExpenseDepreciationAndAmortization`, `ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion`, `ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions`, `DepletionOfOilAndGasProperties` |
+| `TotalProperty` | `PropertyPlantAndEquipmentNet`, `PublicUtilitiesPropertyPlantAndEquipmentNet`, `OilAndGasPropertySuccessfulEffortMethodNet`, `OilAndGasPropertyFullCostMethodNet` |
 
 The shared groups. All are open:
 
@@ -3078,65 +3333,70 @@ The shared groups. All are open:
 | `operating-income-from-costs` | step | `OperatingIncome` | `Revenue` | all three |
 | `total-costs` | breakdown | `TotalCosts` | | all three |
 | `combined-current-liabilities` | breakdown | `CurrentLiabilities` | | all three |
+| `noncurrent-debt` | breakdown | `NonCurrentLiabilities` | | all three |
+| `property` | breakdown | `NonCurrentAssets` | | `utility`, `oil_gas` |
 | `asset-retirement` | breakdown | `NonCurrentLiabilities` | | `utility`, `oil_gas` |
 
-- **Proof of a cost line.** `TotalCosts` and each child of it count only if the calculation of the filer subtracts
-  the element on the way to one of these totals: operating income, pretax income, or net income. Without the
-  proof, a value of a note or of the cash flow statement takes the place of the line:
-  - Devon tags 14,507 million USD as `CostsAndExpenses` in a note. Its income statement has 13,722, in an
-    extension element.
-  - Duke Energy has 7,704 million USD of `DepreciationDepletionAndAmortization` in its cash flow statement. Its
-    income statement has 6,324, in an extension element.
-
-  `StandardizeFiling` already passes the arcs of the calculation to `core::filed_sum`. All 161 10-Ks below have
-  arcs. A filing without arcs gets no cost line.
-- **One element, two concepts.** `SellingGeneralAndAdministrativeExpense` also gives `SellingGeneralAdmin`, and
-  `BenefitsLossesAndExpenses` names a concept of the insurer. A concept has one place, so each needs a second
-  concept here. [ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md) does the same
-  for interest expense.
+- **Statement sums.** The cost lines, the property, and the debt follow "Shared Lines and Statement Sums". The income
+  sums have the income roots of that section, and `TotalProperty` has the root `Assets`. So a value of a note or of the cash flow
+  statement does not take the place of a line. Devon tags 14,507 million USD as `CostsAndExpenses` in a note, and its
+  income statement has 13,722 in an extension element. All 161 10-Ks below have a calculation linkbase.
+- **No own rule.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
+  64 of 70 utilities, 48 of 55 oil and gas companies, and 8 of 9 health plans. The statement sum gives it in 67 of 75, 50 of 59, and 9 of
+  10. It also names more of the costs, as the table of shares shows.
+- **Debt.** `Borrowings` is all debt, as for real estate. The two lines split it at `LiabilitiesCurrent`, so they always add up to
+  it. These templates keep their current subtotals, and one line cannot stand in both. `Borrowings` itself has no row here.
+- **Concepts without a row:** `ShortTermDebt` and `LongTermDebt`, and for `utility` and `oil_gas` also
+  `PropertyPlantEquipment`. The sums hold their amounts.
+- **`CostOfSales` is not `CostOfRevenue`.** With `CostOfRevenue` as a shared line, 33 of 78 utilities have at most 25% of their costs
+  without a name. With the sum, 41 have.
 - **Layout.** `operating-income-from-costs` replaces the items and other lines of `gross-profit`,
   `operating-income`, and `operating-expenses`, as rule 4 of "Layout of a Template" does for a bank.
-  `OperatingIncome` and the lines below it stay. Breakdowns of one template that share a parent join and give one
+  The shared line `SellingGeneralAdmin` stands below `TotalCosts`. `OperatingIncome` and the lines below it stay. Breakdowns of one template that share a parent join and give one
   other line, also if `statement::groups()` has no group for the parent.
 - **The step is open.** A gain on a sale can stand between the costs and the operating income. For Duke Energy it is
   45 million USD, and for NextEra Energy 260.
-- **Required concept:** `TotalCosts`, for each of the three templates. 73 of 80 utilities, 62 of 71 oil and gas
-  companies, and 9 of 10 health plans report it.
+- **Required concept:** `TotalCosts`, for each of the three templates. 78 of 80 utilities, 67 of 71 oil and gas
+  companies, and 10 of 10 health plans have it.
 
 The median other share, before and after the lines of the template:
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` | `TotalCosts` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- | ------------ |
-| `utility` | 80 | 24%, then 9% | 35%, then 20% | 4%, then 4% | 5%, then 5% | 44% after |
-| `oil_gas` | 71 | 53%, then 8% | 57%, then 21% | 8%, then 3% | 15%, then 15% | 52% after |
-| `health_plan` | 10 | 36%, then 22% | 66%, then 24% | 7%, then 7% | 10%, then 10% | 1% after |
+| `utility` | 80 | 24%, then 9% | 35%, then 14% | 4%, then 4% | 5%, then 5% | 16% after |
+| `oil_gas` | 71 | 53%, then 8% | 57%, then 11% | 8%, then 3% | 15%, then 15% | 30% after |
+| `health_plan` | 10 | 36%, then 22% | 66%, then 24% | 7%, then 7% | 10%, then 10% | 3% after |
 
-- **Target.** The four totals meet the target of 25% in each template. `TotalCosts` is no total of the target.
-  It stays high for utilities and for oil and gas companies, because many cost lines have only extension elements.
+- **Target.** The four totals meet the target of 25% in each template. `TotalCosts` is no total of the target. For oil and gas it
+  stays at 30%, because 27 companies tag their production cost with an element for rent ("Lines of the Oil and Gas Company").
 - **Small sample.** With 10 health plans, one filing can move the median by several points.
 - **The cash flow shares are estimates.** The count adds the filed lines of the capital expenditures, and it does
   not run the filed sum of the product. It counts some purchases twice. The lines are more than the total in 38 of 80
   utilities and 32 of 66 oil and gas companies. So the shares are too low by an amount that no one measured.
-- **The other line is negative** for `Assets` of American Water, and for `Liabilities` of Tucson Electric Power,
-  HighPeak Energy, and Kosmos Energy. American Water files 37,955 million USD of plant, more than its
-  total assets of 35,442.
+- **The other line is negative** for `Assets` of Gran Tierra Energy, and for `Liabilities` of HighPeak Energy and Kosmos Energy. The linkbase
+  of Gran Tierra adds its property and the oil and gas property in it, so the amount counts twice.
+- **Negative other line of `TotalCosts`:** Genie Energy, OGE Energy, American States Water, Eversource Energy, and SM Energy. One line
+  holds a part of another line, or the sum leaves out a cost. No check finds them.
+- **Known limit: no property.** American Electric Power and Otter Tail report property, but their linkbase does not place the
+  listed elements below `Assets`. They get no `TotalProperty`.
+- **Known limit: one total under two elements.** The linkbase of Ovintiv and of IDACORP holds the same costs under two elements, so
+  `TotalCosts` is twice the amount.
 
 The counts read the latest 10-K of each company in the Notes data sets of November 2025 to October 2026. The rules
 of "Planned Template Rules" select the companies. The shares read values without dimensions.
 
 #### Lines of the Utility
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
 > STA-1131 builds the lines.
 
 The template has the shared lines above and these:
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| `FuelAndPurchasedPower` | Fuel and purchased power | `utility-costs` | +1 | flow | Sum of the filed lines: `UtilitiesOperatingExpenseFuelUsed` else `FuelCosts`, `UtilitiesOperatingExpensePurchasedPower`, `UtilitiesOperatingExpenseGasAndPetroleumPurchased` |
-| `OperationsAndMaintenance` | Operations and maintenance | `utility-costs` | +1 | flow | `UtilitiesOperatingExpenseMaintenanceAndOperations`, `UtilitiesOperatingExpenseMaintenanceOperationsAndOtherCostsAndExpenses` |
+| `FuelAndPurchasedPower` | Fuel and purchased power | `utility-costs` | +1 | flow | Statement sum: `UtilitiesOperatingExpenseFuelUsed`, `FuelCosts`, `UtilitiesOperatingExpensePurchasedPower`, `UtilitiesOperatingExpensePurchasedPowerUnderLongTermContracts`, `UtilitiesOperatingExpenseGasAndPetroleumPurchased`, `CostOfPurchasedWater` |
+| `OperationsAndMaintenance` | Operations and maintenance | `utility-costs` | +1 | flow | Statement sum: `UtilitiesOperatingExpenseMaintenanceAndOperations`, `UtilitiesOperatingExpenseMaintenanceOperationsAndOtherCostsAndExpenses`, `UtilitiesOperatingExpenseOperations`, `UtilitiesOperatingExpenseMaintenance`, `UtilitiesOperatingExpenseOther`, `CostMaintenance`, `OtherCostAndExpenseOperating` |
 | `RegulatoryAssetsCurrent` | Regulatory assets, current | `utility-current-assets` | +1 | balance | `RegulatoryAssetsCurrent` |
-| `UtilityPlant` | Utility plant, net | `utility-noncurrent-assets` | +1 | balance | `PublicUtilitiesPropertyPlantAndEquipmentNet`, with the condition below |
 | `RegulatoryAssetsNoncurrent` | Regulatory assets, noncurrent | `utility-noncurrent-assets` | +1 | balance | `RegulatoryAssetsNoncurrent` |
 | `RegulatoryLiabilitiesCurrent` | Regulatory liabilities, current | `utility-current-liabilities` | +1 | balance | `RegulatoryLiabilityCurrent` |
 | `RegulatoryLiabilitiesNoncurrent` | Regulatory liabilities, noncurrent | `utility-noncurrent-liabilities` | +1 | balance | `RegulatoryLiabilityNoncurrent` |
@@ -3152,57 +3412,56 @@ The groups of the utility template. All are open:
 | `utility-noncurrent-liabilities` | breakdown | `NonCurrentLiabilities` | |
 
 - **Required concept:** `TotalCosts`.
-- **`UtilityPlant` counts only as its own line.** It counts if the filing reports no `PropertyPlantAndEquipmentNet`, or
-  if the plant is at least twice that value. A part cannot be larger than its whole, so a larger plant stands next to the property. Entergy
-  reports 52,855 million USD of plant and 482 of other property. Duke Energy reports 129,959 under both elements, so it
-  gets only `PropertyPlantEquipment`. The factor of 2 covers Pinnacle West, whose plant is 13% above its property total.
+- **`OtherCostAndExpenseOperating`** is the operations and maintenance cost for most utilities that use it, such as Sempra, WEC Energy, and
+  Alliant Energy. Their own labels say so. Without it, the median share of the costs without a name is 26% in place of 16%. For
+  Pinnacle West, the element holds only a small other cost.
 - **Known limit.** Many utilities tag their fuel only with an extension element or by segment. 33 of 80 have a value.
   Duke Energy, NextEra Energy, and Xcel Energy have none, and the amount stays in the other line.
 - **Known limit.** `UtilitiesOperatingExpenseTaxes` does not name its taxes, so it can hold income taxes.
-- **Known limit.** ONE Gas files costs of goods sold that are more than its total costs. The other line is negative there.
+- **Known limit.** Some utilities tag their energy cost as a cost of sales, such as Pinnacle West and NiSource. It stands in
+  `CostOfSales`, not in `FuelAndPurchasedPower`.
 - **Not in the set.** Pension liabilities and decommissioning funds are not needed for the target.
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
-| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 64 of 70 10-Ks |
-| `utility-fuel`: `FuelAndPurchasedPower` and `TotalCosts` | `AtMost` | 32 of 32 |
-| `utility-operations`: `OperationsAndMaintenance` and `TotalCosts` | `AtMost` | 46 of 46 |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 67 of 75 10-Ks |
+| `utility-fuel`: `FuelAndPurchasedPower` and `TotalCosts` | `AtMost` | 33 of 33 |
+| `utility-operations`: `OperationsAndMaintenance` and `TotalCosts` | `AtMost` | 63 of 63 |
 
-The six exceptions of the step are Duke Energy, NextEra Energy, IDACORP, Otter Tail, Artesian Resources, and
+The eight exceptions of the step are Duke Energy, NextEra Energy, IDACORP, Otter Tail, NiSource, OGE Energy, Genie Energy, and
 Watermark. The two `AtMost` rows become a `TemplateCheck`.
 
 The members in million USD, for the 10-K of 2025. A dash means no value:
 
 | Filing | `Revenue` | Fuel | Operations | Other taxes | `DepreciationExpense` | `TotalCosts` | `OperatingIncome` |
 | ------ | --------- | ---- | ---------- | ----------- | --------------------- | ------------ | ----------------- |
-| Duke Energy | 32,237 | – | 6,698 | 1,597 | – | 23,656 | 8,626 |
+| Duke Energy | 32,237 | – | 6,698 | 1,597 | 6,324 | 23,656 | 8,626 |
 | NextEra Energy | 27,412 | – | 5,399 | 2,469 | – | 19,392 | 8,280 |
 | Xcel Energy | 14,669 | – | 2,732 | 686 | 2,953 | 12,086 | 2,583 |
-| Entergy | 12,947 | 3,600 | 3,055 | 819 | – | 9,744 | 3,202 |
+| Entergy | 12,947 | 3,600 | 3,055 | 819 | 2,078 | 9,744 | 3,202 |
 | Portland General Electric | 3,576 | 1,411 | 450 | 190 | 578 | 3,021 | 555 |
 
-| Filing | `Assets` | Property or plant | Regulatory assets, current and noncurrent | Regulatory liabilities, current and noncurrent | `AssetRetirementObligations` |
-| ------ | -------- | ----------------- | ----------------------------------------- | ---------------------------------------------- | ---------------------------- |
-| Duke Energy | 195,736 | 129,959 | 1,934 and 14,379 | 1,271 and 15,682 | 9,046 |
-| NextEra Energy | 212,721 | 156,197 | 433 and 5,639 | 356 and 11,474 | 3,669 |
-| Xcel Energy | 81,371 | 65,639 | 529 and 2,998 | 714 and 6,277 | 3,888 |
-| Entergy | 71,891 | 482 and 52,855 | – and 5,006 | – and 3,912 | 4,948 |
-| Portland General Electric | 13,230 | 10,993 | 168 and 619 | 73 and 1,490 | 299 |
+| Filing | `Assets` | `TotalProperty` | Regulatory assets, current and noncurrent | Regulatory liabilities, current and noncurrent | `CurrentBorrowings` | `NoncurrentBorrowings` |
+| ------ | -------- | --------------- | ----------------------------------------- | ---------------------------------------------- | ------------------- | ---------------------- |
+| Duke Energy | 195,736 | 129,959 | 1,934 and 14,379 | 1,271 and 15,682 | 9,728 | 80,108 |
+| NextEra Energy | 212,721 | 156,197 | 433 and 5,639 | 356 and 11,474 | 6,063 | 89,556 |
+| Xcel Energy | 81,371 | 65,639 | 529 and 2,998 | 714 and 6,277 | 1,550 | 31,832 |
+| Entergy | 71,891 | 53,336 | – and 5,006 | – and 3,912 | 3,033 | 27,902 |
+| Portland General Electric | 13,230 | 10,993 | 168 and 619 | 73 and 1,490 | 0 | 4,662 |
 
 #### Lines of the Oil and Gas Company
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
 > STA-1132 builds the lines.
 
 The template has the shared lines above and these:
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| `ProductionCosts` | Production costs | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsProductionOrLiftingCosts` |
-| `TransportationCosts` | Gathering and transportation | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsTransportationCosts` |
-| `ExplorationExpense` | Exploration expense | `oil-gas-costs` | +1 | flow | `ExplorationExpense` |
-| `PropertyImpairment` | Impairment | `oil-gas-costs` | +1 | flow | `ImpairmentOfOilAndGasProperties`, `AssetImpairmentCharges` |
-| `OilGasProperty` | Oil and gas property, net | `oil-gas-noncurrent-assets` | +1 | balance | `OilAndGasPropertySuccessfulEffortMethodNet`, `OilAndGasPropertyFullCostMethodNet`, with the condition below |
+| `ProductionCosts` | Production costs | `oil-gas-costs` | +1 | flow | Statement sum: `ResultsOfOperationsProductionOrLiftingCosts`, `ProductionCosts`, `DirectOperatingCosts` |
+| `TransportationCosts` | Gathering and transportation | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsTransportationCosts`, as a statement sum of one element |
+| `ExplorationExpense` | Exploration expense | `oil-gas-costs` | +1 | flow | Statement sum: `ExplorationExpense`, `ExplorationAbandonmentAndImpairmentExpense`, `ExplorationCosts`, `ResultsOfOperationsExplorationExpense`, `ResultsOfOperationsDryHoleCosts` |
+| `PropertyImpairment` | Impairment | `oil-gas-costs` | +1 | flow | Statement sum: `ImpairmentOfOilAndGasProperties`, `ResultsOfOperationsImpairmentOfOilAndGasProperties`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsHeldForUse`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `UtilitiesOperatingExpenseImpairments` |
 | `PropertySaleProceeds` | Proceeds from sales of property | `oil-gas-investing-cash-flow` | +1 | flow | `ProceedsFromSaleOfOilAndGasPropertyAndEquipment`, `ProceedsFromSaleOfProductiveAssets`, `ProceedsFromSaleOfPropertyPlantAndEquipment` |
 
 The groups of the oil and gas template. All are open:
@@ -3210,29 +3469,30 @@ The groups of the oil and gas template. All are open:
 | Group | Kind | Parent | Start |
 | ----- | ---- | ------ | ----- |
 | `oil-gas-costs` | breakdown | `TotalCosts` | |
-| `oil-gas-noncurrent-assets` | breakdown | `NonCurrentAssets` | |
 | `oil-gas-investing-cash-flow` | breakdown | `InvestingCashFlow` | |
 
 - **Required concept:** `TotalCosts`.
-- **`OilGasProperty` follows the condition of `UtilityPlant`.** It counts without `PropertyPlantAndEquipmentNet`, or if it is
-  at least twice that value. 27 of 71 companies get the line. Permian Resources reports 16,249 million USD of it and 57
-  of other property. Devon reports 23,731 inside its property of 25,419, so it gets no second line.
-- **Exploration, transportation, and production costs barely change the other share.** They carry the story of the template.
-- **Known limit.** 9 of 71 companies have `ProductionCosts`. 27 companies, such as EOG and Diamondback, tag this cost with
-  `OperatingLeaseExpense`, an element for the rent of a lessee. The line does not read it, so the amount stays in
-  the other line. This is an open point for the lead.
+- **`TotalProperty` holds the oil and gas property.** Permian Resources reports it next to 57 million USD of other property, and the sum adds
+  both. Devon reports it inside its property of 25,419, so the sum takes only the total.
+- **Transportation costs** do not change the median other share. They carry the story of the template.
+- **Known limit and open point.** 27 of 71 companies, such as EOG and Diamondback, use `OperatingLeaseExpense` in their costs. It is a
+  standard element for the rent of a lessee. 26 of the 27 label it as a cost of production, such as "Lease and Well". Ring Energy labels it as
+  rent. `ProductionCosts` does not read it, because it gives a standard element another meaning. With it, the costs without a name fall
+  from 30% to 15%, and 40 of 67 companies in place of 24 are at most at 25%. The lead decides.
+- **Known limit.** Gathering and processing has no standard element of its own. Filers use extension elements or a cost of
+  sales.
 - **Known limit.** Devon tags its total costs with an extension element and reports no operating income. It has no
   `TotalCosts`, so its cost lines have no parent value and no other line.
 - **Known limit.** Derivative gains can stand in revenue, in costs, or below operating income. No line names them.
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
-| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 48 of 55 10-Ks |
-| `oil-gas-depletion`: `DepreciationExpense` and `TotalCosts` | `AtMost` | 44 of 44 |
-| `oil-gas-production`: `ProductionCosts` and `TotalCosts` | `AtMost` | 8 of 8 |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 50 of 59 10-Ks |
+| `oil-gas-depletion`: `DepreciationExpense` and `TotalCosts` | `AtMost` | 65 of 65 |
+| `oil-gas-production`: `ProductionCosts` and `TotalCosts` | `AtMost` | 12 of 12 |
 
-The seven exceptions of the step are Chord Energy, VAALCO Energy, PEDEVCO, Barnwell Industries, BKV, Reserve Petroleum, and
-HighPeak Energy. The two `AtMost` rows become a `TemplateCheck`.
+The nine exceptions of the step are Chord Energy, VAALCO Energy, PEDEVCO, Barnwell Industries, BKV, Reserve Petroleum, HighPeak
+Energy, Ovintiv, and Trio Petroleum. The two `AtMost` rows become a `TemplateCheck`.
 
 The members in million USD, for the 10-K of 2025. A dash means no value:
 
@@ -3241,45 +3501,46 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 | Devon Energy | 17,188 | 3,567 | – | – | 3,595 | 254 | 492 | – | – |
 | EOG Resources | 22,632 | – | – | – | 4,461 | 843 | 820 | 16,247 | 6,385 |
 | Diamondback Energy | 15,026 | – | – | 851 | 5,038 | 3,652 | 288 | 13,760 | 1,266 |
-| Coterra Energy | 7,645 | – | 1,089 | 366 | 2,370 | – | 323 | 5,198 | 2,452 |
+| Coterra Energy | 7,645 | 1,023 | 1,089 | 366 | 2,370 | – | 323 | 5,198 | 2,452 |
 
-| Filing | `Assets` | `PropertyPlantEquipment` | `OilGasProperty` | `AssetRetirementObligations` |
-| ------ | -------- | ------------------------ | ---------------- | ---------------------------- |
-| Devon Energy | 31,599 | 25,419 | – | 863 |
-| EOG Resources | 51,799 | 42,341 | – | 1,521 |
-| Diamondback Energy | 71,059 | 68,621 | – | 511 |
-| Permian Resources | 17,912 | 57 | 16,249 | 167 |
+| Filing | `Assets` | `TotalProperty` | `CurrentBorrowings` | `NoncurrentBorrowings` | `AssetRetirementObligations` |
+| ------ | -------- | --------------- | ------------------- | ---------------------- | ---------------------------- |
+| Devon Energy | 31,599 | 25,419 | 998 | 7,391 | 863 |
+| EOG Resources | 51,799 | 42,341 | 27 | 7,909 | 1,521 |
+| Diamondback Energy | 71,059 | 68,621 | 763 | 13,726 | 511 |
+| Permian Resources | 17,912 | 16,306 | – | 3,546 | 167 |
 
 #### Lines of the Health Plan
 
-> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not built.
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
 > STA-1133 builds the lines.
 
-The template has the shared lines above, except `AssetRetirementObligations`, and these:
+The template has the shared lines above, except `AssetRetirementObligations` and `TotalProperty`, and these:
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| `MedicalCosts` | Medical costs | `health-plan-costs` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet` |
+| `MedicalCosts` | Medical costs | `health-plan-costs` | +1 | flow | `PolicyholderBenefitsAndClaimsIncurredNet`, as a statement sum of one element |
 | `CombinedReceivables` | Receivables | `health-plan-current-assets` | +1 | balance | `AccountsAndOtherReceivablesNetCurrent`, `ReceivablesNetCurrent`, only if the filing reports no `AccountsReceivableNetCurrent` |
 | `LongTermInvestments` | Long-term investments | `health-plan-noncurrent-assets` | +1 | balance | `LongTermInvestments`, `AvailableForSaleSecuritiesDebtSecuritiesNoncurrent` |
-| `MedicalClaimsPayable` | Medical claims payable | `health-plan-current-liabilities` | +1 | balance | `LiabilityForClaimsAndClaimsAdjustmentExpense` |
+| `UnpaidClaims` | Medical claims payable | `health-plan-current-liabilities`, shared | +1 | balance | As for the insurer |
 
 The groups of the health plan template. All are open:
 
 | Group | Kind | Parent | Start |
 | ----- | ---- | ------ | ----- |
-| `insurer-revenue` | breakdown | `Revenue` | |
+| `health-plan-revenue` | breakdown | `Revenue` | |
 | `health-plan-costs` | breakdown | `TotalCosts` | |
 | `health-plan-current-assets` | breakdown | `CurrentAssets` | |
 | `health-plan-noncurrent-assets` | breakdown | `NonCurrentAssets` | |
 | `health-plan-current-liabilities` | breakdown | `CurrentLiabilities` | |
 
-- **`insurer-revenue` is the group of the insurer.** The health plan lists it too, so `PremiumsEarned`, `NetInvestmentIncome`,
-  `CustomerRevenue`, and `LeaseIncome` keep their aliases and their place.
+- **Shared with the insurer.** `PremiumsEarned`, `NetInvestmentIncome`, `CustomerRevenue`, and `LeaseIncome` are shared lines of a group of
+  the health plan, `health-plan-revenue`, with their weights and aliases. `UnpaidClaims` is one too. A health plan pays its claims
+  within a year, so the line stands in current liabilities here.
 - **Required concept:** `TotalCosts`.
-- **Medical costs and medical claims payable** need their own concepts, because the concepts of the insurer stand below other parents.
-  A health plan pays its claims within a year, so the claims stand in current liabilities.
-- **Known limit.** Molina tags its medical costs as `CostOfGoodsAndServicesSold`. They stand in "Cost of products and services".
+- **`MedicalCosts` is not `PolicyholderBenefitsAndClaims`.** The second alias of that concept is a value of a note. As a shared line, it
+  repeats the cost of sales of Molina, and the lines are then 84% more than its total costs.
+- **Known limit.** Molina tags its medical costs as `CostOfGoodsAndServicesSold`. They stand in "Cost of sales".
 - **Known limit.** Centene reports no `PremiumsEarnedNet`. Its `CustomerRevenue` of 174,581 million USD holds the premiums.
 - **Known limit.** UnitedHealth tags its investment income as `InvestmentIncomeInterestAndDividend`, which is no alias of
   `NetInvestmentIncome`. The 3,920 million USD stand in "Other revenue".
@@ -3287,28 +3548,29 @@ The groups of the health plan template. All are open:
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
-| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 8 of 9 10-Ks |
+| `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 9 of 10 10-Ks |
 | `health-plan-medical-costs`: `MedicalCosts` and `TotalCosts` | `AtMost` | 7 of 7 |
-| `health-plan-claims-payable`: `MedicalClaimsPayable` and `CurrentLiabilities` | `AtMost` | 8 of 8 |
+| `health-plan-claims-payable`: `UnpaidClaims` and `CurrentLiabilities` | `AtMost` | 8 of 8 |
 
 Elevance Health is the exception of the step. Its total of costs includes the interest and leads to the pretax income of 6,710. The
 7,199 million USD of `OperatingIncomeLoss` are not on its income statement. The two `AtMost` rows become a `TemplateCheck`.
 
 The members in million USD, for the 10-K of 2025. A dash means no value:
 
-| Filing | `Revenue` | `PremiumsEarned` | `MedicalCosts` | Products and services | Administrative | `TotalCosts` | `OperatingIncome` |
+| Filing | `Revenue` | `PremiumsEarned` | `MedicalCosts` | `CostOfSales` | Administrative | `TotalCosts` | `OperatingIncome` |
 | ------ | --------- | ---------------- | -------------- | --------------------- | -------------- | ------------ | ----------------- |
 | UnitedHealth | 447,567 | 352,229 | 313,995 | 50,655 | 59,592 | 428,603 | 18,964 |
 | Elevance Health | 199,125 | 164,639 | 148,223 | 21,178 | 20,984 | 192,415 | 7,199 |
 | Cigna | 274,900 | 40,261 | 34,349 | 214,991 | 14,617 | 265,700 | 9,200 |
 | Humana | 129,664 | 122,825 | 110,812 | – | 15,450 | 126,960 | 2,704 |
 
-| Filing | `Assets` | `LongTermInvestments` | `CurrentLiabilities` | `MedicalClaimsPayable` | `PayablesAndAccruedLiabilities` |
-| ------ | -------- | --------------------- | -------------------- | ---------------------- | ------------------------------- |
-| UnitedHealth | 309,581 | 54,251 | 114,897 | 39,337 | 38,032 |
-| Elevance Health | 121,494 | 1,121 | 41,035 | 17,084 | 7,322 |
-| Cigna | 157,919 | 18,471 | 56,342 | – | – |
-| Humana | 48,909 | 493 | 16,346 | 9,967 | 5,717 |
+| Filing | `Assets` | `LongTermInvestments` | `UnpaidClaims` | `CurrentPayablesAndAccruedLiabilities` | `CurrentBorrowings` | `NoncurrentBorrowings` |
+| ------ | -------- | --------------------- | -------------- | -------------------------------------- | ------------------- | ---------------------- |
+| UnitedHealth | 309,581 | 54,251 | 39,337 | 38,032 | 6,069 | 72,320 |
+| Elevance Health | 121,494 | 1,121 | 17,084 | 7,322 | 1,249 | 30,797 |
+| Cigna | 157,919 | 18,471 | – | – | 592 | 30,871 |
+| Humana | 48,909 | 493 | 9,967 | 5,717 | 0 | 12,369 |
+
 
 #### Layout of a Template
 
@@ -3348,6 +3610,14 @@ The layout of a statement comes from the groups of its template. Seven rules joi
 7. **Short-term investments of an insurer.** `ShortTermInvestments` is no row and no term, because
    `Investments` holds them. The negative other check leaves it out too. If an insurer reports no
    `Investments`, the other line holds the amount.
+
+**Real estate and the broker-dealer** follow these rules too, and their lists are planned:
+
+- Rule 4 covers `real-estate-net-income`, from `Revenue` to `NetIncome`, and `broker-pretax-income`, from
+  `NetRevenue` to `PretaxIncome`. The layout of real estate also leaves out `PretaxIncome`, and that of a
+  broker-dealer leaves out `Revenue`.
+- Rule 6 covers both templates.
+- A shared line is a row of the group that shares it, and has no second row.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.
@@ -3396,6 +3666,39 @@ Net income
   Attributable to noncontrolling interests
   Other comprehensive income
 Comprehensive income
+```
+
+The planned income statement of a real estate company, down to the net income:
+
+```text
+  Rental revenue
+  Other revenue
+Revenue
+  Property operating costs
+  Depreciation and amortization
+  General and administrative
+  Impairment
+  Interest expense
+  Gains on sales of real estate
+  Income of joint ventures
+  Income tax expense
+  Other items
+Net income
+```
+
+The planned income statement of a broker-dealer, down to the pretax income:
+
+```text
+  Commissions
+  Net interest income
+  Other revenue
+Net revenue
+  Compensation and benefits
+  Brokerage, clearing, and exchange fees
+  Communications and technology
+  Occupancy
+  Other items
+Pretax income
 ```
 
 The assets and liabilities of a bank:
