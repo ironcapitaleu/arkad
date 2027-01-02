@@ -59,8 +59,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
      meaning, if its label says that it is the income before the income tax. The net income available to common
-     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners. It also
-     replaces a filed `NetIncomeLoss` that holds the net income of all owners.
+     shareholders counts as the net income of the parent if the filer subtracts only amounts of other owners. These are
+     their shares and the adjustment of a redeemable noncontrolling interest. `NetIncomeLossAttributableToParentDiluted` and a
+     line that the filer names itself can count too. The amount also replaces a filed `NetIncomeLoss` that holds the net income
+     of all owners.
      A filed pretax income gets the other sign if two tests pass. The operating income and the net income both contradict it. The
      reversed amount less the tax gives the net income (`core::wrong_sign`).
      The effect of exchange rates in the cash flow statement counts if a filed sum shows that it is the only effect in

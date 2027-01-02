@@ -901,7 +901,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, then `NetIncomeLossAttributableToParentDiluted`, each only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -2818,7 +2818,7 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 `bank-pretax-income` holds in 423 of 447.
 
 **A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
-available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only amounts of
 the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
 linkbase:
 
@@ -2828,10 +2828,20 @@ linkbase:
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
-deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
-have a part of it. A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
+deemed dividend, participating securities, or dilution. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The adjustment of a redeemable noncontrolling interest is the exception. The net income of the parent is the amount
+after it. A text with ordinary, common, class A, or "possible redemption" stops the exception, because the shares of the parent then have a part of the
+amount. FirstService is an example, with "Non-controlling interest redemption increment". A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
 redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+Two other lines can take the place of the net income available to common shareholders with the same proof. They are
+`NetIncomeLossAttributableToParentDiluted` and the only line that the filer named itself. The name of that line starts with
+`NetIncome` and names no continuing or discontinued operations. No text of it names other owners. The sum must subtract an
+amount of other owners (Amendment 2 of the same ADR).
+A line whose name says diluted and not basic also needs a sum that adds no line to the net income. Otherwise the sum can hold the share of
+partners who can convert their units. A line of the filer needs such a sum too if the period has no value
+for `ProfitLoss`.
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
 is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
@@ -2853,7 +2863,7 @@ two sums in one role of the calculation linkbase. Both must give their filed val
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
-A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
+A redeemable interest "at redemption value" next to the line stops the rule too. The exception for the net income does not hold here.
 The rule only fills a gap, and if two lines pass, neither counts
 ([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
 
@@ -4121,8 +4131,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself, or a
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
-- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
-  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, or another
+  line that stands for it, which the calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
   holds the net income of all owners. It counts as a filed total.
 - `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
