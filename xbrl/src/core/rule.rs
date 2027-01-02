@@ -66,7 +66,7 @@ impl RuleId {
     /// The kind of a rule that takes a line of the balance sheet with another element, as in
     /// `us-gaap/balance-line/cash-and-equivalents@3`. A value with a scope gives way to a filed total. The value has no
     /// scope if the filing shows that the line leaves the extra amount out, or if the line stands next to the amount of the entities
-    /// apart and the filing reports no extra amount.
+    /// apart, its name has no extra amount, and the filing reports none.
     pub const BALANCE_LINE_KIND: &'static str = "balance-line";
 
     /// The kind of a rule that takes a line of the balance sheet less the extra amount that the line holds, as in
