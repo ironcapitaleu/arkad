@@ -64,6 +64,18 @@ compares two manifests.
 On the release of 2026-12-24, before the rule of this ADR,
 the counts are 570 for `business`, 576 for `geographic`, and 455 for `product`.
 
+## Amendment 2: The Count of the Manifest Skips a Broker-Dealer
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+The count of Amendment 1 compares with the `Revenue` of the company file, and the file of a broker-dealer has none. So the
+count skips it. `NetRevenue` is no base, because the segments keep `Revenue`. The rule of this ADR reads silver, so it
+still covers a broker-dealer.
+
+Consequence: an excess of a broker-dealer does not raise the count.
+
 ## Options Considered
 
 | Option | Effect |
