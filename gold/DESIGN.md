@@ -671,7 +671,8 @@ company with another template has `null`. "Every company" includes a company wit
 - **Zero or negative base.** Each of the six metrics is also `null` if its base is 0 or negative. `Revenue` of an oil and gas company can be negative after
   losses on derivatives. In the 161 10-Ks, no `Revenue` is negative, and Sable Offshore reports one of 0. No `PremiumsEarned` is 0 or negative. 11 oil and gas companies have a
   negative `OperatingCashFlow`.
-- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
+- **How many companies have a value.** 45 utilities have a fuel value. Southwestern Public Service and California Water Service have no `Revenue`, because they file it only
+  under elements that the concept does not read. In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
   `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
   and one has no `CapitalExpenditures`.
