@@ -3134,13 +3134,15 @@ step. The rule reads one filing.
 
 > **Status:** not built. No design says yet how the result reaches the roll-up checks, gold, and a reader.
 > [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs it.
-> Without that design, a page counts such a line twice. So STA-1134 must not ship the lines of the broker-dealer and of real
-> estate before it is built.
+> Without that design, a page counts such a line twice. `layouts.json` shows each group of a template as soon as the
+> crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the rule, but not the groups of
+> real estate and of the broker-dealer, before STA-1234 is built.
 >
 > - The measurements of the rule read one 10-K per company. They do not show what happens if the values of one period come
 >   from several filings.
 > - The Notes reader keeps only some groups of `cal.tsv`. It can drop a role that case 3 needs, and a role of a note that
->   case 1 needs. So these two parts also need STA-1234.
+>   case 1 needs.
+> - STA-1234 decides which filing counts, and which groups the reader must keep.
 
 The cases:
 
@@ -3179,7 +3181,7 @@ The cases:
 #### Lines of Real Estate
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1126 builds the lines, and STA-1134 builds the metrics.
+> built. STA-1126 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -3313,7 +3315,7 @@ The members in million USD, for the 10-K of 2025. An empty cell has no value:
 #### Lines of the Broker-Dealer
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1127 builds the lines, and STA-1134 builds the metrics.
+> built. STA-1127 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -3355,7 +3357,8 @@ The groups of the broker-dealer template:
   "Planned Template Rules" needs both names too.
 - **`NetRevenue` only shows for a broker-dealer.** Its placement is `Top`, and `Revenues` is one of its aliases. So
   silver gives it a value for many other companies. `Template::own_tops()` lists the `Top` concepts that belong to one template,
-  here `NetRevenue` for `broker_dealer`. `statement_layout` leaves out the own tops of every other template.
+  here `NetRevenue` for `broker_dealer`. `statement_layout` leaves out the own tops of every other template. Until the
+  groups of the broker-dealer exist, it leaves out `NetRevenue` for every template.
   `Statement::build` knows no template, so it leaves out the own tops of all templates.
 - **Required concepts:** `NetRevenue` and `CompensationExpense`. 10 of 10 and 9 of 10 10-Ks report them.
 - **`NetRevenue` replaces `Revenue` in the layout.** Four of the 10 report a revenue after interest expense.

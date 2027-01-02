@@ -63,19 +63,22 @@ Date: 2027-01-02. Decided by the agent of
 [STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
 [ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
 
-This extends decision 3. The file of a broker-dealer holds no `Revenue`, no `CostOfRevenue`, no `GrossProfit`, and no
-`OperatingIncome`. The first three have another base than `NetRevenue`, which each margin reads. `OperatingIncome` has
-no row, because the layout leads from `NetRevenue` to `PretaxIncome`. Silver keeps the values.
+This extends decision 3, from version 6 of the company file on. The file of a broker-dealer holds no `Revenue`, no
+`CostOfRevenue`, no `GrossProfit`, and no `OperatingIncome`. The first three have another base than `NetRevenue`, which
+each margin reads. `OperatingIncome` has no row, because the layout leads from `NetRevenue` to `PretaxIncome`. Silver
+keeps the values.
 
-Each change to a schema raises its version. STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes
-a version, the API must accept it, and it must still accept the older one. If not, each read of a company file fails,
-for every company ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02). The API rejects
-each version that it does not know.
+STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
+accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
+company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+[STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
+STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+STA-1134. Both readers reject a version that they do not know.
 
-The assumption "A layout depends only on the template, not on the company" still holds. In some filings, one line
-already holds the amount of another one (ADR 0151, Amendment 8, decision 3), and `layouts.json` cannot show that.
-[STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs how a reader learns of it, and
-can change the assumption.
+The assumption "A layout depends only on the template, not on the company" is open for some filings of a broker-dealer
+or a real estate company. There, one line already holds the amount of another one (ADR 0151, Amendment 8, decision 3),
+and `layouts.json` cannot show that. [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02,
+designs how a reader learns of it.
 
 Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
 leaves out. Three of the four also report a pretax income, which the file keeps.

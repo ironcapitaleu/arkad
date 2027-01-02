@@ -354,8 +354,10 @@ of rows:
   amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
   example, the net revenue of StoneX is already after its clearing fees of 382.2 million USD. The rule above subtracts
   such a line again. No design says yet how gold and a reader learn of it.
-  [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. STA-1134 must
-  not ship the lines of these two templates before it is built. The third condition of `ffo` needs the result too.
+  [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
+  each group of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the
+  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The third
+  condition of `ffo` needs the result too.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
@@ -483,9 +485,12 @@ fixtures.
 > every company, the bank, and the insurer, and STA-1134 those of real estate and the broker-dealer. Both raise
 > `schema_version` of the company files and of `screener.json`.
 >
-> Each change to a schema raises its version. STA-957 writes version 5, and STA-1134 writes version 6. Before gold
-> writes a version, the API must accept it, and it must still accept the older one. If not, each read of a company file
-> fails, for every company ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02).
+> STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
+> accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
+> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
+> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+> STA-1134.
 
 A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
 company with another template has `null`. "Every company" includes a company without a template.
@@ -533,6 +538,8 @@ company with another template has `null`. "Every company" includes a company wit
   `revenue_ttm` gives `net_income_ttm`. `gross_margin` and `operating_margin` are `null`, as
   for a bank. `Revenue` of StoneX holds 132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
   `NetRevenue`. Its revenue of fiscal year 2025 grows by 32.5%, and its net revenue by 16.2%.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, `pretax_margin` and
+    `pretax_margin_ttm` of a broker-dealer are `null`, and its other metrics of revenue still read `Revenue`.
 - **Periods of a broker-dealer.** `NetRevenue` also takes the place of `Revenue` in each rule that finds a period or the
   currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year Without a Quarter", and
   the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.

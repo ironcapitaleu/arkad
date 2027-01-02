@@ -476,8 +476,9 @@ hold the script.
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
-- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. STA-1134 must not ship the lines of
-  real estate and the broker-dealer before STA-1234 is built.
+- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. `layouts.json` shows each group
+  of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the
+  rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built.
 - The measurements of decision 3 read one 10-K per company. The Notes reader keeps only some groups of `cal.tsv`, so it can
   drop a role that the rule needs. STA-1234 decides both points.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
