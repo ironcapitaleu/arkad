@@ -56,7 +56,8 @@ total or only a part ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sum
 
    If the line is only a part, use the proven total. If the filing does not prove the amount of the total, the figure stays
    empty. ADR 0188, decision 2, holds the limits for the cash. A proven revenue part replaces a filed total that the income
-   statement does not use (ADR 0188, Amendment 1). This step also finds an element of the filer, and a standard element
+   statement does not use (ADR 0188, Amendment 1). A proven pretax income replaces a filed total that only a note shows
+   (ADR 0185, Amendment 4). This step also finds an element of the filer, and a standard element
    that usually has another meaning. A filing without a linkbase, such as most filings before `2013q3`, gives no answer.
    The exception is a cash flow total, because the change in cash can prove it (ADR 0182, decision 3).
 4. **Prove that the figure is rightly empty.** This needs a named reason, such as a fund without revenue. "The filing has no

@@ -361,8 +361,9 @@ read the candidates that are left, except step 8, which reads all of them. The o
 
 1. `newest_filing(candidates)` gives the `Series`: step 3 of the dedup order.
 2. `derive_q4(&series, candidates)` gives the fourth quarters.
-3. `derive_from_closed_groups(&series, &fourth_quarters, &templates)` gives the roll-up values. Steps 2 and 3
-   are step 4 of the dedup order.
+3. `derive_from_closed_groups(&series, &fourth_quarters, &templates)` gives the roll-up values, for each unit
+   on its own ([ADR 0221](../../../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). Steps 2 and 3 are step 4 of
+   the dedup order.
 4. `sum_segments(candidates, &series, &added, registry)` gives the segment sums, for example the cash of
    Berkshire Hathaway. No rule derives a value from them.
 5. `added` is the fourth quarters, then the roll-up values, then the segment sums.

@@ -321,4 +321,4 @@ not committed.
 
 **Consequences.**
 
-- `TRANSFORM_VERSION` goes to 92. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 95. Stored units get the values only after a full replay.
