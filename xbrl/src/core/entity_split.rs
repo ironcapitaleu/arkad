@@ -182,7 +182,7 @@ fn line_of_groups<'a>(
     split: &EntitySplit,
     members: &[Member<'a>],
     values: &Values<'_>,
-    filed: FiledExtras,
+    holders: FiledExtras,
 ) -> Option<FoundLine<'a>> {
     let wider = (*rule.lines.iter().find_map(|line| values.get(line))?)?;
     let extra = split
@@ -194,18 +194,18 @@ fn line_of_groups<'a>(
         Some(extra) => Some((*extra)?),
         None => None,
     };
-    let filed = FiledExtras {
-        anywhere: filed.anywhere || extra.is_some(),
-        in_the_line: filed.in_the_line || extra.is_some(),
+    let holders = FiledExtras {
+        anywhere: holders.anywhere || extra.is_some(),
+        in_the_line: holders.in_the_line || extra.is_some(),
     };
     let (alone, groups): (Vec<&Member<'a>>, Vec<&Member<'a>>) = members
         .iter()
         .partition(|member| split.alone_members.contains(&member.name));
-    sum_of_groups(rule, split, &groups, &wider, extra.as_ref(), filed).or_else(|| {
+    sum_of_groups(rule, split, &groups, &wider, extra.as_ref(), holders).or_else(|| {
         let member = alone
             .into_iter()
             .find(|member| member.value == Some(wider.value))?;
-        (!filed.anywhere && !wider.value.is_zero()).then(|| FoundLine {
+        (!holders.anywhere && !wider.value.is_zero()).then(|| FoundLine {
             members: vec![member.fact],
             value: wider.value.clone(),
             scope: None,
@@ -220,7 +220,7 @@ fn sum_of_groups<'a>(
     groups: &[&Member<'a>],
     wider: &Reported<'_>,
     extra: Option<&Reported<'_>>,
-    filed: FiledExtras,
+    holders: FiledExtras,
 ) -> Option<FoundLine<'a>> {
     if groups.len() < 2 {
         return None;
@@ -249,13 +249,13 @@ fn sum_of_groups<'a>(
         (Some(filer), None) => Some(FoundLine {
             members: vec![filer.fact],
             value: filer.value?.clone(),
-            scope: scope(filed.in_the_line),
+            scope: scope(holders.in_the_line),
         }),
         (None, _) if groups.iter().any(|member| is_apart(split, member.name)) => None,
         (None, _) => Some(FoundLine {
             members: groups.iter().map(|member| member.fact).collect(),
             value: sum,
-            scope: scope(filed.anywhere),
+            scope: scope(holders.anywhere),
         }),
         (Some(_), Some(_)) => None,
     }
