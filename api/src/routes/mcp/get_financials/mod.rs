@@ -46,13 +46,16 @@ const AMOUNT_METRICS: [&str; 3] = [
 const QUARTERS_PER_YEAR: usize = 4;
 
 /// The input of the tool `get_financials`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, JsonSchema)]
 pub struct GetFinancialsInput {
-    /// The company: its ticker in capital letters, such as `AAPL`, its full name, such as
-    /// `Apple Inc.`, or its CIK, such as `320193`.
+    /// One company: its ticker in capital letters, such as `AAPL`, its full name, such as
+    /// `Apple Inc.`, or its CIK, such as `320193`. Leave it out if you give `companies`.
     // The input also accepts the name `cik`. A doc comment here shows in the schema of the tool.
     #[serde(alias = "cik")]
-    pub company: String,
+    pub company: Option<String>,
+    /// 1 to 10 companies, each one written as in `company`. Use this in place of `company` for two
+    /// or more companies. Companies times lines times periods can be 600 at most.
+    pub companies: Option<Vec<String>>,
     /// Fiscal years or fiscal quarters. Default `annual`.
     #[serde(default)]
     pub period: PeriodKind,
@@ -158,6 +161,7 @@ pub fn get_financials(
     };
 
     let currency = &file.company.currency;
+    line_count(input)?;
     let lines: Vec<_> = line_names(table, input.lines.as_deref())?
         .into_iter()
         .map(|name| line_figures(table, name, currency, periods))
@@ -174,6 +178,18 @@ pub fn get_financials(
     })
 }
 
+/// Returns how many lines the call asks for.
+///
+/// # Errors
+///
+/// Returns [`ToolError::InvalidLineCount`] if the call names no line, or more than [`MAX_LINES`].
+pub fn line_count(input: &GetFinancialsInput) -> Result<usize, ToolError> {
+    match input.lines.as_ref().map_or(MAIN_LINES.len(), Vec::len) {
+        count @ 1..=MAX_LINES => Ok(count),
+        _ => Err(ToolError::InvalidLineCount),
+    }
+}
+
 /// Returns the names of the call without repeats, or [`MAIN_LINES`] if the call names none.
 fn line_names<'a>(
     table: &StatementTable,
@@ -182,9 +198,6 @@ fn line_names<'a>(
     let Some(names) = names else {
         return Ok(MAIN_LINES.to_vec());
     };
-    if names.is_empty() || names.len() > MAX_LINES {
-        return Err(ToolError::InvalidLineCount);
-    }
     let mut seen = BTreeSet::new();
     let mut unique = Vec::new();
     for name in names {
@@ -242,7 +255,8 @@ mod tests {
 
     fn input(lines: &[&str]) -> GetFinancialsInput {
         GetFinancialsInput {
-            company: "1".to_owned(),
+            company: Some("1".to_owned()),
+            companies: None,
             period: PeriodKind::Annual,
             periods: None,
             lines: Some(lines.iter().map(|&line| line.to_owned()).collect()),

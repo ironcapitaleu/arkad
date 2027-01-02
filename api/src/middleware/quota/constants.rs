@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use axum::http::HeaderName;
 
-/// How much one `/v1` call counts against both limits.
+/// How much a call counts against both limits if its request holds no
+/// [`CallWeight`](super::CallWeight).
 pub const CALL_WEIGHT: NonZeroU32 = NonZeroU32::MIN;
 
 /// The longest time that a response waits for the count of its call per source: 250 ms.
