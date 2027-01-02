@@ -2875,10 +2875,10 @@ two sums in one role of the calculation linkbase. Both must give their filed val
   of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
-If a line of the first sum has no value, only the second sum must give its filed value. A line of other owners
-with a value other than zero must then stand next to the line. The retained earnings must have a value. Full Truck Alliance reports its common stock only
-per class of shares, for example. The line without a value must not name other owners, a debt, a liability, or temporary equity
-(Amendment 1 of the ADR below).
+If a line of the first sum has no value, only the second sum must give its filed value. For example, Full Truck Alliance reports its
+common stock only per class of shares. The second sum must then add a line of other owners with the weight 1 and a value other than
+zero. The retained earnings must have a value. The line without a value must not name other owners, a debt, a liability, or temporary
+equity (Amendment 1 of the ADR below).
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
 A redeemable interest "at redemption value" next to the line stops the rule too. The exception for the net income does not hold here.

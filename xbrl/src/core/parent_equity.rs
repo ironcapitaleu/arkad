@@ -53,7 +53,7 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 ///
 /// - Each other line of the first sum has one value, and the retained earnings are one of them.
 /// - The checks for other owners, a debt, a liability, and temporary equity also cover each line without a value.
-/// - The second sum has a line of other owners with a value other than zero. So the line does not hold the share of
+/// - The second sum adds a line of other owners with the weight 1 and a value other than zero. So the line does not hold the share of
 ///   these owners.
 ///
 /// For example, Full Truck Alliance has such a line.
@@ -175,7 +175,8 @@ impl Lines<'_> {
                 .any(|child| names_other_owners(child, self.labels) || is_no_equity(child))
     }
 
-    /// Returns `true` if a line of `arcs` other than `line` belongs to other owners and has a value other than zero.
+    /// Returns `true` if `arcs` add a line other than `line` with the weight 1 that belongs to other owners and has a value other than
+    /// zero. If the sum subtracts the other owners, `line` holds their share.
     fn has_other_owners_next_to(
         &self,
         line: &ConceptName,
@@ -183,8 +184,8 @@ impl Lines<'_> {
         values: &Values<'_>,
     ) -> bool {
         arcs.iter()
+            .filter(|arc| arc.child != *line && arc.weight.is_one())
             .map(|arc| &arc.child)
-            .filter(|other| *other != line)
             .any(|other| is_not_zero(other, values) && belongs_to_other_owners(other, self.labels))
     }
 
@@ -620,6 +621,24 @@ mod tests {
             (OWN, STOCK, 1),
             (TOTAL_EQUITY, OWN, 1),
             (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_the_sum_subtracts_the_other_owners() {
+        let facts = [(OWN, 110), (RETAINED, 100), (MINORITY, 10), (SECOND, 100)];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (SECOND, OWN, 1),
+            (SECOND, MINORITY, -1),
         ];
         let labels = [];
 
