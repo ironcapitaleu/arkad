@@ -28,6 +28,27 @@ pub enum ToolError {
         candidates: String,
     },
 
+    /// The call names no company, or it names too many, or it uses both inputs for a company.
+    #[error(
+        "[InvalidCompanies] Give one company in company, or 1 to 10 companies in companies, but \
+        not both"
+    )]
+    InvalidCompanies,
+
+    /// The list has more companies than the quota counted for the call.
+    #[error("[UncountedCompanies] The message is ambiguous, give the list of companies one time")]
+    UncountedCompanies,
+
+    /// The call asks for more figures than one answer can hold.
+    #[error(
+        "[TooManyFigures] The call asks for {figures} figures, which is companies times lines \
+        times periods, ask for 600 at most"
+    )]
+    TooManyFigures {
+        /// The number of figures of the call.
+        figures: usize,
+    },
+
     /// The number of periods is outside the limits.
     #[error("[InvalidPeriods] The number of periods must be from 1 to 12")]
     InvalidPeriods,
