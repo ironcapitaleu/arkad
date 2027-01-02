@@ -329,6 +329,63 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
+## Amendment 8: Real Estate and Broker-Dealers Share Lines and Sum Their Statements
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
+target of 25%, and real estate misses it for three of four totals. Two lines of other templates, such as the compensation
+of a bank, also belong to a broker-dealer, and a concept can be a child of only one group.
+
+1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
+   group, and a weight. The placement of the concept does not change. Other templates can use it too.
+2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
+   investing flows of real estate add the listed elements that the calculation linkbase of the filing places
+   in the statement.
+3. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+   `NetRevenue` to `PretaxIncome`.
+
+[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-real-estate), "Lines of Real Estate" and "Lines of the
+Broker-Dealer", holds the lines. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+broker-dealers, in the SEC Notes files of November 2025 to October 2026:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `real_estate` | 94%, then 7% | 100%, then 11% | 100%, then 8% | 8%, then 8% |
+| `broker_dealer` | 84%, then 14% | 100%, then 6% | 26%, then 26% | 34%, then 17% |
+
+How a template gets a line of another group:
+
+| Option | Code | Values |
+| ------ | ---- | ------ |
+| **A (chosen): a list of shared lines** | One more list per template | One value per concept |
+| B: a second concept with the same elements | No new mechanism | Silver holds the same amount twice |
+| C: more than one placement per concept | Changes the public trait `Placed` and each implementor | One value per concept |
+
+How debt gets its value:
+
+| Option | Reason |
+| ------ | ------ |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 188 10-Ks |
+| B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
+| C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Where the income statement of real estate ends:
+
+| Option | 10-Ks with the end of the step |
+| ------ | ------------------------------ |
+| **A (chosen): `NetIncome`** | 206 of 210 |
+| B: `PretaxIncome` | 101 of 210 |
+
+Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
+real estate company with debt on its balance sheet and no value, makes this false for that filer.
+
+Consequences:
+
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- A statement sum gives no value for a segment, and none for a filing without a linkbase.
+- Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
+  largest case. To name it, the lead has to approve an element of the filer.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
