@@ -744,9 +744,9 @@ So the check of that group is skipped for that period.
 
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
-be the parent, the start, or a child. A child that is zero if absent counts as known.
-`ExchangeRateEffect` is an exception (see below). A noncontrolling interest near a value of the kind `replaced-total` is the
-other one. It still counts as known if the period has a net income of the parent with another kind of rule
+be the parent, the start, or a child. A child that is zero if absent counts as known, with three exceptions.
+The first is `ExchangeRateEffect` (see below). The second is a child with a filed value only in another unit. The third is a
+noncontrolling interest near a value of the kind `replaced-total`. It still counts as known if the period has a net income of the parent with another kind of rule
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
@@ -759,8 +759,8 @@ other one. It still counts as known if the period has a net income of the parent
 - The rule works on each unit of a period on its own
   ([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). Many foreign filers add a translation into US dollars to
   the newest year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444).
-- If a member has a filed value only in another unit, the group derives nothing. So a noncontrolling interest that the filer did not
-  translate never counts as zero.
+- If a child that is zero if absent has a filed value only in another unit, the group derives nothing. So a noncontrolling
+  interest that the filer did not translate never counts as zero.
 - The confidence is `Derived`, or the weakest confidence of an input.
 - Open groups give no derivation. Their other line is unknown.
 - The groups of a period come from its template (see "Industry Templates"). For example, a filing without

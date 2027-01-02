@@ -64,7 +64,7 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// A closed group with exactly one unknown member gives that member: the parent, the start of a
 /// step, or a child. The members satisfy parent = start + Σ(weight × child). A member is unknown if
 /// the series holds no value for it at the period. A child that is zero if absent counts as known
-/// with zero, except `ExchangeRateEffect`. Open groups derive nothing, and `gross-profit` never
+/// with zero, except `ExchangeRateEffect` and a child with a filed value only in another unit. Open groups derive nothing, and `gross-profit` never
 /// derives `GrossProfit`. A noncontrolling interest does not count as zero if a net income of the parent of the kind
 /// [`RuleId::REPLACED_TOTAL_KIND`] ends at most 371 days before or after. The company then has other owners, so the group derives nothing
 /// without a value for them. If the period has a net income of the parent of another kind, the interest still counts as zero.
@@ -76,10 +76,10 @@ const SCOPED: [CanonicalElementKind; 2] = [
 /// The rule reads only values without dimensions. The identities of the tree do not hold for the
 /// value of one segment.
 ///
-/// Each unit of a period is derived on its own. Many foreign filers add a translation into US dollars to the newest
-/// period. The group derives nothing in a unit if a member is blocked by a dedup conflict there, or if a member has no
-/// filed value in this unit but one in another unit. So a noncontrolling interest that the filer did not translate never
-/// counts as zero. It also derives nothing if two facts
+/// The rule derives each unit of a period on its own. Many foreign filers add a translation into US dollars to the newest
+/// period. The group derives nothing in a unit if dedup blocks a member there. It also derives nothing if a child that is
+/// zero if absent has a filed value only in another unit. So a noncontrolling interest that the filer did not translate
+/// never counts as zero. It also derives nothing if two facts
 /// that [`Statement`](super::statement::Statement) counts in the group have different exact
 /// starts, such as a quarter and a 4-month stub, or if a counted concept has two values, such as
 /// two short durations of one end. A member with no value counts as the members of
@@ -333,7 +333,7 @@ type ConceptAtPeriod = (EntityId, Date, u16, CanonicalElementKind);
 struct KnownValues {
     values: BTreeMap<Slot, BTreeMap<CanonicalElementKind, Vec<StandardizedFact>>>,
     blocked: BTreeMap<Slot, BTreeSet<CanonicalElementKind>>,
-    /// The units in which a concept has a value or a conflict. Derived values do not count.
+    /// The units in which a concept has a value or a conflict. Fourth quarters count. Values that this rule derives do not count.
     units: BTreeMap<ConceptAtPeriod, BTreeSet<Unit>>,
     /// The end of each period whose net income of the parent replaces a filed total of all owners.
     ends_with_other_owners: BTreeMap<EntityId, BTreeSet<Date>>,
@@ -465,14 +465,17 @@ impl KnownValues {
         let mut unknown = None;
         let mut inputs: Vec<(Weight, &StandardizedFact)> = Vec::new();
         for member in members {
-            if blocked.is_some_and(|concepts| concepts.contains(&member.concept))
-                || self.is_only_in_another_unit(member.concept, slot)
-            {
+            if blocked.is_some_and(|concepts| concepts.contains(&member.concept)) {
                 return None;
             }
             match values.get(&member.concept).map(Vec::as_slice) {
                 Some([fact]) => inputs.push((member.sign, fact)),
                 None if self.has_unreported_interest(member.concept, slot) => return None,
+                None if member.zero_if_absent
+                    && self.is_only_in_another_unit(member.concept, slot) =>
+                {
+                    return None;
+                }
                 None if member.zero_if_absent && !ZERO_IN_CHECK_ONLY.contains(&member.concept) => {}
                 None if unknown.is_none() => unknown = Some(member),
                 _ => return None,
@@ -1209,28 +1212,6 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[test]
-    fn should_derive_nothing_when_two_members_have_different_units() {
-        let mut equity = balance_sheet(BalanceSheetConcept::Equity, "-252");
-        equity.unit = Unit::from_str("EUR")
-            .expect("Given a hardcoded unit with one measure, the parse should always succeed");
-        let facts = series(vec![
-            balance_sheet(BalanceSheetConcept::LiabilitiesAndEquity, "7216"),
-            balance_sheet(BalanceSheetConcept::EquityAttributableToParent, "-252"),
-            equity,
-        ]);
-
-        let expected_result: Vec<Summary> = Vec::new();
-
-        let result = summary(derive_from_closed_groups(
-            &facts,
-            &[],
-            &PeriodTemplates::default(),
-        ));
-
-        assert_eq!(result, expected_result);
-    }
-
     /// Returns `fact` with the unit yuan.
     fn in_yuan(mut fact: StandardizedFact) -> StandardizedFact {
         fact.unit = Unit::from_str("CNY")
@@ -1251,13 +1232,21 @@ mod tests {
         ]);
 
         let expected_result = vec![
-            (BigDecimal::from(630), "CNY".to_string()),
-            (BigDecimal::from(90), "USD".to_string()),
+            (
+                BalanceSheetConcept::EquityAttributableToParent.element(),
+                BigDecimal::from(630),
+                "CNY".to_string(),
+            ),
+            (
+                BalanceSheetConcept::EquityAttributableToParent.element(),
+                BigDecimal::from(90),
+                "USD".to_string(),
+            ),
         ];
 
         let result: Vec<_> = derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
             .into_iter()
-            .map(|fact| (fact.value, fact.unit.to_string()))
+            .map(|fact| (fact.concept, fact.value, fact.unit.to_string()))
             .collect();
 
         assert_eq!(result, expected_result);
@@ -1275,18 +1264,52 @@ mod tests {
             balance_sheet(BalanceSheetConcept::Equity, "100"),
         ]);
 
-        let expected_result = vec![(BigDecimal::from(630), "CNY".to_string())];
+        let expected_result = vec![(
+            BalanceSheetConcept::EquityAttributableToParent.element(),
+            BigDecimal::from(630),
+            "CNY".to_string(),
+        )];
 
         let result: Vec<_> = derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
             .into_iter()
-            .map(|fact| (fact.value, fact.unit.to_string()))
+            .map(|fact| (fact.concept, fact.value, fact.unit.to_string()))
             .collect();
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_derive_nothing_when_dedup_blocks_a_member_only_in_another_unit() {
+    fn should_derive_the_member_in_the_translation_when_the_filer_translated_only_the_others() {
+        let facts = series(vec![
+            in_yuan(balance_sheet(BalanceSheetConcept::Equity, "700")),
+            in_yuan(balance_sheet(
+                BalanceSheetConcept::NoncontrollingInterest,
+                "70",
+            )),
+            in_yuan(balance_sheet(
+                BalanceSheetConcept::EquityAttributableToParent,
+                "630",
+            )),
+            balance_sheet(BalanceSheetConcept::Equity, "100"),
+            balance_sheet(BalanceSheetConcept::NoncontrollingInterest, "10"),
+        ]);
+
+        let expected_result = vec![(
+            BalanceSheetConcept::EquityAttributableToParent.element(),
+            BigDecimal::from(90),
+            "USD".to_string(),
+        )];
+
+        let result: Vec<_> = derive_from_closed_groups(&facts, &[], &PeriodTemplates::default())
+            .into_iter()
+            .map(|fact| (fact.concept, fact.value, fact.unit.to_string()))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_derive_nothing_when_dedup_blocks_the_zero_if_absent_child_only_in_another_unit() {
         let interest = in_yuan(balance_sheet(
             BalanceSheetConcept::NoncontrollingInterest,
             "70",

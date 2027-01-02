@@ -16,8 +16,9 @@ all values of a period together and derived nothing if it found two units. So th
 derived figure. For example, Hello Group (CIK 0001610601) files its total equity and its noncontrolling interest for 2025 in yuan and
 in US dollars (0001193125-26-183444). Its equity of the parent for 2025 was empty.
 
-A filer can also translate only some lines. Then a member has a value in yuan and none in US dollars. Two members, the noncontrolling
-interest and its net income, count as zero if they are absent. In US dollars this zero is wrong.
+A filer can also translate only some lines. Then a member has a value in yuan and none in US dollars. Three members count as zero
+if they are absent: the noncontrolling interest, its net income, and the temporary equity. If the filer did not translate one of them,
+this zero is wrong in US dollars.
 
 ## Assumptions
 
@@ -27,8 +28,9 @@ interest and its net income, count as zero if they are absent. In US dollars thi
 ## Decision
 
 1. **A closed group works on each unit of a period on its own.** No rule converts an amount.
-2. **If a member has no filed value in a unit but one in another unit, the group derives nothing in the first unit.** A value
-   that `core::dedup` blocks counts as a filed value here. A derived value does not count.
+2. **If a child that is zero if absent has a filed value only in another unit, the group derives nothing in the first unit.** The
+   exchange rate effect is such a child too. A value that `core::dedup` blocks counts as a filed value here, and so does a fourth
+   quarter. A value that this rule derives does not count.
 
 ## Options Considered
 
@@ -37,24 +39,34 @@ values of the whole company, without dimensions.
 
 | Option | Empty values that get a figure | Companies | Values that change or go away |
 | ------ | ------------------------------ | --------- | ----------------------------- |
-| **A (chosen): each unit on its own, with decision 2** | 363 | 108 | 0 |
+| **A (chosen): each unit on its own, with decision 2** | 372 | 115 | 0 |
 | B: each unit on its own, without decision 2 | 377 | 116 | 0 |
-| C: one derivation per period, and none with two units | 0 | 0 | 0 |
+| C: as A, but decision 2 holds for each member | 363 | 108 | 0 |
+| D: nothing for a period with two units | 0 | 0 | 0 |
 
-- B gives 14 values more than A, and A gives up eight right ones for six others:
-  - Four contradict the values in the other currency. For example, Aurora Mobile (CIK 0001737339) reports its net income of 2024 in
-    both currencies, and the share of the noncontrolling interest only in yuan (0001104659-26-035657). B counts this share as zero in US
-    dollars and gives the net income of all owners as the one of the parent.
-  - Two are an exchange rate effect of zero, where the filer reports an effect in the other currency.
-  - Eight agree with the other currency. A wrong figure is worse than an empty one, so these eight stay empty.
-- C leaves the newest year of these companies empty.
+- B fills five more values than A. Three contradict the values in the other currency. For example, Aurora Mobile (CIK 0001737339)
+  reports its net income of 2024 in both currencies, and the share of the noncontrolling interest only in yuan (0001104659-26-035657). B
+  counts this share as zero in US dollars and gives the net income of all owners as the net income of the parent. The other two are an
+  exchange rate effect of zero, where the filer reports an effect in the other currency.
+- C leaves nine values of A empty. Eight of them agree with the other currency at the exchange rate. One is the other comprehensive
+  income of PDD Holdings for 2025 in yuan (0001104659-26-050727). The ninth contradicts it: uCloudlink (CIK 0001775898) reports its
+  net income in Hong Kong dollars only as a rounded amount (0001213900-26-035481). The currency of the company is the US dollar.
+- D leaves the newest year of these companies empty.
 
 ## Consequences
 
-- 187 of the 363 values are in another currency than US dollars.
+- 189 of the 372 values are in another currency than US dollars.
 - The rule reads the series, not one filing. The series job computes each company again for a new `TRANSFORM_VERSION`, so the values need
   no full replay.
-- Four new `RollForwardMismatch` findings, one `Gap`, and one `NegativeOther` appear, because the checks read the new values.
+- The currency that gold shows changes for no company in the measured files.
+- The checks report six more findings:
+  - Two `RollForwardMismatch` findings show a wrong new value. HUYA (CIK 0001728190) files its exchange rate effect with the wrong sign
+    (0001104659-26-048944), so its change in cash for 2025 is wrong in both currencies. The rule gives the same error for its
+    years 2023 and 2024, which have one currency.
+  - Two `RollForwardMismatch` findings belong to a right sum. Origin Agritech (CIK 0001321851) has a difference of 27,000 CNY in its own
+    statement. Fitness Champs (CIK 0002023796) translates its opening cash at the rate of the year before.
+  - One `NegativeOther` and one `Gap` belong to Coda Octopus (CIK 0001334325). It files its balance sheet a second time
+    with the unit EUR and the same numbers. The currency of the company is the US dollar.
 - The check of the debt maturities still needs one unit for all its values.
 
 ## Sources
