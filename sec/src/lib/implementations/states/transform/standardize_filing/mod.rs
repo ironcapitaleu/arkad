@@ -872,7 +872,7 @@ mod tests {
         };
 
         let expected_result = vec![(
-            "us-gaap/balance-line/cash-and-equivalents@2".to_owned(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_owned(),
             BigDecimal::from(30),
         )];
 

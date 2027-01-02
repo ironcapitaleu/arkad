@@ -576,7 +576,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -674,7 +674,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -697,7 +697,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(1263),
-            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -767,7 +767,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(5411),
-            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -868,7 +868,7 @@ mod tests {
 
         let expected_result = vec![(
             BigDecimal::from(5411),
-            "us-gaap/balance-line/cash-and-equivalents@2".to_string(),
+            "us-gaap/balance-line/cash-and-equivalents@3".to_string(),
             Some(Scope::CanIncludeRestrictedCash),
         )];
 
@@ -948,7 +948,7 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    const RULE: &str = "us-gaap/balance-line/cash-and-equivalents@2";
+    const RULE: &str = "us-gaap/balance-line/cash-and-equivalents@3";
 
     fn one(value: i64, scope: Option<Scope>) -> Vec<Cash> {
         vec![(BigDecimal::from(value), RULE.to_string(), scope)]

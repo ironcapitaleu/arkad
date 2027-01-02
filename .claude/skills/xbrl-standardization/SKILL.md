@@ -56,7 +56,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      (`xbrl/DESIGN.md`, "Revenue of Banks, Utilities, and Producers"). `RegulatedOperatingRevenue` counts only with this
      proof. The proven revenue part also replaces a filed total that no income of the linkbase uses. It also replaces a
      revenue of the part rule that is one line of it, if one filed sum shows this. A blocked
-     pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
+     pretax income part counts if the filer subtracts the income tax from it. This part also replaces a filed total that
+     has another value, if no filed sum subtracts the income tax from a total. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
      meaning, if its label says that it is the income before the income tax. The net income available to common
      shareholders counts as the net income of the parent if the filer subtracts only amounts of other owners. These are
@@ -90,7 +91,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      other cash lines must add up to the cash exactly, and no sum with the deposits may do so
    - If the cash has no value, `core::entity_split` reads the cash per group of entities. It takes the member without the
      consolidated funds, the sum of the groups, or the parent company alone. Each one needs its own proof (`xbrl/DESIGN.md`,
-     "The cash of groups of entities"). Never take a member without that proof
+     "The cash of groups of entities"). Never take a member without that proof. It also takes a cash line with an element of
+     the filer, if the cash of the consolidated funds completes it to the closing cash
    - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` can
      give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
      only to the other amount
@@ -134,10 +136,14 @@ A Tier 3 value comes from an identity the core knows, not from the calculation t
    annual report changed the year and the nine months did not change, it takes the original year.
    A filed total and a narrow part or line total give a quarter together only if a filed sum confirms both
 3. A closed group of the roll-up tree, `core/roll-up/<group>@1` in `core/closed_group.rs`. It runs
-   after the period identity. A closed group with exactly one unknown member gives that member. A
-   child that is zero if absent counts as zero. `ExchangeRateEffect` is an exception. A noncontrolling interest near a value
-   of the kind `replaced-total` is the other one. It still counts as zero if the period has a net income of the parent with
-   another kind of rule. `gross-profit` never
+   after the period identity, on each unit of a period on its own. A closed group with exactly one unknown member gives that member. A
+   child that is zero if absent counts as zero, with three exceptions:
+   - `ExchangeRateEffect`
+   - a child with a filed value only in another unit
+   - a noncontrolling interest near a value of the kind `replaced-total`, unless the period has a net income of the
+     parent with another kind of rule
+
+   `gross-profit` never
    derives `GrossProfit`. Some closed groups belong only to a template, such as `bank-revenue`. If one of
    them fails its check, each closed group that shares a member with it derives nothing. The rule
    repeats until no group gives a value. The groups of the template run first, then those of

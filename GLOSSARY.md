@@ -259,8 +259,8 @@ A problem or a remark that a step reports about the data without failing.
 
 ### Industry Template
 
-The industry whose statement layout a filing follows: industrial, bank, insurer, broker-dealer, or
-real estate. It says which rules of the standardized layer fit the filing.
+The industry whose statement layout a filing follows: industrial, bank, insurer, broker-dealer,
+real estate, lender, finance company, or investment fund. It says which rules of the standardized layer fit the filing.
 
 - **Example:** the filings of Goldman Sachs follow the bank template, because deposits are more than
   25% of its liabilities.
@@ -398,6 +398,14 @@ values of the same fiscal year.
 - **Example:** the fourth quarter of a fiscal year, as the fiscal year minus its first nine months.
 - **Related:** Standardized Fact, Trailing Twelve Months.
 
+### Finance Company
+
+A lender whose income statement starts with gross revenue. Its interest expense is one of its costs.
+
+- **Example:** Ford Credit. Caterpillar Financial. Credit Acceptance.
+- **Not to confuse with:** a lender such as Annaly, whose income statement starts with net interest income.
+- **Related:** Industry Template, Statement Layout.
+
 ### Funds From Operations
 
 The net income of a real estate company without the depreciation, the impairment, and the gains on sales of its
@@ -416,6 +424,13 @@ The fee that an asset manager gets for managing the money of its clients, mostly
 - **Example:** BlackRock had management fees of 19,179 million USD in fiscal year 2025.
 - **Synonyms:** investment advisory fee.
 - **Not to confuse with:** a management fee that a fund pays, which is a cost of the fund.
+
+### Net Asset Value per Share
+
+The assets of a fund less its liabilities, for one share. The fund reports the figure.
+
+- **Example:** Ares Capital had 19.94 USD on 2025-12-31.
+- **Not to confuse with:** the book value per share of a lender, which our rules compute.
 - **Related:** Industry Template.
 
 ### Net Revenue of a Bank
