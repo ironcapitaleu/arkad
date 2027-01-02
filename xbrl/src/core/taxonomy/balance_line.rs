@@ -106,7 +106,7 @@ pub struct OutsideLine {
     pub outside: CanonicalElementKind,
 }
 
-/// The two parts of a line of the balance sheet: the filer without some consolidated entities, and these entities.
+/// The groups of entities that a filer can report a line of the balance sheet for, instead of one line for all.
 ///
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies it. For example, a manager of funds
 /// reports its cash without the consolidated funds, and the cash of the funds.
@@ -114,16 +114,23 @@ pub struct OutsideLine {
 pub struct EntitySplit {
     /// The ID of the rule, of the kind [`RuleId::ENTITY_SPLIT_KIND`].
     pub rule: RuleId,
+    /// The ID of the rule for the sum of the members, of the kind [`RuleId::ENTITY_SUM_KIND`].
+    pub sum_rule: RuleId,
     /// The element that each member reports.
     pub concept: ConceptName,
     /// The axis of the members, without a prefix.
     pub axis: &'static str,
     /// The start of the name of the member that leaves the entities out.
     pub start: &'static str,
-    /// The members that are no part of the sum, such as the parent company alone.
-    pub ignored_members: &'static [&'static str],
+    /// The members that stand for one entity of the filer alone, such as the parent company. They are no part of the sum.
+    pub alone_members: &'static [&'static str],
+    /// The members whose amounts can add up to the line, such as a manufacturing group and a finance group.
+    pub sum_members: &'static [&'static str],
+    /// The words in the name of a member for entities apart from the line, such as consolidated funds. An extra amount of such a
+    /// member is no part of the line.
+    pub apart_words: &'static [&'static str],
     /// The elements of the extra amount in the wider element, in priority order, for example restricted cash. Only the
-    /// first with a value counts.
+    /// first with a value other than zero counts.
     pub extras: Vec<ConceptName>,
 }
 

@@ -59,8 +59,10 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      pretax income part counts if the filer subtracts the income tax from it. A line that the filer names itself can
      count too, if its name holds `BeforeIncomeTaxes` ("Lines of the Bank"). So can a standard element with another
      meaning, if its label says that it is the income before the income tax. The net income available to common
-     shareholders counts as the net income of the parent if the filer subtracts only the shares of other owners. It also
-     replaces a filed `NetIncomeLoss` that holds the net income of all owners.
+     shareholders counts as the net income of the parent if the filer subtracts only amounts of other owners. These are
+     their shares and the adjustment of a redeemable noncontrolling interest. `NetIncomeLossAttributableToParentDiluted` and a
+     line that the filer names itself can count too. The amount also replaces a filed `NetIncomeLoss` that holds the net income
+     of all owners.
      A filed pretax income gets the other sign if two tests pass. The operating income and the net income both contradict it. The
      reversed amount less the tax gives the net income (`core::wrong_sign`).
      The effect of exchange rates in the cash flow statement counts if a filed sum shows that it is the only effect in
@@ -86,9 +88,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      restricted cash
    - If the cash of a bank leaves its deposits in banks out, `core::closing_balance` makes them a line of the assets. The
      other cash lines must add up to the cash exactly, and no sum with the deposits may do so
-   - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
-     the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
-     the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
+   - If the cash has no value, `core::entity_split` reads the cash per group of entities. It takes the member without the
+     consolidated funds, the sum of the groups, or the parent company alone. Each one needs its own proof (`xbrl/DESIGN.md`,
+     "The cash of groups of entities"). Never take a member without that proof
    - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` can
      give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
      only to the other amount

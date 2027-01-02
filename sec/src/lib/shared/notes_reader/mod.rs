@@ -75,6 +75,16 @@ const TOTALS_WITH_CASH: [&str; 2] = ["AssetsCurrent", "Assets"];
 /// of other owners and the preferred dividends from the net income.
 const INCOME_FOR_COMMON_SHAREHOLDERS: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
 
+/// The start of the name of each element of a net income. An element of the filer with this start counts too.
+const NET_INCOME_PREFIX: &str = "NetIncome";
+
+/// The US GAAP elements that can hold the net income of all owners. Another net income whose sum has such a line can be the net
+/// income of the parent. The second element is the net income of the parent itself, so its own sum does not count.
+const INCOMES_OF_ALL_OWNERS: [&str; 2] = ["ProfitLoss", NET_INCOME_OF_THE_PARENT];
+
+/// The US GAAP element of the net income of the parent.
+const NET_INCOME_OF_THE_PARENT: &str = "NetIncomeLoss";
+
 /// The US GAAP element of the total of the liabilities and the equity. Its sum shows which line is the equity of the parent.
 const LIABILITIES_AND_EQUITY: &str = "LiabilitiesAndStockholdersEquity";
 
@@ -95,6 +105,8 @@ const LABELED_STATEMENTS: [&str; 4] = ["CF", "IS", "CI", "BS"];
 ///
 /// - A parent is an investing total, the operating income, the pretax income, the net income available to common
 ///   shareholders, or the total of the liabilities and the equity.
+/// - A parent is an element other than `NetIncomeLoss` whose name starts with `NetIncome`, and a child is `ProfitLoss` or
+///   `NetIncomeLoss`.
 /// - A child is an operating total, the income tax, or cash with restricted cash.
 /// - The parent is `AssetsCurrent` or `Assets`, and a child has `Cash` in its name.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -301,6 +313,9 @@ fn filed_sums(
             || ptag == OPERATING_INCOME
             || ptag.starts_with(PRETAX_INCOME_PREFIX)
             || ptag == INCOME_FOR_COMMON_SHAREHOLDERS
+            || (ptag.starts_with(NET_INCOME_PREFIX)
+                && ptag != NET_INCOME_OF_THE_PARENT
+                && INCOMES_OF_ALL_OWNERS.contains(&ctag))
             || ptag == LIABILITIES_AND_EQUITY
             || ctag.starts_with(OPERATING_TOTAL_PREFIX)
             || ctag == INCOME_TAX
@@ -966,6 +981,69 @@ mod tests {
         ]);
 
         let expected_result = vec!["ProfitLoss", "PreferredStockDividends"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_group_when_its_sum_is_a_net_income_that_the_filer_named_itself() {
+        let maps = maps_with_cal(&[(
+            SELECTED_ADSH,
+            "7",
+            "1",
+            "NetIncomeAvailableToCompanyShareholders",
+            "ProfitLoss",
+        )]);
+
+        let expected_result = vec!["ProfitLoss"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_group_when_the_net_income_of_the_filer_has_no_income_of_all_owners() {
+        let maps = maps_with_cal(&[
+            (
+                SELECTED_ADSH,
+                "7",
+                "1",
+                "NetIncomeLossAllocatedToGeneralPartners",
+                "IncomeLossIncludingPortionAttributableToNoncontrollingInterest",
+            ),
+            (
+                SELECTED_ADSH,
+                "8",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            ),
+        ]);
+
+        let expected_result = vec!["CapitalExpenditures"];
+
+        let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_leave_out_the_group_when_its_sum_is_the_filed_net_income_of_the_parent() {
+        let maps = maps_with_cal(&[
+            (SELECTED_ADSH, "7", "1", "NetIncomeLoss", "ProfitLoss"),
+            (
+                SELECTED_ADSH,
+                "8",
+                "1",
+                INVESTING_TOTAL_PREFIX,
+                "CapitalExpenditures",
+            ),
+        ]);
+
+        let expected_result = vec!["CapitalExpenditures"];
 
         let result = children(maps.filing(&selected_sub(), vec![], vec![]).cal);
 

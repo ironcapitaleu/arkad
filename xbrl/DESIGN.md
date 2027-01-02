@@ -903,7 +903,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, then `NetIncomeLossAttributableToParentDiluted`, each only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -1007,14 +1007,22 @@ If the wider element is no line of the balance sheet, a line with another elemen
 must equal the wider element, with which most filers end the cash flow statement. The tests of the sum stay (Amendment 2 of the
 same ADR).
 
-**The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
-axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
-`CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
-restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
-this sum. The linkbase, if the filing has one, must add
-`CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider element. If a test fails, the
-line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
-the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
+**The cash of groups of entities.** A filer can report `CashAndCashEquivalentsAtCarryingValue` only on the axis
+`ConsolidatedEntities`. If no other rule gives `CashAndEquivalents` a value, `core::entity_split::add_split_lines` reads the
+members (Amendments 3 and 5 of the same ADR):
+
+| Proof | Value |
+| ----- | ----- |
+| The members add up to the wider element, and one of them leaves the consolidated funds out | The member without the funds, which is the cash line of the balance sheet. The filer shows the cash of the funds on another line |
+| The members add up to the wider element, none of them leaves entities out, and each one is in the list `GROUPS_OF_THE_CASH_LINE` | The sum of the members |
+| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount, if it is not zero |
+
+The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
+cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has
+the scope `CanIncludeRestrictedCash`. If segregated cash completes the sum and the filing also reports restricted cash, the value
+has this scope too. Restricted cash only of the consolidated funds gives the member without them no scope. The linkbase, if the
+filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider
+element. If no proof holds, the line has no value.
 
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
@@ -2812,7 +2820,7 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 `bank-pretax-income` holds in 423 of 447.
 
 **A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
-available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only amounts of
 the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
 linkbase:
 
@@ -2822,10 +2830,20 @@ linkbase:
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
-deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
-have a part of it. A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
+deemed dividend, participating securities, or dilution. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The adjustment of a redeemable noncontrolling interest is the exception. The net income of the parent is the amount
+after it. A text with ordinary, common, class A, or "possible redemption" stops the exception, because the shares of the parent then have a part of the
+amount. FirstService is an example, with "Non-controlling interest redemption increment". A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
 redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+Two other lines can take the place of the net income available to common shareholders with the same proof. They are
+`NetIncomeLossAttributableToParentDiluted` and the only line that the filer named itself. The name of that line starts with
+`NetIncome` and names no continuing or discontinued operations. No text of it names other owners. The sum must subtract an
+amount of other owners (Amendment 2 of the same ADR).
+A line whose name says diluted and not basic also needs a sum that adds no line to the net income. Otherwise the sum can hold the share of
+partners who can convert their units. A line of the filer needs such a sum too if the period has no value
+for `ProfitLoss`.
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
 is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
@@ -2847,7 +2865,7 @@ two sums in one role of the calculation linkbase. Both must give their filed val
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
-A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
+A redeemable interest "at redemption value" next to the line stops the rule too. The exception for the net income does not hold here.
 The rule only fills a gap, and if two lines pass, neither counts
 ([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
 
@@ -4115,8 +4133,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself, or a
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
-- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
-  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, or another
+  line that stands for it, which the calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
   holds the net income of all owners. It counts as a filed total.
 - `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
@@ -4130,8 +4148,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   restricted cash.
 - `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
   names restricted cash. It counts as a filed total.
-- `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
-  proves the split. It counts as a filed total.
+- `us-gaap/entity-split/cash-and-equivalents@2`: the cash of one group of entities of the filer, if the filing proves that it is
+  the cash line. Without a scope, it counts as a filed total.
+- `us-gaap/entity-sum/cash-and-equivalents@1`: the sum of the cash of all groups of entities of the filer. Without a scope, it counts
+  as a filed total.
 - `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a
   filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
@@ -4381,6 +4401,8 @@ Agreement of copies:
 
 - Every rank must agree with rank 0 within the precision of the less precise of the two. Only the
   pairs with rank 0 count, so the result does not depend on the order of the checks.
+- Filers round a half away from zero or toward zero. So a value exactly half way between two rounded values agrees with both. For
+  example, 227,450,000 agrees with 227,500,000 and with 227,400,000, if the rounded value has the decimals −5 ([ADR 0219](../docs/adr/0219-a-half-agrees-with-both-rounded-values.md)).
 - If either copy has no `decimals`, as with `adapter::edgar` facts, the values agree only if they are
   equal.
 - A rank is a copy of rank 0 only if both have the same exact start. A rank with another exact
