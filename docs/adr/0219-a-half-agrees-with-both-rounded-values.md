@@ -30,7 +30,7 @@ stayed empty.
 
 ## Decision
 
-1. **Two values agree if they are equal after rounding both to the even digit, both away from zero, or both toward zero.** So a half
+1. **Two values agree if one way to round a half makes them equal: to the even digit, away from zero, or toward zero.** So a half
    agrees with the rounded value on each side. This holds for each rule that rounds two values and compares them. A rule that compares
    a sum with a total allows half a unit per value, so it already accepts a half.
 2. **Inside one filing, the rule still picks rank 0 of the copies.** Across filings, `core/dedup/newest-filing@1` can now keep an older
@@ -60,7 +60,7 @@ Measured on 2027-01-02 with the transform of the Notes files `2026_02`, `2026_05
 - 14 of the 63 values are an income tax, and 7 are a cash balance.
 - A rule can also use the new agreement to confirm a value. Three values keep their amount and get the rule ID of a confirmed one.
 - Two values that differ by a half and have another cause than rounding now agree too. Their difference is at most half a unit of the
-  less precise one.
+  less precise one. If the less precise value has digits below its precision, as a sum can have, the difference can be almost one unit.
 - `TRANSFORM_VERSION` goes to 90. The next series run computes each company again, so the comparisons across filings change then. The
   63 values need a full replay.
 - The counts above cover the values of each filing, not the series. In the three files, 4,618 pairs of filings report different amounts
