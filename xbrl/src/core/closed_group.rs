@@ -1309,6 +1309,32 @@ mod tests {
     }
 
     #[test]
+    fn should_derive_no_exchange_rate_effect_when_the_filer_reports_it_only_in_another_unit() {
+        let mut facts = cash_flow_totals();
+        facts.push(value(
+            CashFlowConcept::NetChangeInCash.element(),
+            quarter(),
+            "138",
+        ));
+        facts.push(in_yuan(value(
+            CashFlowConcept::ExchangeRateEffect.element(),
+            quarter(),
+            "-7",
+        )));
+        let facts = series(facts);
+
+        let expected_result: Vec<Summary> = Vec::new();
+
+        let result = summary(derive_from_closed_groups(
+            &facts,
+            &[],
+            &PeriodTemplates::default(),
+        ));
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_derive_nothing_when_dedup_blocks_the_zero_if_absent_child_only_in_another_unit() {
         let interest = in_yuan(balance_sheet(
             BalanceSheetConcept::NoncontrollingInterest,

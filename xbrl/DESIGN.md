@@ -309,7 +309,8 @@ child has no value for the period, the group uses zero. `ExchangeRateEffect` is 
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
 Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
 the period has a net income of the parent of another kind
-([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A child with a filed value only in another unit is a third exception
+([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines

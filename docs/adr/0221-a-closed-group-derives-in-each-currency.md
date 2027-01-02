@@ -30,7 +30,8 @@ this zero is wrong in US dollars.
 1. **A closed group works on each unit of a period on its own.** No rule converts an amount.
 2. **If a child that is zero if absent has a filed value only in another unit, the group derives nothing in the first unit.** The
    exchange rate effect is such a child too. A value that `core::dedup` blocks counts as a filed value here, and so does a fourth
-   quarter. A value that this rule derives does not count.
+   quarter. A value that this rule derives does not count. This is the third exception of
+   [ADR 0019](0019-zero-if-absent-in-the-placement.md), Amendment 2.
 
 ## Options Considered
 
@@ -49,8 +50,8 @@ values of the whole company, without dimensions.
   counts this share as zero in US dollars and gives the net income of all owners as the net income of the parent. The other two are an
   exchange rate effect of zero, where the filer reports an effect in the other currency.
 - C leaves nine values of A empty. Eight of them agree with the other currency at the exchange rate. One is the other comprehensive
-  income of PDD Holdings for 2025 in yuan (0001104659-26-050727). The ninth contradicts it: uCloudlink (CIK 0001775898) reports its
-  net income in Hong Kong dollars only as a rounded amount (0001213900-26-035481). The currency of the company is the US dollar.
+  income of PDD Holdings for 2025 in yuan (0001104659-26-050727). The ninth value contradicts the other currency. uCloudlink (CIK
+  0001775898) reports its net income in Hong Kong dollars only as a rounded amount (0001213900-26-035481).
 - D leaves the newest year of these companies empty.
 
 ## Consequences
@@ -59,6 +60,8 @@ values of the whole company, without dimensions.
 - The rule reads the series, not one filing. The series job computes each company again for a new `TRANSFORM_VERSION`, so the values need
   no full replay.
 - The currency that gold shows changes for no company in the measured files.
+- Four of the 372 values are wrong: two of HUYA, one of uCloudlink in Hong Kong dollars, and one of Coda Octopus in euros. Gold shows only
+  the one of HUYA in yuan, because it shows each company in one currency, and the other two companies report in US dollars.
 - The checks report six more findings:
   - Two `RollForwardMismatch` findings show a wrong new value. HUYA (CIK 0001728190) files its exchange rate effect with the wrong sign
     (0001104659-26-048944), so its change in cash for 2025 is wrong in both currencies. The rule gives the same error for its
@@ -66,7 +69,7 @@ values of the whole company, without dimensions.
   - Two `RollForwardMismatch` findings belong to a right sum. Origin Agritech (CIK 0001321851) has a difference of 27,000 CNY in its own
     statement. Fitness Champs (CIK 0002023796) translates its opening cash at the rate of the year before.
   - One `NegativeOther` and one `Gap` belong to Coda Octopus (CIK 0001334325). It files its balance sheet a second time
-    with the unit EUR and the same numbers. The currency of the company is the US dollar.
+    with the unit EUR and the same numbers. So its noncurrent assets for 2025 in euros are wrong, and those in US dollars are right.
 - The check of the debt maturities still needs one unit for all its values.
 
 ## Sources
