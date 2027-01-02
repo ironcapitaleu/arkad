@@ -3231,8 +3231,8 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 - **Known limit: a note as the statement role.** The role with the most elements below the total wins, and this can be the role of a note. Its lines then
   count as lines of the statement. No one counted such filings. They can only be among those with more than one role that has an element with a value
   below the total. For `Assets`, these are 68 of 628, and for `Liabilities`, 28 of 404. For the steps, they are 19 of 74 lenders and finance companies, 90 of
-  197 funds, 44 of 183 real estate companies, and 5 of 8 broker-dealers. For asset managers, they are 9 of 35 in `Assets`, 7 of 35 in `Liabilities`, 3 of 19 in
-  the step to the operating income, and 16 of 22 in the step to the pretax income.
+  197 funds, 44 of 183 real estate companies, and 5 of 8 broker-dealers. For asset managers, they are 9 of 35 in `Assets` and 7 of 35 in `Liabilities`.
+  In the steps, they are 3 of 19 to the operating income and 16 of 22 to the pretax income.
 - **Known limit: no arcs.** If the linkbase places nothing below the start, test 1 finds no overlap. Test 2 then sees only the elements of the start. This
   holds for TOP Financial, and for 56 of the 197 real estate companies with a revenue.
 - **Known limit: no statement role.** Then a note alone can take a correct line from its group, and test 4 does not run:
@@ -3277,7 +3277,7 @@ shows also stays, unless test 4 finds an excess. See "no arcs" above and "hidden
 - **Several roles together.** The rule does not join roles. A note of Ventas places its pretax income below its income tax expense, and the income statement places all
   lines below the pretax income. Together, the two put most lines of the step inside the tax. EastGroup Properties has a lease asset of 35.0 million USD in this layout.
   In Brookfield Oaktree, the layout concerns the revenue and the total expenses, not the line of the interest, which test 3 leaves out. Three roles together lead from
-  the revenue to the interest expense of 88.6. But the income statement adds the revenue of 679.5 and other income of 20.8, and subtracts the total expenses of 177.2. This gives the
+  the revenue to the interest expense of 88.6. But the income statement adds the revenue of 679.5 and other income of 20.8, and subtracts the total expenses of 177.2. Apart from rounding, this gives the
   pretax income of 523.2, so nothing counts twice. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are the sum of 150.5, 25.9,
   and 4.8 million USD of receivables, apart from rounding, so they do not hold the cash.
 - **A detail below two lines.** The gross intangible assets lie below both `RealEstateInvestments` and `IntangibleAssets`. They are 5.4 million USD at American
@@ -3735,17 +3735,24 @@ The groups of the asset manager template. All are open:
   `Revenue` less `TotalExpenses` and `PretaxIncome` is then 424.0 million USD. With the interest of 508.3, it is 932.3.
 - **Interest inside the operating income.** AllianceBernstein reports an operating income that already subtracts `InterestExpense`, 63.0 million USD,
   and it equals the pretax income. So test 1 leaves out the interest in `pretax-income`, and the other line is 0.0. Without the rule, it is 63.0.
-- **Lazard has no `InterestExpense`.** Its operating income also subtracts the interest and equals the pretax income. But the filing reports two elements, and the
-  part rule gives no value then ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). `InterestExpenseOperating` is 87.6 million USD, on the income statement.
-  `InterestExpenseNonoperating` is 87.3, in the segment note. The note leaves out the interest of Lazard Frères Banque, which explains the 0.3.
+- **Two companies have no `InterestExpense`.** Lazard and Victory Capital each report several elements of interest, and the part rule gives
+  no value then ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). The amounts are in million USD:
+  - **Lazard.** `InterestExpenseOperating` is 87.6, on the income statement. `InterestExpenseNonoperating` is 87.3, in the segment note.
+    The note leaves out the interest of Lazard Frères Banque, which explains the 0.3. The operating income already subtracts the interest and equals
+    the pretax income. So the gap does no harm to `pretax-income`, and its other line is 0.0. The interest stands in the other line of
+    `asset-manager-operating-income`, which is −87.6.
+  - **Victory Capital.** `InterestExpenseDebt` is 63.9, and its total `InterestAndDebtExpense` is 54.8. Both stand only in the debt note. The
+    income statement has the same 54.8 as `FinancingInterestExpense`, which no list of `InterestExpense` holds. The operating income of 478.4 does not subtract
+    the interest. So the gap does harm to `pretax-income`: the group has no row for the interest. The interest is the largest part of its other line, −40.1.
+
+  ([STA-846](https://linear.app/state-machine/issue/STA-846), accessed 2027-01-02) covers the interest expense that gold misses.
 - **The other step.** No test leaves out a line of `asset-manager-operating-income`, in the 21 10-Ks with all three values.
 - **Known limit: no statement role.** The linkbase of Franklin Resources places nothing below `Assets`, `Liabilities`, the operating
   income, or the pretax income. That of Westwood places nothing below the operating income. A note alone can then remove a correct
   line. Franklin Resources loses one line, `EquityMethodInvestments`, and a note shows it as a part of `Investments`.
-- **Cash without the funds.** AllianceBernstein has its cash in an element of its own, and the rule in "A cash line next to
-  the cash of the funds" gives it a value, 778.8 million USD. Its other share of `Assets` then falls from 48% to 39%, and the median stays. The
-  script does not have the other rules for a cash line, and 12 of 36 10-Ks have no cash there. So the crate can give a lower median for `Assets`.
-- **Known limit: hidden overlap.** 22 of 36 10-Ks keep a line that does not lie below `Assets` in its statement role. An
+- **Cash.** The crate gives a cash line for 31 of 36 10-Ks. AllianceBernstein has its cash in an element of its own, and the rule in "A cash line next to
+  the cash of the funds" gives it a value, 778.8 million USD. Its other share of `Assets` is 42%.
+- **Known limit: hidden overlap.** 26 of 36 10-Ks keep a line that does not lie below `Assets` in its statement role. An
   overlap without an excess stays there.
 - **Parts and aliases.** Two lists hold a part and its total, and both use the part rule: `TotalExpenses` and
   `EquityMethodInvestments`. 23 and 18 10-Ks report only the part, and the rule loses none of these values. `FeesReceivable`
@@ -3760,7 +3767,8 @@ The tests need these filed values of fiscal year 2025, in million USD. They come
 | A nested line of `Liabilities` | Invesco, 0000914208-26-000079 | `OperatingLeaseLiabilities` of 406.7 has no row |
 | A line of a note that repeats a line of `Liabilities` | Cohen & Steers, 0001284812-26-000011 | One lease line of 138.3 stays, and the other line is 23.9. Without the rule, it is −114.4 |
 | A cost inside the operating income | AllianceBernstein, 0001109448-26-000017 | `InterestExpense` of 63.0 has no row, and the other line of `pretax-income` is 0.0 |
-| Two elements of interest | Lazard, 0001311370-26-000008 | `InterestExpense` has no value, and the other line of `pretax-income` is 0.0 |
+| Two elements of interest | Lazard, 0001311370-26-000008 | `InterestExpense` has no value. The other line of `asset-manager-operating-income` is −87.6, and that of `pretax-income` is 0.0 |
+| Interest below the operating income, without a value | Victory Capital, 0001193125-26-077057 | `InterestExpense` has no value, and the other line of `pretax-income` is −40.1 |
 | Accrued compensation only in a note | Affiliated Managers, 0001628280-26-008665 | `AccruedCompensation` has no value. The 329.7 of the note are in `PayablesAndAccruedLiabilities` of 806.9 |
 | A cost beside another cost of a step | StepStone, 0001628280-26-038446 | `InterestExpense` of 18.5 stays |
 | A fee with a standard member | BlackRock, 0001193125-26-071966 | `ManagementFeeRevenue` is 19,179 |
@@ -3787,7 +3795,9 @@ reports it, next to `ManagementServiceMember`. 31 of the 36 split their revenue 
 
 **Measured on 36 10-Ks.** They are the latest 10-K of each active company that the planned rules give the template, read on
 2027-01-02 from the Notes archives of November 2025 to October 2026. A script outside the repository measured all counts
-of this section. It approximates the crate, so the build can differ by some points. Amendment 11 of
+of this section. For each concept that the crate has, the shares use the values of a local run of the transform on these 10-Ks. The script
+computes the new concepts, so the build can differ by some points. On 33 concepts of the crate, the lists of the script alone agree with it in 649 of 686
+values. Amendment 11 of
 [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the median other shares. The table counts the 10-Ks with an
 other share of at most 25%:
 
@@ -3795,11 +3805,11 @@ other share of at most 25%:
 | ----- | ----- | ----------- |
 | `Assets` | 36 | 22 |
 | `Liabilities` | 36 | 20 |
-| `InvestingCashFlow` | 34 | 21 |
-| `FinancingCashFlow` | 35 | 19 |
+| `InvestingCashFlow` | 35 | 22 |
+| `FinancingCashFlow` | 36 | 16 |
 
 The median of `Liabilities` is 24.5%, 0.5 points below the target of 25%. The error of the script is larger than this margin.
-So STA-1128 must measure it again with the crate.
+So STA-1128 must measure it again with the crate. The median of `FinancingCashFlow` is 27.5%, so it misses the target.
 
 - **What the lines of `Liabilities` add.** Without `AccruedCompensation` the median is 61%, without `Borrowings` it is 64%, and without
   `OperatingLeaseLiabilities` it is 37%. `ContingentConsiderationLiability` has a value in 6 10-Ks, and without it the median
@@ -3809,9 +3819,13 @@ So STA-1128 must measure it again with the crate.
   consolidated funds is 64% for Invesco and 47% for Carlyle. Tax receivable agreements are 38% for Artisan, 28% for Moelis, and 26%
   for Blue Owl. US GAAP has no element for such an agreement. DigitalBridge reports 69% under the general element
   `AccruedLiabilitiesAndOtherLiabilities`.
+- **Dividends without a value.** 8 10-Ks report dividends of common stock or ordinary dividends, but the crate gives no `DividendsPaid`. For Blackstone, the amount is
+  6,013 million USD. In 5 of them, the dividends of noncontrolling interests block the value, and in 2 the capital distributions
+  ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). No one checked the cause for the last one, StepStone. With these 8 values, the
+  median of `FinancingCashFlow` is 21%. This template does not change that rule, because it serves every company.
 - **The rest of `FinancingCashFlow`** is under elements of the filer for BlackRock, Carlyle, Moelis, and PJT. For BRC Group,
   Brookfield Asset Management, and Victory Capital it is mostly debt under standard elements that `DebtIssued`, `DebtRepaid`, and
-  `DebtChange` do not list, such as `ProceedsFromBankDebt`. With them, the median is 14%. Those lists serve
+  `DebtChange` do not list, such as `ProceedsFromBankDebt`. With them, the median is 23%. Those lists serve
   every company, so this template does not change them.
 - **Known limit: no lines below `Liabilities`.** The linkbase of Franklin Resources adds nothing up to `Liabilities`, so the statement
   sums have no value. Its notes report 2,362 million USD of debt.
@@ -3819,7 +3833,7 @@ So STA-1128 must measure it again with the crate.
   its funds: Ares Management, Brookfield Oaktree Holdings, Acadian, Virtus, and Hamilton Lane. The rules read no such
   value. Ares and Brookfield Oaktree have an other share of 85% to 100% for `Assets`, `Liabilities`, and
   `FinancingCashFlow`.
-- **`TotalExpenses`** has a median other share of 90% with `SellingGeneralAdmin` alone, and of 30% with the three lines.
+- **`TotalExpenses`** has a median other share of 98% with `SellingGeneralAdmin` alone, and of 35% with the three lines.
 - **No other line is negative** for `Assets` or `Liabilities`.
 
 The checks of the template:
@@ -3833,8 +3847,8 @@ The checks of the template:
 DigitalBridge fails the first one, because its compensation of 190 million USD is more than its expenses of 185 million.
 
 **`asset-manager-operating-income` is open.** `Revenue` less `TotalExpenses` equals `OperatingIncome` in 19 of 21
-10-Ks. Lazard and AllianceBernstein subtract an interest expense between the two totals, 87.6 and 63.0 million USD. This amount stands in the
-other line of the group.
+10-Ks. Lazard and AllianceBernstein subtract an interest expense between the two totals. So the other line of the group is −87.6 million USD
+for Lazard and −63.0 for AllianceBernstein.
 
 The members in million USD, for the 10-K of 2025. "None" means that the filing has no such value:
 
