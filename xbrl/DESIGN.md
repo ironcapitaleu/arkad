@@ -756,8 +756,10 @@ other one. It still counts as known if the period has a net income of the parent
 - The rule runs after `core/period/q4-from-fy@2` and fills only a period that has no value.
 - The rule repeats until no group gives a new value. For example, `Liabilities` comes from
   `liabilities-and-equity`, and then `NonCurrentLiabilities` comes from `liabilities`.
-- Every member must have the same unit. The confidence is `Derived`, or the weakest confidence of
-  an input.
+- The rule works on each unit of a period on its own. Many foreign filers add a translation into US dollars to the newest
+  year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444). If a member has a filed value only in another unit,
+  the group derives nothing. So a noncontrolling interest that the filer did not translate never counts as zero.
+- The confidence is `Derived`, or the weakest confidence of an input.
 - Open groups give no derivation. Their other line is unknown.
 - The groups of a period come from its template (see "Industry Templates"). For example, a filing without
   a classified balance sheet derives no `CurrentAssets` from `NonCurrentAssets`.
