@@ -579,7 +579,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/proven-part/pretax-income@2',
       'Income before income taxes, without equity method investments that the company reports after the tax',
-      'The filing reports no total. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
+      'The filing reports no total, or only a note shows one. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
     ),
     STRUCT(
       'us-gaap/reversed-sign/pretax-income@1',
@@ -731,12 +731,17 @@ rule_texts AS (
       'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
       'The sum with this line has no other cash line, and the filing reports no amount of restricted cash. If its element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
     ),
-    -- Silver holds values of both versions of the rule. The version changes which filings the rule accepts, not
+    -- Silver holds values of each version of the rule. The version changes which filings the rule accepts, not
     -- the calculation.
     STRUCT(
       'us-gaap/balance-line/cash-and-equivalents@2',
       'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
       'The sum with this line has no other cash line. If the filing also reports restricted cash, the label of the line does not name it, or the line and the restricted cash add up to a wider amount of the filing. If the filing reports no restricted cash and the element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element.'
+    ),
+    STRUCT(
+      'us-gaap/balance-line/cash-and-equivalents@3',
+      'The cash line of the balance sheet, from an element other than the one for cash and cash equivalents',
+      'The sum with this line has no other cash line, except one for restricted cash, for cash and securities segregated under federal and other regulations, or for the cash of consolidated funds. If the filing also reports restricted cash, the label of the line does not name it, or the line and the restricted cash add up to a wider amount of the filing. If the filing reports no restricted cash and the element is not one for cash with restricted cash, the line equals the amount that the filing reports with such an element. If the filing reports the cash of consolidated funds apart, the line and this cash can add up to the wider amount instead.'
     ),
     STRUCT(
       'us-gaap/closing-balance/cash-and-equivalents@1',

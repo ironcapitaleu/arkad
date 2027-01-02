@@ -24,7 +24,7 @@
 //! - [`dedup`]: The dedup rules of the standardized layer.
 //! - [`elements`]: The standard concept set.
 //! - [`entity_name`]: The name of a company.
-//! - [`entity_split`]: The line of the balance sheet that the filer reports only per group of entities.
+//! - [`entity_split`]: The line of the balance sheet that the filer reports per group of entities.
 //! - [`fact`]: The as-is fact, its value key, and the types of its fields.
 //! - [`fact_set`]: The standardized facts of one entity and one period.
 //! - [`filed_sum`]: The lines that the calculation linkbase of the filer adds up.
@@ -71,7 +71,7 @@
 //! - [`unit`](mod@unit): Units and measures.
 //! - [`unreported_line`]: The proof that the income statement of a filing has no line for the operating income.
 //! - [`unreported_per_share`]: The proof that a filing reports no earnings per share.
-//! - [`wrong_sign`]: The pretax income with a sign that the other lines of the filing contradict.
+//! - [`wrong_sign`]: The pretax income and the effect of exchange rates with a sign that the other lines of the filing contradict.
 //! - [`year_as_quarter`]: The amounts of a year that a filing gives the dates of the fourth quarter.
 //! - [`zero_revenue`]: The revenue that the calculation linkbase of the filer uses in place of a filed zero.
 

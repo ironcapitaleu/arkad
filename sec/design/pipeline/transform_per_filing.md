@@ -149,7 +149,8 @@ confirms the value of another rule. It also passes them to `add_flow_parts`, whi
 flow total relate ([ADR 0182](../../../docs/adr/0182-a-cash-flow-total-from-its-two-filed-parts.md)). `add_proven_parts` also gets them. It gives a
 missing revenue or pretax income, and it replaces a filed revenue that the income statement does not use
 ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 1). It also replaces a
-revenue that is only one line of the proven part (Amendment 2 of the same ADR). It also gives a missing net income of the parent, and replaces a filed one that holds the net income of all owners
+revenue that is only one line of the proven part (Amendment 2 of the same ADR). It replaces a filed pretax income
+that only a note shows ([ADR 0185](../../../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md), Amendment 4). It also gives a missing net income of the parent, and replaces a filed one that holds the net income of all owners
 ([ADR 0193](../../../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)). It gives a missing effect of exchange
 rates on cash (Amendment 4 of ADR 0188). `add_parent_equity` gives a missing equity of the parent
 ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). `add_balance_lines` gives a missing cash value. The calculation tree of every other rule comes from the taxonomy release. `ren.tsv` stays unread.
@@ -571,7 +572,8 @@ pub struct FilingRows {
   unit again.
 - A line that the filer named itself can give the equity of the parent
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
-  values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
+  values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again. If a line inside
+  this equity has no value, the unit needs version 92 or later (Amendment 1 of the same ADR).
 - A proven part of the revenue replaces a part that is one line of it
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2). A unit of
   `transform_version` 58 or later holds these values. A unit of an older version has the value of the line, until a full replay
@@ -599,10 +601,14 @@ pub struct FilingRows {
   replay writes the unit again. A line that the filer names itself can also be the pretax income (Amendment 2 of the
   same ADR). A unit of `transform_version` 49 or later holds these values. So can a standard element with another meaning, if
   its label says that it is the income before the income tax (Amendment 3 of the same ADR). A unit of `transform_version`
-  59 or later holds these values.
+  59 or later holds these values. The part also replaces a filed total that only a note shows (Amendment 4 of the same ADR). A unit of
+  `transform_version` 94 or later holds these values. A unit of an older version has the total of the note, until a full replay
+  writes the unit again.
 - A filed pretax income gets the other sign if the operating income and the net income of the filing prove it
   ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 84 or later
-  holds these values. A unit of an older version has the filed sign, until a full replay writes the unit again.
+  holds these values. A filed effect of exchange rates gets the other sign if the cash flows and two balances prove it
+  (Amendment 1 of the same ADR). A unit of `transform_version` 96 or later holds these values. A unit of an older version has the
+  filed sign, until a full replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element
@@ -610,6 +616,7 @@ pub struct FilingRows {
   `transform_version` 64 or later holds these values. A filing with an amount of restricted cash gets a value if its labels or its
   amounts show what the line holds (Amendment 4 of the same ADR). A unit of `transform_version` 87 or later holds these values.
   Cash that a filer reports only per group of entities needs version 89 or later for each case of Amendment 5 of the same ADR.
+  A cash line next to the cash of the consolidated funds needs version 95 or later (Amendment 6 of the same ADR).
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay

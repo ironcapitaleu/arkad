@@ -495,7 +495,7 @@ Consequences:
 ### Reason
 
 [ADR 0142](0142-industry-template-per-filing.md), Amendment 4, adds the three templates. Before their lines, the median
-other share of `Assets` is 24% for utilities, 53% for oil and gas companies, and 36% for health plans. For `Liabilities`,
+other share of `Assets` is 23% for utilities, 53% for oil and gas companies, and 40% for health plans. For `Liabilities`,
 it is 35%, 57%, and 66%.
 
 ### Decision
@@ -514,13 +514,11 @@ it is 35%, 57%, and 66%.
    Genie Energy have lines above their total by 95% and 25%.
 6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
    no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
-7. **The rule for overlapping lines of Amendment 8 applies to `Assets` and `Liabilities`.** Only Kosmos Energy and HighPeak Energy
-   have lines above their `Liabilities`, and the rule removes both cases. The rule leaves out a line in 1 of 161 10-Ks for `Assets` and in
-   11 for `Liabilities`. In none of these cases does the balance sheet add both lines side by side.
-8. **The rule for the start of a step applies to the step of decision 1.** In none of the 153 10-Ks with `TotalCosts` does one of its elements
-   lie below the filed revenue.
-9. **The rule for a nested line also applies to the cost lines.** In the 161 10-Ks, no cost line lies completely below another one, in any role,
-   with the fuel included. In the 10-Ks of Tucson Electric for fiscal 2018 to 2021, the fuel lies below the cost of sales.
+7. **The one rule for overlapping lines also serves these templates.** It runs on `Assets`, on `Liabilities`, on the cost lines, and on the steps to
+   the operating income and the pretax income. This amendment adds no case to the rule. 15 of the 161 10-Ks lose a line: 2 in `Assets`, 10 in `Liabilities`, and
+   3 in the step to the pretax income. In none of them does the statement add the line that goes and its holder side by side.
+8. **The rule covers the cost lines, although no cost line of the 161 10-Ks needs it.** The 10-Ks of Tucson Electric for fiscal 2018 to 2021 need it. Their fuel lies
+   inside the cost of sales. Without the rule, the cost lines of fiscal 2020 add up to 1,563.5 million USD, and the total costs are 1,142.6.
 
 All three templates get lines for the total costs, cost of sales, other taxes, depreciation, and current and noncurrent debt. A utility also
 gets its property, fuel, operations, and regulatory balances. An oil and gas company gets its property, production, transport, exploration,
@@ -543,6 +541,7 @@ The options for the source of a cost line, for utilities, oil and gas companies,
 | C: alias list only | 63 of 72, 49 of 57, 8 of 9 | 75, 65, 9 | 46%, 39%, 1% |
 
 - The table is without the name rule for fuel. With it, the median share of the utilities is 3%.
+- The table reads the revenue of the script. With the revenue of the crate, A gives 71 of 74, 51 of 58, and 9 of 10.
 - C reads values of notes, so its shares are too low. Devon tags 14,507 million USD in a note, and its statement has 13,722.
 - B and C read one element per line. A also has longer lists, which explain most of its lower share: with the lists of B, the sum leaves 43%
   and 50%.
@@ -556,11 +555,15 @@ The options for the debt, as the median other share of `Liabilities` before deci
 
 ### Consequence
 
-- The median other share after the lines is 9%, 8%, and 15% for `Assets`, and 15%, 11%, and 24% for `Liabilities`.
-- The second root changes no value of real estate or the broker-dealer: none of their 24 10-Ks without `Borrowings` gains one.
+- The median other share after the lines is 9%, 7%, and 22% for `Assets`, and 15%, 11%, and 24% for `Liabilities`.
+- The second root changes no value of real estate or the broker-dealer: none of their 24 10-Ks without `Borrowings` gains one. The same
+  holds for the asset manager, the lender, the finance company, and the investment fund, with 182 such 10-Ks.
 - `DepreciationExpense` and `ImpairmentExpense` are one concept each for real estate and these templates. The joined element lists change
   none of the 196 and 96 values of the real estate 10-Ks.
-- A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not hold the script.
+- A script measured the values, with the values of the crate for each concept that it has. The script computes the new concepts, so the build can differ by some
+  points. The repository does not hold the script.
+- In 7 older 10-Ks of ONE Gas and Gas Natural, `TotalCosts` misses the purchased gas, and the rule of decision 7 then leaves out their fuel line.
+- HighPeak Energy keeps lines above its liabilities by 3.7%. It reports no `Liabilities`, so the rule cannot test the excess.
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 - No design says yet how a line that decision 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
@@ -676,6 +679,227 @@ total by 3%. The line is a cost of sales, not fuel.
 Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. The fuel
 rule also uses the data sets with the 10-Ks of fiscal 2011, 2014, 2016 to 2021, and 2023. The first set holds 80 utilities, 71 oil
 and gas companies, and 10 health plans.
+
+## Amendment 9: Lenders and Funds Get a Start of Their Own
+
+Date: 2027-01-02. Decided by the agent of [STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed
+2027-01-02. Reason: the templates `lender` and `investment_fund` of ADR 0142, Amendment 4, need lines, and `Revenue` has no fixed
+meaning in many of these filings.
+
+1. The step of a lender leads from `NetInterestIncome` to `PretaxIncome`. The step of an investment fund leads from
+   `NetInvestmentIncome` to `NetIncome`. Their layouts have no row for `Revenue`.
+2. A lender without net interest income that reports `Revenues` gets the template `finance_company`. Its step leads from
+   `Revenue` to `PretaxIncome`, and `InterestExpense` is a term of it. It has the balance sheet and the cash flow of a lender.
+3. Business development companies and commodity trusts share the template `investment_fund`.
+4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` and the loans
+   made and collected of a lender are statement sums too. A broker-dealer also uses the first one, and no value changes there.
+5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order:
+   1. A step leaves out a line that its start holds.
+   2. A step leaves out a line that holds an element or a detail of its start. It also leaves out a line that the statement role does not have, if
+      this line holds a line of the statement.
+   3. A step and a breakdown leave out a line that another line of the group holds.
+   4. If the lines of a breakdown are still more than the total by over 0.5%, it leaves out each line of a note.
+
+   If the statement role has a line, only this role decides whether the line goes in the first three tests. For any other line, each role counts. Amendment 8 protects a
+   line of the statement only in a breakdown. Here the protection covers a step too, so a note alone does not remove a cost of the statement. Breakdowns of `Assets` and
+   `Liabilities` and the steps of the three templates use the rule.
+
+A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
+servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
+depreciation of leased equipment. A fund gets lines for its investment income, expenses, fees, gains, investments, debt, and
+payables, and for its net asset value per share.
+
+The counts are from the latest 10-Ks of 113 active lenders and 296 active funds, in the SEC Financial Statement and Notes files of
+November 2025 to October 2026, read on 2027-01-01 and 2027-01-02. The 113 include the finance companies. The median other share:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `lender` and `finance_company` | 98%, then 16% | 100%, then 23% | 97%, then 18% | 21%, then 21% |
+| `investment_fund` | 99%, then 2% | 100%, then 7% | 4 filings only | 1%, then 1% |
+
+Where the income statement starts:
+
+| Option | Result |
+| ------ | ------ |
+| **Net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
+| `Revenue` for all | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. 22 of the 48 also report a gross interest income, and in 2 of these, `Revenues` equals it |
+
+The 35 lenders without net interest income:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): a template `finance_company`** | 28 of 35 get it. 27 of them have a period of a year, and 23 of these a pretax income. The other share of `Assets` is 10%. Silver, gold, and the site need no new mechanism, because each reads a layout by the name of the template |
+| B: they stay `industrial` | 8 of these 27 have both an operating and a pretax income, so only these get a step that explains it. The other share of `Assets` is 95%, and no company is at 25% or less. Loans and debt have no line |
+| C: a second start inside `lender`, chosen per period | The layout of one company can change between two periods. `layouts.json` needs a new field for a second start, and each reader a rule for it |
+| D: they stay `lender` without a start | The balance sheet is right, but the income statement has single lines and no other line |
+
+How debt gets its value, before decision 5. Each cell holds the median other share of `Liabilities`, the filings with at most 25%, and the filings with lines above
+`Liabilities`:
+
+| Option | Lenders | Funds |
+| ------ | ------- | ----- |
+| **The statement sum with nine more elements (chosen)** | 23%, 58 of 113, 0 | 7%, 161 of 273, 6 |
+| The statement sum of Amendment 8 as it is | 60%, 43 of 113, 0 | 7%, 161 of 273, 6 |
+| One filed total, else its parts | 16%, 63 of 113, 5 | 8%, 155 of 273, 6 |
+| Each debt line next to `LongTermDebt` | 17%, and 23 lenders above `Liabilities` | Not measured |
+
+The third option has the lower share for lenders, but it reads totals from notes. So its lines are above `Liabilities` in 5 filings, and it needs a second
+concept next to `Borrowings`. The chosen sum is at most `Liabilities` in each of the 88 lenders and 155 funds that have one. The nine elements
+keep the count of real estate at 187 of 187 and that of broker-dealers at 9 of 9.
+
+What decision 5 changes in a breakdown:
+
+| Option | Lenders above `Assets` | Funds above `Assets` | Funds above `Liabilities` | Funds with at most 25% of `Liabilities` |
+| ------ | ---------------------- | -------------------- | ------------------------- | --------------------------------------- |
+| No rule | 4 of 113 | 2 of 296 | 6 of 273 | 161 |
+| **Leave out overlapping lines (chosen)** | 0 | 0 | 0 | 160 |
+
+What decision 5 changes in a step, for the 78 lenders, 27 finance companies, and 220 funds with a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the rule of Amendment 8 for a line below the start | It changes 1 finance company and 5 funds. The operating expenses of Consumer Portfolio Services hold interest of 232.0 million USD that the start already subtracts, so it counts twice. The gains of Barings BDC hold the net investment income of 121.6 million USD again |
+| **B (chosen): also a line that holds an element or a detail of the start or a line of the statement, and a line inside another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
+| C: as B, but each role counts for every line | It also takes the operating expenses of Beneficient and of PennyMac Mortgage. Those of PennyMac Mortgage are 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
+| D: as B, but a line that goes still takes the lines inside it with it | The tax of three Barings funds goes too. Then no other line of the step holds it, and the other line is wrong by up to 3.8 million USD |
+| E: as B, but a note decides unless the statement role adds the two amounts side by side | It changes the same filings, and also takes the operating expenses of Beneficient, which hold interest of 18.8 million USD in a note. But in made-up linkbases, a note alone removes a correct line of the statement |
+| F: subtract the amount from the line | The line no longer shows the filed value |
+
+How a list with a part and its total works, by the count that Amendment 1 asks for:
+
+| Concept | Part | Correct values that the part rule loses | Choice |
+| ------- | ---- | ---------------------------------------- | ------ |
+| Servicing rights | `ServicingAssetAtFairValueAmount` | 2 of 22. Redwood Trust gets no value, and loanDepot a rounded one from a note | Alias list |
+| Gains on sales of loans | `GainLossOnSaleOfMortgageLoans` | 0 | Part rule |
+| Investment income of a fund | `InvestmentIncomeInterest` | 0. It drops 3 values, and each leaves out the dividends of the fund | Part rule |
+| Realized gains of a fund | `DebtAndEquitySecuritiesRealizedGainLoss` | 0 | Part rule |
+
+One template or two for funds:
+
+| Option | Result |
+| ------ | ------ |
+| **One template (chosen)** | The 101 commodity funds fill the same main lines. Most of their rows for borrowings stay empty |
+| Two templates | A second layout that differs only in rows left out |
+
+A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not
+hold the script.
+
+- **Assumption.** A lender reports either net interest income or gross revenue, and keeps to it. 4 of 113 companies have filings of both
+  kinds within one year. If more than 10% do, the template changes too often, and the choice needs a new look.
+- **Consequence.** `Template` gets a twelfth value, and two rules join those of ADR 0142 (its Amendment 5). Both enums of `template` in the contract of gold get the
+  value too. A reader takes the layout from `layouts.json`, so it needs no new code to draw it.
+- **Consequence.** `statement_layout` must accept a step that starts below `Revenue`. STA-1130 also changes it to join two steps with the same
+  parent and start, `operating-cash-flow` and `fund-operating-cash-flow`.
+- **Consequence.** A group has no statement role if its parent has no filed value, or if the linkbase places nothing below it. Then a note alone can remove a correct line. This holds for the steps of 31 of 105 lenders and finance companies, and of 23 of 220 funds.
+- **Consequence.** In 8 of the 113 lenders and finance companies and in 17 of the 296 funds, decision 5 leaves out a line with an amount. `layouts.json` shows each
+  group of a template as soon as the crate lists it in `own_groups()`, and it cannot show this. So STA-1129 and STA-1130 can add the concepts and the rule, but not the groups of
+  the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
+- **Consequence.** The measurements of decision 5 read one 10-K per company, as in Amendment 8.
+- **Consequence.** On 2027-01-02, a script ran the four tests on 200,000 made-up linkbases with up to four lines, and on 665 10-Ks. These are the 629 of the four templates
+  and 36 of asset managers. A note alone never removed a line of the statement, and the order of roles and lines never changed the result. Of the overlaps that
+  the linkbase shows, eight layouts stay open. In six of them, an amount can count twice. In the other two, a line can go without a line that holds it. The 10-Ks show four of the first six, and none of the
+  other two. An overlap that no role shows stays too, unless the fourth test finds an excess. No count covers it.
+- **Consequence.** A line of the statement stays, also if only a note shows its overlap. In Beneficient, 18.8 million USD count twice.
+- **Consequence.** In a breakdown, a line of a note stays if it holds a line of the statement. To leave it out takes a line of 181.1 million USD from the assets of
+  Victory Capital, an asset manager, to avoid that 4.8 count twice. In the 665 10-Ks, no other breakdown has such a pair.
+- **Consequence.** The rule gives real estate and the broker-dealer the results of Amendment 8: 19 of 210 and 2 of 10 10-Ks lose a line. The other line
+  of StoneX stays at −480.6 million USD. These are counted on 2027-01-02 in the 10-Ks of Amendment 8.
+- **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net. Lenders and funds get no
+  margin over `Revenue`. Their company files keep the line, because the periods and the currency read it.
+- **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
+
+## Amendment 11: The Lines of an Asset Manager
+
+Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed
+2027-01-02. Reason: the template `asset_manager` of [ADR 0142](0142-industry-template-per-filing.md) needs its own lines.
+The median other share of its liabilities is 100%.
+
+1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
+   silver already holds. Only members of US GAAP count. The three lines are management, performance, and distribution fees.
+2. **`TotalExpenses` is its own concept.** It takes `CostsAndExpenses`, or its part `OperatingExpenses`. A filer with only
+   `NoninterestExpense`, such as Piper Sandler, gets no value. `OperatingExpenses` keeps its alias list.
+3. **Accrued compensation, contingent consideration, and the two flows with affiliates are statement sums.** They join the
+   eight of Amendment 8, decision 2. Accrued compensation includes deferred compensation. The broker-dealer uses the same
+   concept. `PayablesToCustomers`, `Borrowings`, and other lines come from other templates as shared lines.
+4. **The template uses the rule for overlapping lines** of Amendment 9, decision 5, for `Assets`, `Liabilities`, and its steps.
+   In 7 of 36 10-Ks, the total expenses already hold the interest expense, 508.3 million USD for Blackstone. In the 10-K of
+   AllianceBernstein, the operating income already subtracts it. So the step to the pretax income leaves out the interest in these 8.
+
+Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
+interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
+files of November 2025 to October 2026. Each cell is the median other share:
+
+| `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | ------------- | ------------------- | ------------------- |
+| 56%, then 16% | 100%, then 24.5% | 12%, then 2% | 31%, then 27.5% |
+
+For each concept that the crate has, the values come from a local run of the transform. A script computes the new concepts, so the build can
+differ by some points. The repository does not hold the script.
+
+Where a fee line gets its value:
+
+| Option | Management fees found | Reason |
+| ------ | --------------------- | ------ |
+| **A (chosen): standard members** | 17 of 36 | The value and its meaning come from the standard |
+| B: an element without dimensions | 2 of 36 (`FeeIncome`) | Few filers use such an element |
+| C: also members of the filer | At most 31 of 36 | It needs a list per company and the approval of the lead |
+| D: only the revenue split of the company page | 0 | The income statement shows one revenue line |
+
+How accrued compensation gets its value. The other lines are the chosen ones:
+
+| Option | 10-Ks with a value |
+| ------ | ------------------ |
+| **A (chosen): a statement sum of 14 elements** | 25 of 36 |
+| B: only `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` | 19 of 36 |
+
+Option B also takes a value from a note. For Affiliated Managers, this amount is already in the payables of the balance sheet.
+
+The lists that hold a part and its total use the part rule of Amendment 1. Total expenses lose none of 23 values that have only
+`OperatingExpenses`. The list of fees receivable stays an alias list, because the calculation tree does not relate
+`AccountsReceivableNet` and `AccruedFeesAndOtherRevenueReceivable`. 2 of 36 10-Ks report only the second.
+
+What the rule for overlapping lines does with the liabilities:
+
+| Option | Median | Lines above `Liabilities` |
+| ------ | ------ | ------------------------- |
+| **A (chosen): the rule** | 24.5% | 0 of 36 |
+| B: no rule | 24.8% | 2 of 36, AlTi Global and Cohen & Steers |
+
+What the step to the pretax income does with interest inside the total expenses, in the 7 10-Ks of decision 4:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once |
+| B: keep both lines | The step subtracts the interest twice |
+| C: no interest line for an asset manager | 12 more 10-Ks lose the line. In these, no role puts the interest inside the total expenses or the operating income |
+
+Where total expenses go:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `TotalExpenses`** | Only this template gets the line |
+| B: `NoninterestExpense` as the parent | `OperatingExpenses` becomes its alias, and each industrial company gets the line of a bank |
+
+Assumption: filers keep the standard members of the fee lines. Fewer than 17 management fees in the 10-Ks of 2026 make
+this false.
+
+Consequences:
+
+- `Assets` and `InvestingCashFlow` meet the target of 25% of the first decision of this ADR. `Liabilities` is at 24.5%, and the error of the script is larger than the
+  margin of 0.5 points. So STA-1128 must measure it again with the crate.
+- `FinancingCashFlow` misses the target by 2.5 points. 8 of 36 10-Ks report dividends, but get no `DividendsPaid`. In each of these, an other part
+  blocks the part rule `us-gaap/part/dividends-paid@2`: the dividends of noncontrolling interests in 6, and the capital distributions in 2. With these 8 values, without
+  the dividends of noncontrolling interests and without capital distributions, the median is 21%. That rule serves every company, so this amendment does not change it.
+  ([STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02) covers the gap.
+- 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
+  funds, and tax receivable agreements. To name it, the lead has to approve such elements.
+- 19 of 36 asset managers show no management fee.
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
+  those of Amendment 8 do. The rule leaves out a line in 17 of 36 10-Ks: 5 in
+  `Assets`, 5 in `Liabilities`, and 8 in a step. Invesco is in the first two counts. Lazard has no `InterestExpense`. If STA-846 gives it one, the step
+  has 9 and the total is 18. With a value for Victory Capital too, option C loses the line in 13 more 10-Ks, not 12.
+- The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
 
 ## Options Considered
 

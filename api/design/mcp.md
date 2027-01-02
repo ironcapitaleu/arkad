@@ -27,7 +27,7 @@ flowchart TB
     K -->|yes| T{"Is the message<br/>a protocol call?"}
     T -->|"yes: start, ping, tool list"| P["Answer of the protocol"]
     T -->|"no"| Q{"Below the quota?"}
-    Q -->|no| E2["429.<br/>No tool runs"]
+    Q -->|no| E2["429, or 400 if a shorter list<br/>can succeed. No tool runs"]
     Q -->|yes| M{"Is it a tool call?"}
     M -->|no| E3["Error of the protocol"]
     M -->|yes| R["Tool"]
@@ -42,6 +42,7 @@ flowchart TB
 - **An OAuth token counts as an API key.** It gets the limits and the depth that the plan gives an API
   key, and shares the counts of the API keys of the account.
 - **A tool call costs one call of the quota.** It counts toward the same numbers as a call to `/v1`.
+  A call for a list of companies costs one call per company. See "Several Companies in One Call".
 - **A protocol call needs a valid credential, but costs nothing.** These are `initialize`, `ping`,
   `tools/list`, `server/discover`, and every message whose method starts with `notifications/`. The
   client sends them on its own. A body that the server cannot read, or with another method, costs
@@ -265,6 +266,7 @@ its newer reports can use a standard that we do not read, such as IFRS.
 | Input | Type | Rule |
 | ----- | ---- | ---- |
 | `company` | text | A ticker in capital letters, a full name, or a CIK. See "The Company of a Call" |
+| `companies` | list of text | 1 to 10 companies, in place of `company`. See "Several Companies in One Call" |
 | `period` | `annual` or `quarterly` | Default `annual` |
 | `periods` | number | 1 to 12, counted back from the latest. Default 5 |
 | `lines` | list of text | 1 to 15 names of a line or a metric. Default: the main lines |
@@ -280,7 +282,7 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
-> **Status:** the next paragraph is planned. It holds from version 6 of the company file on, and STA-1235 adds it to the
+> **Status:** the next two paragraphs are planned. They hold from version 6 of the company file on, and STA-1235 adds them to the
 > API. The API reads only version 4 today, and it does not read the field `template`.
 >
 > STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
@@ -295,6 +297,10 @@ For a company with the template `broker_dealer`, `NetRevenue` takes the place of
 none of the three, and no `CostOfRevenue`
 ([`gold/DESIGN.md`](../../gold/DESIGN.md), "Metrics of Each Template"). If a call names one of
 the four, the answer is the error for an unknown line, which names `NetRevenue`.
+
+Three more templates change the main lines. For `lender`, `NetInterestIncome` takes the place of `Revenue`. For `investment_fund`,
+`NetInvestmentIncome` does. `finance_company` keeps `Revenue`. All three leave out `GrossProfit` and `OperatingIncome`. Their company files
+still hold these lines, so a call can name them.
 
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }
@@ -315,6 +321,53 @@ the four, the answer is the error for an unknown line, which names `NetRevenue`.
   "notes": []
 }
 ```
+
+#### Several Companies in One Call
+
+With `companies`, the answer holds one entry per company. `companies` lists the companies with figures.
+Each entry has the form of the answer above. `failed` lists the others, each with the text
+of the call and the error that a call for this company alone gives. So the client can correct these, and call
+again with them only.
+
+```json
+{ "companies": ["AAPL", "SAP"], "periods": 1, "lines": ["Revenue"] }
+```
+
+```json
+{
+  "companies": [
+    {
+      "company": { "cik": "0000320193", "name": "Apple Inc.", "tickers": ["AAPL"] },
+      "currency": "USD",
+      "data_date": "2026-12-27",
+      "company_page": "https://arkadic.dev/companies/0000320193",
+      "period": "annual",
+      "period_ends": ["2026-09-26"],
+      "lines": [{ "name": "Revenue", "unit": "USD", "values": [478834000000] }],
+      "notes": []
+    }
+  ],
+  "failed": [
+    { "company": "SAP", "error": "[UncoveredIdentifierInNames] We do not cover the ticker 'SAP', …" }
+  ]
+}
+```
+
+- **Each entry of the list costs one call, also one that fails or repeats.** The quota counts the list
+  before the tool runs.
+- **The tool never answers for more companies than the quota counted.** The quota passes its count to
+  the tool. If a message names the list twice, the tool gives an error and no figures.
+- **If the list is longer than the limit per minute or per day of the plan, the client gets `400`.** A later call
+  cannot succeed either, so the answer is not `429`. It costs nothing.
+- **If the list is longer than the calls left, the client gets `400` too.** A shorter list can succeed now,
+  and the header `RateLimit` names the calls left. If no call is left today or this
+  minute, the client gets `429`.
+- **A list asks for 600 figures at most:** companies times lines times periods. Ten companies with
+  the main lines and 5 periods are 500.
+- **An error for the whole call**, such as 13 periods, comes once and not per company. The call still
+  costs one call per company.
+
+[ADR 0220](../../docs/adr/0220-one-mcp-call-for-several-companies.md) records why.
 
 ### `get_segments`
 
@@ -384,9 +437,10 @@ its call. The text never holds an address of a file.
 ## Protection of the Data
 
 - No call without a valid API key or OAuth token.
-- One company per call of `get_financials` and `get_segments`.
+- 10 companies at most per call of `get_financials`, and each one counts toward the quota. One company per
+  call of `get_segments`.
 - 12 periods at most per call, always the latest ones. No input skips a period.
-- 15 lines at most per call, and 40 segment entries at most.
+- 15 lines at most per call, 600 figures at most for a list of companies, and 40 segment entries at most.
 - 5 companies at most per search. No tool returns the list of all companies.
 - No tool returns a whole company file.
 - The tools apply the `Depth` of the plan. A plan with recent fiscal years only gives those years, or

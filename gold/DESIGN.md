@@ -83,7 +83,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
-  per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
+  per share. Planned with STA-1134: `NetAssetValuePerShare` is one too, at a period end. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
   value over the product of the splits that the company reported after that filing. The filing of
   a value is the filing of the first input of its standardized fact. A split counts if its filing
   date is later than the filing date of the value. An adjusted value is rounded to six decimals.
@@ -350,15 +350,18 @@ of rows:
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
   the parent has none. A term with `start` that has no value gives `null`.
-- **Overlapping lines, not designed.** In some filings of a broker-dealer or a real estate company, one line already holds the
-  amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
+- **Overlapping lines, not designed.** In some filings of a broker-dealer, a real estate company, or an asset
+  manager, one line already holds the amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
   example, the net revenue of StoneX is already after its clearing fees of 382.2 million USD. The rule above subtracts
   such a line again. No design says yet how gold and a reader learn of it.
   [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
   each group of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the
-  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The same holds
-  for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan. The third
-  condition of `ffo` needs the result too.
+  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The third
+  condition of `ffo` needs the result too. Lines also overlap in some filings of a lender, a finance company, or an investment fund. For example,
+  the operating expenses of Consumer Portfolio Services hold the interest expense of 232.0 million USD that its net interest income already
+  subtracts. So STA-1129 and STA-1130 add the concepts, but not the groups, before STA-1234 is built.
+  The same holds for STA-1128 and the groups of the asset manager.
+  The same holds for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
@@ -482,9 +485,9 @@ fixtures.
 
 #### Metrics of Each Template
 
-> **Status:** decided for STA-845, STA-880, and STA-1121. The build does not compute these metrics yet. STA-957 builds those of
-> every company, the bank, and the insurer. STA-1134 builds those of real estate, the broker-dealer, the
-> utility, the oil and gas company, and the health plan. Both raise
+> **Status:** decided for STA-845, STA-880, STA-1119, STA-1120, and STA-1121. The build does not compute these metrics yet. STA-957
+> builds those of every company, the bank, and the insurer. STA-1134 builds those of real estate, the broker-dealer, the lender,
+> the finance company, the investment fund, the asset manager, the utility, the oil and gas company, and the health plan. Both raise
 > `schema_version` of the company files and of `screener.json`.
 >
 > STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
@@ -494,13 +497,14 @@ fixtures.
 > STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
 > STA-1134. [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend.
 
-A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
+A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
+`net_interest_income_to_assets`, `expense_ratio`, and `net_investment_income_yield`. A
 company with another template has `null`. "Every company" includes a company without a template.
 
 | Metric | Value | Templates |
 | ------ | ----- | --------- |
 | `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every company |
-| `pretax_margin` | `PretaxIncome` over `Revenue`, and over `NetRevenue` for a `broker_dealer` | every company |
+| `pretax_margin` | `PretaxIncome` over `Revenue`, and over `NetRevenue` for a `broker_dealer` | every company except `lender` and `investment_fund` |
 | `efficiency_ratio` | `NoninterestExpense` over net revenue | `bank` |
 | `provision_share` | `ProvisionForCreditLosses` over net revenue | `bank` |
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
@@ -508,7 +512,14 @@ company with another template has `null`. "Every company" includes a company wit
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
 | `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
 | `ffo` | `NetIncome` plus `DepreciationExpense` plus `ImpairmentExpense` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
-| `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
+| `compensation_ratio` | `CompensationExpense` over `NetRevenue`. For an asset manager over `Revenue` | `broker_dealer`, `asset_manager` |
+| `management_fee_share` | `ManagementFeeRevenue` over `Revenue` | `asset_manager`, with the condition below |
+| `net_interest_income_to_assets` | `NetInterestIncome` over the mean of `Assets` at the period end and at the end 355 to 375 days earlier | `lender` |
+| `liabilities_to_equity` | `Liabilities` over `Equity` at the period end | `lender`, `finance_company`, `investment_fund` |
+| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over the `shares_outstanding` of the company file, at the period end | `lender`, `finance_company` |
+| `net_asset_value_per_share` | `NetAssetValuePerShare` at the period end, adjusted for splits | `investment_fund` |
+| `expense_ratio` | `FundExpenses` over the mean of `Equity`, with the two ends of `return_on_equity` | `investment_fund` |
+| `net_investment_income_yield` | `NetInvestmentIncome` over the same mean of `Equity` | `investment_fund` |
 | `fuel_share` | `FuelAndPurchasedPower` over `Revenue` | `utility` |
 | `operations_ratio` | `OperationsAndMaintenance` over `Revenue` | `utility` |
 | `depletion_share` | `DepreciationExpense` over `Revenue` | `oil_gas` |
@@ -519,7 +530,8 @@ company with another template has `null`. "Every company" includes a company wit
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
   efficiency ratio means low costs.
-- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0. For example, a bank without `LoansNet` has no
+- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0, except in `ffo` and
+  `book_value_per_share`. For example, a bank without `LoansNet` has no
   `loans_to_deposits`.
 - **`return_on_equity`** is a rate of a year, so the `quarterly` block has `null`. The screener gives
   the TTM value. If equity is 0 or negative at one of the two ends, the value is `null`.
@@ -531,8 +543,7 @@ company with another template has `null`. "Every company" includes a company wit
 - **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
   the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
   estate. So the two can differ, and the page must say "estimate". A missing `ImpairmentExpense` or
-  `RealEstateGains` counts as 0, because 114 and 87 of 210 10-Ks report no such line. This is the one
-  exception to "Missing input". The value is `null` in three cases:
+  `RealEstateGains` counts as 0, because 114 and 87 of 210 10-Ks report no such line. The value is `null` in three cases:
   - `NetIncome` or `DepreciationExpense` has no value.
   - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
   - The other line of `real-estate-net-income` is positive and above 10% of `Revenue`. It can hold a gain without a
@@ -576,18 +587,68 @@ company with another template has `null`. "Every company" includes a company wit
   its ratio is 0.418569.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
+- **Margins of a lender and a fund.** `gross_margin`, `operating_margin`, `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their
+  TTM columns are `null`. 21 lenders report both `Revenues` and net interest income. In 8 of them, `Revenues` is below the interest income, so it is after
+  interest expense. In 9, it is at least the interest income. The other 4 report no gross interest income. Only 12 of 296 funds report `Revenues`. A `finance_company` keeps the
+  margins. In 1 of 27 10-Ks, that of Redwood Mortgage Investors IX, the linkbase shows that `Revenue` is after interest expense.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, `pretax_margin` and
+    `pretax_margin_ttm` of a lender or a fund are `null`, and the other margins still have a value.
+- **Company file of a lender, a finance company, and a fund.** `lines` keeps `Revenue`, `GrossProfit`, and `OperatingIncome`, filed or
+  derived. The layouts of a lender and of a fund have no row for the three, and that of a finance company only for `Revenue`. No other line takes the place of `Revenue`. So
+  `revenue_growth`, `research_development_share`, `revenue_ttm`, and `revenue_growth_ttm` still read it, and so do the currency, the periods, and the
+  segments. Most funds report no `Revenue`. Then `NetIncome` gives the periods, by the rules of `period_ends` and "Latest Quarter".
+- **The six metrics of a lender and of an investment fund** read values with these signs. Interest expense and `FundExpenses` are positive
+  costs. `NetInterestIncome` and `NetInvestmentIncome` are negative if the costs are higher than the income. SPDR Gold Trust has
+  no income, so its yield is the negative of its expense ratio.
+  - STA-1134 builds them, after the lines of STA-1129 and STA-1130. They are on the company page only.
+  - A missing `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding`
+    above 0. Otherwise the value is `null`.
+  - Gold never computes `net_asset_value_per_share` from other lines. It only adjusts the filed value for splits, as "Per-share values" says.
+  - `book_value_per_share` reads the count of shares at the same date, or `null` without one. That count is adjusted for splits, so the
+    metric is too. Both per-share metrics are in the currency per share.
+  - The three metrics with a mean are rates of a year, so the `quarterly` block has `null`, as for `return_on_equity`.
+  - If `Equity` is 0 or negative at an end that the metric reads, `liabilities_to_equity`, `expense_ratio`, and
+    `net_investment_income_yield` are `null`.
+- **`liabilities_to_equity`, not debt to equity.** 25 of 113 lenders and finance companies get no
+  `Borrowings`, and the debt of a securitization trust often has an extension element. `Liabilities` has a value in every
+  10-K of the 113. The ratio is higher than debt to equity, and its definition is the same for each lender.
+- **A finance company has no `net_interest_income_to_assets`.** It reports no net interest income. `pretax_margin` and
+  `return_on_equity` describe its earnings.
+- **`expense_ratio`** holds the interest on borrowings, because `FundExpenses` does. A fund with debt has a high value.
+- **Two bases in `expense_ratio`.** `FundExpenses` is after waivers in 108 funds. In 137 others, it can be before a waiver, so their ratio is
+  then too high against the first group.
+- **`book_value_per_share`** subtracts the book value of the preferred stock. A filer such as AGNC can subtract the
+  liquidation preference in its own figure, so the two can differ.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
   version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
   place of the rule above that the line keeps its value. The elements mean something else there
   ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
+- **Metrics of an asset manager.** They hold from version 6 of the company file on. The lines are in
+  [`xbrl/DESIGN.md`, "Lines of the Asset Manager"](../xbrl/DESIGN.md#lines-of-the-asset-manager). Costs and fees are
+  positive, so both values are positive. The base is `Revenue`, before interest expense.
+  - Both are `null` if an input is `null`, or if `Revenue` is 0 or negative. Losses on investments can make it negative.
+  - `management_fee_share` is also `null` if the fees are more than `Revenue`, as for DigitalBridge and Blue Owl.
+  - `compensation_ratio` can be above 1. DigitalBridge has 2.027, because negative performance income reduces its revenue.
+  - In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second. Blue Owl has no `management_fee_share`, because its
+    `Revenue` is wrong. With its total of 2,870 million USD, 16 companies have the metric.
+- **Limits of these two metrics.** `Revenue` of Blackstone holds gains on investments, and that of BlackRock does not, so their
+  values are not fully comparable. `Revenue` of Blue Owl and Ares is not their total ("Lines of the Asset Manager", "a wrong `Revenues`"). So
+  `compensation_ratio` is too high for both, and so is `management_fee_share` of Ares.
+- **Revenue of an asset manager.** Each other metric, the periods, the currency, and the segments read `Revenue`, as for
+  every company. The file leaves out no line for this template, and the main lines of `get_financials` stay.
+  - `operating_margin` is `null` for the 14 of 36 companies without an `OperatingIncome`.
+  - No 10-K of the 36 reports a gross profit. BRC Group reports a cost of goods sold, so gold derives a gross profit and a
+    `gross_margin` for it. The layout has no row for the gross profit.
+- **Fee lines and segments.** A fee line and the segment of its member hold the same filed value. No total adds the two.
+- **No metric for managed assets.** 2 of 36 companies report `AssetsUnderManagementCarryingAmount` as one total.
 - **Utility, oil and gas, and health plan.** STA-1134 builds the six metrics of these templates, after STA-1131,
   STA-1132, and STA-1133 build their lines ("Lines of the Utility" and the next two sections of
   [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `operating_margin` stays.
   - **Gross profit.** Gold derives no `GrossProfit` for these companies, because the cost of revenue is often only one of several
     costs. A filed `GrossProfit` stays in the file with its `gross_margin` and `gross_margin_ttm`, and the layout has no row for it. 7
     of 161 10-Ks report one. Without one, both margins are `null`
-    ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 3). `OperatingExpenses` gets a derived value only from a
+    ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 4). `OperatingExpenses` gets a derived value only from a
     filed `GrossProfit`. Every other concept stays.
   - **Comparison first.** Before it merges, STA-1134 compares the gross profit, the operating expenses, and the gross margins of all companies of these templates, before and after the
     change. No filed value can change.
@@ -605,9 +666,10 @@ company with another template has `null`. "Every company" includes a company wit
   - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
     `administrative_cost_ratio` is low next to a company that only insures.
 - **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
-- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 61 of 80,
-  `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
-  `reinvestment_rate` with the capital expenditures of silver.
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
+  `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
+  `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
+  and one has no `CapitalExpenditures`.
 - **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
@@ -632,6 +694,35 @@ Examples from the 10-Ks for 2025:
 | Jefferies | `compensation_ratio` | 3,860.3 / 7,343.8 | 0.525652 |
 | Interactive Brokers | `compensation_ratio` | 626.0 / 6,205.0 | 0.100886 |
 | StoneX | `compensation_ratio` | 1,107.7 / 2,052.8 | 0.539604 |
+| BlackRock | `compensation_ratio` | 8,446 / 24,216 | 0.348778 |
+| BlackRock | `management_fee_share` | 19,179 / 24,216 | 0.791997 |
+| Blackstone | `compensation_ratio` | 5,621 / 14,450 | 0.388997 |
+| Blackstone | `management_fee_share` | 8,076 / 14,450 | 0.558893 |
+| T. Rowe Price | `compensation_ratio` | 2,868 / 7,315 | 0.392071 |
+| T. Rowe Price | `management_fee_share` | 6,602 / 7,315 | 0.902529 |
+| Annaly | `net_interest_income_to_assets` | 1,135.5 / mean(135,609.8, 103,556.4) | 0.009496 |
+| AGNC | `net_interest_income_to_assets` | 675 / mean(115,077, 88,015) | 0.006647 |
+| OneMain | `net_interest_income_to_assets` | 4,183 / mean(27,388, 25,910) | 0.156966 |
+| Annaly | `liabilities_to_equity` | 119,449.9 / 16,159.9 | 7.391748 |
+| AGNC | `liabilities_to_equity` | 102,684 / 12,393 | 8.285645 |
+| OneMain | `liabilities_to_equity` | 23,987 / 3,401 | 7.052925 |
+| Credit Acceptance | `liabilities_to_equity` | 7,108.1 / 1,523.6 | 4.665332 |
+| Caterpillar Financial | `liabilities_to_equity` | 35,086 / 3,227 | 10.872637 |
+| Annaly | `book_value_per_share` | (16,090.8 − 1,802.5) / 707.0 | 20.21 |
+| AGNC | `book_value_per_share` | (12,393 − 1,968) / 1,107.6 | 9.41 |
+| OneMain | `book_value_per_share` | 3,401 / 117.2 | 29.02 |
+| Ares Capital | `liabilities_to_equity` | 16,917 / 14,318 | 1.181520 |
+| Main Street Capital | `liabilities_to_equity` | 2,687.8 / 2,993.9 | 0.897759 |
+| SPDR Gold Trust | `liabilities_to_equity` | 38.3 / 124,532.9 | 0.000308 |
+| Ares Capital | `net_asset_value_per_share` | filed | 19.94 |
+| Main Street Capital | `net_asset_value_per_share` | filed | 33.33 |
+| SPDR Gold Trust | `net_asset_value_per_share` | filed | 352.09 |
+| Ares Capital | `expense_ratio` | 1,594 / mean(14,318, 13,355) | 0.115203 |
+| Main Street Capital | `expense_ratio` | 199.7 / mean(2,993.9, 2,797.8) | 0.068961 |
+| SPDR Gold Trust | `expense_ratio` | 363.1 / mean(124,532.9, 73,704.1) | 0.003663 |
+| Ares Capital | `net_investment_income_yield` | 1,458 / mean(14,318, 13,355) | 0.105373 |
+| Main Street Capital | `net_investment_income_yield` | 366.7 / mean(2,993.9, 2,797.8) | 0.126629 |
+| SPDR Gold Trust | `net_investment_income_yield` | −363.1 / mean(124,532.9, 73,704.1) | −0.003663 |
 | Entergy | `fuel_share` | 3,600 / 12,947 | 0.278094 |
 | Portland General Electric | `fuel_share` | 1,411 / 3,576 | 0.394575 |
 | NextEra Energy | `fuel_share` | 4,944 / 27,412 | 0.180359 |
@@ -663,12 +754,12 @@ The screener gets these columns. It fills them by the same rules:
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
 | `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` at the latest quarter end |
 | `ffo_ttm` | `ffo` of the TTM lines, with its conditions on the TTM values |
-| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue` |
+| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue`, for an asset manager over TTM `Revenue` |
 | `medical_cost_ratio_ttm` | TTM `MedicalCosts` over TTM `PremiumsEarned` |
 
-`provision_share`, `investment_income_share`, and the other five metrics of the utility, oil and gas, and health plan
-templates are on the company page only. The screener keeps
-`pretax_margin_ttm` for every template.
+`provision_share`, `investment_income_share`, and `management_fee_share` are on the company page only. So are the other five metrics of the
+utility, oil and gas, and health plan templates. The screener keeps
+`pretax_margin_ttm` for every template except `lender` and `investment_fund`.
 
 #### Quarters From Year-to-Date Values
 
