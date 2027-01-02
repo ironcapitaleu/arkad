@@ -94,8 +94,8 @@ holds the other owners.
 - The first sum still adds the retained earnings, and they have a value.
 - No name or label of a line without a value names other owners. No such name holds a debt, a liability, or temporary equity.
 - Each other line of the first sum has one value.
-- The second sum adds a line of other owners with the weight 1 and a value other than zero. So the line of the filer does
-  not hold the share of these owners.
+- The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says
+  noncontrolling or minority. So the line of the filer does not hold this interest.
 
 The second sum gives the filed total within the rounding of the values. Only liabilities and other owners stand next to
 the line.

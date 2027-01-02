@@ -16,7 +16,8 @@ use super::elements::{BalanceSheetConcept, CanonicalElementKind};
 use super::filed_sum::{FiledSums, SumsOfRole, Values, adds_up, instant_values, is_not_zero};
 use super::line_labels::LineLabels;
 use super::proven_part::{
-    aliases_of, belongs_to_other_owners, candidate, names_other_owners, own_line,
+    aliases_of, belongs_to_other_owners, candidate, names_noncontrolling_owners,
+    names_other_owners, own_line,
 };
 use super::taxonomy::Taxonomy;
 use super::taxonomy::reference::CalculationArc;
@@ -53,7 +54,7 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 ///
 /// - Each other line of the first sum has one value, and the retained earnings are one of them.
 /// - The checks for other owners, a debt, a liability, and temporary equity also cover each line without a value.
-/// - The second sum adds a line of other owners with the weight 1 and a value other than zero. So the line does not hold the share of
+/// - The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says so. So the line does not hold the share of
 ///   these owners.
 ///
 /// For example, Full Truck Alliance has such a line.
@@ -148,7 +149,8 @@ impl Lines<'_> {
             && (gives_its_value || self.lacks_only_values_of_the_parent(inside, values))
             && role.iter().any(|(total, arcs)| {
                 self.has_only_others_next_to(line, total, arcs, values)
-                    && (gives_its_value || self.has_other_owners_next_to(line, arcs, values))
+                    && (gives_its_value
+                        || self.has_noncontrolling_interest_next_to(line, arcs, values))
             })
     }
 
@@ -175,9 +177,10 @@ impl Lines<'_> {
                 .any(|child| names_other_owners(child, self.labels) || is_no_equity(child))
     }
 
-    /// Returns `true` if `arcs` add a line other than `line` with the weight 1 that belongs to other owners and has a value other than
-    /// zero. If the sum subtracts the other owners, `line` holds their share.
-    fn has_other_owners_next_to(
+    /// Returns `true` if `arcs` add a noncontrolling interest next to `line`, with the weight 1 and a value other than zero. A name or a
+    /// label of the interest must say so. A debt, a liability, or temporary equity does not count. If the sum subtracts the interest,
+    /// `line` holds it.
+    fn has_noncontrolling_interest_next_to(
         &self,
         line: &ConceptName,
         arcs: &[&CalculationArc],
@@ -186,7 +189,11 @@ impl Lines<'_> {
         arcs.iter()
             .filter(|arc| arc.child != *line && arc.weight.is_one())
             .map(|arc| &arc.child)
-            .any(|other| is_not_zero(other, values) && belongs_to_other_owners(other, self.labels))
+            .any(|other| {
+                is_not_zero(other, values)
+                    && names_noncontrolling_owners(other, self.labels)
+                    && !is_no_equity(other)
+            })
     }
 
     /// Returns `true` if `arcs`, the lines of `total`, pass test 2 of [`add_parent_equity`] for `line`.
@@ -537,7 +544,7 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_equity_when_a_line_has_no_value_and_only_the_label_of_the_line_names_subsidiaries()
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_the_label_of_the_line_names_noncontrolling_interests()
      {
         let facts = [
             (OWN, 110),
@@ -552,7 +559,61 @@ mod tests {
             (BALANCE, LIABILITIES, 1),
             (BALANCE, OWN, 1),
         ];
-        let labels = [(OWN, "Total equity of ABC Corp. and subsidiaries")];
+        let labels = [(OWN, "Total equity before noncontrolling interests")];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_the_label_of_the_liabilities_names_noncontrolling_interests()
+     {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (LIABILITIES, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [(
+            LIABILITIES,
+            "Total liabilities without noncontrolling interests",
+        )];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_a_debt_of_a_subsidiary_stands_next_to_the_line()
+     {
+        let notes = "abc:NotesPayableOfSubsidiary";
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (notes, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, notes, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
 
         let expected_result = Vec::<(BigDecimal, String)>::new();
 
