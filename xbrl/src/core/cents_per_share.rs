@@ -227,7 +227,7 @@ mod tests {
         ]
     }
 
-    /// Returns the amount per share of the whole filing after the rule ran on `facts`. Each test files only one.
+    /// Returns the first amount per share of the whole filing after the rule ran on `facts`.
     fn per_share_of(facts: &[AsIsFact]) -> Candidate {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
