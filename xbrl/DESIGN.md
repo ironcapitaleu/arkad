@@ -3050,6 +3050,140 @@ The members in million USD, for the 10-K of 2025:
 | MetLife | 77,084 | 49,779 | 22,559 | 49,718 | 72,423 | 4,661 |
 | Aflac | 17,164 | 13,548 | 4,076 | 7,293 | 12,631 | 4,533 |
 
+#### Lines of the Asset Manager
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1128 builds the lines. "Planned Template Rules" gives a company the template.
+
+A reader of an asset manager looks for its fees, its compensation, and the share of other owners in its funds.
+A gross profit does not exist there. New concepts are in bold.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| **`ManagementFees`** | Management fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| **`PerformanceFees`** | Performance fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| **`DistributionFees`** | Distribution and service fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| **`TotalExpenses`** | Total expenses | `asset-manager-operating-income` | −1 | flow | `CostsAndExpenses`, `OperatingExpenses` |
+| `CompensationExpense` | Compensation and benefits | `asset-manager-expenses` | +1 | flow | As for the bank |
+| `SellingGeneralAdmin` | General and administrative | `asset-manager-expenses` | +1 | flow | As for every company |
+| `OccupancyExpense` | Occupancy | `asset-manager-expenses` | +1 | flow | As for the bank |
+| `Investments` | Investments | `asset-manager-assets` | +1 | balance | `Investments`, then the new aliases `InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures`, `EquityMethodInvestments` |
+| **`FeesReceivable`** | Fees and other accounts receivable | `asset-manager-assets` | +1 | balance | `AccountsReceivableNet`, `AccruedFeesAndOtherRevenueReceivable` |
+| **`OtherReceivables`** | Other receivables | `asset-manager-assets` | +1 | balance | `OtherReceivables` |
+| **`DeferredTaxAssets`** | Deferred tax assets | `asset-manager-assets` | +1 | balance | `DeferredIncomeTaxAssetsNet` |
+| `SeparateAccountAssets` | Separate account assets | `asset-manager-assets` | +1 | balance | As for the insurer |
+| **`Borrowings`** | Borrowings | `asset-manager-liabilities` | +1 | balance | `LoansPayable`, `DebtLongtermAndShorttermCombinedAmount`, `LongTermDebt`, `NotesPayable`, `SeniorNotes`, `UnsecuredDebt` |
+| **`AccruedCompensation`** | Accrued compensation | `asset-manager-liabilities` | +1 | balance | `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` |
+| **`PayablesAndAccruals`** | Accounts payable and accrued liabilities | `asset-manager-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent`, `AccountsPayableAndOtherAccruedLiabilities` |
+| **`OperatingLeaseLiabilities`** | Operating lease liabilities | `asset-manager-liabilities` | +1 | balance | `OperatingLeaseLiability` |
+| `SeparateAccountLiabilities` | Separate account liabilities | `asset-manager-liabilities` | +1 | balance | As for the insurer |
+| **`AffiliateInvestmentPurchases`** | Investments in affiliates and funds | `asset-manager-investing-cash-flow` | −1 | flow | sum of filed lines: `PaymentsToAcquireEquityMethodInvestments`, `PaymentsToAcquireInterestInSubsidiariesAndAffiliates` |
+| **`AffiliateInvestmentProceeds`** | Proceeds from affiliates and funds | `asset-manager-investing-cash-flow` | +1 | flow | sum of filed lines: `ProceedsFromSaleOfEquityMethodInvestments`, `ProceedsFromDivestitureOfInterestInSubsidiariesAndAffiliates`, `ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital` |
+| **`NoncontrollingContributions`** | Contributions of other owners | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromMinorityShareholders` |
+| **`NoncontrollingDistributions`** | Distributions to other owners | `asset-manager-financing-cash-flow` | −1 | flow | `PaymentsToMinorityShareholders`, `PaymentsOfDividendsMinorityInterest` |
+| **`NoncontrollingFlowNet`** | Net contributions of other owners | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromPaymentsToMinorityShareholders` |
+| **`ShareTaxWithholding`** | Taxes paid for shares withheld | `asset-manager-financing-cash-flow` | −1 | flow | `PaymentsRelatedToTaxWithholdingForShareBasedCompensation` |
+
+The groups of the asset manager template. All are open:
+
+| Group | Kind | Parent | Start |
+| ----- | ---- | ------ | ----- |
+| `asset-manager-revenue` | breakdown | `Revenue` | |
+| `asset-manager-operating-income` | step | `OperatingIncome` | `Revenue` |
+| `asset-manager-expenses` | breakdown | `TotalExpenses` | |
+| `asset-manager-assets` | breakdown | `Assets` | |
+| `asset-manager-liabilities` | breakdown | `Liabilities` | |
+| `asset-manager-investing-cash-flow` | breakdown | `InvestingCashFlow` | |
+| `asset-manager-financing-cash-flow` | breakdown | `FinancingCashFlow` | |
+
+- **Required concept:** `TotalExpenses`. 34 of 36 10-Ks report it. Piper Sandler reports only
+  `NoninterestExpense`, and AllianceBernstein Holding has no business of its own.
+- **Layout of the income statement.** `asset-manager-operating-income` replaces `gross-profit`,
+  `operating-income`, and `operating-expenses` (rule 4 of "Layout of a Template"). `pretax-income` stays. 22 of
+  36 filers report an operating income. Without one, `pretax-income` starts from `Revenue`, and `TotalExpenses`
+  joins it.
+- **Layout of the balance sheet.** Rule 6 of "Layout of a Template" holds here too: no current subtotals.
+- **Net income of other owners.** `NetIncomeAttributableToNoncontrollingInterest` of every company is the line. It has a
+  value in 20 of 36 10-Ks. BlackRock, Blackstone, and T. Rowe Price use other elements, so their line is empty. The closed group
+  `net-income-attribution` does not derive it, because a missing interest counts as zero there. STA-1128 must decide
+  this gap for every template before it adds the line.
+- **Two groups for one concept.** `CompensationExpense`, `OccupancyExpense`, and `SellingGeneralAdmin` already have a
+  placement in another group. `Template::own_members` lists the concepts that a template places in its own group,
+  with the weight. For a period with the template, this placement replaces the other one. `Placed` stays as it is.
+  `Investments`, `SeparateAccountAssets`, and `SeparateAccountLiabilities` need the same.
+
+**Fee lines.** Filers report the fees as `Revenue` with a member of `ProductOrServiceAxis`, not with an element of
+their own. Silver already holds these values as the segment axis `ProductOrService`. A fee line takes the value of
+`Revenue` whose only dimension is one of the members below. If several have a value, the first one counts. The
+rule is `us-gaap/member/<standard concept>@1`, and the confidence is that of the segment value. Extension
+members do not count.
+
+| Concept | Standard members, in order | 10-Ks with a value |
+| ------- | -------------------------- | ------------------ |
+| `ManagementFees` | `InvestmentAdviceMember`, `AssetManagement1Member`, `ManagementServiceMember`, `InvestmentAdvisoryManagementAndAdministrativeServiceMember`, `ManagementServiceBaseMember` | 17 of 36 |
+| `PerformanceFees` | `InvestmentPerformanceMember`, `ManagementServiceIncentiveMember` | 9 of 36 |
+| `DistributionFees` | `DistributionAndShareholderServiceMember` | 3 of 36 |
+
+31 of the 36 split their revenue by product, so 14 use only extension members for the management fee or report none.
+
+**Measured on 36 10-Ks.** They are the latest 10-K of each active company that the planned rules give the template, read on
+2027-01-02 from the Notes archives of November 2025 to October 2026. The median other share, first
+without the lines of this section and then with them:
+
+| Total | 10-Ks | Median other share | At most 25% |
+| ----- | ----- | ------------------ | ----------- |
+| `Assets` | 36 | 63%, then 25% | 18 |
+| `Liabilities` | 36 | 100%, then 51% | 10 |
+| `InvestingCashFlow` | 34 | 21%, then 8% | 18 |
+| `FinancingCashFlow` | 35 | 32%, then 26% | 17 |
+
+- **`Liabilities` misses the target.** The rest is debt of consolidated funds, tax receivable agreements, and accrued
+  performance compensation, which filers tag with extension elements. `FinancingCashFlow` misses it by 1 point.
+- **Filers without plain values.** Ares Management and Brookfield Oaktree Holdings report most balance sheet lines
+  only with a member for the company or its funds. The rules read no such value, so their other share is 85% to 100%.
+- **`TotalExpenses`** has a median other share of 90% with `SellingGeneralAdmin` alone, and of 28% with the three lines.
+- **No other line is negative** for `Assets` or `Liabilities`.
+
+The checks of the template:
+
+| Check | Terms | Relation | Whole | Holds in |
+| ----- | ----- | -------- | ----- | -------- |
+| `asset-manager-compensation` | `CompensationExpense` | `AtMost` | `TotalExpenses` | 25 of 26 10-Ks |
+
+DigitalBridge fails it, because its compensation of 190 million USD is more than its expenses of 185 million.
+
+**`asset-manager-operating-income` is open.** `Revenue` less `TotalExpenses` equals `OperatingIncome` in 19 of 21
+10-Ks. Lazard and AllianceBernstein report lines outside both totals.
+
+The members in million USD, for the 10-K of 2025. "None" means that the filing has no such value:
+
+| Filing | `Revenue` | `ManagementFees` | `PerformanceFees` | `TotalExpenses` | `CompensationExpense` | `OperatingIncome` | `PretaxIncome` | `NetIncome` less the income of the parent |
+| ------ | --------- | ---------------- | ----------------- | --------------- | --------------------- | ----------------- | -------------- | -------------------------- |
+| BlackRock | 24,216 | 19,179 | 1,424 | 17,171 | 8,446 | 7,045 | 7,619 | 389 |
+| Blackstone | 14,450 | 8,076 | 978 | 7,703 | 5,621 | None | 7,172 | 3,027 |
+| T. Rowe Price | 7,315 | 6,602 | None | 5,126 | 2,868 | 2,189 | 2,876 | 121 |
+
+| Filing | `Assets` | `Investments` | `SeparateAccountAssets` | `Liabilities` | `Borrowings` | `AccruedCompensation` |
+| ------ | -------- | ------------- | ----------------------- | ------------- | ------------ | --------------------- |
+| BlackRock | 169,998 | 13,271 | 60,098 | 108,456 | 12,768 | 3,830 |
+| Blackstone | 47,709 | 32,212 | None | 25,828 | 12,445 | 6,411 |
+| T. Rowe Price | 14,342 | 3,325 | None | 2,289 | None | 236 |
+
+- **No line for investment gains.** `GainLossOnInvestments` is revenue for Blackstone, and a nonoperating item for
+  BlackRock. One line cannot hold both. The amount stays in an other line.
+- **`EmployeeBenefitsAndShareBasedCompensation` is no alias of `CompensationExpense`.** 37 companies report it next to
+  `LaborAndRelatedExpense`, and the two agree in 1. So Moelis and Brookfield Asset Management get no compensation.
+- **Known limit: performance allocations.** Blackstone, Carlyle, and TPG report carried interest with extension elements or
+  members. It lands in "Other revenue". T. Rowe Price tags its performance fee of 37 million USD with an extension member.
+- **Known limit: interest inside the expenses.** 7 filers report `CostsAndExpenses` with interest expense, and no operating
+  income. For example, Blackstone holds 508 million USD of interest in it. `InterestExpense` then counts twice, and the
+  other line of `pretax-income` is too high by this amount.
+- **Known limit: two revenues.** Blue Owl reports `Revenues` of 568 million USD and revenue from customers of
+  2,870 million. `Revenue` takes the first, so the fees are more than `Revenue`.
+- **Known limit: `Borrowings`** can hold the face value from a note, because filers use `LongTermDebt` there too.
+- **Known limit: `Investments`** can hold only the equity method investments, if the filing reports no total. The new
+  aliases also apply to an insurer without a total.
+
 #### Layout of a Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and

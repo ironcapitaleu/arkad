@@ -329,6 +329,40 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
+## Amendment 8: The Lines of an Asset Manager
+
+Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed
+2027-01-02. Reason: the template `asset_manager` of [ADR 0142](0142-industry-template-per-filing.md) needs its own
+lines. [`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-the-asset-manager), "Lines of the Asset Manager", holds them.
+
+1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
+   silver already holds. Only members of US GAAP count.
+2. **A template can place a concept in its own group.** The list is `Template::own_members`. The trait `Placed` does not change.
+3. **`TotalExpenses` is its own concept.** It takes the total of all expenses, whatever its element.
+   `OperatingExpenses` keeps its alias list.
+
+Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, from the SEC Notes archives of November 2025 to October 2026:
+
+| Fee line | Management fees found | Reason |
+| -------- | --------------------- | ------ |
+| **A (chosen): standard members** | 17 of 36 | The value and its meaning come from the standard |
+| B: an element without dimensions | 2 of 36 (`FeeIncome`) | Few filers use such an element |
+| C: also extension members | At most 31 of 36 | It needs a list per company and the approval of the lead |
+| D: only the revenue split of the company page | 0 | The income statement shows one revenue line |
+
+| One concept in two groups | Result |
+| ------------------------- | ------ |
+| **A (chosen): the template lists the members of its groups** | One concept per meaning, and no change for the bank |
+| B: a second concept for the same expense | Silver stores one amount under two names |
+| C: `NoninterestExpense` as the parent | `OperatingExpenses` becomes its alias, and each industrial company gets the line of a bank |
+
+Consequences:
+
+- `Liabilities` keeps a median other share of 51%, above the target of 25%. Filers tag the rest with extension elements.
+- 19 of 36 asset managers show no management fee.
+- This assumption can fail: filers keep the standard members. Fewer than 17 values in the 10-Ks of 2026 show that it does.
+- Each later template can use the member lists and the fee rule.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

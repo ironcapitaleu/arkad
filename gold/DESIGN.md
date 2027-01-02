@@ -479,6 +479,8 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `compensation_ratio` | `CompensationExpense` over `Revenue` | `asset_manager` |
+| `management_fee_share` | `ManagementFees` over `Revenue` | `asset_manager`, with the condition below |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -497,6 +499,12 @@ company with another template has `null`. "Every company" includes a company wit
   place of the rule above that the line keeps its value. The elements mean something else there
   ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
+- **Metrics of an asset manager.** STA-1134 builds `compensation_ratio` and `management_fee_share`. The lines are in
+  [`xbrl/DESIGN.md`, "Lines of the Asset Manager"](../xbrl/DESIGN.md#lines-of-the-asset-manager). Both are `null` if an
+  input is `null` or `Revenue` is 0. `management_fee_share` is also `null` if the fees are more than `Revenue`, as for
+  Blue Owl. In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second.
+- **Margins of an asset manager.** `gross_margin` stays `null`. `operating_margin` and `pretax_margin` hold as for every company.
+- **No metric for managed assets.** 2 of 36 companies report `AssetsUnderManagementCarryingAmount` as one total.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
   of average balances holds.
@@ -511,6 +519,12 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| BlackRock | `compensation_ratio` | 8,446 / 24,216 | 0.348778 |
+| BlackRock | `management_fee_share` | 19,179 / 24,216 | 0.791997 |
+| Blackstone | `compensation_ratio` | 5,621 / 14,450 | 0.388997 |
+| Blackstone | `management_fee_share` | 8,076 / 14,450 | 0.558893 |
+| T. Rowe Price | `compensation_ratio` | 2,868 / 7,315 | 0.392071 |
+| T. Rowe Price | `management_fee_share` | 6,602 / 7,315 | 0.902529 |
 
 `loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
 
@@ -522,8 +536,9 @@ The screener gets these columns. It fills them by the same rules:
 | `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
 | `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `Revenue` |
 
-`provision_share` and `investment_income_share` are on the company page only. The screener keeps
+`provision_share`, `investment_income_share`, and `management_fee_share` are on the company page only. The screener keeps
 `pretax_margin_ttm` for every template.
 
 #### Quarters From Year-to-Date Values
