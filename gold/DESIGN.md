@@ -480,6 +480,9 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
+| `ffo` | `NetIncome` plus `RealEstateDepreciation` plus `RealEstateImpairment` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
+| `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -493,6 +496,18 @@ company with another template has `null`. "Every company" includes a company wit
   value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
   10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
   Presurance Holdings has a ratio above 0.8.
+- **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
+  the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
+  estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
+  `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
+  exception to "Missing input". The value is `null` in three cases:
+  - `NetIncome` or `RealEstateDepreciation` has no value.
+  - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
+  - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
+
+  Of 210 10-Ks, 196 have both inputs. The second case removes 38, and the third one 12, so 146 get a value.
+- **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
+  value is 0.093354.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
   version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
   place of the rule above that the line keeps its value. The elements mean something else there
@@ -512,8 +527,18 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| Realty Income | `debt_to_real_estate` | 26,771.3 / 53,413.9 | 0.501205 |
+| AvalonBay | `debt_to_real_estate` | 8,588.9 / 20,806.2 | 0.412806 |
+| Kimco | `debt_to_real_estate` | 8,185.9 / 16,769.3 | 0.488150 |
+| Realty Income | `ffo` | 1,069.8 + 2,524.2 + 471.3 − 177.6 | 3,887.7 million USD |
+| AvalonBay | `ffo` | 1,056.6 + 913.4 + 1.3 − 335.7 | 1,635.5 million USD |
+| BXP | `ffo` | 384.0 + 912.1 + 85.8 − 176.7 | 1,205.2 million USD |
+| Jefferies | `compensation_ratio` | 3,860.3 / 7,343.8 | 0.525652 |
+| Interactive Brokers | `compensation_ratio` | 626.0 / 6,205.0 | 0.100886 |
+| StoneX | `compensation_ratio` | 1,107.7 / 2,052.8 | 0.539604 |
 
-`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
+`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities. `ffo` of Kimco is `null`: it sold real
+estate for 108.6 million USD and reports no gain under a standard element.
 
 The screener gets these columns. It fills them by the same rules:
 
@@ -523,6 +548,9 @@ The screener gets these columns. It fills them by the same rules:
 | `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
 | `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` at the latest quarter end |
+| `ffo_ttm` | `ffo` of the TTM lines, with its conditions on the TTM values |
+| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue` |
 
 `provision_share` and `investment_income_share` are on the company page only. The screener keeps
 `pretax_margin_ttm` for every template.
