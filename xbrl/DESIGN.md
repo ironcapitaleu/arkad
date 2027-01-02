@@ -309,7 +309,8 @@ child has no value for the period, the group uses zero. `ExchangeRateEffect` is 
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
 Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
 the period has a net income of the parent of another kind
-([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A child with a filed value only in another unit is a third exception
+([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines
@@ -744,9 +745,9 @@ So the check of that group is skipped for that period.
 
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
-be the parent, the start, or a child. A child that is zero if absent counts as known.
-`ExchangeRateEffect` is an exception (see below). A noncontrolling interest near a value of the kind `replaced-total` is the
-other one. It still counts as known if the period has a net income of the parent with another kind of rule
+be the parent, the start, or a child. A child that is zero if absent counts as known, with three exceptions.
+The first is `ExchangeRateEffect` (see below). The second is a child with a filed value only in another unit. The third is a
+noncontrolling interest near a value of the kind `replaced-total`. It still counts as known if the period has a net income of the parent with another kind of rule
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
@@ -756,8 +757,12 @@ other one. It still counts as known if the period has a net income of the parent
 - The rule runs after `core/period/q4-from-fy@2` and fills only a period that has no value.
 - The rule repeats until no group gives a new value. For example, `Liabilities` comes from
   `liabilities-and-equity`, and then `NonCurrentLiabilities` comes from `liabilities`.
-- Every member must have the same unit. The confidence is `Derived`, or the weakest confidence of
-  an input.
+- The rule works on each unit of a period on its own
+  ([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). Many foreign filers add a translation into US dollars to
+  the newest year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444).
+- If a child that is zero if absent has a filed value only in another unit, the group derives nothing. So a noncontrolling
+  interest that the filer did not translate never counts as zero.
+- The confidence is `Derived`, or the weakest confidence of an input.
 - Open groups give no derivation. Their other line is unknown.
 - The groups of a period come from its template (see "Industry Templates"). For example, a filing without
   a classified balance sheet derives no `CurrentAssets` from `NonCurrentAssets`.
@@ -1439,8 +1444,7 @@ period. So `DebtDueInYearTwo` of the 10-K for 2024 is a row of `standardized_fac
   leases.
 - The tolerance is ±5% of the largest absolute value in the group (ADR 0028). The buckets hold
   principal. The total holds the carrying amount, net of discounts, premiums, and issuance costs.
-- All seven values must have the same unit. Otherwise the check does not run. The derivation
-  from a closed group has the same rule.
+- All seven values must have the same unit. Otherwise the check does not run.
 - A failure is a `SumMismatch` finding. `concepts` holds the total first, then the buckets in
   the order of the table. `periods` holds the instant. `reason` holds the `SUM_NAME` of the sum,
   here `debt-maturities`.
