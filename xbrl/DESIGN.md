@@ -1017,9 +1017,10 @@ members (Amendments 3 and 5 of the same ADR):
 
 The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
 cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has
-the scope `CanIncludeRestrictedCash`. Restricted cash only of the consolidated funds gives the member without them no scope. The
-linkbase, if the filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add
-the wider element. If no proof holds, the line has no value.
+the scope `CanIncludeRestrictedCash`. If segregated cash completes the sum and the filing also reports restricted cash, the value
+has this scope too. Restricted cash only of the consolidated funds gives the member without them no scope. The linkbase, if the
+filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider
+element. If no proof holds, the line has no value.
 
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If

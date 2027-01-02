@@ -245,13 +245,14 @@ still prove the amount.
 **Decision.** This extends decision 2 of Amendment 3:
 
 1. **Segregated cash can complete the sum**, if the filing reports no amount other than zero for the elements of all restricted
-   cash. Ameriprise has 9,953 million USD, its funds have 150, and 1,055 are segregated, together 11,158 (0000820027-26-000011).
+   cash, at the same date and without dimensions. Ameriprise has 9,953 million USD, its funds have 150, and 1,055 are segregated,
+   together 11,158 (0000820027-26-000011).
 2. **The sum can also fit without the restricted cash.** One of the members can then hold it, so the value has the scope. Voya has
    1,228, and its funds have 120, together 1,348. It also reports 25 of restricted cash (0001535929-26-000043). Restricted cash with
    any element and in any dimensions gives the scope. It also gives the scope if the sum fits with and without it, and next to
    segregated cash that completes the sum. So the value of Ameriprise has the scope, because its filing also reports 616 of
-   restricted cash. Restricted cash that the filing reports only for the funds gives no scope, as at Acadian Asset Management
-   (0001628280-26-012856).
+   `RestrictedCashAndCashEquivalents`, only with dimensions: for the member without the funds, in the table of fair values.
+   Restricted cash that the filing reports only for the funds gives no scope, as at Acadian Asset Management (0001628280-26-012856).
 3. **Without a member that leaves entities out, the value is the sum of the members.** Textron has 1,940 in its manufacturing group and
    85 in its finance group, together 2,025 (0000217346-26-000006). The rule ID is `us-gaap/entity-sum/cash-and-equivalents@1`. Each
    member must be in a list of accepted groups, which holds these two. Managers of funds use names such as

@@ -239,12 +239,12 @@ fn sum_of_groups<'a>(
     if !is_next_to_extra && !fits_alone {
         return None;
     }
-    let needs_all_restricted = extra.is_some_and(|extra| is_extra(&extra.fact.concept, rule));
+    let has_extra_word = extra.is_some_and(|extra| is_extra(&extra.fact.concept, rule));
     let scope = |is_filed: bool| {
         let can_hold = if fits_alone {
             is_filed || extra.is_some()
         } else {
-            is_filed && !needs_all_restricted
+            is_filed && !has_extra_word
         };
         can_hold.then_some(rule.scope)
     };
@@ -525,7 +525,7 @@ mod tests {
 
     #[test]
     fn should_give_the_cash_without_the_funds_when_the_segregated_cash_completes_the_sum() {
-        // Ameriprise Financial, 2025, 0000820027-26-000011.
+        // Ameriprise Financial, 2025, 0000820027-26-000011, without its other restricted cash.
         let facts = facts(&[
             (CASH, Some(WITHOUT_FUNDS), 9_953),
             (CASH, Some(FUNDS), 150),
@@ -829,9 +829,9 @@ mod tests {
     }
 
     #[test]
-    fn should_give_no_cash_when_a_group_next_to_another_one_has_the_name_of_a_fund() {
+    fn should_give_no_cash_when_an_unknown_group_stands_next_to_an_accepted_one() {
         let facts = facts(&[
-            (CASH, Some("AssetManager"), 214),
+            (CASH, Some("ManufacturingGroup"), 214),
             (CASH, Some("ConsolidatedSponsoredInvestmentProducts"), 41),
             (WIDER_CASH, None, 255),
         ]);
@@ -839,6 +839,40 @@ mod tests {
         let expected_result = Vec::new();
 
         let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_parent_company_stands_next_to_segregated_cash() {
+        let facts = facts(&[
+            (CASH, Some("ParentCompany"), 489),
+            (SEGREGATED_CASH, None, 5),
+            (WIDER_CASH, None, 489),
+        ]);
+
+        let expected_result = Vec::new();
+
+        let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_cash_a_scope_when_the_sum_fits_without_the_segregated_cash() {
+        let facts = facts(&[
+            (CASH, Some(WITHOUT_FUNDS), 1_228),
+            (CASH, Some(FUNDS), 120),
+            (SEGREGATED_CASH, None, 25),
+            (WIDER_CASH, None, 1_348),
+        ]);
+
+        let expected_result = vec![Some(Scope::CanIncludeRestrictedCash)];
+
+        let result: Vec<Option<Scope>> = cash_candidates(&facts, &[])
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect();
 
         assert_eq!(result, expected_result);
     }
