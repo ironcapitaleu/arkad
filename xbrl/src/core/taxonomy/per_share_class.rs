@@ -1,7 +1,7 @@
 //! # Per-Share Class Rules
 //!
 //! Provides the [`PerShareClassRules`] trait, which a plug-in implements next to [`Taxonomy`] to find an amount per share
-//! that the filer reports only per class of shares.
+//! that the filer reports only per class of shares, or only in two parts.
 //!
 //! The rules are data. The core runs them, so it names no concept and no member of a taxonomy.
 
@@ -12,7 +12,7 @@ use crate::core::concept::ConceptName;
 use crate::core::elements::CanonicalElementKind;
 use crate::core::rule::RuleId;
 
-/// The rules that find an amount per share that the filer reports only per class of shares.
+/// The rules that find an amount per share that the filer reports only per class of shares, or only in two parts.
 ///
 /// A plug-in without such rules does not implement this trait.
 ///
@@ -22,6 +22,9 @@ use crate::core::rule::RuleId;
 pub trait PerShareClassRules: Taxonomy {
     /// Returns the rules, at most one per standard concept.
     fn per_share_class_rules(&self) -> &[PerShareClassRule];
+
+    /// Returns the rules that add two parts, at most one per standard concept.
+    fn per_share_sum_rules(&self) -> &[PerShareSumRule];
 }
 
 /// The rule that takes the value of a class of shares as one standard concept.
@@ -62,6 +65,30 @@ pub struct PerShareClassRule {
     pub depositary_words: &'static [&'static str],
 }
 
+/// The rule that adds the amounts per share of the continuing and the discontinued operations.
+///
+/// [`add_per_share_sums`](crate::core::per_share_sum::add_per_share_sums) applies it. Each list of elements is in priority
+/// order, except where its field says otherwise.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct PerShareSumRule {
+    /// The standard concept.
+    pub element: CanonicalElementKind,
+    /// The ID of the rule, of the kind [`RuleId::PROVEN_SUM_KIND`].
+    pub rule: RuleId,
+    /// The elements of the amount per share of the continuing operations.
+    pub continuing: Vec<ConceptName>,
+    /// The elements of the amount per share of the discontinued operations.
+    pub discontinued: Vec<ConceptName>,
+    /// The elements of the average number of shares that divides both amounts.
+    pub average_shares: Vec<ConceptName>,
+    /// The elements of the income that belongs to the common stock, after the dividends of the preferred stock, in any order.
+    pub common_stock_incomes: Vec<ConceptName>,
+    /// The element of the income that stands for the one of the common stock if the filing does not report that one.
+    pub net_income: ConceptName,
+    /// The elements of the income of the discontinued operations, in any order.
+    pub discontinued_incomes: Vec<ConceptName>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,5 +98,10 @@ mod tests {
     #[test]
     const fn should_implement_auto_traits_for_per_share_class_rule() {
         implements_auto_traits::<PerShareClassRule>();
+    }
+
+    #[test]
+    const fn should_implement_auto_traits_for_per_share_sum_rule() {
+        implements_auto_traits::<PerShareSumRule>();
     }
 }

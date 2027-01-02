@@ -616,6 +616,46 @@ pub const EARNINGS_PER_SHARE_BASIC_CLASS_RULE: &str =
 /// The ID of the share class rule of [`PerShareConcept::EarningsPerShareDiluted`].
 pub const EARNINGS_PER_SHARE_DILUTED_CLASS_RULE: &str =
     "us-gaap/share-class/earnings-per-share-diluted@2";
+/// The ID of the rule that adds the two parts of [`PerShareConcept::EarningsPerShareBasic`].
+pub const EARNINGS_PER_SHARE_BASIC_SUM_RULE: &str = "us-gaap/proven-sum/earnings-per-share-basic@1";
+/// The ID of the rule that adds the two parts of [`PerShareConcept::EarningsPerShareDiluted`].
+pub const EARNINGS_PER_SHARE_DILUTED_SUM_RULE: &str =
+    "us-gaap/proven-sum/earnings-per-share-diluted@1";
+/// The elements of the basic earnings per share of the continuing operations, in priority order.
+pub const CONTINUING_EARNINGS_PER_SHARE_BASIC: &[&str] = &[
+    "IncomeLossFromContinuingOperationsPerBasicShare",
+    "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+];
+/// The elements of the diluted earnings per share of the continuing operations, in priority order.
+pub const CONTINUING_EARNINGS_PER_SHARE_DILUTED: &[&str] = &[
+    "IncomeLossFromContinuingOperationsPerDilutedShare",
+    "IncomeLossFromContinuingOperationsPerBasicAndDilutedShare",
+];
+/// The elements of the basic earnings per share of the discontinued operations, in priority order.
+pub const DISCONTINUED_EARNINGS_PER_SHARE_BASIC: &[&str] = &[
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicShare",
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+];
+/// The elements of the diluted earnings per share of the discontinued operations, in priority order.
+pub const DISCONTINUED_EARNINGS_PER_SHARE_DILUTED: &[&str] = &[
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxPerDilutedShare",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerDilutedShare",
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
+];
+/// The elements of the income after the dividends of the preferred stock.
+pub const INCOME_AFTER_PREFERRED_DIVIDENDS: &[&str] = &[
+    "NetIncomeLossAvailableToCommonStockholdersBasic",
+    "NetIncomeLossAvailableToCommonStockholdersDiluted",
+];
+/// The elements of the income of the discontinued operations.
+pub const INCOME_OF_THE_DISCONTINUED_OPERATIONS: &[&str] = &[
+    "IncomeLossFromDiscontinuedOperationsNetOfTax",
+    "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+    "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTax",
+];
 /// The ID of the alias rule of [`ShareCountConcept::SharesOutstanding`].
 pub const SHARES_OUTSTANDING_RULE: &str = "us-gaap/alias/shares-outstanding@1";
 /// The ID of the alias rule of [`ShareCountConcept::CommonSharesIssued`].
