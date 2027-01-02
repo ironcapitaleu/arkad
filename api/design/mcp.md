@@ -285,12 +285,7 @@ and `Equity`.
 > **Status:** the next three paragraphs are planned. They hold from version 6 of the company file on, and STA-1235 adds them to the
 > API. The API reads only version 4 today, and it does not read the field `template`.
 >
-> STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
-> accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
-> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
-> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
-> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
-> STA-1134.
+> [`gold/DESIGN.md`](../../gold/DESIGN.md), "Metrics of Each Template", says which ticket writes each version and which tickets come first.
 
 For a company with the template `broker_dealer`, `NetRevenue` takes the place of `Revenue`, and the main lines leave out
 `GrossProfit` and `OperatingIncome`. Its company file holds
