@@ -65,7 +65,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      line that the filer names itself can count too. The amount also replaces a filed `NetIncomeLoss` that holds the net income
      of all owners.
      A filed pretax income gets the other sign if two tests pass. The operating income and the net income both contradict it. The
-     reversed amount less the tax gives the net income (`core::wrong_sign`).
+     reversed amount less the tax gives the net income (`core::wrong_sign`). A filed effect of exchange rates gets the other
+     sign if the cash flows and the two balances of the cash prove it.
      The effect of exchange rates in the cash flow statement counts if a filed sum shows that it is the only effect in
      the change in cash.
      `core::parent_equity` takes a line that the filer named itself as the equity of the parent. One sum must add the
