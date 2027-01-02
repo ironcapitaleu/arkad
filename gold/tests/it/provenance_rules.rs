@@ -86,8 +86,9 @@ const OPERATING_CASH_FLOW_ELEMENTS: [&str; 3] = [
 ];
 
 /// The rules of an earlier version that silver still holds values of.
-const EARLIER_RULES: [&str; 3] = [
+const EARLIER_RULES: [&str; 4] = [
     "us-gaap/balance-line/cash-and-equivalents@1",
+    "us-gaap/balance-line/cash-and-equivalents@2",
     "us-gaap/part/share-repurchases@2",
     "us-gaap/narrow-part/share-repurchases@2",
 ];

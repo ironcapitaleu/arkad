@@ -614,6 +614,7 @@ pub struct FilingRows {
   `transform_version` 64 or later holds these values. A filing with an amount of restricted cash gets a value if its labels or its
   amounts show what the line holds (Amendment 4 of the same ADR). A unit of `transform_version` 87 or later holds these values.
   Cash that a filer reports only per group of entities needs version 89 or later for each case of Amendment 5 of the same ADR.
+  A cash line next to the cash of the consolidated funds needs version 95 or later (Amendment 6 of the same ADR).
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay
