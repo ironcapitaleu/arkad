@@ -64,9 +64,9 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
   `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
   an unknown version shows an error and no data. A reader must accept an unknown name of a template.
-  The API does not read the field. The frontend reads an unknown name as `null` and then uses the layout `industrial`. Its screener ignores the column. This holds on `dev`
-  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/lib/company/parseCompanyFile.ts) and [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/pages/company/tabs/statementTree.ts), accessed 2027-01-02) and on `main`
-  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/lib/company/parseCompanyFile.ts) and [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/pages/company/tabs/statementTree.ts), accessed 2027-01-02). The current version
+  The API does not read the field. The frontend reads an unknown name as `null` and then uses the layout `industrial`. Its screener ignores the column. Three files show this on `dev`
+  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/lib/company/parseCompanyFile.ts), [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/pages/company/tabs/statementTree.ts), and [`fileScreenerSource.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/lib/screener/fileScreenerSource.ts), accessed 2027-01-02) and on `main`
+  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/lib/company/parseCompanyFile.ts), [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/pages/company/tabs/statementTree.ts), and [`fileScreenerSource.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/lib/screener/fileScreenerSource.ts), accessed 2027-01-02). The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`,
@@ -516,7 +516,7 @@ fixtures.
 > company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment. The branch `main` of the frontend must accept the version
 > too, because arkadic.com reads the same files.
 > [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
-> STA-957. [STA-1240](https://linear.app/state-machine/issue/STA-1240), accessed 2027-01-02, adds version 5 of the company file and of `screener.json` to the frontend and blocks STA-957 too. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+> STA-957. [STA-1240](https://linear.app/state-machine/issue/STA-1240), accessed 2027-01-02, adds version 5 of the company file and of `screener.json` to the frontend and blocks STA-957 too. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 to the API and blocks
 > STA-1134. [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend and blocks STA-1134 too.
 
 A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
