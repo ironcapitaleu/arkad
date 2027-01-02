@@ -3195,7 +3195,8 @@ The rule uses these terms:
 
 **One role decides for a line of the statement.** If a line lies below the total in the statement role, only this role says whether the line goes in tests 1 to 3.
 It then also gives the details of the start. For any other line, each role counts, because a note can show an overlap. So a note alone never removes a line that the
-statement adds. The statement role has a statement sum only if it has each element of the sum below the total.
+statement adds. The statement role has a statement sum only if it has each element of the sum below the total. If it has only some of them, a note alone can
+remove the sum. No measured filing has such a sum.
 
 Four tests run in this order. Each one reads only the lines that the tests before it leave:
 
@@ -3211,7 +3212,7 @@ Four tests run in this order. Each one reads only the lines that the tests befor
   tax inside the gains of Barings BDC.
 - **Order in test 3.** The test compares all lines at once. So a line that goes can still hold a third line.
 - **Why a breakdown has no test 2.** Victory Capital, an asset manager, has a line of 181.1 million USD for its receivables (0001193125-26-077057). Only a note
-  has it, and it holds `OtherReceivables` of 4.8 of the balance sheet. Without the larger line, 4.3% of `Assets` lose their name.
+  has it, and it holds `OtherReceivables` of 4.8 of the balance sheet. The rest of it is two fee receivables, which have no line of their own. Without the larger line, 4.3% of `Assets` lose their name.
 - **Why test 4 needs the excess.** The excess proves an overlap, and a line of a note is not in the sum of the statement.
 - A line that is left out has no row and is no term of the other line. Its children do not take its place, also if it is a child that stands for
   a parent without a value. Its concept keeps its value in silver. After test 2, the other line of the step holds the part of the line that
@@ -3219,8 +3220,8 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
   the assets of a broker-dealer from 14% to 26%.
-- **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, test 3
-  can leave out a correct line.
+- **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, tests 1 to 3
+  can leave out a correct line. This line is one that the statement role does not have.
 - **Known limit: several filings.** The values of one period can come from two filings, and their linkbases can place a line differently.
   STA-1234 decides which filing counts.
 - **Derived quarter.** It uses the same lines as the filing that counts for it. The rule does not run again on its derived values. If the 10-K and the
@@ -3247,8 +3248,10 @@ Four of these filings lose a line in the group without a statement role: Redwood
 
 **Known limits: layouts that the tests do not settle.** A script ran the tests on 200,000 made-up linkbases with up to four lines. It also ran them on
 the 665 10-Ks that "Where the rule runs" and "Asset manager" name. No note removed a line of the
-statement, and the order of the roles and the lines did not change the result. Outside the eight layouts below, no amount counts twice. Each line that
-goes in tests 1 to 3 then overlaps the start or a line that stays.
+statement, and the order of the roles and the lines did not change the result. The
+eight layouts below cover only overlaps that the linkbase shows. Outside them, no such overlap counts twice. Each line that
+goes in tests 1 to 3 then overlaps the start or a line that stays. An overlap that no role
+shows also stays, see "no arcs" above and "hidden overlap" in "Lines of Real Estate".
 
 | Layout | Result | Measured 10-Ks |
 | ------ | ------ | -------------- |
@@ -3264,8 +3267,9 @@ goes in tests 1 to 3 then overlaps the start or a line that stays.
 - **Only a note.** A note of Beneficient places the interest expense of 18.8 million USD below `OperatingExpenses`. A note of PennyMac Mortgage places 870.4 below 213.6, so it is
   no proof. A note of Victory Capital places the cash of 163.7 below receivables of 4.8, so it is no proof either.
 - **Two roles together.** The rule does not join roles. A note of Ventas places its pretax income below its income tax expense, and the income statement places all
-  lines below the pretax income. Together, the two put the whole step inside the tax. Brookfield Oaktree has an interest expense of 88.6 million USD in this layout, and EastGroup
-  Properties a lease asset of 35.0.
+  lines below the pretax income. Together, the two put most lines of the step inside the tax. Brookfield Oaktree has an interest expense of 88.6 million USD in this layout, and EastGroup
+  Properties a lease asset of 35.0. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are exactly the sum of 150.5, 25.9,
+  and 4.8 million USD of receivables, so they do not hold the cash.
 - **A detail below two lines.** The gross intangible assets lie below both `RealEstateInvestments` and `IntangibleAssets`. They are 5.4 million USD at American
   Strategic Investment, 144.6 at Chiron Real Estate, and 523.4 at Global Net Lease. The lines of these three are not more than `Assets`, so test 4 leaves out nothing.
 - **Where the rule runs.** The table names the groups and the 10-Ks that lose a line, measured on 2027-01-02. Apart from the 36 asset
@@ -3279,7 +3283,9 @@ goes in tests 1 to 3 then overlaps the start or a line that stays.
 | Investment fund | `Assets`, `Liabilities` | `fund-net-income` | 17 of 296 |
 
 - **Asset manager.** The rule also covers a cost inside another cost of a step. In 7 of 36 10-Ks of asset managers, test 3 leaves out the interest
-  expense that is inside the total expenses, such as 508.3 million USD of Blackstone. This document does not define the step of this template yet.
+  expense that is inside the total expenses, such as 508.3 million USD of Blackstone. In `Assets`, 5 of the 36 lose at
+  least one line, and in `Liabilities` also 5. The script used its own lines for
+  this template, because this document does not define them yet.
 
 The tests of the rule need these filed values, in million USD. They come next to those of the broker-dealer section:
 
@@ -3305,6 +3311,9 @@ The tests of the rule need these filed values, in million USD. They come next to
 | 2. A line only in a note | Made-up. The statement role has the start, but not the line. The line has the weight +1. A note places the start below the line with +1 | The line goes |
 | A step without a value at its end | Made-up. A note places a cost below the start with −1 | The cost goes |
 | 3. Two lines, each below the other in one of two notes | Made-up. The statement role has neither | Both stay |
+| 3. A ring of three lines | Made-up. The statement role has none of the three. One note places the second line below the first, another the third below the second, and another the first below the third | All three go |
+| 3. A detail below two lines | Made-up. The statement role adds the expenses, with the compensation below them. A note places the compensation below a third line of the step. All signs agree | Both lines stay |
+| 4. After test 3 | Made-up breakdown. The statement role has one line, and it is equal to the total. A note places a third line below a second one | The third line goes in test 3, and the second in test 4 |
 | 3. A line below another one with the other sign | Made-up | Both stay |
 | 4. A line of a note | Dynex, 0000826675-26-000017. Its securities available for sale of 734.4 are in a note | They have no row, and the lines are not more than `Assets` |
 
@@ -3752,8 +3761,8 @@ In the step `lender-pretax-income`, 78 filings have a start. Test 1 changes none
 
 - **Known limit: no arcs.** In 10 of the 78 filings, the linkbase places nothing below the start. Then test 1 finds no overlap. Test 2 then sees only the elements of the start.
 
-The end of the two steps follows "The income statement wins over the tax note". 3 of the 113 filings report both aliases of `PretaxIncome`: General Motors
-Financial, TPG Mortgage, and HA Sustainable Infrastructure. Each subtracts its tax from the first alias, so this one stays.
+The end of the two steps follows "The income statement wins over the tax note". 3 of the 113 filings report both the alias and the first part of `PretaxIncome`: General Motors
+Financial, TPG Mortgage, and HA Sustainable Infrastructure. Each subtracts its tax from the alias, so the alias stays.
 
 A script measured the values of the three sections for lenders, finance companies, and funds. It approximates the crate, so the build can differ by some
 points. The repository does not hold the script.

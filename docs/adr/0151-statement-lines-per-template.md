@@ -498,11 +498,16 @@ meaning in many of these filings.
 3. Business development companies and commodity trusts share the template `investment_fund`.
 4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` and the loans
    made and collected of a lender are statement sums too. A broker-dealer also uses the first one, and no value changes there.
-5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order. A step leaves
-   out a line that its start holds, and then a line that holds an element or a detail of its start. A step and a breakdown leave out a line that another
-   line of the group holds. But a step first leaves out a line that the statement role does not have, if it holds a line of the statement. If its lines are still more than the total by over 0.5%, a breakdown leaves out each line of a note. If the
-   statement role has a line, only this role decides whether the line goes in the first three tests. For any other line, each role counts. Amendment 8 protects a
-   line of the statement only in a breakdown. Here the protection covers a step too, so a note alone does not remove a cost of the statement. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
+5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order:
+   1. A step leaves out a line that its start holds.
+   2. A step leaves out a line that holds an element or a detail of its start. It also leaves out a line that the statement role does not have, if
+      this line holds a line of the statement.
+   3. A step and a breakdown leave out a line that another line of the group holds.
+   4. If the lines of a breakdown are still more than the total by over 0.5%, it leaves out each line of a note.
+
+   If the statement role has a line, only this role decides whether the line goes in the first three tests. For any other line, each role counts. Amendment 8 protects a
+   line of the statement only in a breakdown. Here the protection covers a step too, so a note alone does not remove a cost of the statement. Breakdowns of `Assets` and
+   `Liabilities` and the steps of the three templates use the rule.
 
 A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
 servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
@@ -596,9 +601,9 @@ hold the script.
   the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
 - **Consequence.** The measurements of decision 5 read one 10-K per company, as in Amendment 8.
 - **Consequence.** On 2027-01-02, a script ran the four tests on 200,000 made-up linkbases with up to four lines, and on 665 10-Ks. These are the 629 of the four templates
-  and 36 of asset managers. A note alone never removed a line of the statement, and the order of roles and lines never changed the result. Eight layouts stay
-  open. In six of them, an amount can count twice. In the other two, a line can go without a line that holds it. The 10-Ks show four of the first six, and none of the
-  other two.
+  and 36 of asset managers. A note alone never removed a line of the statement, and the order of roles and lines never changed the result. Of the overlaps that
+  the linkbase shows, eight layouts stay open. In six of them, an amount can count twice. In the other two, a line can go without a line that holds it. The 10-Ks show four of the first six, and none of the
+  other two. An overlap that no role shows stays too, and no count covers it.
 - **Consequence.** A line of the statement stays, also if only a note shows its overlap. In Beneficient, 18.8 million USD count twice.
 - **Consequence.** In a breakdown, a line of a note stays if it holds a line of the statement. To leave it out takes a line of 181.1 million USD from the assets of
   Victory Capital, an asset manager, to avoid that 4.8 count twice. In the 665 10-Ks, no other breakdown has such a pair.
