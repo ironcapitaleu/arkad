@@ -3481,6 +3481,8 @@ The groups of the utility template. All are open:
   Pinnacle West, the element holds only a small other cost.
 - **Known limit.** Many utilities tag their fuel only with an extension element or by segment. 33 of 80 have a value.
   Duke Energy, NextEra Energy, and Xcel Energy have none, and the amount stays in the other line.
+- **Open point.** An element of the filer can hold the fuel. The owner decides. The recommendation is to read standard elements only.
+  ADR 0151, Amendment 10, compares the options in "Open: Fuel under an Element of the Filer".
 - **Known limit.** `UtilitiesOperatingExpenseTaxes` does not name its taxes, so it can hold income taxes.
 - **Known limit.** Some utilities tag their energy cost as a cost of sales, such as Pinnacle West and NiSource. It stands in
   `CostOfSales`, not in `FuelAndPurchasedPower`.

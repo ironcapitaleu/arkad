@@ -493,8 +493,69 @@ The options for the debt, as the median other share of `Liabilities` before deci
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 
-Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. They hold 80 utilities, 71 oil and
-gas companies, and 10 health plans.
+### Open: Fuel under an Element of the Filer
+
+The recommendation is option A. The owner decides. Until then, `FuelAndPurchasedPower` reads only its standard elements. The
+question covers this one line and no other line or template.
+
+47 of 80 utilities have no standard element for fuel in their statement. NextEra Energy and Xcel Energy use an element of their
+own. Duke Energy uses `CostOfGoodsAndServicesSold`, and only by member.
+
+[ADR 0174](0174-an-approved-extension-concept-of-one-company.md) lets an element of a filer count only through an approved entry.
+[ADR 0177](0177-capital-expenditures-from-the-filed-sums.md) reads words of names and labels, but only for capital expenditures.
+
+| Option | Gain among the 47 | NextEra, Xcel, Duke in million USD | Median share of the costs without a name | Wrong values |
+| ------ | ----------------- | ---------------------------------- | ---------------------------------------- | ------------ |
+| **A (recommended): standard elements only** | 0 | none | 16.1% | 0 |
+| B: approved entries per company, with the proof of the calculation | 2 with 3 entries, 11 with 18 entries | 4,944, 5,002, none | 10.3% with 3 entries, 4.4% with 18 | 0 by reading each entry |
+| C, strict: the label has only words of the standard labels | 5 | none, none, none | 8.1% | 2 |
+| C, wide: the label names fuel and no other standard utility cost | 13 | 4,944, 3,961, none | 6.1% | 3 |
+| D: one line for `TotalCosts` less depreciation and other taxes | 32 get the line, and none gets fuel | none, 8,447, 15,735 | Not comparable | 0 |
+| The calculation alone, without a name | 23 have a line | Not fuel | Not measured | 55 amounts, such as depreciation and wildfire claims |
+
+**The words of C.** They come from the US GAAP 2026 labels of the six elements of the line, and were fixed before the labels of the
+filers were read. The names of some filer elements were known at that time. Nobody changed the lists later.
+
+- A label names fuel with `fuel`, or with `purchased` and one of `power`, `gas`, `petroleum`, or `water`.
+- Strict: each other word is also a word of the six labels.
+- Wide: no word is `depreciation`, `amortization`, `impairments`, `maintenance`, `operations`, `other`, `products`, `services`, or
+  `taxes`. These are the words of the other `UtilitiesOperatingExpense` labels.
+
+**C fails its conditions.** They ask for no wrong value and for the same value as the standard elements:
+
+- **Wrong values.** Both lists take 409.8 for NorthWestern Energy. Its label in the 10-K is "Utilities Operating Expense, Fuel Used", but
+  the label of the same element in its 10-Qs also names direct transmission. Both take 297 for Dominion Energy, which has 4,489 more in "Electric fuel and other energy-related purchases".
+  The wide list also takes 4,209.2 for Eversource, whose label names transmission.
+- **Near misses.** The wide list leaves out "Cost of natural gas sold and transported" of Xcel Energy and three of its subsidiaries. For Xcel
+  Energy, that is 1,041 of 5,002. It takes "Fuel, purchased power and interchange" of NextEra Energy, and no standard label holds `interchange`.
+- **Check against the standard elements.** The rule reads all cost lines of the 33 utilities with a standard value. The strict list gives
+  the same value for 15 of them, and the wide list for 21. Both give another value for 8.
+- **Standard cost elements.** Of 409 cost lines, the strict list names 2 lines of a general cost of sales as fuel, and the wide list 4.
+  One of the 4 is "Fuel, purchased power and direct transmission expense" of OGE Energy.
+- **Older filings.** In 69 older 10-Ks, most of them of 2019, the lists give a value to 2 and 10 filers without a standard one. The chosen
+  lines differ between the years for 1 and 4 companies. NorthWestern Energy loses its value in the 10-Qs of 2026, because their calculation
+  does not connect the line to `OperatingIncome`.
+
+No option changes the value of a utility with a standard element. More words, such as `transmission`, remove known cases only.
+The next label can hold another word.
+
+**Why not B now.** B is the correct way if the owner wants the figure for NextEra Energy and Xcel Energy. Their elements are the same in the
+10-Ks of 2019 and 2025. It stays a list of companies, and the value needs a rule ID of the form `us-gaap/extension/…@1`. The
+elements are `FuelPurchasedPowerAndInterchangeExpense`, `ElectricFuelandPurchasedPower`, and
+`CostofnaturalGasSoldandTransported`. The costs without a name then fall from 59% to 34% and from 47% to 6%.
+
+**Why not D.** The line is a remainder. It repeats `OperationsAndMaintenance` and the other line, and adds no fact.
+
+**Duke Energy needs no label.** Its two members of `CostOfGoodsAndServicesSold`, 8,058 and 983, close its `CostsAndExpenses` exactly.
+The rule "Lines filed only by member" of the capital expenditures does this already. If the cost lines use it, `CostOfSales` of Duke Energy is
+9,041, and its costs without a name fall from 38% to 0%. In all, 5 utilities gain a cost line. Only the gain for New Jersey Resources makes
+the lines more than the total, by 3%. The line is a cost of sales, not fuel. This rule is a separate open point.
+
+**Limit of A.** A standard value can miss a part. Ameren has 348 from standard elements, and 2,306 more under its own element.
+
+Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. The open
+part also uses those of the third quarter of 2017 and the first quarter of 2020. The first set holds 80 utilities, 71 oil
+and gas companies, and 10 health plans.
 
 ## Options Considered
 
