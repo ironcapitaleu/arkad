@@ -493,14 +493,13 @@ The median other share of its liabilities is 100%.
 
 1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
    silver already holds. Only members of US GAAP count. The three lines are management, performance, and distribution fees.
-2. **`TotalExpenses` is its own concept.** It takes the total of all expenses, whatever its element.
-   `OperatingExpenses` keeps its alias list.
+2. **`TotalExpenses` is its own concept.** It takes `CostsAndExpenses`, or its part `OperatingExpenses`. A filer with only
+   `NoninterestExpense`, such as Piper Sandler, gets no value. `OperatingExpenses` keeps its alias list.
 3. **Accrued compensation, contingent consideration, and the two flows with affiliates are statement sums.** They join the
    eight of Amendment 8, decision 2. Accrued compensation includes deferred compensation. The broker-dealer uses the same
    concept. `PayablesToCustomers`, `Borrowings`, and other lines come from other templates as shared lines.
-4. **The rule for overlapping lines covers `Assets`, `Liabilities`, and the steps** (Amendment 8, decision 3). A step of this
-   template also leaves out a cost that lies below another cost of the step. In 7 of 36 10-Ks, the total expenses already hold
-   the interest expense, 508.3 million USD for Blackstone.
+4. **The template uses the rule for overlapping lines** for `Assets`, `Liabilities`, and its steps. In 7 of 36 10-Ks, the total
+   expenses already hold the interest expense, 508.3 million USD for Blackstone. So the step leaves out the interest.
 
 Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
 interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
@@ -562,10 +561,12 @@ this false.
 
 Consequences:
 
-- All four totals meet the target of decision 1, `Liabilities` by 0.5 points. 16 of 36 asset managers stay above 25% there.
-  In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
+- Three totals meet the target of decision 1. `Liabilities` is at 24.5%, and the error of the script is larger than the
+  margin of 0.5 points. So STA-1128 must measure it again with the crate.
+- 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
   funds, and tax receivable agreements. To name it, the lead has to approve such elements.
 - 19 of 36 asset managers show no management fee.
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
 - The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
   those of Amendment 8 do. The rule leaves out a line in 16 of 36 10-Ks.
 - The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.

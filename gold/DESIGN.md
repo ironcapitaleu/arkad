@@ -350,8 +350,8 @@ of rows:
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
   the parent has none. A term with `start` that has no value gives `null`.
-- **Overlapping lines, not designed.** In some filings of a broker-dealer or a real estate company, one line already holds the
-  amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
+- **Overlapping lines, not designed.** In some filings of a broker-dealer, a real estate company, or an asset
+  manager, one line already holds the amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
   example, the net revenue of StoneX is already after its clearing fees of 382.2 million USD. The rule above subtracts
   such a line again. No design says yet how gold and a reader learn of it.
   [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
@@ -579,11 +579,12 @@ company with another template has `null`. "Every company" includes a company wit
   [`xbrl/DESIGN.md`, "Lines of the Asset Manager"](../xbrl/DESIGN.md#lines-of-the-asset-manager). Costs and fees are
   positive, so both values are positive. The base is `Revenue`, before interest expense.
   - Both are `null` if an input is `null`, or if `Revenue` is 0 or negative. Losses on investments can make it negative.
-  - `management_fee_share` is also `null` if the fees are more than `Revenue`, as for DigitalBridge.
+  - `management_fee_share` is also `null` if the fees are more than `Revenue`, as for DigitalBridge and Blue Owl.
   - `compensation_ratio` can be above 1. DigitalBridge has 2.027, because negative performance income reduces its revenue.
   - In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second.
 - **Limits of these two metrics.** `Revenue` of Blackstone holds gains on investments, and that of BlackRock does not, so their
-  values are not fully comparable. `Revenue` of Blue Owl and Ares is not their total, so `compensation_ratio` is too high there.
+  values are not fully comparable. `Revenue` of Blue Owl and Ares is not their total ("Lines of the Asset Manager", "a wrong `Revenues`"). So
+  `compensation_ratio` is too high for both, and so is `management_fee_share` of Ares.
 - **Revenue of an asset manager.** Each other metric, the periods, the currency, and the segments read `Revenue`, as for
   every company. The file leaves out no line for this template, and the main lines of `get_financials` stay.
   - `operating_margin` is `null` for the 14 of 36 companies without an `OperatingIncome`.

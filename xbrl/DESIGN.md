@@ -2408,8 +2408,8 @@ pub struct TemplateCheck {
   one alias list per concept. The template chooses only the required concepts, the groups, and the
   checks.
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
-  concepts, groups, and checks of the bank, the insurer, real estate, and the broker-dealer. The code does not
-  hold those of real estate and the broker-dealer yet, so their lists are empty. Metrics are part of gold.
+  concepts, groups, and checks of the bank, the insurer, real estate, the broker-dealer, and the asset manager. The code
+  does not hold those of the last three yet, so their lists are empty. Metrics are part of gold.
 - **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule.
   `Template::concepts_without_row` names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
@@ -2470,8 +2470,9 @@ check too. The finding names the parent and each concept that counts in the othe
 `LoansNet`. Its confidence is the weakest of these values. An overlap that leaves the other line positive gives no
 finding. "Lines of Every Template" names the lines that can overlap.
 
-The target is a median other share of at most 25% for each of the four totals. The bank, the
-insurer, and real estate and the asset manager with their planned lines meet it. Two cases miss it:
+The target is a median other share of at most 25% for each of the four totals. The bank and the insurer meet it. Real
+estate meets it with its planned lines. The asset manager meets it for three totals, and its `Liabilities` are too close to
+the limit to tell ("Lines of the Asset Manager"). Two cases miss it:
 
 - **Investing cash flow of the broker-dealer.** It is at 26%. "Lines of the Broker-Dealer" says why.
 - **Liabilities of the industrial template.** The rest is debt and other lines that filers tag with
@@ -3121,8 +3122,8 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
   `NetCashProvidedByUsedInInvestingActivities`. The income sums take the first of `ProfitLoss`, `NetIncomeLoss`,
   `NetIncomeLossAvailableToCommonStockholdersBasic`, the two comprehensive incomes, and `OperatingIncomeLoss`
   that gives a sum.
-- **A filing without a calculation linkbase gives no value.** All 256 10-Ks of real estate, the
-  broker-dealer, and the asset manager have one.
+- **A filing without a calculation linkbase gives no value.** All 220 10-Ks of real estate and the
+  broker-dealer have one.
 - **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
 - **Elements of the filer do not count.** The amount lands in the other line.
 - **Known limit: fourth quarter.** The 10-K and the 10-Qs can place different elements below the root. Gold reads each
@@ -3176,8 +3177,7 @@ The cases:
 - **Known limit: no arcs.** If the linkbase places nothing below the start, case 3 finds no overlap. This holds for TOP
   Financial, and for 56 of the 197 real estate companies with a revenue.
 - Real estate and the broker-dealer use cases 1 and 2 for `Assets`, and case 3 for `real-estate-net-income` and
-  `broker-pretax-income`. The asset manager uses cases 1 and 2 for `Assets` and `Liabilities`, and cases 1 and 3 for its
-  steps ("Lines of the Asset Manager"). No one measured them for another template or group.
+  `broker-pretax-income`. No one measured them for another template or group.
 
 #### Lines of Real Estate
 
@@ -3559,6 +3559,14 @@ The groups of the asset manager template. All are open:
 - **Purchases of equity method investments.** `PaymentsToAcquireEquityMethodInvestments` is an element of
   `InvestmentPurchases`, which every company has. So `AffiliateInvestmentPurchases` does not list it, because it then counts
   twice for Ridgepost, Virtus, and DigitalBridge.
+- **Net and gross lines of a cash flow.** The calculation tree of US GAAP puts two pairs of these lines below each other, and
+  "Overlapping lines" does not cover cash flows here. No 10-K of the 36 counts an amount twice:
+  - 6 report `ProceedsFromPaymentsToMinorityShareholders`, the net flow. None of them also reports one of the gross flows.
+  - 3 report `PaymentsToAcquireInterestInSubsidiariesAndAffiliates`, which the tree puts above
+    `PaymentsToAcquireEquityMethodInvestments`. Only Virtus reports both. Its first value, 24.9 million USD, stands only in a
+    note, so the statement sum leaves it out.
+- **Known limit: both lines in one cash flow statement.** If a filing places both lines of such a pair below the total, the
+  amount counts twice. No 10-K of the 36 does, so no rule covers it.
 - **Overlapping assets.** "Overlapping lines" leaves out a line of `Assets` in 6 of 36 10-Ks:
   - Case 1 leaves out `EquityMethodInvestments` of GCM Grosvenor, Blue Owl, Invesco, and Franklin Resources. It is a part of
     their `Investments`.
@@ -3572,20 +3580,20 @@ The groups of the asset manager template. All are open:
   - Case 1 leaves out `OperatingLeaseLiabilities` of Invesco, 406.7 million USD. A note puts it below the payables of 1,303.7.
   - Case 2 leaves out a lease line of a note of AlTi Global and Cohen & Steers. It repeats the lease line of the balance
     sheet. Without the rule, their lines are more than `Liabilities`.
+- **Calculation linkbase.** All 36 10-Ks have one.
 - **Interest inside the expenses.** In 7 10-Ks, a role of the linkbase puts `InterestExpense` below the element of
   `TotalExpenses`. These are Blackstone, Carlyle, TPG, DigitalBridge, Affiliated Managers, Brookfield Asset Management, and
-  Brookfield Oaktree. None of them reports an operating income, so `pretax-income` subtracts both lines. Case 1 therefore also
-  holds in a step of this template, if both lines have the same sign there and the lower one counts as positive in the
-  upper one. It leaves out `InterestExpense`, and the value stays in silver. For Blackstone, the gap between
+  Brookfield Oaktree. None of them reports an operating income, so `pretax-income` subtracts both lines.
+  Case 4 of "Overlapping lines" leaves out `InterestExpense`, and the value stays in silver. For Blackstone, the gap between
   `Revenue` less `TotalExpenses` and `PretaxIncome` is then 424.0 million USD. With the interest of 508.3, it is 932.3.
 - **No cost inside the start.** Case 3 leaves out no line in the 36 10-Ks. No role puts a line of the two steps below the
   element of `Revenue` with the sign of the step.
 - **Known limit: hidden overlap.** 22 of 36 10-Ks keep a line that does not lie below `Assets` in its statement role. An
   overlap without an excess stays there.
 - **Parts and aliases.** Two lists hold a part and its total, and both use the part rule: `TotalExpenses` and
-  `EquityMethodInvestments`. 23 and 18 10-Ks report only the part, and the rule loses none of these values. `FeesReceivable` keeps
-  an alias list, because the calculation tree of US GAAP does not relate its two elements. So no part rule can read them. 3 of 36 10-Ks
-  report both, and 2 only the second. In Lazard, the second is 706 million USD of the first, 898 million, so it can be a part.
+  `EquityMethodInvestments`. 23 and 18 10-Ks report only the part, and the rule loses none of these values. `FeesReceivable`
+  keeps an alias list, and Amendment 11 says why. 3 of 36 10-Ks report both elements. In Lazard, the second is 706 million USD
+  of the first, 898 million, so it can be a part.
 - **`ManagementFeeRevenue` is income.** The name keeps it apart from a management fee that a fund pays.
 
 The tests of the rule need these filed values of fiscal year 2025, in million USD:
@@ -3595,6 +3603,10 @@ The tests of the rule need these filed values of fiscal year 2025, in million US
 | A nested line of `Liabilities` | Invesco, 0000914208-26-000079 | `OperatingLeaseLiabilities` of 406.7 has no row |
 | A line of a note that repeats a line of `Liabilities` | Cohen & Steers, 0001284812-26-000011 | One lease line of 138.3 stays, and the other line is 23.9. Without the rule, it is −114.4 |
 | A cost below another cost of a step | Blackstone, 0001193125-26-082531 | `InterestExpense` of 508.3 has no row |
+| A cost beside another cost of a step | StepStone, 0001628280-26-038446 | `InterestExpense` of 18.5 stays |
+| A fee with a standard member | BlackRock, 0001193125-26-071966 | `ManagementFeeRevenue` is 19,179 |
+| A fee with only an extension member | T. Rowe Price, 0001628280-26-008002, performance fee of 37 | `PerformanceFeeRevenue` has no value |
+| A fee with a member of a second axis | A made-up filing | The fee line has no value |
 
 **Fee lines.** Filers report the fees as `Revenue` with a member of `ProductOrServiceAxis`, not with an element of
 their own. Silver already holds these values as the segment axis `ProductOrService`. A fee line takes the value of
@@ -3615,17 +3627,19 @@ reports it, next to `ManagementServiceMember`. 31 of the 36 split their revenue 
 
 **Measured on 36 10-Ks.** They are the latest 10-K of each active company that the planned rules give the template, read on
 2027-01-02 from the Notes archives of November 2025 to October 2026. A script outside the repository measured all counts
-of this section. It approximates the crate, so the build can differ by some points. The median other share, first
-without the lines of this section and then with them:
+of this section. It approximates the crate, so the build can differ by some points. Amendment 11 of
+[ADR 0151](../docs/adr/0151-statement-lines-per-template.md) holds the median other shares. The table counts the 10-Ks with an
+other share of at most 25%:
 
-| Total | 10-Ks | Median other share | At most 25% |
-| ----- | ----- | ------------------ | ----------- |
-| `Assets` | 36 | 60%, then 18% | 22 |
-| `Liabilities` | 36 | 100%, then 24.5% | 20 |
-| `InvestingCashFlow` | 34 | 12%, then 2% | 21 |
-| `FinancingCashFlow` | 35 | 29%, then 21% | 19 |
+| Total | 10-Ks | At most 25% |
+| ----- | ----- | ----------- |
+| `Assets` | 36 | 22 |
+| `Liabilities` | 36 | 20 |
+| `InvestingCashFlow` | 34 | 21 |
+| `FinancingCashFlow` | 35 | 19 |
 
-All four totals meet the target of 25%, `Liabilities` by 0.5 points. For each total, 13 to 16 filers stay above 25%.
+The median of `Liabilities` is 24.5%, 0.5 points below the target of 25%. The error of the script is larger than this margin.
+So STA-1128 must measure it again with the crate.
 
 - **What the lines of `Liabilities` add.** Without `AccruedCompensation` the median is 61%, without `Borrowings` it is 64%, and without
   `OperatingLeaseLiabilities` it is 37%. `ContingentConsiderationLiability` has a value in 6 10-Ks, and without it the median
@@ -3690,8 +3704,13 @@ The members in million USD, for the 10-K of 2025. "None" means that the filing h
     label "Part I fees". Its total, 2,870 million, is `RevenueFromContractWithCustomerExcludingAssessedTax`.
   - Ares reports 4,756 million as `Revenues`. That is "Total segment revenues" of a note. Its total is 5,601 million.
 
-  DigitalBridge is right. Its total of 94 million is below its fees of 374 million. `Revenue` takes `Revenues` first, so
-  "Other revenue" and `compensation_ratio` of Blue Owl and Ares are wrong until the rule changes.
+  The transform gives these two amounts as `Revenue`, by the rule `us-gaap/alias/revenue@1`. It ran on 2027-01-02, on the 10-Ks
+  0001823945-26-000009 and 0001628280-26-011413 in the Notes file of February 2026. `add_proven_parts` does not replace them,
+  because it needs a chain of sums from the contract revenue to a filed operating income. Both filers report no operating
+  income, and their sums lead to the pretax income. So "Other revenue" and `compensation_ratio` of both are wrong until the
+  rule changes. No ticket covers that change yet.
+
+  DigitalBridge is right. Its total of 94 million is below its fees of 374 million.
 
 #### Layout of a Template
 
