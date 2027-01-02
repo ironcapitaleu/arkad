@@ -83,6 +83,20 @@ designs how a reader learns of it.
 Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
 leaves out. Three of the four also report a pretax income, which the file keeps.
 
+## Amendment 3: The Files of Lenders and Funds Keep Every Line
+
+Date: 2027-01-02. Decided by the agent of
+[STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 9, gives the layouts of a lender and a fund no row for `Revenue`.
+
+Decision 3 does not extend to the templates `lender`, `finance_company`, and `investment_fund`. Their files keep `Revenue`, `GrossProfit`, and
+`OperatingIncome`. The five margins of a lender and of a fund are `null`, so no published ratio has a base that the page does not show.
+`Revenue` stays, because the periods, the currency, and the growth read it. Of 85 companies with the template `lender`, 21 report it, and of 296 funds, 12 do. The counts are
+from the latest 10-Ks in the SEC Financial Statement and Notes files of November 2025 to October 2026, read on 2027-01-02.
+
+The assumption "A layout depends only on the template, not on the company" is open for some filings of these templates too. There, one line
+already holds the amount of another one (ADR 0151, Amendment 9, decision 5).
+
 ## Options Considered
 
 | Option | New line needs |

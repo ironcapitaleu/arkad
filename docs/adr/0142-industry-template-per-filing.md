@@ -346,6 +346,84 @@ Consequences:
   real estate.
 - Until STA-1123 and STA-1124 build the rules, the seven rules decide.
 
+## Amendment 5: A Template for Finance Companies, and 18 Rules
+
+Date: 2027-01-02. Decided by the agent of
+[STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed 2027-01-02. Reason: 35 of the 113 lenders of
+Amendment 4 report no net interest income, so the income statement of a lender has no start for them.
+
+1. **The template `finance_company` joins the list.** It is for a lender whose income statement starts with gross revenue, such as
+   Ford Credit and Credit Acceptance. ADR 0151, Amendment 9, decides its lines.
+2. **Two rules choose it, so 18 rules decide.** Each runs directly before a lender rule and needs the condition of that
+   rule. The order and the conditions of the other 16 do not change.
+
+| Order | Rule | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 10 | `finance-assets` | `finance_company` | The condition of `lender-assets` holds, the filing reports `Revenues`, and it has no net interest income |
+| 11 | `lender-assets` | `lender` | Unchanged |
+| 12 | `investment-fund` | `investment_fund` | Unchanged |
+| 13 | `bank-industry` | `bank` | Unchanged |
+| 14 | `finance-industry` | `finance_company` | The condition of `lender-industry` holds, the filing reports `Revenues`, and it has no net interest income |
+| 15 | `lender-industry` | `lender` | Unchanged |
+| 16 | `asset-manager` | `asset_manager` | Unchanged |
+| 17 | `real-estate-industry` | `real_estate` | Unchanged |
+| 18 | `default` | `industrial` | Unchanged |
+
+Rules 1 to 9 stay as in Amendment 4. A filing has **no net interest income** if two conditions hold:
+
+- It does not report `InterestIncomeExpenseNet`.
+- It reports none of `InterestAndDividendIncomeOperating` and `InterestIncomeOperating`, or none of `InterestExpenseOperating` and
+  `InterestExpense`.
+
+Each test reads values without dimensions that end at the balance sheet date.
+
+Measured on 2027-01-02 on the 5,457 companies and the files of Amendment 4:
+
+| Rule | Template | Companies |
+| ---- | -------- | --------- |
+| `regulated-utility` | `utility` | 80 |
+| `oil-gas-property` | `oil_gas` | 71 |
+| `health-plan` | `health_plan` | 10 |
+| `classified` | `industrial` | 4,041 |
+| `deposits` | `bank` | 347 |
+| `policy-liabilities` | `insurer` | 101 |
+| `broker-assets` | `broker_dealer` | 10 |
+| `real-estate` | `real_estate` | 199 |
+| `insurance-carrier` | `insurer` | 8 |
+| `finance-assets` | `finance_company` | 20 |
+| `lender-assets` | `lender` | 64 |
+| `investment-fund` | `investment_fund` | 296 |
+| `bank-industry` | `bank` | 7 |
+| `finance-industry` | `finance_company` | 8 |
+| `lender-industry` | `lender` | 21 |
+| `asset-manager` | `asset_manager` | 36 |
+| `real-estate-industry` | `real_estate` | 11 |
+| `default` | `industrial` | 102 |
+| No `Assets` | None | 25 |
+
+So 28 companies get `finance_company`, and 85 stay `lender`. No other company changes.
+
+| Measure | 16 rules | 18 rules |
+| ------- | -------- | -------- |
+| The template differs between the last two year ends of the 10-K | 25 of 5,241 | 25 of 5,241 |
+| The template differs between the 10-K of 2019 and that of 2025 | 46 of 2,621 | 53 of 2,621 |
+| The template differs between two filings of one year, 10-Qs included | 43 of 5,619 | 47 of 5,619 |
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): two rules before the two lender rules** | A filing that fits no lender rule cannot get the template |
+| B: one rule before `lender-assets` | It needs the conditions of both lender rules. Then a fund that meets the industry condition can match before its own rule |
+| C: no template, and a second start inside `lender` | The layout depends on the values of a period, not on the template. ADR 0151, Amendment 9, compares it |
+
+A script measured the values. It approximates the crate, so the build can differ by some companies. The repository does not
+hold the script.
+
+- **Assumption.** A finance company reports `Revenues`. Toyota Motor Credit and American Honda Finance report only parts of it, so
+  they stay `lender` without a start. If more than 10 lenders have no start, the condition needs a new look. Today 7 have none.
+- **Consequence.** The rules need a test for the absence of a value, and a test that joins others with "and". `TemplateTest` gets the variants
+  `NoneReported` and `All` for them.
+- **Consequence.** Until STA-1129 builds the two rules, a finance company gets the template of the rules in the code.
+
 ## Options Considered
 
 ### Source of the Template

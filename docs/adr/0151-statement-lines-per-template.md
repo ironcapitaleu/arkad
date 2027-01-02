@@ -485,6 +485,134 @@ Consequences:
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.
 
+## Amendment 9: Lenders and Funds Get a Start of Their Own
+
+Date: 2027-01-02. Decided by the agent of [STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed
+2027-01-02. Reason: the templates `lender` and `investment_fund` of ADR 0142, Amendment 4, need lines, and `Revenue` has no fixed
+meaning in many of these filings.
+
+1. The step of a lender leads from `NetInterestIncome` to `PretaxIncome`. The step of an investment fund leads from
+   `NetInvestmentIncome` to `NetIncome`. Their layouts have no row for `Revenue`.
+2. A lender without net interest income that reports `Revenues` gets the template `finance_company`. Its step leads from
+   `Revenue` to `PretaxIncome`, and `InterestExpense` is a term of it. It has the balance sheet and the cash flow of a lender.
+3. Business development companies and commodity trusts share the template `investment_fund`.
+4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` and the loans
+   made and collected of a lender are statement sums too. A broker-dealer also uses the first one, and no value changes there.
+5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order:
+   1. A step leaves out a line that its start holds.
+   2. A step leaves out a line that holds an element or a detail of its start. It also leaves out a line that the statement role does not have, if
+      this line holds a line of the statement.
+   3. A step and a breakdown leave out a line that another line of the group holds.
+   4. If the lines of a breakdown are still more than the total by over 0.5%, it leaves out each line of a note.
+
+   If the statement role has a line, only this role decides whether the line goes in the first three tests. For any other line, each role counts. Amendment 8 protects a
+   line of the statement only in a breakdown. Here the protection covers a step too, so a note alone does not remove a cost of the statement. Breakdowns of `Assets` and
+   `Liabilities` and the steps of the three templates use the rule.
+
+A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
+servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
+depreciation of leased equipment. A fund gets lines for its investment income, expenses, fees, gains, investments, debt, and
+payables, and for its net asset value per share.
+
+The counts are from the latest 10-Ks of 113 active lenders and 296 active funds, in the SEC Financial Statement and Notes files of
+November 2025 to October 2026, read on 2027-01-01 and 2027-01-02. The 113 include the finance companies. The median other share:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `lender` and `finance_company` | 98%, then 16% | 100%, then 23% | 97%, then 18% | 21%, then 21% |
+| `investment_fund` | 99%, then 2% | 100%, then 7% | 4 filings only | 1%, then 1% |
+
+Where the income statement starts:
+
+| Option | Result |
+| ------ | ------ |
+| **Net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
+| `Revenue` for all | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. 22 of the 48 also report a gross interest income, and in 2 of these, `Revenues` equals it |
+
+The 35 lenders without net interest income:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): a template `finance_company`** | 28 of 35 get it. 27 of them have a period of a year, and 23 of these a pretax income. The other share of `Assets` is 10%. Silver, gold, and the site need no new mechanism, because each reads a layout by the name of the template |
+| B: they stay `industrial` | 8 of these 27 have both an operating and a pretax income, so only these get a step that explains it. The other share of `Assets` is 95%, and no company is at 25% or less. Loans and debt have no line |
+| C: a second start inside `lender`, chosen per period | The layout of one company can change between two periods. `layouts.json` needs a new field for a second start, and each reader a rule for it |
+| D: they stay `lender` without a start | The balance sheet is right, but the income statement has single lines and no other line |
+
+How debt gets its value, before decision 5. Each cell holds the median other share of `Liabilities`, the filings with at most 25%, and the filings with lines above
+`Liabilities`:
+
+| Option | Lenders | Funds |
+| ------ | ------- | ----- |
+| **The statement sum with nine more elements (chosen)** | 23%, 58 of 113, 0 | 7%, 161 of 273, 6 |
+| The statement sum of Amendment 8 as it is | 60%, 43 of 113, 0 | 7%, 161 of 273, 6 |
+| One filed total, else its parts | 16%, 63 of 113, 5 | 8%, 155 of 273, 6 |
+| Each debt line next to `LongTermDebt` | 17%, and 23 lenders above `Liabilities` | Not measured |
+
+The third option has the lower share for lenders, but it reads totals from notes. So its lines are above `Liabilities` in 5 filings, and it needs a second
+concept next to `Borrowings`. The chosen sum is at most `Liabilities` in each of the 88 lenders and 155 funds that have one. The nine elements
+keep the count of real estate at 187 of 187 and that of broker-dealers at 9 of 9.
+
+What decision 5 changes in a breakdown:
+
+| Option | Lenders above `Assets` | Funds above `Assets` | Funds above `Liabilities` | Funds with at most 25% of `Liabilities` |
+| ------ | ---------------------- | -------------------- | ------------------------- | --------------------------------------- |
+| No rule | 4 of 113 | 2 of 296 | 6 of 273 | 161 |
+| **Leave out overlapping lines (chosen)** | 0 | 0 | 0 | 160 |
+
+What decision 5 changes in a step, for the 78 lenders, 27 finance companies, and 220 funds with a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the rule of Amendment 8 for a line below the start | It changes 1 finance company and 5 funds. The operating expenses of Consumer Portfolio Services hold interest of 232.0 million USD that the start already subtracts, so it counts twice. The gains of Barings BDC hold the net investment income of 121.6 million USD again |
+| **B (chosen): also a line that holds an element or a detail of the start or a line of the statement, and a line inside another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
+| C: as B, but each role counts for every line | It also takes the operating expenses of Beneficient and of PennyMac Mortgage. Those of PennyMac Mortgage are 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
+| D: as B, but a line that goes still takes the lines inside it with it | The tax of three Barings funds goes too. Then no other line of the step holds it, and the other line is wrong by up to 3.8 million USD |
+| E: as B, but a note decides unless the statement role adds the two amounts side by side | It changes the same filings, and also takes the operating expenses of Beneficient, which hold interest of 18.8 million USD in a note. But in made-up linkbases, a note alone removes a correct line of the statement |
+| F: subtract the amount from the line | The line no longer shows the filed value |
+
+How a list with a part and its total works, by the count that Amendment 1 asks for:
+
+| Concept | Part | Correct values that the part rule loses | Choice |
+| ------- | ---- | ---------------------------------------- | ------ |
+| Servicing rights | `ServicingAssetAtFairValueAmount` | 2 of 22. Redwood Trust gets no value, and loanDepot a rounded one from a note | Alias list |
+| Gains on sales of loans | `GainLossOnSaleOfMortgageLoans` | 0 | Part rule |
+| Investment income of a fund | `InvestmentIncomeInterest` | 0. It drops 3 values, and each leaves out the dividends of the fund | Part rule |
+| Realized gains of a fund | `DebtAndEquitySecuritiesRealizedGainLoss` | 0 | Part rule |
+
+One template or two for funds:
+
+| Option | Result |
+| ------ | ------ |
+| **One template (chosen)** | The 101 commodity funds fill the same main lines. Most of their rows for borrowings stay empty |
+| Two templates | A second layout that differs only in rows left out |
+
+A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not
+hold the script.
+
+- **Assumption.** A lender reports either net interest income or gross revenue, and keeps to it. 4 of 113 companies have filings of both
+  kinds within one year. If more than 10% do, the template changes too often, and the choice needs a new look.
+- **Consequence.** `Template` gets a twelfth value, and two rules join those of ADR 0142 (its Amendment 5). Both enums of `template` in the contract of gold get the
+  value too. A reader takes the layout from `layouts.json`, so it needs no new code to draw it.
+- **Consequence.** `statement_layout` must accept a step that starts below `Revenue`. STA-1130 also changes it to join two steps with the same
+  parent and start, `operating-cash-flow` and `fund-operating-cash-flow`.
+- **Consequence.** A group has no statement role if its parent has no filed value, or if the linkbase places nothing below it. Then a note alone can remove a correct line. This holds for the steps of 31 of 105 lenders and finance companies, and of 23 of 220 funds.
+- **Consequence.** In 8 of the 113 lenders and finance companies and in 17 of the 296 funds, decision 5 leaves out a line with an amount. `layouts.json` shows each
+  group of a template as soon as the crate lists it in `own_groups()`, and it cannot show this. So STA-1129 and STA-1130 can add the concepts and the rule, but not the groups of
+  the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
+- **Consequence.** The measurements of decision 5 read one 10-K per company, as in Amendment 8.
+- **Consequence.** On 2027-01-02, a script ran the four tests on 200,000 made-up linkbases with up to four lines, and on 665 10-Ks. These are the 629 of the four templates
+  and 36 of asset managers. A note alone never removed a line of the statement, and the order of roles and lines never changed the result. Of the overlaps that
+  the linkbase shows, eight layouts stay open. In six of them, an amount can count twice. In the other two, a line can go without a line that holds it. The 10-Ks show four of the first six, and none of the
+  other two. An overlap that no role shows stays too, unless the fourth test finds an excess. No count covers it.
+- **Consequence.** A line of the statement stays, also if only a note shows its overlap. In Beneficient, 18.8 million USD count twice.
+- **Consequence.** In a breakdown, a line of a note stays if it holds a line of the statement. To leave it out takes a line of 181.1 million USD from the assets of
+  Victory Capital, an asset manager, to avoid that 4.8 count twice. In the 665 10-Ks, no other breakdown has such a pair.
+- **Consequence.** The rule gives real estate and the broker-dealer the results of Amendment 8: 19 of 210 and 2 of 10 10-Ks lose a line. The other line
+  of StoneX stays at −480.6 million USD. These are counted on 2027-01-02 in the 10-Ks of Amendment 8.
+- **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net. Lenders and funds get no
+  margin over `Revenue`. Their company files keep the line, because the periods and the currency read it.
+- **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
