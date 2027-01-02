@@ -290,14 +290,17 @@ cash completes it. Here the cash of the funds completes it.
 
 **Decision.** If no other rule gives the cash a value, such a line counts. All of these must hold:
 
-1. The linkbase adds the line to `AssetsCurrent` or `Assets`, next to no other cash line. Segregated cash, restricted cash, and a
-   line of the funds do not count as another cash line.
-2. The cash of the funds completes the line to the wider element, within the rounding. This cash is a line of the same total, or the
+1. The linkbase adds the line to `AssetsCurrent` or `Assets`, and adds no other cash line to them. Segregated cash, restricted cash,
+   and a line of the funds do not count as another cash line.
+2. The cash of the funds completes the line to the wider element, within the rounding. This cash is a line of these totals, or the
    amount of one member of `ConsolidatedEntities`. CNO has 956.1 million USD, and its funds have 27.4, together 983.5
    (0001224608-26-000017). AllianceBernstein has 778.847, and its funds have 17.726, together 796.573 (0001109448-26-000017).
 
-The value has the scope `CanIncludeRestrictedCash` if the filing reports restricted or segregated cash of the filer. So the value of
-AllianceBernstein has it, because 499.063 million USD are segregated. The value of CNO has no scope.
+If the name of the line has restricted cash, if the filing reports restricted cash in any form other than for a member of the
+funds, or if it reports segregated cash at the same date and without dimensions, the value has the scope
+`CanIncludeRestrictedCash`. So the value of AllianceBernstein has it, because 499.063 million USD are segregated. The value of CNO
+has no scope. The same holds for a member without the funds in Amendment 3, and CNO reports the same two amounts, with an element
+in place of a member.
 
 The rule ID `us-gaap/balance-line/cash-and-equivalents` goes to `@3`, because it accepts more filings.
 

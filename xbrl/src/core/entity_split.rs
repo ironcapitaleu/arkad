@@ -1,7 +1,7 @@
 //! # Entity Split
 //!
-//! Provides [`add_split_lines`], which gives the amount of a filer that reports a line of its balance sheet only for groups of
-//! its entities, for example without some consolidated funds, and for these funds alone.
+//! Provides [`add_split_lines`], which gives the amount of a filer that reports a line of its balance sheet for
+//! groups of its entities, for example without some consolidated funds, and for these funds alone.
 //!
 //! The rules come from [`BalanceLineRule::split`], so this module names no concept of a taxonomy.
 
@@ -27,10 +27,12 @@ use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, EntitySpl
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
-/// Adds the amount of a line that the filer reports only per group of entities, if the filing proves it.
+/// Adds the amount of a line that the filer reports only per group of entities, or next to the amount of the entities apart, if the
+/// filing proves it.
 ///
 /// For example, Artisan Partners reports the cash without its consolidated investment products as one member, and the
-/// cash of these products as another. Every cash value has a dimension.
+/// cash of these products as another. Every cash value has a dimension. CNO Financial has an element without a dimension for each
+/// of the two amounts.
 ///
 /// An instant with a candidate without dimensions, blocked or not, stays as it is. The members are the values of
 /// [`EntitySplit::concept`] with [`EntitySplit::axis`] as the only axis. The wider element is the first of
@@ -47,8 +49,8 @@ use super::taxonomy::registry::Registry;
 /// 2. **A member of [`EntitySplit::alone_members`] has the value of the wider element**, and the filing reports no extra amount at any
 ///    instant and in any dimensions. The value is not zero. The line is this value. It is a part of the whole line, and the whole line is a part of the wider element. So all three are equal.
 /// 3. **The filer has one cash line with another element, and the cash of the entities apart completes it** to the wider element,
-///    within the rounding. `sums` must add the line to one of [`BalanceLineRule::totals`], and no other cash line except lines of
-///    the entities apart. The cash of these entities is such a line, or the amount of one member. For example, CNO Financial
+///    within the rounding. `sums` must add the line to one of [`BalanceLineRule::totals`], and no other cash line to any of them,
+///    except lines of the entities apart. The cash of these entities is such a line, or the amount of one member. For example, CNO Financial
 ///    reports 956 million USD without its consolidated entities and 27 for them. The line is the value of this element. The sum
 ///    of the total does not need to give its filed value, because a filer can report its other lines only with dimensions.
 ///
@@ -70,8 +72,12 @@ use super::taxonomy::registry::Registry;
 ///
 /// The value of a member has the confidence [`Confidence::Synonym`] and the rule [`EntitySplit::rule`]. A sum has the
 /// confidence [`Confidence::Computed`] and the rule [`EntitySplit::sum_rule`]. A line of case 3 has the confidence
-/// [`Confidence::Synonym`] and the rule [`BalanceLineRule::rule`]. It has the scope if the filing reports an extra amount other than
-/// zero, except one only for the entities apart.
+/// [`Confidence::Synonym`] and the rule [`BalanceLineRule::rule`]. It has the scope in each of these cases:
+///
+/// - The name of its element has [`BalanceLineRule::extra_word`].
+/// - The filing reports an extra amount with this word, at any instant and in any dimensions, except with a member for the entities
+///   apart.
+/// - The filing reports one of [`EntitySplit::extras`], such as segregated cash, at the same instant and without dimensions.
 #[must_use]
 pub fn add_split_lines(
     resolved: FilingCandidates,
@@ -90,6 +96,9 @@ pub fn add_split_lines(
                 continue;
             };
             let groups = members_by_instant(copies, split);
+            if groups.is_empty() && sums.is_empty() {
+                continue;
+            }
             let has_line_of_groups =
                 !groups.is_empty() && is_line_of_the_balance_sheet(rule, split, sums);
             let filed_sums = FiledSums::new(sums);
@@ -193,7 +202,7 @@ struct FiledExtras {
 
 /// The line that the members of an instant prove.
 struct FoundLine<'a> {
-    /// The members whose values add up to the line.
+    /// The facts whose values add up to the line. In case 3 of [`add_split_lines`], this is the fact of the line.
     members: Vec<&'a AsIsFact>,
     value: BigDecimal,
     scope: Option<Scope>,
@@ -311,9 +320,9 @@ fn line_next_to_entities_apart<'a>(
     filed_extras: FiledExtras,
 ) -> Option<FoundLine<'a>> {
     let wider = (*rule.lines.iter().find_map(|line| values.get(line))?)?;
+    let has = |concept: &ConceptName, word| concept.local_name().to_lowercase().contains(word);
     let is_line = |concept: &ConceptName| {
-        let has_word = concept.local_name().to_lowercase().contains(rule.word);
-        (has_word || rule.shares.contains(concept))
+        (has(concept, rule.word) || rule.shares.contains(concept))
             && !is_extra(concept, rule)
             && !split.extras.contains(concept)
             && is_not_zero(concept, values)
@@ -335,22 +344,29 @@ fn line_next_to_entities_apart<'a>(
     let [own] = own[..] else {
         return None;
     };
+    // A share of the cash without the word, such as federal funds sold, is not the whole line.
+    if !has(own, rule.word) {
+        return None;
+    }
     let line = (*values.get(own)?)?;
     let of_members = members
         .iter()
         .filter(|member| is_apart(split, member.name) && !member.name.starts_with(split.start))
-        .filter_map(|member| Some((member.value?, member.fact.decimals)));
+        .map(|member| Some((member.value?, member.fact.decimals)));
     let of_lines = apart
         .into_iter()
-        .filter_map(|line| (*values.get(line)?).map(|found| (found.value, found.fact.decimals)));
+        .map(|line| (*values.get(line)?).map(|found| (found.value, found.fact.decimals)));
+    // A conflict on one of these amounts proves nothing.
+    let amounts: Vec<_> = of_members.chain(of_lines).collect::<Option<_>>()?;
     let gap = wider.value - line.value;
-    let completes = of_members.chain(of_lines).any(|(amount, decimals)| {
+    let completes = amounts.into_iter().any(|(amount, decimals)| {
         let rounding =
             half_unit(wider.fact.decimals) + half_unit(line.fact.decimals) + half_unit(decimals);
         *amount > rounding && (&gap - amount).abs() <= rounding
     });
-    let can_hold =
-        filed_extras.in_the_line || split.extras.iter().any(|extra| is_not_zero(extra, values));
+    let can_hold = has(own, rule.extra_word)
+        || filed_extras.in_the_line
+        || split.extras.iter().any(|extra| is_not_zero(extra, values));
     completes.then(|| FoundLine {
         members: vec![line.fact],
         value: line.value.clone(),
@@ -1438,7 +1454,7 @@ mod tests {
             (CASH_OF_FUNDS, None, 27),
             (WIDER_CASH, None, 983),
         ]);
-        let sums = assets_with_each(&facts[..0]);
+        let sums = assets_with_each(&facts[1..2]);
 
         let expected_result = Vec::new();
 
@@ -1552,6 +1568,115 @@ mod tests {
         ]);
         let mut sums = assets_with_each(&facts[..1]);
         sums[0].parent = facts[2].concept.clone();
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_without_the_funds_when_the_sum_differs_within_the_rounding() {
+        // Each of the three values has a rounding of half a million USD.
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 984),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![(BigDecimal::from(956), LINE_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_sum_with_the_funds_differs_by_more_than_the_rounding() {
+        // Each of the three values has a rounding of half a million USD.
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 985),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_scope_when_the_name_of_the_line_has_restricted_cash() {
+        let facts = facts(&[
+            (
+                "CashCashEquivalentsRestrictedCashExcludingVariableInterestEntities",
+                None,
+                956,
+            ),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![Some(Scope::CanIncludeRestrictedCash)];
+
+        let result = cash_candidates(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_only_line_is_a_share_without_the_word_cash() {
+        let facts = facts(&[
+            ("FederalFundsSold", None, 956),
+            (CASH, Some(FUNDS), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..1]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_filing_reports_two_amounts_for_the_line_of_the_funds() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (CASH_OF_FUNDS, None, 31),
+            (CASH, Some(FUNDS), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_filing_reports_two_amounts_for_a_member_of_the_funds() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (CASH, Some(FUNDS), 20),
+            (CASH, Some(FUNDS), 31),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
 
         let expected_result = Vec::new();
 
