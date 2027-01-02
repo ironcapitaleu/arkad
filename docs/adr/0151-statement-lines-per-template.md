@@ -500,10 +500,9 @@ meaning in many of these filings.
    made and collected of a lender are statement sums too. A broker-dealer also uses the first one, and no value changes there.
 5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order. A step leaves
    out a line that its start holds, and then a line that holds an amount of its start. A step and a breakdown leave out a line that another
-   line of the group holds. If its lines are still more than the total by over 0.5%, a breakdown leaves out each line of a note. Any role
-   of the linkbase can show that one amount holds another, if the signs agree. But two amounts that the statement role adds
-   side by side never hold each other. In Amendment 8, this condition limits only a breakdown. Here it limits the rule for a step too: a cost that
-   only a note places below the start stays if the statement adds the two side by side. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
+   line of the group holds. If its lines are still more than the total by over 0.5%, a breakdown leaves out each line of a note. If the
+   statement role has a line, only this role decides whether the line goes in the first three tests. For any other line, each role counts. Amendment 8 protects a
+   line of the statement only in a breakdown. Here the protection covers a step too, so a note alone does not remove a cost of the statement. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
 
 A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
 servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
@@ -560,10 +559,11 @@ What decision 5 changes in a step, for the 78 lenders, 27 finance companies, and
 | Option | Result |
 | ------ | ------ |
 | A: only the rule of Amendment 8 for a line below the start | It changes 1 finance company and 5 funds. The operating expenses of Consumer Portfolio Services hold interest of 232.0 million USD that the start already subtracts, so it counts twice. The gains of Barings BDC hold the net investment income of 121.6 million USD again |
-| **B (chosen): also a line that holds an amount of the start, and a line inside another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
-| C: as B, without the condition for two amounts side by side | It also takes the operating expenses of PennyMac Mortgage of 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
-| D: as B, but a line that goes still takes the lines inside it with it | The provision of Beneficient and the tax of three Barings funds go too. Then no other line of the step holds them, and the other line is wrong by up to 3.8 million USD |
-| E: subtract the amount from the line | The line no longer shows the filed value |
+| **B (chosen): also a line that holds an element of the start, and a line inside another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
+| C: as B, but each role counts for every line | It also takes the operating expenses of Beneficient and of PennyMac Mortgage. Those of PennyMac Mortgage are 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
+| D: as B, but a line that goes still takes the lines inside it with it | The tax of three Barings funds goes too. Then no other line of the step holds it, and the other line is wrong by up to 3.8 million USD |
+| E: as B, but a note decides unless the statement role adds the two amounts side by side | It changes the same filings, and also takes the operating expenses of Beneficient, which hold interest of 18.8 million USD in a note. But in made-up linkbases, a note alone removes a correct line of the statement |
+| F: subtract the amount from the line | The line no longer shows the filed value |
 
 How a list with a part and its total works, by the count that Amendment 1 asks for:
 
@@ -590,12 +590,15 @@ hold the script.
   value too. A reader takes the layout from `layouts.json`, so it needs no new code to draw it.
 - **Consequence.** `statement_layout` must accept a step that starts below `Revenue`. STA-1130 also changes it to join two steps with the same
   parent and start, `operating-cash-flow` and `fund-operating-cash-flow`.
-- **Consequence.** A group has no statement role if its parent has no filed value, or if the linkbase places nothing below it. Then the condition for two amounts side by
-  side protects no line. This holds for the steps of 31 of 105 lenders and finance companies, and of 23 of 220 funds.
+- **Consequence.** A group has no statement role if its parent has no filed value, or if the linkbase places nothing below it. Then a note alone can remove a correct line. This holds for the steps of 31 of 105 lenders and finance companies, and of 23 of 220 funds.
 - **Consequence.** In 8 of the 113 lenders and finance companies and in 17 of the 296 funds, decision 5 leaves out a line with an amount. `layouts.json` shows each
   group of a template as soon as the crate lists it in `own_groups()`, and it cannot show this. So STA-1129 and STA-1130 can add the concepts and the rule, but not the groups of
   the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
 - **Consequence.** The measurements of decision 5 read one 10-K per company, as in Amendment 8.
+- **Consequence.** A script ran the four tests on 140,000 made-up linkbases with a start, two lines, and a detail. A note alone never removed a line of the
+  statement, and the order of roles and lines never changed the result. An amount that the statement
+  role has below the start counts twice in one case: this role places a detail below both the start and a line.
+- **Consequence.** A line of the statement stays, also if only a note shows its overlap. In Beneficient, 18.8 million USD count twice.
 - **Consequence.** The rule gives real estate and the broker-dealer the results of Amendment 8: 19 of 210 and 2 of 10 10-Ks lose a line. The other line
   of StoneX stays at −480.6 million USD. These are counted on 2027-01-02 in the 10-Ks of Amendment 8.
 - **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net. Lenders and funds get no
