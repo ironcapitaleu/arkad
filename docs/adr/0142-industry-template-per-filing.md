@@ -229,7 +229,7 @@ and asset managers. And `classified` runs first, so a utility with current asset
 
 | Order | Rule | Template | The rule matches if |
 | ----- | ---- | -------- | ------------------- |
-| 1 | `regulated-utility` | `utility` | Regulatory assets and liabilities are at least 1% of assets, with a SIC code of 4900 to 4949. Or at least 10%, with a SIC code of 100 to 5999. Both leave out 4922 |
+| 1 | `regulated-utility` | `utility` | Regulatory assets and liabilities are at least 2% of assets, with a SIC code of 4900 to 4949. Or at least 10%, with a SIC code of 100 to 5999. Both leave out 4922 |
 | 2 | `oil-gas-property` | `oil_gas` | Oil and gas property is at least 40% of assets. Or that property and other property are at least 40%, with the SIC code 1311 |
 | 3 | `health-plan` | `health_plan` | The filing reports current assets, and the SIC code is 6324 |
 | 4 | `classified` | `industrial` | Unchanged |
@@ -282,11 +282,16 @@ no such filing in these files.
 
 ### Companies Near a Limit
 
+Measured on 2027-01-02 with the same script. Rows 1 and 3 read the SEC Financial Statement and Notes
+files of November 2025 to October 2026. Row 1 compares the two balance sheet dates of the latest 10-K.
+Row 3 reads each 10-K and 10-Q. Row 2 also reads the file of the first quarter of 2020. Each total
+counts the active companies with a template on both sides, and in row 3 with two filings or more.
+
 | Measure | Seven rules | 16 rules |
 | ------- | ----------- | -------- |
 | The template differs between the last two year ends of the 10-K | 10 of 5,241 | 25 of 5,241 |
-| The template differs between the 10-K of 2019 and that of 2025 | 24 of 2,621 | 45 of 2,621 |
-| The template differs between two filings of one year, 10-Qs included | 26 of 5,619 | 45 of 5,619 |
+| The template differs between the 10-K of 2019 and that of 2025 | 24 of 2,621 | 46 of 2,621 |
+| The template differs between two filings of one year, 10-Qs included | 26 of 5,619 | 43 of 5,619 |
 
 Ameriprise shows the need for decision 4. Its policy liabilities are 25.2% of its liabilities in the latest
 10-K and below 25% one year before. Without them, it is an asset manager.
@@ -300,16 +305,17 @@ Ameriprise shows the need for decision 4. Its policy liabilities are 25.2% of it
 - C makes the template of a filing depend on an older filing. The rules read one filing, so a replay
   of one filing then needs the whole history.
 - The cost of A is a late layout. Silver derives the lines of a period with the template of its
-  filing. So in the year of the change, the derived lines of the kept template are empty. Filed
-  values stay.
+  filing. So until the next 10-K, the derived lines of the kept template are empty. Filed values
+  stay. For a company that changes back, the gap stays.
 - A new rule needs no wait, because a replay assigns the template of old filings again.
 
 ### Options per Group
 
 | Group | Chosen | Rejected, with the reason |
 | ----- | ------ | ------------------------- |
-| Utility | Regulatory assets and liabilities of at least 1% of assets | The SIC code 49xx alone. It also holds waste companies, pipelines such as Enterprise Products, and plants that sell at market prices, such as Vistra |
-| Utility, limit | 1% | 2% loses Public Service Company of Colorado, which has 1.6%. No other company lies between 0.3% and 2% |
+| Utility | Regulatory assets and liabilities of at least 2% of assets | The SIC code 49xx alone. It also holds waste companies, pipelines such as Enterprise Products, and plants that sell at market prices, such as Vistra |
+| Utility, limit | 2% | 0.5% to 2% gives 80 utilities, and 3% gives 79 |
+| Utility, amount | The noncurrent and the current part, else the total | The total first. Public Service Company of Colorado tags 273 million USD as the total of its regulatory assets, and parts of 1,773 million. It is the one filer of 89 whose total is smaller than its parts |
 | Oil and gas | Oil and gas property, or the SIC code 1311 with property | The facts alone. Occidental, Coterra, and Ovintiv use `PropertyPlantAndEquipmentNet` or elements of their own, so 18 companies fall to `classified` |
 | Health plan | The SIC code 6324 with current assets | Premiums of at least 50% of revenue. Centene and Trupanion file no consolidated `PremiumsEarnedNet`, and Porch, a property insurer, matches |
 | Lender | Loans and debt securities of at least 40% of assets, with a SIC code of 6100 to 6799 | The share without the SIC code. CNH Industrial, a maker of tractors, has 54% |

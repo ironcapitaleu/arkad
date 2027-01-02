@@ -3285,7 +3285,7 @@ Each new rule starts at `@1`.
 
 | Order | Name | Template | The rule matches if |
 | ----- | ---- | -------- | ------------------- |
-| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 1% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 but not 4922 |
+| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 2% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 but not 4922 |
 | 2 | `oil-gas-property` | `oil_gas` | `OilGasProperty` is at least 40% of `Assets`. Or `OilGasAndOtherProperty` is at least 40% of `Assets`, and the SIC code is 1311 |
 | 3 | `health-plan` | `health_plan` | The filing reports `AssetsCurrent`, and the SIC code is 6324 |
 | 4 | `classified` | `industrial` | As above |
@@ -3313,7 +3313,7 @@ Each new rule starts at `@1`.
 
 | Measure | Sum |
 | ------- | --- |
-| `RegulatoryBalances` | `RegulatoryAssets` + `RegulatoryLiabilities`, else `RegulatoryAssets` + the optional `RegulatoryLiabilityCurrent` and `RegulatoryLiabilityNoncurrent`, else `RegulatoryLiabilities` + the optional `RegulatoryAssetsCurrent` and `RegulatoryAssetsNoncurrent`, else the four optional current and noncurrent parts |
+| `RegulatoryBalances` | Regulatory assets plus regulatory liabilities. A side without a value adds nothing. The assets are `RegulatoryAssetsNoncurrent` + the optional `RegulatoryAssetsCurrent`, else `RegulatoryAssets`, else `RegulatoryAssetsCurrent`. The liabilities are `RegulatoryLiabilityNoncurrent` + the optional `RegulatoryLiabilityCurrent`, else `RegulatoryLiabilities`, else `RegulatoryLiabilityCurrent` |
 | `PayablesToCustomers` | `srt:PayablesToCustomers`, else `us-gaap:PayablesToCustomers` |
 | `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
 | `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
@@ -3340,12 +3340,14 @@ gets the variant `ReportedAny(Vec<ConceptName>)`. It holds if one of the concept
 the balance sheet date, in any unit. A `Conflict` counts as reported.
 
 - `InvestmentOwnedAtFairValue` and `AssetsNet` are measures of their one element.
-- `RegulatoryAssets` and `RegulatoryLiabilities` are totals, so a current part never adds to them. 41
-  of 89 filers with a regulatory balance report the total of the assets and its current part.
+- `RegulatoryAssets` and `RegulatoryLiabilities` are totals, so a current part never adds to them. On
+  2027-01-02, 41 of 89 filers report the total of the assets and its current part. The parts come first,
+  because a filer can tag a total for some of the items only.
 - `PayablesToCustomers` is in the family `srt`. Filings up to the release 2018 use the `us-gaap`
   element. Every other element of the rules is in `us-gaap`.
-- The reason of `ReportedAny` is `<element> reported`, with the first concept of the list that has a
-  value, and `, <scheme>:<code>` if the condition has a SIC range. `inputs` holds the key of that value.
+- The reason of `ReportedAny` is `<element> reported`, and `, <scheme>:<code>` if the condition has a
+  SIC range. It names the first concept of the list that counts as reported. `inputs` holds the key of
+  its longest period, then of its first unit in text order.
 - A condition that reads only the SIC code has the reason and the inputs of `insurance-carrier`.
 
 #### Measures
