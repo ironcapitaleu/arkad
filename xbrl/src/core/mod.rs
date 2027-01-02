@@ -69,6 +69,7 @@
 //! - [`taxonomy`]: The trait of a taxonomy plug-in, and the registry.
 //! - [`template`]: The industry template of one filing, from its facts.
 //! - [`unit`](mod@unit): Units and measures.
+//! - [`unreported_cash`]: The proof that a filing reports no cash other than restricted cash.
 //! - [`unreported_line`]: The proof that the income statement of a filing has no line for the operating income.
 //! - [`unreported_per_share`]: The proof that a filing reports no earnings per share.
 //! - [`wrong_sign`]: The pretax income and the effect of exchange rates with a sign that the other lines of the filing contradict.

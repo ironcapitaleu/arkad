@@ -672,7 +672,7 @@ pub struct FilingRows {
   or later holds these findings. For a filing with its labels in the schema, an instance unit holds them only from
   version 74 on. A unit of an older version has none, until a full replay writes the unit again.
   A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR). A finding for the cash needs
-  version 96 or later (Amendment 3 of the same ADR).
+  version 97 or later (Amendment 3 of the same ADR).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction

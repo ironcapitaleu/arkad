@@ -122,7 +122,7 @@ Measured on 2027-01-02 on the Notes files `2026_02` and `2026_08`. Six filings o
 Consequences:
 
 - A filing with an element such as `CashSurrenderValueOfLifeInsurance` proves nothing, so its empty cash has no reason.
-- `TRANSFORM_VERSION` goes to 96. Stored units get the finding only after a full replay.
+- `TRANSFORM_VERSION` goes to 97. Stored units get the finding only after a full replay.
 
 ## Options Considered
 
