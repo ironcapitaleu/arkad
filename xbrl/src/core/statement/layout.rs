@@ -515,6 +515,7 @@ Assets
     Cash and Due from Banks
     Interest-Bearing Deposits in Banks
     Other of Cash and Equivalents
+  Interest-Bearing Deposits Outside Cash
   Securities Available for Sale
   Securities Held to Maturity
   Loans, Net of the Allowance
@@ -792,7 +793,7 @@ Cash and Restricted Cash
 
         let expected_result = "Cash and Equivalents \
             [Cash and Due from Banks; Interest-Bearing Deposits in Banks]; \
-            Securities Available for Sale; Securities Held to Maturity; \
+            Interest-Bearing Deposits Outside Cash; Securities Available for Sale; Securities Held to Maturity; \
             Loans, Net of the Allowance; Short-Term Investments; Accounts Receivable; Inventory; \
             Property, Plant & Equipment; Goodwill; Intangible Assets; Operating Lease Assets";
 
