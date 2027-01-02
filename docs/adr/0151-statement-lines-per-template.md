@@ -613,6 +613,219 @@ hold the script.
   margin over `Revenue`. Their company files keep the line, because the periods and the currency read it.
 - **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
 
+## Amendment 10: Lines of the Utility, Oil and Gas, and Health Plan Templates
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2027-01-02 |
+| Decided by | The agent of [STA-1121](https://linear.app/state-machine/issue/STA-1121) (accessed 2027-01-02). The project owner decided the name rule for fuel on 2027-01-02 |
+
+### Reason
+
+[ADR 0142](0142-industry-template-per-filing.md), Amendment 4, adds the three templates. Before their lines, the median
+other share of `Assets` is 23% for utilities, 53% for oil and gas companies, and 40% for health plans. For `Liabilities`,
+it is 35%, 57%, and 66%.
+
+### Decision
+
+1. **The statement starts from one total of costs.** The new concept `TotalCosts` leads from `Revenue` to
+   `OperatingIncome` in an open step. The step replaces the gross profit and the operating expenses in the layout.
+2. **The cost lines, the property, and the debt are statement sums of Amendment 8.** The lines of other groups are its shared lines.
+   Only the fuel of a utility has a second mechanism.
+3. **`Borrowings` keeps one meaning: all debt.** `CurrentBorrowings` and `NoncurrentBorrowings` split it at `LiabilitiesCurrent`, because
+   these templates keep their current subtotals. `Borrowings` gets the second root `LiabilitiesAndStockholdersEquity`, for a
+   filing that gives no sum below `Liabilities`.
+4. **Only standard elements of US GAAP count, in their own meaning.** The one exception is the fuel of a utility ("Fuel: A Fixed Name Rule"
+   below). `OperatingLeaseExpense` gives no production cost, although 26 of 71
+   oil and gas companies use it for that.
+5. **A cost of sales alone is no total of costs.** `TotalCosts` has no value if the sum finds only a cost of sales. Without this, OGE Energy and
+   Genie Energy have lines above their total by 95% and 25%. It also has no value if the calculation subtracts another cost beside the total, because the total is
+   then too low. One fixed list of standard elements says which cost counts. It is the same for every filing, because resolution does not depend on the template
+   ([ADR 0142](0142-industry-template-per-filing.md), decision 2). The condition removes none of the 153 values of the 161 10-Ks. It removes 11 of 571 in older 10-Ks of
+   utilities, and 50 of 3,468 in the latest 10-Ks of all other companies. One of these 61 removed totals is correct, that of Antero Midstream. The list leaves out impairments, because a
+   total without an impairment is correct. Any other element beside the total counts in no line of `TotalCosts`, and its concept keeps its value in silver.
+6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
+   no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
+7. **The one rule for overlapping lines also serves these templates.** It runs on `Assets`, on `Liabilities`, on the cost lines, and on the steps to
+   the operating income and the pretax income. This amendment adds no case to the rule. 15 of the 161 10-Ks lose a line: 2 in `Assets`, 10 in `Liabilities`, and
+   3 in the step to the pretax income. In none of them does the statement add the line that goes and its holder side by side.
+8. **The rule covers the cost lines, although no cost line of the 161 10-Ks needs it.** The 10-Ks of Tucson Electric for fiscal 2018 to 2021 need it. Their fuel lies
+   inside the cost of sales. Without the rule, the cost lines of fiscal 2020 add up to 1,563.5 million USD, and the total costs are 1,142.6.
+
+All three templates get lines for the total costs, cost of sales, other taxes, depreciation, and current and noncurrent debt. A utility also
+gets its property, fuel, operations, and regulatory balances. An oil and gas company gets its property, production, transport, exploration,
+impairment, and sales of property. A health plan gets its medical costs, receivables, long-term investments, and unpaid claims.
+
+The options for the total of costs:
+
+| Option | Keeps operating income | Changes other templates |
+| ------ | ---------------------- | ----------------------- |
+| **A (chosen): new concept `TotalCosts`** | Yes | No |
+| B: `BenefitsLossesAndExpenses` of the insurer | No, its step leads to pretax income | No |
+| C: `OperatingExpenses` | Yes | Yes, it leaves out the cost of revenue for an industrial company |
+
+The options for the source of a cost line, for utilities, oil and gas companies, and health plans:
+
+| Option | `OperatingIncome` equals `Revenue` less the costs | 10-Ks with `TotalCosts` | Median share of the costs without a name |
+| ------ | ------------------------------------------------- | ----------------------- | ---------------------------------------- |
+| **A (chosen): statement sum** | 67 of 73, 51 of 59, 9 of 10 | 76, 67, 10 | 16%, 30%, 3% |
+| B: alias list, only with a proof by the calculation | 64 of 70, 48 of 55, 8 of 9 | 73, 62, 9 | 44%, 52%, 1% |
+| C: alias list only | 63 of 72, 49 of 57, 8 of 9 | 75, 65, 9 | 46%, 39%, 1% |
+
+- The table is without the name rule for fuel. With it, the median share of the utilities is 3%.
+- The table reads the revenue of the script. With the revenue of the crate, A gives 71 of 74, 52 of 59, and 9 of 10.
+- C reads values of notes, so its shares are too low. Devon tags 14,507 million USD in a note, and its statement has 13,722.
+- B and C read one element per line. A also has longer lists, which explain most of its lower share: with the lists of B, the sum leaves 43%
+  and 50%.
+
+The options for the debt, as the median other share of `Liabilities` before decision 7:
+
+| Option | `utility` | `oil_gas` | `health_plan` |
+| ------ | --------- | --------- | ------------- |
+| **A (chosen): `Borrowings`, in two lines** | 14% | 11% | 24% |
+| B: `ShortTermDebt`, `LongTermDebt`, and the current part of long-term debt | 20% | 21% | 24% |
+
+### Consequence
+
+- The median other share after the lines is 9%, 7%, and 22% for `Assets`, and 15%, 11%, and 24% for `Liabilities`.
+- The second root changes no value of real estate or the broker-dealer: none of their 24 10-Ks without `Borrowings` gains one. The same
+  holds for the asset manager, the lender, the finance company, and the investment fund, with 182 such 10-Ks.
+- `DepreciationExpense` and `ImpairmentExpense` are one concept each for real estate and these templates. The joined element lists change
+  none of the 196 and 96 values of the real estate 10-Ks.
+- A script measured the values, with the values of the crate for each concept that it has. The script computes the new concepts, so the build can differ by some
+  points. The repository does not hold the script.
+- 11 older 10-Ks of ONE Gas, DPL, and El Paso Electric have no `TotalCosts`. Their statement shows the energy beside a total of the other costs.
+- 4 older 10-Ks of Gas Natural, Summer Energy, and Oklahoma Gas and Electric keep a total that is too low. Their energy stands beside it under an element outside the list.
+  [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed 2027-01-02, covers the total of ONE Gas and Gas Natural.
+- HighPeak Energy keeps lines above its liabilities by 3.7%. It reports no `Liabilities`, so the rule cannot test the excess.
+- A filing without a calculation linkbase gets none of the sums.
+- Every filing resolves the new concepts, so the transform version rises and a full replay follows.
+- No design says yet how a line that decision 5 or 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
+  the concepts and the rules, but not the groups of the three templates, before STA-1234 is built. This includes the health plan,
+  although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks.
+- The three tickets add the concepts only after [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, is built. Gold writes each concept with a value today, and some of the values are wrong for a company
+  of another template. For example, Starbucks gets an `OperationsAndMaintenance` of 584.6 million USD. `FuelAndPurchasedPower` comes only together with the fuel rule. Without the
+  rule, 7 utilities get a value that is too low. After STA-957, a company file holds a line of a template only for a company with that template.
+  Until the crate ties a new concept to a template, no company file holds it. STA-1126 to STA-1130 of Amendments 8, 9, and 11 wait for STA-957 for the same reason.
+  STA-1123 and STA-1124, and a full replay with their rules, come before STA-957 merges, because the next daily run uses the merge on real data. Until the replay, the stored filings of Annaly, Ares Capital, and
+  UnitedHealth have the template `industrial`, and STA-957 cannot keep their own lines. The project lead starts the replay.
+- A new name of a template does not raise `schema_version`, and readers must accept an unknown name. STA-1123, STA-1124, and STA-1129 each add their names to the two enums of `template` in the
+  contract of gold, in the same PR as the template. Otherwise the export fails for every company at the first filing with the new template.
+- STA-1134 writes the metrics in version 6 of the company file. The API (STA-1235) and the frontend (STA-1236) must accept it
+  first.
+
+### Fuel: A Fixed Name Rule
+
+**The project owner decided this on 2027-01-02, as an interim solution and not as the final one.**
+[STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02)
+looks for a proper replacement.
+
+Before this rule, 47 of 80 utilities have no standard element for fuel in their statement. NextEra Energy and Xcel Energy use elements of
+their own. Ameren has 348 million USD under a standard element, and 2,306 more under its own.
+
+**Scope.** The approval covers one line, `FuelAndPurchasedPower` of the utility template, for all utilities and also for the elements of the
+filer. It allows no other line, no other template, and no entry for one company.
+
+**Where it runs.** The agent of STA-1121 decided this part. The rule runs for every filing, as each rule of the resolution does, and silver stores
+the value. Gold publishes it only for a utility, because only that template has the line. STA-957 builds this rule of gold.
+
+**Decision.** The rule has the form of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md):
+
+1. **The rule reads only lines that the calculation of the filing subtracts from revenue, or adds to a total of costs.** It reads a total of
+   costs only if the role of an income total has fewer than four lines with a value. Each sum with a value from the line to the root
+   must add up.
+2. **Fixed words in the name of the element sort the line.** They count it, call it unclear, or ignore it. The rule never reads a label. The
+   same words serve the elements of US GAAP, the removed elements of US GAAP, and the elements of the filer.
+3. **No part and its parent count twice.** A counted parent hides its parts. If a part is another kind of cost, the parent gives way to its
+   parts.
+4. **An unclear line, or a sum that does not add up, gives no value from this rule.** The standard elements then give the value, if the
+   filing has them. Old Dominion, H2O America, and CMS Energy are such filers.
+5. **Otherwise the sum of the rule is the value.** It replaces a partial value: 348 becomes 2,654 for Ameren, and 855 becomes 2,747 for PPL.
+6. **The rule ID is `us-gaap/filed-sum/fuel-and-purchased-power@1`**, with the confidence `Computed`. If the standard elements give the same
+   value, that value stays and its kind becomes `confirmed-statement-sum`. So a query finds every value that the rule gives or confirms, and a
+   replacement can change them.
+7. **The line is "Fuel, purchased power and gas".** Its description says that it includes delivery or transmission if the filer reports
+   one line, as NorthWestern Energy and Eversource do.
+
+**Fourth quarters and newer filings** follow ADR 0177, Amendment 1:
+
+- The fourth quarter is the year less nine months. Both values must be confirmed, or both must be of one kind. If the rule gives the year, and
+  the standard elements give an unconfirmed value for nine months, the fourth quarter stays empty. The other way around gives the same result.
+- Of the 42 utilities with a value of the rule in the latest 10-K, 41 have 10-Qs in the data. For 38 of them, each 10-Q also gets a value.
+- A confirmed value of an older filing wins over an unconfirmed value of a newer one, unless the newer value is higher. So a partial value
+  of the standard elements does not replace it.
+
+**Options.** The gain counts the 47 utilities without a standard element. The amounts are in million USD:
+
+| Option | Gain among the 47 | NextEra, Xcel, Duke | Median share of the costs without a name | Wrong values, without Oncor |
+| ------ | ----------------- | ------------------- | ---------------------------------------- | ------------ |
+| A: standard elements only | 0 | none | 16.1% | 0, but 7 values miss a part |
+| B: approved entries per company | 2 with 3 entries, 11 with 18 entries | 4,944, 5,002, none | 10.3% with 3 entries, 4.4% with 18 | 0 by reading each entry |
+| C, strict: the label has only words of the standard labels | 5 | none | 8.1% | 2 |
+| C, wide: the label names fuel and no other standard utility cost | 13 | 4,944, 3,961, none | 6.1% | 3 |
+| D: one line for `TotalCosts` less depreciation and other taxes | 32 get the line, and none gets fuel | none, 8,447, 15,735 | Not comparable | 0 |
+| **E (chosen, interim): fixed words in the element name** | 12 | 4,944, 5,002, none | 2.6% | 0 in the fresh test |
+
+- **Oncor is wrong in each option except D.** Its standard element holds 1,475 of wholesale transmission, not fuel. The last column counts
+  the other wrong values.
+- **B** is a list of companies. [ADR 0174](0174-an-approved-extension-concept-of-one-company.md) keeps such a list for Berkshire Hathaway only.
+- **C** takes 297 for Dominion Energy, which has 4,868. It also leaves out 1,041 of 5,002 for Xcel Energy. A label can change between two
+  filings of one element.
+- **D** is a remainder. It repeats `OperationsAndMaintenance` and the other line, and adds no fact.
+- **E** gives 42 of 80 utilities a value. For 23, it equals the standard elements. For 7, it replaces a lower value. For 12, it is the only
+  value. With the 3 values of decision 4, 45 utilities have a value. The costs without a name fall from 59% to 34% for NextEra
+  Energy, and from 47% to 6% for Xcel Energy.
+
+**How the words were tested.** The label of each line served only as the check of a result:
+
+- **Changes.** The first two versions of the words changed after misses in the filings of fiscal 2014, 2021, and 2025. One was
+  "depreciation excluding nuclear fuel", and another was a refueling outage. Then the words were frozen.
+- **One wrong value after that.** The 10-K of Genie Energy for fiscal 2017 (0001213900-18-003067) gave −40.1 million USD, from a line of
+  revenue. This led to the two conditions of decision 1. The words stayed the same.
+- **Fresh test of the final version.** The 10-Ks of fiscal 2016 and 2020 show no wrong line, apart from Oncor in the limits below:
+
+| 10-Ks of fiscal | Filers | Value of the rule | Value of the standard elements | Both equal |
+| --------------- | ------ | ----------------- | ------------------------------ | ---------- |
+| 2016 | 113 | 34 | 33 | 7 |
+| 2020 | 96 | 37 | 30 | 22 |
+
+- **Second proof.** A later 10-K repeats the amounts of earlier years. If an own element has the same amounts for two years as an
+  earlier standard element, the filer replaced one with the other. This holds for the fuel lines of 10 filers in the 10-Ks of fiscal
+  2018 to 2020. They are Xcel Energy and four of its subsidiaries, Eversource, Edison International, Dominion Energy, ALLETE, and American
+  States Water. It does not cover NextEra Energy, which used its own element in every year of the test.
+
+**Limits:**
+
+- **FirstEnergy is partial in fiscal 2018 to 2021.** Its purchased power stands under `OperatingCostsAndExpenses`. For fiscal 2020, the value
+  is 369 and 2,701 is missing. For fiscal 2021, it is 481 and 2,964 is missing. The standard elements give the same.
+- **Tucson Electric is partial in fiscal 2018 to 2021.** Its total stands under `CostOfGoodsAndServicesSold`, so the fuel lies inside its cost of
+  sales. For fiscal 2020, the value is 449.6,
+  and the total is 515. STA-1231 covers this layout.
+- **Oncor files wholesale transmission** under the standard element for purchased power, 1,475 for 2025. Only the label says so, and three other utilities file only this
+  element, and there it holds energy. So no filed fact that the rule reads separates Oncor. STA-1231 covers the rule.
+- **NextEra Energy has no value for fiscal 2020** (0000753308-21-000014). Its calculation subtracts a gain that its total of costs leaves out, so
+  the sum does not add up.
+- **Duke Energy has no value.** It files its fuel as `CostOfGoodsAndServicesSold`, and only by member.
+- **Removed elements can be unclear.** `CostOfDomesticRegulatedElectric` is an example. An unclear line stops the rule for 37 of
+  113 filers of fiscal 2016, 36 of 109 of fiscal 2017, and 10 of 99 of fiscal 2018. Most of these lines are removed elements.
+- **A filing without a calculation gets no value from this rule.** The filings of fiscal 2011 had too few calculations for a test.
+- **A new name can use words that the lists lack.** Then the line stays in the other line, or the value misses a part.
+
+**What can replace the rule.** A source or a proof that does not read words of names is the goal. Two candidates exist, and neither is
+known to work for all filers:
+
+- The repeat of an amount across filings, as in the second proof. It does not cover NextEra Energy.
+- Standard elements from new disclosures of segments or of expenses. No one has measured them.
+
+**Open: lines filed only by member.** The two members of `CostOfGoodsAndServicesSold` of Duke Energy, 8,058 and 983, close its
+`CostsAndExpenses`, together with a line of −4 under an element of its own. If the cost lines use the member rule of the capital expenditures, `CostOfSales` of Duke Energy is 9,041, and its
+costs without a name fall from 38% to 0%. In all, 5 utilities gain a cost line. For New Jersey Resources, the lines are then more than the
+total by 3%. The line is a cost of sales, not fuel.
+
+Sources: the Notes data sets of November 2025 to October 2026 of the SEC, read on 2027-01-02. The fuel
+rule also uses the data sets with the 10-Ks of fiscal 2011, 2014, 2016 to 2021, and 2023. The first set holds 80 utilities, 71 oil
+and gas companies, and 10 health plans.
+
 ## Amendment 11: The Lines of an Asset Manager
 
 Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed

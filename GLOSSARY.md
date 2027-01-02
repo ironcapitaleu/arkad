@@ -424,6 +424,16 @@ The fee that an asset manager gets for managing the money of its clients, mostly
 - **Example:** BlackRock had management fees of 19,179 million USD in fiscal year 2025.
 - **Synonyms:** investment advisory fee.
 - **Not to confuse with:** a management fee that a fund pays, which is a cost of the fund.
+- **Related:** Industry Template.
+
+### Medical Cost Ratio
+
+The medical costs of a health plan, divided by the premiums that it earned. It shows which share of the premiums pays for care.
+
+- **Example:** Humana had 0.902 in fiscal year 2025, from 110,812 million USD of medical costs and 122,825 of premiums.
+- **Synonyms:** medical loss ratio, MLR, benefit expense ratio.
+- **Not to confuse with:** the ratio that a health plan reports to a regulator, which adjusts both amounts.
+- **Related:** Industry Template.
 
 ### Net Asset Value per Share
 
