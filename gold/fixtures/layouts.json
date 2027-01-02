@@ -52,6 +52,13 @@
           "weight": 1
         },
         {
+          "concept": "DepositsOutsideCash",
+          "depth": 1,
+          "kind": "concept",
+          "label": "Interest-bearing deposits in banks",
+          "weight": 1
+        },
+        {
           "concept": "AvailableForSaleSecurities",
           "depth": 1,
           "kind": "concept",
@@ -143,6 +150,12 @@
                 }
               ],
               "concept": "CashAndEquivalents",
+              "start": false,
+              "weight": 1
+            },
+            {
+              "children": [],
+              "concept": "DepositsOutsideCash",
               "start": false,
               "weight": 1
             },
