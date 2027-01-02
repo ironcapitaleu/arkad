@@ -4424,18 +4424,26 @@ then one cost next to others, not the total. OGE Energy and Genie Energy report 
 An element stands **beside the total** if it meets all of these conditions in the role that gives the sum:
 
 - It has a value other than 0, and the calculation subtracts it from `OperatingIncomeLoss`.
-- An element of the sum also lies below `OperatingIncomeLoss`.
-- It is no element of the sum, and neither of the two lies below the other.
+- At least one element of the sum also lies below `OperatingIncomeLoss`.
+- It is no element of the sum. It lies below no element of the sum, and no element of the sum lies below it.
 
 If an element beside the total is in the fixed list, `TotalCosts` has no value, because it leaves out a cost. Any other element beside the total counts
 in no line of `TotalCosts`, such as an impairment or an extension element of the fuel rule.
+
+**What stays and what goes.** Neither case changes another value in silver.
+
+- **`TotalCosts` has no value.** The cost lines keep their values. The groups below `TotalCosts` and the `AtMost` checks against it have no total, so they give nothing.
+  The other line of the step from `Revenue` then holds all costs. The company file has no `TotalCosts`, so gold needs no other signal. No metric reads the concept.
+- **An element counts in no line.** Its concept keeps its value, so metrics such as `ffo` and `fuel_share` still read it. Only its row in the groups of `TotalCosts`
+  goes, and the other line does not subtract it. STA-1234 designs how gold learns of it. The `AtMost` checks still read the value. So `utility-fuel` fails for Gas Natural for fiscal 2016,
+  45.8 against 39.9. This is intended, because it shows that the total is too low.
 
 **The fixed list** holds the elements of these ten lines, without those of `TotalCosts`: `CostOfSales`, `SellingGeneralAdmin`, `TaxesOtherThanIncome`, `DepreciationExpense`,
 `FuelAndPurchasedPower`, `OperationsAndMaintenance`, `ProductionCosts`, `TransportationCosts`, `ExplorationExpense`, and `MedicalCosts`. All of them are standard elements of US GAAP.
 The list is the same for every filing. `ImpairmentExpense` is not in it, because a total without an impairment is correct.
 
 **Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. The
-first of the three tickets adds the condition with the whole fixed list. An element beside the total leaves the cost lines before "Overlapping lines" runs on them.
+first of the three tickets adds the condition with the whole fixed list. The cost lines drop each element beside the total before "Overlapping lines" runs.
 
 ONE Gas for fiscal 2020 has a cost beside the total. Its statement shows 537.4 million USD of purchased gas beside a total of 689.3. An empty value is better than a
 total that is too low. The counts are in the list below.
@@ -4456,7 +4464,7 @@ The shared groups. All are open:
   statement does not take the place of a line. Devon tags 14,507 million USD as `CostsAndExpenses` in a note, and its
   income statement has 13,722 in an extension element. All 161 10-Ks below have a calculation linkbase.
 - **"Overlapping lines"** runs on all lines of `Assets` together, on all lines of `Liabilities`, on the cost lines of `TotalCosts`, and on the two steps
-  `operating-income-from-costs` and `pretax-income`. 15 of the 161 10-Ks lose a line. The amounts are in million USD:
+  `operating-income-from-costs` and `pretax-income`. 15 of the 161 10-Ks lose a line. The value stays in silver, and the metrics and the `AtMost` checks of these templates still read it. The amounts are in million USD:
 
 | Group | Test | 10-Ks that lose a line |
 | ----- | ---- | ---------------------- |
@@ -4489,8 +4497,8 @@ The shared groups. All are open:
   2027-01-02, covers the missing total of ONE Gas, the low total of Gas Natural, and the layout of Tucson Electric.
 - **Every other company.** 5,347 other companies have a 10-K in the 12 months of the data. In their latest 10-Ks, the condition removes 50 of 3,468 values, such as that of Carnival. 49 of them are
   too low. Antero Midstream loses a correct total of 543.8: its statement takes an amortization of 70.7 off the revenue. No page of these companies shows the line.
-- **Lines beside the total.** None of the 161 10-Ks has one, so none of the 71 oil and gas companies has an impairment there. In the older
-  10-Ks, the fuel of Gas Natural for fiscal 2016 and of Summer Energy for fiscal 2017 does.
+- **Lines beside the total.** None of the 161 10-Ks has one, and so no impairment there. In the 9 without an operating income, we looked below the
+  pretax or net income instead. In the older 10-Ks, the fuel of Gas Natural for fiscal 2016 and of Summer Energy for fiscal 2017 stands beside the total.
 - **Why the list has no impairment.** With it, the condition also removes `TotalCosts` from three older 10-Ks of Calpine. Their impairments are 0.1% to 0.5% of the
   total. It also removes those of Federal Realty, Transocean, and Seadrill.
 - **Year and quarters.** 444 10-Qs of the 161 companies in the 12 months of the data have a `TotalCosts`. The condition removes none. Of the older filers, ONE Gas, El Paso
@@ -4526,7 +4534,7 @@ The shared groups. All are open:
 - **Debt.** `Borrowings` is all debt, as for real estate. The two lines split it at `LiabilitiesCurrent`, so they always add up to
   it. These templates keep their current subtotals, and one line cannot stand in both. `Borrowings` itself has no row here.
 - **Concepts without a row:** `ShortTermDebt` and `LongTermDebt`, and for `utility` and `oil_gas` also
-  `PropertyPlantEquipment`. The sums hold their amounts.
+  `PropertyPlantEquipment`. The sums hold their amounts. The concepts keep their values in silver and in the company file.
 - **`CostOfSales` is not `CostOfRevenue`.** With `CostOfRevenue` as a shared line, 31 of 76 utilities have at most 25% of their costs
   without a name. With the sum, 41 have. With the filed sum of the fuel, 54 have.
 - **Layout.** `operating-income-from-costs` replaces the items and other lines of `gross-profit`,
@@ -4578,6 +4586,9 @@ are in million USD:
 | Eversource, fiscal 2025 (0001628280-26-008461), a note that subtracts depreciation of 2,404.5 from the operating income | `TotalCosts` of 10,558.7 stays, because the role of the sum does not place this element there |
 | Calpine, fiscal 2016 (0000916457-17-000007), an impairment of 13.0 beside the total | `TotalCosts` of 6,045.0 stays |
 | Mastech Digital, fiscal 2025 (0001193125-26-112845), an administrative expense of 53.1 that holds an element of the sum | `TotalCosts` of 191.4 stays |
+| Oklahoma Gas and Electric, fiscal 2016 (0000074145-17-000002), a cost of electricity of 880.1 beside the total, outside the list | `TotalCosts` of 870.2 stays, a known limit |
+| Federal Realty, fiscal 2025 (0000034903-26-000017), a real estate company with an impairment of 7.4 beside the total of 833.6 | `ImpairmentExpense` of 7.4 keeps its value |
+| Made-up linkbase: the calculation adds an element of the fixed list to the operating income | `TotalCosts` stays |
 | ONE Gas, fiscal 2025 (0001587732-26-000009), two elements that add up | `TotalCosts` of 1,970.0 |
 | Duke Energy, fiscal 2025 (0001326160-26-000014), no sum below `Liabilities` | The second root gives `Borrowings` of 89,836: `CurrentBorrowings` of 9,728 and `NoncurrentBorrowings` of 80,108 |
 | Ovintiv, fiscal 2025 (0001193125-26-064309), costs under two elements in two roles | `TotalCosts` of 7,777, and no role counts twice |
@@ -4634,7 +4645,7 @@ utilities. It allows no other line, no other template, and no entry for one comp
 **Runs for every filing, shown for a utility.** The agent of STA-1121 chose this, because resolution does not depend on the template. In the latest 10-Ks, 3 of the 71 oil and gas
 companies and 30 of 5,347 companies outside the three templates also get a value, such as Delta Air Lines. Silver stores it. Only the template
 `utility` has the line, so gold must write it and `fuel_share` only for a utility. No other template can add the line without a new approval. Today gold writes each
-concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, builds the rule that leaves out the lines of other templates ("Lines of a template" in
+concept with a value. The check `utility-fuel` runs only for a utility. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, builds the rule that leaves out the lines of other templates ("Lines of a template" in
 [`gold/DESIGN.md`](../gold/DESIGN.md)). So STA-1131 can add the fuel rule only after STA-957 is built.
 
 **The rule is interim.** [STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02) looks for a proper replacement that does not read words of

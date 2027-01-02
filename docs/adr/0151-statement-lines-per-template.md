@@ -642,8 +642,8 @@ it is 35%, 57%, and 66%.
    Genie Energy have lines above their total by 95% and 25%. It also has no value if the calculation subtracts another cost beside the total, because the total is
    then too low. One fixed list of standard elements says which cost counts. It is the same for every filing, because resolution does not depend on the template
    ([ADR 0142](0142-industry-template-per-filing.md), decision 2). The condition removes none of the 153 values of the 161 10-Ks. It removes 11 of 571 in older 10-Ks of
-   utilities, and 50 of 3,468 in the latest 10-Ks of all other companies. One of these 61 is correct, that of Antero Midstream. The list leaves out impairments, because a
-   total without an impairment is correct. Any other element beside the total counts in no line of `TotalCosts`.
+   utilities, and 50 of 3,468 in the latest 10-Ks of all other companies. One of these 61 removed totals is correct, that of Antero Midstream. The list leaves out impairments, because a
+   total without an impairment is correct. Any other element beside the total counts in no line of `TotalCosts`, and its concept keeps its value in silver.
 6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
    no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
 7. **The one rule for overlapping lines also serves these templates.** It runs on `Assets`, on `Liabilities`, on the cost lines, and on the steps to
@@ -700,7 +700,7 @@ The options for the debt, as the median other share of `Liabilities` before deci
 - HighPeak Energy keeps lines above its liabilities by 3.7%. It reports no `Liabilities`, so the rule cannot test the excess.
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
-- No design says yet how a line that decision 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
+- No design says yet how a line that decision 5 or 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
   the concepts and the rules, but not the groups of the three templates, before STA-1234 is built. This includes the health plan,
   although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks. The fuel rule is an exception: STA-1131 adds it only after
   [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, is built.

@@ -147,17 +147,17 @@ An agent read the cost lines of the 26 income statements on 2027-01-02. 7 derive
 If depletion and production taxes count as direct costs, the first four fail. In the other 19, a direct cost stands beside the cost of revenue, such as the operations of
 WEC Energy.
 
-**No fixed rule finds these 7 yet.** One candidate derives the gross profit only if two conditions hold. The cost of revenue lies below an income total, and no direct cost of the fixed list of
+**No fixed rule finds the correct values yet.** One candidate derives the gross profit only if two conditions hold. The cost of revenue lies below an income total, and no direct cost of the fixed list of
 `TotalCosts` stands beside it. It sorts 19 of the 26 correctly. It drops the correct value of Molina Healthcare. It keeps the wrong values of
 Phoenix Energy One, Amplify, Matador, Gulfport, Berkshire Hathaway Energy, and National Fuel Gas. Their other costs stand under elements outside the list.
 
-**Open: the owner decides on these 7 before STA-1134 starts.** Either they go with the others, or STA-1134 first finds a fixed rule
-that derives only them.
+**Open: the owner decides before STA-1134 starts.** The decision covers every period of every company of the three templates. The 7 are the cases of the
+latest 10-Ks. No one read older 10-Ks or 10-Qs. Either all derived values go, or STA-1134 first finds a fixed rule that derives only the correct ones.
 
 **A comparison comes before the change.** [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks for it before a
 present figure goes. STA-1134 compares `GrossProfit`, `OperatingExpenses`, and the gross margins of all companies of the three templates, with and without the
 change. The change merges only if no score of the benchmark falls and no correct figure changes. A derived value that is correct by the definition above is such a
-figure. Only the decision of the owner on the 7 values allows their loss.
+figure. Only the decision of the owner allows the loss of a correct derived value.
 
 STA-1134 writes version 6, and the change comes with it. The order of the versions in Amendment 2 holds here too.
 [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend.
