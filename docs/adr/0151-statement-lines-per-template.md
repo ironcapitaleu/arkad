@@ -445,8 +445,16 @@ it is 35%, 57%, and 66%.
    filing that gives no sum below `Liabilities`.
 4. **Only standard elements of US GAAP count, in their own meaning.** `OperatingLeaseExpense` gives no production cost, although 26 of 71
    oil and gas companies use it for that.
+5. **A cost of sales alone is no total of costs.** `TotalCosts` has no value if the sum finds only a cost of sales. Without this, OGE Energy and
+   Genie Energy have lines above their total by 95% and 25%.
+6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
+   no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
+7. **The rule for overlapping lines of Amendment 8 applies to `Assets` and `Liabilities`.** Only Kosmos Energy and HighPeak Energy
+   have lines above their `Liabilities`, and the rule removes both cases.
 
-[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md) holds the lines, from "Shared Lines of the Utility, Oil and Gas, and Health Plan Templates" on.
+All three templates get lines for the total costs, cost of sales, other taxes, depreciation, and current and noncurrent debt. A utility also
+gets its property, fuel, operations, and regulatory balances. An oil and gas company gets its property, production, transport, exploration,
+impairment, and sales of property. A health plan gets its medical costs, receivables, long-term investments, and unpaid claims.
 
 The options for the total of costs:
 
@@ -460,7 +468,7 @@ The options for the source of a cost line, for utilities, oil and gas companies,
 
 | Option | `OperatingIncome` equals `Revenue` less the costs | 10-Ks with `TotalCosts` | Median share of the costs without a name |
 | ------ | ------------------------------------------------- | ----------------------- | ---------------------------------------- |
-| **A (chosen): statement sum** | 67 of 75, 50 of 59, 9 of 10 | 78, 67, 10 | 16%, 30%, 3% |
+| **A (chosen): statement sum** | 67 of 73, 51 of 59, 9 of 10 | 76, 67, 10 | 16%, 30%, 3% |
 | B: alias list, only with a proof by the calculation | 64 of 70, 48 of 55, 8 of 9 | 73, 62, 9 | 44%, 52%, 1% |
 | C: alias list only | 63 of 72, 49 of 57, 8 of 9 | 75, 65, 9 | 46%, 39%, 1% |
 
@@ -468,7 +476,7 @@ The options for the source of a cost line, for utilities, oil and gas companies,
 - B and C read one element per line. A also has longer lists, which explain most of its lower share: with the lists of B, the sum leaves 43%
   and 50%.
 
-The options for the debt, as the median other share of `Liabilities`:
+The options for the debt, as the median other share of `Liabilities` before decision 7:
 
 | Option | `utility` | `oil_gas` | `health_plan` |
 | ------ | --------- | --------- | ------------- |
@@ -477,10 +485,11 @@ The options for the debt, as the median other share of `Liabilities`:
 
 ### Consequence
 
-- The median other share after the lines is 9%, 8%, and 22% for `Assets`, and 14%, 11%, and 24% for `Liabilities`.
-- The second root can also give `Borrowings` to real estate companies and broker-dealers that had none. No one counted them.
+- The median other share after the lines is 9%, 8%, and 15% for `Assets`, and 15%, 11%, and 24% for `Liabilities`.
+- The second root changes no value of real estate or the broker-dealer: none of their 24 10-Ks without `Borrowings` gains one.
 - `DepreciationExpense` and `ImpairmentExpense` are one concept each for real estate and these templates. The joined element lists change
   none of the 196 and 96 values of the real estate 10-Ks.
+- A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not hold the script.
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 

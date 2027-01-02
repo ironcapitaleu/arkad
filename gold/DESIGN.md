@@ -531,6 +531,13 @@ company with another template has `null`. "Every company" includes a company wit
   STA-1132, and STA-1133 build their lines ("Lines of the Utility" and the next two sections of
   [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `gross_margin` is `null`, because
   their layout has no gross profit. `operating_margin` stays.
+- **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is a positive
+  fraction of 1. Four divide by the whole `Revenue`, `medical_cost_ratio` by the premiums only, and `reinvestment_rate` by the cash flow.
+- **Bases that mix.**
+  - `fuel_share` leaves out fuel under an element of the filer or in `CostOfSales`. So it is too low if a utility splits its fuel.
+  - `Revenue` of an oil and gas company can hold derivative gains, as 172 million USD for Ovintiv. They change `depletion_share`.
+  - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
+    `administrative_cost_ratio` is low next to a company that only insures.
 - **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
 - **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 32 of 80, `operations_ratio` 61 of 80,
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
