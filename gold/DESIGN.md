@@ -52,7 +52,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key, a wider limit, a new name of an industry template, a new `form` of `filings`
+  version, except an optional key, a wider limit, a new name of an industry template
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10), a new `form` of `filings`
   ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2), or a new `reason`
   or an entry without a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
@@ -62,7 +63,10 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), `is_group` of an
   entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
   `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
-  an unknown version shows an error and no data. A reader must accept an unknown name of a template, and the frontend and the API do. The current version
+  an unknown version shows an error and no data. A reader must accept an unknown name of a template.
+  The API does not read the field. The frontend uses the layout `industrial` for such a name, on `dev`
+  ([commit `7ce942d3`](https://github.com/ironcapitaleu/frontend/commit/7ce942d3a4086061865da0a37bea95f4fe65a7c3), accessed 2027-01-02) and on `main`
+  ([commit `080ea1e6`](https://github.com/ironcapitaleu/frontend/commit/080ea1e62a88dce0268fb5d4bfd6810d03c22467), accessed 2027-01-02). The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`,
@@ -345,7 +349,7 @@ of rows:
   template. `Revenue` reads "Net revenue" for a bank, because its interest expense stands above it. It
   reads "Total revenue" for every other company. A row leaves out what its parent says, such as
   "Attributable to the parent".
-- **Company without a template.** A reader uses the layout `industrial`.
+- **Company without a template, or with an unknown name.** A reader uses the layout `industrial`.
 - **Empty rows.** A reader hides a row with no value in every shown period.
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
@@ -377,11 +381,14 @@ of rows:
     `CostOfRevenue`. STA-1134 builds the part of the broker-dealer, when `NetRevenue` exists.
   - **Metrics.** A metric reads the value of the concept, resolved or derived, also if the file leaves the line out.
 
-  The tests of STA-957 cover each result above with its examples, except the broker-dealer under "Exceptions". STA-1123 and STA-1124, and a full replay with their rules,
-  come before STA-957 merges, because the next daily run uses the merge on real data. Until the replay, the stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead
-  starts the replay. Each ticket that adds a template, STA-1123, STA-1124, and STA-1129, also adds its name to the enums of `template` in `company.schema.json` and
-  `screener.schema.json` in the same PR. Otherwise the export fails for every company at the first filing with the new template. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
-  the values are wrong for a company of another template.
+  The plan for the tickets:
+  - **Tests.** The tests of STA-957 cover each result above with its examples, except the broker-dealer under "Exceptions".
+  - **Replay.** STA-1123 and STA-1124, and a full replay with their rules, come before STA-957 merges, because the next daily run uses the merge on real data. Until the replay, the
+    stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead starts the replay.
+  - **Names of templates.** STA-1123, STA-1124, and STA-1129 add templates. Each adds the names of its templates to the enums of `template` in `company.schema.json` and
+    `screener.schema.json`, in the same PR. Otherwise the export fails for every company at the first filing with the new template. The first of these tickets to merge adds a
+    unit test per schema in `gold/src/contract/`: the enum of `template` holds each name of `Template::ALL` and `null`, and nothing else.
+  - **Concepts.** STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -506,9 +513,10 @@ fixtures.
 >
 > STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
 > accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
-> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment. The branch `main` of the frontend must accept the version
+> too, because arkadic.com reads the same files.
 > [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
-> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+> STA-957. [STA-1240](https://linear.app/state-machine/issue/STA-1240), accessed 2027-01-02, adds version 5 of the company file and of `screener.json` to the frontend and blocks STA-957 too. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
 > STA-1134. [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend.
 
 A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
