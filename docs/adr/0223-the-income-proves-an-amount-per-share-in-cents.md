@@ -1,4 +1,4 @@
-# ADR 0222: The Income Proves an Amount per Share in Cents
+# ADR 0223: The Income Proves an Amount per Share in Cents
 
 | Field | Value |
 | ----- | ----- |
@@ -58,7 +58,7 @@ All 44 amounts were read one by one. In each one, the filed amount is 100 times 
   The 9 filings hold no such amount in cents. Their other earnings per share are four correct amounts of National Research and two zeros
   of Magnolia Bancorp.
 - The comparison read the earnings per share of each benchmark company. No score falls, and no correct figure changes.
-- `TRANSFORM_VERSION` goes to 98. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 99. Stored units get the values only after a full replay.
 
 ## Sources
 

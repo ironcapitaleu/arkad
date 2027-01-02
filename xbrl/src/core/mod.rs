@@ -46,6 +46,7 @@
 //! - [`mislabeled_total`]: The comprehensive incomes that a filer reports as the other comprehensive income.
 //! - [`parent_equity`]: The line of the filer that its calculation linkbase proves to be the equity of the parent.
 //! - [`per_share_class`]: The amounts per share that the filer reports only per class of shares.
+//! - [`per_share_sum`]: The earnings per share from the amounts of the continuing and the discontinued operations.
 //! - [`period`]: Instants and durations.
 //! - [`period_identity`]: The derivation of the fourth quarter from the fiscal year.
 //! - [`period_template`]: The industry template of each period of an entity.
@@ -115,6 +116,7 @@ mod member_total;
 pub mod mislabeled_total;
 pub mod parent_equity;
 pub mod per_share_class;
+pub mod per_share_sum;
 pub mod period;
 pub mod period_identity;
 pub mod period_template;

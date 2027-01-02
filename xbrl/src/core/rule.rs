@@ -120,8 +120,8 @@ impl RuleId {
     /// `us-gaap/none-reported/capital-expenditures@1`.
     pub const NONE_REPORTED_KIND: &'static str = "none-reported";
 
-    /// The kind of a rule that adds the two flows of a cash flow total, because the filing proves that they are its
-    /// parts, as in `us-gaap/proven-sum/operating-cash-flow@1`.
+    /// The kind of a rule that adds the amounts of the continuing and the discontinued operations, because the filing proves
+    /// that they are the parts of a total, as in `us-gaap/proven-sum/operating-cash-flow@1`.
     pub const PROVEN_SUM_KIND: &'static str = "proven-sum";
 
     /// The start of the kind of a rule whose value the calculation linkbase of the filer confirms, as in

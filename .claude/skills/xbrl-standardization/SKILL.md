@@ -100,6 +100,9 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
      only to the other amount
      ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)). Never use the label alone
+   - If the filing reports the earnings per share only for the continuing and the discontinued operations,
+     `core::per_share_sum` can add the two. The income of the filing must prove the sum and the discontinued part
+     ([ADR 0222](../../../docs/adr/0222-earnings-per-share-from-two-proven-parts.md)). Never add them without that proof
    - If the earnings per share have no value, `core::per_share_class` takes one from the classes of shares. If all
      classes have the same value, it takes this value. If not, it takes the common stock or class A, and no value if no class
      is clearly the main one. Never take a depositary share as the only class, because it can stand for several shares

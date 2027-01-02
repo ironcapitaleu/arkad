@@ -26,7 +26,7 @@ pub enum Confidence {
     Derived,
     /// Tier 4: Computed as a sum along the calculation tree of a plug-in, or as the line total of a
     /// plug-in, or as the sum of the members that cover the company, or as a line of the balance sheet less a filed
-    /// amount. The line total runs with tiers 1 and 2.
+    /// amount, or as the sum of the amounts per share of the continuing and the discontinued operations. The line total runs with tiers 1 and 2.
     Computed,
 }
 

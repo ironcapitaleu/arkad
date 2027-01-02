@@ -18,13 +18,14 @@
 //! 11. The outside line.
 //! 12. The entity split.
 //! 13. The shared amount.
-//! 14. The value per class of shares.
-//! 15. The amount per share in cents.
-//! 16. The line sum.
-//! 17. The filed sum.
-//! 18. The share total.
-//! 19. The share places.
-//! 20. The cadence filter with the filing.
+//! 14. The sum of two amounts per share.
+//! 15. The value per class of shares.
+//! 16. The amount per share in cents.
+//! 17. The line sum.
+//! 18. The filed sum.
+//! 19. The share total.
+//! 20. The share places.
+//! 21. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -63,6 +64,7 @@ use xbrl::core::flow_part::add_flow_parts;
 use xbrl::core::line_sum::add_line_sums;
 use xbrl::core::parent_equity::add_parent_equity;
 use xbrl::core::per_share_class::add_class_values;
+use xbrl::core::per_share_sum::add_per_share_sums;
 use xbrl::core::proven_part::add_proven_parts;
 use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
@@ -120,7 +122,7 @@ impl StandardizeFiling {
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
     /// the equity of the parent, the flow parts, the closing balance, the balance line, the outside line, the entity split, the shared amount,
-    /// the value per class of shares, the amount in cents, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
+    /// the sum of two amounts per share, the value per class of shares, the amount in cents, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -165,7 +167,8 @@ impl State for StandardizeFiling {
         let moved = move_outside_lines(lined, &copies, registry);
         let split = add_split_lines(moved, &copies, &self.input.filed_sums, registry);
         let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
-        let classed = add_class_values(shared, &copies, registry);
+        let whole = add_per_share_sums(shared, &copies, registry);
+        let classed = add_class_values(whole, &copies, registry);
         let converted = convert_cents(classed, &copies, registry);
         let summed = add_line_sums(converted, &copies, registry);
         let filed = add_filed_sums(
@@ -1124,6 +1127,94 @@ mod tests {
         )];
 
         let result = values_of(input, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_the_diluted_sum_with_the_diluted_income_when_the_filing_also_reports_the_basic_one()
+     {
+        let facts = vec![
+            since(
+                7,
+                "IncomeLossFromContinuingOperationsPerDilutedShare",
+                "0.90",
+            ),
+            since(
+                7,
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerDilutedShare",
+                "0.05",
+            ),
+            since(
+                7,
+                "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "100000000",
+            ),
+            since(
+                7,
+                "NetIncomeLossAvailableToCommonStockholdersBasic",
+                "90000000",
+            ),
+            since(
+                7,
+                "NetIncomeLossAvailableToCommonStockholdersDiluted",
+                "95000000",
+            ),
+            since(
+                7,
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                "5000000",
+            ),
+        ];
+        let report = quarterly_report("4412", facts);
+
+        let expected_result = vec![(
+            "us-gaap/proven-sum/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(95.into(), 2),
+        )];
+
+        let result = values_of(report, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_add_the_earnings_per_share_of_the_two_parts_when_the_filing_reports_no_total() {
+        // agilon health, 0001628280-26-011655.
+        let facts = vec![
+            since(
+                7,
+                "IncomeLossFromContinuingOperationsPerDilutedShare",
+                "-0.98",
+            ),
+            since(
+                7,
+                "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerDilutedShare",
+                "0.03",
+            ),
+            since(
+                7,
+                "WeightedAverageNumberOfDilutedSharesOutstanding",
+                "413969000",
+            ),
+            since(7, "NetIncomeLoss", "-391347000"),
+            since(
+                7,
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",
+                "14000000",
+            ),
+        ];
+
+        let expected_result = vec![(
+            "us-gaap/proven-sum/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new((-95).into(), 2),
+        )];
+
+        let result = values_of(
+            quarterly_report("4412", facts),
+            PerShareConcept::EarningsPerShareDiluted.element(),
+        )
+        .await;
 
         assert_eq!(result, expected_result);
     }
