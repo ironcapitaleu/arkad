@@ -39,6 +39,7 @@ use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
 use crate::core::taxonomy::per_share_class::{PerShareClassRule, PerShareClassRules};
+use crate::core::taxonomy::per_share_sum::{PerShareSumRule, PerShareSumRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
     LineTotal, PartAliases,
@@ -296,6 +297,7 @@ pub struct UsGaap {
     flow_part_rules: Vec<FlowPartRule>,
     balance_line_rules: Vec<BalanceLineRule>,
     per_share_class_rules: Vec<PerShareClassRule>,
+    per_share_sum_rules: Vec<PerShareSumRule>,
     calculation_tree: CalculationTree,
     elements: Vec<ElementReference>,
     removed_elements: Vec<RemovedElement>,
@@ -339,6 +341,7 @@ impl UsGaap {
             filed_sum_rules: vec![capital_expenditures_filed_sum()],
             balance_line_rules: vec![cash_balance_line()],
             per_share_class_rules: earnings_per_share_of_a_class(),
+            per_share_sum_rules: earnings_per_share_of_two_parts(),
             flow_part_rules: mappings::FLOW_PARTS.iter().map(flow_part_rule).collect(),
             calculation_tree,
             elements: taxonomy::ELEMENTS
@@ -475,6 +478,12 @@ impl FlowPartRules for UsGaap {
 impl PerShareClassRules for UsGaap {
     fn per_share_class_rules(&self) -> &[PerShareClassRule] {
         &self.per_share_class_rules
+    }
+}
+
+impl PerShareSumRules for UsGaap {
+    fn per_share_sum_rules(&self) -> &[PerShareSumRule] {
+        &self.per_share_sum_rules
     }
 }
 
@@ -797,6 +806,42 @@ fn earnings_per_share_of_a_class() -> Vec<PerShareClassRule> {
         redemption_words: &["redeem", "redempt"],
         depositary_words: &["deposit", "adr", "ads"],
     })
+    .collect()
+}
+
+/// Returns the rules that add the earnings per share of the continuing and the discontinued operations.
+fn earnings_per_share_of_two_parts() -> Vec<PerShareSumRule> {
+    [
+        (
+            PerShareConcept::EarningsPerShareBasic,
+            mappings::EARNINGS_PER_SHARE_BASIC_SUM_RULE,
+            mappings::CONTINUING_EARNINGS_PER_SHARE_BASIC,
+            mappings::DISCONTINUED_EARNINGS_PER_SHARE_BASIC,
+            mappings::WEIGHTED_AVERAGE_SHARES_BASIC,
+            mappings::INCOME_OF_THE_BASIC_EARNINGS_PER_SHARE,
+        ),
+        (
+            PerShareConcept::EarningsPerShareDiluted,
+            mappings::EARNINGS_PER_SHARE_DILUTED_SUM_RULE,
+            mappings::CONTINUING_EARNINGS_PER_SHARE_DILUTED,
+            mappings::DISCONTINUED_EARNINGS_PER_SHARE_DILUTED,
+            mappings::WEIGHTED_AVERAGE_SHARES_DILUTED,
+            mappings::INCOME_OF_THE_DILUTED_EARNINGS_PER_SHARE,
+        ),
+    ]
+    .into_iter()
+    .map(
+        |(element, rule, continuing, discontinued, average_shares, incomes)| PerShareSumRule {
+            element: element.element(),
+            rule: RuleId::from_str(rule)
+                .expect("Given a rule ID of the definitions, the parse should always succeed"),
+            continuing: concepts(continuing),
+            discontinued: concepts(discontinued),
+            average_shares: concepts(average_shares),
+            incomes: concepts(incomes),
+            discontinued_incomes: concepts(mappings::INCOME_OF_THE_DISCONTINUED_OPERATIONS),
+        },
+    )
     .collect()
 }
 
