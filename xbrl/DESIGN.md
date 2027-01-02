@@ -2831,6 +2831,8 @@ Two other lines can take the place of the net income available to common shareho
 `NetIncomeLossAttributableToParentDiluted` and the only line that the filer named itself. The name of that line starts with
 `NetIncome` and names no continuing or discontinued operations. No text of it names other owners. The sum must subtract an
 amount of other owners (Amendment 2 of the same ADR).
+A line whose name says diluted and not basic also needs a sum that adds no line to the net income. Otherwise the sum can hold the share of
+partners who can convert their units.
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
 is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If

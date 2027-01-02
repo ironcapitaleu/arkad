@@ -662,7 +662,7 @@ fn is_taxed(
 /// Returns the first part of `whole`, the net income of the parent, that a sum gives from the net income of all owners less the
 /// amounts of the other owners, with its value. The sum starts from one of `totals`, or from a concept of `whole` that
 /// holds the net income of all owners. Without such a part, returns the only line that the filer named itself and that
-/// passes [`is_own_income_of_the_parent`].
+/// passes [`is_own_income_of_the_parent`]. A diluted line never counts if its sum adds a line to the income.
 fn income_left_of<'a>(
     whole: &'a ConceptAliases,
     totals: &[ConceptName],
@@ -677,14 +677,33 @@ fn income_left_of<'a>(
         .chain(filed_as_parent.map(|(line, _)| line))
         .cloned()
         .collect();
+    let can_be_left =
+        |line: &ConceptName| !is_diluted_only(line) || !adds_to_the_income(line, &incomes, sums);
     first_part(whole, values, |part| {
-        is_left_of(part, &incomes, sums, values, labels)
+        can_be_left(part) && is_left_of(part, &incomes, sums, values, labels)
     })
     .or_else(|| {
         own_line(registry, values, |line| {
-            is_own_income_of_the_parent(line, &incomes, sums, values, labels)
+            can_be_left(line) && is_own_income_of_the_parent(line, &incomes, sums, values, labels)
         })
     })
+}
+
+/// Returns `true` if the name of `line` says that it is an income after dilution, and not also the basic one.
+fn is_diluted_only(line: &ConceptName) -> bool {
+    let name = line.local_name().to_lowercase();
+    name.contains("dilut") && !name.contains("basic")
+}
+
+/// Returns `true` if a sum of `sums` adds another line than one of `incomes` to give `line`.
+///
+/// A dilution can add the share of partners who can convert their units. The sum is then no net income of the parent.
+fn adds_to_the_income(line: &ConceptName, incomes: &[ConceptName], sums: &FiledSums<'_>) -> bool {
+    sums.by_role
+        .values()
+        .filter_map(|role| role.get(line))
+        .flatten()
+        .any(|arc| !incomes.contains(&arc.child) && arc.weight.is_positive())
 }
 
 /// Returns `true` if `line`, an element of the filer, is the net income of the parent. Its name starts with
@@ -3762,6 +3781,99 @@ mod tests {
         let expected_result = vec![(
             BigDecimal::from(100),
             "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_diluted_income_adds_the_share_of_other_owners()
+     {
+        let others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let diluted = "NetIncomeLossAttributableToParentDiluted";
+        let facts = [("NetIncomeLoss", 100), (others, 5), (diluted, 105)];
+        let sums = [(diluted, "NetIncomeLoss", 1), (diluted, others, 1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_own_diluted_line_adds_the_share_of_other_owners()
+     {
+        let others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let diluted = "abc:NetIncomeForDilutedEarningsPerShare";
+        let facts = [("NetIncomeLoss", 100), (others, 5), (diluted, 105)];
+        let sums = [(diluted, "NetIncomeLoss", 1), (diluted, others, 1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_diluted_income_when_it_subtracts_the_other_owners_from_the_filed_income() {
+        let others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let diluted = "NetIncomeLossAttributableToParentDiluted";
+        let facts = [("NetIncomeLoss", 100), (others, 5), (diluted, 95)];
+        let sums = [(diluted, "NetIncomeLoss", 1), (diluted, others, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(95),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_of_the_parent_when_the_basic_income_adds_the_loss_of_other_owners() {
+        let loss_of_others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let line = "NetIncomeLossAvailableToCommonStockholdersBasic";
+        let facts = [("NetIncomeLoss", 100), (loss_of_others, 5), (line, 105)];
+        let sums = [(line, "NetIncomeLoss", 1), (line, loss_of_others, 1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(105),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_income_of_the_parent_when_a_basic_and_diluted_line_adds_the_loss_of_other_owners()
+     {
+        let loss_of_others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let line = "abc:NetIncomeBasicAndDiluted";
+        let facts = [("NetIncomeLoss", 100), (loss_of_others, 5), (line, 105)];
+        let sums = [(line, "NetIncomeLoss", 1), (line, loss_of_others, 1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(105),
+            "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
         )];
 
         let result = parent_income(&facts, &sums, &labels);

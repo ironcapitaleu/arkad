@@ -182,6 +182,8 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
    to Full Truck Alliance Co. Ltd." with it (0001193125-26-153778). The name speaks of dilution, so only the proof shows that the
    amount is the net income of the parent. Dilution also joins the stop words of the original decision 3, which
    the equity of the parent uses too.
+   A line with a diluted name that is not also basic counts only if its sum adds no line to the net income. For diluted earnings
+   per share, a company can add the share of partners who can convert their units. That sum is no net income of the parent.
 3. **The only line that the filer named itself counts with the same proof.** Its name starts with `NetIncome`, and names no
    continuing or discontinued operations. No text of it names other owners, and its value differs from the net income of all owners. If
    two such lines pass, neither counts. Uxin is an example, with "Net loss attributable to Uxin Limited" (0001493152-26-020425).
@@ -195,6 +197,7 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
 | **A (chosen): the amount after the adjustment** | 77 values of 25 companies. 30 replace a filed net income of all owners. 39 differ from the derived value, and 8 are equal to it |
 | B: the amount before the adjustment | FirstService, Uxin, and Full Truck Alliance print no such line. It needs a sum that the filer does not make |
 | C: every line of the filer without a check of its name | In a script model, takes an amount of the cash flow statement as a net income. Sharing Economy International is an example (0001213900-26-051995) |
+| D: a diluted line only if its sum starts from `ProfitLoss` | Loses 6 values of one company. Defense Technologies International files the net income of all owners as `NetIncomeLoss` (0001477932-26-000688) |
 
 - No candidate of another concept changes, apart from three values of `NetIncome` by Amendment 1, decision 3.
 - Further examples are Colliers, NIO, NetEase, Flutter, and LyondellBasell. LyondellBasell
