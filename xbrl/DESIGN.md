@@ -3708,7 +3708,7 @@ The members in million USD, for the 10-K of 2025. "None" means that the filing h
   0001823945-26-000009 and 0001628280-26-011413 in the Notes file of February 2026. `add_proven_parts` does not replace them,
   because it needs a chain of sums from the contract revenue to a filed operating income. Both filers report no operating
   income, and their sums lead to the pretax income. So "Other revenue" and `compensation_ratio` of both are wrong until the
-  rule changes. No ticket covers that change yet.
+  rule changes. [STA-953](https://linear.app/state-machine/issue/STA-953), accessed 2027-01-02, covers that change.
 
   DigitalBridge is right. Its total of 94 million is below its fees of 374 million.
 
