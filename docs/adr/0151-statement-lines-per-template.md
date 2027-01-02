@@ -674,7 +674,7 @@ What the step to the pretax income does with interest inside the total expenses,
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once. The linkbase shows it in these 7 10-Ks |
+| **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once |
 | B: keep both lines | The step subtracts the interest twice |
 | C: no interest line for an asset manager | 13 more 10-Ks lose the line. In these, no role puts the interest inside the total expenses or the operating income |
 
@@ -698,7 +698,7 @@ Consequences:
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
 - The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
   those of Amendment 8 do. The rule leaves out a line in 18 of 36 10-Ks: 5 in
-  `Assets`, 5 in `Liabilities`, and 9 in a step. Invesco loses one in both totals.
+  `Assets`, 5 in `Liabilities`, and 9 in a step. Invesco is in the first two counts.
 - The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
 
 ## Options Considered
