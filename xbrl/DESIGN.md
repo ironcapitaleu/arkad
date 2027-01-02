@@ -3097,7 +3097,8 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
 - **A filing without a calculation linkbase gives no value.** All 220 10-Ks of real estate and the
   broker-dealer have one.
 - **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
-- **Elements of the filer do not count.** The amount lands in the other line.
+- **Elements of the filer do not count.** The amount lands in the other line. For the fuel of a utility, an interim rule counts them
+  ("Lines of the Utility").
 
 **Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
 shows this in two cases, and the breakdown then leaves one line out:
@@ -3414,7 +3415,7 @@ The shared groups. All are open:
 - **Concepts without a row:** `ShortTermDebt` and `LongTermDebt`, and for `utility` and `oil_gas` also
   `PropertyPlantEquipment`. The sums hold their amounts.
 - **`CostOfSales` is not `CostOfRevenue`.** With `CostOfRevenue` as a shared line, 33 of 76 utilities have at most 25% of their costs
-  without a name. With the sum, 41 have.
+  without a name. With the sum, 41 have. With the filed sum of the fuel, 54 have.
 - **Layout.** `operating-income-from-costs` replaces the items and other lines of `gross-profit`,
   `operating-income`, and `operating-expenses`, as rule 4 of "Layout of a Template" does for a bank.
   The shared line `SellingGeneralAdmin` stands below `TotalCosts`. `OperatingIncome` and the lines below it stay. Breakdowns of one template that share a parent join and give one
@@ -3428,7 +3429,7 @@ The median other share, before and after the lines of the template:
 
 | Template | 10-Ks | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` | `TotalCosts` |
 | -------- | ----- | -------- | ------------- | ------------------- | ------------------- | ------------ |
-| `utility` | 80 | 24%, then 9% | 35%, then 15% | 4%, then 4% | 5%, then 5% | 16% after |
+| `utility` | 80 | 24%, then 9% | 35%, then 15% | 4%, then 4% | 5%, then 5% | 3% after |
 | `oil_gas` | 71 | 53%, then 8% | 57%, then 11% | 8%, then 3% | 15%, then 15% | 30% after |
 | `health_plan` | 10 | 36%, then 15% | 66%, then 24% | 7%, then 7% | 10%, then 10% | 3% after |
 
@@ -3458,7 +3459,7 @@ The template has the shared lines above and these:
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| `FuelAndPurchasedPower` | Fuel and purchased power | `utility-costs` | +1 | flow | Statement sum: `UtilitiesOperatingExpenseFuelUsed`, `FuelCosts`, `UtilitiesOperatingExpensePurchasedPower`, `UtilitiesOperatingExpensePurchasedPowerUnderLongTermContracts`, `UtilitiesOperatingExpenseGasAndPetroleumPurchased`, `CostOfPurchasedWater` |
+| `FuelAndPurchasedPower` | Fuel, purchased power and gas | `utility-costs` | +1 | flow | The filed sum below, then the statement sum: `UtilitiesOperatingExpenseFuelUsed`, `FuelCosts`, `UtilitiesOperatingExpensePurchasedPower`, `UtilitiesOperatingExpensePurchasedPowerUnderLongTermContracts`, `UtilitiesOperatingExpenseGasAndPetroleumPurchased`, `CostOfPurchasedWater` |
 | `OperationsAndMaintenance` | Operations and maintenance | `utility-costs` | +1 | flow | Statement sum: `UtilitiesOperatingExpenseMaintenanceAndOperations`, `UtilitiesOperatingExpenseMaintenanceOperationsAndOtherCostsAndExpenses`, `UtilitiesOperatingExpenseOperations`, `UtilitiesOperatingExpenseMaintenance`, `UtilitiesOperatingExpenseOther`, `CostMaintenance`, `OtherCostAndExpenseOperating` |
 | `RegulatoryAssetsCurrent` | Regulatory assets, current | `utility-current-assets` | +1 | balance | `RegulatoryAssetsCurrent` |
 | `RegulatoryAssetsNoncurrent` | Regulatory assets, noncurrent | `utility-noncurrent-assets` | +1 | balance | `RegulatoryAssetsNoncurrent` |
@@ -3477,21 +3478,96 @@ The groups of the utility template. All are open:
 
 - **Required concept:** `TotalCosts`.
 - **`OtherCostAndExpenseOperating`** is the operations and maintenance cost for most utilities that use it, such as Sempra, WEC Energy, and
-  Alliant Energy. Their own labels say so. Without it, the median share of the costs without a name is 32% in place of 16%. For
+  Alliant Energy. Their own labels say so. Without it, the median share of the costs without a name is 4% in place of 3%. For
   Pinnacle West, the element holds only a small other cost.
-- **Known limit.** Many utilities tag their fuel only with an extension element or by segment. 33 of 80 have a value.
-  Duke Energy, NextEra Energy, and Xcel Energy have none, and the amount stays in the other line.
-- **Open point.** An element of the filer can hold the fuel. The owner decides. The recommendation is to read standard elements only.
-  ADR 0151, Amendment 10, compares the options in "Open: Fuel under an Element of the Filer".
+- **Fuel.** 45 of 80 utilities have a value: 42 from the filed sum below, and 3 from the standard elements. Duke Energy has none, because it
+  files its fuel only by member. The amount stays in the other line.
 - **Known limit.** `UtilitiesOperatingExpenseTaxes` does not name its taxes, so it can hold income taxes.
 - **Known limit.** Some utilities tag their energy cost as a cost of sales, such as Pinnacle West and NiSource. It stands in
   `CostOfSales`, not in `FuelAndPurchasedPower`.
 - **Not in the set.** Pension liabilities and decommissioning funds are not needed for the target.
 
+**Filed sum of the fuel.** `us-gaap/filed-sum/fuel-and-purchased-power@1`, with the confidence `Computed`, adds the fuel lines that the
+calculation linkbase subtracts from revenue. It also counts elements of the filer. The owner approved it for this one line, for all
+utilities. It allows no other line, no other template, and no entry for one company.
+
+**The rule is interim.** [STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02) looks for a proper replacement that does not read words of
+names. The rule ID makes the values easy to find and to replace. ADR 0151, Amendment 10, holds the options, the tests, and what can replace the rule.
+
+1. **Role.** Take the role with the most valued elements below the root. Try the roots in this order, and stop at the
+   first role with at least four such elements: `OperatingIncomeLoss`, the two pretax incomes, `ProfitLoss`, `NetIncomeLoss`, `CostsAndExpenses`, `OperatingExpenses`, and
+   `UtilitiesOperatingExpense`. If no role has four, take the one with the most.
+2. **Lines.** Read only the elements with a value without dimensions that the calculation subtracts from revenue.
+3. **Words.** Sort the name of each line with the table below. Never read a label.
+4. **Parts.** If a counted or unclear line has a part with a word of another cost, the line gives way to its parts. Then leave out each
+   line below another line that is counted or unclear.
+5. **Proof.** Each sum with a value, from each line to the root, must add up within the rounding. In the 42 10-Ks with a value, each sum is exact.
+6. **Value.** If each line is counted and proven, add the lines. If one is unclear or not proven, or if none is left, this rule gives no value.
+
+The words, in lower case. The name ends before `excluding`, `exclusiveof`, `otherthan`, `netof`, `before`, `nonfuel`, or `non-fuel`:
+
+| Result | The name has |
+| ------ | ------------ |
+| Counted | `fuel`, but not inside `refuel` |
+| Counted | `purchas` and one of `power`, `gas`, `energy`, `electric`, `water`, `steam`, `petroleum`, `oil` |
+| Counted | `cost`, one of `sold`, `sales`, `resale`, and one of `gas`, `water`, `steam`, `petroleum`, `oil` |
+| Unclear | A counted name with a word of another cost |
+| Unclear | `cost` or `expense`, and one of the eight energy words, with no word of another cost and no stop word |
+| Ignored | Every other name |
+
+- **Words of another cost:** `maint`, `deprec`, `amortiz`, `tax`, `impair`, `operationand`, `operationsand`, `andoperation`, `administ`, `wage`,
+  `payroll`, `labor`, `interest`, `construct`, `retire`, `dispos`, `royalt`, `gather`, `explor`, `marktomarket`, `gainloss`, `lossgain`,
+  `unrealized`, `derivativ`, `hedg`.
+- **Stop words:** `revenue`, `efficien`, `conserv`, `program`, `acquisition`, `merger`, `plant`, `nuclear`, `utilit`.
+- **Inside another word:** `gas` does not count in `gasoline`, and `oil` does not count in `oily`.
+- **The cost of electricity sold is unclear**, because it holds the plant costs of a generator.
+
+How the value meets the other values:
+
+- **Same value as the standard elements.** The statement sum stays, and its rule becomes
+  `us-gaap/confirmed-statement-sum/fuel-and-purchased-power@1`. This holds for 23 utilities.
+- **Another value.** The filed sum replaces it. This holds for 7 utilities. Ameren goes from 348 to 2,654 million USD, and PPL from 855 to 2,747.
+- **No value of this rule.** The standard elements give the value. This holds for Old Dominion and H2O America, which have an unclear line, and for
+  CMS Energy, where the sum does not add up.
+- **No double count.** An element in this line counts in no other line of `TotalCosts`. No 10-K has such an overlap.
+- **Fourth quarter.** The year and the nine months must both be confirmed, or both of one kind. A filed sum is confirmed. If only one of the
+  two periods has a confirmed value, the fourth quarter stays empty. 38 of 41 utilities get a value of the rule in the 10-K and in each 10-Q.
+- **Across filings.** A confirmed value wins over an unconfirmed one, unless a newer value is higher ("Filed sum" of the capital expenditures).
+- **What the line holds.** Its description says that it includes delivery or transmission if the filer reports one line. NorthWestern
+  Energy and Eversource do.
+
+Known limits:
+
+- FirstEnergy is partial for fiscal 2018 to 2021, because its purchased power stands under `OperatingCostsAndExpenses`. Tucson Electric is partial
+  for the same years, because its total stands under `CostOfGoodsAndServicesSold`. The standard elements give the same values.
+- Oncor files wholesale transmission under `UtilitiesOperatingExpensePurchasedPower`.
+- Removed elements such as `CostOfDomesticRegulatedElectric` are unclear. So many filers before fiscal 2018 get no value from this rule.
+- A filing without a calculation linkbase gets no value from this rule.
+- A new name can use words that the lists lack. Then the value misses a part, or there is none.
+
+STA-1131 adds these unit tests on the PR lane:
+
+| Filing or case | Expected result |
+| -------------- | --------------- |
+| NextEra Energy, one own element | 4,944 |
+| Xcel Energy, two own elements | 3,961 + 1,041 = 5,002 |
+| Ameren, a standard and an own element | 2,654, not 348 |
+| Tucson Electric, a parent and its parts | 515.8, and no part counts twice |
+| Genie Energy, a line of revenue with `purchased` | No value |
+| Calpine, a mark-to-market line | Unclear, no value |
+| Ormat, cost of electricity sold | Unclear, no value |
+| Montauk, royalties in one line with fuel | Unclear, no value |
+| Depreciation "excluding nuclear fuel" | Ignored |
+| A refueling outage | Ignored |
+| A sum that does not add up | No value from this rule, and the standard elements decide |
+| A filing with only revenue | No value |
+
+An end-to-end test runs the rule over the 10-Ks of the utilities. It reports each name that no earlier run has seen.
+
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |
 | `Revenue` less `TotalCosts` and `OperatingIncome` | equal, open step | 67 of 73 10-Ks |
-| `utility-fuel`: `FuelAndPurchasedPower` and `TotalCosts` | `AtMost` | 33 of 33 |
+| `utility-fuel`: `FuelAndPurchasedPower` and `TotalCosts` | `AtMost` | 45 of 45 |
 | `utility-operations`: `OperationsAndMaintenance` and `TotalCosts` | `AtMost` | 62 of 62 |
 
 The six exceptions of the step are Duke Energy, NextEra Energy, IDACORP, Otter Tail, NiSource, and Watermark. The two `AtMost` rows become a `TemplateCheck`.
@@ -3501,8 +3577,8 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 | Filing | `Revenue` | Fuel | Operations | Other taxes | `DepreciationExpense` | `TotalCosts` | `OperatingIncome` |
 | ------ | --------- | ---- | ---------- | ----------- | --------------------- | ------------ | ----------------- |
 | Duke Energy | 32,237 | – | 6,698 | 1,597 | 6,324 | 23,656 | 8,626 |
-| NextEra Energy | 27,412 | – | 5,399 | 2,469 | – | 19,392 | 8,280 |
-| Xcel Energy | 14,669 | – | 2,732 | 686 | 2,953 | 12,086 | 2,583 |
+| NextEra Energy | 27,412 | 4,944 | 5,399 | 2,469 | – | 19,392 | 8,280 |
+| Xcel Energy | 14,669 | 5,002 | 2,732 | 686 | 2,953 | 12,086 | 2,583 |
 | Entergy | 12,947 | 3,600 | 3,055 | 819 | 2,078 | 9,744 | 3,202 |
 | Portland General Electric | 3,576 | 1,411 | 450 | 190 | 578 | 3,021 | 555 |
 
@@ -4774,6 +4850,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/filed-sum/capital-expenditures@1`: the sum of the lines that the calculation linkbase of the filer names.
 - `us-gaap/confirmed-total/capital-expenditures@1`: a value of the rule `us-gaap/total/capital-expenditures@1` that the
   filed sum confirms. The start `confirmed-` can stand before `alias`, `total`, and `parts-total`.
+- `us-gaap/filed-sum/fuel-and-purchased-power@1`: the fuel lines of a utility that the calculation linkbase names. The rule is interim and not
+  built ("Lines of the Utility"). If it confirms the standard elements, the kind is `confirmed-statement-sum`.
 - `us-gaap/proven-sum/operating-cash-flow@1`: the sum of the continuing and the discontinued flow, which the filing proves
   to be separate. It counts as a filed total.
 - `us-gaap/proven-part/operating-cash-flow@1`: the continuing flow, which the filing proves to hold the discontinued

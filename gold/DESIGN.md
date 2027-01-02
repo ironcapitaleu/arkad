@@ -534,12 +534,14 @@ company with another template has `null`. "Every company" includes a company wit
 - **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is a positive
   fraction of 1. Four divide by the whole `Revenue`, `medical_cost_ratio` by the premiums only, and `reinvestment_rate` by the cash flow.
 - **Bases that mix.**
-  - `fuel_share` leaves out fuel under an element of the filer or in `CostOfSales`. So it is too low if a utility splits its fuel.
+  - `fuel_share` uses an interim rule for the fuel, which also reads elements of the filer ("Lines of the Utility" of `xbrl/DESIGN.md`). The line
+    can hold delivery or transmission, as for NorthWestern Energy and Eversource. It leaves out energy cost in `CostOfSales`, so the metric
+    is too low if a utility splits its fuel.
   - `Revenue` of an oil and gas company can hold derivative gains, as 172 million USD for Ovintiv. They change `depletion_share`.
   - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
     `administrative_cost_ratio` is low next to a company that only insures.
 - **`reinvestment_rate`** is also `null` if `OperatingCashFlow` is below zero. A negative rate has no meaning.
-- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 32 of 80, `operations_ratio` 61 of 80,
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 61 of 80,
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10, and `administrative_cost_ratio` 10 of 10. No one counted
   `reinvestment_rate` with the capital expenditures of silver.
 - **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
@@ -568,6 +570,8 @@ Examples from the 10-Ks for 2025:
 | StoneX | `compensation_ratio` | 1,107.7 / 2,052.8 | 0.539604 |
 | Entergy | `fuel_share` | 3,600 / 12,947 | 0.278094 |
 | Portland General Electric | `fuel_share` | 1,411 / 3,576 | 0.394575 |
+| NextEra Energy | `fuel_share` | 4,944 / 27,412 | 0.180359 |
+| Xcel Energy | `fuel_share` | 5,002 / 14,669 | 0.340991 |
 | Duke Energy | `operations_ratio` | 6,698 / 32,237 | 0.207774 |
 | NextEra Energy | `operations_ratio` | 5,399 / 27,412 | 0.196958 |
 | Xcel Energy | `operations_ratio` | 2,732 / 14,669 | 0.186243 |
