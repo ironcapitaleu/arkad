@@ -4389,7 +4389,7 @@ Agreement of copies:
 
 - Every rank must agree with rank 0 within the precision of the less precise of the two. Only the
   pairs with rank 0 count, so the result does not depend on the order of the checks.
-- If a value lies exactly half way between two rounded values, it agrees with both, because filers round such a half up or down. For
+- If a value lies exactly half way between two rounded values, it agrees with both, because filers round such a half away from zero or toward zero. For
   example, 227,450,000 agrees with 227,500,000 and with 227,400,000, if the rounded value has the decimals −5 ([ADR 0219](../docs/adr/0219-a-half-agrees-with-both-rounded-values.md)).
 - If either copy has no `decimals`, as with `adapter::edgar` facts, the values agree only if they are
   equal.

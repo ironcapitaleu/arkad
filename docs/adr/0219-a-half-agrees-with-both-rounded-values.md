@@ -18,8 +18,8 @@ stayed empty.
 
 ## Assumptions
 
-- A filer rounds a half up or down, and the direction says nothing about the value. In the Notes files of 2026, 680 pairs of copies
-  differ by a half. The assumption is false if many such pairs hold two different amounts and not one rounded amount.
+- A filer rounds a half away from zero or toward zero, and the direction says nothing about the value. In the Notes files `2026_01`
+  to `2026_10`, 680 pairs of copies differ by a half. The assumption is false if many such pairs hold two different amounts and not one rounded amount.
 
 | How the filer rounded the half | Pairs |
 | ------------------------------ | ----- |
@@ -50,7 +50,7 @@ Measured on 2027-01-02 with the transform of the Notes files `2026_02`, `2026_05
 
 - A adds agreements and takes none away.
 - B leaves the 46 pairs of the last row in conflict. Three more figures stay empty.
-- C takes away the agreement of each filer that rounds down to the even digit.
+- C takes away the agreement of each filer that rounds a half toward zero, to the even digit.
 - D leaves each figure of option A empty.
 
 ## Consequences
@@ -61,7 +61,7 @@ Measured on 2027-01-02 with the transform of the Notes files `2026_02`, `2026_05
 - A rule can also use the new agreement to confirm a value. Three values keep their amount and get the rule ID of a confirmed one.
 - Two values that differ by a half and have another cause than rounding now agree too. Their difference is at most half a unit of the
   less precise one.
-- `TRANSFORM_VERSION` goes to 89. The next series run computes each company again, so the comparisons across filings change then. The
+- `TRANSFORM_VERSION` goes to 90. The next series run computes each company again, so the comparisons across filings change then. The
   63 values need a full replay.
 - The counts above cover the values of each filing, not the series. In the three files, 4,618 pairs of filings report different amounts
   for one value. Seven of these pairs agree only with the new rule. None of the seven has a confirmed value, so the newest amount stays
@@ -71,4 +71,5 @@ Measured on 2027-01-02 with the transform of the Notes files `2026_02`, `2026_05
 
 - The two values of Apogee Therapeutics: `num.tsv` of the SEC Notes file `2026_03_notes.zip`, read on 2027-01-01.
 - The counts: a temporary program that ran the transform of each option on the three Notes files and compared the candidates, on
-  2027-01-02. The pairs of copies and of filings come from the same files.
+  2027-01-02. The pairs of filings come from the same files. The pairs of copies come from `num.tsv` of
+  the files `2026_01` to `2026_10`, read on 2027-01-01.

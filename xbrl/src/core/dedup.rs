@@ -584,6 +584,7 @@ pub(crate) fn numbers_agree(
             Decimals::Finite(places) => {
                 let places = i64::from(places);
                 [
+                    // Without this mode, two halves such as 1.5 and 2.5 do not agree to 0 decimals.
                     RoundingMode::HalfEven,
                     RoundingMode::HalfUp,
                     RoundingMode::HalfDown,
@@ -720,6 +721,35 @@ mod tests {
             &filing,
             "NetCashProvidedByUsedInOperatingActivities",
             "-227449000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: Vec::new(),
+            conflicts: vec![vec![&rounded, &exact]],
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_above_the_half() {
+        // 227.451 million USD rounds to 227.5 in each way.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227400000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227451000",
         );
         exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
