@@ -309,7 +309,8 @@ child has no value for the period, the group uses zero. `ExchangeRateEffect` is 
 no value, it counts as zero for the check, but the group derives nothing (see "Derivation From a Closed
 Group"). A noncontrolling interest near a value of the kind `replaced-total` is a second exception, unless
 the period has a net income of the parent of another kind
-([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). The field `zero_if_absent` of `Placement::Child` records it
+([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A child with a filed value only in another unit is a third exception
+([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). The field `zero_if_absent` of `Placement::Child` records it
 ([ADR 0019](../docs/adr/0019-zero-if-absent-in-the-placement.md)).
 
 #### "Other" Lines
@@ -744,9 +745,9 @@ So the check of that group is skipped for that period.
 
 A closed group with exactly one unknown member gives that member as a Tier 3 value. Only values
 without dimensions count. The unknown can
-be the parent, the start, or a child. A child that is zero if absent counts as known.
-`ExchangeRateEffect` is an exception (see below). A noncontrolling interest near a value of the kind `replaced-total` is the
-other one. It still counts as known if the period has a net income of the parent with another kind of rule
+be the parent, the start, or a child. A child that is zero if absent counts as known, with three exceptions.
+The first is `ExchangeRateEffect` (see below). The second is a child with a filed value only in another unit. The third is a
+noncontrolling interest near a value of the kind `replaced-total`. It still counts as known if the period has a net income of the parent with another kind of rule
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1).
 
 - `derive_from_closed_groups` in `core/closed_group.rs` applies the rule to the series of one
@@ -756,8 +757,12 @@ other one. It still counts as known if the period has a net income of the parent
 - The rule runs after `core/period/q4-from-fy@2` and fills only a period that has no value.
 - The rule repeats until no group gives a new value. For example, `Liabilities` comes from
   `liabilities-and-equity`, and then `NonCurrentLiabilities` comes from `liabilities`.
-- Every member must have the same unit. The confidence is `Derived`, or the weakest confidence of
-  an input.
+- The rule works on each unit of a period on its own
+  ([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). Many foreign filers add a translation into US dollars to
+  the newest year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444).
+- If a child that is zero if absent has a filed value only in another unit, the group derives nothing. So a noncontrolling
+  interest that the filer did not translate never counts as zero.
+- The confidence is `Derived`, or the weakest confidence of an input.
 - Open groups give no derivation. Their other line is unknown.
 - The groups of a period come from its template (see "Industry Templates"). For example, a filing without
   a classified balance sheet derives no `CurrentAssets` from `NonCurrentAssets`.
@@ -1439,8 +1444,7 @@ period. So `DebtDueInYearTwo` of the 10-K for 2024 is a row of `standardized_fac
   leases.
 - The tolerance is ±5% of the largest absolute value in the group (ADR 0028). The buckets hold
   principal. The total holds the carrying amount, net of discounts, premiums, and issuance costs.
-- All seven values must have the same unit. Otherwise the check does not run. The derivation
-  from a closed group has the same rule.
+- All seven values must have the same unit. Otherwise the check does not run.
 - A failure is a `SumMismatch` finding. `concepts` holds the total first, then the buckets in
   the order of the table. `periods` holds the instant. `reason` holds the `SUM_NAME` of the sum,
   here `debt-maturities`.
@@ -2875,6 +2879,11 @@ two sums in one role of the calculation linkbase. Both must give their filed val
   of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
+If a line of the first sum has no value, only the second sum must give its filed value. For example, Full Truck Alliance reports its
+common stock only per class of shares. The second sum must then add a noncontrolling interest with the weight 1 and a value other than
+zero. A debt, a liability, or temporary equity does not count as this interest. The retained earnings must have a value. The line without a value must not name other owners, a debt, a liability, or temporary
+equity (Amendment 1 of the ADR below).
+
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
 A redeemable interest "at redemption value" next to the line stops the rule too. The exception for the net income does not hold here.
 The rule only fills a gap, and if two lines pass, neither counts
@@ -2900,6 +2909,12 @@ Fiserv uses "Income before income taxes and income from investments in unconsoli
 `us-gaap/proven-part/pretax-income@2`, and the income of equity method investments lands in the line "Other items after
 tax". `core::proven_part::add_proven_parts` holds the rule
 ([ADR 0185](../docs/adr/0185-the-tax-line-proves-a-pretax-income-part.md)).
+
+**The income statement wins over the tax note.** A filer can report two pretax incomes: one in its income statement, and one in its tax
+note with the income of equity method investments. The proven part replaces the filed total if both values differ by more than the rounding. The total
+stays if a sum of the filer subtracts the income tax from a total of the pretax income. For example, Advanced Micro Devices shows
+4,140 million USD for 2025 in its income statement, and 4,166 million in its tax note (0000002488-26-000018). A line that the
+filer names itself and a standard element with another meaning never replace a filed total (Amendment 4 of the same ADR).
 
 If the filing does not prove this part, a line that the filer names itself can take its place, as for Oracle and
 McDonald's. It needs the same proof, and its name must hold `BeforeIncomeTaxes`, with no gain or loss after

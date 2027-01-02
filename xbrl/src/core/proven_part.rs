@@ -157,7 +157,9 @@ impl Proof {
     }
 }
 
-/// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total, a smaller part, or a net
+/// Adds each proven part of a standard concept as a candidate, or puts it in place of a present candidate.
+///
+/// A part takes the place of four candidates: a stray total, a smaller part, a pretax income that only a note shows, and a net
 /// income of the parent that holds the net income of all owners.
 ///
 /// The concepts are the revenue, the pretax income, the net income of the parent, and the effect of exchange rates on
@@ -165,7 +167,7 @@ impl Proof {
 /// of its totals and lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
-/// stays as it is, apart from these three cases. The parts are tried in their order, then the parts of
+/// stays as it is, apart from these four cases. The parts are tried in their order, then the parts of
 /// [`PartAliases::parts_only_proven`](super::taxonomy::reference::PartAliases::parts_only_proven).
 ///
 /// A part of the revenue is proven if one role of the linkbase holds a chain of sums from the part to the
@@ -206,6 +208,11 @@ impl Proof {
 /// investments before the tax gets no value. Two cases need no order, because some filers list the tax first. Either no other
 /// line of the sum has a value, or each label of the filer with the word `before` names the tax first, such as "Income before
 /// income taxes and equity in earnings of affiliates".
+///
+/// This part also replaces a filed total that has another value, if no sum subtracts the income tax from a total of the
+/// pretax income. Only a note then shows the total. A sum that fails test 3 also keeps the total. For example, Advanced
+/// Micro Devices reports 4,166 million USD for 2025 in its tax note, with the income of equity method investments. Its
+/// income statement shows 4,140 million.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
 /// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
@@ -320,11 +327,16 @@ pub fn add_proven_parts(
                         None => add_if_missing(candidate, &mut candidates, &mut taken),
                         Some(position) => {
                             let present = &mut candidates[position];
-                            if matches!(proof, Proof::LeadsTo(_))
-                                && is_stray_total_or_line(
+                            let gives_way = match proof {
+                                Proof::LeadsTo(_) => is_stray_total_or_line(
                                     present, &candidate, whole, &incomes, &sums, values,
-                                )
-                            {
+                                ),
+                                Proof::Bears(_) => is_total_without_the_tax(
+                                    present, &candidate, whole, targets, &sums,
+                                ),
+                                Proof::LeftOf(_) | Proof::OnlyEffectOf(_) => false,
+                            };
+                            if gives_way {
                                 *present = candidate;
                             } else if matches!(proof, Proof::LeftOf(_))
                                 && is_other_total(present, &candidate, whole)
@@ -400,6 +412,29 @@ fn is_stray_total_or_line(
         && !leads_any(&whole.concepts, incomes, sums, values)
         && !uses_a_total(whole, proven, incomes, sums, values);
     is_stray_total || is_line_of(present, proven, whole, sums, values)
+}
+
+/// Returns `true` if `proven`, the first part of `whole`, replaces `present`, a filed total with another value. It does if no
+/// sum subtracts one of `expenses` from a total of `whole`. The filer then takes its tax from the part, and the total stands
+/// only in a note.
+fn is_total_without_the_tax(
+    present: &Candidate,
+    proven: &Candidate,
+    whole: &ConceptAliases,
+    expenses: &[ConceptName],
+    sums: &FiledSums<'_>,
+) -> bool {
+    is_other_total(present, proven, whole)
+        && proven
+            .inputs
+            .iter()
+            .all(|input| is_first_part(&input.concept, whole))
+        && !whole.concepts.iter().any(|total| {
+            sums.by_role
+                .values()
+                .flat_map(BTreeMap::values)
+                .any(|arcs| subtracts_from(total, expenses, arcs))
+        })
 }
 
 /// Returns `true` if `present` is a filed total of `whole` with another value than `proven`. Two values that agree
@@ -895,6 +930,12 @@ fn can_be_temporary_equity_of_the_parent(line: &ConceptName, labels: &LineLabels
 /// it is also `true` if the owners of the parent can have a part of the amount.
 pub(super) fn names_other_owners(line: &ConceptName, labels: &LineLabels) -> bool {
     names_one_of(line, labels, &OTHER_OWNERS)
+}
+
+/// Returns `true` if the name or a label of `line` holds a text of [`NONCONTROLLING_OWNERS`]. Unlike [`names_other_owners`], the
+/// word subsidiary alone does not count.
+pub(super) fn names_noncontrolling_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &NONCONTROLLING_OWNERS)
 }
 
 /// Returns `true` if the name or a label of `line` holds a text of `words`.
@@ -2618,6 +2659,153 @@ mod tests {
             &sums,
             &labels,
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the candidates of the pretax income for `facts` and `sums`, in million USD.
+    fn pretax_income(facts: &[(&str, i64)], sums: &[Arc<'_>]) -> Vec<(BigDecimal, String)> {
+        candidates_of(IncomeStatementConcept::PretaxIncome, facts, &arcs(sums))
+    }
+
+    /// Returns a filed pretax income of `value` million USD.
+    fn filed_pretax_income(value: i64) -> Vec<(BigDecimal, String)> {
+        vec![(
+            BigDecimal::from(value),
+            "us-gaap/alias/pretax-income@1".to_string(),
+        )]
+    }
+
+    /// The calculation of Advanced Micro Devices. The income of equity method investments comes after the tax.
+    const TAX_ON_THE_PART: [Arc<'_>; 3] = [
+        ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+        ("ProfitLoss", TAX, -1),
+        ("ProfitLoss", EQUITY_INCOME, 1),
+    ];
+
+    #[test]
+    fn should_replace_the_filed_pretax_income_when_the_filer_takes_its_tax_from_the_part() {
+        // Advanced Micro Devices, 2024, 0000002488-26-000018, with a simpler income after the tax.
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            (EQUITY_INCOME, 33),
+            ("ProfitLoss", 1641),
+        ];
+
+        let expected_result = proven_pretax_income(1989);
+
+        let result = pretax_income(&facts, &TAX_ON_THE_PART);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_a_sum_also_takes_the_tax_from_it() {
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            (EQUITY_INCOME, 33),
+            ("ProfitLoss", 1641),
+            ("NetIncomeLoss", 1641),
+        ];
+        let sums = [
+            TAX_ON_THE_PART.as_slice(),
+            &[
+                ("NetIncomeLoss", PRETAX_INCOME, 1),
+                ("NetIncomeLoss", TAX, -1),
+            ],
+        ]
+        .concat();
+
+        let expected_result = filed_pretax_income(2022);
+
+        let result = pretax_income(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_the_sum_that_takes_the_tax_from_it_does_not_add_up()
+    {
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            (EQUITY_INCOME, 33),
+            ("ProfitLoss", 1641),
+            ("NetIncomeLoss", 1600),
+        ];
+        let sums = [
+            TAX_ON_THE_PART.as_slice(),
+            &[
+                ("NetIncomeLoss", PRETAX_INCOME, 1),
+                ("NetIncomeLoss", TAX, -1),
+            ],
+        ]
+        .concat();
+
+        let expected_result = filed_pretax_income(2022);
+
+        let result = pretax_income(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_the_part_has_the_same_value() {
+        let facts = [
+            (PRETAX_INCOME, 1989),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            ("ProfitLoss", 1608),
+        ];
+
+        let expected_result = filed_pretax_income(1989);
+
+        let result = pretax_income(&facts, &TAX_ON_THE_PART);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_other_income_stands_before_the_tax() {
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            (EQUITY_INCOME, 33),
+            ("ProfitLoss", 1641),
+        ];
+        let sums = [
+            ("ProfitLoss", BEFORE_EQUITY_INCOME, 1),
+            ("ProfitLoss", EQUITY_INCOME, 1),
+            ("ProfitLoss", TAX, -1),
+        ];
+
+        let expected_result = filed_pretax_income(2022);
+
+        let result = pretax_income(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_a_line_of_the_filer_differs() {
+        let line = "abc:IncomeBeforeIncomeTaxes";
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (line, 1989),
+            (TAX, 381),
+            ("ProfitLoss", 1608),
+        ];
+        let sums = [("ProfitLoss", line, 1), ("ProfitLoss", TAX, -1)];
+
+        let expected_result = filed_pretax_income(2022);
+
+        let result = pretax_income(&facts, &sums);
 
         assert_eq!(result, expected_result);
     }

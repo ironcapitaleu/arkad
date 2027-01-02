@@ -96,8 +96,8 @@ writes a new file. If a run is wrong or needs many calls, read it there.
 - **A limit spoils the run.** Each call counts toward the daily and the per-minute limit of the key, and
   four sessions run at the same time. `server` stops at a `429`. `client` continues, and its answers
   can be wrong.
-- **Never trade a rule for a call.** One call never returns figures of more than one company, and an unclear name
-  returns candidates and no figures ([ADR 0209](../../../../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md)).
+- **Never trade a rule for a call.** Each company of a list counts as one call
+  ([ADR 0220](../../../../../docs/adr/0220-one-mcp-call-for-several-companies.md)), and an unclear name returns candidates and no figures ([ADR 0209](../../../../../docs/adr/0209-mcp-tools-take-a-company-by-its-exact-name.md)).
 
 ## What Can Become a Test
 
