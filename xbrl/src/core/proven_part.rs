@@ -230,7 +230,7 @@ impl Proof {
 /// `NetIncomeLossAttributableToParentDiluted` counts with the same proof. So does the only line that the filer named
 /// itself, if its name starts with `NetIncome` and the sum subtracts an amount of other owners. Its name must not
 /// limit it to the continuing or the discontinued operations. A line whose name says diluted and not basic also needs a sum that
-/// adds no line to the net income.
+/// adds no line to the net income. So does a line of the filer if the period has no value for the net income of all owners.
 ///
 /// It also replaces a filed net income of the parent that is the net income of all owners. That is so if the net income
 /// has exactly the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
@@ -3823,7 +3823,12 @@ mod tests {
      {
         let others = "NetIncomeLossAttributableToNoncontrollingInterest";
         let diluted = "abc:NetIncomeForDilutedEarningsPerShare";
-        let facts = [("NetIncomeLoss", 100), (others, 5), (diluted, 105)];
+        let facts = [
+            ("ProfitLoss", 100),
+            ("NetIncomeLoss", 100),
+            (others, 5),
+            (diluted, 105),
+        ];
         let sums = [(diluted, "NetIncomeLoss", 1), (diluted, others, 1)];
         let labels = labels(&[]);
 

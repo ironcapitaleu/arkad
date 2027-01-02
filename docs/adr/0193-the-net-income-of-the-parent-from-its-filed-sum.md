@@ -186,8 +186,9 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
    per share, a company can add the share of partners who can convert their units. That sum is no net income of the parent.
 3. **The only line that the filer named itself counts with the same proof.** Its name starts with `NetIncome`, and names no
    continuing or discontinued operations. No text of it names other owners, and its value differs from the net income of all owners. If
-   two such lines pass, neither counts. If the period has no value for `ProfitLoss`, the sum must add no line to `NetIncomeLoss`. That
-   amount can already be the net income of the parent, and the line can add the share of the unitholders. Uxin is an example, with "Net loss attributable to Uxin Limited" (0001493152-26-020425).
+   two such lines pass, neither counts. Uxin is an example, with "Net loss attributable to Uxin Limited" (0001493152-26-020425).
+   If the period has no value for `ProfitLoss`, the sum must add no line to `NetIncomeLoss`. That amount can already be the net
+   income of the parent, and the line can add the share of the unitholders.
 4. **The Notes reader also keeps the sum of each other element whose name starts with `NetIncome`,** if `ProfitLoss` or
    `NetIncomeLoss` is a line of it.
 
@@ -217,6 +218,6 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
   (0001213900-26-048537).
 - The equity of the parent does not use this exception
   ([ADR 0194](0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
-- `TRANSFORM_VERSION` goes to 89. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 90. Stored units get the values only after a full replay.
 
 The program of the measurement is not committed.
