@@ -356,19 +356,30 @@ of rows:
   such a line again. No design says yet how gold and a reader learn of it.
   [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
   each group of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the
-  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The third
+  concepts and the rule after STA-957, but the groups of real estate and of the broker-dealer only after STA-1234 is built. The third
   condition of `ffo` needs the result too. Lines also overlap in some filings of a lender, a finance company, or an investment fund. For example,
   the operating expenses of Consumer Portfolio Services hold the interest expense of 232.0 million USD that its net interest income already
-  subtracts. So STA-1129 and STA-1130 add the concepts, but not the groups, before STA-1234 is built.
+  subtracts. So STA-1129 and STA-1130 add the concepts after STA-957, but the groups only after STA-1234 is built.
   The same holds for STA-1128 and the groups of the asset manager.
   The same holds for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
-  only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
-  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
-  build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
-  builds them. STA-1131, STA-1132, and STA-1133 add their concepts only after it, because some of the values are wrong for a company of another template.
+  only if the company has that template. The file keeps a concept only if one of these lists names it for the company:
+  - For every company: `statement::groups()`, with the parents and the starts of its groups, the disclosures, and `CashAndRestrictedCash`. This
+    concept is a top line in no group, so the filter names it.
+  - For the template of the company: `own_groups()`, `shared_members()`, and `own_tops()`. The last two are planned.
+
+  These rules follow from the lists:
+  - **No list yet.** If no list holds the group of a concept yet, no company file holds the concept. So a new line reaches a company file only with its groups, after STA-1234 is built.
+  - **No group.** `NetRevenue` and `NetAssetValuePerShare` are top lines of one template, so `own_tops()` names them. `PreferredEquity` is only the
+    input of a metric, so no list names it, and no company file holds it.
+  - **Exceptions.** Two templates leave out a concept that a list names. A bank has no `GrossProfit` and no `OperatingIncome`.
+    A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template").
+  - **Metrics.** The filter applies only to `lines` of the file. A metric reads the resolved concept, also if the file leaves it out.
+
+  The build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
+  builds them. STA-1126 to STA-1133 add their concepts only after it, because every filing resolves them, and some of the values are wrong for a company of another template.
+  STA-957 adds two tests in `gold`. A concept in no list is in no company file, and `CashAndRestrictedCash` stays in the file of every template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -680,8 +691,8 @@ company with another template has `null`. "Every company" includes a company wit
     [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), decision 7, keeps such a revenue open.
   - **California Water Service** (0001628280-26-012444) files 1,000.1 million USD under the standard element `RegulatedOperatingRevenueWater`, which no list of the crate holds.
     Its contract revenue of 963.7 million is only a part, and its other revenue of 36.4 million blocks that part. The proof of
-    [ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md) can work for the total: the calculation gives the operating income of 170.4 million as 1,000.1 less costs of 829.8.
-    A plain alias is not safe. American States Water files 464.1 million under the element, and its `Revenues` are 658.1 (0001628280-26-009114).
+    [ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md) can work for the total: the calculation gives the operating income of 170.4 million as 1,000.1 less costs of 829.8, apart from rounding.
+    A plain alias is not safe, because the element can be only a part. American States Water files 464.1 million under it, and its `Revenues` are 658.1 (0001628280-26-009114).
   - **APA** (0001841666-26-000015), an oil and gas company, has no `depletion_share`. It files `Revenues` of 8,920 million USD only with the member for oil and gas. Without a
     member, it has only its own elements, such as `RevenuesAndOther` of 9,220, which also holds gains. ADR 0056, decision 7, names it.
 - **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.

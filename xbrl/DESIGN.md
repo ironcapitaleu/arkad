@@ -3216,8 +3216,8 @@ every template. It reads one filing.
 > **Status:** not built. No design says yet how the result reaches the roll-up checks, gold, and a reader.
 > [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs it.
 > Without that design, a page counts such a line twice. `layouts.json` shows each group of a template as soon as the
-> crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the rule, but not the groups of
-> real estate and of the broker-dealer, before STA-1234 is built. The same holds for STA-1128 to STA-1133, and for the
+> crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the rule after STA-957 ("Order"), but the groups of
+> real estate and of the broker-dealer only after STA-1234 is built. The same holds for STA-1128 to STA-1133, and for the
 > groups of the asset manager, the lender, the finance company, the investment fund, the utility, the oil and gas company, and the health plan.
 >
 > - The measurements of the rule read one 10-K per company. They do not show what happens if the values of one period come
@@ -3398,7 +3398,7 @@ The tests of the rule need these filed values, in million USD. They come next to
 #### Lines of Real Estate
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1126 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
+> built. STA-1126 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -3531,7 +3531,7 @@ The members in million USD, for the 10-K of 2025. An empty cell has no value:
 #### Lines of the Broker-Dealer
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1127 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
+> built. STA-1127 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -3697,7 +3697,7 @@ repository measured them. It approximates the crate, so the build can differ by 
 #### Lines of the Asset Manager
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 11. Not
-> built. STA-1128 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
+> built. STA-1128 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 > "Planned Template Rules" gives a company the template.
 
 A reader of an asset manager looks for its fees, its compensation, and the share of other owners in its funds.
@@ -3978,7 +3978,7 @@ The members in million USD, for the 10-K of 2025. "None" means that the filing h
 #### Lines of the Lender
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 9. Not
-> built. STA-1123 adds the template `lender`. STA-1129 builds the concepts, and adds the groups only after STA-1234 is built.
+> built. STA-1123 adds the template `lender`. STA-1129 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built.
 > STA-1134 builds the metrics.
 
 A lender has no deposits. Its income statement starts with interest, as for a bank, and its debt funds
@@ -4153,8 +4153,8 @@ The members in million USD, for the 10-K of 2025. A dash means that the filing h
 #### Lines of the Finance Company
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 9, and
-> [ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 5. Not built. STA-1129 builds the template, its two
-> rules, and its concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
+> [ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 5. Not built. STA-1129 builds the template and its two
+> rules. It builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 A finance company lends money too, but its income statement starts with gross revenue, and its interest is one of its costs.
 Ford Credit, GM Financial, and Credit Acceptance are examples. The template `finance_company` holds the second start of a lender. All counts are from the
@@ -4254,7 +4254,7 @@ The members in million USD, for the 10-K of fiscal year 2025. A dash means that 
 #### Lines of the Investment Fund
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 9. Not
-> built. STA-1123 adds the template `investment_fund`. STA-1130 builds the concepts, and adds the groups only after STA-1234 is
+> built. STA-1123 adds the template `investment_fund`. STA-1130 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is
 > built. STA-1134 builds the metrics.
 
 **One template serves business development companies and commodity trusts.** Both hold investments at fair
@@ -4463,8 +4463,9 @@ element beside the total counts in no line of it, such as an impairment or an ex
 The list is the same for every filing. `ImpairmentExpense` is not in it, because a total without an impairment is correct.
 
 **Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. Every filing
-gets the values, and some are wrong for a company of another template. Today gold writes each concept with a value. So the three tickets wait for
-[STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, which leaves these concepts out of the company file of such a company. In the latest 10-Ks of the 5,347 other companies:
+gets the values, and some are wrong for a company of another template. Today gold writes each concept with a value. So STA-1126 to STA-1133 wait for
+[STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, which leaves these concepts out of the company file of such a company. [`gold/DESIGN.md`, "Lines of a template"](../gold/DESIGN.md#statement-layouts),
+holds the rule: a new line reaches a company file only with its groups. In the latest 10-Ks of the 5,347 other companies:
 
 - `OperationsAndMaintenance`: 330 have `OtherCostAndExpenseOperating` in their calculation, such as Starbucks with 584.6 million USD. It is no maintenance cost there.
 - `ProductionCosts`: 48 have `DirectOperatingCosts` there, such as Piedmont Realty with 227.9. It is the cost of its buildings.
