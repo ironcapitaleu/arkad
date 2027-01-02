@@ -1,0 +1,92 @@
+[
+  {
+    "cik": "0000000001",
+    "name": "First Report Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000002",
+    "name": "Missing Quarter Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000003",
+    "name": "Quarter At Year End Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000004",
+    "name": "Old Year Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000005",
+    "name": "Year End Without Revenue Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000006",
+    "name": "Fourth Quarter Of 10-K Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000007",
+    "name": "Year Without Revenue Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000008",
+    "name": "Old Revenue Quarter Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000009",
+    "name": "Late Amendment Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  },
+  {
+    "cik": "0000000010",
+    "name": "Transition Report Corp",
+    "tickers": [],
+    "currency": "USD",
+    "fiscal_year_end_month": 12,
+    "sic": "7372",
+    "latest_filed": "2026-03-01"
+  }
+]
