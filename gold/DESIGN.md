@@ -450,7 +450,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs seven more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs more metrics. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -465,7 +465,7 @@ fixtures.
 
 #### Metrics of Each Template
 
-> **Status:** decided for STA-845. The build does not compute these metrics yet. They raise
+> **Status:** decided for STA-845, STA-880, and STA-1119. The build does not compute these metrics yet. They raise
 > `schema_version` of the company files and of `screener.json` to 5.
 
 A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
@@ -474,7 +474,7 @@ company with another template has `null`. "Every company" includes a company wit
 | Metric | Value | Templates |
 | ------ | ----- | --------- |
 | `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every company |
-| `pretax_margin` | `PretaxIncome` over `Revenue` | every company |
+| `pretax_margin` | `PretaxIncome` over `Revenue`, and over `NetRevenue` for a `broker_dealer` | every company |
 | `efficiency_ratio` | `NoninterestExpense` over net revenue | `bank` |
 | `provision_share` | `ProvisionForCreditLosses` over net revenue | `bank` |
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
@@ -500,13 +500,21 @@ company with another template has `null`. "Every company" includes a company wit
 - **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
   the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
   estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
-  `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
+  `RealEstateGains` counts as 0, because 114 and 87 of 210 10-Ks report no such line. This is the one
   exception to "Missing input". The value is `null` in three cases:
   - `NetIncome` or `RealEstateDepreciation` has no value.
   - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
-  - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
+  - The other line of `real-estate-net-income` is positive and above 10% of `Revenue`. It can hold a gain without a
+    name. A negative other line holds costs, and does not remove the value.
 
-  Of 210 10-Ks, 196 have both inputs. The second case removes 38, and the third one 12, so 146 get a value.
+  Of 210 10-Ks, 196 have both inputs. The second case removes 39, and the third one 11, so 146 get a value. The exact
+  limit matters little: at 5%, the third case removes 12, and at 20% it removes 8.
+- **Margins of a broker-dealer.** `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their TTM columns divide by
+  `NetRevenue`. `gross_margin` and `operating_margin` are `null`, as for a bank. `Revenue` of StoneX holds
+  132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
+  `NetRevenue`.
+- **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
+  expense. For the others, `NetRevenue` is before it, so their ratio is too low against the first four.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
@@ -515,9 +523,14 @@ company with another template has `null`. "Every company" includes a company wit
   ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md)). On 2026-12-23, 23 of 707 banks have an `OperatingIncome` value, and 13 have a
   `GrossProfit` value.
 - **Metrics of an asset manager.** STA-1134 builds `compensation_ratio` and `management_fee_share`. The lines are in
-  [`xbrl/DESIGN.md`, "Lines of the Asset Manager"](../xbrl/DESIGN.md#lines-of-the-asset-manager). Both are `null` if an
-  input is `null` or `Revenue` is 0. `management_fee_share` is also `null` if the fees are more than `Revenue`, as for
-  Blue Owl. `Revenue` of Blue Owl and Ares is not their total, so `compensation_ratio` is wrong there. In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second.
+  [`xbrl/DESIGN.md`, "Lines of the Asset Manager"](../xbrl/DESIGN.md#lines-of-the-asset-manager). Costs and fees are
+  positive, so both values are positive. The base is `Revenue`, before interest expense.
+  - Both are `null` if an input is `null`, or if `Revenue` is 0 or negative. Losses on investments can make it negative.
+  - `management_fee_share` is also `null` if the fees are more than `Revenue`, as for DigitalBridge.
+  - `compensation_ratio` can be above 1. DigitalBridge has 2.027, because negative performance income reduces its revenue.
+  - In the latest 10-Ks, 27 of 36 companies have the first metric, and 15 have the second.
+- **Limits of these two metrics.** `Revenue` of Blackstone holds gains on investments, and that of BlackRock does not, so their
+  values are not fully comparable. `Revenue` of Blue Owl and Ares is not their total, so `compensation_ratio` is too high there.
 - **Margins of an asset manager.** `gross_margin` stays `null`. `operating_margin` and `pretax_margin` hold as for every company.
 - **No metric for managed assets.** 2 of 36 companies report `AssetsUnderManagementCarryingAmount` as one total.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
