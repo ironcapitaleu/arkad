@@ -91,7 +91,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
      other cash lines must add up to the cash exactly, and no sum with the deposits may do so
    - If the cash has no value, `core::entity_split` reads the cash per group of entities. It takes the member without the
      consolidated funds, the sum of the groups, or the parent company alone. Each one needs its own proof (`xbrl/DESIGN.md`,
-     "The cash of groups of entities"). Never take a member without that proof
+     "The cash of groups of entities"). Never take a member without that proof. It also takes a cash line with an element of
+     the filer, if the cash of the consolidated funds completes it to the closing cash
    - If a label of the filer names one amount as the basic and the diluted earnings per share, `core::shared_amount` can
      give this amount to both. The filing must report the other amount nowhere. It must also report no part that belongs
      only to the other amount
