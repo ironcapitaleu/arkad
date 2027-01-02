@@ -16,7 +16,8 @@ use super::elements::{BalanceSheetConcept, CanonicalElementKind};
 use super::filed_sum::{FiledSums, SumsOfRole, Values, adds_up, instant_values, is_not_zero};
 use super::line_labels::LineLabels;
 use super::proven_part::{
-    aliases_of, belongs_to_other_owners, candidate, names_other_owners, own_line,
+    aliases_of, belongs_to_other_owners, candidate, names_noncontrolling_owners,
+    names_other_owners, own_line,
 };
 use super::taxonomy::Taxonomy;
 use super::taxonomy::reference::CalculationArc;
@@ -47,6 +48,16 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 ///
 /// A line whose name or label holds a stop word of the net income, such as "redemption", also stops test 2. So a
 /// redeemable interest "at redemption value" next to the line gives no value.
+///
+/// A filer can report its common stock only per class of shares. Then a line of the first sum has no value without dimensions, and
+/// the lines cannot give the filed value. In that case, only the second sum must give its filed value, and these conditions hold:
+///
+/// - Each other line of the first sum has one value, and the retained earnings are one of them.
+/// - The checks for other owners, a debt, a liability, and temporary equity also cover each line without a value.
+/// - The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says
+///   noncontrolling or minority, and it is no debt, liability, or temporary equity. So the line does not hold this interest.
+///
+/// For example, Full Truck Alliance has such a line.
 ///
 /// If two lines pass, neither counts. The candidate has the confidence
 /// [`Confidence::Synonym`](super::confidence::Confidence::Synonym). Its rule is the part rule with the kind
@@ -123,19 +134,66 @@ impl Lines<'_> {
         role: &SumsOfRole<'_>,
         values: &Values<'_>,
     ) -> bool {
-        let is_equity = role.get(line).is_some_and(|arcs| {
-            arcs.iter()
-                .any(|arc| self.retained_earnings.contains(&arc.child) && arc.weight.is_one())
-                && !arcs.iter().any(|arc| {
-                    is_not_zero(&arc.child, values)
-                        && (names_other_owners(&arc.child, self.labels) || is_no_equity(&arc.child))
-                })
-                && adds_up(line, arcs, values)
-        });
+        let Some(inside) = role.get(line) else {
+            return false;
+        };
+        let is_equity = inside
+            .iter()
+            .any(|arc| self.retained_earnings.contains(&arc.child) && arc.weight.is_one())
+            && !inside.iter().any(|arc| {
+                is_not_zero(&arc.child, values)
+                    && (names_other_owners(&arc.child, self.labels) || is_no_equity(&arc.child))
+            });
+        let gives_its_value = adds_up(line, inside, values);
         is_equity
-            && role
+            && (gives_its_value || self.lacks_only_values_of_the_parent(inside, values))
+            && role.iter().any(|(total, arcs)| {
+                self.has_only_others_next_to(line, total, arcs, values)
+                    && (gives_its_value
+                        || self.has_noncontrolling_interest_next_to(line, arcs, values))
+            })
+    }
+
+    /// Returns `true` if at least one line of `arcs` has no value, and each other line, the retained earnings included, has one. A line
+    /// without a value must not name other owners, a debt, a liability, or temporary equity.
+    fn lacks_only_values_of_the_parent(
+        &self,
+        arcs: &[&CalculationArc],
+        values: &Values<'_>,
+    ) -> bool {
+        let (filed, missing): (Vec<_>, Vec<_>) = arcs
+            .iter()
+            .map(|arc| &arc.child)
+            .partition(|child| values.contains_key(child));
+        !missing.is_empty()
+            && filed
                 .iter()
-                .any(|(total, arcs)| self.has_only_others_next_to(line, total, arcs, values))
+                .any(|child| self.retained_earnings.contains(child))
+            && filed
+                .iter()
+                .all(|child| values.get(child).is_some_and(Option::is_some))
+            && !missing
+                .iter()
+                .any(|child| names_other_owners(child, self.labels) || is_no_equity(child))
+    }
+
+    /// Returns `true` if `arcs` add a noncontrolling interest next to `line`, with the weight 1 and a value other than zero. A name or a
+    /// label of the interest must say so. A debt, a liability, or temporary equity does not count. If the sum subtracts the interest,
+    /// `line` holds it.
+    fn has_noncontrolling_interest_next_to(
+        &self,
+        line: &ConceptName,
+        arcs: &[&CalculationArc],
+        values: &Values<'_>,
+    ) -> bool {
+        arcs.iter()
+            .filter(|arc| arc.child != *line && arc.weight.is_one())
+            .map(|arc| &arc.child)
+            .any(|other| {
+                is_not_zero(other, values)
+                    && names_noncontrolling_owners(other, self.labels)
+                    && !is_no_equity(other)
+            })
     }
 
     /// Returns `true` if `arcs`, the lines of `total`, pass test 2 of [`add_parent_equity`] for `line`.
@@ -185,6 +243,7 @@ mod tests {
     const SECOND: &str = "wec:EquityBeforeCapital";
     const RETAINED: &str = "RetainedEarningsAccumulatedDeficit";
     const CAPITAL: &str = "AdditionalPaidInCapitalCommonStock";
+    const STOCK: &str = "CommonStockValue";
     const TREASURY: &str = "TreasuryStockCommonValue";
     const PREFERRED: &str = "PreferredStockValue";
     const MINORITY: &str = "MinorityInterest";
@@ -313,6 +372,338 @@ mod tests {
         let labels = [];
 
         let expected_result = vec![(BigDecimal::from(100), PROVEN.to_string())];
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_of_the_filer_when_the_common_stock_has_no_value() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, STOCK, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = vec![(BigDecimal::from(100), PROVEN.to_string())];
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_without_a_value_belongs_to_other_owners() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, "NoncontrollingInterestInJointVentures", 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_the_label_of_a_line_without_a_value_names_other_owners() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [(PREFERRED, "Preferred stock of subsidiary")];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_without_a_value_is_a_debt() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, "LongTermDebt", 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_the_total_equity_has_another_value() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 120),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, STOCK, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_one_line_has_no_value_and_another_has_two_values() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+            (CAPITAL, 30),
+            (CAPITAL, 35),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, CAPITAL, 1),
+            (OWN, STOCK, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_no_other_owners_stand_next_to_the_line() {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (LIABILITIES, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_the_label_of_the_line_names_noncontrolling_interests()
+     {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (LIABILITIES, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [(OWN, "Total equity before noncontrolling interests")];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_the_label_of_the_liabilities_names_noncontrolling_interests()
+     {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (LIABILITIES, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [(
+            LIABILITIES,
+            "Total liabilities without noncontrolling interests",
+        )];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_only_a_debt_of_a_subsidiary_stands_next_to_the_line()
+     {
+        let notes = "abc:NotesPayableOfSubsidiary";
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (notes, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, notes, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_the_retained_earnings_have_no_value() {
+        let facts = [
+            (OWN, 100),
+            (CAPITAL, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, CAPITAL, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_of_the_filer_when_every_line_has_a_value_and_no_other_owners_exist() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (CAPITAL, 40),
+            (LIABILITIES, 50),
+            (BALANCE, 150),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, CAPITAL, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
+
+        let expected_result = vec![(BigDecimal::from(100), PROVEN.to_string())];
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_the_other_owners_have_zero() {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 0),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, STOCK, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_the_sum_subtracts_the_other_owners() {
+        let facts = [(OWN, 110), (RETAINED, 100), (MINORITY, 10), (SECOND, 100)];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (SECOND, OWN, 1),
+            (SECOND, MINORITY, -1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
 
         let result = parent_equity(&facts, &sums, &labels);
 
