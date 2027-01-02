@@ -1,5 +1,5 @@
 {
-  "description": "A company that files a 10-Q and has fiscal years but no quarter keeps null in each TTM and balance column. So does a company whose latest report is a 10-K after an earlier 20-F.",
+  "description": "A company whose latest report is a 10-Q and that has fiscal years but no quarter keeps null in each TTM and balance column.",
   "sql": "screener.sql",
   "mode": "select",
   "args": {}
