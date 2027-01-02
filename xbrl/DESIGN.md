@@ -3733,8 +3733,13 @@ The groups of the asset manager template. All are open:
   | `DebtChange`, by the same two | `DebtRepaid` | 1 | 0 |
 
   The purchases of interests in affiliates of Virtus, 24.9 million USD, stand only in a note, so the statement sum leaves them out.
+
+  The 0 of `DividendsPaid` holds only while the gap in "Dividends without a value" is open. The crate defines `DividendsPaid` as every dividend payment,
+  including those to noncontrolling interests. If the fix adds `PaymentsOfDividendsMinorityInterest` to it, `NoncontrollingDistributions` counts the same
+  amount again in 5 10-Ks. These are the 6 below without StepStone, which reports the element only with a member. So the fix must not count this
+  element in both lines. STA-1238 decides how. The other rows compare filed elements, and no missing value of the crate causes a 0 there.
 - **Known limit: both lines in one cash flow statement.** If a filing places both lines of such a pair below the total, the
-  amount counts twice. No 10-K of the 36 does, so no rule covers it.
+  amount counts twice. No rule covers it.
 - **Overlapping assets.** "Overlapping lines" leaves out a line of `Assets` in 5 of 36 10-Ks:
   - Test 3 leaves out `EquityMethodInvestments` of GCM Grosvenor, Blue Owl, Invesco, and Franklin Resources. It is a part of
     their `Investments`.
@@ -3766,6 +3771,8 @@ The groups of the asset manager template. All are open:
     the interest. So the gap does harm to `pretax-income`: the group has no row for the interest. The interest is the largest part of its other line, −40.1.
 
   ([STA-846](https://linear.app/state-machine/issue/STA-846), accessed 2027-01-02) covers the interest expense that gold misses.
+  Some counts of this section hold only while this gap is open. With a value for both companies, the step to the pretax income has 25 10-Ks, not 23. Test 1 then leaves out the interest of
+  Lazard, so 9 10-Ks lose the interest and 18 of 36 lose a line. The interest of Victory Capital stays.
 - **The other step.** No test leaves out a line of `asset-manager-operating-income`, in the 21 10-Ks with all three values.
 - **Known limit: no statement role.** The linkbase of Franklin Resources places nothing below `Assets`, `Liabilities`, the operating
   income, or the pretax income. That of Westwood places nothing below the operating income. A note alone can then remove a correct
@@ -3846,8 +3853,9 @@ So STA-1128 must measure it again with the crate. The median of `FinancingCashFl
     [ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md) also applies to it, and the same element blocks that total.
   - In 2, it is `PaymentsOfCapitalDistribution`: GCM Grosvenor and Silvercrest.
 
-  With these 8 values, the median of `FinancingCashFlow` is 21%. This template does not change the rule, because it serves every company.
-  ([STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2027-01-02) covers the gap.
+  With these 8 values, the median of `FinancingCashFlow` is 21%. They hold the dividends of common and preferred stock or the ordinary dividends, without those of
+  noncontrolling interests. This template does not change the rule, because it serves every company.
+  ([STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02) covers the gap.
 - **The rest of `FinancingCashFlow`** is under elements of the filer for BlackRock, Carlyle, Moelis, and PJT. For BRC Group,
   Brookfield Asset Management, and Victory Capital it is mostly debt under standard elements that `DebtIssued`, `DebtRepaid`, and
   `DebtChange` do not list, such as `ProceedsFromBankDebt`. With these debt elements and without the 8 dividend values, the median is 23%. Those lists serve

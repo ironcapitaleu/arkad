@@ -693,16 +693,17 @@ Consequences:
 - `Assets` and `InvestingCashFlow` meet the target of 25% of the first decision of this ADR. `Liabilities` is at 24.5%, and the error of the script is larger than the
   margin of 0.5 points. So STA-1128 must measure it again with the crate.
 - `FinancingCashFlow` misses the target by 2.5 points. 8 of 36 10-Ks report dividends, but get no `DividendsPaid`. In each of these, an other part
-  blocks the part rule `us-gaap/part/dividends-paid@2`: the dividends of noncontrolling interests in 6, and the capital distributions in 2. With these 8 values, the
-  median is 21%. That rule serves every company, so this amendment does not change it.
-  ([STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2027-01-02) covers the gap.
+  blocks the part rule `us-gaap/part/dividends-paid@2`: the dividends of noncontrolling interests in 6, and the capital distributions in 2. With these 8 values, without
+  the dividends of noncontrolling interests, the median is 21%. That rule serves every company, so this amendment does not change it.
+  ([STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02) covers the gap.
 - 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
   funds, and tax receivable agreements. To name it, the lead has to approve such elements.
 - 19 of 36 asset managers show no management fee.
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
 - The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
   those of Amendment 8 do. The rule leaves out a line in 17 of 36 10-Ks: 5 in
-  `Assets`, 5 in `Liabilities`, and 8 in a step. Invesco is in the first two counts.
+  `Assets`, 5 in `Liabilities`, and 8 in a step. Invesco is in the first two counts. Lazard has no `InterestExpense`. If STA-846 gives it one, the step
+  has 9 and the total is 18. With a value for Victory Capital too, option C loses the line in 13 more 10-Ks, not 12.
 - The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
 
 ## Options Considered
