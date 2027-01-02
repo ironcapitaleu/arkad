@@ -436,16 +436,6 @@ filing, as `gold/DESIGN.md`, "Current Rows", says. The table holds one row per f
 `files.sql` writes the concepts of the latest annual report to the company file
 ([`../DESIGN.md`, "`not_reported`"](../DESIGN.md#not_reported)).
 
-### Repeated Lines
-
-> **Status:** planned for STA-1134.
-
-A new table `mirror_repeated_lines` holds the `RepeatedLine` rows of the current filing units of `findings`. It follows the
-rules of `mirror_not_reported`, with the source that `mirror_filings` names for the filing. Its columns are `filing_id`,
-`cik`, `concept`, `holder`, `period_end`, `quarters`, and `unit`. `concept` is the first entry of `concepts`, and
-`holder` the second. `files.sql` writes `repeated` of the company file from it ([`../DESIGN.md`](../DESIGN.md),
-"`financials`").
-
 ### The Ledger of the Units
 
 A daily read of the full view `candidates` costs more than the read of the units that changed.
@@ -933,7 +923,7 @@ always an error. The count stops no release. If it rises from one release to the
 `gold/DESIGN.md`, "`segments`", step 6.
 [ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
 
-From schema version 5 of the company file on, which is not built yet, the count skips each broker-dealer. Its file has no
+From schema version 6 of the company file on, which is not built yet, the count skips each broker-dealer. Its file has no
 `Revenue` ([`../DESIGN.md`, "Metrics of Each Template"](../DESIGN.md#metrics-of-each-template)). So an excess of such a
 company stays hidden.
 

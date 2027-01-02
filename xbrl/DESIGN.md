@@ -3120,7 +3120,19 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
 
 **Overlapping lines.** Two lines of one group can hold the same amount. The calculation linkbase of the filing
 shows this in three cases, and the group then leaves one line out. Cases 1 and 2 are for a breakdown, and case 3 is for a
-step:
+step. The rule reads one filing.
+
+> **Status:** not built. No design says yet how the result reaches the roll-up checks, gold, and a reader.
+> [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs it.
+> Without that design, a page counts such a line twice. So STA-1134 must not ship the lines of the broker-dealer and of real
+> estate before it is built.
+>
+> - The measurements of the rule read one 10-K per company. They do not show what happens if the values of one period come
+>   from several filings.
+> - The Notes reader keeps only some groups of `cal.tsv`. It can drop a role that case 3 needs, and a role of a note that
+>   case 1 needs. So these two parts also need STA-1234.
+
+The cases:
 
 1. **Nested line.** If a line lies below another line of the breakdown in one role, leave out the lower one. Any role
    counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role. Both
@@ -3138,28 +3150,15 @@ step:
      is then also multiplied by the sign of this element in the start.
 
 - A line that is left out has no row and is no term of the other line, and its children do not take its place. Its concept
-  keeps its value in silver and in the company file. In case 3, the amount is in the start, and the other line of the
+  keeps its value in silver. In case 3, the amount is in the start, and the other line of the
   step no longer hides it.
-- **The mark.** Gold has no linkbase. So the standardize filing step writes one finding `RepeatedLine` per line and
-  period ([`silver_layer.md`](../sec/design/pipeline/silver_layer.md), "`findings`"). Gold writes it as `repeated` to
-  the company file, and [`gold/DESIGN.md`](../gold/DESIGN.md), "Statement Layouts", says what each reader does with it.
-- **One mark per line.** In the layout of its template, a line that the rule can leave out is a term of one group only.
-  So the mark needs no group. A test must check this for each template that uses the rule.
-- **Checks.** The roll-up checks compute the same other lines, so they also leave out a marked line. If not, the lines
-  of Pebblebrook give a false `NegativeOther`.
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
   the assets of a broker-dealer from 14% to 26%.
 - **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, the nested-line
   rule can leave out a correct line.
-- **Two filings.** The values of one period can come from two filings. The linkbase of the filing that gives the value of
-  the total, or of the start, decides. The finding needs a value of the line in this filing too. If the other filing uses
-  other elements, cases 1 and 3 do not find the overlap.
-- **Derived quarter.** Such a quarter is a longer value minus a shorter one. The mark of the longer value of the start
-  decides, such as the one of the 10-K for a fourth quarter. So the quarter and the year agree.
-- **Known limit: a year with two linkbases.** If only the 10-K puts the line below the start, the year and the fourth
-  quarter leave it out, and the first three quarters keep it. The other lines of the four quarters then do not add up to
-  that of the year.
+- **Known limit: several filings.** The values of one period can come from two filings, and a derived quarter needs two values.
+  Their linkbases can place a line differently. The rule does not say which filing counts.
 - **Known limit: a part of a statement sum.** If only some elements of the sum lie below the start, the sum stays, and
   this part counts twice.
 - **Known limit: no arcs.** If the linkbase places nothing below the start, case 3 finds no overlap. This holds for TOP
@@ -3357,12 +3356,14 @@ The groups of the broker-dealer template:
 - **Costs inside `NetRevenue`.** Case 3 of "Overlapping lines" leaves out one line in the 10 10-Ks: `ClearingExpense` of
   StoneX. Its linkbase takes four costs from the gross profit of 4,126.9 million USD: interest of 1,402.7 and 77.8,
   clearing fees of 382.2, and commissions of 211.4. This gives the net revenue of 2,052.8
-  (0000913760-25-000196). So the clearing fees have no row, and the value keeps its place in the company file with the mark.
+  (0000913760-25-000196). So the rule gives the clearing fees no row, and the value stays in silver.
   - The 382.2 and the 211.4 are negative amounts in "Other revenue", the other line of `broker-net-revenue`.
   - Every role of the 10 linkbases was checked. No other line of `broker-pretax-income` lies below the element of
     `NetRevenue` with the sign of the step.
   - The three 10-Qs of fiscal year 2026 (0000913760-26-000017, 0000913760-26-000031, and 0000913760-26-000038) put the
     clearing fees below the net revenue too.
+- **Overlapping assets.** Case 1 leaves out one line in the 10 10-Ks: `TradingAssets` of LPL, 76.1 million USD. A note puts it
+  below `ShortTermInvestments` of 91.5.
 - **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
   has no current subtotals.
 - **Checks.** Each holds on the 10-Ks with both values:
@@ -3440,22 +3441,21 @@ The values of StoneX for fiscal year 2025, in million USD. The nine months are i
 | `PretaxIncome` | 408.8 | 299.6 | 109.2 |
 | Other line | −480.6 | −340.8 | −139.8 |
 
-The nine months and the fourth quarter add up to the year in each row. Without the mark on the fourth quarter, its other
-line is −30.8, and the sum is wrong by 109.0.
+The nine months and the fourth quarter add up to the year in each row. If only the fourth quarter keeps the clearing fees,
+its other line is −30.8, and the sum is wrong by 109.0. STA-1234 decides which filing counts for a derived quarter.
 
-The tests of the rule need these filed values of fiscal year 2025, in million USD:
+The tests of the rule read one filing each, and need these filed values of fiscal year 2025, in million USD:
 
 | Case | Input | Expected |
 | ---- | ----- | -------- |
 | Regression: a cost below the start, with the weight −1 | StoneX, 0000913760-25-000196 | `ClearingExpense` has no row, and the other line is −480.6. Without the rule, it is −98.4 |
-| The value of a line that is left out | StoneX | Silver and the company file hold `ClearingExpense` of 382.2, and its mark is `true` |
-| A derived quarter | StoneX, the year and the nine months of the table above | The fourth quarter has the mark of the year, and its other line is −139.8 |
+| The value of a line that is left out | StoneX | Silver holds `ClearingExpense` of 382.2 |
 | A cost below the start only in a note, in a role with fewer elements than another role | A made-up linkbase | The cost goes |
 | A start from a sum of two elements, with a cost below the second one and the weight −1 | A made-up linkbase | The cost goes |
 | A nested line | Pebblebrook. A note puts `OperatingLeaseRightOfUseAsset` below the real estate | The lease assets go, and the lines are not more than `Assets` |
 | A nested line that the balance sheet adds beside the other one | Victory Capital, 0001193125-26-077057. A note puts the cash of 163.7 below `OtherReceivables` of 4.8 | With a line for each, both stay |
 | A cost beside the start | Jefferies. Only its interest expense is below the start | `ClearingExpense` of 489.2 stays, and the other line is −1,398.7 |
-| A start without arcs | TOP Financial | Each line stays, without a mark |
+| A start without arcs | TOP Financial | Each line stays |
 | A cost through a subtotal, and a line below the start with the other sign | Made-up linkbases | The first goes, and the second stays |
 | A statement sum with one element below the start and one beside it | A made-up linkbase | The sum stays |
 

@@ -345,8 +345,8 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
    decision 2 adds both side by side. A line outside the sum of the total, in the role of decision 2, goes only if the
    lines are more than the total.
    **A step leaves out a line that its start already holds.** The line lies below an element of the start, in any
-   role, with the sign of the step. The value stays in silver and in the company file, with a mark per period. A
-   derived quarter takes the mark of its longer value.
+   role, with the sign of the step. The value stays in silver. The rule reads one filing. [STA-1234](https://linear.app/state-machine/issue/STA-1234),
+   accessed 2027-01-02, designs how its result reaches gold and a reader.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
@@ -476,7 +476,10 @@ hold the script.
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
-- Silver must store which lines a breakdown or a step leaves out, because gold has no linkbase.
+- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. STA-1134 must not ship the lines of
+  real estate and the broker-dealer before STA-1234 is built.
+- The measurements of decision 3 read one 10-K per company. The Notes reader keeps only some groups of `cal.tsv`, so it can
+  drop a role that the rule needs. STA-1234 decides both points.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.
