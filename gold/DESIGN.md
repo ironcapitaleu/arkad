@@ -373,8 +373,9 @@ filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
 2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
 
 **Planned:** the template of a company changes only after two annual filings in a row agree (ADR 0142,
-Amendment 4). In step 2, the newest annual filing counts whose next older annual filing has the same
-template. If no two agree, the newest annual filing counts.
+Amendment 4). Of the annual filings with one period of report, only the one filed last counts. In step
+2, the newest of them counts whose next older one has the same template. If no two agree, the newest
+one counts. The template of a segment keeps the two steps above.
 
 Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
 template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
@@ -449,7 +450,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs seven more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs more metrics. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -464,16 +465,17 @@ fixtures.
 
 #### Metrics of Each Template
 
-> **Status:** decided for STA-845. The build does not compute these metrics yet. They raise
+> **Status:** decided for STA-845, STA-880, and STA-1120. The build does not compute these metrics yet. They raise
 > `schema_version` of the company files and of `screener.json` to 5.
 
-A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
+A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
+`net_interest_income_to_assets`, `expense_ratio`, and `net_investment_income_yield`. A
 company with another template has `null`. "Every company" includes a company without a template.
 
 | Metric | Value | Templates |
 | ------ | ----- | --------- |
 | `return_on_equity` | `NetIncome` over the mean of `Equity` at the period end and at the end 355 to 375 days earlier | every company |
-| `pretax_margin` | `PretaxIncome` over `Revenue` | every company |
+| `pretax_margin` | `PretaxIncome` over `Revenue`, and over `NetRevenue` for a `broker_dealer` | every company except `lender` and `investment_fund` |
 | `efficiency_ratio` | `NoninterestExpense` over net revenue | `bank` |
 | `provision_share` | `ProvisionForCreditLosses` over net revenue | `bank` |
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
@@ -492,7 +494,8 @@ company with another template has `null`. "Every company" includes a company wit
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
   efficiency ratio means low costs.
-- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0. For example, a bank without `LoansNet` has no
+- **Missing input.** A metric is `null` if an input is `null`, or if its denominator is 0. No missing line counts as 0, except in `ffo` and
+  `book_value_per_share`. For example, a bank without `LoansNet` has no
   `loans_to_deposits`.
 - **`return_on_equity`** is a rate of a year, so the `quarterly` block has `null`. The screener gives
   the TTM value. If equity is 0 or negative at one of the two ends, the value is `null`.
@@ -504,27 +507,44 @@ company with another template has `null`. "Every company" includes a company wit
 - **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
   the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
   estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
-  `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
-  exception to "Missing input". The value is `null` in three cases:
+  `RealEstateGains` counts as 0, because 114 and 87 of 210 10-Ks report no such line. The value is `null` in three cases:
   - `NetIncome` or `RealEstateDepreciation` has no value.
   - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
-  - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
+  - The other line of `real-estate-net-income` is positive and above 10% of `Revenue`. It can hold a gain without a
+    name. A negative other line holds costs, and does not remove the value.
 
-  Of 210 10-Ks, 196 have both inputs. The second case removes 38, and the third one 12, so 146 get a value.
+  Of 210 10-Ks, 196 have both inputs. The second case removes 39, and the third one 11, so 146 get a value. The exact
+  limit matters little: at 5%, the third case removes 12, and at 20% it removes 8.
+- **Margins of a broker-dealer.** `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their TTM columns divide by
+  `NetRevenue`. `gross_margin` and `operating_margin` are `null`, as for a bank. `Revenue` of StoneX holds
+  132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
+  `NetRevenue`.
+- **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
+  expense. For the others, `NetRevenue` is before it, so their ratio is too low against the first four.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
-- **The six metrics of a lender and of an investment fund** are decided for STA-1120. STA-1134 builds them, after the
-  lines of STA-1129 and STA-1130. A metric is `null` if an input is missing, with one exception: a missing
-  `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding` above 0.
-  Gold never computes `net_asset_value_per_share`. The three metrics with a mean are rates of a year,
-  so the `quarterly` block has `null`, as for `return_on_equity`. If `Equity` is 0 or negative, `liabilities_to_equity`,
-  `expense_ratio`, and `net_investment_income_yield` are `null`.
-- **`liabilities_to_equity`, not debt to equity.** 24 of 113 lenders and finance companies get no
+- **Margins of a lender and a fund.** `gross_margin`, `operating_margin`, `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their
+  TTM columns are `null`. 21 lenders report both `Revenues` and net interest income. In 8 of them, `Revenues` is below the interest income, so it is after
+  interest expense. In 9, it is at least the interest income. Only 12 of 296 funds report `Revenues`. A `finance_company` keeps the
+  margins, and its `Revenue` is before interest expense.
+- **The six metrics of a lender and of an investment fund** read values with these signs. Interest expense and `FundExpenses` are positive
+  costs. `NetInterestIncome` and `NetInvestmentIncome` are negative if the costs are higher than the income. SPDR Gold Trust has
+  no income, so its yield is the negative of its expense ratio.
+  - STA-1134 builds them, after the lines of STA-1129 and STA-1130. They are on the company page only.
+  - A missing `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding`
+    above 0. Otherwise the value is `null`.
+  - Gold never computes `net_asset_value_per_share`.
+  - The three metrics with a mean are rates of a year, so the `quarterly` block has `null`, as for `return_on_equity`.
+  - If `Equity` is 0 or negative at an end that the metric reads, `liabilities_to_equity`, `expense_ratio`, and
+    `net_investment_income_yield` are `null`.
+- **`liabilities_to_equity`, not debt to equity.** 25 of 113 lenders and finance companies get no
   `Borrowings`, and the debt of a securitization trust often has an extension element. `Liabilities` has a value in every
-  10-K of the 113. So the ratio is a little higher than debt to equity, and its definition is the same for each lender.
+  10-K of the 113. The ratio is higher than debt to equity, and its definition is the same for each lender.
 - **A finance company has no `net_interest_income_to_assets`.** It reports no net interest income. `pretax_margin` and
   `return_on_equity` describe its earnings.
 - **`expense_ratio`** holds the interest on borrowings, because `FundExpenses` does. A fund with debt has a high value.
+- **Two bases in `expense_ratio`.** `FundExpenses` is after waivers in 108 funds. In 137 others, it can be before a waiver, so their ratio is
+  then too high against the first group.
 - **`book_value_per_share`** subtracts the book value of the preferred stock. A filer such as AGNC can subtract the
   liquidation preference in its own figure, so the two can differ.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
@@ -595,7 +615,7 @@ The screener gets these columns. It fills them by the same rules:
 | `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue` |
 
 `provision_share` and `investment_income_share` are on the company page only. The screener keeps
-`pretax_margin_ttm` for every template.
+`pretax_margin_ttm` for every template except `lender` and `investment_fund`.
 
 #### Quarters From Year-to-Date Values
 

@@ -77,6 +77,10 @@ innermost_concepts! {
         CashAndDueFromBanks => "Cash and Due from Banks",
         /// Interest-bearing deposits of a bank at other banks, including the central bank.
         InterestBearingDepositsInBanks => "Interest-Bearing Deposits in Banks",
+        /// Interest-bearing deposits of a bank at other banks that the bank does not count as cash. A
+        /// date has this value or the one of [`InterestBearingDepositsInBanks`](Self::InterestBearingDepositsInBanks),
+        /// never both.
+        DepositsOutsideCash => "Interest-Bearing Deposits Outside Cash",
         /// Debt securities that are available for sale, at fair value.
         AvailableForSaleSecurities => "Securities Available for Sale",
         /// Debt securities that are held to maturity, after the allowance for credit losses. If the
@@ -209,7 +213,10 @@ impl Placed for BalanceSheetConcept {
             Self::CashAndDueFromBanks | Self::InterestBearingDepositsInBanks => {
                 Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus)
             }
-            Self::AvailableForSaleSecurities | Self::HeldToMaturitySecurities | Self::LoansNet => {
+            Self::DepositsOutsideCash
+            | Self::AvailableForSaleSecurities
+            | Self::HeldToMaturitySecurities
+            | Self::LoansNet => {
                 Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus)
             }
             Self::Deposits => {
@@ -504,6 +511,10 @@ mod tests {
             (
                 BalanceSheetConcept::InterestBearingDepositsInBanks,
                 Placement::child(BalanceSheetGroup::BankCash.name(), Weight::Plus),
+            ),
+            (
+                BalanceSheetConcept::DepositsOutsideCash,
+                Placement::child(BalanceSheetGroup::BankAssets.name(), Weight::Plus),
             ),
             (
                 BalanceSheetConcept::AvailableForSaleSecurities,

@@ -86,7 +86,8 @@ pub enum Finding {
     Gap {
         /// The entity the series is about.
         entity: EntityId,
-        /// The standard concept of the series.
+        /// The standard concept of the series. For the deposits of a bank, inside or outside its cash, it is
+        /// `InterestBearingDepositsInBanks`.
         concept: CanonicalElementKind,
         /// The unit of the series.
         unit: Unit,
