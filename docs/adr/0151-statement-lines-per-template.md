@@ -496,13 +496,14 @@ meaning in many of these filings.
 2. A lender without net interest income that reports `Revenues` gets the template `finance_company`. Its step leads from
    `Revenue` to `PretaxIncome`, and `InterestExpense` is a term of it. It has the balance sheet and the cash flow of a lender.
 3. Business development companies and commodity trusts share the template `investment_fund`.
-4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` is a
-   statement sum too, also for a broker-dealer. There, no value changes. So are the loans made and the loans collected of a lender.
+4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` and the loans
+   made and collected of a lender are statement sums too. A broker-dealer also uses the first one, and no value changes there.
 5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order. A step leaves
    out a line that its start holds, and then a line that holds an amount of its start. A step and a breakdown leave out a line that another
    line of the group holds. If its lines are still more than the total by over 0.5%, a breakdown leaves out each line of a note. Any role
    of the linkbase can show that one amount holds another, if the signs agree. But two amounts that the statement role adds
-   side by side never hold each other. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
+   side by side never hold each other. In Amendment 8, this condition limits only a breakdown. Here it limits the rule for a step too: a cost that
+   only a note places below the start stays if the statement adds the two side by side. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
 
 A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
 servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
@@ -587,7 +588,10 @@ hold the script.
   kinds within one year. If more than 10% do, the template changes too often, and the choice needs a new look.
 - **Consequence.** `Template` gets a twelfth value, and two rules join those of ADR 0142 (its Amendment 5). Both enums of `template` in the contract of gold get the
   value too. A reader takes the layout from `layouts.json`, so it needs no new code to draw it.
-- **Consequence.** `statement_layout` must accept a step that starts below `Revenue`.
+- **Consequence.** `statement_layout` must accept a step that starts below `Revenue`. STA-1130 also changes it to join two steps with the same
+  parent and start, `operating-cash-flow` and `fund-operating-cash-flow`.
+- **Consequence.** A group has no statement role if its parent has no filed value, or if the linkbase places nothing below it. Then the condition for two amounts side by
+  side protects no line. This holds for the steps of 31 of 105 lenders and finance companies, and of 23 of 220 funds.
 - **Consequence.** In 8 of the 113 lenders and finance companies and in 17 of the 296 funds, decision 5 leaves out a line with an amount. `layouts.json` shows each
   group of a template as soon as the crate lists it in `own_groups()`, and it cannot show this. So STA-1129 and STA-1130 can add the concepts and the rule, but not the groups of
   the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
