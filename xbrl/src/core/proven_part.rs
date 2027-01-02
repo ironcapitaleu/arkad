@@ -897,6 +897,12 @@ pub(super) fn names_other_owners(line: &ConceptName, labels: &LineLabels) -> boo
     names_one_of(line, labels, &OTHER_OWNERS)
 }
 
+/// Returns `true` if the name or a label of `line` holds a text of [`NONCONTROLLING_OWNERS`]. Unlike [`names_other_owners`], the
+/// word subsidiary alone does not count.
+pub(super) fn names_noncontrolling_owners(line: &ConceptName, labels: &LineLabels) -> bool {
+    names_one_of(line, labels, &NONCONTROLLING_OWNERS)
+}
+
 /// Returns `true` if the name or a label of `line` holds a text of `words`.
 fn names_one_of(line: &ConceptName, labels: &LineLabels, words: &[&str]) -> bool {
     std::iter::once(line.local_name())
