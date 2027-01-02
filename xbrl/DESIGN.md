@@ -1116,15 +1116,18 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
 Some filers print the earnings per share in cents and report the printed number with the unit dollars per share. Wise reports 48.92
 USD per share for the year to March 2026 (0001193125-26-282911). `core::cents_per_share::convert_cents` divides such an amount by 100
 ([ADR 0222](../docs/adr/0222-the-income-proves-an-amount-per-share-in-cents.md)). It runs after the rule of the share classes, and
-needs three things:
+needs five things:
 
 - One hundredth of the amount, times the average number of shares, gives an income of the same period and currency. The gap is at most
   the rounding of the income plus half a cent per share. The net income of the parent and the income available to common
   shareholders count. The basic amount needs the basic shares, and the diluted amount needs the diluted ones.
-- The amount itself, times the shares, gives no such income. PAVmed reports a right loss of 4.42 USD per share, and one hundredth of
+- The amount itself, times the shares, gives no such income. PAVmed reports a correct loss of 4.42 USD per share, and one hundredth of
   it fits its net income by chance.
-- The filed amount is at least 1, because half a cent per share proves nothing about less than one cent. It is no amount of a class of
-  shares.
+- The filed amount is at least 1, because half a cent per share proves nothing about less than one cent.
+- None of these incomes and numbers of shares has a conflict in the period.
+- The amount is no amount of a class of shares.
+
+One filed amount has one scale. If the basic and the diluted amount come from the same fact, the proof for one of them holds for both.
 
 #### Revenue of Banks, Utilities, and Producers
 

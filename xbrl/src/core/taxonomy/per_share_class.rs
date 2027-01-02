@@ -27,6 +27,7 @@ pub trait PerShareClassRules: Taxonomy {
 /// The rule that takes the value of a class of shares as one standard concept.
 ///
 /// [`add_class_values`](crate::core::per_share_class::add_class_values) applies it.
+/// [`convert_cents`](crate::core::cents_per_share::convert_cents) reads its incomes and its average numbers of shares.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct PerShareClassRule {
     /// The standard concept.

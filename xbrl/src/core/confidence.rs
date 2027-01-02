@@ -22,7 +22,7 @@ pub enum Confidence {
     /// - An ESEF anchor, in a planned `ifrs` plug-in.
     Synonym,
     /// Tier 3: Derived from other standardized values by an accounting identity or a period identity. A filed amount with a
-    /// sign that such an identity reverses is also derived.
+    /// sign that such an identity reverses is also derived. So is an amount per share that the income proves to be in cents.
     Derived,
     /// Tier 4: Computed as a sum along the calculation tree of a plug-in, or as the line total of a
     /// plug-in, or as the sum of the members that cover the company, or as a line of the balance sheet less a filed

@@ -27,10 +27,12 @@ The same filing holds the income and the number of shares. Together they give th
    available to common shareholders count.
 2. **The amount itself, times the shares, must give no such income.** Then the filer uses the unit that it names.
 3. **The gap is at most the rounding of the income plus half a cent per share, and the filed amount is at least 1.** Some filers round
-   to whole cents. Half a cent per share proves nothing about less than one cent. Each amount decides for itself: the basic one needs the
-   basic shares, and the diluted one needs the diluted ones.
-4. **The value has its own rule,** `us-gaap/cents/earnings-per-share-basic@1` or the same for the diluted amount. The reader of a company
-   file sees that the amount is not the filed one.
+   to whole cents. Half a cent per share proves nothing about less than one cent. The basic amount needs the
+   basic shares, and the diluted one needs the diluted ones. A conflict on one of these lines stops the rule for the period.
+4. **Each filed amount decides for itself, and one filed amount has one scale.** If the basic and the diluted amount come from the same
+   fact, the proof for one of them holds for both. No decision holds for the whole filing.
+5. **The value has its own rule,** `us-gaap/cents/earnings-per-share-basic@1` or the same for the diluted amount. Only silver shows the
+   rule. The company file has no provenance for earnings per share, so its reader does not see the conversion.
 
 ## Options Considered
 
@@ -38,18 +40,21 @@ Measured on 2027-01-02 on the Notes files `2026_01` to `2026_06`:
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the income and the shares decide** | Changes 41 amounts in 9 filings of 7 companies |
-| B: as A, without decision 2 | Also changes two right amounts of PAVmed (CIK 0001624326), a loss of 4.42 USD per share. They divide the loss available to common shareholders. One hundredth fits the net income, which leaves out the preferred dividends, by chance (0001437749-26-017121) |
+| **A (chosen): the income and the shares decide** | Changes 44 amounts in 9 filings of 7 companies |
+| B: as A, without decision 2 | Also changes two correct amounts of PAVmed (CIK 0001624326), a loss of 4.42 USD per share. They divide the loss available to common shareholders. One hundredth fits the net income, which leaves out the preferred dividends, by chance (0001437749-26-017121) |
 | C: as A, without the minimum of 1 | Also changes 75 amounts of less than 1, such as a loss of 0.05 USD per share |
-| D: a label of the filer that names cents | Finds 14 of the 41 amounts, those of Wise and Cuprina. Canaan names cents only in the heading above the two lines |
-| E: no rule | Shows a profit of 48.92 USD per share for Wise |
+| D: a label of the filer that names cents | Finds 14 of the 44 amounts, those of Wise and Cuprina. Canaan names cents only in the heading above the two lines |
+| E: one decision for the whole filing | Also divides the correct amounts of National Research for 2023 and 2024, such as 1.26 USD per share. The same filing reports 2025 in cents (0001437749-26-007002) |
+| F: no rule | Shows a profit of 48.92 USD per share for Wise |
 
-All 41 amounts were read one by one. In each one, the filed amount is 100 times the income per share.
+All 44 amounts were read one by one. In each one, the filed amount is 100 times the income per share.
 
 ## Consequences
 
 - The companies are Wise, Canaan, Cuprina, Fenbo, Ultralife, Magnolia Bancorp, and National Research.
-- A converted value has no provenance in the company file, because the filed fact is not equal to it.
+- These amounts stay as filed: an amount below 1, a period without the average shares or the income, and an amount of a class of shares.
+  The 9 filings hold no such amount in cents. Their other earnings per share are four correct amounts of National Research and two zeros
+  of Magnolia Bancorp.
 - The comparison read the earnings per share of each benchmark company. No score falls, and no correct figure changes.
 - `TRANSFORM_VERSION` goes to 98. Stored units get the values only after a full replay.
 

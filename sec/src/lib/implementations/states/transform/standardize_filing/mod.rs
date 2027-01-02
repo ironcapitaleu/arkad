@@ -656,10 +656,9 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    #[tokio::test]
-    async fn should_divide_the_earnings_per_share_by_100_when_the_income_proves_that_they_are_in_cents()
-     {
-        // The amounts of Wise for the year to March 2026, 0001193125-26-282911, on the dates of a quarter.
+    /// Returns a filing with the earnings per share of Wise in cents, for the year to March 2026, 0001193125-26-282911, on the dates of
+    /// a quarter.
+    fn earnings_per_share_in_cents() -> ParsedFiling {
         let in_unit = |mut fact: AsIsFact, unit: &str| {
             fact.unit = Some(
                 Unit::from_str(unit)
@@ -667,7 +666,7 @@ mod tests {
             );
             fact
         };
-        let input = quarterly_report(
+        quarterly_report(
             "7389",
             vec![
                 in_unit(since(7, "EarningsPerShareBasic", "48.92"), "USD/shares"),
@@ -681,7 +680,36 @@ mod tests {
                 ),
                 since(7, "NetIncomeLoss", "498700000"),
             ],
-        );
+        )
+    }
+
+    #[tokio::test]
+    async fn should_divide_the_shared_diluted_amount_by_100_when_the_basic_shares_prove_cents() {
+        // Magnolia Bancorp for 2025, 0000927089-26-000033, reports one amount for both and only basic shares.
+        let filing = earnings_per_share_in_cents();
+        let line_labels = LineLabels::from_iter([(
+            filing.facts[0].concept.clone(),
+            "Earnings per common share, basic and diluted".to_owned(),
+        )]);
+        let input = ParsedFiling {
+            line_labels,
+            ..filing
+        };
+
+        let expected_result = vec![(
+            "us-gaap/cents/earnings-per-share-diluted@1".to_owned(),
+            BigDecimal::new(4892.into(), 4),
+        )];
+
+        let result = values_of(input, PerShareConcept::EarningsPerShareDiluted.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_divide_the_earnings_per_share_by_100_when_the_income_proves_that_they_are_in_cents()
+     {
+        let input = earnings_per_share_in_cents();
 
         let expected_result = vec![(
             "us-gaap/cents/earnings-per-share-basic@1".to_owned(),

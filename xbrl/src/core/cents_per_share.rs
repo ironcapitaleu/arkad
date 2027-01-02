@@ -9,6 +9,7 @@ use bigdecimal::{BigDecimal, One};
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
+use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::fact::{Decimals, Dimensions};
@@ -28,18 +29,23 @@ const PLACES_OF_CENTS: i32 = 2;
 /// Divides each amount per share by 100 if the filing proves that the filer reports it in cents.
 ///
 /// Only values without a scope count. None of them has dimensions, because the resolution of aliases gives an amount per share only
-/// for the whole company. The income is one of [`PerShareClassRule::incomes`], and the number of
-/// shares is the first of [`PerShareClassRule::average_shares`] with a value, both for the same period. An amount is in cents if
-/// all of these hold:
+/// for the whole company. The income is one of [`PerShareClassRule::incomes`], and the number of shares is the first of
+/// [`PerShareClassRule::average_shares`] with a value, both for the same period. An amount is in cents if all of these hold:
 ///
 /// 1. One hundredth of it, times the average number of shares, gives an income in the same currency. The gap can be as large as the
 ///    rounding of the income plus half a cent per share.
-/// 2. The amount itself, times the shares, gives no income, also within this gap. For example, `PAVmed` reports a right loss of 4.42
+/// 2. The amount itself, times the shares, gives no income, also within this gap. For example, `PAVmed` reports a correct loss of 4.42
 ///    USD per share. It divides the loss available to common shareholders, and its net income fits one hundredth by chance
 ///    (0001437749-26-017121).
-/// 3. The filer reports at least one whole cent, as the number 1. Half a cent per share proves nothing about a smaller amount.
+/// 3. The filed amount is at least 1, which is one cent. Half a cent per share proves nothing about a smaller amount.
+/// 4. None of these incomes and numbers of shares has a conflict in the period. A blocked income can be the one that disproves the
+///    cents.
 ///
-/// So the income and the shares of the filing decide, and no label does. A missing line or a conflict leaves the amount as filed.
+/// So the income and the shares of the filing decide, and no label does. Without the shares or without any income, the amount stays as
+/// filed.
+///
+/// One filed amount has one scale. If the basic and the diluted amount come from the same fact, the proof for one of them holds for
+/// both.
 ///
 /// For example, Wise reports 48.92 USD per share for the year to March 2026, with a net income of 498.7 million USD and 1,019.5
 /// million shares (0001193125-26-282911). The amount is 0.4892 USD.
@@ -56,13 +62,24 @@ pub fn convert_cents(
         findings,
     } = resolved;
     for plugin in registry.attached_per_share_class_rules() {
-        for rule in plugin.per_share_class_rules() {
-            candidates
-                .iter_mut()
-                .filter(|candidate| candidate.concept == rule.element)
-                .filter(|candidate| is_in_cents(candidate, rule, copies).unwrap_or(false))
-                .for_each(divide);
-        }
+        let rules = plugin.per_share_class_rules();
+        let rule_of =
+            |candidate: &Candidate| rules.iter().find(|rule| rule.element == candidate.concept);
+        let in_cents: Vec<_> = candidates
+            .iter()
+            .filter(|candidate| {
+                rule_of(candidate)
+                    .and_then(|rule| is_in_cents(candidate, rule, copies))
+                    .unwrap_or(false)
+            })
+            .map(|candidate| candidate.inputs.clone())
+            .collect();
+        candidates
+            .iter_mut()
+            .filter(|candidate| {
+                rule_of(candidate).is_some() && in_cents.contains(&candidate.inputs)
+            })
+            .for_each(divide);
     }
     FilingCandidates {
         candidates,
@@ -87,6 +104,22 @@ fn is_in_cents(
     }
     let key = PeriodKey::of_candidate(candidate);
     let whole = Dimensions::default();
+    let has_conflict = |concept: &ConceptName| {
+        copies.conflicts.iter().any(|ranks| {
+            ranks[0].concept == *concept
+                && ranks[0].context.entity == key.entity
+                && ranks[0].context.period == key.period
+                && ranks[0].context.dimensions == whole
+        })
+    };
+    if rule
+        .incomes
+        .iter()
+        .chain(&rule.average_shares)
+        .any(has_conflict)
+    {
+        return None;
+    }
     let is_currency_of_key = |unit: &Unit| unit.numerator() == key.unit.numerator();
     let shares = rule
         .average_shares
@@ -135,7 +168,7 @@ mod tests {
 
     use super::*;
     use crate::core::alias::resolve_aliases;
-    use crate::core::concept::{ConceptName, NamespaceFamily};
+    use crate::core::concept::NamespaceFamily;
     use crate::core::dedup::more_precise;
     use crate::core::fact::{AsIsFact, FactValue};
     use crate::core::per_share_class::add_class_values;
@@ -241,6 +274,41 @@ mod tests {
         ];
 
         let expected_result = amount("-4.42", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_the_income_that_disproves_cents_has_a_conflict() {
+        // PAVmed for March 2026, 0001437749-26-017121, with a second loss available to common shareholders.
+        let mut facts = vec![
+            row(BASIC, "-4.42", PER_SHARE, 2),
+            row(NET_INCOME, "-60000", "USD", -4),
+            row(AVAILABLE_INCOME, "-6988000", "USD", -3),
+            row(BASIC_SHARES, "1580788", "shares", 0),
+        ];
+        let mut copy = row(AVAILABLE_INCOME, "-5000000", "USD", -3);
+        copy.copy_rank = 1;
+        facts.push(copy);
+
+        let expected_result = amount("-4.42", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_divide_the_amount_by_100_when_it_is_one_cent() {
+        let facts = vec![
+            row(BASIC, "1", PER_SHARE, 0),
+            row(NET_INCOME, "1000000", "USD", 0),
+            row(BASIC_SHARES, "100000000", "shares", 0),
+        ];
+
+        let expected_result = amount("0.01", IN_CENTS);
 
         let result = amount_of(&facts);
 
