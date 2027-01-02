@@ -481,7 +481,7 @@ company with another template has `null`. "Every company" includes a company wit
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
 | `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
-| `ffo` | `NetIncome` plus `RealEstateDepreciation` plus `RealEstateImpairment` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
+| `ffo` | `NetIncome` plus `DepreciationExpense` plus `ImpairmentExpense` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
 | `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
 | `fuel_share` | `FuelAndPurchasedPower` over `Revenue` | `utility` |
 | `operations_ratio` | `OperationsAndMaintenance` over `Revenue` | `utility` |
@@ -504,10 +504,10 @@ company with another template has `null`. "Every company" includes a company wit
   Presurance Holdings has a ratio above 0.8.
 - **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
   the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
-  estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
+  estate. So the two can differ, and the page must say "estimate". A missing `ImpairmentExpense` or
   `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
   exception to "Missing input". The value is `null` in three cases:
-  - `NetIncome` or `RealEstateDepreciation` has no value.
+  - `NetIncome` or `DepreciationExpense` has no value.
   - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
   - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
 

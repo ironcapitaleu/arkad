@@ -457,8 +457,8 @@ The options for the debt, as the median other share of `Liabilities`:
 
 - The median other share after the lines is 9%, 8%, and 22% for `Assets`, and 14%, 11%, and 24% for `Liabilities`.
 - The second root can also give `Borrowings` to real estate companies and broker-dealers that had none. No one counted them.
-- `DepreciationExpense` and `RealEstateDepreciation` overlap in meaning, and so do `PropertyImpairment` and `RealEstateImpairment`. Silver then
-  holds an amount twice, as option B of the shared lines in Amendment 8. One name for each pair is open.
+- `DepreciationExpense` and `ImpairmentExpense` are one concept each for real estate and these templates. The joined element lists change
+  none of the 196 and 96 values of the real estate 10-Ks.
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 

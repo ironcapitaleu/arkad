@@ -3124,9 +3124,9 @@ shows this in two cases, and the breakdown then leaves one line out:
 | `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `real-estate-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent`, `AccountsPayableAndOtherAccruedLiabilities` |
 | `LeaseIncome` | Rental revenue | `real-estate-revenue`, shared | +1 | flow | As for the insurer |
 | `PropertyCosts` | Property operating costs | `real-estate-net-income` | −1 | flow | Statement sum, see below |
-| `RealEstateDepreciation` | Depreciation and amortization | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `DepreciationExpense` | Depreciation and amortization | `real-estate-net-income` | −1 | flow | Statement sum, see below |
 | `SellingGeneralAdmin` | General and administrative | `real-estate-net-income`, shared | −1 | flow | As for every company |
-| `RealEstateImpairment` | Impairment | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `ImpairmentExpense` | Impairment | `real-estate-net-income` | −1 | flow | Statement sum, see below |
 | `InterestExpense` | Interest expense | `real-estate-net-income`, shared | −1 | flow | As for every company |
 | `RealEstateGains` | Gains on sales of real estate | `real-estate-net-income` | +1 | flow | Statement sum, see below |
 | `EquityMethodIncome` | Income of joint ventures | `real-estate-net-income` | +1 | flow | `IncomeLossFromEquityMethodInvestments` |
@@ -3142,8 +3142,8 @@ The elements of each statement sum:
 | ------- | -------- |
 | `Borrowings` | `DebtLongtermAndShorttermCombinedAmount`, `DebtAndCapitalLeaseObligations`, `LongTermDebt`, `LongTermDebtAndCapitalLeaseObligations`, `LongTermDebtNoncurrent`, `LongTermDebtCurrent`, `DebtCurrent`, `SecuredDebt`, `SecuredLongTermDebt`, `UnsecuredDebt`, `UnsecuredLongTermDebt`, `SeniorNotes`, `SeniorLongTermNotes`, `NotesPayable`, `NotesPayableCurrent`, `LongTermNotesPayable`, `OtherNotesPayable`, `NotesAndLoansPayable`, `LineOfCredit`, `LongTermLineOfCredit`, `LinesOfCreditCurrent`, `LoansPayable`, `LoansPayableToBank`, `LongTermLoansPayable`, `OtherLoansPayable`, `ConstructionLoan`, `ConvertibleDebt`, `ConvertibleNotesPayable`, `SubordinatedDebt`, `JuniorSubordinatedNotes`, `CommercialPaper`, `ShortTermBorrowings`, `OtherShortTermBorrowings`, `OtherLongTermDebt`, `OtherBorrowings`, `SecuredDebtRepurchaseAgreements`, `OtherSecuredFinancings`, `srt:BankLoans` |
 | `PropertyCosts` | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization`, `OtherCostOfOperatingRevenue`, `OperatingCostsAndExpenses`, `DirectOperatingCosts`, `DirectCostsOfLeasedAndRentedPropertyOrEquipment`, `CostOfOtherPropertyOperatingExpense`, `CostOfPropertyRepairsAndMaintenance`, `RealEstateTaxExpense`, `RealEstateTaxesAndInsurance`, `RealEstateInsurance`, `GeneralInsuranceExpense`, `UtilitiesOperatingExpense`, `OperatingLeaseExpense`, `OperatingLeaseInitialDirectCostExpenseOverTerm`, `OccupancyNet` |
-| `RealEstateDepreciation` | `DepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `CostOfGoodsAndServicesSoldDepreciationAndAmortization`, `CostDepreciationAmortizationAndDepletion`, `Depreciation`, `AmortizationOfIntangibleAssets`, `OtherDepreciationAndAmortization` |
-| `RealEstateImpairment` | `ImpairmentOfRealEstate`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `ImpairmentOfLongLivedAssetsHeldForUse` |
+| `DepreciationExpense` | `DepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `CostOfGoodsAndServicesSoldDepreciationAndAmortization`, `CostDepreciationAmortizationAndDepletion`, `Depreciation`, `AmortizationOfIntangibleAssets`, `OtherDepreciationAndAmortization`, `UtilitiesOperatingExpenseDepreciationAndAmortization`, `ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion`, `ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions`, `DepletionOfOilAndGasProperties` |
+| `ImpairmentExpense` | `ImpairmentOfRealEstate`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `ImpairmentOfLongLivedAssetsHeldForUse`, `ImpairmentOfOilAndGasProperties`, `ResultsOfOperationsImpairmentOfOilAndGasProperties`, `UtilitiesOperatingExpenseImpairments` |
 | `RealEstateGains` | `GainsLossesOnSalesOfInvestmentRealEstate`, `GainLossOnSaleOfProperties`, `GainLossOnDispositionOfAssets1`, `GainLossOnDispositionOfAssets`, `GainLossOnSaleOfPropertyPlantEquipment`, `GainLossOnDispositionOfRealEstateDiscontinuedOperations` |
 | `RealEstatePurchases` | `PaymentsToAcquireRealEstate`, `PaymentsToAcquireCommercialRealEstate`, `PaymentsToAcquireResidentialRealEstate`, `PaymentsToAcquireRealEstateHeldForInvestment`, `PaymentsToAcquireOtherRealEstate`, `PaymentsToAcquireRealEstateAndRealEstateJointVentures`, `PaymentsToAcquireAndDevelopRealEstate`, `PaymentsToAcquireLand`, `PaymentsToAcquireBuildings` |
 | `RealEstateImprovements` | `PaymentsForCapitalImprovements`, `PaymentsToDevelopRealEstateAssets`, `PaymentsForConstructionInProcess`, `PaymentsForTenantImprovements`, `PaymentsForLeasingCosts`, `PaymentsForLeasingCostsCommissionsAndTenantImprovements`, `PaymentsToAcquireProductiveAssets`, `PaymentsToAcquirePropertyPlantAndEquipment`, `PaymentsToAcquireOtherPropertyPlantAndEquipment`, `PaymentsToAcquireOtherProductiveAssets`, `PaymentsToAcquireFurnitureAndFixtures` |
@@ -3226,9 +3226,9 @@ The members in million USD, for the 10-K of 2025. An empty cell has no value:
 | `LeaseIncome` | 5,437.3 | 3,033.7 | 3,236.0 | 2,121.4 |
 | `Revenue` | 5,749.4 | 3,040.7 | 3,482.3 | 2,140.1 |
 | `PropertyCosts` | 428.8 | 1,120.9 | 1,335.1 | 277.5 |
-| `RealEstateDepreciation` | 2,524.2 | 913.4 | 912.1 | 627.1 |
+| `DepreciationExpense` | 2,524.2 | 913.4 | 912.1 | 627.1 |
 | `SellingGeneralAdmin` | 202.6 | 86.7 | 168.8 | 133.0 |
-| `RealEstateImpairment` | 471.3 | 1.3 | 85.8 | 9.5 |
+| `ImpairmentExpense` | 471.3 | 1.3 | 85.8 | 9.5 |
 | `InterestExpense` | 1,134.9 | 259.2 | 653.1 | 330.2 |
 | `RealEstateGains` | 177.6 | 335.7 | 176.7 | |
 | `EquityMethodIncome` | 13.3 | | −103.6 | 96.8 |
@@ -3353,7 +3353,7 @@ Their companies report one total of costs, and seldom a gross profit. So the inc
 | `CostOfSales` | Cost of sales | `total-costs` | +1 | flow | Statement sum, see below |
 | `SellingGeneralAdmin` | Administrative expense | `total-costs`, shared | +1 | flow | As for every company |
 | `TaxesOtherThanIncome` | Taxes other than income taxes | `total-costs` | +1 | flow | Statement sum, see below |
-| `DepreciationExpense` | Depreciation, depletion, and amortization | `total-costs` | +1 | flow | Statement sum, see below |
+| `DepreciationExpense` | Depreciation, depletion, and amortization | `total-costs`, shared | +1 | flow | As for real estate |
 | `TotalProperty` | Property, with utility plant and oil and gas property | `property` | +1 | balance | Statement sum, see below |
 | `CurrentPayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `combined-current-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrent`, only if the filing reports no `AccountsPayableCurrent` and no `AccruedLiabilitiesCurrent` |
 | `CurrentBorrowings` | Debt, current | `combined-current-liabilities` | +1 | balance | The elements of `Borrowings` below `LiabilitiesCurrent` |
@@ -3367,8 +3367,10 @@ The elements of each statement sum:
 | `TotalCosts` | `CostsAndExpenses`, `BenefitsLossesAndExpenses`, `UtilitiesOperatingExpense`, `OperatingExpenses`, `OperatingCostsAndExpenses`, `CostOfRevenue`, `CostOfGoodsAndServicesSold` |
 | `CostOfSales` | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization`, `UtilitiesOperatingExpenseProductsAndServices` |
 | `TaxesOtherThanIncome` | `ProductionTaxExpense`, `TaxesExcludingIncomeAndExciseTaxes`, `UtilitiesOperatingExpenseTaxes`, `TaxesOther`, `RealEstateTaxExpense` |
-| `DepreciationExpense` | The elements of `RealEstateDepreciation`, and `UtilitiesOperatingExpenseDepreciationAndAmortization`, `ResultsOfOperationsDepreciationDepletionAmortizationAndAccretion`, `ResultsOfOperationsDepreciationDepletionAndAmortizationAndValuationProvisions`, `DepletionOfOilAndGasProperties` |
 | `TotalProperty` | `PropertyPlantAndEquipmentNet`, `PublicUtilitiesPropertyPlantAndEquipmentNet`, `OilAndGasPropertySuccessfulEffortMethodNet`, `OilAndGasPropertyFullCostMethodNet` |
+
+`DepreciationExpense` and `ImpairmentExpense` have one list for all templates, in "Lines of Real Estate". The elements of utilities and of oil
+and gas companies in it change no value of the 210 real estate 10-Ks.
 
 The shared groups. All are open:
 
@@ -3506,7 +3508,7 @@ The template has the shared lines above and these:
 | `ProductionCosts` | Production costs | `oil-gas-costs` | +1 | flow | Statement sum: `ResultsOfOperationsProductionOrLiftingCosts`, `ProductionCosts`, `DirectOperatingCosts` |
 | `TransportationCosts` | Gathering and transportation | `oil-gas-costs` | +1 | flow | `ResultsOfOperationsTransportationCosts`, as a statement sum of one element |
 | `ExplorationExpense` | Exploration expense | `oil-gas-costs` | +1 | flow | Statement sum: `ExplorationExpense`, `ExplorationAbandonmentAndImpairmentExpense`, `ExplorationCosts`, `ResultsOfOperationsExplorationExpense`, `ResultsOfOperationsDryHoleCosts` |
-| `PropertyImpairment` | Impairment | `oil-gas-costs` | +1 | flow | Statement sum: `ImpairmentOfOilAndGasProperties`, `ResultsOfOperationsImpairmentOfOilAndGasProperties`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsHeldForUse`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `UtilitiesOperatingExpenseImpairments` |
+| `ImpairmentExpense` | Impairment | `oil-gas-costs`, shared | +1 | flow | As for real estate |
 | `PropertySaleProceeds` | Proceeds from sales of property | `oil-gas-investing-cash-flow` | +1 | flow | `ProceedsFromSaleOfOilAndGasPropertyAndEquipment`, `ProceedsFromSaleOfProductiveAssets`, `ProceedsFromSaleOfPropertyPlantAndEquipment` |
 
 The groups of the oil and gas template. All are open:
