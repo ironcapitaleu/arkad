@@ -122,8 +122,8 @@ Of the latest 10-Ks of 161 such companies, measured on 2027-01-02:
 
 | Option | Result |
 | ------ | ------ |
-| **A (chosen): the filed value only** | The file holds the gross profit that the company states, and no other |
-| B: no `GrossProfit`, as for a bank | 7 companies lose a correct filed figure |
+| **A (chosen): the filed value only** | 26 companies lose a derived value, and 7 of these values are correct. They are named below |
+| B: no `GrossProfit`, as for a bank | The 7 companies with a filed gross profit lose a correct figure |
 | C: also the derived value | National Fuel Gas shows a gross margin of 0.906284 |
 
 Consequence: a derived value that subtracts most costs goes too. Molina Healthcare loses a margin of 0.130718 for fiscal 2025, because its cost of
@@ -131,6 +131,7 @@ revenue holds its medical costs. The 10-K has no element for this figure.
 
 **When a derived gross profit is correct.** It is correct if the cost of revenue holds all direct costs of the company. Direct costs are the costs to make or deliver
 what it sells, such as production, energy, medical, and field costs. Depreciation, depletion, taxes, and administrative expenses do not count as direct costs here. A direct cost beside the cost of revenue does not count if it is less than 1% of it.
+A derived `OperatingExpenses` is correct if its gross profit is.
 An agent read the cost lines of the 26 income statements on 2027-01-02. 7 derived values are correct:
 
 | Company | Derived gross margin | Costs in the cost of revenue |
@@ -146,7 +147,12 @@ An agent read the cost lines of the 26 income statements on 2027-01-02. 7 derive
 If depletion and production taxes count as direct costs, the first four fail. In the other 19, a direct cost stands beside the cost of revenue, such as the operations of
 WEC Energy.
 
-**Open: the owner decides on these 7 before STA-1134 starts.** Either gold keeps a rule that derives them, or they go with the others.
+**No fixed rule finds these 7 yet.** One candidate derives the gross profit only if two conditions hold. The cost of revenue lies below an income total, and no direct cost of the fixed list of
+`TotalCosts` stands beside it. It sorts 19 of the 26 correctly. It drops the correct value of Molina Healthcare. It keeps the wrong values of
+Phoenix Energy One, Amplify, Matador, Gulfport, Berkshire Hathaway Energy, and National Fuel Gas. Their other costs stand under elements outside the list.
+
+**Open: the owner decides on these 7 before STA-1134 starts.** Either they go with the others, or STA-1134 first finds a fixed rule
+that derives only them.
 
 **A comparison comes before the change.** [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks for it before a
 present figure goes. STA-1134 compares `GrossProfit`, `OperatingExpenses`, and the gross margins of all companies of the three templates, with and without the

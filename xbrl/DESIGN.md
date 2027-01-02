@@ -4421,22 +4421,23 @@ and gas companies in it change no value of the 210 real estate 10-Ks. `Depreciat
 If only `CostOfRevenue` and `CostOfGoodsAndServicesSold` are left in step 4 of the statement sum, `TotalCosts` has no value. They are
 then one cost next to others, not the total. OGE Energy and Genie Energy report no total of costs, and so have none.
 
-`TotalCosts` also has no value if it leaves out a cost. This is so if an element with a value other than 0 meets all of these conditions:
+An element stands **beside the total** if it meets all of these conditions in the role that gives the sum:
 
-- It is in the fixed list below, or the words of the fuel rule count it or call it unclear (steps 1 to 4 of "Filed sum of the fuel" in "Lines of the Utility").
-- It lies below `OperatingIncomeLoss` in the role that gives the sum. An element of the sum also lies below it there.
-- It is no element that the sum adds, and it does not lie below one.
+- It has a value other than 0, and the calculation subtracts it from `OperatingIncomeLoss`.
+- An element of the sum also lies below `OperatingIncomeLoss`.
+- It is no element of the sum, and neither of the two lies below the other.
+
+If an element beside the total is in the fixed list, `TotalCosts` has no value, because it leaves out a cost. Any other element beside the total counts
+in no line of `TotalCosts`, such as an impairment or an extension element of the fuel rule.
 
 **The fixed list** holds the elements of these ten lines, without those of `TotalCosts`: `CostOfSales`, `SellingGeneralAdmin`, `TaxesOtherThanIncome`, `DepreciationExpense`,
-`FuelAndPurchasedPower`, `OperationsAndMaintenance`, `ProductionCosts`, `TransportationCosts`, `ExplorationExpense`, and `MedicalCosts`. The three templates
-use these lines, but the list is the same for every filing. `ImpairmentExpense` is not in the list. An impairment beside the total is a loss, as a gain on a
-sale is a gain, and the total of the filer is correct without it.
+`FuelAndPurchasedPower`, `OperationsAndMaintenance`, `ProductionCosts`, `TransportationCosts`, `ExplorationExpense`, and `MedicalCosts`. All of them are standard elements of US GAAP.
+The list is the same for every filing. `ImpairmentExpense` is not in it, because a total without an impairment is correct.
 
 **Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. The
-condition reads only the values and the calculation linkbase of the filing, not the value of the fuel line. The first of the three tickets adds the
-condition with the whole fixed list. STA-1131 adds the words of the fuel rule to it. The template decides only which lines a page and the company file show.
+first of the three tickets adds the condition with the whole fixed list. An element beside the total leaves the cost lines before "Overlapping lines" runs on them.
 
-ONE Gas for fiscal 2020 is such a case. Its statement shows 537.4 million USD of purchased gas beside a total of 689.3. An empty value is better than a
+ONE Gas for fiscal 2020 has a cost beside the total. Its statement shows 537.4 million USD of purchased gas beside a total of 689.3. An empty value is better than a
 total that is too low. The counts are in the list below.
 
 The shared groups. All are open:
@@ -4472,32 +4473,37 @@ The shared groups. All are open:
   missing for this result: with the aliases of the script for `SellingGeneralAdmin`, two more 10-Ks have the line, and none loses one.
 - **Fuel inside the cost of sales.** In the 10-Ks of Tucson Electric for fiscal 2018 to 2021, test 3 leaves out the fuel, because it lies below `CostOfGoodsAndServicesSold`. For
   fiscal 2020, the fuel is 449.6 and `CostOfSales` is 515.0. The lines are then 1,113.9 of total costs of 1,142.6, and without the rule 1,563.5. So
-  `total-costs` and `utility-costs` need the rule together. We checked 212 older 10-Ks with a
+  `total-costs` and `utility-costs` need the rule together. We checked 214 older 10-Ks with a
   filed sum of the fuel and a `TotalCosts`, for fiscal 2016 to 2021 and 2023. Only these 4 need the rule.
-- **A total that leaves out a cost.** The condition above removes no `TotalCosts` from the 161 10-Ks. It cannot run on 9 of the 153 with a value, because no role
+- **A total that leaves out a cost.** The condition removes no `TotalCosts` from the 161 10-Ks. It cannot run on 9 of the 153 with a value, because no role
   places the total below an operating income. Below their net income, none of the 9 has a cost of the fixed list beside the total. In the older
-  10-Ks of utilities for fiscal 2016 to 2021 and 2023, it removes 15 of 571 values. In all 15, the calculation subtracts the cost beside the total. So each removed total was too low:
+  10-Ks of utilities for fiscal 2016 to 2021 and 2023, it removes 11 of 571 values. Each removed total was too low:
 
 | Filer | Fiscal years | Cost beside the total |
 | ----- | ------------ | --------------------- |
 | ONE Gas | 2016 to 2021 | Purchased gas, 537.4 million USD for 2020 |
-| Gas Natural | 2016 | Purchased gas, 45.8 |
 | DPL | 2016 to 2018 | Fuel, 268.8 for 2016 |
 | El Paso Electric | 2016 and 2017 | Fuel and purchased power, 173.7 and 59.7 for 2016 |
-| Summer Energy | 2017 | Purchased power, 52.9 |
-| Oklahoma Gas and Electric | 2016 and 2017 | Cost of electricity, 880.1 for 2016. The fuel rule calls the element unclear |
 
   In the latest 10-K of ONE Gas, the sum has both elements, so the total stays. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed
-  2027-01-02, covers the missing total of ONE Gas and Gas Natural, and the layout of Tucson Electric.
-- **Every other company.** 5,347 other companies have a 10-K in the 12 months of the data. In their latest 10-Ks, the condition removes 51 of 3,468 values, such as that of Carnival. The smallest cost
-  beside a total is 7.6% of it, so these totals are too low too. No page of these companies shows the line.
+  2027-01-02, covers the missing total of ONE Gas, the low total of Gas Natural, and the layout of Tucson Electric.
+- **Every other company.** 5,347 other companies have a 10-K in the 12 months of the data. In their latest 10-Ks, the condition removes 50 of 3,468 values, such as that of Carnival. 49 of them are
+  too low. Antero Midstream loses a correct total of 543.8: its statement takes an amortization of 70.7 off the revenue. No page of these companies shows the line.
+- **Lines beside the total.** None of the 161 10-Ks has one, so none of the 71 oil and gas companies has an impairment there. In the older
+  10-Ks, the fuel of Gas Natural for fiscal 2016 and of Summer Energy for fiscal 2017 does.
 - **Why the list has no impairment.** With it, the condition also removes `TotalCosts` from three older 10-Ks of Calpine. Their impairments are 0.1% to 0.5% of the
   total. It also removes those of Federal Realty, Transocean, and Seadrill.
-- **Year and quarters.** 444 10-Qs of the 161 companies in the 12 months of the data have a `TotalCosts`. The condition removes none. Of the older filers, ONE Gas, Oklahoma Gas and Electric, El Paso
-  Electric, DPL, and Gas Natural have a 10-Q for the second quarter of 2017 in the data. It loses its total as the 10-K does. Of the other companies, 41 lose
-  the total in the 10-K and in the 10-Q for the third quarter. At Blaize, Deep Isolation, and Saga Communications, only one of the two loses it. The fourth quarter then stays empty, because it needs both values.
-- **Known limit: a cost beside the total under another element.** If the fixed list does not hold the element, and the fuel rule does not name it, the condition does not see it. The total is then too
-  low, and the other line of the step to the operating income holds the cost. No one counted such filings.
+- **Year and quarters.** 444 10-Qs of the 161 companies in the 12 months of the data have a `TotalCosts`. The condition removes none. Of the older filers, ONE Gas, El Paso
+  Electric, and DPL have a 10-Q for the second quarter of 2017 in the data. It loses its total as the 10-K does. Of the 50 other companies, 41 also lose
+  the total in the 10-Q for the third quarter. 7 have no such 10-Q in the data. DynaResource reports no total there, and Deep Isolation keeps it. Blaize and Saga
+  Communications lose only that of the 10-Q. If only one of the two has a total, the fourth quarter stays empty.
+- **Known limit: a cost beside the total outside the list.** The condition sees no extension element, and no standard element outside the list. The total can then be too
+  low, and the other line of the step to the operating income holds the cost. These counts are of elements over 1% of the total:
+  - **The 161 10-Ks:** none.
+  - **Older 10-Ks of utilities:** 11 of the 560 totals that stay. Four are too low: Gas Natural for fiscal 2016, Summer Energy for 2017, and Oklahoma Gas and Electric for
+    2016 and 2017. Their energy cost stands beside the total. The other 7 are customer credits of Cleco and interest of Chugach Electric.
+  - **Other companies:** 51 of 3,418. 38 have an extension element there, and 23 a standard one. Some of these are no costs, such as sales returns.
+  - **`OperatingLeaseExpense`**, the production cost of 26 oil and gas companies, stands beside the total in none of these 10-Ks.
 - **Known limit: no `Liabilities`.** 74 of 161 companies report no `Liabilities`, so test 4 does not run on their lines. Only HighPeak Energy has lines above the
   total then, by 3.7%. It tags its total current liabilities of 230.3 as `AccountsPayableAndAccruedLiabilitiesCurrent`, and its current debt of 60.0 counts again.
 - **Open layouts.** Two of the eight layouts of that section occur: H2O America in `Assets`, and Blue Dolphin Energy in `TotalCosts`. The cost lines of Blue
@@ -4571,6 +4577,7 @@ are in million USD:
 | ONE Gas, fiscal 2020 (0001587732-21-000030), purchased gas beside the total | No `TotalCosts`, not 689.3 |
 | Eversource, fiscal 2025 (0001628280-26-008461), a note that subtracts depreciation of 2,404.5 from the operating income | `TotalCosts` of 10,558.7 stays, because the role of the sum does not place this element there |
 | Calpine, fiscal 2016 (0000916457-17-000007), an impairment of 13.0 beside the total | `TotalCosts` of 6,045.0 stays |
+| Mastech Digital, fiscal 2025 (0001193125-26-112845), an administrative expense of 53.1 that holds an element of the sum | `TotalCosts` of 191.4 stays |
 | ONE Gas, fiscal 2025 (0001587732-26-000009), two elements that add up | `TotalCosts` of 1,970.0 |
 | Duke Energy, fiscal 2025 (0001326160-26-000014), no sum below `Liabilities` | The second root gives `Borrowings` of 89,836: `CurrentBorrowings` of 9,728 and `NoncurrentBorrowings` of 80,108 |
 | Ovintiv, fiscal 2025 (0001193125-26-064309), costs under two elements in two roles | `TotalCosts` of 7,777, and no role counts twice |
@@ -4624,7 +4631,7 @@ The groups of the utility template. All are open:
 calculation linkbase subtracts from revenue. It also counts elements of the filer. The owner approved it for this one line, for all
 utilities. It allows no other line, no other template, and no entry for one company.
 
-**Every filing, one reader.** The rule runs for every filing, because resolution does not depend on the template. In the latest 10-Ks, 3 of the 71 oil and gas
+**Runs for every filing, shown for a utility.** The agent of STA-1121 chose this, because resolution does not depend on the template. In the latest 10-Ks, 3 of the 71 oil and gas
 companies and 30 of 5,347 companies outside the three templates also get a value, such as Delta Air Lines. Silver stores it. Only the template
 `utility` has the line, so gold must write it and `fuel_share` only for a utility. No other template can add the line without a new approval. Today gold writes each
 concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, builds the rule that leaves out the lines of other templates ("Lines of a template" in
@@ -4703,8 +4710,7 @@ STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the am
 | Calpine, fiscal 2016 (0000916457-17-000007), a mark-to-market line | Unclear, no value |
 | Ormat, fiscal 2016 (0001437749-17-003516), cost of electricity sold | Unclear, no value |
 | Delta Air Lines, fiscal 2025 (0000027904-26-000013), no utility | 9,819 in silver. A second test, in `gold`, shows that a company file without the template `utility` has no `FuelAndPurchasedPower` |
-| Gas Natural, fiscal 2016 (0001144204-17-014878), purchased gas of 45.8 beside the total | No `TotalCosts`, not 39.9 |
-| Oklahoma Gas and Electric, fiscal 2016 (0000074145-17-000002), an unclear line of 880.1 beside the total | No `TotalCosts`, not 870.2 |
+| Gas Natural, fiscal 2016 (0001144204-17-014878), purchased gas of 45.8 beside the total | 45.8, and it counts in no line of `TotalCosts` |
 | Montauk, fiscal 2021 (0001193125-22-077310), royalties in one line with fuel | Unclear, no value |
 | Depreciation "excluding nuclear fuel" | Ignored |
 | A refueling outage | Ignored |

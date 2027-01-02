@@ -62,12 +62,15 @@ In the Notes archives `2026_02`, `2026_03`, and `2026_10`, no other filer uses t
 | Field | Value |
 | ----- | ----- |
 | Date | 2027-01-02 |
-| Decided by | The project owner |
+| Decided by | The project owner approved the rule for the fuel of a utility. The agent of STA-1121 decided where it runs |
 | Ticket | [STA-1121](https://linear.app/state-machine/issue/STA-1121), accessed 2027-01-02 |
 
 **Decision.** A fixed name rule gives `FuelAndPurchasedPower` of the utility template its value, also from extension concepts
-([ADR 0151](0151-statement-lines-per-template.md), Amendment 10). So this line needs no entry per company. The rule runs for every filing, and gold publishes its value only for a utility. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, must build this limit of gold first. The rule is the one exception to
+([ADR 0151](0151-statement-lines-per-template.md), Amendment 10). So this line needs no entry per company. The rule is the one exception to
 decision 1.
+
+**Where it runs.** The agent of STA-1121 decided this, and the owner did not. The rule runs for every filing, because resolution does not depend on the template. Gold publishes its value
+only for a utility. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, must build this limit of gold first.
 
 **The rule is interim.** The owner accepts it as an interim solution, not as the final one.
 [STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02) looks for a proper replacement: a source or a proof that does not read words of names. The rule ID `us-gaap/filed-sum/fuel-and-purchased-power@1` makes the
