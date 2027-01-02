@@ -479,9 +479,12 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
+| `ffo` | `NetIncome` plus `RealEstateDepreciation` plus `RealEstateImpairment` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
+| `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
 | `net_interest_income_to_assets` | `NetInterestIncome` over the mean of `Assets` at the period end and at the end 355 to 375 days earlier | `lender` |
-| `liabilities_to_equity` | `Liabilities` over `Equity` at the period end | `lender`, `investment_fund` |
-| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over `SharesOutstanding`, at the period end | `lender` |
+| `liabilities_to_equity` | `Liabilities` over `Equity` at the period end | `lender`, `finance_company`, `investment_fund` |
+| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over `SharesOutstanding`, at the period end | `lender`, `finance_company` |
 | `net_asset_value_per_share` | the filed `NetAssetValuePerShare` at the period end | `investment_fund` |
 | `expense_ratio` | `FundExpenses` over the mean of `Equity`, with the two ends of `return_on_equity` | `investment_fund` |
 | `net_investment_income_yield` | `NetInvestmentIncome` over the same mean of `Equity` | `investment_fund` |
@@ -498,15 +501,29 @@ company with another template has `null`. "Every company" includes a company wit
   value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
   10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
   Presurance Holdings has a ratio above 0.8.
+- **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
+  the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
+  estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
+  `RealEstateGains` counts as 0, because 112 and 86 of 210 10-Ks report no such line. This is the one
+  exception to "Missing input". The value is `null` in three cases:
+  - `NetIncome` or `RealEstateDepreciation` has no value.
+  - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
+  - The other line of `real-estate-net-income` is above 10% of `Revenue`. It can hold a gain without a name.
+
+  Of 210 10-Ks, 196 have both inputs. The second case removes 38, and the third one 12, so 146 get a value.
+- **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
+  value is 0.093354.
 - **The six metrics of a lender and of an investment fund** are decided for STA-1120. STA-1134 builds them, after the
   lines of STA-1129 and STA-1130. A metric is `null` if an input is missing, with one exception: a missing
   `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding` above 0.
   Gold never computes `net_asset_value_per_share`. The three metrics with a mean are rates of a year,
   so the `quarterly` block has `null`, as for `return_on_equity`. If `Equity` is 0 or negative, `liabilities_to_equity`,
   `expense_ratio`, and `net_investment_income_yield` are `null`.
-- **`liabilities_to_equity`, not debt to equity.** 23 of 113 lenders have no standard element for their
-  borrowings, and the debt of a securitization trust often has an extension element. `Liabilities` has a value in every
+- **`liabilities_to_equity`, not debt to equity.** 24 of 113 lenders and finance companies get no
+  `Borrowings`, and the debt of a securitization trust often has an extension element. `Liabilities` has a value in every
   10-K of the 113. So the ratio is a little higher than debt to equity, and its definition is the same for each lender.
+- **A finance company has no `net_interest_income_to_assets`.** It reports no net interest income. `pretax_margin` and
+  `return_on_equity` describe its earnings.
 - **`expense_ratio`** holds the interest on borrowings, because `FundExpenses` does. A fund with debt has a high value.
 - **`book_value_per_share`** subtracts the book value of the preferred stock. A filer such as AGNC can subtract the
   liquidation preference in its own figure, so the two can differ.
@@ -529,12 +546,23 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| Realty Income | `debt_to_real_estate` | 26,771.3 / 53,413.9 | 0.501205 |
+| AvalonBay | `debt_to_real_estate` | 8,588.9 / 20,806.2 | 0.412806 |
+| Kimco | `debt_to_real_estate` | 8,185.9 / 16,769.3 | 0.488150 |
+| Realty Income | `ffo` | 1,069.8 + 2,524.2 + 471.3 − 177.6 | 3,887.7 million USD |
+| AvalonBay | `ffo` | 1,056.6 + 913.4 + 1.3 − 335.7 | 1,635.5 million USD |
+| BXP | `ffo` | 384.0 + 912.1 + 85.8 − 176.7 | 1,205.2 million USD |
+| Jefferies | `compensation_ratio` | 3,860.3 / 7,343.8 | 0.525652 |
+| Interactive Brokers | `compensation_ratio` | 626.0 / 6,205.0 | 0.100886 |
+| StoneX | `compensation_ratio` | 1,107.7 / 2,052.8 | 0.539604 |
 | Annaly | `net_interest_income_to_assets` | 1,135.5 / mean(135,609.8, 103,556.4) | 0.009496 |
 | AGNC | `net_interest_income_to_assets` | 675 / mean(115,077, 88,015) | 0.006647 |
 | OneMain | `net_interest_income_to_assets` | 4,183 / mean(27,388, 25,910) | 0.156966 |
 | Annaly | `liabilities_to_equity` | 119,449.9 / 16,159.9 | 7.391748 |
 | AGNC | `liabilities_to_equity` | 102,684 / 12,393 | 8.285645 |
 | OneMain | `liabilities_to_equity` | 23,987 / 3,401 | 7.052925 |
+| Credit Acceptance | `liabilities_to_equity` | 7,108.1 / 1,523.6 | 4.665332 |
+| Caterpillar Financial | `liabilities_to_equity` | 35,086 / 3,227 | 10.872637 |
 | Annaly | `book_value_per_share` | (16,090.8 − 1,802.5) / 707.0 | 20.21 |
 | AGNC | `book_value_per_share` | (12,393 − 1,968) / 1,107.6 | 9.41 |
 | OneMain | `book_value_per_share` | 3,401 / 117.2 | 29.02 |
@@ -551,7 +579,8 @@ Examples from the 10-Ks for 2025:
 | Main Street Capital | `net_investment_income_yield` | 366.7 / mean(2,993.9, 2,797.8) | 0.126629 |
 | SPDR Gold Trust | `net_investment_income_yield` | −363.1 / mean(124,532.9, 73,704.1) | −0.003663 |
 
-`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
+`loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities. `ffo` of Kimco is `null`: it sold real
+estate for 108.6 million USD and reports no gain under a standard element.
 
 The screener gets these columns. It fills them by the same rules:
 
@@ -561,6 +590,9 @@ The screener gets these columns. It fills them by the same rules:
 | `efficiency_ratio_ttm` | TTM `NoninterestExpense` over TTM net revenue |
 | `loans_to_deposits` | `LoansNet` over `Deposits` at the latest quarter end |
 | `loss_ratio_ttm` | TTM `PolicyholderBenefitsAndClaims` over TTM `PremiumsEarned`, with the condition at the latest quarter end |
+| `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` at the latest quarter end |
+| `ffo_ttm` | `ffo` of the TTM lines, with its conditions on the TTM values |
+| `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue` |
 
 `provision_share` and `investment_income_share` are on the company page only. The screener keeps
 `pretax_margin_ttm` for every template.

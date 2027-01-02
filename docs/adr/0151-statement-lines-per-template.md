@@ -329,33 +329,122 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
-## Amendment 8: A Lender and a Fund Start From Another Line Than Revenue
+## Amendment 8: Real Estate and Broker-Dealers Share Lines and Sum Their Statements
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
+target of 25%, and real estate misses it for three of four totals. Two lines of other templates, such as the compensation
+of a bank, also belong to a broker-dealer, and a concept can be a child of only one group.
+
+1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
+   group, and a weight. The placement of the concept does not change. Other templates can use it too.
+2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
+   investing flows of real estate add the listed elements that the calculation linkbase of the filing places
+   in the statement.
+3. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+   `NetRevenue` to `PretaxIncome`.
+
+[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-real-estate), "Lines of Real Estate" and "Lines of the
+Broker-Dealer", holds the lines. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+broker-dealers, in the SEC Notes files of November 2025 to October 2026:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `real_estate` | 94%, then 7% | 100%, then 11% | 100%, then 8% | 8%, then 8% |
+| `broker_dealer` | 84%, then 14% | 100%, then 6% | 26%, then 26% | 34%, then 17% |
+
+How a template gets a line of another group:
+
+| Option | Code | Values |
+| ------ | ---- | ------ |
+| **A (chosen): a list of shared lines** | One more list per template | One value per concept |
+| B: a second concept with the same elements | No new mechanism | Silver holds the same amount twice |
+| C: more than one placement per concept | Changes the public trait `Placed` and each implementor | One value per concept |
+
+How debt gets its value:
+
+| Option | Reason |
+| ------ | ------ |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 188 10-Ks |
+| B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
+| C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Where the income statement of real estate ends:
+
+| Option | 10-Ks with the end of the step |
+| ------ | ------------------------------ |
+| **A (chosen): `NetIncome`** | 206 of 210 |
+| B: `PretaxIncome` | 101 of 210 |
+
+Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
+real estate company with debt on its balance sheet and no value, makes this false for that filer.
+
+Consequences:
+
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- A statement sum gives no value for a segment, and none for a filing without a linkbase.
+- Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
+  largest case. To name it, the lead has to approve an element of the filer.
+## Amendment 9: Lenders and Funds Get a Start of Their Own
 
 Date: 2027-01-02. Decided by the agent of [STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed
 2027-01-02. Reason: the templates `lender` and `investment_fund` of ADR 0142, Amendment 4, need lines, and `Revenue` has no fixed
-meaning in these filings.
+meaning in many of these filings.
 
 1. The step of a lender leads from `NetInterestIncome` to `PretaxIncome`. The step of an investment fund leads from
    `NetInvestmentIncome` to `NetIncome`. Their layouts have no row for `Revenue`.
-2. Business development companies and commodity trusts share the template `investment_fund`.
-3. `Borrowings` holds the whole debt of both templates. Its parts count only if it has no value.
+2. A lender without net interest income that reports `Revenues` gets the template `finance_company`. Its step leads from
+   `Revenue` to `PretaxIncome`, and `InterestExpense` is a term of it. It has the balance sheet and the cash flow of a lender.
+3. Business development companies and commodity trusts share the template `investment_fund`.
+4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` is a
+   statement sum too, also for a broker-dealer.
 
-The counts are from the latest 10-Ks of 113 active lenders and 296 active funds, in the SEC Financial Statement and Notes
-files of November 2025 to October 2026, read on 2027-01-01.
+[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-the-lender), "Lines of the Lender", "Lines of the Finance Company", and "Lines of the
+Investment Fund", holds the lines. The counts are from the latest 10-Ks of 113 active lenders and 296 active funds, in the SEC Financial
+Statement and Notes files of November 2025 to October 2026, read on 2027-01-01 and 2027-01-02.
+
+Where the income statement starts:
 
 | Option | Result |
 | ------ | ------ |
-| **Start from net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
-| Start from `Revenue` | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. In 2 of 22, `Revenues` equals the interest income |
-| **One template for all funds (chosen)** | The 101 commodity funds fill the same main lines. Their rows for borrowings stay empty |
-| Two templates for funds | A second layout that differs only in rows left out |
-| **`Borrowings` first, then its parts (chosen)** | The lines are more than `Liabilities` in 5 of 113 lenders. The other share is 16% |
-| Each debt line next to `LongTermDebt` | The lines are more than `Liabilities` in 23 of 113 lenders. The other share is 17% |
+| **Net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
+| `Revenue` for all | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. In 2 of 22, `Revenues` equals the interest income |
 
-- **Assumption.** Filers go on to tag net interest income. If the 35 lenders without it grow to more than half, the start is wrong.
+The 35 lenders without net interest income:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): a template `finance_company`** | 27 of 35 have a start, and 23 of them a pretax income. The other share of `Assets` is 10%. Silver, gold, and the site need no new mechanism, because each reads a layout by the name of the template |
+| B: they stay `industrial` | 8 of the 27 have both an operating and a pretax income, so only these get a step that explains it. The other share of `Assets` is 95%, and no company is at 25% or less. Loans and debt have no line |
+| C: a second start inside `lender`, chosen per period | The layout of one company can change between two periods. `layouts.json` needs a new field for a second start, and each reader a rule for it |
+| D: they stay `lender` without a start | The balance sheet is right, but the income statement has single lines and no other line |
+
+How debt gets its value, for the lines of `Liabilities`:
+
+| Option | Lenders: other share, at most 25%, lines above `Liabilities` | Funds |
+| ------ | ------------------------------------------------------------- | ----- |
+| **The statement sum with nine more elements (chosen)** | 17%, 60 of 113, 2 | 7%, 161 of 273, 7 |
+| The statement sum of Amendment 8 as it is | 56%, 45 of 113, 2 | 7%, 161 of 273, 7 |
+| One filed total, else its parts | 16%, 63 of 113, 5 | 8%, 155 of 273, 6 |
+| Each debt line next to `LongTermDebt` | 17%, and 23 lenders above `Liabilities` | Not measured |
+
+The third option is better by less than one point for lenders. It reads totals from notes, and it needs a second concept next to `Borrowings`. The nine elements
+keep the count of real estate at 187 of 188 and that of broker-dealers at 9 of 9.
+
+One template or two for funds:
+
+| Option | Result |
+| ------ | ------ |
+| **One template (chosen)** | The 101 commodity funds fill the same main lines. Most of their rows for borrowings stay empty |
+| Two templates | A second layout that differs only in rows left out |
+
+- **Assumption.** A lender reports either net interest income or gross revenue, and keeps to it. 4 of 113 companies have filings of both
+  kinds within one year. If more than 10% do, the template changes too often, and the choice needs a new look.
+- **Consequence.** `Template` gets a twelfth value, and the 16 rules of ADR 0142, Amendment 4, become 18. Both enums of `template` in the contract of gold get the
+  value too. A reader takes the layout from `layouts.json`, so it needs no new code to draw it.
 - **Consequence.** `statement_layout` must accept a step that starts below `Revenue`.
 - **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net.
-- **Consequence.** Captive finance arms such as Ford Credit show single lines without an other line, because they have no start.
+- **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
 
 ## Options Considered
 
