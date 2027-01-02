@@ -49,10 +49,12 @@ use super::taxonomy::registry::Registry;
 /// 2. **A member of [`EntitySplit::alone_members`] has the value of the wider element**, and the filing reports no extra amount at any
 ///    instant and in any dimensions. The value is not zero. The line is this value. It is a part of the whole line, and the whole line is a part of the wider element. So all three are equal.
 /// 3. **The filer has one cash line with another element, and the cash of the entities apart completes it** to the wider element,
-///    within the rounding. `sums` must add the line to one of [`BalanceLineRule::totals`], and no other cash line to any of them,
-///    except lines of the entities apart. The cash of these entities is such a line, or the amount of one member. For example, CNO Financial
-///    reports 956 million USD without its consolidated entities and 27 for them. The line is the value of this element. The sum
-///    of the total does not need to give its filed value, because a filer can report its other lines only with dimensions.
+///    within the rounding. The name of its element must have [`BalanceLineRule::word`]. `sums` must add the line to one of
+///    [`BalanceLineRule::totals`], and no other cash line to any of them. A line of the entities apart, a line of only the extra
+///    amount, and one of [`EntitySplit::extras`] do not count as another cash line. The cash of the entities apart is such a
+///    line, or the amount of one member. For example, CNO Financial reports 956 million USD without its consolidated entities and
+///    27 for them. The line is the value of this element. The sum of the total does not need to give its filed value, because a
+///    filer can report its other lines only with dimensions.
 ///
 /// In case 1, the first extra amount of [`EntitySplit::extras`] other than zero can be a part of the sum or not. If the sum needs
 /// it, the members leave it out. If the members add up without it, one of them can hold it. The value then has the scope
