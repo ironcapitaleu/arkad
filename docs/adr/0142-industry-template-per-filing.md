@@ -420,7 +420,8 @@ hold the script.
 
 - **Assumption.** A finance company reports `Revenues`. Toyota Motor Credit and American Honda Finance report only parts of it, so
   they stay `lender` without a start. If more than 10 lenders have no start, the condition needs a new look. Today 7 have none.
-- **Consequence.** The rules need a test for the absence of a value. `TemplateTest` gets a variant for it.
+- **Consequence.** The rules need a test for the absence of a value, and a test that joins others with "and". `TemplateTest` gets the variants
+  `NoneReported` and `All` for them.
 - **Consequence.** Until STA-1129 builds the two rules, a finance company gets the template of the rules in the code.
 
 ## Options Considered

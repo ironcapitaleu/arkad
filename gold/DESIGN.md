@@ -83,7 +83,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
-  per share. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
+  per share. Planned with STA-1134: `NetAssetValuePerShare` is one too, at a period end. They are adjusted for stock splits, like `shares_outstanding`: each is the filed
   value over the product of the splits that the company reported after that filing. The filing of
   a value is the filing of the first input of its standardized fact. A split counts if its filing
   date is later than the filing date of the value. An adjusted value is rounded to six decimals.
@@ -513,8 +513,8 @@ company with another template has `null`. "Every company" includes a company wit
 | `compensation_ratio` | `CompensationExpense` over `NetRevenue` | `broker_dealer` |
 | `net_interest_income_to_assets` | `NetInterestIncome` over the mean of `Assets` at the period end and at the end 355 to 375 days earlier | `lender` |
 | `liabilities_to_equity` | `Liabilities` over `Equity` at the period end | `lender`, `finance_company`, `investment_fund` |
-| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over `SharesOutstanding`, at the period end | `lender`, `finance_company` |
-| `net_asset_value_per_share` | the filed `NetAssetValuePerShare` at the period end | `investment_fund` |
+| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over the `shares_outstanding` of the company file, at the period end | `lender`, `finance_company` |
+| `net_asset_value_per_share` | `NetAssetValuePerShare` at the period end, adjusted for splits | `investment_fund` |
 | `expense_ratio` | `FundExpenses` over the mean of `Equity`, with the two ends of `return_on_equity` | `investment_fund` |
 | `net_investment_income_yield` | `NetInvestmentIncome` over the same mean of `Equity` | `investment_fund` |
 
@@ -580,7 +580,7 @@ company with another template has `null`. "Every company" includes a company wit
   value is 0.093354.
 - **Margins of a lender and a fund.** `gross_margin`, `operating_margin`, `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their
   TTM columns are `null`. 21 lenders report both `Revenues` and net interest income. In 8 of them, `Revenues` is below the interest income, so it is after
-  interest expense. In 9, it is at least the interest income. Only 12 of 296 funds report `Revenues`. A `finance_company` keeps the
+  interest expense. In 9, it is at least the interest income. The other 4 report no gross interest income. Only 12 of 296 funds report `Revenues`. A `finance_company` keeps the
   margins. In 1 of 27 10-Ks, that of Redwood Mortgage Investors IX, the linkbase shows that `Revenue` is after interest expense.
   - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, `pretax_margin` and
     `pretax_margin_ttm` of a lender or a fund are `null`, and the other margins still have a value.
@@ -594,7 +594,9 @@ company with another template has `null`. "Every company" includes a company wit
   - STA-1134 builds them, after the lines of STA-1129 and STA-1130. They are on the company page only.
   - A missing `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding`
     above 0. Otherwise the value is `null`.
-  - Gold never computes `net_asset_value_per_share`.
+  - Gold never computes `net_asset_value_per_share` from other lines. It only adjusts the filed value for splits, as "Per-share values" says.
+  - `book_value_per_share` reads the count of shares at the same date, or `null` without one. That count is adjusted for splits, so the
+    metric is too. Both per-share metrics are in the currency per share.
   - The three metrics with a mean are rates of a year, so the `quarterly` block has `null`, as for `return_on_equity`.
   - If `Equity` is 0 or negative at an end that the metric reads, `liabilities_to_equity`, `expense_ratio`, and
     `net_investment_income_yield` are `null`.

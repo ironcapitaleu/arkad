@@ -497,10 +497,12 @@ meaning in many of these filings.
    `Revenue` to `PretaxIncome`, and `InterestExpense` is a term of it. It has the balance sheet and the cash flow of a lender.
 3. Business development companies and commodity trusts share the template `investment_fund`.
 4. Lenders and funds use the statement sum `Borrowings` of Amendment 8. Nine elements join its list. `RepurchaseAgreements` is a
-   statement sum too, also for a broker-dealer. So are the loans made and the loans collected of a lender.
-5. A breakdown of `Assets` or `Liabilities` of the three templates leaves out an overlapping line, as in decision 3 of Amendment 8. So
-   does a step. A step of the three also leaves out a line that holds an amount of the start, and a line that another line
-   of the step holds. For this, one role of the linkbase counts: the role where the most elements with a value lie below the line.
+   statement sum too, also for a broker-dealer. There, no value changes. So are the loans made and the loans collected of a lender.
+5. One rule for overlapping lines serves every template, in place of decision 3 of Amendment 8. It has four tests, in this order. A step leaves
+   out a line that its start holds, and then a line that holds an amount of its start. A step and a breakdown leave out a line that another
+   line of the group holds. If its lines are still more than the total by over 0.5%, a breakdown leaves out each line of a note. Any role
+   of the linkbase can show that one amount holds another, if the signs agree. But two amounts that the statement role adds
+   side by side never hold each other. Breakdowns of `Assets` and `Liabilities` and the steps of the three templates use the rule.
 
 A lender gets lines for its net interest income, provision, and noninterest income and expense. It also gets lines for its loans, securities,
 servicing rights, leased equipment, debt, and repurchase agreements. A finance company gets lines for its interest, provision, and
@@ -520,7 +522,7 @@ Where the income statement starts:
 | Option | Result |
 | ------ | ------ |
 | **Net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
-| `Revenue` for all | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. In 2 of 22, `Revenues` equals the interest income |
+| `Revenue` for all | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. 22 of the 48 also report a gross interest income, and in 2 of these, `Revenues` equals it |
 
 The 35 lenders without net interest income:
 
@@ -557,9 +559,10 @@ What decision 5 changes in a step, for the 78 lenders, 27 finance companies, and
 | Option | Result |
 | ------ | ------ |
 | A: only the rule of Amendment 8 for a line below the start | It changes 1 finance company and 5 funds. The operating expenses of Consumer Portfolio Services hold interest of 232.0 million USD that the start already subtracts, so it counts twice. The gains of Barings BDC hold the net investment income of 121.6 million USD again |
-| **B (chosen): also a line that holds an amount of the start or another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
-| C: as B, with any role | It also takes the operating expenses of PennyMac Mortgage of 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
-| D: subtract the amount from the line | The line no longer shows the filed value |
+| **B (chosen): also a line that holds an amount of the start, and a line inside another line** | It changes 4 more lenders and 4 more funds. The amount that nothing else holds lands in the other line |
+| C: as B, without the condition for two amounts side by side | It also takes the operating expenses of PennyMac Mortgage of 213.6 million USD. A note places interest of 870.4 million USD below them, but the income statement does not |
+| D: as B, but a line that goes still takes the lines inside it with it | The provision of Beneficient and the tax of three Barings funds go too. Then no other line of the step holds them, and the other line is wrong by up to 3.8 million USD |
+| E: subtract the amount from the line | The line no longer shows the filed value |
 
 How a list with a part and its total works, by the count that Amendment 1 asks for:
 
@@ -589,6 +592,8 @@ hold the script.
   group of a template as soon as the crate lists it in `own_groups()`, and it cannot show this. So STA-1129 and STA-1130 can add the concepts and the rule, but not the groups of
   the three templates, before [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, is built.
 - **Consequence.** The measurements of decision 5 read one 10-K per company, as in Amendment 8.
+- **Consequence.** The rule gives real estate and the broker-dealer the results of Amendment 8: 19 of 210 and 2 of 10 10-Ks lose a line. The other line
+  of StoneX stays at −480.6 million USD. These are counted on 2027-01-02 in the 10-Ks of Amendment 8.
 - **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net. Lenders and funds get no
   margin over `Revenue`. Their company files keep the line, because the periods and the currency read it.
 - **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
