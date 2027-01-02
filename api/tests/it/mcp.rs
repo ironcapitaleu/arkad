@@ -1092,3 +1092,96 @@ async fn should_return_the_filed_figures_for_two_lines_of_apple() {
 
     assert_eq!(result, expected_result);
 }
+
+fn call_bulk_financials(companies: &[&str]) -> Value {
+    json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {
+            "name": "get_financials",
+            "arguments": { "companies": companies, "periods": 1, "lines": ["Revenue"] }
+        }
+    })
+}
+
+#[tokio::test]
+async fn should_return_the_other_companies_when_one_company_of_the_list_fails() {
+    let apple = serde_json::from_str(APPLE)
+        .expect("Given a company file of the supported schema, reading it should succeed");
+    let account_id = AccountId::from_uuid(Uuid::from_u128(1));
+    let plans = [(account_id, AccountPlan::ApiBusiness)];
+    let server = server_with_plans(
+        FakeCompanyDataSource::holding([apple, sample_company_file()]),
+        FakeAccountPlanRepository::initialized(plans),
+    )
+    .await;
+    let message = call_bulk_financials(&["SMPL", "ZZZZ", "AAPL"]);
+
+    let expected_result = json!({
+        "figures": [["Sample Corp", [120]], ["Apple Inc.", [478_834_000_000_i64]]],
+        "failed": [{
+            "company": "ZZZZ",
+            "error": "[UncoveredIdentifier] We do not cover the ticker 'ZZZZ', call find_company \
+                with the name of the company, because it can have another identifier in our list, \
+                and if it finds none, tell the user so"
+        }],
+    });
+
+    let answer = body_of(server.post(&message).await).await;
+    let answer = &answer["result"]["structuredContent"];
+    let figures = [0, 1].map(|index| {
+        let company = &answer["companies"][index];
+        json!([company["company"]["name"], company["lines"][0]["values"]])
+    });
+    let result = json!({ "figures": figures, "failed": answer["failed"] });
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits of the free plan allow 2 calls per minute.
+#[tokio::test]
+async fn should_count_each_company_when_the_call_has_a_list() {
+    let server = sample_server().await;
+    let list = call_bulk_financials(&["SMPL", "ZZZZ"]);
+    let next = call_find_company("sample");
+
+    let expected_result = [StatusCode::OK, StatusCode::TOO_MANY_REQUESTS];
+
+    let first = server.post(&list).await.status();
+    let second = server.post(&next).await.status();
+    let result = [first, second];
+
+    assert_eq!(result, expected_result);
+}
+
+/// The sample limits of the free plan allow 2 calls per minute, so waiting does not help.
+#[tokio::test]
+async fn should_ask_for_fewer_companies_when_the_list_is_longer_than_the_limit_per_minute() {
+    let server = sample_server().await;
+    let message = call_bulk_financials(&["SMPL", "SMPL", "SMPL"]);
+
+    let expected_result = StatusCode::BAD_REQUEST;
+
+    let result = server.post(&message).await.status();
+
+    assert_eq!(result, expected_result);
+}
+
+/// The count cannot read a message with two lists, but the tool reads the second one.
+#[tokio::test]
+async fn should_give_no_figures_when_the_message_hides_a_list_from_the_count() {
+    let server = sample_server().await;
+    let body = r#"{ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+        "name": "get_financials",
+        "arguments": { "companies": ["SMPL"], "companies": ["SMPL", "SMPL"] }
+    } }"#;
+    let mut request = request(Some(API_KEY), &json!({}));
+    *request.body_mut() = Body::from(body);
+
+    let expected_result =
+        json!("[UncountedCompanies] The message is ambiguous, give the list of companies one time");
+
+    let answer = body_of(server.send(request).await).await;
+    let result = answer["result"]["content"][0]["text"].clone();
+
+    assert_eq!(result, expected_result);
+}

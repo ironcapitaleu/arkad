@@ -6,6 +6,7 @@
 //! ## Modules
 //!
 //! - [`answer_header`]: The [`AnswerHeader`] of each answer with figures of a company.
+//! - [`bulk_financials`]: The [`BulkFinancials`] of a call for a list of companies.
 //! - [`call_count`]: The [`count_tool_calls`] middleware, which counts tool calls toward the quota.
 //! - [`mod@find_company`]: The search of a company by name, ticker, or CIK.
 //! - [`mod@get_financials`]: The lines of the statements and the metrics of one company.
@@ -34,6 +35,7 @@ use crate::middleware::authentication::{
     AuthenticatedAccount, check_access, require_mcp_credential,
 };
 use crate::middleware::log_failure;
+use crate::middleware::quota::{CALL_WEIGHT, CallWeight};
 use crate::routes::AppState;
 use crate::shared::cik::Cik;
 use crate::shared::company_file::CompanyFile;
@@ -42,6 +44,7 @@ use crate::shared::protected_resource::ProtectedResource;
 use crate::traits::company_data_source::{CompanyDataError, CompanyDataSource};
 
 pub mod answer_header;
+pub mod bulk_financials;
 pub mod call_count;
 pub mod find_company;
 pub mod get_financials;
@@ -50,6 +53,7 @@ pub mod searched_identifier;
 pub mod tool_error;
 
 pub use answer_header::AnswerHeader;
+pub use bulk_financials::{BulkFinancials, bulk_companies};
 pub use call_count::count_tool_calls;
 pub use find_company::{FindCompanyAnswer, FindCompanyInput, find_company, resolve_company};
 pub use get_financials::{GetFinancialsAnswer, GetFinancialsInput, get_financials};
@@ -146,10 +150,12 @@ impl McpServer {
     }
 
     #[tool(
-        description = "Returns lines of the financial statements and metrics of one company, per \
-            fiscal year or fiscal quarter. Use this when a question needs figures such as revenue, \
-            profit, margins, cash flow, assets, debt, or earnings per share. To compare companies, \
-            call it once per company. Give the ticker if you know it. A figure marked as \
+        description = "Returns lines of the financial statements and metrics of one company or of \
+            several, per fiscal year or fiscal quarter. Use this when a question needs figures such as revenue, \
+            profit, margins, cash flow, assets, debt, or earnings per share. For two or \
+            more companies, call it once with companies, 10 at most. Each one counts as one call. \
+            The answer then lists each company without figures in failed, with the reason. Correct \
+            these and call again with them only. Give the ticker if you know it. A figure marked as \
             derived comes from other filed figures, such as a fourth quarter. Earnings per \
             share are adjusted for later stock splits, so an older figure can differ from its \
             filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%. \
@@ -161,7 +167,10 @@ impl McpServer {
         Extension(request): Extension<Parts>,
         Parameters(input): Parameters<GetFinancialsInput>,
     ) -> CallToolResult {
-        tool_result(self.financials(&request, &input).await)
+        match &input.companies {
+            Some(companies) => tool_result(self.bulk_financials(&request, companies, &input).await),
+            None => tool_result(self.financials(&request, &input).await),
+        }
     }
 
     #[tool(
@@ -189,8 +198,48 @@ impl McpServer {
         input: &GetFinancialsInput,
     ) -> Result<GetFinancialsAnswer, ToolError> {
         let depth = depth(request)?;
-        let file = self.company(&input.company).await?;
+        let company = input.company.as_ref().ok_or(ToolError::InvalidCompanies)?;
+        let file = self.company(company).await?;
         get_financials(&file, input, depth, &self.site_url)
+    }
+
+    /// Returns the financials of each company in `companies`. A company that fails does not stop
+    /// the others. The server reads the files at the same time.
+    async fn bulk_financials(
+        &self,
+        request: &Parts,
+        companies: &[String],
+        input: &GetFinancialsInput,
+    ) -> Result<BulkFinancials, ToolError> {
+        let depth = depth(request)?;
+        let weight = request.extensions.get::<CallWeight>();
+        let counted = weight.map_or(CALL_WEIGHT, |weight| weight.0).get();
+        let counted = usize::try_from(counted).unwrap_or(usize::MAX);
+        let reads: Vec<_> = bulk_companies(companies, input, counted)?
+            .iter()
+            .cloned()
+            .map(|company| {
+                let server = self.clone();
+                tokio::spawn(async move {
+                    let file = server.company(&company).await;
+                    (company, file)
+                })
+            })
+            .collect();
+        let mut answer = BulkFinancials::default();
+        for read in reads {
+            let (company, file) = read.await.map_err(|error| {
+                log_failure(
+                    &format!("[FailedRead] The read of a company stopped, Caused by: {error}"),
+                    MCP_PATH,
+                );
+                ToolError::UnavailableData
+            })?;
+            let financials =
+                file.and_then(|file| get_financials(&file, input, depth, &self.site_url));
+            answer.add(company, financials);
+        }
+        Ok(answer)
     }
 
     /// Returns the segments of one company. A plan without segments reads no file.

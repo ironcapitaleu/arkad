@@ -115,6 +115,17 @@ On a Team or Enterprise plan, an owner adds the connector, and every member shar
 To change the key later, remove the connector and add it again
 ([Add an unlisted connector](https://claude.com/docs/connectors/custom/add-unlisted), accessed 2026-12-27).
 
+## Several Companies at Once
+
+Ask for the financials of up to 10 companies in one question, such as "Compare the revenue of Apple,
+Microsoft, and NVIDIA". The client can get them with one call. Each company counts as one call toward
+the limits of your plan, also one that fails.
+
+If one company fails, you still get the others. The answer names the company and the reason, so the
+client can correct it and ask for this company only.
+
+Segments still need one call per company.
+
 ## Old Figures
 
 For some companies, our latest figures are years old. An answer then starts its notes with "These

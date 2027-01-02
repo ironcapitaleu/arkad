@@ -28,6 +28,11 @@ tools on its own, so the user does not see these calls. This document names them
    never free by accident. One `POST` holds one message. An array of messages costs one call and
    runs nothing.
 
+## Amendment 1 (2027-01-02)
+
+A call of `get_financials` for a list counts once for each company of the list. Decision 1 holds for
+every other tool call. [ADR 0220](0220-one-mcp-call-for-several-companies.md) records why.
+
 ## Options Considered
 
 | Option | Cost of a connection | Cost of a question | Limit on protocol calls |

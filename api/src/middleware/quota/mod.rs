@@ -8,6 +8,7 @@
 //! - [`constants`]: The names of the rate-limit headers, the lengths of the two windows, the
 //!   weight of a call, and the longest wait for the count per source.
 
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use axum::extract::{Request, State};
@@ -37,13 +38,18 @@ pub use constants::{
     SOURCE_COUNT_WAIT,
 };
 
+/// How much the call of a request counts against both limits. A middleware puts it into the extensions
+/// of the request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CallWeight(pub NonZeroU32);
+
 /// Counts the call once with [`QuotaStore::consume`], before the handler runs, and sets the
 /// `RateLimit-Policy` and `RateLimit` headers of the response.
 ///
 /// The middleware runs after [`check_access`](crate::middleware::authentication::check_access),
 /// and reads the [`AuthenticatedAccount`] it puts into the extensions of the request. The limits
 /// come from [`PlanLimits::for_call`] for the plan and the channel of the account. The call
-/// counts [`CALL_WEIGHT`].
+/// counts the [`CallWeight`] of the request, or [`CALL_WEIGHT`] without one.
 ///
 /// The headers follow the table "Headers From the Result" of the access control design:
 ///
@@ -67,6 +73,8 @@ pub use constants::{
 ///
 /// Returns:
 /// - [`ApiError::NotImplemented`] if the state holds no [`QuotaStore`].
+/// - [`ApiError::InvalidParameter`] if the call counts more than one of the limits allows. It can
+///   never succeed, so the error does not ask the client to wait.
 /// - [`ApiError::InternalError`] if the request holds no [`AuthenticatedAccount`], if the count
 ///   fails, or if the reset of a rejecting window is past the last time that a timestamp holds.
 ///   The middleware logs the cause, and the handler does not run.
@@ -90,10 +98,18 @@ pub async fn enforce_quota(
         })?;
     let quota_store = quota_store.ok_or(ApiError::NotImplemented)?;
     let limits = plan_limits.for_call(account.plan(), account.channel());
+    let weight = request.extensions().get::<CallWeight>();
+    let weight = weight.map_or(CALL_WEIGHT, |weight| weight.0);
+    if weight > limits.minute_limit || weight > limits.daily_limit {
+        return Err(ApiError::InvalidParameter {
+            parameter: "companies",
+            reason: "Each company counts as one call, and the limits of the plan are lower. Ask for fewer companies.",
+        });
+    }
     let quota_request = QuotaRequest {
         account_id: account.account_id(),
         channel: account.channel(),
-        weight: CALL_WEIGHT,
+        weight,
         daily_limit: limits.daily_limit.get(),
         minute_limit: limits.minute_limit.get(),
     };
