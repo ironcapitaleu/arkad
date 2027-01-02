@@ -2875,7 +2875,7 @@ two sums in one role of the calculation linkbase. Both must give their filed val
   of a debt, a liability, or temporary equity.
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
-If a line of the first sum has no value, only the second sum must give its filed value. Full Truck Alliance reports its common stock only
+If a line of the first sum has no value, only the second sum must give its filed value, and it must show other owners next to the line. Full Truck Alliance reports its common stock only
 per class of shares, for example. The line without a value must not name other owners, a debt, a liability, or temporary equity
 (Amendment 1 of the ADR below).
 

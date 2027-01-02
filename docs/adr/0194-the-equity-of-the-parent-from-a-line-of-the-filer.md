@@ -84,20 +84,20 @@ Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-11
 decision 1 for one case. The other decisions stay.
 
 **Reason.** Some filers report their common stock only per class of shares. Then a line of the first sum has no value without
-dimensions, so the lines cannot give the filed value of the line, and the rule stops. The derived value is wrong if the filer also
+dimensions. The lines cannot give the filed value, so the rule stops. The derived value is wrong if the filer also
 names the share of other owners itself. Full Truck Alliance prints an equity of its shareholders of 37,676.7 million CNY for 2024
 (0001193125-26-153778). Our value is the total equity, 37,692.1. Its own element `StockholderEquityAttributableToNoncontrollingInterest`
 holds the other owners.
 
-**Decision.** If a line of the first sum has no value, only the second sum must give its filed value. These conditions hold for
-the first sum:
+**Decision.** If a line of the first sum has no value, only the second sum must give its filed value. These conditions hold:
 
-- It still adds the retained earnings.
+- The first sum still adds the retained earnings, and they have a value.
 - No name or label of a line without a value names other owners. No such name holds a debt, a liability, or temporary equity.
-- Each other line has one value.
+- Each other line of the first sum has one value.
+- The second sum has a line of other owners with a value other than zero. So the line of the filer does not hold their share.
 
-The proof still holds without the first add-up. The second sum gives the filed total exactly, and only liabilities and
-other owners stand next to the line.
+The second sum gives the filed total within the rounding of the values. Only liabilities and other owners stand next to
+the line.
 
 **Options.** Measured on 2027-01-02. The code ran on all reports in the Notes files `2026_01` to `2026_06`, before and after the change.
 
@@ -113,6 +113,8 @@ other owners stand next to the line.
 
 **Consequences.**
 
+- In this case, no check compares the lines inside the equity with its filed value. A line inside with a neutral name and no value can
+  belong to other owners, such as "Limited partners of the operating partnership". The measured files hold no such case.
 - The consequence "Sky Harbour and Full Truck Alliance have such a line and get no value from the rule" no longer holds.
 - The noncontrolling interest of Full Truck Alliance still has no value, and the group `equity` counts it as zero. So `check_roll_ups` can give a
   finding for the difference. A finding removes no value.

@@ -48,9 +48,14 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 /// A line whose name or label holds a stop word of the net income, such as "redemption", also stops test 2. So a
 /// redeemable interest "at redemption value" next to the line gives no value.
 ///
-/// A filer can report its common stock only per class of shares. Then a line of the first sum has no value without dimensions, and the lines
-/// cannot give the filed value. The line still passes if the second sum gives its filed value, and the name and the labels of each
-/// line without a value pass the checks of the first sum. For example, Full Truck Alliance has such a line.
+/// A filer can report its common stock only per class of shares. Then a line of the first sum has no value without dimensions, and
+/// the lines cannot give the filed value. In that case, only the second sum must give its filed value, and these conditions hold:
+///
+/// - Each other line of the first sum has one value, and the retained earnings are one of them.
+/// - The checks for other owners, a debt, a liability, and temporary equity also cover each line without a value.
+/// - The second sum has a line of other owners with a value other than zero. So the line does not hold their share.
+///
+/// For example, Full Truck Alliance has such a line.
 ///
 /// If two lines pass, neither counts. The candidate has the confidence
 /// [`Confidence::Synonym`](super::confidence::Confidence::Synonym). Its rule is the part rule with the kind
@@ -127,26 +132,29 @@ impl Lines<'_> {
         role: &SumsOfRole<'_>,
         values: &Values<'_>,
     ) -> bool {
-        let is_equity = role.get(line).is_some_and(|arcs| {
-            arcs.iter()
-                .any(|arc| self.retained_earnings.contains(&arc.child) && arc.weight.is_one())
-                && !arcs.iter().any(|arc| {
-                    is_not_zero(&arc.child, values)
-                        && (names_other_owners(&arc.child, self.labels) || is_no_equity(&arc.child))
-                })
-                && (adds_up(line, arcs, values) || self.lacks_a_value(line, arcs, values))
-        });
+        let Some(inside) = role.get(line) else {
+            return false;
+        };
+        let is_equity = inside
+            .iter()
+            .any(|arc| self.retained_earnings.contains(&arc.child) && arc.weight.is_one())
+            && !inside.iter().any(|arc| {
+                is_not_zero(&arc.child, values)
+                    && (names_other_owners(&arc.child, self.labels) || is_no_equity(&arc.child))
+            });
+        let gives_its_value = adds_up(line, inside, values);
         is_equity
-            && role
-                .iter()
-                .any(|(total, arcs)| self.has_only_others_next_to(line, total, arcs, values))
+            && (gives_its_value || self.lacks_only_values_of_the_parent(inside, values))
+            && role.iter().any(|(total, arcs)| {
+                self.has_only_others_next_to(line, total, arcs, values)
+                    && (gives_its_value || self.has_other_owners(arcs, values))
+            })
     }
 
-    /// Returns `true` if `line` has a value, at least one line of `arcs` has no value, and the others have one. A line without a
-    /// value must not name other owners, a debt, a liability, or temporary equity.
-    fn lacks_a_value(
+    /// Returns `true` if at least one line of `arcs` has no value, and each other line, the retained earnings included, has one. A line
+    /// without a value must not name other owners, a debt, a liability, or temporary equity.
+    fn lacks_only_values_of_the_parent(
         &self,
-        line: &ConceptName,
         arcs: &[&CalculationArc],
         values: &Values<'_>,
     ) -> bool {
@@ -154,12 +162,23 @@ impl Lines<'_> {
             .iter()
             .map(|arc| &arc.child)
             .partition(|child| values.contains_key(child));
-        has_value(line, values)
-            && filed.iter().all(|child| has_value(child, values))
-            && !missing.is_empty()
+        !missing.is_empty()
+            && filed
+                .iter()
+                .any(|child| self.retained_earnings.contains(child))
+            && filed
+                .iter()
+                .all(|child| values.get(child).is_some_and(Option::is_some))
             && !missing
                 .iter()
                 .any(|child| names_other_owners(child, self.labels) || is_no_equity(child))
+    }
+
+    /// Returns `true` if a line of `arcs` belongs to other owners and has a value other than zero.
+    fn has_other_owners(&self, arcs: &[&CalculationArc], values: &Values<'_>) -> bool {
+        arcs.iter()
+            .map(|arc| &arc.child)
+            .any(|other| is_not_zero(other, values) && belongs_to_other_owners(other, self.labels))
     }
 
     /// Returns `true` if `arcs`, the lines of `total`, pass test 2 of [`add_parent_equity`] for `line`.
@@ -181,11 +200,6 @@ impl Lines<'_> {
                 })
             && adds_up(total, arcs, values)
     }
-}
-
-/// Returns `true` if the filing reports one value for `line`.
-fn has_value(line: &ConceptName, values: &Values<'_>) -> bool {
-    values.get(line).is_some_and(Option::is_some)
 }
 
 /// Returns `true` if the name of `line` holds a text of [`NO_EQUITY`].
@@ -477,6 +491,100 @@ mod tests {
         let sums = [
             (OWN, RETAINED, 1),
             (OWN, CAPITAL, 1),
+            (OWN, STOCK, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_no_other_owners_stand_next_to_the_line() {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 10),
+            (LIABILITIES, 50),
+            (BALANCE, 160),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, PREFERRED, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_the_retained_earnings_have_no_value() {
+        let facts = [
+            (OWN, 100),
+            (CAPITAL, 60),
+            (MINORITY, 10),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, CAPITAL, 1),
+            (TOTAL_EQUITY, OWN, 1),
+            (TOTAL_EQUITY, MINORITY, 1),
+        ];
+        let labels = [];
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_of_the_filer_when_every_line_has_a_value_and_no_other_owners_exist() {
+        let facts = [
+            (OWN, 100),
+            (RETAINED, 60),
+            (CAPITAL, 40),
+            (LIABILITIES, 50),
+            (BALANCE, 150),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
+            (OWN, CAPITAL, 1),
+            (BALANCE, LIABILITIES, 1),
+            (BALANCE, OWN, 1),
+        ];
+        let labels = [];
+
+        let expected_result = vec![(BigDecimal::from(100), PROVEN.to_string())];
+
+        let result = parent_equity(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_equity_when_a_line_has_no_value_and_the_other_owners_have_zero() {
+        let facts = [
+            (OWN, 110),
+            (RETAINED, 100),
+            (MINORITY, 0),
+            (TOTAL_EQUITY, 110),
+        ];
+        let sums = [
+            (OWN, RETAINED, 1),
             (OWN, STOCK, 1),
             (TOTAL_EQUITY, OWN, 1),
             (TOTAL_EQUITY, MINORITY, 1),
