@@ -57,6 +57,33 @@ In the Notes archives `2026_02`, `2026_03`, and `2026_10`, no other filer uses t
 - The transform version rises to 36, so the next run reads every company again. The filings of the past need a replay.
 - For a request to add another company, an agent reports the case to the owner and adds no entry.
 
+## Amendment 1: The Fuel of a Utility Needs No Entry
+
+| Field | Value |
+| ----- | ----- |
+| Date | 2027-01-02 |
+| Decided by | The project owner approved the rule for the fuel of a utility. The agent of STA-1121 decided where it runs |
+| Ticket | [STA-1121](https://linear.app/state-machine/issue/STA-1121), accessed 2027-01-02 |
+
+**Decision.** A fixed name rule gives `FuelAndPurchasedPower` of the utility template its value, also from extension concepts
+([ADR 0151](0151-statement-lines-per-template.md), Amendment 10). So this line needs no entry per company. The rule is the one exception to
+decision 1.
+
+**Where it runs.** The agent of STA-1121 decided this, and the owner did not. The rule runs for every filing, because resolution does not depend on the template. Gold publishes its value
+only for a utility. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, must build this limit of gold first.
+
+**The rule is interim.** The owner accepts it as an interim solution, not as the final one.
+[STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02) looks for a proper replacement: a source or a proof that does not read words of names. The rule ID `us-gaap/filed-sum/fuel-and-purchased-power@1` makes the
+values easy to find and to replace.
+
+**What stays:**
+
+- The entry for Berkshire Hathaway is the only one, and it holds for one company.
+- Every other line and template needs an approved entry for an extension concept. The rule for fuel is no precedent.
+- The filed sum of the capital expenditures reads extension concepts under its own decision
+  ([ADR 0177](0177-capital-expenditures-from-the-filed-sums.md)).
+- For a request to add another company, an agent reports the case to the owner and adds no entry.
+
 ## Sources
 
 - The 10-K of Berkshire Hathaway for 2025, accession `0001193125-26-083899`, and for 2017, accession

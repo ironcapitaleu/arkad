@@ -52,7 +52,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key, a wider limit, a new `form` of `filings`
+  version, except an optional key, a wider limit, a new name of an industry template
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10), a new `form` of `filings`
   ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2), or a new `reason`
   or an entry without a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
@@ -62,7 +63,10 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), `is_group` of an
   entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
   `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
-  an unknown version shows an error and no data. The current version
+  an unknown version shows an error and no data. A reader must accept an unknown name of a template.
+  The API does not read the field. The frontend reads an unknown name as `null` and then uses the layout `industrial`. Its screener ignores the column. Three files show this on `dev`
+  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/lib/company/parseCompanyFile.ts), [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/pages/company/tabs/statementTree.ts), and [`fileScreenerSource.ts`](https://github.com/ironcapitaleu/frontend/blob/7ce942d3a4086061865da0a37bea95f4fe65a7c3/src/lib/screener/fileScreenerSource.ts), accessed 2027-01-02) and on `main`
+  ([`parseCompanyFile.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/lib/company/parseCompanyFile.ts), [`statementTree.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/pages/company/tabs/statementTree.ts), and [`fileScreenerSource.ts`](https://github.com/ironcapitaleu/frontend/blob/080ea1e62a88dce0268fb5d4bfd6810d03c22467/src/lib/screener/fileScreenerSource.ts), accessed 2027-01-02). The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`,
@@ -290,7 +294,7 @@ than 400 days before the latest quarter. For a broker-dealer, "Metrics of Each T
 | `template` | The industry template, as in the company file |
 | `revenue_ttm` | TTM `Revenue` |
 | `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
-| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says. `null` for a company with the template `bank` |
+| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says. `null` for a company with the template `bank`. "Metrics of Each Template" plans more rules |
 | `operating_margin_ttm` | TTM `OperatingIncome` over `revenue_ttm`. `null` for a company with the template `bank` |
 | `pretax_margin_ttm` | TTM `PretaxIncome` over `revenue_ttm`, for every template |
 | `net_income_ttm` | TTM `NetIncome` |
@@ -345,7 +349,7 @@ of rows:
   template. `Revenue` reads "Net revenue" for a bank, because its interest expense stands above it. It
   reads "Total revenue" for every other company. A row leaves out what its parent says, such as
   "Attributable to the parent".
-- **Company without a template.** A reader uses the layout `industrial`.
+- **Company without a template, or with an unknown name.** A reader uses the layout `industrial`.
 - **Empty rows.** A reader hides a row with no value in every shown period.
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
@@ -356,17 +360,35 @@ of rows:
   such a line again. No design says yet how gold and a reader learn of it.
   [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
   each group of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the
-  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The third
+  concepts and the rule after STA-957, but the groups of real estate and of the broker-dealer only after STA-1234 is built. The third
   condition of `ffo` needs the result too. Lines also overlap in some filings of a lender, a finance company, or an investment fund. For example,
   the operating expenses of Consumer Portfolio Services hold the interest expense of 232.0 million USD that its net interest income already
-  subtracts. So STA-1129 and STA-1130 add the concepts, but not the groups, before STA-1234 is built.
+  subtracts. So STA-1129 and STA-1130 add the concepts after STA-957, but the groups only after STA-1234 is built.
   The same holds for STA-1128 and the groups of the asset manager.
+  The same holds for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
-- **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
-  only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
-  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
-  build does not apply these rules yet: the file holds each concept with a value.
+- **Lines of a template.** The build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
+  designs how the build knows the template of a concept, and builds the rules in version 5 of the company file. These results must hold:
+  - **Own lines only.** `lines` of a company file holds a concept of a template, such as `Deposits`, only if the company has that template. This
+    also covers a main line that is only the parent or the start of a group, such as `NetInterestIncome` of a lender and `NetInvestmentIncome` of a fund. It
+    covers a line that several templates share, too.
+  - **No template yet.** If the crate does not yet say which companies a new concept belongs to, no company file holds it. This does not apply to a concept that the files hold today.
+  - **Correct figures stay.** Every company keeps the concepts of `statement::groups()` and of the disclosures. If a correct figure belongs to a line of every company or of the template of the company, it does not leave the file
+    ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Examples are `LeaseIncome` of Realty Income, `PremiumsEarned` of UnitedHealth,
+    `CompensationExpense` of Jefferies, and `CashAndRestrictedCash` of every company that reports it. STA-957 compares the files before and after, and lists each line that leaves.
+  - **Exceptions.** Some lines leave the file also if the figure is correct ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), decision 3 and Amendment 2).
+    From version 5 on, a bank has no `GrossProfit` and no `OperatingIncome`. From version 6 on, a broker-dealer has neither of the two, no `Revenue`, and no
+    `CostOfRevenue`. STA-1134 builds the part of the broker-dealer, when `NetRevenue` exists.
+  - **Metrics.** A metric reads the value of the concept, resolved or derived, also if the file leaves the line out.
+
+  The plan for the tickets:
+  - **Tests.** The tests of STA-957 cover each result above with its examples, except the broker-dealer under "Exceptions".
+  - **Replay.** STA-1123 and STA-1124, and a full replay with their rules, come before STA-957 merges, because the next daily run uses the merge on real data. Until the replay, the
+    stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead starts the replay.
+  - **Names of templates.** STA-1123, STA-1124, and STA-1129 add templates. Each adds the names of its templates to the enums of `template` in `company.schema.json` and
+    `screener.schema.json`, in the same PR. Otherwise the export fails for every company at the first filing with the new template. The first of these tickets to merge adds a
+    unit test per schema in `gold/src/contract/`: the enum of `template` holds each name of `Template::ALL` and `null`, and nothing else.
+  - **Concepts.** STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -456,7 +478,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 
 | Metric | Value |
 | ------ | ----- |
-| `gross_margin` | `GrossProfit` over `Revenue`. `null` for a company with the template `bank` |
+| `gross_margin` | `GrossProfit` over `Revenue`. `null` for a company with the template `bank`. "Metrics of Each Template" plans more rules |
 | `operating_margin` | `OperatingIncome` over `Revenue`. `null` for a company with the template `bank` |
 | `net_margin` | `NetIncome` over `Revenue` |
 | `research_development_share` | `ResearchDevelopment` over `Revenue` |
@@ -484,17 +506,18 @@ fixtures.
 
 #### Metrics of Each Template
 
-> **Status:** decided for STA-845, STA-880, STA-1119, and STA-1120. The build does not compute these metrics yet. STA-957
+> **Status:** decided for STA-845, STA-880, STA-1119, STA-1120, and STA-1121. The build does not compute these metrics yet. STA-957
 > builds those of every company, the bank, and the insurer. STA-1134 builds those of real estate, the broker-dealer, the lender,
-> the finance company, the investment fund, and the asset manager. Both raise
+> the finance company, the investment fund, the asset manager, the utility, the oil and gas company, and the health plan. Both raise
 > `schema_version` of the company files and of `screener.json`.
 >
 > STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
 > accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
-> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment. The branch `main` of the frontend must accept the version
+> too, because arkadic.com reads the same files.
 > [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
-> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
-> STA-1134.
+> STA-957. [STA-1240](https://linear.app/state-machine/issue/STA-1240), accessed 2027-01-02, adds version 5 of the company file and of `screener.json` to the frontend and blocks STA-957 too. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 to the API and blocks
+> STA-1134. [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend and blocks STA-1134 too.
 
 A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
 `net_interest_income_to_assets`, `expense_ratio`, and `net_investment_income_yield`. A
@@ -510,7 +533,7 @@ company with another template has `null`. "Every company" includes a company wit
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
 | `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` | `real_estate` |
-| `ffo` | `NetIncome` plus `RealEstateDepreciation` plus `RealEstateImpairment` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
+| `ffo` | `NetIncome` plus `DepreciationExpense` plus `ImpairmentExpense` less `RealEstateGains`, in the currency of the lines | `real_estate`, with the conditions below |
 | `compensation_ratio` | `CompensationExpense` over `NetRevenue`. For an asset manager over `Revenue` | `broker_dealer`, `asset_manager` |
 | `management_fee_share` | `ManagementFeeRevenue` over `Revenue` | `asset_manager`, with the condition below |
 | `net_interest_income_to_assets` | `NetInterestIncome` over the mean of `Assets` at the period end and at the end 355 to 375 days earlier | `lender` |
@@ -519,6 +542,12 @@ company with another template has `null`. "Every company" includes a company wit
 | `net_asset_value_per_share` | `NetAssetValuePerShare` at the period end, adjusted for splits | `investment_fund` |
 | `expense_ratio` | `FundExpenses` over the mean of `Equity`, with the two ends of `return_on_equity` | `investment_fund` |
 | `net_investment_income_yield` | `NetInvestmentIncome` over the same mean of `Equity` | `investment_fund` |
+| `fuel_share` | `FuelAndPurchasedPower` over `Revenue` | `utility` |
+| `operations_ratio` | `OperationsAndMaintenance` over `Revenue` | `utility` |
+| `depletion_share` | `DepreciationExpense` over `Revenue` | `oil_gas` |
+| `reinvestment_rate` | `CapitalExpenditures` over `OperatingCashFlow` | `oil_gas` |
+| `medical_cost_ratio` | `MedicalCosts` over `PremiumsEarned` | `health_plan` |
+| `administrative_cost_ratio` | `SellingGeneralAdmin` over `Revenue` | `health_plan` |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -535,9 +564,9 @@ company with another template has `null`. "Every company" includes a company wit
   Presurance Holdings has a ratio above 0.8.
 - **`ffo`** is an estimate of funds from operations from the filed lines. No standard element holds
   the figure that a REIT publishes. That figure also adjusts for joint ventures, noncontrolling interests, and depreciation outside real
-  estate. So the two can differ, and the page must say "estimate". A missing `RealEstateImpairment` or
+  estate. So the two can differ, and the page must say "estimate". A missing `ImpairmentExpense` or
   `RealEstateGains` counts as 0, because 114 and 87 of 210 10-Ks report no such line. The value is `null` in three cases:
-  - `NetIncome` or `RealEstateDepreciation` has no value.
+  - `NetIncome` or `DepreciationExpense` has no value.
   - `RealEstateSales` is not 0, and `RealEstateGains` has no value. The gain can stand under an element of the filer.
   - The other line of `real-estate-net-income` is positive and above 10% of `Revenue`. It can hold a gain without a
     name. A negative other line holds costs, and does not remove the value.
@@ -635,6 +664,48 @@ company with another template has `null`. "Every company" includes a company wit
     `gross_margin` for it. The layout has no row for the gross profit.
 - **Fee lines and segments.** A fee line and the segment of its member hold the same filed value. No total adds the two.
 - **No metric for managed assets.** 2 of 36 companies report `AssetsUnderManagementCarryingAmount` as one total.
+- **Utility, oil and gas, and health plan.** STA-1134 builds the six metrics of these templates, after STA-1131,
+  STA-1132, and STA-1133 build their lines ("Lines of the Utility" and the next two sections of
+  [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `operating_margin` stays.
+  - **Gross profit.** Gold derives no `GrossProfit` for these companies, because the cost of revenue is often only one of several
+    costs. A filed `GrossProfit` stays in the file with its `gross_margin` and `gross_margin_ttm`, and the layout has no row for it. 7
+    of 161 10-Ks report one. Without one, both margins are `null`
+    ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 4). `OperatingExpenses` gets a derived value only from a
+    filed `GrossProfit`. Every other concept stays. Of the 161 10-Ks, 26 lose a derived `GrossProfit`, and 19 of them also a derived
+    `OperatingExpenses`.
+  - **Comparison first.** ADR 0154, Amendment 4, says what STA-1134 compares, when the change can merge, and what the owner decides before the work starts.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, gold still derives the line.
+  - **Segments.** The segments keep their lines. A segment gets no statement sum, and so none of the new cost lines.
+  - **`provenance`** does not cover the new lines. A user cannot see there which elements the fuel line adds.
+- **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is
+  positive, and 1 means 100%. Four divide by the whole `Revenue`, `medical_cost_ratio` by the premiums only, and `reinvestment_rate` by the cash flow.
+- **Bases that mix.**
+  - `fuel_share` uses an interim rule for the fuel, which also reads elements of the filer ("Lines of the Utility" of `xbrl/DESIGN.md`). The line
+    can hold delivery or transmission, as for NorthWestern Energy and Eversource. It leaves out energy cost in `CostOfSales`, so the metric
+    is too low if a utility splits its fuel.
+  - The fuel line of Oncor holds only wholesale transmission, 1,475 million USD for 2025. So its `fuel_share` is wrong.
+    Only the label of the line says so, and the fuel rule never reads a label. Dayton Power and Light, DPL, and Portland General Electric also file
+    only the element for purchased power, and there it holds energy. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed 2027-01-02, covers the fuel rule.
+  - `Revenue` of an oil and gas company can hold derivative gains, as 172 million USD for Ovintiv. They change `depletion_share`.
+  - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
+    `administrative_cost_ratio` is low next to a company that only insures.
+- **Zero or negative base.** Each of the six metrics is also `null` if its base is 0 or negative. `Revenue` of an oil and gas company can be negative after
+  losses on derivatives. In the 161 10-Ks, no `Revenue` is negative, and Sable Offshore reports one of 0. No `PremiumsEarned` is 0 or negative. 11 oil and gas companies have a
+  negative `OperatingCashFlow`.
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
+  `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
+  `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
+  and one has no `CapitalExpenditures`.
+- **Companies without a `Revenue`.** [STA-1239](https://linear.app/state-machine/issue/STA-1239), accessed 2027-01-02, covers the three cases below. 45 utilities have a fuel value and 64 a value for operations, but the first two companies get neither `fuel_share` nor `operations_ratio`.
+  - **Southwestern Public Service** (0000092521-26-000003) files 2,180 million USD under its own element `RegulatedOperatingRevenueElectric`, and no standard revenue.
+    [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), decision 7, keeps such a revenue open.
+  - **California Water Service** (0001628280-26-012444) files 1,000.1 million USD under the standard element `RegulatedOperatingRevenueWater`, which no list of the crate holds.
+    Its contract revenue of 963.7 million is only a part, and its other revenue of 36.4 million blocks that part. The proof of
+    [ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md) can work for the total: the calculation gives the operating income of 170.4 million as 1,000.1 less costs of 829.8, apart from rounding.
+    A plain alias is not safe, because the element can be only a part. American States Water files 464.1 million under it, and its `Revenues` are 658.1 (0001628280-26-009114).
+  - **APA** (0001841666-26-000015), an oil and gas company, has no `depletion_share`. It files `Revenues` of 8,920 million USD only with the member for oil and gas. Without a
+    member, it has only its own elements, such as `RevenuesAndOther` of 9,220, which also holds gains. ADR 0056, decision 7, names it.
+- **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table
   of average balances holds.
@@ -687,9 +758,26 @@ Examples from the 10-Ks for 2025:
 | Ares Capital | `net_investment_income_yield` | 1,458 / mean(14,318, 13,355) | 0.105373 |
 | Main Street Capital | `net_investment_income_yield` | 366.7 / mean(2,993.9, 2,797.8) | 0.126629 |
 | SPDR Gold Trust | `net_investment_income_yield` | −363.1 / mean(124,532.9, 73,704.1) | −0.003663 |
+| Entergy | `fuel_share` | 3,600 / 12,947 | 0.278094 |
+| Portland General Electric | `fuel_share` | 1,411 / 3,576 | 0.394575 |
+| NextEra Energy | `fuel_share` | 4,944 / 27,412 | 0.180359 |
+| Xcel Energy | `fuel_share` | 5,002 / 14,669 | 0.340991 |
+| Duke Energy | `operations_ratio` | 6,698 / 32,237 | 0.207774 |
+| NextEra Energy | `operations_ratio` | 5,399 / 27,412 | 0.196958 |
+| Xcel Energy | `operations_ratio` | 2,732 / 14,669 | 0.186243 |
+| Devon Energy | `reinvestment_rate` | 3,914 / 6,711 | 0.583222 |
+| EOG Resources | `depletion_share` | 4,461 / 22,632 | 0.197110 |
+| Diamondback Energy | `depletion_share` | 5,038 / 15,026 | 0.335286 |
+| Coterra Energy | `depletion_share` | 2,370 / 7,645 | 0.310007 |
+| UnitedHealth | `medical_cost_ratio` | 313,995 / 352,229 | 0.891451 |
+| Elevance Health | `medical_cost_ratio` | 148,223 / 164,639 | 0.900291 |
+| Cigna | `administrative_cost_ratio` | 14,617 / 274,900 | 0.053172 |
+| Humana | `medical_cost_ratio` | 110,812 / 122,825 | 0.902194 |
 
 `loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities. `ffo` of Kimco is `null`: it sold real
 estate for 108.6 million USD and reports no gain under a standard element.
+`fuel_share` of Duke Energy is `null`: it has no fuel value without dimensions. The ratios of Entergy read the
+exact filed values, and the table rounds them to a million.
 
 The screener gets these columns. It fills them by the same rules:
 
@@ -702,8 +790,10 @@ The screener gets these columns. It fills them by the same rules:
 | `debt_to_real_estate` | `Borrowings` over `RealEstateInvestments` at the latest quarter end |
 | `ffo_ttm` | `ffo` of the TTM lines, with its conditions on the TTM values |
 | `compensation_ratio_ttm` | TTM `CompensationExpense` over TTM `NetRevenue`, for an asset manager over TTM `Revenue` |
+| `medical_cost_ratio_ttm` | TTM `MedicalCosts` over TTM `PremiumsEarned` |
 
-`provision_share`, `investment_income_share`, and `management_fee_share` are on the company page only. The screener keeps
+`provision_share`, `investment_income_share`, and `management_fee_share` are on the company page only. So are the other five metrics of the
+utility, oil and gas, and health plan templates. The screener keeps
 `pretax_margin_ttm` for every template except `lender` and `investment_fund`.
 
 #### Quarters From Year-to-Date Values
@@ -756,7 +846,8 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
-For a broker-dealer, "Metrics of Each Template" plans no derived subtotal.
+For a broker-dealer, "Metrics of Each Template" plans no derived subtotal. For a utility, an oil and gas company, and a health plan, it
+plans no step 1.
 
 ### `not_reported`
 
@@ -773,7 +864,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
   value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
-  broker-dealer are exceptions, because they leave the line out.
+  broker-dealer are exceptions, because they leave the line out. For a utility, an oil and gas company, and a health plan, gold derives no `GrossProfit`
+  ("Metrics of Each Template"). So an empty value is usual there, but it does not prove that the company files none.
 
 ### `shares`
 
