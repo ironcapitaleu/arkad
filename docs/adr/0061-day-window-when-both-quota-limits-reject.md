@@ -48,7 +48,8 @@ Date: 2027-01-02. Decided by: The agent of
 **Decision.** `consume` still names `Window::Day`. If both windows have calls left, the middleware
 answers `400`. If only the minute has no call left, it answers `rate_limited`.
 
-**Consequences.** Decision 1 holds for every call that counts 1.
+**Consequences.** Decision 1 holds for every call that counts 1, and for a list if no call is
+left today.
 
 ## Options Considered
 

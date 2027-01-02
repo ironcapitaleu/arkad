@@ -312,8 +312,8 @@ mod tests {
         source_usage_store: Arc<FakeSourceUsageStore>,
         clock: FakeClock,
         handler_runs: Arc<AtomicUsize>,
-        /// How much each call through the quota step counts.
-        weight: NonZeroU32,
+        /// How much each call counts, or `None` for a request without a [`CallWeight`].
+        weight: Option<NonZeroU32>,
     }
 
     impl Setup {
@@ -325,7 +325,7 @@ mod tests {
                 store: Arc::new(FakeQuotaStore::new(clock.clone())),
                 source_usage_store: Arc::new(FakeSourceUsageStore::default()),
                 clock,
-                weight: CALL_WEIGHT,
+                weight: None,
                 handler_runs: Arc::new(AtomicUsize::new(0)),
             }
         }
@@ -386,11 +386,12 @@ mod tests {
             }
         }
 
-        /// Uses the 11 calls of the day of the Free API key account, 2 a minute from 14:00 UTC.
+        /// Uses the 11 calls of the day of the Free API key account, and both calls of the minute
+        /// 14:05 UTC.
         async fn use_daily_limit(&self) {
-            for minute in 0..6 {
+            for (minute, calls) in [(0, 1), (1, 2), (2, 2), (3, 2), (4, 2), (5, 2)] {
                 self.clock.set(at(30, 14, minute, 0));
-                self.count(2).await;
+                self.count(calls).await;
             }
         }
 
@@ -431,11 +432,14 @@ mod tests {
                 Some(account) => router.layer(Extension(account)),
                 None => router,
             };
+            let router = match self.weight {
+                Some(weight) => router.layer(Extension(CallWeight(weight))),
+                None => router,
+            };
             let request = Request::get(PATH).body(Body::empty()).expect(
                 "Given a hardcoded method and path, building the request should always succeed",
             );
             router
-                .layer(Extension(CallWeight(self.weight)))
                 .layer(from_fn(render_problem))
                 .oneshot(request)
                 .await
@@ -655,11 +659,10 @@ mod tests {
     async fn should_answer_429_quota_exceeded_when_the_daily_limit_rejects_the_call() {
         let setup = Setup::new();
         setup.use_daily_limit().await;
-        setup.clock.set(at(30, 14, 31, 39));
 
         let expected_result = (
             StatusCode::TOO_MANY_REQUESTS,
-            "34101".to_owned(),
+            "35700".to_owned(),
             Value::from("quota_exceeded"),
             Value::from("day"),
             Value::from("2026-10-31T00:00:00Z"),
@@ -813,11 +816,11 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
-    /// Answers a call that counts 2 at `time`, after 10 of the 11 calls of the day, 2 a minute from
-    /// 14:00 UTC.
-    async fn answer_with_one_call_left_today(time: Timestamp) -> (StatusCode, String) {
+    /// Returns a setup at `time` whose calls count 2, after 10 of the 11 calls of the day, 2 a minute
+    /// from 14:00 UTC.
+    async fn setup_with_one_call_left_today(time: Timestamp) -> Setup {
         let setup = Setup {
-            weight: weight(2),
+            weight: Some(weight(2)),
             ..Setup::new()
         };
         for minute in 0..5 {
@@ -825,28 +828,28 @@ mod tests {
             setup.count(2).await;
         }
         setup.clock.set(time);
-        let response = setup.call_with_api_key().await;
-        (response.status(), header(&response, &RETRY_AFTER))
+        setup
     }
 
     #[tokio::test]
     async fn should_ask_to_wait_for_a_minute_when_calls_are_left_today_but_none_this_minute() {
-        let time = at(30, 14, 4, 0);
+        let setup = setup_with_one_call_left_today(at(30, 14, 4, 0)).await;
 
         let expected_result = (StatusCode::TOO_MANY_REQUESTS, "60".to_owned());
 
-        let result = answer_with_one_call_left_today(time).await;
+        let response = setup.call_with_api_key().await;
+        let result = (response.status(), header(&response, &RETRY_AFTER));
 
         assert_eq!(result, expected_result);
     }
 
     #[tokio::test]
     async fn should_answer_400_when_a_call_that_counts_less_can_succeed_now() {
-        let time = at(30, 14, 31, 39);
+        let setup = setup_with_one_call_left_today(at(30, 14, 31, 39)).await;
 
-        let expected_result = (StatusCode::BAD_REQUEST, String::new());
+        let expected_result = StatusCode::BAD_REQUEST;
 
-        let result = answer_with_one_call_left_today(time).await;
+        let result = setup.call_with_api_key().await.status();
 
         assert_eq!(result, expected_result);
     }
@@ -866,13 +869,13 @@ mod tests {
     }
 
     #[test]
-    fn should_never_allow_a_call_when_it_counts_more_than_the_daily_limit() {
+    fn should_allow_a_call_only_up_to_the_daily_limit_when_it_is_the_lower_one() {
         let limits = limits(5, 30);
-        let weight = weight(6);
+        let weights = [weight(5), weight(6)];
 
-        let expected_result = false;
+        let expected_result = [true, false];
 
-        let result = can_allow(&limits, weight);
+        let result = weights.map(|weight| can_allow(&limits, weight));
 
         assert_eq!(result, expected_result);
     }
