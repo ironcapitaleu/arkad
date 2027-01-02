@@ -60,20 +60,30 @@ const NONCONTROLLING_OWNERS: [&str; 3] = ["noncontrolling", "non-controlling", "
 const TEMPORARY_EQUITY: [&str; 2] = ["temporaryequity", "temporary equity"];
 
 /// The texts in the name or the label of a line that say that the amount is no share of the net income, or that the
-/// shareholders of the parent also hold a part of it, in lowercase. [`adjusts_a_redeemable_interest`] holds the exception. The text `deemed` also stops a line that names redeemed
-/// interests, so this rule then gives no value.
-const NO_SHARE_OF_OTHERS: [&str; 6] = [
+/// shareholders of the parent also hold a part of it, in lowercase. The text `deemed` also stops a line that names redeemed
+/// interests, so this rule then gives no value. [`adjusts_a_redeemable_interest`] holds the exception.
+const NO_SHARE_OF_OTHERS: [&str; 7] = [
     "accretion",
     "redemption",
     "adjustment",
     "repurchase",
     "deemed",
     "participating",
+    "dilut",
 ];
 
-/// The texts of [`NO_SHARE_OF_OTHERS`] that also stop an adjustment of a redeemable interest, in lowercase, and the text of
-/// preferred stock.
-const NO_ADJUSTMENT_OF_OTHERS: [&str; 4] = ["repurchase", "deemed", "participating", "prefer"];
+/// The texts in the name or the label of a line that stop an adjustment of a redeemable interest, in lowercase. They say that the
+/// amount is another kind of adjustment, or that the shares of the parent have a part of it.
+const NO_ADJUSTMENT_OF_OTHERS: [&str; 8] = [
+    "repurchase",
+    "deemed",
+    "participating",
+    "dilut",
+    "prefer",
+    "ordinary",
+    "common",
+    "class a",
+];
 
 /// The texts in the name or the label of a line that say that an interest is redeemable, in lowercase.
 const REDEEMABLE: [&str; 2] = ["redeemable", "redemption"];
@@ -126,7 +136,7 @@ enum Proof {
     LeadsTo(CanonicalElementKind),
     /// The filer subtracts this expense from the part itself.
     Bears(CanonicalElementKind),
-    /// The part is this income after the shares of the other owners, and nothing else.
+    /// The part is this income after the amounts of the other owners, and nothing else.
     LeftOf(CanonicalElementKind),
     /// The part is the only effect of exchange rates that the filer adds to this change in cash.
     OnlyEffectOf(CanonicalElementKind),
@@ -3569,6 +3579,130 @@ mod tests {
         )]);
 
         let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_repurchase() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Repurchase of redeemable noncontrolling interests")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_deemed_dividend() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(
+            line,
+            "Deemed dividend on redeemable noncontrolling interests",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_participating_interest()
+     {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(
+            line,
+            "Redeemable and participating noncontrolling interests, change in redemption value",
+        )]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_dilution() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Dilution from redeemable noncontrolling interests")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_ordinary_shares() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Accretion of ordinary shares to redemption value")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_common_stock() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Accretion of common stock to redemption value")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_income_of_the_parent_when_the_redemption_line_also_names_class_a_shares() {
+        let line = "MinorityInterestChangeInRedemptionValue";
+        let facts = [("ProfitLoss", 90), (line, 15), (FOR_COMMON, 75)];
+        let sums = [(FOR_COMMON, "ProfitLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[(line, "Accretion of Class A shares to redemption value")]);
+
+        let expected_result = Vec::<(BigDecimal, String)>::new();
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_sum_subtracts_a_dilution_by_a_subsidiary()
+     {
+        let line = "abc:DilutiveEffectOfSubsidiarySecurities";
+        let diluted = "NetIncomeLossAttributableToParentDiluted";
+        let facts = [("NetIncomeLoss", 100), (line, 1), (diluted, 99)];
+        let sums = [(diluted, "NetIncomeLoss", 1), (diluted, line, -1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
 
         let result = parent_income(&facts, &sums, &labels);
 

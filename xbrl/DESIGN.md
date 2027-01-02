@@ -2811,7 +2811,7 @@ linkbase:
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
-deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
+deemed dividend, participating securities, or dilution. Such an amount is no share of the net income, or the owners of the parent also
 have a part of it. The adjustment of a redeemable noncontrolling interest is the exception. The net income of the parent is the amount
 after it. FirstService is an example, with "Non-controlling interest redemption increment". A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
 redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
@@ -2819,8 +2819,8 @@ out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-i
 
 Two other lines can take the place of the net income available to common shareholders with the same proof. They are
 `NetIncomeLossAttributableToParentDiluted` and the only line that the filer named itself. The name of that line starts with
-`NetIncome` and names no continuing or discontinued operations. No text of it names other owners, and the sum must subtract an amount of other owners (Amendment 2 of the
-same ADR).
+`NetIncome` and names no continuing or discontinued operations. No text of it names other owners. The sum must subtract an
+amount of other owners (Amendment 2 of the same ADR).
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
 is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
