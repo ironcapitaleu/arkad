@@ -67,6 +67,8 @@ pub struct BalanceLineRule {
     /// The elements that report nothing but an extra amount that the line can hold. Only such an amount is subtracted.
     pub extras_of_line: Vec<ConceptName>,
     /// The word in lowercase that a label of a line contains if the line holds the extra amount, for example `restricted`.
+    /// [`find_unreported_cash`](crate::core::unreported_cash::find_unreported_cash) also looks for it in the name of an element, and
+    /// its place before or after `word` decides.
     pub extra_label_word: &'static str,
     /// The starts of the names of elements that contain the word, but report no extra amount alone.
     pub ignored_starts: &'static [&'static str],

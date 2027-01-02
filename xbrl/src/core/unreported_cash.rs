@@ -12,7 +12,7 @@ use bigdecimal::{BigDecimal, One, Zero};
 
 use super::concept::ConceptName;
 use super::dedup::Copies;
-use super::filed_sum::{Values, half_unit, instant_values, is_not_zero};
+use super::filed_sum::{Reported, Values, half_unit, instant_values};
 use super::filing::FilingId;
 use super::finding::Finding;
 use super::line_labels::LineLabels;
@@ -32,11 +32,11 @@ use super::taxonomy::registry::Registry;
 ///    adds no line with this word to one of [`BalanceLineRule::totals`].
 /// 2. At each date of the balance sheet, the restricted cash equals the wider element, within the rounding. A date belongs to the
 ///    balance sheet if one of [`BalanceLineRule::totals`] has a value. The restricted cash is the sum of the lines that `sums` adds
-///    to these totals. A date without a wider element proves nothing. At least one date has a wider element other than zero.
+///    to these totals. If one of these dates has no wider element, the filing proves nothing. At least one date has a wider element other than zero.
 ///
-/// A line is restricted cash if its name starts with [`BalanceLineRule::extra_word`] and neither the name nor a label names free
-/// cash. A label such as `Cash and restricted cash` names free cash, because it names cash before the word
-/// [`BalanceLineRule::extra_label_word`].
+/// The name of a line with restricted cash starts with [`BalanceLineRule::extra_word`]. A name or a label ends the proof if it has the
+/// word for cash before [`BalanceLineRule::extra_label_word`] or without it, or if it negates this word, as in `unrestricted`. So
+/// `Cash, restricted` also ends the proof, although it names no free cash.
 ///
 /// A filing without a calculation linkbase proves nothing.
 #[must_use]
@@ -111,11 +111,21 @@ fn is_all_restricted_at_each_date(
         .values()
         .filter(|values| rule.totals.iter().any(|total| values.contains_key(total)))
         .collect();
-    let has_cash = |values: &&Values<'_>| rule.lines.iter().any(|wider| is_not_zero(wider, values));
+    let has_cash =
+        |values: &&Values<'_>| wider_of(rule, values).is_some_and(|wider| !wider.value.is_zero());
     dates.iter().any(has_cash)
         && dates
             .iter()
             .all(|values| is_all_restricted(rule, &lines, values))
+}
+
+/// Returns the first wider element of `rule` with a value, or `None` if there is none or if its values are in conflict.
+fn wider_of<'a>(rule: &BalanceLineRule, values: &Values<'a>) -> Option<Reported<'a>> {
+    rule.lines
+        .iter()
+        .find_map(|line| values.get(line))
+        .copied()
+        .flatten()
 }
 
 /// Returns `true` if `lines` add up to the first wider element of `rule` with a value, within the rounding. Without a line with
@@ -125,7 +135,7 @@ fn is_all_restricted(
     lines: &BTreeSet<&ConceptName>,
     values: &Values<'_>,
 ) -> bool {
-    let Some(Some(wider)) = rule.lines.iter().find_map(|line| values.get(line)) else {
+    let Some(wider) = wider_of(rule, values) else {
         return false;
     };
     let Some(restricted) = lines
@@ -139,7 +149,7 @@ fn is_all_restricted(
     let sum: BigDecimal = restricted.iter().map(|line| line.value).sum();
     let rounding: BigDecimal = restricted
         .iter()
-        .chain([wider])
+        .chain([&wider])
         .map(|reported| half_unit(reported.fact.decimals))
         .sum();
     (wider.value.is_zero() || !sum.is_zero()) && (wider.value - sum).abs() <= rounding
@@ -155,14 +165,18 @@ fn is_restricted(line: &ConceptName, rule: &BalanceLineRule, labels: &LineLabels
         && !labels.of(line).any(|label| names_free_cash(label, rule))
 }
 
-/// Returns `true` if `text` names cash before the word for the restriction or without it, or if it says that cash is not restricted.
+/// Returns `true` if `text` can name cash that is not restricted. It names cash before the word for the restriction or without it, or
+/// it negates this word.
 fn names_free_cash(text: &str, rule: &BalanceLineRule) -> bool {
     let text = text.to_lowercase();
     let is_named_first = text.find(rule.word).is_some_and(|cash| {
         text.find(rule.extra_label_word)
             .is_none_or(|restricted| cash < restricted)
     });
-    is_named_first || text.contains(&format!("un{}", rule.extra_label_word))
+    let is_negated = ["un", "non", "non-", "non ", "not "]
+        .iter()
+        .any(|negation| text.contains(&format!("{negation}{}", rule.extra_label_word)));
+    is_named_first || is_negated
 }
 
 #[cfg(test)]
@@ -182,6 +196,9 @@ mod tests {
     const RESTRICTED_CASH: &str = "RestrictedCashAndCashEquivalentsAtCarryingValue";
     const NONCURRENT: &str = "RestrictedCashNoncurrent";
     const WIDER_CASH: &str = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+
+    const WIDER_CASH_CONTINUING: &str =
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsContinuingOperations";
 
     /// A concept, the year of its value, and its value in million USD.
     type Row = (&'static str, i16, i64);
@@ -694,6 +711,39 @@ mod tests {
             (WIDER_CASH, 2025, 19),
         ]);
         let sums = sums(ASSETS, &["DepositsAndRestrictedCash"]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_label_of_the_line_also_names_cash_that_is_not_restricted() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+        let labels = ["Restricted and non-restricted cash"];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings_with_labels(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_only_the_second_closing_cash_is_not_zero() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (WIDER_CASH, 2025, 0),
+            (WIDER_CASH_CONTINUING, 2025, 50),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
         let expected_result: Vec<Finding> = Vec::new();
 

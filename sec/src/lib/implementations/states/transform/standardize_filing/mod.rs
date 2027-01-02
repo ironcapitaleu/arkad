@@ -738,6 +738,35 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn should_prove_nothing_when_a_label_of_the_restricted_cash_also_names_free_cash() {
+        let assets = instant("Assets", "100");
+        let restricted = instant("RestrictedCashAndCashEquivalentsAtCarryingValue", "19");
+        let closing = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "19",
+        );
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "2".to_owned(),
+                parent: assets.concept.clone(),
+                child: restricted.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            line_labels: LineLabels::from_iter([(
+                restricted.concept.clone(),
+                "Cash and restricted cash".to_owned(),
+            )]),
+            ..quarterly_report("4922", vec![assets, restricted, closing])
+        };
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
     async fn should_prove_no_amount_per_share_when_the_filing_has_only_a_net_income() {
         let net_income = since(7, "NetIncomeLoss", "10");
         let cash_flow = since(7, "NetCashProvidedByUsedInOperatingActivities", "12");
