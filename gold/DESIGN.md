@@ -671,11 +671,16 @@ company with another template has `null`. "Every company" includes a company wit
 - **Zero or negative base.** Each of the six metrics is also `null` if its base is 0 or negative. `Revenue` of an oil and gas company can be negative after
   losses on derivatives. In the 161 10-Ks, no `Revenue` is negative, and Sable Offshore reports one of 0. No `PremiumsEarned` is 0 or negative. 11 oil and gas companies have a
   negative `OperatingCashFlow`.
-- **How many companies have a value.** 45 utilities have a fuel value. Southwestern Public Service and California Water Service have no `Revenue`, because they file it only
-  under elements that the concept does not read. In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
+- **How many companies have a value.** In the latest 10-K of each company: `fuel_share` 43 of 80, `operations_ratio` 62 of 80,
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
   `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
   and one has no `CapitalExpenditures`.
+- **Two utilities without a `Revenue`.** 45 utilities have a fuel value and 64 a value for operations, but these two get neither `fuel_share` nor `operations_ratio`.
+  No list of the crate holds the element of their revenue. [STA-1239](https://linear.app/state-machine/issue/STA-1239), accessed 2027-01-02, covers the gap.
+  - **Southwestern Public Service** (0000092521-26-000003) files 2,180 million USD under its own element `RegulatedOperatingRevenueElectric`, and no standard revenue.
+  - **California Water Service** (0001628280-26-012444) files 1,000.1 under the standard element `RegulatedOperatingRevenueWater`. Its contract revenue of 963.7 is only a
+    part. Another revenue of 36.4 blocks it, and the calculation does not place it below the operating income.
+  - APA (0001841666-26-000015) has no `depletion_share` for the reason of the first one: it files its revenue only under its own elements.
 - **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table

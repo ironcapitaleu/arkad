@@ -4434,7 +4434,7 @@ element beside the total counts in no line of it, such as an impairment or an ex
 
 - **`TotalCosts` has no value.** The cost lines keep their values and their rows, also the line beside the total. The groups below `TotalCosts` get no other line, and the
   `AtMost` checks against it do not run. In the layout, the cost lines of all its breakdowns stand for `TotalCosts` in the step from `Revenue`, as `statement_layout` joins them. So the other
-  line of the step on the page holds only the costs without a name. The company file has no `TotalCosts`, so gold needs no other signal. No metric reads the concept.
+  line of the step on the page holds only the costs without a name. The company file has no `TotalCosts` for this period, so gold needs no other signal. No metric reads the concept.
   - **The tree counts only the first breakdown** ("Other" Lines), and this stays so. The step is open, so no derivation reads it, and `NegativeOther` does not cover it. Only
     `MixedStarts` reads it: without `TotalCosts`, this check does not see another exact start in a line of the second breakdown.
   - **The finding.** `check_required` reports `MissingRequired` with the reason `Untagged`, because the sum gives no candidate. The filing still tags a total.
@@ -4711,8 +4711,8 @@ Known limits:
   for MDU Resources for fiscal 2021, and 3,769.6 for Entergy for fiscal 2023. Each of the 42 values above comes
   from the root `OperatingIncomeLoss`, whose group the reader keeps.
 
-STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the amounts are in million USD. The values come with the concepts. The parts on page rows and
-other lines come with the groups, after STA-1234 is built. This holds for Tucson Electric for fiscal 2020, ONE Gas, and Gas Natural:
+STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the amounts are in million USD. The values of the filed sum come with the fuel rule,
+after STA-957 is built. The other values come with the concepts. The parts on page rows and other lines come with the groups, after STA-1234 is built. This holds for Tucson Electric for fiscal 2020, ONE Gas, and Gas Natural:
 
 | Filing or case | Expected result |
 | -------------- | --------------- |
@@ -4726,7 +4726,7 @@ other lines come with the groups, after STA-1234 is built. This holds for Tucson
 | Calpine, fiscal 2016 (0000916457-17-000007), a mark-to-market line | Unclear, no value |
 | Ormat, fiscal 2016 (0001437749-17-003516), cost of electricity sold | Unclear, no value |
 | Delta Air Lines, fiscal 2025 (0000027904-26-000013), no utility | 9,819 in silver. A second test, in `gold`, shows that a company file without the template `utility` has no `FuelAndPurchasedPower` |
-| ONE Gas, fiscal 2020 (0001587732-21-000030), no `TotalCosts` | `FuelAndPurchasedPower` of 537.4 keeps its value and its row. The other line of the step from `Revenue` is 0: 1,530.268 less the costs of 431.115, 194.881, 63.311, and 537.445 is the operating income of 303.516 |
+| ONE Gas, fiscal 2020 (0001587732-21-000030), no `TotalCosts` | `FuelAndPurchasedPower` of 537.4 keeps its value and its row. In the other line of `OperatingIncome`, the layout term `TotalCosts` has the cost lines of `total-costs` and `utility-costs` as its children. For example, the line is 0 here: 1,530.268 less the costs of 431.115, 194.881, 63.311, and 537.445 is the operating income of 303.516 |
 | Gas Natural, fiscal 2016 (0001144204-17-014878), purchased gas of 45.8 beside the total | 45.8, and it counts in no line of `TotalCosts` |
 | Montauk, fiscal 2021 (0001193125-22-077310), royalties in one line with fuel | Unclear, no value |
 | Depreciation "excluding nuclear fuel" | Ignored |
@@ -4805,8 +4805,8 @@ The groups of the oil and gas template. All are open:
 - **Known limit.** Gathering and processing has no standard element of its own. Filers use extension elements or a cost of
   sales.
 - **Known limit.** Devon tags its total costs with an extension element and reports no operating income. It has no
-  `TotalCosts`, so its cost lines have rows, but no parent value. The other line of the costs is `null` on the page. So is that of the pretax income, because its start
-  `OperatingIncome` has no value.
+  `TotalCosts`, so its cost lines have rows, but no parent value. The other lines of the costs, the operating income, and the pretax income are `null` on the
+  page. The first two have no parent value, and the start of the third, `OperatingIncome`, has no value.
 - **Known limit.** Derivative gains can stand in revenue, in costs, or below operating income. No line names them.
 
 | Identity or check | Relation | Holds in |
