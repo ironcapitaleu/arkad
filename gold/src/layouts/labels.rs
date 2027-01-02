@@ -100,7 +100,8 @@ const fn balance_sheet_label(concept: BalanceSheetConcept) -> Option<&'static st
         BalanceSheetConcept::NonCurrentAssets => "Non-current assets",
         BalanceSheetConcept::CashAndEquivalents => "Cash and equivalents",
         BalanceSheetConcept::CashAndDueFromBanks => "Cash and due from banks",
-        BalanceSheetConcept::InterestBearingDepositsInBanks => "Interest-bearing deposits in banks",
+        BalanceSheetConcept::InterestBearingDepositsInBanks
+        | BalanceSheetConcept::DepositsOutsideCash => "Interest-bearing deposits in banks",
         BalanceSheetConcept::ShortTermInvestments => "Short-term investments",
         BalanceSheetConcept::AccountsReceivable => "Accounts receivable",
         BalanceSheetConcept::Inventory => "Inventory",

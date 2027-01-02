@@ -205,27 +205,51 @@ from 403 to 959, and `MissingRequired` findings of insurers rise from 178 to 434
 
 Date: 2027-01-02. Decided by the agent of
 [STA-1118](https://linear.app/state-machine/issue/STA-1118), accessed 2027-01-02. Reason: in the
-measured filings below, `default` gives `industrial` to 568 companies, most of them funds, lenders, and asset managers. And
-`classified` runs first, so a utility with current assets cannot reach a rule of its own.
+measured filings below, `default` gives `industrial` to 568 companies, most of them funds, lenders,
+and asset managers. And `classified` runs first, so a utility with current assets cannot reach a rule of its own.
 
 1. **Six templates join the list:** `asset_manager`, `lender`, `investment_fund`, `utility`,
    `oil_gas`, and `health_plan`. No candidate of STA-1118 is left out.
-2. **16 rules choose the template of a filing, in one fixed order.**
-   [`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#planned-template-rules), "Planned Template Rules", holds the
-   inputs and the limits. The rules of a segment member stay those of Amendment 2.
+2. **16 rules choose the template of a filing, in the order of "The 16 Rules".** `broker-assets` gets
+   the ID `us-gaap/template/broker-assets@2`, because it gets a second condition. The rules of a segment
+   member stay those of Amendment 2.
 3. **The filed facts choose first.** The rules that read only the SIC code are `insurance-carrier`,
    `bank-industry`, `asset-manager`, `real-estate-industry`, one condition of `investment-fund`, and
-   one condition of `lender-industry`. They run after each rule that reads a share of the balance
-   sheet. `health-plan` reads the SIC code and `AssetsCurrent`, and runs before `classified`.
+   one condition of `lender-industry`. Except for `insurance-carrier`, they run after each rule that
+   reads only a share of the balance sheet. `insurance-carrier` runs before `lender-assets` and
+   `investment-fund`, because a carrier holds large investments. `health-plan` reads the SIC code and `AssetsCurrent`, and runs before `classified`.
 4. **Gold changes the template of a company only after two annual filings in a row agree.** This
-   replaces the first sentence of decision 6. Gold reads the annual filings with a template from the newest to the oldest. The
-   first one whose next older annual filing has the same template gives the template of the company.
-   If no two agree, the newest one counts.
+   replaces the first sentence of decision 6. Gold reads the annual filings with a template from
+   the newest to the oldest. Of the filings with one period of report, such as a 10-K and its
+   10-K/A, only the one filed last counts. The first filing whose next older one has the same template
+   gives the template of the company. If no two agree, the newest one counts. The rule covers
+   companies, not segments.
+
+### The 16 Rules
+
+| Order | Rule | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 1 | `regulated-utility` | `utility` | Regulatory assets and liabilities are at least 2% of assets, with a SIC code of 4900 to 4949. Or at least 10%, with a SIC code of 100 to 5999. Both leave out 4922 |
+| 2 | `oil-gas-property` | `oil_gas` | Oil and gas property is at least 40% of assets. Or that property and other property are at least 40%, with the SIC code 1311 |
+| 3 | `health-plan` | `health_plan` | The filing reports current assets, and the SIC code is 6324 |
+| 4 | `classified` | `industrial` | Unchanged |
+| 5 | `deposits` | `bank` | Unchanged |
+| 6 | `policy-liabilities` | `insurer` | Unchanged |
+| 7 | `broker-assets` | `broker_dealer` | The old condition. Or payables to customers are at least 10% of liabilities, with a SIC code of 6200 to 6299 but not 6221 or 6282 |
+| 8 | `real-estate` | `real_estate` | Unchanged |
+| 9 | `insurance-carrier` | `insurer` | Unchanged |
+| 10 | `lender-assets` | `lender` | Loans and debt securities are at least 40% of assets, with a SIC code of 6100 to 6799 |
+| 11 | `investment-fund` | `investment_fund` | Investments at fair value are at least 50% of assets. Or net assets are 50% to 101% of assets. Or the filing reports a net asset value per share. Or the SIC code is 6221 |
+| 12 | `bank-industry` | `bank` | The SIC code is 6000 to 6099 |
+| 13 | `lender-industry` | `lender` | The SIC code is 6111, 6141, 6153, 6159, or 6162. Or the filing reports interest income or a servicing asset, with the SIC code 6199, 6500, or 6798 |
+| 14 | `asset-manager` | `asset_manager` | The SIC code is 6211 or 6282 |
+| 15 | `real-estate-industry` | `real_estate` | The SIC code is 6798 |
+| 16 | `default` | `industrial` | Always |
 
 ### Count per Rule
 
-Measured on 2027-01-02 on the latest 10-K or 10-KT of 5,457 active companies, in the SEC Financial Statement
-and Notes files of November 2025 to October 2026. A script ran the rules on the consolidated values. With the seven rules of today, it gives
+Measured on 2027-01-02 on the latest 10-K or 10-KT of 5,457 active companies. The data is the SEC
+Financial Statement and Notes files of November 2025 to October 2026. A script ran the rules on the consolidated values. With the seven rules of today, it gives
 the stored template of gold for 5,426 of the 5,450 companies that have one there. 682 active companies have
 no such filing in these files.
 
@@ -258,24 +282,31 @@ no such filing in these files.
 
 ### Companies Near a Limit
 
+Measured on 2027-01-02 with the same script. Rows 1 and 3 read the SEC Financial Statement and Notes
+files of November 2025 to October 2026. Row 1 compares the two balance sheet dates of the latest 10-K.
+Row 3 reads each 10-K and 10-Q. Row 2 also reads the file of the first quarter of 2020. Each total
+counts the active companies with a template on both sides, and in row 3 with two filings or more.
+
 | Measure | Seven rules | 16 rules |
 | ------- | ----------- | -------- |
 | The template differs between the last two year ends of the 10-K | 10 of 5,241 | 25 of 5,241 |
-| The template differs between the 10-K of 2019 and that of 2025 | 24 of 2,621 | 45 of 2,621 |
-| The template differs between two filings of one year, 10-Qs included | 26 of 5,619 | 44 of 5,619 |
+| The template differs between the 10-K of 2019 and that of 2025 | 24 of 2,621 | 46 of 2,621 |
+| The template differs between two filings of one year, 10-Qs included | 26 of 5,619 | 43 of 5,619 |
 
 Ameriprise shows the need for decision 4. Its policy liabilities are 25.2% of its liabilities in the latest
 10-K and below 25% one year before. Without them, it is an asset manager.
 
 | Option | A company that crosses a limit each year | A company that changes its business |
 | ------ | ---------------------------------------- | ----------------------------------- |
-| **A (chosen): two annual filings agree** | Keeps its template | Changes one year later |
+| **A (chosen): two annual filings agree** | Keeps its template, if two older filings in a row agree. Otherwise it changes each year | Changes one year later |
 | B: the latest annual filing | Changes each year | Changes at once |
 | C: a second, lower limit to keep a template | Keeps its template inside the band | Changes at once |
 
 - C makes the template of a filing depend on an older filing. The rules read one filing, so a replay
   of one filing then needs the whole history.
-- The cost of A is a late layout. Each filing resolves every concept, so no value is lost.
+- The cost of A is a late layout. Silver derives the lines of a period with the template of its
+  filing. So until the next 10-K, the derived lines of the kept template are empty. Filed values
+  stay. For a company that changes back, the gap stays.
 - A new rule needs no wait, because a replay assigns the template of old filings again.
 
 ### Options per Group
@@ -283,12 +314,14 @@ Ameriprise shows the need for decision 4. Its policy liabilities are 25.2% of it
 | Group | Chosen | Rejected, with the reason |
 | ----- | ------ | ------------------------- |
 | Utility | Regulatory assets and liabilities of at least 2% of assets | The SIC code 49xx alone. It also holds waste companies, pipelines such as Enterprise Products, and plants that sell at market prices, such as Vistra |
+| Utility, limit | 2% | 0.5% to 2% gives 80 utilities, and 3% gives 79 |
+| Utility, amount | Per side: the noncurrent part plus the current one, else the total, else the current part | The total first. In its 10-K for 2025, Public Service Company of Colorado tags 273 million USD as the total of its regulatory assets, and parts of 1,773 million. It is the one filer of the 89 with a regulatory balance whose total is smaller than its parts |
 | Oil and gas | Oil and gas property, or the SIC code 1311 with property | The facts alone. Occidental, Coterra, and Ovintiv use `PropertyPlantAndEquipmentNet` or elements of their own, so 18 companies fall to `classified` |
 | Health plan | The SIC code 6324 with current assets | Premiums of at least 50% of revenue. Centene and Trupanion file no consolidated `PremiumsEarnedNet`, and Porch, a property insurer, matches |
 | Lender | Loans and debt securities of at least 40% of assets, with a SIC code of 6100 to 6799 | The share without the SIC code. CNH Industrial, a maker of tractors, has 54% |
 | Lender, limit | 40% | 25% to 60% gives 110 to 113 lenders, because `lender-industry` catches the rest. So the limit decides little |
 | Investment fund | Investments or net assets of at least 50% of assets, net asset value per share, or the SIC code 6221 | The SIC code alone. A business development company has none |
-| Asset manager | The SIC codes 6282 and 6211, after all other rules | A share of fees. The fee elements differ per company, and no standard element holds them for all |
+| Asset manager | The SIC codes 6282 and 6211, after each rule that reads a share | A share of fees. The fee elements differ per company, and no standard element holds them for all |
 
 - **`investment-fund` runs after `policy-liabilities`.** KKR consolidates funds, so its investments
   are 78% of its assets. Its policy liabilities make it an insurer first.

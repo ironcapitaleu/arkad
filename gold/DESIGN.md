@@ -373,8 +373,9 @@ filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
 2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
 
 **Planned:** the template of a company changes only after two annual filings in a row agree (ADR 0142,
-Amendment 4). In step 2, the newest annual filing counts whose next older annual filing has the same
-template. If no two agree, the newest annual filing counts.
+Amendment 4). Of the annual filings with one period of report, only the one filed last counts. In step
+2, the newest of them counts whose next older one has the same template. If no two agree, the newest
+one counts. The template of a segment keeps the two steps above.
 
 Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
 template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its

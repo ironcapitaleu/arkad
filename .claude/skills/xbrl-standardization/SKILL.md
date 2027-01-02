@@ -6,7 +6,7 @@ description: >
   checks, the calculation tree, period identities such as Q4 from FY, dedup, the gap check, or
   adding a standard concept. Also use when the user asks "which concept is X", "add an alias", or
   "why is this value Derived". Not for parsers, I/O, or error types.
-version: 0.3.17
+version: 0.3.18
 ---
 
 # XBRL Standardization
@@ -84,6 +84,8 @@ When mapping a US GAAP concept to a standard concept (`CanonicalElementKind`):
    - If a bank reports no total of its cash, `core::closing_balance` takes the closing cash of the cash flow statement. The
      cash lines of the bank must add up to it exactly. Never take the closing cash without that proof, because it can hold
      restricted cash
+   - If the cash of a bank leaves its deposits in banks out, `core::closing_balance` makes them a line of the assets. The
+     other cash lines must add up to the cash exactly, and no sum with the deposits may do so
    - If the cash has no value, `core::entity_split` takes the cash of the filer without its consolidated funds. The parts and
      the restricted cash must add up to the cash with restricted cash. The linkbase, if the filing has one, must add
      the cash to the assets, and not the cash with restricted cash. Never take such a member without that proof
