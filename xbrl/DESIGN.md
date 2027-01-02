@@ -3163,10 +3163,13 @@ every template. It reads one filing.
 
 The rule uses these terms:
 
+- **Group.** Breakdowns with the same parent count as one group here. So do steps with the same parent and start.
 - **Line.** Each member of the group with a value other than 0. If a member has no value, each child that stands for it is a line. Its weight is then
   multiplied by the weight of that member. A line stands for the element that gives its value, and a statement sum for each element that it counts.
 - **Start.** The elements that give the start of a step, such as `RevenuesNetOfInterestExpense` for `NetRevenue`. A start can be a sum or
   a difference of elements. Each has its sign in it.
+- **Detail of the start.** An element with a value other than 0 that the statement role has below an element of the start. Its sign is the sign of that
+  element times the product of the weights on the way.
 - **Total.** The element that gives the filed value of the parent of the group. For a step, the parent is its end, such as the pretax income.
 - **Statement role.** As in step 1 of the statement sum, with the total as the root. So on a tie, the first role URI in alphabetical order counts. If
   the parent has no filed value, or no role has an element below the total, the group has no statement role.
@@ -3181,15 +3184,26 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 | Test | Group | A line goes if |
 | ---- | ----- | -------------- |
 | 1. The start holds the line | step | It is inside an element of the start |
-| 2. The line holds the start | step | An element of the start is inside it |
-| 3. Another line holds the line | breakdown and step | It is inside another line, and that line is not inside it |
+| 2. The line holds the start | step | An element or a detail of the start is inside it |
+| 3. Two lines overlap | breakdown and step | One of the two is inside the other, and this line is the one that goes, see below |
 | 4. Line of a note | breakdown with a statement role | The lines that are left are more than the total by over 0.5%, and it does not lie below the total in the statement role |
+
+Which of two lines goes in test 3:
+
+- **In a step, a line of the statement wins over any other line.** If the statement role has only one of the two below the total, the other one goes. Each role
+  counts here, because the question is whether the other one goes.
+- **In all other cases, the inner line goes.** If each of the two is inside the other, both stay.
+
+More about the tests:
 
 - **Statement sum.** It is inside another amount only if each element that it counts is. It holds an amount if one of its elements does.
 - **Why test 2 runs before test 3.** A line that test 2 leaves out holds nothing in the group any more. So a line inside it stays, such as the tax
   inside the gains of Barings BDC.
-- **Order in test 3.** The test compares all lines at once. So a line that goes can still hold a third line. If two notes put each of two lines
-  inside the other, both stay. No measured filing has such a pair.
+- **Order in test 3.** The test compares all lines at once. So a line that goes can still hold a third line. No measured filing has two lines
+  that are each inside the other.
+- **Why a breakdown keeps the line of a note in test 3.** Victory Capital (0001193125-26-077057) has a line of 181.1 million USD for its receivables. Only a note
+  has it, and it holds `OtherReceivables` of 4.8. Without the larger line, 4.3% of `Assets` lose their name. Both lines stay, so 4.8 count twice.
+  No other measured breakdown has such a pair.
 - **Why test 4 needs the excess.** The excess proves an overlap, and a line of a note is not in the sum of the statement.
 - A line that is left out has no row and is no term of the other line. Its children do not take its place, also if it is a child that stands for
   a parent without a value. Its concept keeps its value in silver. After test 2, the other line of the step holds the part of the line that
@@ -3201,12 +3215,18 @@ Four tests run in this order. Each one reads only the lines that the tests befor
   can leave out a correct line.
 - **Known limit: several filings.** The values of one period can come from two filings, and their linkbases can place a line differently.
   STA-1234 decides which filing counts.
-- **Derived quarter.** It uses the same lines as the filing that counts for it. The rule does not run again on its derived values. So the quarters add up to
-  the year.
+- **Derived quarter.** It uses the same lines as the filing that counts for it. The rule does not run again on its derived values. If the 10-K and the
+  10-Qs leave out the same lines, the quarters add up to the year.
 - **Known limit: a part of a statement sum.** If only some elements of the sum are inside the start, the sum stays, and
   this part counts twice. No measured filing has such a sum.
-- **Known limit: a detail below two amounts.** The tests read only the lines and the elements of the start. If the statement role places a detail below the start
-  and also below a line, the detail counts twice. No measured filing has such a detail.
+- **Known limit: a detail below two lines.** Test 3 compares the lines, not their details. If two lines hold the same detail and neither line is inside the
+  other, the detail can count twice. No measured step has such a detail. In `Assets`, 3 of 210 10-Ks of real estate have one. Their gross intangible assets lie below
+  both `RealEstateInvestments` and `IntangibleAssets`. They are 5.4 million USD at American Strategic Investment, 144.6 at Chiron Real Estate, and 523.4 at
+  Global Net Lease. The lines of these three are not more than `Assets`, so test 4 does not run.
+- **Known limit: a note as the statement role.** The role with the most elements below the total wins, and this can be the role of a note. Its lines then
+  count as lines of the statement. No one counted such filings. They can only be among those with more than one role that has an element with a value
+  below the total. For `Assets`, these are 68 of 628, and for `Liabilities`, 28 of 404. For the steps, they are 19 of 74 lenders and finance companies, 90 of
+  197 funds, 44 of 183 real estate companies, and 5 of 8 broker-dealers.
 - **Known limit: an overlap that only a note shows.** A line of the statement stays, also if a note places an element of the start below it. This holds for one
   measured filing. A note of Beneficient places the interest expense of 18.8 million USD below `OperatingExpenses`, so this amount counts twice.
 - **Known limit: no arcs.** If the linkbase places nothing below the start, test 1 finds no overlap. This holds for TOP
@@ -3223,10 +3243,11 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 | `Liabilities` of lenders, finance companies, and funds | 5 of 409 | Sachem Capital and Fidelity Solana. Three funds report no `Liabilities`, such as 21Shares Dogecoin |
 | `Assets` of real estate and broker-dealers | 0 of 220 | |
 
-Four of these filings lose a line: Redwood Mortgage Investors IX and three Barings funds. Each loses it correctly, in the step by test 1 or 2.
+Four of these filings lose a line in the group without a statement role: Redwood Mortgage Investors IX and three Barings funds. Each loses it correctly, in the step by test 1 or 2.
 
 - **Where the rule runs.** The table names the groups and the 10-Ks that lose a line, measured on 2027-01-02. Apart from the asset managers
-  below, no one measured the rule for another template or group:
+  below, this section has no measurement for another template or group. The rule can also serve a breakdown of costs, and the four tests need no change for
+  it. The section of that template then names the group and its measurement:
 
 | Template | Breakdowns | Steps | 10-Ks with a line left out |
 | -------- | ---------- | ----- | -------------------------- |
@@ -3252,8 +3273,12 @@ The tests of the rule need these filed values, in million USD. They come next to
 | A note against the statement | PennyMac Mortgage, 0001193125-26-057041. A note puts its interest of 870.4 below `OperatingExpenses` of 213.6, and the income statement does not | `OperatingExpenses` stays |
 | A detail on the statement | Made-up. The statement role adds the start and the expenses, with the compensation below the expenses. A note leads from the start to the expenses with −1, and from the expenses to the compensation | The expenses stay |
 | A detail only in the note | As above, but the statement role does not have the compensation | The expenses stay |
-| A third line only in a note | Made-up. The statement role adds the start and the expenses. A note places the expenses below a line that the statement role does not have | The expenses stay |
-| 2. A line only in a note | Made-up. The statement role has the start, but not the line. A note places the start below the line | The line goes |
+| A third line only in a note | Made-up. The statement role adds the start with +1 and the expenses with −1. A note places the expenses below a third line with the weight +1. The step has this third line with −1, and the statement role does not have it | The third line goes, and the expenses stay |
+| The same two lines in a breakdown | Made-up. As above, but the group is a breakdown, both lines have the weight +1, and they are not more than the total | Both stay |
+| 2. A line of a note that holds a detail of the start | Made-up. The statement role has the start, and the interest expense below it with −1. A note places the interest expense below the expenses with +1. The step has the expenses with −1, and the statement role does not have them | The expenses go |
+| 2. A detail below the start and below a line | Made-up. As above, but the statement role has the expenses too, with the interest expense below them | The expenses go |
+| A line of the statement that holds a detail only in a note | Made-up. As above, but only the note has the interest expense below the expenses | The expenses stay |
+| 2. A line only in a note | Made-up. The statement role has the start, but not the line. The line has the weight +1. A note places the start below the line with +1 | The line goes |
 | A step without a value at its end | Made-up. A note places a cost below the start with −1 | The cost goes |
 | 3. Two lines, each below the other in one of two notes | Made-up. The statement role has neither | Both stay |
 | 3. A line below another one with the other sign | Made-up | Both stay |
@@ -3456,7 +3481,7 @@ The groups of the broker-dealer template:
   - The three 10-Qs of fiscal year 2026 (0000913760-26-000017, 0000913760-26-000031, and 0000913760-26-000038) put the
     clearing fees below the net revenue too.
 - **Overlapping assets.** Test 3 leaves out one line in the 10 10-Ks: `TradingAssets` of LPL, 76.1 million USD. A note puts it
-  below `ShortTermInvestments` of 91.5.
+  below `ShortTermInvestments` of 91.5, and the statement role of `Assets` does not have it.
 - **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
   has no current subtotals.
 - **Checks.** Each holds on the 10-Ks with both values:
@@ -3548,7 +3573,7 @@ The tests of the rule read one filing each, and need these filed values of fisca
 | A cost below the start in a note, with −1. The statement role adds the cost beside the start | A made-up linkbase | The cost stays |
 | A start from a sum of two elements. The statement role has a cost below the second one, with −1 | A made-up linkbase | The cost goes |
 | A line inside another line | Pebblebrook. A note puts `OperatingLeaseRightOfUseAsset` below the real estate, and the statement role of `Assets` does not have the lease assets | The lease assets go, and the lines are not more than `Assets` |
-| Two lines that the balance sheet adds | Victory Capital, 0001193125-26-077057. A note puts the cash of 163.7 below `OtherReceivables` of 4.8 | With a line for each, both stay |
+| Two lines that the balance sheet adds | Victory Capital, 0001193125-26-077057. A note puts the cash of 163.7 below `OtherReceivables` of 4.8. Another note puts `OtherReceivables` below a line of 181.1 that the balance sheet does not have | With a line for each, all three stay |
 | A cost that no role has below the start | Jefferies. Only its interest expense is below the start | `ClearingExpense` of 489.2 stays, and the other line is −1,398.7 |
 | A start without arcs | TOP Financial | Each line stays |
 | A cost below the start through a subtotal, and a line below the start with the other sign, both in the statement role | Made-up linkbases | The first goes, and the second stays |
