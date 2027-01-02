@@ -2884,7 +2884,7 @@ pub const PROVISION_FOR_CREDIT_LOSSES_TOTAL_RULE: &str =
 /// The ID of the rule that takes the cash line of the balance sheet, if the filer reports it with another
 /// element than the one for cash and cash equivalents.
 pub const CASH_AND_EQUIVALENTS_BALANCE_LINE_RULE: &str =
-    "us-gaap/balance-line/cash-and-equivalents@2";
+    "us-gaap/balance-line/cash-and-equivalents@3";
 
 /// The ID of the rule that takes the cash line of the balance sheet less the filed restricted cash, if each label of the line
 /// names restricted cash.

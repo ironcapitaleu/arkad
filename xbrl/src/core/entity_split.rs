@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use bigdecimal::{BigDecimal, Zero};
+use bigdecimal::{BigDecimal, One, Zero};
 
 use super::alias::FilingCandidates;
 use super::balance_line::{holders_of_extra, is_extra};
@@ -16,9 +16,12 @@ use super::concept::ConceptName;
 use super::confidence::Confidence;
 use super::dedup::Copies;
 use super::fact::{AsIsFact, Dimensions, FactValue};
-use super::filed_sum::{PeriodKey, Reported, Values, half_unit, instant_values};
+use super::filed_sum::{
+    FiledSums, PeriodKey, Reported, Values, half_unit, instant_values, is_not_zero,
+};
 use super::line_sum::lowest_decimals;
 use super::period::Period;
+use super::rule::RuleId;
 use super::scope::Scope;
 use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules, EntitySplit};
 use super::taxonomy::reference::CalculationArc;
@@ -43,6 +46,11 @@ use super::taxonomy::registry::Registry;
 ///    [`EntitySplit::sum_members`], because another one can hold the cash of funds that the line leaves out.
 /// 2. **A member of [`EntitySplit::alone_members`] has the value of the wider element**, and the filing reports no extra amount at any
 ///    instant and in any dimensions. The value is not zero. The line is this value. It is a part of the whole line, and the whole line is a part of the wider element. So all three are equal.
+/// 3. **The filer has one cash line with another element, and the cash of the entities apart completes it** to the wider element,
+///    within the rounding. `sums` must add the line to one of [`BalanceLineRule::totals`], and no other cash line except lines of
+///    the entities apart. The cash of these entities is such a line, or the amount of one member. For example, CNO Financial
+///    reports 956 million USD without its consolidated entities and 27 for them. The line is the value of this element. The sum
+///    of the total does not need to give its filed value, because a filer can report its other lines only with dimensions.
 ///
 /// In case 1, the first extra amount of [`EntitySplit::extras`] other than zero can be a part of the sum or not. If the sum needs
 /// it, the members leave it out. If the members add up without it, one of them can hold it. The value then has the scope
@@ -56,12 +64,14 @@ use super::taxonomy::registry::Registry;
 ///
 /// `sums` is the calculation linkbase of the filer. It must add [`EntitySplit::concept`] to one of
 /// [`BalanceLineRule::totals`], and none of [`BalanceLineRule::lines`]. Otherwise the balance sheet can have one line for all
-/// entities, and the rule gives no value. Without a linkbase, the two cases decide alone.
+/// entities, and cases 1 and 2 give no value. Without a linkbase, these two cases decide alone, and case 3 gives no value.
 ///
 /// # Candidate
 ///
 /// The value of a member has the confidence [`Confidence::Synonym`] and the rule [`EntitySplit::rule`]. A sum has the
-/// confidence [`Confidence::Computed`] and the rule [`EntitySplit::sum_rule`].
+/// confidence [`Confidence::Computed`] and the rule [`EntitySplit::sum_rule`]. A line of case 3 has the confidence
+/// [`Confidence::Synonym`] and the rule [`BalanceLineRule::rule`]. It has the scope if the filing reports an extra amount other than
+/// zero, except one only for the entities apart.
 #[must_use]
 pub fn add_split_lines(
     resolved: FilingCandidates,
@@ -79,24 +89,36 @@ pub fn add_split_lines(
             let Some(split) = &rule.split else {
                 continue;
             };
-            if !is_line_of_the_balance_sheet(rule, split, sums) {
-                continue;
-            }
             let groups = members_by_instant(copies, split);
-            if groups.is_empty() {
-                continue;
-            }
+            let has_line_of_groups =
+                !groups.is_empty() && is_line_of_the_balance_sheet(rule, split, sums);
+            let filed_sums = FiledSums::new(sums);
             let instants = instant_values(copies);
             let holders = holders_of_extra(copies, rule, |_| true);
             let holders_in_the_line =
                 holders_of_extra(copies, rule, |fact| !is_of_entities_apart(split, fact));
-            let found = groups.iter().filter_map(|(key, members)| {
+            let found = instants.iter().filter_map(|(key, values)| {
+                let members = groups.get(key).map_or(&[][..], Vec::as_slice);
                 let filed_extras = FiledExtras {
                     anywhere: holders.contains(&key.entity),
                     in_the_line: holders_in_the_line.contains(&key.entity),
                 };
-                let found = line_of_groups(rule, split, members, instants.get(key)?, filed_extras)?;
-                Some(candidate(plugin, rule, split, key, found))
+                let line = if has_line_of_groups {
+                    line_of_groups(rule, split, members, values, filed_extras)
+                } else {
+                    None
+                };
+                let found = line.or_else(|| {
+                    line_next_to_entities_apart(
+                        rule,
+                        split,
+                        &filed_sums,
+                        members,
+                        values,
+                        filed_extras,
+                    )
+                })?;
+                Some(candidate(plugin, rule, key, found))
             });
             candidates.extend(found.filter(|candidate| taken.insert(candidate.series_key())));
         }
@@ -175,9 +197,11 @@ struct FoundLine<'a> {
     members: Vec<&'a AsIsFact>,
     value: BigDecimal,
     scope: Option<Scope>,
+    /// The ID of the rule that gives the line.
+    rule: RuleId,
 }
 
-/// Returns the line that `members` prove by one of the two cases of [`add_split_lines`]. `values` holds the values of the same
+/// Returns the line that `members` prove by case 1 or 2 of [`add_split_lines`]. `values` holds the values of the same
 /// instant without dimensions.
 fn line_of_groups<'a>(
     rule: &BalanceLineRule,
@@ -207,6 +231,7 @@ fn line_of_groups<'a>(
             members: vec![member.fact],
             value: wider.value.clone(),
             scope: None,
+            rule: split.rule.clone(),
         })
     })
 }
@@ -256,6 +281,7 @@ fn sum_of_groups<'a>(
             members: vec![filer.fact],
             value: filer.value?.clone(),
             scope: scope(filed_extras.in_the_line),
+            rule: split.rule.clone(),
         }),
         (None, _)
             if !groups
@@ -268,9 +294,69 @@ fn sum_of_groups<'a>(
             members: groups.iter().map(|member| member.fact).collect(),
             value: sum,
             scope: scope(filed_extras.anywhere),
+            rule: split.sum_rule.clone(),
         }),
         (Some(_), Some(_)) => None,
     }
+}
+
+/// Returns the line by case 3 of [`add_split_lines`]: the only cash line of the filer in a total of `sums`, if the amount of the
+/// entities apart completes it to the wider element.
+fn line_next_to_entities_apart<'a>(
+    rule: &BalanceLineRule,
+    split: &EntitySplit,
+    sums: &FiledSums<'_>,
+    members: &[Member<'_>],
+    values: &Values<'a>,
+    filed_extras: FiledExtras,
+) -> Option<FoundLine<'a>> {
+    let wider = (*rule.lines.iter().find_map(|line| values.get(line))?)?;
+    let is_line = |concept: &ConceptName| {
+        let has_word = concept.local_name().to_lowercase().contains(rule.word);
+        (has_word || rule.shares.contains(concept))
+            && !is_extra(concept, rule)
+            && !split.extras.contains(concept)
+            && is_not_zero(concept, values)
+    };
+    let lines: BTreeSet<&ConceptName> = sums
+        .by_role
+        .values()
+        .flatten()
+        .filter(|(total, _)| rule.totals.contains(total))
+        .flat_map(|(_, arcs)| arcs)
+        .filter(|arc| arc.weight.is_one() && is_line(&arc.child))
+        .map(|arc| &arc.child)
+        .collect();
+    let (apart, own): (Vec<&ConceptName>, Vec<&ConceptName>) =
+        lines.into_iter().partition(|line| {
+            let name = line.local_name();
+            is_apart(split, name) && !name.contains(split.without_word)
+        });
+    let [own] = own[..] else {
+        return None;
+    };
+    let line = (*values.get(own)?)?;
+    let of_members = members
+        .iter()
+        .filter(|member| is_apart(split, member.name) && !member.name.starts_with(split.start))
+        .filter_map(|member| Some((member.value?, member.fact.decimals)));
+    let of_lines = apart
+        .into_iter()
+        .filter_map(|line| (*values.get(line)?).map(|found| (found.value, found.fact.decimals)));
+    let gap = wider.value - line.value;
+    let completes = of_members.chain(of_lines).any(|(amount, decimals)| {
+        let rounding =
+            half_unit(wider.fact.decimals) + half_unit(line.fact.decimals) + half_unit(decimals);
+        *amount > rounding && (&gap - amount).abs() <= rounding
+    });
+    let can_hold =
+        filed_extras.in_the_line || split.extras.iter().any(|extra| is_not_zero(extra, values));
+    completes.then(|| FoundLine {
+        members: vec![line.fact],
+        value: line.value.clone(),
+        scope: can_hold.then_some(rule.scope),
+        rule: rule.rule.clone(),
+    })
 }
 
 /// Returns `true` if `fact` belongs to a member of the axis that [`is_apart`] names, other than the filer without the entities.
@@ -288,7 +374,6 @@ fn is_apart(split: &EntitySplit, name: &str) -> bool {
 fn candidate(
     plugin: &dyn BalanceLineRules,
     rule: &BalanceLineRule,
-    split: &EntitySplit,
     key: &PeriodKey,
     found: FoundLine<'_>,
 ) -> Candidate {
@@ -310,11 +395,7 @@ fn candidate(
                 Confidence::Synonym
             },
         },
-        rule: if is_sum {
-            split.sum_rule.clone()
-        } else {
-            split.rule.clone()
-        },
+        rule: found.rule,
         release: plugin.release().clone(),
         inputs: found.members.iter().map(|member| member.key()).collect(),
         scope: found.scope,
@@ -1172,6 +1253,309 @@ mod tests {
         )];
 
         let result = cash(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    const CASH_WITHOUT_FUNDS: &str =
+        "CashAndCashEquivalentsAtCarryingValueExcludingVariableInterestEntities";
+    const CASH_OF_FUNDS: &str = "CashAndCashEquivalentsHeldByVariableInterestEntities";
+    const LINE_RULE: &str = "us-gaap/balance-line/cash-and-equivalents@3";
+
+    /// Returns the sum of a balance sheet that adds each fact of `lines` to the total assets.
+    fn assets_with_each(lines: &[AsIsFact]) -> Vec<CalculationArc> {
+        lines.iter().flat_map(assets_with).collect()
+    }
+
+    #[test]
+    fn should_give_the_line_without_the_funds_when_a_line_of_the_funds_completes_it() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![(BigDecimal::from(956), LINE_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_without_the_funds_when_the_member_of_the_funds_completes_it() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH, Some(FUNDS), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..1]);
+
+        let expected_result = vec![(BigDecimal::from(956), LINE_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_cash_of_the_funds_does_not_complete_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 993),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_only_the_member_without_the_funds_completes_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH, Some(WITHOUT_FUNDS), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..1]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_a_group_other_than_the_funds_completes_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH, Some("FinanceGroup"), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..1]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_funds_have_no_cash() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH, Some(FUNDS), 0),
+            (WIDER_CASH, None, 956),
+        ]);
+        let sums = assets_with_each(&facts[..1]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_total_has_another_cash_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            ("OtherCash", None, 5),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..3]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_total_has_another_line_that_can_hold_cash() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            ("FederalFundsSold", None, 5),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..3]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_without_the_funds_when_the_total_also_has_segregated_cash() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (SEGREGATED_CASH, None, 499),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..3]);
+
+        let expected_result = vec![(BigDecimal::from(956), LINE_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_line_without_the_funds_when_the_total_also_has_restricted_cash() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (RESTRICTED_CASH_CURRENT, None, 5),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..3]);
+
+        let expected_result = vec![(BigDecimal::from(956), LINE_RULE.to_string())];
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_no_total_adds_the_line_without_the_funds() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..0]);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_scope_when_the_filing_reports_no_restricted_cash_next_to_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![None];
+
+        let result = cash_candidates(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_scope_when_the_filing_reports_segregated_cash_next_to_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (SEGREGATED_CASH, None, 499),
+            (WIDER_CASH, None, 983),
+        ]);
+        let sums = assets_with_each(&facts[..3]);
+
+        let expected_result = vec![Some(Scope::CanIncludeRestrictedCash)];
+
+        let result = cash_candidates(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_scope_when_the_filing_reports_restricted_cash_next_to_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+            (RESTRICTED_CASH_CURRENT, None, 5),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![Some(Scope::CanIncludeRestrictedCash)];
+
+        let result = cash_candidates(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_scope_when_only_the_funds_report_restricted_cash_next_to_the_line() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+            (RESTRICTED_CASH_CURRENT, Some(FUNDS), 5),
+        ]);
+        let sums = assets_with_each(&facts[..2]);
+
+        let expected_result = vec![None];
+
+        let result = cash_candidates(&facts, &sums)
+            .into_iter()
+            .map(|candidate| candidate.scope)
+            .collect::<Vec<_>>();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_the_total_subtracts_the_line_without_the_funds() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH_OF_FUNDS, None, 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let mut sums = assets_with_each(&facts[..2]);
+        sums[0].weight = BigDecimal::from(-1);
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_cash_when_only_a_sum_of_the_cash_has_the_line_without_the_funds() {
+        let facts = facts(&[
+            (CASH_WITHOUT_FUNDS, None, 956),
+            (CASH, Some(FUNDS), 27),
+            (WIDER_CASH, None, 983),
+        ]);
+        let mut sums = assets_with_each(&facts[..1]);
+        sums[0].parent = facts[2].concept.clone();
+
+        let expected_result = Vec::new();
+
+        let result = cash_with_sums(&facts, &sums);
 
         assert_eq!(result, expected_result);
     }

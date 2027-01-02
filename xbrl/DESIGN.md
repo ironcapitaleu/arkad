@@ -1022,6 +1022,13 @@ has this scope too. Restricted cash only of the consolidated funds gives the mem
 filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider
 element. If no proof holds, the line has no value.
 
+**A cash line next to the cash of the funds.** A filer can show its cash without the consolidated funds in an element of its own. If
+the linkbase adds this line to `AssetsCurrent` or `Assets`, next to no other cash line of the filer, `core::entity_split` compares it
+with the wider element. The line counts if the cash of the funds completes it, within the rounding. This cash is another line of the
+same total, or the amount of one member of `ConsolidatedEntities`. If the filing also reports restricted or segregated cash of the
+filer, the value has the scope `CanIncludeRestrictedCash`. CNO Financial and AllianceBernstein are examples (Amendment 6 of the same
+ADR).
+
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
 `CashAndDueFromBanks`, alone or with some of the other lines, equals the closing cash exactly, `CashAndEquivalents` gets
@@ -4131,9 +4138,9 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   calculation linkbase of the filer proves to be the whole effect. It counts as a filed total.
 - `us-gaap/proven-part/equity-attributable-to-parent@1`: a line that the filer named itself, which its calculation linkbase
   proves to be the equity of the parent. It counts as a filed total.
-- `us-gaap/balance-line/cash-and-equivalents@2`: a line of the balance sheet that the filer reports with another
+- `us-gaap/balance-line/cash-and-equivalents@3`: a line of the balance sheet that the filer reports with another
   element. Its value has a scope, so it gives way to a filed total. The scope is missing if the filing shows that the line holds no
-  restricted cash.
+  restricted cash, or if the cash of the consolidated funds completes the line and the filer reports no restricted cash.
 - `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
   names restricted cash. It counts as a filed total.
 - `us-gaap/entity-split/cash-and-equivalents@2`: the cash of one group of entities of the filer, if the filing proves that it is

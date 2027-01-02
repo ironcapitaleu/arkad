@@ -122,6 +122,8 @@ pub struct EntitySplit {
     pub axis: &'static str,
     /// The start of the name of the member that leaves the entities out.
     pub start: &'static str,
+    /// The word in the name of an element that leaves the entities out, although one of [`Self::apart_words`] is in the name.
+    pub without_word: &'static str,
     /// The members that stand for one entity of the filer alone, such as the parent company. They are no part of the sum.
     pub alone_members: &'static [&'static str],
     /// The members whose amounts can add up to the line, such as a manufacturing group and a finance group.

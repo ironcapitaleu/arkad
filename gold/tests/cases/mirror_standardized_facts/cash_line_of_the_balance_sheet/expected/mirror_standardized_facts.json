@@ -8,7 +8,7 @@
     "unit": "USD",
     "dimensions": [],
     "value": 1263000000,
-    "rule": "us-gaap/balance-line/cash-and-equivalents@2",
+    "rule": "us-gaap/balance-line/cash-and-equivalents@3",
     "restated": false,
     "filing_id": "sec:0001306830-26-000031",
     "computed_at": "2026-12-01T10:00:00Z",
