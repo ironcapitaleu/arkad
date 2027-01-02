@@ -329,39 +329,131 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
-## Amendment 8: The Lines of an Asset Manager
+## Amendment 8: Real Estate and Broker-Dealers Share Lines and Sum Their Statements
 
-Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed
-2027-01-02. Reason: the template `asset_manager` of [ADR 0142](0142-industry-template-per-filing.md) needs its own
-lines. [`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-the-asset-manager), "Lines of the Asset Manager", holds them.
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
+target of 25%, and real estate misses it for three of four totals. Two lines of other templates, such as the compensation
+of a bank, also belong to a broker-dealer, and a concept can be a child of only one group.
 
-1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
-   silver already holds. Only members of US GAAP count.
-2. **A template can place a concept in its own group.** The list is `Template::own_members`. The trait `Placed` does not change.
-3. **`TotalExpenses` is its own concept.** It takes the total of all expenses, whatever its element.
-   `OperatingExpenses` keeps its alias list.
+1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
+   group, and a weight. The placement of the concept does not change. Other templates can use it too.
+2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
+   investing flows of real estate add the listed elements that the calculation linkbase of the filing places
+   in the statement.
+3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
+   the total goes only if the lines are more than the total.
+4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+   `NetRevenue` to `PretaxIncome`.
 
-Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, from the SEC Notes archives of November 2025 to October 2026:
+Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
+improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
+traded instruments, its debt, and its costs. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+broker-dealers, in the SEC Notes files of November 2025 to October 2026:
 
-| Fee line | Management fees found | Reason |
-| -------- | --------------------- | ------ |
-| **A (chosen): standard members** | 17 of 36 | The value and its meaning come from the standard |
-| B: an element without dimensions | 2 of 36 (`FeeIncome`) | Few filers use such an element |
-| C: also extension members | At most 31 of 36 | It needs a list per company and the approval of the lead |
-| D: only the revenue split of the company page | 0 | The income statement shows one revenue line |
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `real_estate` | 94%, then 7% | 100%, then 11% | 100%, then 8% | 8%, then 8% |
+| `broker_dealer` | 84%, then 14% | 100%, then 6% | 26%, then 26% | 34%, then 17% |
 
-| One concept in two groups | Result |
-| ------------------------- | ------ |
-| **A (chosen): the template lists the members of its groups** | One concept per meaning, and no change for the bank |
-| B: a second concept for the same expense | Silver stores one amount under two names |
-| C: `NoninterestExpense` as the parent | `OperatingExpenses` becomes its alias, and each industrial company gets the line of a bank |
+How a template gets a line of another group:
+
+| Option | Code | Values |
+| ------ | ---- | ------ |
+| **A (chosen): a list of shared lines** | One more list per template | One value per concept |
+| B: a second concept with the same elements | No new mechanism | Silver holds the same amount twice |
+| C: more than one placement per concept | Changes the public trait `Placed` and each implementor | One value per concept |
+
+How debt gets its value:
+
+| Option | Reason |
+| ------ | ------ |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 188 10-Ks |
+| B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
+| C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
+
+| Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
+| ------ | -------------------------- | ----------------------- | -------------------- |
+| No rule | 7 of 210 | 190 of 210 | 14% |
+| A nested line | 5 | 190 | 14% |
+| **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
+| Each line outside the sum of the total | 0 | 183 | 25% |
+
+Where the income statement of real estate ends:
+
+| Option | 10-Ks with the end of the step |
+| ------ | ------------------------------ |
+| **A (chosen): `NetIncome`** | 206 of 210 |
+| B: `PretaxIncome` | 101 of 210 |
+
+Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
+real estate company with debt on its balance sheet and no value, makes this false for that filer.
 
 Consequences:
 
-- `Liabilities` keeps a median other share of 51%, above the target of 25%. Filers tag the rest with extension elements.
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- Silver must store which lines a breakdown leaves out, because gold has no linkbase.
+- A statement sum gives no value for a segment, and none for a filing without a linkbase.
+- Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
+  largest case. To name it, the lead has to approve an element of the filer.
+
+## Amendment 11: The Lines of an Asset Manager
+
+Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed
+2027-01-02. Reason: the template `asset_manager` of [ADR 0142](0142-industry-template-per-filing.md) needs its own lines.
+The median other share of its liabilities is 100%.
+
+1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
+   silver already holds. Only members of US GAAP count. The three lines are management, performance, and distribution fees.
+2. **`TotalExpenses` is its own concept.** It takes the total of all expenses, whatever its element.
+   `OperatingExpenses` keeps its alias list.
+3. **Accrued compensation and contingent consideration are statement sums** (Amendment 8, decision 2). Accrued compensation includes
+   deferred compensation. The broker-dealer uses the same concept. `PayablesToCustomers`, `Borrowings`, and other lines
+   come from other templates as shared lines.
+
+Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
+interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
+files of November 2025 to October 2026. Each cell is the median other share:
+
+| `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | ------------- | ------------------- | ------------------- |
+| 63%, then 24% | 100%, then 25% | 21%, then 8% | 29%, then 21% |
+
+Where a fee line gets its value:
+
+| Option | Management fees found | Reason |
+| ------ | --------------------- | ------ |
+| **A (chosen): standard members** | 17 of 36 | The value and its meaning come from the standard |
+| B: an element without dimensions | 2 of 36 (`FeeIncome`) | Few filers use such an element |
+| C: also members of the filer | At most 31 of 36 | It needs a list per company and the approval of the lead |
+| D: only the revenue split of the company page | 0 | The income statement shows one revenue line |
+
+How accrued compensation gets its value. The other lines are the chosen ones:
+
+| Option | 10-Ks with a value |
+| ------ | ------------------ |
+| **A (chosen): a statement sum of 14 elements** | 28 of 36 |
+| B: only `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` | 19 of 36 |
+
+Where total expenses go:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `TotalExpenses`** | Only this template gets the line |
+| B: `NoninterestExpense` as the parent | `OperatingExpenses` becomes its alias, and each industrial company gets the line of a bank |
+
+Assumption: filers keep the standard members of the fee lines. Fewer than 17 management fees in the 10-Ks of 2026 make
+this false.
+
+Consequences:
+
+- 17 of 36 asset managers keep an other share of liabilities above 25%. In 8 of them, the largest part is under
+  elements of the filer: accrued performance compensation, debt of consolidated funds, and tax receivable agreements. To
+  name it, the lead has to approve such elements.
 - 19 of 36 asset managers show no management fee.
-- This assumption can fail: filers keep the standard members. Fewer than 17 values in the 10-Ks of 2026 show that it does.
-- Each later template can use the member lists and the fee rule.
+- The accrued compensation of LPL, a broker-dealer, becomes 1,100 million USD. It had no value with option B.
 
 ## Options Considered
 

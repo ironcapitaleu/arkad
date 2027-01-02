@@ -2389,8 +2389,8 @@ pub struct TemplateCheck {
   one alias list per concept. The template chooses only the required concepts, the groups, and the
   checks.
 - **Contents.** The industrial template adds nothing. "Statement Lines of Each Template" fixes the
-  concepts, groups, and checks of the bank and the insurer. STA-880 fixes those of the
-  broker-dealer and real estate. Their four lists are empty. Metrics are part of gold.
+  concepts, groups, and checks of the bank, the insurer, real estate, and the broker-dealer. The code does not
+  hold those of real estate and the broker-dealer yet, so their lists are empty. Metrics are part of gold.
 - **Concepts without a row.** Rules 4 and 6 of "Layout of a Template" remove rows by a rule.
   `Template::concepts_without_row` names each further concept that is no row and no term of an other
   line. Only the insurer has one: `ShortTermInvestments`. The concept still resolves.
@@ -2451,8 +2451,8 @@ finding. "Lines of Every Template" names the lines that can overlap.
 The target is a median other share of at most 25% for each of the four totals. The bank and the
 insurer meet it. Two cases miss it:
 
-- **Real estate.** Its main lines are real estate and debt without a current part. STA-880 fixes
-  them, and those of the broker-dealer, against the same target.
+- **Real estate.** Its main lines are real estate and debt without a current part. "Lines of Real Estate"
+  adds them, and then the four totals meet the target.
 - **Liabilities of the industrial template.** The rest is debt and other lines that filers tag with
   many concepts.
 
@@ -3059,39 +3059,328 @@ The members in million USD, for the 10-K of 2025:
 | MetLife | 77,084 | 49,779 | 22,559 | 49,718 | 72,423 | 4,661 |
 | Aflac | 17,164 | 13,548 | 4,076 | 7,293 | 12,631 | 4,533 |
 
-#### Lines of the Asset Manager
+#### Shared Lines and Statement Sums
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1128 builds the lines. "Planned Template Rules" gives a company the template.
+> built. The builder is the ticket for shared lines, STA-1126 until it exists.
 
-A reader of an asset manager looks for its fees, its compensation, and the share of other owners in its funds.
-A gross profit does not exist there. New concepts are in bold.
+Three rules serve every template. A template uses a rule only if its own section says so.
+
+**Shared lines.** A concept has one placement, so it is a child of one group. A template often needs a line
+that belongs to another group, such as `InterestExpense`, `LoansNet`, or `CompensationExpense`.
+`Template::shared_members()` lists them. Each entry names a group of the template, a concept, and a weight.
+The concept then counts as a child of that group, for the layout and the checks of this template only. Its own
+placement does not change. If a step of the template spans the group of that placement, the line stays in the
+step.
+
+**Statement sum.** Filers split one line, such as debt, over many elements, and repeat amounts in notes. A
+statement sum adds only the lines of the statement itself. The section of the template lists the elements. The
+rule ID is
+`us-gaap/statement-sum/<standard concept>@1`, and the confidence is `Computed`:
+
+1. Take each element of the list that the calculation linkbase of the filing places below the root, directly or
+   through subtotals. The element needs a value.
+2. Leave out each element that lies below another taken element. So a total hides its parts.
+3. Add the rest. If no element is left, the concept has no value.
+
+- **Roots.** The root is the total of the statement. A sum of assets has the root `Assets`, and one of debt has
+  `Liabilities`. A sum of cash flows has the filed total of its section, such as
+  `NetCashProvidedByUsedInInvestingActivities`. The income sums take the first of `ProfitLoss`, `NetIncomeLoss`,
+  `NetIncomeLossAvailableToCommonStockholdersBasic`, the two comprehensive incomes, and `OperatingIncomeLoss`
+  that gives a sum.
+- **A filing without a calculation linkbase gives no value.** All 256 10-Ks of real estate, the
+  broker-dealer, and the asset manager have one.
+- **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
+- **Elements of the filer do not count.** The amount lands in the other line.
+
+**Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
+shows this in two cases, and the breakdown then leaves one line out:
+
+1. **Nested line.** If a line lies below another line of the breakdown, leave out the lower one.
+2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that the
+   linkbase does not place below the total. The excess proves an overlap, and such a line is not in the sum
+   of the statement.
+
+- A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
+  metrics do not change.
+- Gold has no linkbase. So silver must store which lines the rule leaves out. The builder chooses the form.
+- Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
+  its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
+  the assets of a broker-dealer from 14% to 25%.
+- Real estate, the broker-dealer, and the asset manager use the rule for `Assets`. No one measured it for another
+  template or total.
+
+#### Lines of Real Estate
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1126 builds the lines, and STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
-| **`ManagementFees`** | Management fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
-| **`PerformanceFees`** | Performance fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
-| **`DistributionFees`** | Distribution and service fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| `RealEstateInvestments` | Real estate, net | `real-estate-assets` | +1 | balance | `RealEstateInvestmentPropertyNet`, `RealEstateInvestments`, `PropertyPlantAndEquipmentNet` |
+| `EquityMethodInvestments` | Investments in joint ventures | `real-estate-assets` | +1 | balance | `EquityMethodInvestments`, `RealEstateInvestmentsUnconsolidatedRealEstateAndOtherJointVentures`, `InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures` |
+| `LoansNet` | Loans, net of the allowance | `real-estate-assets`, shared | +1 | balance | As for the bank |
+| `Borrowings` | Debt | `real-estate-liabilities` | +1 | balance | Statement sum, see below |
+| `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `real-estate-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent`, `AccountsPayableAndOtherAccruedLiabilities` |
+| `LeaseIncome` | Rental revenue | `real-estate-revenue`, shared | +1 | flow | As for the insurer |
+| `PropertyCosts` | Property operating costs | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `RealEstateDepreciation` | Depreciation and amortization | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `SellingGeneralAdmin` | General and administrative | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstateImpairment` | Impairment | `real-estate-net-income` | −1 | flow | Statement sum, see below |
+| `InterestExpense` | Interest expense | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstateGains` | Gains on sales of real estate | `real-estate-net-income` | +1 | flow | Statement sum, see below |
+| `EquityMethodIncome` | Income of joint ventures | `real-estate-net-income` | +1 | flow | `IncomeLossFromEquityMethodInvestments` |
+| `IncomeTaxExpense` | Income tax expense | `real-estate-net-income`, shared | −1 | flow | As for every company |
+| `RealEstatePurchases` | Purchases of real estate | `real-estate-investing-cash-flow` | −1 | flow | Statement sum, see below |
+| `RealEstateImprovements` | Development and improvements | `real-estate-investing-cash-flow` | −1 | flow | Statement sum, see below |
+| `RealEstateSales` | Proceeds from sales of real estate | `real-estate-investing-cash-flow` | +1 | flow | Statement sum, see below |
+| `NoncontrollingDistributions` | Distributions to noncontrolling interests | `real-estate-financing-cash-flow` | −1 | flow | `PaymentsToMinorityShareholders`, `PaymentsOfDividendsMinorityInterest` |
+
+The elements of each statement sum:
+
+| Concept | Elements |
+| ------- | -------- |
+| `Borrowings` | `DebtLongtermAndShorttermCombinedAmount`, `DebtAndCapitalLeaseObligations`, `LongTermDebt`, `LongTermDebtAndCapitalLeaseObligations`, `LongTermDebtNoncurrent`, `LongTermDebtCurrent`, `DebtCurrent`, `SecuredDebt`, `SecuredLongTermDebt`, `UnsecuredDebt`, `UnsecuredLongTermDebt`, `SeniorNotes`, `SeniorLongTermNotes`, `NotesPayable`, `NotesPayableCurrent`, `LongTermNotesPayable`, `OtherNotesPayable`, `NotesAndLoansPayable`, `LineOfCredit`, `LongTermLineOfCredit`, `LinesOfCreditCurrent`, `LoansPayable`, `LoansPayableToBank`, `LongTermLoansPayable`, `OtherLoansPayable`, `ConstructionLoan`, `ConvertibleDebt`, `ConvertibleNotesPayable`, `SubordinatedDebt`, `JuniorSubordinatedNotes`, `CommercialPaper`, `ShortTermBorrowings`, `OtherShortTermBorrowings`, `OtherLongTermDebt`, `OtherBorrowings`, `SecuredDebtRepurchaseAgreements`, `OtherSecuredFinancings`, `srt:BankLoans` |
+| `PropertyCosts` | `CostOfRevenue`, `CostOfGoodsAndServicesSold`, `CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization`, `OtherCostOfOperatingRevenue`, `OperatingCostsAndExpenses`, `DirectOperatingCosts`, `DirectCostsOfLeasedAndRentedPropertyOrEquipment`, `CostOfOtherPropertyOperatingExpense`, `CostOfPropertyRepairsAndMaintenance`, `RealEstateTaxExpense`, `RealEstateTaxesAndInsurance`, `RealEstateInsurance`, `GeneralInsuranceExpense`, `UtilitiesOperatingExpense`, `OperatingLeaseExpense`, `OperatingLeaseInitialDirectCostExpenseOverTerm`, `OccupancyNet` |
+| `RealEstateDepreciation` | `DepreciationAndAmortization`, `DepreciationDepletionAndAmortization`, `DepreciationAmortizationAndAccretionNet`, `CostOfGoodsAndServicesSoldDepreciationAndAmortization`, `CostDepreciationAmortizationAndDepletion`, `Depreciation`, `AmortizationOfIntangibleAssets`, `OtherDepreciationAndAmortization` |
+| `RealEstateImpairment` | `ImpairmentOfRealEstate`, `AssetImpairmentCharges`, `ImpairmentOfLongLivedAssetsToBeDisposedOf`, `ImpairmentOfLongLivedAssetsHeldForUse` |
+| `RealEstateGains` | `GainsLossesOnSalesOfInvestmentRealEstate`, `GainLossOnSaleOfProperties`, `GainLossOnDispositionOfAssets1`, `GainLossOnDispositionOfAssets`, `GainLossOnSaleOfPropertyPlantEquipment`, `GainLossOnDispositionOfRealEstateDiscontinuedOperations` |
+| `RealEstatePurchases` | `PaymentsToAcquireRealEstate`, `PaymentsToAcquireCommercialRealEstate`, `PaymentsToAcquireResidentialRealEstate`, `PaymentsToAcquireRealEstateHeldForInvestment`, `PaymentsToAcquireOtherRealEstate`, `PaymentsToAcquireRealEstateAndRealEstateJointVentures`, `PaymentsToAcquireAndDevelopRealEstate`, `PaymentsToAcquireLand`, `PaymentsToAcquireBuildings` |
+| `RealEstateImprovements` | `PaymentsForCapitalImprovements`, `PaymentsToDevelopRealEstateAssets`, `PaymentsForConstructionInProcess`, `PaymentsForTenantImprovements`, `PaymentsForLeasingCosts`, `PaymentsForLeasingCostsCommissionsAndTenantImprovements`, `PaymentsToAcquireProductiveAssets`, `PaymentsToAcquirePropertyPlantAndEquipment`, `PaymentsToAcquireOtherPropertyPlantAndEquipment`, `PaymentsToAcquireOtherProductiveAssets`, `PaymentsToAcquireFurnitureAndFixtures` |
+| `RealEstateSales` | `ProceedsFromSaleOfRealEstateHeldforinvestment`, `ProceedsFromRealEstateAndRealEstateJointVentures`, `ProceedsFromSaleOfRealEstate`, `ProceedsFromSaleOfOtherRealEstate`, `ProceedsFromSaleOfPropertyHeldForSale`, `ProceedsFromSaleOfProductiveAssets`, `ProceedsFromSaleOfPropertyPlantAndEquipment`, `ProceedsFromSaleOfLandHeldForUse`, `ProceedsFromSaleOfBuildings` |
+
+`PropertyCosts` also leaves out each element with a line of depreciation, impairment, general and
+administrative expense, or interest below it. Such an element is a total of all expenses.
+
+The groups of the real estate template. All are open:
+
+| Group | Kind | Parent | Start | Closed |
+| ----- | ---- | ------ | ----- | ------ |
+| `real-estate-revenue` | breakdown | `Revenue` | | no |
+| `real-estate-net-income` | step | `NetIncome` | `Revenue` | no |
+| `real-estate-assets` | breakdown | `Assets` | | no |
+| `real-estate-liabilities` | breakdown | `Liabilities` | | no |
+| `real-estate-investing-cash-flow` | breakdown | `InvestingCashFlow` | | no |
+| `real-estate-financing-cash-flow` | breakdown | `FinancingCashFlow` | | no |
+
+- **Required concepts:** `RealEstateInvestments`. 197 of 210 10-Ks report it. The other 13, among them Camden and
+  Macerich, have no value of the listed elements.
+- **The step leads to `NetIncome`, not to `PretaxIncome`.** Only 101 of 210 report a pretax income, and 206
+  report a net income. So the layout leaves out `GrossProfit`, `OperatingIncome`, and `PretaxIncome`.
+- **Concepts without a row:** `PropertyPlantEquipment`, `ShortTermDebt`, `LongTermDebt`, and
+  `CapitalExpenditures`. `RealEstateInvestments`, `Borrowings`, and `RealEstateImprovements` hold their amounts. With a
+  row for property next to real estate, the two lines are more than `Assets` in 5 filings, among them
+  DiamondRock. Current subtotals have no row, as rule 6 of "Layout of a Template" says for a bank.
+- **Checks.** Each holds on the 10-Ks with both values:
+
+| Check | Terms | Relation | Whole | Holds in |
+| ----- | ----- | -------- | ----- | -------- |
+| `real-estate-property` | `RealEstateInvestments` | `AtMost` | `Assets` | 197 of 197 10-Ks |
+| `real-estate-borrowings` | `Borrowings` | `AtMost` | `Liabilities` | 187 of 188 |
+| `real-estate-rent` | `LeaseIncome` | `AtMost` | `Revenue` | 132 of 134 |
+
+- **The one failure of `real-estate-borrowings`** is Bluerock Homes Trust. Its linkbase adds `LongTermDebt` and
+  `LongTermDebtNoncurrent`, and both hold the same debt.
+- **Customer revenue gets no row.** With `CustomerRevenue` next to the rent, the two lines are more than
+  `Revenue` in 14 of 134 10-Ks. Hotels and other services land in "Other revenue".
+- **Known limit: no rent.** The part of `LeaseIncome` needs a filing without investment income and without
+  finance lease income. 12 of 210 10-Ks fail this, among them Vornado and W. P. Carey, and have no rental revenue.
+- **Known limit: debt under an element of the filer.** 22 of 210 10-Ks give no `Borrowings`. Some have
+  no debt. Others, such as Ventas and Brixmor, use an element of their own.
+- **Rent.** `LeaseIncome` is the rental revenue, and it covers operating leases. The two failures of
+  `real-estate-rent` are Camden and Agree Realty.
+- **Known limit: part of the property costs.** `PropertyCosts` of Kimco holds only its real estate taxes. Kimco
+  reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
+  for the list, so the amount stays in the other line.
+- **Overlapping assets.** "Overlapping lines" leaves out a line in 20 of 210 10-Ks: 15 nested lines and 5 cases with
+  lines of a note. After it, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
+
+| Company | Excess, million USD | Line left out | Cause in the linkbase |
+| ------- | ------------------- | ------------- | --------------------- |
+| Pebblebrook | 213.3 | `OperatingLeaseRightOfUseAsset` | Below the real estate |
+| FRP Holdings | 39.1 | `EquityMethodInvestments` | Below the real estate |
+| Getty Realty | 36.6 | `IntangibleAssets` | Not below `Assets`. Its gross amount is below the real estate |
+| Generation Income | 3.9 | `IntangibleAssets` | Not below `Assets`. In-place leases are below the real estate |
+| STORE Capital | 258.3 | `IntangibleAssets` | Not below `Assets` |
+| W. P. Carey | 142.5 | `LoansNet` | Not below `Assets`. An element of the filer with loans is below the real estate |
+| Net Lease Office | 38.5 | `IntangibleAssets`, `LoansNet` | Not below `Assets`. Elements of in-place leases and loans are below the real estate |
+
+- **Known limit: hidden overlap.** 92 of 210 10-Ks keep a line that the linkbase does not place below `Assets`. If
+  such a line overlaps without an excess, the other line is too low, and no check finds it.
+
+The median other share of the 210 10-Ks, and the number with at most 25%:
+
+| Total | Before | With these lines | At most 25% |
+| ----- | ------ | ---------------- | ----------- |
+| `Assets` | 94% | 7% | 190 of 210 |
+| `Liabilities` | 100% | 11% | 150 of 209 |
+| `InvestingCashFlow` | 100% | 8% | 137 of 205 |
+| `FinancingCashFlow` | 8% | 8% | 143 of 204 |
+
+The other line of `real-estate-net-income` has a median of 16% of `Revenue`, on 196 10-Ks.
+
+The members in million USD, for the 10-K of 2025. An empty cell has no value:
+
+| Line | Realty Income | AvalonBay | BXP | Kimco |
+| ---- | ------------- | --------- | --- | ----- |
+| `LeaseIncome` | 5,437.3 | 3,033.7 | 3,236.0 | 2,121.4 |
+| `Revenue` | 5,749.4 | 3,040.7 | 3,482.3 | 2,140.1 |
+| `PropertyCosts` | 428.8 | 1,120.9 | 1,335.1 | 277.5 |
+| `RealEstateDepreciation` | 2,524.2 | 913.4 | 912.1 | 627.1 |
+| `SellingGeneralAdmin` | 202.6 | 86.7 | 168.8 | 133.0 |
+| `RealEstateImpairment` | 471.3 | 1.3 | 85.8 | 9.5 |
+| `InterestExpense` | 1,134.9 | 259.2 | 653.1 | 330.2 |
+| `RealEstateGains` | 177.6 | 335.7 | 176.7 | |
+| `EquityMethodIncome` | 13.3 | | −103.6 | 96.8 |
+| `IncomeTaxExpense` | 85.3 | −1.1 | | 1.0 |
+| Other line | −23.4 | 60.5 | −16.6 | −265.8 |
+| `NetIncome` | 1,069.8 | 1,056.6 | 384.0 | 592.8 |
+| `RealEstateInvestments` | 53,413.9 | 20,806.2 | 20,899.9 | 16,769.3 |
+| `Borrowings` | 26,771.3 | 8,588.9 | 16,609.5 | 8,185.9 |
+
+#### Lines of the Broker-Dealer
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
+> built. STA-1127 builds the lines, and STA-1134 builds the metrics.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `CommissionRevenue` | Commissions | `broker-net-revenue` | +1 | flow | `BrokerageCommissionsRevenue` |
+| `NetInterestIncome` | Net interest income | `broker-net-revenue`, shared | +1 | flow | As for the bank, with its group `net-interest-income` |
+| `NetRevenue` | Net revenue | `broker-pretax-income` | start | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
+| `CompensationExpense` | Compensation and benefits | `broker-pretax-income`, shared | −1 | flow | As for the bank |
+| `ClearingExpense` | Brokerage, clearing, and exchange fees | `broker-pretax-income` | −1 | flow | `FloorBrokerageExchangeAndClearanceFees` |
+| `TechnologyExpense` | Communications and technology | `broker-pretax-income` | −1 | flow | `CommunicationsAndInformationTechnology` |
+| `OccupancyExpense` | Occupancy | `broker-pretax-income`, shared | −1 | flow | As for the bank |
+| `SegregatedCash` | Cash and securities segregated for customers | `broker-dealer-assets` | +1 | balance | `CashAndSecuritiesSegregatedUnderFederalAndOtherRegulations`, `CashAndSecuritiesSegregatedUnderSecuritiesExchangeCommissionRegulation` |
+| `ReceivablesFromCustomers` | Receivables from customers | `broker-dealer-assets` | +1 | balance | `ReceivablesFromCustomers` |
+| `ReceivablesFromBrokers` | Receivables from brokers and clearing organizations | `broker-dealer-assets` | +1 | balance | `ReceivablesFromBrokersDealersAndClearingOrganizations` |
+| `SecuritiesBorrowed` | Securities borrowed | `broker-dealer-assets` | +1 | balance | `SecuritiesBorrowed` |
+| `ReverseRepurchaseAgreements` | Securities purchased under agreements to resell | `broker-dealer-assets` | +1 | balance | `SecuritiesPurchasedUnderAgreementsToResell` |
+| `TradingAssets` | Financial instruments owned | `broker-dealer-assets` | +1 | balance | `FinancialInstrumentsOwnedAtFairValue`, `SecurityOwnedAndSoldNotYetPurchasedFairValueSecurityOwned`, `TradingSecurities` |
+| `PayablesToCustomers` | Payables to customers | `broker-dealer-liabilities` | +1 | balance | `srt:PayablesToCustomers`, `PayablesToCustomers` |
+| `PayablesToBrokers` | Payables to brokers and clearing organizations | `broker-dealer-liabilities` | +1 | balance | `srt:PayablesToBrokerDealersAndClearingOrganizations`, `PayablesToBrokerDealersAndClearingOrganizations` |
+| `SecuritiesLoaned` | Securities loaned | `broker-dealer-liabilities` | +1 | balance | `SecuritiesLoaned` |
+| `RepurchaseAgreements` | Securities sold under agreements to repurchase | `broker-dealer-liabilities` | +1 | balance | `SecuritiesSoldUnderAgreementsToRepurchase` |
+| `TradingLiabilities` | Financial instruments sold, not yet purchased | `broker-dealer-liabilities` | +1 | balance | `FinancialInstrumentsSoldNotYetPurchasedAtFairValue`, `SecurityOwnedAndSoldNotYetPurchasedFairValueSecuritySoldNotYetPurchased` |
+| `AccruedCompensation` | Accrued compensation | `broker-dealer-liabilities` | +1 | balance | Statement sum, see "Lines of the Asset Manager" |
+| `Borrowings` | Debt | `broker-dealer-liabilities`, shared | +1 | balance | As for real estate |
+| `NoncontrollingDistributions` | Distributions to noncontrolling interests | `broker-financing-cash-flow`, shared | −1 | flow | As for real estate |
+
+The groups of the broker-dealer template:
+
+| Group | Kind | Parent | Start | Closed |
+| ----- | ---- | ------ | ----- | ------ |
+| `net-interest-income` | breakdown | `NetInterestIncome` | | yes |
+| `broker-net-revenue` | breakdown | `NetRevenue` | | no |
+| `broker-pretax-income` | step | `PretaxIncome` | `NetRevenue` | no |
+| `broker-dealer-assets` | breakdown | `Assets` | | no |
+| `broker-dealer-liabilities` | breakdown | `Liabilities` | | no |
+| `broker-financing-cash-flow` | breakdown | `FinancingCashFlow` | | no |
+
+- **`srt` elements.** The FASB keeps the two payables in the SEC Reporting Taxonomy (`srt`) since the release of
+  2019. Filings before it use the `us-gaap` element, so both names are in the list. The rule `broker-assets` of
+  "Planned Template Rules" needs both names too.
+- **Required concepts:** `NetRevenue` and `CompensationExpense`. 10 of 10 and 9 of 10 10-Ks report them.
+- **`NetRevenue` replaces `Revenue` in the layout.** Four of the 10 report a revenue after interest expense.
+  StoneX reports `Revenues` of 132,378 million USD with the sales of its physical commodities, and a net revenue of
+  2,053 million. `Revenue` keeps its value in silver, and it has no row.
+- **Interest without a pair.** Jefferies reports only the interest expense. So `NetInterestIncome` has no value, and
+  the amount stays in the other line of `broker-net-revenue`.
+- **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
+  has no current subtotals.
+- **Checks.** Each holds on the 10-Ks with both values:
+
+| Check | Terms | Relation | Whole | Holds in |
+| ----- | ----- | -------- | ----- | -------- |
+| `broker-compensation` | `CompensationExpense` | `AtMost` | `NetRevenue` | 9 of 9 10-Ks |
+| `broker-borrowings` | `Borrowings` | `AtMost` | `Liabilities` | 9 of 9 |
+
+- **Small group.** 10 active companies have the template, so each share and count rests on few filings.
+- **Known limit: advisors.** LPL tags its largest cost, the pay of its advisors, with an element of its own.
+  `CompensationExpense` holds only its employees, and the other line is 13,413 million USD, or 79% of net revenue.
+- **Known limit: partnerships.** Edward Jones reports no pretax income element, so the step has no other line there.
+  TOP Financial reports none either.
+- **Known limit: two bases.** If a 10-K reports `RevenuesNetOfInterestExpense` and its 10-Qs only `Revenues`, the
+  derived fourth quarter mixes the two.
+- **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
+  `CommissionRevenue` has a value in 3 of 10 10-Ks.
+
+The median other share of the 10 10-Ks, and the number with at most 25%:
+
+| Total | Before | With these lines | At most 25% |
+| ----- | ------ | ---------------- | ----------- |
+| `Assets` | 84% | 14% | 6 of 10 |
+| `Liabilities` | 100% | 6% | 9 of 10 |
+| `InvestingCashFlow` | 26% | 26% | 5 of 10 |
+| `FinancingCashFlow` | 34% | 17% | 5 of 9 |
+
+`InvestingCashFlow` misses the target by one point. The rest is mostly capitalized software, net purchases of
+productive assets, and loans to related parties, and each has a large amount in only one or two
+filers. So it gets no new line.
+
+The members in million USD, for the 10-K of fiscal year 2025. An empty cell has no value:
+
+| Line | Jefferies | Interactive Brokers | LPL | StoneX | Oppenheimer |
+| ---- | --------- | ------------------- | --- | ------ | ----------- |
+| `NetRevenue` | 7,343.8 | 6,205.0 | 16,989.5 | 2,052.8 | 1,638.1 |
+| `CompensationExpense` | 3,860.3 | 626.0 | 1,586.0 | 1,107.7 | 1,016.5 |
+| `ClearingExpense` | 489.2 | | 178.1 | 382.2 | 27.8 |
+| `TechnologyExpense` | 598.2 | | 85.8 | | 105.8 |
+| `OccupancyExpense` | 126.4 | | 577.2 | 55.7 | 63.7 |
+| Other line | −1,398.7 | −808.0 | −13,412.7 | −98.4 | −213.1 |
+| `PretaxIncome` | 871.0 | 4,771.0 | 1,149.5 | 408.8 | 211.2 |
+| `PayablesToCustomers` | 5,216.7 | 154,336.0 | 2,308.3 | 19,864.1 | 393.7 |
+| `Borrowings` | 20,549.0 | 19.0 | 7,258.7 | 1,941.0 | 76.8 |
+| `Liabilities` | 65,369.7 | 182,768.0 | 13,148.3 | 42,890.6 | 2,725.4 |
+
+The counts of these two sections were measured on 2027-01-02, on the latest 10-K of each active company in the SEC
+Notes files of November 2025 to October 2026. The planned template rules chose the companies.
+
+#### Lines of the Asset Manager
+
+> **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 11. Not
+> built. STA-1128 builds the lines. "Planned Template Rules" gives a company the template.
+
+A reader of an asset manager looks for its fees, its compensation, and the share of other owners in its funds.
+A gross profit does not exist there. New concepts are in bold. "Shared" means that `Template::shared_members`
+("Shared Lines and Statement Sums") adds the line to the group.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| **`ManagementFeeRevenue`** | Management fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| **`PerformanceFeeRevenue`** | Performance fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
+| **`DistributionFeeRevenue`** | Distribution and service fees | `asset-manager-revenue` | +1 | flow | `Revenue` of a member, see "Fee lines" below |
 | **`TotalExpenses`** | Total expenses | `asset-manager-operating-income` | −1 | flow | `CostsAndExpenses`, `OperatingExpenses` |
-| `CompensationExpense` | Compensation and benefits | `asset-manager-expenses` | +1 | flow | As for the bank |
-| `SellingGeneralAdmin` | General and administrative | `asset-manager-expenses` | +1 | flow | As for every company |
-| `OccupancyExpense` | Occupancy | `asset-manager-expenses` | +1 | flow | As for the bank |
-| `Investments` | Investments | `asset-manager-assets` | +1 | balance | `Investments`, then the new aliases `InvestmentsInAffiliatesSubsidiariesAssociatesAndJointVentures`, `EquityMethodInvestments` |
+| `CompensationExpense` | Compensation and benefits | `asset-manager-expenses`, shared | +1 | flow | As for the bank |
+| `SellingGeneralAdmin` | General and administrative | `asset-manager-expenses`, shared | +1 | flow | As for every company |
+| `OccupancyExpense` | Occupancy | `asset-manager-expenses`, shared | +1 | flow | As for the bank |
+| `Investments` | Investments | `asset-manager-assets`, shared | +1 | balance | As for the insurer |
+| `EquityMethodInvestments` | Equity method investments | `asset-manager-assets`, shared | +1 | balance | As for real estate |
 | **`FeesReceivable`** | Fees and other accounts receivable | `asset-manager-assets` | +1 | balance | `AccountsReceivableNet`, `AccruedFeesAndOtherRevenueReceivable` |
 | **`OtherReceivables`** | Other receivables | `asset-manager-assets` | +1 | balance | `OtherReceivables` |
 | **`DeferredTaxAssets`** | Deferred tax assets | `asset-manager-assets` | +1 | balance | `DeferredIncomeTaxAssetsNet` |
-| `SeparateAccountAssets` | Separate account assets | `asset-manager-assets` | +1 | balance | As for the insurer |
-| **`Borrowings`** | Borrowings | `asset-manager-liabilities` | +1 | balance | `LoansPayable`, `DebtLongtermAndShorttermCombinedAmount`, `LongTermDebt`, `NotesPayable`, `SeniorNotes`, `UnsecuredDebt` |
-| **`AccruedCompensation`** | Accrued compensation | `asset-manager-liabilities` | +1 | balance | `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` |
-| **`PayablesAndAccruals`** | Accounts payable and accrued liabilities | `asset-manager-liabilities` | +1 | balance | `AccountsPayableAndAccruedLiabilitiesCurrentAndNoncurrent`, `AccountsPayableAndOtherAccruedLiabilities` |
-| **`OperatingLeaseLiabilities`** | Operating lease liabilities | `asset-manager-liabilities` | +1 | balance | `OperatingLeaseLiability` |
-| `SeparateAccountLiabilities` | Separate account liabilities | `asset-manager-liabilities` | +1 | balance | As for the insurer |
+| `SeparateAccountAssets` | Separate account assets | `asset-manager-assets`, shared | +1 | balance | As for the insurer |
+| `Borrowings` | Debt | `asset-manager-liabilities`, shared | +1 | balance | Statement sum, as for real estate |
+| `AccruedCompensation` | Accrued and deferred compensation | `asset-manager-liabilities`, shared | +1 | balance | Statement sum, see below |
+| `PayablesAndAccruedLiabilities` | Accounts payable and accrued liabilities | `asset-manager-liabilities`, shared | +1 | balance | As for real estate |
+| **`OperatingLeaseLiabilities`** | Operating lease liabilities | `asset-manager-liabilities` | +1 | balance | `OperatingLeaseLiability`, else `OperatingLeaseLiabilityCurrent` plus `OperatingLeaseLiabilityNoncurrent` |
+| **`ContingentConsiderationLiability`** | Contingent consideration | `asset-manager-liabilities` | +1 | balance | Statement sum, see below |
+| `PayablesToCustomers` | Payables to customers | `asset-manager-liabilities`, shared | +1 | balance | As for the broker-dealer |
+| `SeparateAccountLiabilities` | Separate account liabilities | `asset-manager-liabilities`, shared | +1 | balance | As for the insurer |
 | **`AffiliateInvestmentPurchases`** | Investments in affiliates and funds | `asset-manager-investing-cash-flow` | −1 | flow | sum of filed lines: `PaymentsToAcquireEquityMethodInvestments`, `PaymentsToAcquireInterestInSubsidiariesAndAffiliates` |
 | **`AffiliateInvestmentProceeds`** | Proceeds from affiliates and funds | `asset-manager-investing-cash-flow` | +1 | flow | sum of filed lines: `ProceedsFromSaleOfEquityMethodInvestments`, `ProceedsFromDivestitureOfInterestInSubsidiariesAndAffiliates`, `ProceedsFromEquityMethodInvestmentDividendsOrDistributionsReturnOfCapital` |
-| **`NoncontrollingContributions`** | Contributions of other owners | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromMinorityShareholders` |
-| **`NoncontrollingDistributions`** | Distributions to other owners | `asset-manager-financing-cash-flow` | −1 | flow | `PaymentsToMinorityShareholders`, `PaymentsOfDividendsMinorityInterest` |
-| **`NoncontrollingFlowNet`** | Net contributions of other owners | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromPaymentsToMinorityShareholders` |
+| **`NoncontrollingContributions`** | Contributions of noncontrolling interests | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromMinorityShareholders` |
+| `NoncontrollingDistributions` | Distributions to noncontrolling interests | `asset-manager-financing-cash-flow`, shared | −1 | flow | As for real estate |
+| **`NoncontrollingFlowNet`** | Net contributions of noncontrolling interests | `asset-manager-financing-cash-flow` | +1 | flow | `ProceedsFromPaymentsToMinorityShareholders` |
 | **`ShareTaxWithholding`** | Taxes paid for shares withheld | `asset-manager-financing-cash-flow` | −1 | flow | `PaymentsRelatedToTaxWithholdingForShareBasedCompensation` |
+
+The elements of each statement sum. Both have the root `Liabilities`:
+
+| Concept | Elements |
+| ------- | -------- |
+| `AccruedCompensation` | `EmployeeRelatedLiabilitiesCurrentAndNoncurrent`, `EmployeeRelatedLiabilitiesCurrent`, `AccruedEmployeeBenefitsCurrentAndNoncurrent`, `AccruedEmployeeBenefitsCurrent`, `AccruedSalariesCurrentAndNoncurrent`, `AccruedSalariesCurrent`, `AccruedBonusesCurrentAndNoncurrent`, `AccruedBonusesCurrent`, `AccruedSalesCommissionCurrentAndNoncurrent`, `DeferredCompensationLiabilityCurrentAndNoncurrent`, `DeferredCompensationLiabilityCurrent`, `DeferredCompensationLiabilityClassifiedNoncurrent`, `DeferredCompensationArrangementWithIndividualRecordedLiability`, `DeferredCompensationSharebasedArrangementsLiabilityCurrentAndNoncurrent` |
+| `ContingentConsiderationLiability` | `BusinessCombinationContingentConsiderationLiability`, `BusinessCombinationContingentConsiderationLiabilityCurrent`, `BusinessCombinationContingentConsiderationLiabilityNoncurrent`, `AssetAcquisitionContingentConsiderationLiability` |
 
 The groups of the asset manager template. All are open:
 
@@ -3116,10 +3405,11 @@ The groups of the asset manager template. All are open:
   value in 20 of 36 10-Ks. BlackRock, Blackstone, and T. Rowe Price use other elements, so their line is empty. The closed group
   `net-income-attribution` does not derive it, because a missing interest counts as zero there. STA-1128 must decide
   this gap for every template before it adds the line.
-- **Two groups for one concept.** `CompensationExpense`, `OccupancyExpense`, and `SellingGeneralAdmin` already have a
-  placement in another group. `Template::own_members` lists the concepts that a template places in its own group,
-  with the weight. For a period with the template, this placement replaces the other one. `Placed` stays as it is.
-  `Investments`, `SeparateAccountAssets`, and `SeparateAccountLiabilities` need the same.
+- **Overlapping assets.** `EquityMethodInvestments` is often a part of `Investments`. "Overlapping lines" leaves it
+  out in 4 of 36 10-Ks: GCM Grosvenor, Blue Owl, Invesco, and Diamond Hill. Without the rule, the lines of GCM
+  Grosvenor and Diamond Hill are more than `Assets`. Diamond Hill also loses its lease assets. 17 of 36 10-Ks keep a
+  line that the linkbase does not place below `Assets`, so an overlap without an excess can stay.
+- **`ManagementFeeRevenue` is income.** The name keeps it apart from a management fee that a fund pays.
 
 **Fee lines.** Filers report the fees as `Revenue` with a member of `ProductOrServiceAxis`, not with an element of
 their own. Silver already holds these values as the segment axis `ProductOrService`. A fee line takes the value of
@@ -3129,9 +3419,9 @@ members do not count.
 
 | Concept | Standard members, in order | 10-Ks with a value |
 | ------- | -------------------------- | ------------------ |
-| `ManagementFees` | `InvestmentAdviceMember`, `AssetManagement1Member`, `ManagementServiceMember`, `InvestmentAdvisoryManagementAndAdministrativeServiceMember`, `ManagementServiceBaseMember` | 17 of 36 |
-| `PerformanceFees` | `InvestmentPerformanceMember`, `ManagementServiceIncentiveMember` | 9 of 36 |
-| `DistributionFees` | `DistributionAndShareholderServiceMember` | 3 of 36 |
+| `ManagementFeeRevenue` | `InvestmentAdviceMember`, `AssetManagement1Member`, `ManagementServiceMember`, `InvestmentAdvisoryManagementAndAdministrativeServiceMember`, `ManagementServiceBaseMember` | 17 of 36 |
+| `PerformanceFeeRevenue` | `InvestmentPerformanceMember`, `ManagementServiceIncentiveMember` | 9 of 36 |
+| `DistributionFeeRevenue` | `DistributionAndShareholderServiceMember` | 3 of 36 |
 
 31 of the 36 split their revenue by product, so 14 use only extension members for the management fee or report none.
 
@@ -3141,15 +3431,30 @@ without the lines of this section and then with them:
 
 | Total | 10-Ks | Median other share | At most 25% |
 | ----- | ----- | ------------------ | ----------- |
-| `Assets` | 36 | 63%, then 25% | 18 |
-| `Liabilities` | 36 | 100%, then 51% | 10 |
+| `Assets` | 36 | 63%, then 24% | 18 |
+| `Liabilities` | 36 | 100%, then 25% | 19 |
 | `InvestingCashFlow` | 34 | 21%, then 8% | 18 |
-| `FinancingCashFlow` | 35 | 32%, then 26% | 17 |
+| `FinancingCashFlow` | 35 | 29%, then 21% | 19 |
 
-- **`Liabilities` misses the target.** The rest is debt of consolidated funds, tax receivable agreements, and accrued
-  performance compensation, which filers tag with extension elements. `FinancingCashFlow` misses it by 1 point.
-- **Filers without plain values.** Ares Management and Brookfield Oaktree Holdings report most balance sheet lines
-  only with a member for the company or its funds. The rules read no such value, so their other share is 85% to 100%.
+All four medians meet the target of 25%, `Liabilities` with 24.8%. About half of the filers stay above it.
+
+- **What the lines of `Liabilities` add.** Without `AccruedCompensation` or `Borrowings` the median is 63%, and without
+  `OperatingLeaseLiabilities` it is 46%. `ContingentConsiderationLiability` has a value in 7 10-Ks, and without it the median
+  is 27%. `PayablesToCustomers` has a value only for AllianceBernstein, and without it the median is also 27%.
+- **The rest of `Liabilities`.** 17 10-Ks stay above 25%. In 8 of them, the largest part is under elements of the filer, of
+  three kinds. Accrued performance compensation is 58% of the liabilities of TPG and 37% of DigitalBridge. Debt of
+  consolidated funds is 64% for Invesco and 47% for Carlyle. Tax receivable agreements are 38% for Artisan, 28% for Moelis, and 26%
+  for Blue Owl. 8 of 36 have a line of such an agreement, and US GAAP has no element for it.
+- **The rest of `FinancingCashFlow`** is under elements of the filer for BlackRock, Carlyle, Moelis, and PJT. For BRC Group,
+  Brookfield Asset Management, and Victory Capital it is mostly debt under standard elements that `DebtIssued`, `DebtRepaid`, and
+  `DebtChange` do not list, such as `ProceedsFromBankDebt`. With them, the median is 14%. Those lists serve
+  every company, so this template does not change them.
+- **Known limit: no lines below `Liabilities`.** The linkbase of Franklin Resources adds nothing up to `Liabilities`, so the statement
+  sums have no value. Its notes report 2,362 million USD of debt.
+- **Filers without plain values.** In 5 more of the 17, the lines have a value only with a member for the company or
+  its funds: Ares Management, Brookfield Oaktree Holdings, Acadian, Virtus, and Hamilton Lane. The rules read no such
+  value. Ares and Brookfield Oaktree have an other share of 85% to 100% for `Assets`, `Liabilities`, and
+  `FinancingCashFlow`.
 - **`TotalExpenses`** has a median other share of 90% with `SellingGeneralAdmin` alone, and of 28% with the three lines.
 - **No other line is negative** for `Assets` or `Liabilities`.
 
@@ -3158,15 +3463,17 @@ The checks of the template:
 | Check | Terms | Relation | Whole | Holds in |
 | ----- | ----- | -------- | ----- | -------- |
 | `asset-manager-compensation` | `CompensationExpense` | `AtMost` | `TotalExpenses` | 25 of 26 10-Ks |
+| `asset-manager-borrowings` | `Borrowings` | `AtMost` | `Liabilities` | 20 of 20 |
+| `asset-manager-accrued-compensation` | `AccruedCompensation` | `AtMost` | `Liabilities` | 28 of 28 |
 
-DigitalBridge fails it, because its compensation of 190 million USD is more than its expenses of 185 million.
+DigitalBridge fails the first one, because its compensation of 190 million USD is more than its expenses of 185 million.
 
 **`asset-manager-operating-income` is open.** `Revenue` less `TotalExpenses` equals `OperatingIncome` in 19 of 21
 10-Ks. Lazard and AllianceBernstein report lines outside both totals.
 
 The members in million USD, for the 10-K of 2025. "None" means that the filing has no such value:
 
-| Filing | `Revenue` | `ManagementFees` | `PerformanceFees` | `TotalExpenses` | `CompensationExpense` | `OperatingIncome` | `PretaxIncome` | `NetIncome` less the income of the parent |
+| Filing | `Revenue` | `ManagementFeeRevenue` | `PerformanceFeeRevenue` | `TotalExpenses` | `CompensationExpense` | `OperatingIncome` | `PretaxIncome` | `NetIncome` less the income of the parent |
 | ------ | --------- | ---------------- | ----------------- | --------------- | --------------------- | ----------------- | -------------- | -------------------------- |
 | BlackRock | 24,216 | 19,179 | 1,424 | 17,171 | 8,446 | 7,045 | 7,619 | 389 |
 | Blackstone | 14,450 | 8,076 | 978 | 7,703 | 5,621 | None | 7,172 | 3,027 |
@@ -3176,7 +3483,7 @@ The members in million USD, for the 10-K of 2025. "None" means that the filing h
 | ------ | -------- | ------------- | ----------------------- | ------------- | ------------ | --------------------- |
 | BlackRock | 169,998 | 13,271 | 60,098 | 108,456 | 12,768 | 3,830 |
 | Blackstone | 47,709 | 32,212 | None | 25,828 | 12,445 | 6,411 |
-| T. Rowe Price | 14,342 | 3,325 | None | 2,289 | None | 236 |
+| T. Rowe Price | 14,342 | 3,325 | None | 2,289 | None | 1,412 |
 
 - **No line for investment gains.** `GainLossOnInvestments` is revenue for Blackstone, and a nonoperating item for
   BlackRock. One line cannot hold both. The amount stays in an other line.
@@ -3187,11 +3494,14 @@ The members in million USD, for the 10-K of 2025. "None" means that the filing h
 - **Known limit: interest inside the expenses.** 7 filers report `CostsAndExpenses` with interest expense, and no operating
   income. For example, Blackstone holds 508 million USD of interest in it. `InterestExpense` then counts twice, and the
   other line of `pretax-income` is too high by this amount.
-- **Known limit: two revenues.** Blue Owl reports `Revenues` of 568 million USD and revenue from customers of
-  2,870 million. `Revenue` takes the first, so the fees are more than `Revenue`.
-- **Known limit: `Borrowings`** can hold the face value from a note, because filers use `LongTermDebt` there too.
-- **Known limit: `Investments`** can hold only the equity method investments, if the filing reports no total. The new
-  aliases also apply to an insurer without a total.
+- **Known limit: a wrong `Revenues`.** 11 of 36 10-Ks report `Revenues` next to revenue from customers, and in 3 it is
+  the lower one. Two of them are wrong, because `Revenues` is not the total of the income statement:
+  - Blue Owl reports 568 million USD as `Revenues`. That is a figure in parentheses on the income statement, with the
+    label "Part I fees". Its total, 2,870 million, is `RevenueFromContractWithCustomerExcludingAssessedTax`.
+  - Ares reports 4,756 million as `Revenues`. That is "Total segment revenues" of a note. Its total is 5,601 million.
+
+  DigitalBridge is right. Its total of 94 million is below its fees of 374 million. `Revenue` takes `Revenues` first, so the fee
+  lines and `compensation_ratio` of Blue Owl and Ares are wrong until the rule changes.
 
 #### Layout of a Template
 
@@ -3231,6 +3541,14 @@ The layout of a statement comes from the groups of its template. Seven rules joi
 7. **Short-term investments of an insurer.** `ShortTermInvestments` is no row and no term, because
    `Investments` holds them. The negative other check leaves it out too. If an insurer reports no
    `Investments`, the other line holds the amount.
+
+**Real estate and the broker-dealer** follow these rules too, and their lists are planned:
+
+- Rule 4 covers `real-estate-net-income`, from `Revenue` to `NetIncome`, and `broker-pretax-income`, from
+  `NetRevenue` to `PretaxIncome`. The layout of real estate also leaves out `PretaxIncome`, and that of a
+  broker-dealer leaves out `Revenue`.
+- Rule 6 covers both templates.
+- A shared line is a row of the group that shares it, and has no second row.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.
@@ -3279,6 +3597,39 @@ Net income
   Attributable to noncontrolling interests
   Other comprehensive income
 Comprehensive income
+```
+
+The planned income statement of a real estate company, down to the net income:
+
+```text
+  Rental revenue
+  Other revenue
+Revenue
+  Property operating costs
+  Depreciation and amortization
+  General and administrative
+  Impairment
+  Interest expense
+  Gains on sales of real estate
+  Income of joint ventures
+  Income tax expense
+  Other items
+Net income
+```
+
+The planned income statement of a broker-dealer, down to the pretax income:
+
+```text
+  Commissions
+  Net interest income
+  Other revenue
+Net revenue
+  Compensation and benefits
+  Brokerage, clearing, and exchange fees
+  Communications and technology
+  Occupancy
+  Other items
+Pretax income
 ```
 
 The assets and liabilities of a bank:
