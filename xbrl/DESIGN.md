@@ -756,9 +756,11 @@ other one. It still counts as known if the period has a net income of the parent
 - The rule runs after `core/period/q4-from-fy@2` and fills only a period that has no value.
 - The rule repeats until no group gives a new value. For example, `Liabilities` comes from
   `liabilities-and-equity`, and then `NonCurrentLiabilities` comes from `liabilities`.
-- The rule works on each unit of a period on its own. Many foreign filers add a translation into US dollars to the newest
-  year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444). If a member has a filed value only in another unit,
-  the group derives nothing. So a noncontrolling interest that the filer did not translate never counts as zero.
+- The rule works on each unit of a period on its own
+  ([ADR 0221](../docs/adr/0221-a-closed-group-derives-in-each-currency.md)). Many foreign filers add a translation into US dollars to
+  the newest year. For example, Hello Group reports its equity for 2025 in yuan and in US dollars (0001193125-26-183444).
+- If a member has a filed value only in another unit, the group derives nothing. So a noncontrolling interest that the filer did not
+  translate never counts as zero.
 - The confidence is `Derived`, or the weakest confidence of an input.
 - Open groups give no derivation. Their other line is unknown.
 - The groups of a period come from its template (see "Industry Templates"). For example, a filing without
@@ -1441,8 +1443,7 @@ period. So `DebtDueInYearTwo` of the 10-K for 2024 is a row of `standardized_fac
   leases.
 - The tolerance is ±5% of the largest absolute value in the group (ADR 0028). The buckets hold
   principal. The total holds the carrying amount, net of discounts, premiums, and issuance costs.
-- All seven values must have the same unit. Otherwise the check does not run. The derivation
-  from a closed group has the same rule.
+- All seven values must have the same unit. Otherwise the check does not run.
 - A failure is a `SumMismatch` finding. `concepts` holds the total first, then the buckets in
   the order of the table. `periods` holds the instant. `reason` holds the `SUM_NAME` of the sum,
   here `debt-maturities`.
