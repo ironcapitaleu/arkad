@@ -28,6 +28,9 @@ pub const MAX_BODY_BYTES: usize = 64 * 1024;
 /// The methods that a client calls on its own to connect and to learn the tools.
 const FREE_METHODS: [&str; 4] = ["initialize", "ping", "server/discover", "tools/list"];
 
+/// The tool that takes a list of companies.
+const BULK_TOOL: &str = "get_financials";
+
 /// The start of the method of every notification.
 const NOTIFICATION_PREFIX: &str = "notifications/";
 
@@ -86,9 +89,9 @@ fn is_free(body: &[u8]) -> bool {
     })
 }
 
-/// Returns the number of entries in the input `companies` of a tool call, [`MAX_COMPANIES`] at most.
+/// Returns the number of entries in the input `companies` of a call of `get_financials`, [`MAX_COMPANIES`] at most.
 ///
-/// Returns [`CALL_WEIGHT`] for every other message, also for one that names a key twice. The tool then
+/// Returns [`CALL_WEIGHT`] for every other message, such as a call of another tool or one that names a key twice. The tool then
 /// refuses a list with more than one company.
 fn weight(body: &[u8]) -> CallWeight {
     #[derive(Deserialize)]
@@ -97,15 +100,19 @@ fn weight(body: &[u8]) -> CallWeight {
     }
     #[derive(Deserialize)]
     struct Params {
+        name: String,
         arguments: Arguments,
     }
     #[derive(Deserialize)]
     struct Arguments {
         companies: Vec<IgnoredAny>,
     }
-    let companies = serde_json::from_slice(body).map_or(0, |message: Message| {
-        message.params.arguments.companies.len().min(MAX_COMPANIES)
-    });
+    let companies = match serde_json::from_slice(body) {
+        Ok(Message { params }) if params.name == BULK_TOOL => {
+            params.arguments.companies.len().min(MAX_COMPANIES)
+        }
+        _ => 0,
+    };
     let weight = u32::try_from(companies).ok().and_then(NonZeroU32::new);
     CallWeight(weight.unwrap_or(CALL_WEIGHT))
 }
@@ -173,7 +180,7 @@ mod tests {
 
     #[test]
     fn should_weigh_one_call_per_company_when_the_call_has_a_list() {
-        let body = br#"{ "params": { "arguments": { "companies": ["A", "B", "C"] } } }"#;
+        let body = br#"{ "params": { "name": "get_financials", "arguments": { "companies": ["A", "B", "C"] } } }"#;
 
         let expected_result = 3;
 
@@ -184,7 +191,7 @@ mod tests {
 
     #[test]
     fn should_weigh_ten_calls_when_the_list_is_longer_than_the_limit() {
-        let body = br#"{ "params": { "arguments": { "companies": [1,2,3,4,5,6,7,8,9,10,11] } } }"#;
+        let body = br#"{ "params": { "name": "get_financials", "arguments": { "companies": [1,2,3,4,5,6,7,8,9,10,11] } } }"#;
 
         let expected_result = 10;
 
@@ -194,8 +201,21 @@ mod tests {
     }
 
     #[test]
+    fn should_weigh_one_call_when_another_tool_gets_a_list() {
+        let body =
+            br#"{ "params": { "name": "get_segments", "arguments": { "companies": ["A", "B"] } } }"#;
+
+        let expected_result = 1;
+
+        let result = weight(body).0.get();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_weigh_one_call_when_the_call_names_a_single_company() {
-        let body = br#"{ "params": { "arguments": { "company": "A" } } }"#;
+        let body =
+            br#"{ "params": { "name": "get_financials", "arguments": { "company": "A" } } }"#;
 
         let expected_result = 1;
 

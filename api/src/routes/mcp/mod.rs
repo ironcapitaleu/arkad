@@ -155,7 +155,8 @@ impl McpServer {
             profit, margins, cash flow, assets, debt, or earnings per share. For two or \
             more companies, call it once with companies, 10 at most. Each one counts as one call. \
             The answer then lists each company without figures in failed, with the reason. Correct \
-            these and call again with them only. Give the ticker if you know it. A figure marked as \
+            the companies in failed, and call again with those companies only. A plan with fewer \
+            than 10 calls per minute or per day takes a shorter list. Give the ticker if you know it. A figure marked as \
             derived comes from other filed figures, such as a fourth quarter. Earnings per \
             share are adjusted for later stock splits, so an older figure can differ from its \
             filing. Every metric is computed from the lines, and a ratio of 0.25 means 25%. \
@@ -220,21 +221,22 @@ impl McpServer {
             .cloned()
             .map(|company| {
                 let server = self.clone();
-                tokio::spawn(async move {
-                    let file = server.company(&company).await;
-                    (company, file)
-                })
+                let text = company.clone();
+                (
+                    text,
+                    tokio::spawn(async move { server.company(&company).await }),
+                )
             })
             .collect();
         let mut answer = BulkFinancials::default();
-        for read in reads {
-            let (company, file) = read.await.map_err(|error| {
+        for (company, read) in reads {
+            let file = read.await.unwrap_or_else(|error| {
                 log_failure(
                     &format!("[FailedRead] The read of a company stopped, Caused by: {error}"),
                     MCP_PATH,
                 );
-                ToolError::UnavailableData
-            })?;
+                Err(ToolError::UnavailableData)
+            });
             let financials =
                 file.and_then(|file| get_financials(&file, input, depth, &self.site_url));
             answer.add(company, financials);

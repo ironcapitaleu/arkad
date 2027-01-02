@@ -1155,13 +1155,16 @@ async fn should_count_each_company_when_the_call_has_a_list() {
 
 /// The sample limits of the free plan allow 2 calls per minute, so waiting does not help.
 #[tokio::test]
-async fn should_ask_for_fewer_companies_when_the_list_is_longer_than_the_limit_per_minute() {
+async fn should_refuse_without_a_count_when_the_list_is_longer_than_the_limit_per_minute() {
     let server = sample_server().await;
-    let message = call_bulk_financials(&["SMPL", "SMPL", "SMPL"]);
+    let too_long = call_bulk_financials(&["SMPL", "SMPL", "SMPL"]);
+    let allowed = call_bulk_financials(&["SMPL", "SMPL"]);
 
-    let expected_result = StatusCode::BAD_REQUEST;
+    let expected_result = [StatusCode::BAD_REQUEST, StatusCode::OK];
 
-    let result = server.post(&message).await.status();
+    let first = server.post(&too_long).await.status();
+    let second = server.post(&allowed).await.status();
+    let result = [first, second];
 
     assert_eq!(result, expected_result);
 }

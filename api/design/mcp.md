@@ -27,7 +27,7 @@ flowchart TB
     K -->|yes| T{"Is the message<br/>a protocol call?"}
     T -->|"yes: start, ping, tool list"| P["Answer of the protocol"]
     T -->|"no"| Q{"Below the quota?"}
-    Q -->|no| E2["429.<br/>No tool runs"]
+    Q -->|no| E2["429, or 400 for a list longer than<br/>a limit of the plan. No tool runs"]
     Q -->|yes| M{"Is it a tool call?"}
     M -->|no| E3["Error of the protocol"]
     M -->|yes| R["Tool"]
@@ -349,15 +349,16 @@ again with them only.
 }
 ```
 
-- **Each company of the list costs one call, also one that fails.** The quota counts the list before the
-  tool runs.
+- **Each entry of the list costs one call, also one that fails or repeats.** The quota counts the list
+  before the tool runs.
 - **The tool never answers for more companies than the quota counted.** The quota passes its count to
   the tool. If a message names the list twice, the tool gives an error and no figures.
 - **If the list is longer than the limit per minute or per day of the plan, the client gets `400`.** A later call
   cannot succeed either, so the answer is not `429`. It costs nothing.
 - **A list asks for 600 figures at most:** companies times lines times periods. Ten companies with
   the main lines and 5 periods are 500.
-- **An error for the whole call**, such as 13 periods, comes once and not per company.
+- **An error for the whole call**, such as 13 periods, comes once and not per company. The call still
+  costs one call per company.
 
 [ADR 0220](../../docs/adr/0220-one-mcp-call-for-several-companies.md) records why.
 

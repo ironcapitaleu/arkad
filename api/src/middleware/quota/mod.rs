@@ -100,10 +100,10 @@ pub async fn enforce_quota(
     let limits = plan_limits.for_call(account.plan(), account.channel());
     let weight = request.extensions().get::<CallWeight>();
     let weight = weight.map_or(CALL_WEIGHT, |weight| weight.0);
-    if weight > limits.minute_limit || weight > limits.daily_limit {
+    if !can_allow(&limits, weight) {
         return Err(ApiError::InvalidParameter {
-            parameter: "companies",
-            reason: "Each company counts as one call, and the limits of the plan are lower. Ask for fewer companies.",
+            parameter: "body",
+            reason: "The message counts as more calls than the plan allows per minute or per day. Each company counts as one call, so ask for fewer companies.",
         });
     }
     let quota_request = QuotaRequest {
@@ -136,6 +136,11 @@ pub async fn enforce_quota(
     };
     insert_rate_limit_headers(response.headers_mut(), &limits, &state);
     Ok(response)
+}
+
+/// Returns `true` if `limits` allow a call of `weight` in windows without another call.
+fn can_allow(limits: &CallLimits, weight: NonZeroU32) -> bool {
+    weight <= limits.minute_limit && weight <= limits.daily_limit
 }
 
 /// Counts `counted_call` for its source, or logs the cause if the count fails.
@@ -784,6 +789,44 @@ mod tests {
             setup.store.consumes(),
             setup.handler_runs(),
         );
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns limits with made-up numbers.
+    fn limits(daily_limit: u32, minute_limit: u32) -> CallLimits {
+        CallLimits {
+            api_access: true,
+            depth: Depth::Full,
+            daily_limit: weight(daily_limit),
+            minute_limit: weight(minute_limit),
+        }
+    }
+
+    fn weight(calls: u32) -> NonZeroU32 {
+        NonZeroU32::new(calls).expect("Given a hardcoded number above 0, it should never be zero")
+    }
+
+    #[test]
+    fn should_never_allow_a_call_when_it_counts_more_than_the_daily_limit() {
+        let limits = limits(5, 30);
+        let weight = weight(6);
+
+        let expected_result = false;
+
+        let result = can_allow(&limits, weight);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_allow_a_call_when_it_counts_as_much_as_the_lower_limit() {
+        let limits = limits(5, 30);
+        let weight = weight(5);
+
+        let expected_result = true;
+
+        let result = can_allow(&limits, weight);
 
         assert_eq!(result, expected_result);
     }

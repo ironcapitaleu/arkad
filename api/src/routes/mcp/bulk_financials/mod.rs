@@ -12,8 +12,7 @@ use super::get_financials::{GetFinancialsAnswer, GetFinancialsInput, line_count}
 /// The most companies that one call can ask for.
 pub const MAX_COMPANIES: usize = 10;
 
-/// The most figures that a call for a list of companies can ask for, so an AI client can read the
-/// whole answer.
+/// The most figures that a call for a list of companies can ask for.
 pub const MAX_FIGURES: usize = 600;
 
 /// The answer of `get_financials` for a list of companies.
@@ -85,47 +84,49 @@ mod tests {
 
     use super::*;
 
-    /// Returns the check of a call for `count` companies, all of which the quota counted.
-    fn check(count: usize, input: &GetFinancialsInput) -> Result<usize, ToolError> {
-        let companies = vec!["SMPL".to_owned(); count];
-        bulk_companies(&companies, input, count).map(<[String]>::len)
+    fn sample_companies(count: usize) -> Vec<String> {
+        vec!["SMPL".to_owned(); count]
     }
 
     #[test]
     fn should_accept_ten_companies_when_the_call_names_no_lines_and_no_periods() {
+        let companies = sample_companies(10);
         let input = GetFinancialsInput::default();
 
-        let expected_result = Ok(10);
+        let expected_result = Ok(companies.as_slice());
 
-        let result = check(10, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_when_the_list_has_eleven_companies() {
+        let companies = sample_companies(11);
         let input = GetFinancialsInput::default();
 
         let expected_result = Err(ToolError::InvalidCompanies);
 
-        let result = check(11, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_when_the_list_is_empty() {
+        let companies = sample_companies(0);
         let input = GetFinancialsInput::default();
 
         let expected_result = Err(ToolError::InvalidCompanies);
 
-        let result = check(0, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_when_the_call_names_a_list_and_a_single_company() {
+        let companies = sample_companies(1);
         let input = GetFinancialsInput {
             company: Some("AAPL".to_owned()),
             ..GetFinancialsInput::default()
@@ -133,13 +134,14 @@ mod tests {
 
         let expected_result = Err(ToolError::InvalidCompanies);
 
-        let result = check(1, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_when_the_call_asks_for_more_than_600_figures() {
+        let companies = sample_companies(10);
         let input = GetFinancialsInput {
             periods: Some(7),
             ..GetFinancialsInput::default()
@@ -147,13 +149,14 @@ mod tests {
 
         let expected_result = Err(ToolError::TooManyFigures { figures: 700 });
 
-        let result = check(10, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_fail_once_for_the_whole_list_when_the_number_of_periods_is_invalid() {
+        let companies = sample_companies(2);
         let input = GetFinancialsInput {
             periods: Some(13),
             ..GetFinancialsInput::default()
@@ -161,7 +164,7 @@ mod tests {
 
         let expected_result = Err(ToolError::InvalidPeriods);
 
-        let result = check(2, &input);
+        let result = bulk_companies(&companies, &input, companies.len());
 
         assert_eq!(result, expected_result);
     }
