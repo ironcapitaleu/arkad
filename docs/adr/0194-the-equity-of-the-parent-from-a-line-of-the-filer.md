@@ -77,3 +77,45 @@ derived values. No candidate of another rule changes.
 - The filings 0000783325-26-000018 of WEC Energy, 0001766400-26-000014 of Pennant Group, 0001437749-26-027302 of Sky Harbour,
   0001193125-26-153778 of Full Truck Alliance, 0000062709-26-000258 of Marsh & McLennan, 0001792044-26-000041 of Viatris, and
   0001001250-26-000041 of Estee Lauder.
+
+## Amendment 1 (2027-01-02): A Line Inside the Equity Can Have No Value
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2027-01-02. This amendment changes
+decision 1 for one case. The other decisions stay.
+
+**Reason.** Some filers report their common stock only per class of shares. Then a line of the first sum has no value without
+dimensions, so the lines cannot give the filed value of the line, and the rule stops. The derived value is wrong if the filer also
+names the share of other owners itself. Full Truck Alliance prints an equity of its shareholders of 37,676.7 million CNY for 2024
+(0001193125-26-153778). Our value is the total equity, 37,692.1. Its own element `StockholderEquityAttributableToNoncontrollingInterest`
+holds the other owners.
+
+**Decision.** If a line of the first sum has no value, only the second sum must give its filed value. These conditions hold for
+the first sum:
+
+- It still adds the retained earnings.
+- No name or label of a line without a value names other owners. No such name holds a debt, a liability, or temporary equity.
+- Each other line has one value.
+
+The proof still holds without the first add-up. The second sum gives the filed total exactly, and only liabilities and
+other owners stand next to the line.
+
+**Options.** Measured on 2027-01-02. The code ran on all reports in the Notes files `2026_01` to `2026_06`, before and after the change.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the second sum decides** | 7 values of two companies, Full Truck Alliance and Sky Harbour. No other value changes |
+| B: the sum of the values per class of shares | Not measured. It needs the values of each class, and the rule reads only values without dimensions |
+| C: more elements for the noncontrolling interest | Not measured. The element of Full Truck Alliance is its own, so no list of US GAAP elements can name it |
+
+- The values of Sky Harbour are equal to the derived values, because it reports `MinorityInterest` (0001437749-26-009045).
+- **Benchmark.** The comparison read the equity of the parent of each benchmark company. No score falls, and no correct figure
+  changes.
+
+**Consequences.**
+
+- The consequence "Sky Harbour and Full Truck Alliance have such a line and get no value from the rule" no longer holds.
+- The noncontrolling interest of Full Truck Alliance still has no value, and the group `equity` counts it as zero. So `check_roll_ups` can give a
+  finding for the difference. A finding removes no value.
+- `TRANSFORM_VERSION` goes to 92. Stored units get the values only after a full replay.
+
+The program of the measurement is not committed.

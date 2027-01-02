@@ -571,7 +571,8 @@ pub struct FilingRows {
   unit again.
 - A line that the filer named itself can give the equity of the parent
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
-  values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
+  values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again. If a line inside
+  this equity has no value, the unit needs version 92 or later (Amendment 1 of the same ADR).
 - A proven part of the revenue replaces a part that is one line of it
   ([ADR 0188](../../../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), Amendment 2). A unit of
   `transform_version` 58 or later holds these values. A unit of an older version has the value of the line, until a full replay
