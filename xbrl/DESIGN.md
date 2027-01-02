@@ -3313,7 +3313,7 @@ Each new rule starts at `@1`.
 
 | Measure | Sum |
 | ------- | --- |
-| `RegulatoryBalances` | Regulatory assets plus regulatory liabilities. A side without a value adds nothing. The assets are `RegulatoryAssetsNoncurrent` + the optional `RegulatoryAssetsCurrent`, else `RegulatoryAssets`, else `RegulatoryAssetsCurrent`. The liabilities are `RegulatoryLiabilityNoncurrent` + the optional `RegulatoryLiabilityCurrent`, else `RegulatoryLiabilities`, else `RegulatoryLiabilityCurrent` |
+| `RegulatoryBalances` | The four sums of the last table. The first one with a value counts |
 | `PayablesToCustomers` | `srt:PayablesToCustomers`, else `us-gaap:PayablesToCustomers` |
 | `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
 | `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
@@ -3328,6 +3328,13 @@ Each new rule starts at `@1`.
 | Mortgage securities | `FinancialInstrumentsOwnedMortgagesMortgageBackedAndAssetBackedSecuritiesAtFairValue` |
 | Securities held to maturity | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
 
+| Sum of `RegulatoryBalances` | Required | Optional, the first one with a value of each list counts |
+| --------------------------- | -------- | -------------------------------------------------------- |
+| 1 | `RegulatoryAssetsNoncurrent`, `RegulatoryLiabilityNoncurrent` | `RegulatoryAssetsCurrent`. `RegulatoryLiabilityCurrent` |
+| 2 | `RegulatoryAssetsNoncurrent` | `RegulatoryAssetsCurrent`. `RegulatoryLiabilities`, `RegulatoryLiabilityCurrent` |
+| 3 | `RegulatoryLiabilityNoncurrent` | `RegulatoryLiabilityCurrent`. `RegulatoryAssets`, `RegulatoryAssetsCurrent` |
+| 4 | None | `RegulatoryAssets`, `RegulatoryAssetsCurrent`. `RegulatoryLiabilities`, `RegulatoryLiabilityCurrent` |
+
 A `LenderSignal` is a value of one of these elements: `InterestIncomeExpenseNet`,
 `InterestIncomeOperating`, `InterestAndDividendIncomeOperating`,
 `InterestAndFeeIncomeLoansAndLeases`, `InterestAndFeeIncomeLoansCommercial`,
@@ -3341,7 +3348,7 @@ the balance sheet date, in any unit. A `Conflict` counts as reported.
 
 - `InvestmentOwnedAtFairValue` and `AssetsNet` are measures of their one element.
 - `RegulatoryAssets` and `RegulatoryLiabilities` are totals, so a current part never adds to them. On
-  2027-01-02, 41 of 89 filers report the total of the assets and its current part. The parts come first,
+  2027-01-02, 41 of the 89 filers with a regulatory balance report the total of the assets and its current part. The parts come first,
   because a filer can tag a total for some of the items only.
 - `PayablesToCustomers` is in the family `srt`. Filings up to the release 2018 use the `us-gaap`
   element. Every other element of the rules is in `us-gaap`.

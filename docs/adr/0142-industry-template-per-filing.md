@@ -315,7 +315,7 @@ Ameriprise shows the need for decision 4. Its policy liabilities are 25.2% of it
 | ----- | ------ | ------------------------- |
 | Utility | Regulatory assets and liabilities of at least 2% of assets | The SIC code 49xx alone. It also holds waste companies, pipelines such as Enterprise Products, and plants that sell at market prices, such as Vistra |
 | Utility, limit | 2% | 0.5% to 2% gives 80 utilities, and 3% gives 79 |
-| Utility, amount | The noncurrent and the current part, else the total | The total first. Public Service Company of Colorado tags 273 million USD as the total of its regulatory assets, and parts of 1,773 million. It is the one filer of 89 whose total is smaller than its parts |
+| Utility, amount | Per side: the noncurrent part plus the current one, else the total, else the current part | The total first. In its 10-K for 2025, Public Service Company of Colorado tags 273 million USD as the total of its regulatory assets, and parts of 1,773 million. It is the one filer of the 89 with a regulatory balance whose total is smaller than its parts |
 | Oil and gas | Oil and gas property, or the SIC code 1311 with property | The facts alone. Occidental, Coterra, and Ovintiv use `PropertyPlantAndEquipmentNet` or elements of their own, so 18 companies fall to `classified` |
 | Health plan | The SIC code 6324 with current assets | Premiums of at least 50% of revenue. Centene and Trupanion file no consolidated `PremiumsEarnedNet`, and Porch, a property insurer, matches |
 | Lender | Loans and debt securities of at least 40% of assets, with a SIC code of 6100 to 6799 | The share without the SIC code. CNH Industrial, a maker of tractors, has 54% |
