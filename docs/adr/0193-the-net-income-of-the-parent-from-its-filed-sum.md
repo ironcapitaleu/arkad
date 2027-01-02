@@ -218,6 +218,6 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
   (0001213900-26-048537).
 - The equity of the parent does not use this exception
   ([ADR 0194](0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
-- `TRANSFORM_VERSION` goes to 90. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 91. Stored units get the values only after a full replay.
 
 The program of the measurement is not committed.
