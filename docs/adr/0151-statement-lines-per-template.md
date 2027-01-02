@@ -341,10 +341,21 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
 2. **Eight concepts are statement sums.** These are debt, property costs, depreciation, impairment, gains, and three
    investing flows. Each adds the listed elements that one role of the calculation linkbase places below the
    root. This is the role where the most elements with a value lie below the root.
-3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
-   the total, in the role of decision 2, goes only if the lines are more than the total.
+3. **A breakdown leaves out an overlapping line.** A line below another line in any role goes, unless the role of
+   decision 2 adds both side by side. A line outside the sum of the total, in the role of decision 2, goes only if the
+   lines are more than the total.
+   **A step leaves out a line that its start already holds.** The line lies below an element of the start, in any
+   role, with the sign of the step. The value stays in silver. The rule reads one filing. [STA-1234](https://linear.app/state-machine/issue/STA-1234),
+   accessed 2027-01-02, designs how its result reaches gold and a reader.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
+5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
+   TTM revenue, and its research and development share. Its gross and operating margins are `null`. `Revenue` of StoneX
+   holds 132,378 million USD, mostly sales of commodities, so its pretax margin is 0.3% in place of 19.9%.
+6. **`NetRevenue` stays as filed.** No rule subtracts the interest expense from a `Revenues`.
+7. **`NetRevenue` also sets the periods and the currency of a broker-dealer.** Its company file holds no `Revenue`, no
+   `CostOfRevenue`, no `GrossProfit`, and no `OperatingIncome`. Its segments keep `Revenue`, because silver resolves
+   the revenue of a segment to it.
 
 Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
 improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
@@ -391,6 +402,29 @@ Two lists hold a part and its total as aliases, by the count that Amendment 1 as
 
 Joint ventures and segregated cash use the part rule, which loses no value there.
 
+Which revenue the metrics of a broker-dealer read:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `NetRevenue` for each metric** | A margin times the TTM revenue gives the income, and the page shows the line |
+| B: `NetRevenue` for the margins, `Revenue` for the rest | The same row has two bases. Revenue of StoneX grows 32.5%, and its net revenue 16.2% |
+| C: `Revenue` for each metric | The sales of commodities hide the margin of StoneX |
+
+What the company file of a broker-dealer holds:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): no `Revenue`, `CostOfRevenue`, `GrossProfit`, or `OperatingIncome`** | One revenue, the base of each margin. The file loses the operating income that 4 of 10 report. Three of the four also have a pretax income |
+| B: every line with a value | A reader who divides by `Revenue` gets a pretax margin of 0.3% for StoneX, next to the published 19.9% |
+| C: as A, with `CostOfRevenue` | `NetRevenue` of StoneX is already after the cost of 128,251 million USD, so a reader can subtract it twice |
+
+What `NetRevenue` is without a `RevenuesNetOfInterestExpense`, for 6 of 10 broker-dealers:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the filed revenue** | LPL, Oppenheimer, and Virtu have a revenue before interest expense, so their ratios are too low |
+| B: less the interest expense | Cohen & Company already files `Revenues` after 35.2 million USD of it, so the amount counts twice. Virtu files most of its interest under an element of its own |
+
 Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
 
 | Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
@@ -399,6 +433,32 @@ Which lines a breakdown of `Assets` leaves out, for real estate and the broker-d
 | A nested line | 6 | 190 | 14% |
 | **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
 | Each line outside the sum of the total | 0 | 183 | 26% |
+
+When a nested line stays. The 13 nested lines of real estate and the one of a broker-dealer go under each option. Victory
+Capital, an asset manager, shows the difference. A note puts its cash of 163.7 million USD below other receivables of 4.8,
+and its balance sheet adds both:
+
+| Option | Result |
+| ------ | ------ |
+| A: never | The cash of Victory Capital goes, and the other line holds it |
+| B: if it is larger than the line that holds it | The cash stays. A cash of 4 million in the same note goes, although the balance sheet adds it too |
+| **C (chosen): if the balance sheet adds both lines side by side** | The cash stays, at every amount |
+
+Which roles count for a line inside a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the role with the most elements below the start | A note with many kinds of revenue can win over the income statement, and the cost counts twice |
+| **B (chosen): any role, with the sign as the proof** | The same one line in 10 broker-dealers, and none in 210 real estate companies |
+
+What a step does with a cost that its start already subtracts, such as the clearing fees of StoneX of 382.2 million USD:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the line out, by the linkbase** | The other line of StoneX is −480.6. The rule changes one of 10 broker-dealers and none of 210 real estate companies |
+| B: keep the line | The step subtracts the fees twice. The other line is −98.4 and hides 382.2 of other costs |
+| C: add the cost to `NetRevenue` | The net revenue is no longer the filed total |
+| D: an exception for StoneX | The next filer with such a net revenue has the same error |
 
 Where the income statement of real estate ends:
 
@@ -416,7 +476,11 @@ hold the script.
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
-- Silver must store which lines a breakdown leaves out, because gold has no linkbase.
+- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. `layouts.json` shows each group
+  of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the
+  rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built.
+- The measurements of decision 3 read one 10-K per company. The Notes reader keeps only some groups of `cal.tsv`, so it can
+  drop a role that the rule needs. STA-1234 decides both points.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.
@@ -431,9 +495,12 @@ The median other share of its liabilities is 100%.
    silver already holds. Only members of US GAAP count. The three lines are management, performance, and distribution fees.
 2. **`TotalExpenses` is its own concept.** It takes the total of all expenses, whatever its element.
    `OperatingExpenses` keeps its alias list.
-3. **Accrued compensation, contingent consideration, and the two flows with affiliates are statement sums** (Amendment 8,
-   decision 2). Accrued compensation includes deferred compensation. The broker-dealer uses the same concept. `PayablesToCustomers`, `Borrowings`, and other lines
-   come from other templates as shared lines.
+3. **Accrued compensation, contingent consideration, and the two flows with affiliates are statement sums.** They join the
+   eight of Amendment 8, decision 2. Accrued compensation includes deferred compensation. The broker-dealer uses the same
+   concept. `PayablesToCustomers`, `Borrowings`, and other lines come from other templates as shared lines.
+4. **The rule for overlapping lines covers `Assets`, `Liabilities`, and the steps** (Amendment 8, decision 3). A step of this
+   template also leaves out a cost that lies below another cost of the step. In 7 of 36 10-Ks, the total expenses already hold
+   the interest expense, 508.3 million USD for Blackstone.
 
 Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
 interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
@@ -441,7 +508,7 @@ files of November 2025 to October 2026. Each cell is the median other share:
 
 | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
 | -------- | ------------- | ------------------- | ------------------- |
-| 63%, then 20% | 100%, then 25.4% | 21%, then 3% | 29%, then 21% |
+| 60%, then 18% | 100%, then 24.5% | 12%, then 2% | 29%, then 21% |
 
 A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not
 hold the script.
@@ -468,6 +535,21 @@ The lists that hold a part and its total use the part rule of Amendment 1. Total
 `OperatingExpenses`. The list of fees receivable stays an alias list, because the calculation tree does not relate
 `AccountsReceivableNet` and `AccruedFeesAndOtherRevenueReceivable`. 2 of 36 10-Ks report only the second.
 
+What the rule for overlapping lines does with the liabilities:
+
+| Option | Median | Lines above `Liabilities` |
+| ------ | ------ | ------------------------- |
+| **A (chosen): the rule** | 24.5% | 0 of 36 |
+| B: no rule | 24.8% | 2 of 36, AlTi Global and Cohen & Steers |
+
+What a step does with interest inside the total expenses:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once. The linkbase shows it in 7 of 36 10-Ks |
+| B: keep both lines | The step subtracts the interest twice |
+| C: no interest line for an asset manager | 15 companies that report the interest outside their total expenses lose the line |
+
 Where total expenses go:
 
 | Option | Result |
@@ -480,10 +562,12 @@ this false.
 
 Consequences:
 
-- `Liabilities` misses the target of decision 1 by 0.4 points. 18 of 36 asset managers stay above 25%. In 7 of them, the largest part is under
-  elements of the filer: accrued performance compensation, debt of consolidated funds, and tax receivable agreements. To
-  name it, the lead has to approve such elements.
+- All four totals meet the target of decision 1, `Liabilities` by 0.5 points. 16 of 36 asset managers stay above 25% there.
+  In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
+  funds, and tax receivable agreements. To name it, the lead has to approve such elements.
 - 19 of 36 asset managers show no management fee.
+- The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
+  those of Amendment 8 do. The rule leaves out a line in 16 of 36 10-Ks.
 - The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
 
 ## Options Considered

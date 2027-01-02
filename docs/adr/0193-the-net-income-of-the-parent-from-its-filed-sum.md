@@ -160,3 +160,64 @@ compares each of the 58 periods with the release:
 - `TRANSFORM_VERSION` goes to 82. Stored units get the values only after a full replay.
 
 The program of the measurement is not committed.
+
+## Amendment 2 (2027-01-02): The Amount After the Redemption Adjustment of Other Owners
+
+Decided by the owner for decision 1, and by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed
+2027-01-02, for the rest. This amendment changes decision 3 for one case. The other decisions stay.
+
+**Reason.** A redeemable noncontrolling interest is a share of a subsidiary that its owner can sell back to the company. Some
+filers adjust it to its redemption value each year, and subtract the adjustment from the net income. They print the net income
+of the parent after it. FirstService is an example for 2025: net earnings of 190.7 million USD, a share of other owners of 15.9,
+a "Non-controlling interest redemption increment" of 29.8, and "Net earnings attributable to Company" of 145.0
+(0001171843-26-000985). Our value was the net income of all owners, because the word "redemption" stopped the rule.
+
+**Decision.**
+
+1. **The net income of the parent is the amount after the adjustment of a redeemable noncontrolling interest.** Such a line counts
+   if a text names noncontrolling or minority owners and a text says "redeemable" or "redemption". A text with repurchase, deemed,
+   participating, dilution, preferred, ordinary, common, class A, or "possible redemption" still stops the rule. So an accretion of the redeemable stock of the
+   parent itself stops it.
+2. **`NetIncomeLossAttributableToParentDiluted` counts with the same proof.** Full Truck Alliance reports "Net income attributable
+   to Full Truck Alliance Co. Ltd." with it (0001193125-26-153778). The name speaks of dilution, so only the proof shows that the
+   amount is the net income of the parent. Dilution also joins the stop words of the original decision 3, which
+   the equity of the parent uses too.
+   A line with a diluted name that is not also basic counts only if its sum adds no line to the net income. For diluted earnings
+   per share, a company can add the share of partners who can convert their units. That sum is no net income of the parent.
+3. **The only line that the filer named itself counts with the same proof.** Its name starts with `NetIncome`, and names no
+   continuing or discontinued operations. No text of it names other owners, and its value differs from the net income of all owners. If
+   two such lines pass, neither counts. Uxin is an example, with "Net loss attributable to Uxin Limited" (0001493152-26-020425).
+   If the period has no value for `ProfitLoss`, the sum must add no line to `NetIncomeLoss`. That amount can already be the net
+   income of the parent, and the line can add the share of the unitholders.
+4. **The Notes reader also keeps the sum of each other element whose name starts with `NetIncome`,** if `ProfitLoss` or
+   `NetIncomeLoss` is a line of it.
+
+**Options.** Measured on 2027-01-02. The code ran on all reports in the Notes files `2026_01` to `2026_06`, before and after the change.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the amount after the adjustment** | 77 values of 25 companies. 30 replace a filed net income of all owners. 39 differ from the derived value, and 8 are equal to it |
+| B: the amount before the adjustment | FirstService, Uxin, and Full Truck Alliance print no such line. It needs a sum that the filer does not make |
+| C: every line of the filer without a check of its name | In a script model, takes an amount of the cash flow statement as a net income. Sharing Economy International is an example (0001213900-26-051995) |
+| D: a diluted line only if its sum starts from `ProfitLoss` | Loses 6 values of one company. Defense Technologies International files the net income of all owners as `NetIncomeLoss` (0001477932-26-000688) |
+
+- No candidate of another concept changes, apart from three values of `NetIncome` by Amendment 1, decision 3.
+- Further examples are Colliers, NIO, NetEase, Flutter, and LyondellBasell. LyondellBasell
+  subtracts the dividends on redeemable noncontrolling interests (0001489393-26-000012).
+- **Benchmark.** The comparison read the net income of the parent of each benchmark company. No score falls, and no correct
+  figure changes.
+
+**Consequences.**
+
+- The net income of the parent plus the filed noncontrolling interest differs from `NetIncome` by the adjustment. `check_roll_ups`
+  then gives a finding. A finding removes no value.
+- A quarterly report can file `NetIncomeLoss` before the adjustment, and the annual report can prove the amount after it. If
+  the annual value fills a gap, the fourth quarter holds the adjustment of the whole year. If the annual value replaces a filed amount,
+  Amendment 1, decision 4, stops the quarter.
+- A filer without the share of other owners in its calculation keeps the net income of all owners. SunCar Technology is an example
+  (0001213900-26-048537).
+- The equity of the parent does not use this exception
+  ([ADR 0194](0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
+- `TRANSFORM_VERSION` goes to 91. Stored units get the values only after a full replay.
+
+The program of the measurement is not committed.

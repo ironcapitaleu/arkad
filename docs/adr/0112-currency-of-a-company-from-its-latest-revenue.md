@@ -111,6 +111,15 @@ result of the changed `companies.sql`.
 - The new rule 3 changes a consequence of [ADR 0110](0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2. A foreign
   company without `Revenue` no longer always has the currency `USD`.
 
+## Amendment 3: The Currency of a Broker-Dealer Comes From Its Net Revenue
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+For a broker-dealer, `NetRevenue` takes the place of `Revenue` in each rule of this ADR. The tie rule and the rule without
+a revenue stay. Both SQL files need the template of the company for it.
+
 ## Options Considered
 
 Reviewed on 2026-12-05 on commit `6591bd37` of `feat/gold-statements` and commit `f12b2f1f` of

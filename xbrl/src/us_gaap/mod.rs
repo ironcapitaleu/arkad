@@ -735,11 +735,15 @@ fn cash_balance_line() -> BalanceLineRule {
         split: Some(EntitySplit {
             rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE)
                 .expect("Given a rule ID of the definitions, the parse should always succeed"),
+            sum_rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_ENTITY_SUM_RULE)
+                .expect("Given a rule ID of the definitions, the parse should always succeed"),
             concept: concept(US_GAAP_FAMILY, "CashAndCashEquivalentsAtCarryingValue"),
             axis: "ConsolidatedEntities",
             start: "ConsolidatedEntityExcluding",
-            ignored_members: &["ParentCompany"],
-            extras: concepts(mappings::ALL_RESTRICTED_CASH),
+            alone_members: &["ParentCompany"],
+            sum_members: mappings::GROUPS_OF_THE_CASH_LINE,
+            apart_words: mappings::ENTITIES_APART_FROM_THE_CASH_LINE,
+            extras: concepts(mappings::CASH_NEXT_TO_THE_CASH_LINE),
         }),
         closing: Some(ClosingBalance {
             rule: RuleId::from_str(mappings::CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE)
@@ -5249,10 +5253,10 @@ mod tests {
                     own_other_parts: vec![],
                     other_part_totals: vec![],
                     parts_checked_for_segments: vec![],
-                    parts_only_proven: vec![concept(
-                        "us-gaap",
-                        "NetIncomeLossAvailableToCommonStockholdersBasic",
-                    )],
+                    parts_only_proven: vec![
+                        concept("us-gaap", "NetIncomeLossAvailableToCommonStockholdersBasic"),
+                        concept("us-gaap", "NetIncomeLossAttributableToParentDiluted"),
+                    ],
                     narrow_parts: vec![],
                     parts_proven_on_axis: vec![],
                     parts_only_without: vec![],
