@@ -3251,7 +3251,7 @@ the 665 10-Ks that "Where the rule runs" and "Asset manager" name. No note remov
 statement, and the order of the roles and the lines did not change the result. The
 eight layouts below cover only overlaps that the linkbase shows. Outside them, no such overlap counts twice. Each line that
 goes in tests 1 to 3 then overlaps the start or a line that stays. An overlap that no role
-shows also stays, see "no arcs" above and "hidden overlap" in "Lines of Real Estate".
+shows also stays, unless test 4 finds an excess. See "no arcs" above and "hidden overlap" in "Lines of Real Estate".
 
 | Layout | Result | Measured 10-Ks |
 | ------ | ------ | -------------- |
@@ -3268,8 +3268,8 @@ shows also stays, see "no arcs" above and "hidden overlap" in "Lines of Real Est
   no proof. A note of Victory Capital places the cash of 163.7 below receivables of 4.8, so it is no proof either.
 - **Two roles together.** The rule does not join roles. A note of Ventas places its pretax income below its income tax expense, and the income statement places all
   lines below the pretax income. Together, the two put most lines of the step inside the tax. Brookfield Oaktree has an interest expense of 88.6 million USD in this layout, and EastGroup
-  Properties a lease asset of 35.0. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are exactly the sum of 150.5, 25.9,
-  and 4.8 million USD of receivables, so they do not hold the cash.
+  Properties a lease asset of 35.0. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are the sum of 150.5, 25.9,
+  and 4.8 million USD of receivables, apart from rounding, so they do not hold the cash.
 - **A detail below two lines.** The gross intangible assets lie below both `RealEstateInvestments` and `IntangibleAssets`. They are 5.4 million USD at American
   Strategic Investment, 144.6 at Chiron Real Estate, and 523.4 at Global Net Lease. The lines of these three are not more than `Assets`, so test 4 leaves out nothing.
 - **Where the rule runs.** The table names the groups and the 10-Ks that lose a line, measured on 2027-01-02. Apart from the 36 asset
@@ -3311,9 +3311,9 @@ The tests of the rule need these filed values, in million USD. They come next to
 | 2. A line only in a note | Made-up. The statement role has the start, but not the line. The line has the weight +1. A note places the start below the line with +1 | The line goes |
 | A step without a value at its end | Made-up. A note places a cost below the start with −1 | The cost goes |
 | 3. Two lines, each below the other in one of two notes | Made-up. The statement role has neither | Both stay |
-| 3. A ring of three lines | Made-up. The statement role has none of the three. One note places the second line below the first, another the third below the second, and another the first below the third | All three go |
-| 3. A detail below two lines | Made-up. The statement role adds the expenses, with the compensation below them. A note places the compensation below a third line of the step. All signs agree | Both lines stay |
-| 4. After test 3 | Made-up breakdown. The statement role has one line, and it is equal to the total. A note places a third line below a second one | The third line goes in test 3, and the second in test 4 |
+| 3. A ring of three lines | Made-up. The statement role has none of the three, and all weights are +1. One note places the second line below the first, another the third below the second, and another the first below the third | All three go |
+| 3. A detail below two lines | Made-up. The statement role adds the expenses, with the compensation below them. The compensation is no line of the step. A note places it below another line of the step, which the statement role does not have. All signs agree | Both lines stay |
+| 4. After test 3 | Made-up breakdown. The statement role has one line, and it is equal to the total. A note places a third line below a second one. All weights are +1, and the second line is 10% of the total | The third line goes in test 3, and the second in test 4 |
 | 3. A line below another one with the other sign | Made-up | Both stay |
 | 4. A line of a note | Dynex, 0000826675-26-000017. Its securities available for sale of 734.4 are in a note | They have no row, and the lines are not more than `Assets` |
 

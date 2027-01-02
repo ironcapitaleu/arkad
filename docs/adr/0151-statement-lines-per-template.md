@@ -603,7 +603,7 @@ hold the script.
 - **Consequence.** On 2027-01-02, a script ran the four tests on 200,000 made-up linkbases with up to four lines, and on 665 10-Ks. These are the 629 of the four templates
   and 36 of asset managers. A note alone never removed a line of the statement, and the order of roles and lines never changed the result. Of the overlaps that
   the linkbase shows, eight layouts stay open. In six of them, an amount can count twice. In the other two, a line can go without a line that holds it. The 10-Ks show four of the first six, and none of the
-  other two. An overlap that no role shows stays too, and no count covers it.
+  other two. An overlap that no role shows stays too, unless the fourth test finds an excess. No count covers it.
 - **Consequence.** A line of the statement stays, also if only a note shows its overlap. In Beneficient, 18.8 million USD count twice.
 - **Consequence.** In a breakdown, a line of a note stays if it holds a line of the statement. To leave it out takes a line of 181.1 million USD from the assets of
   Victory Capital, an asset manager, to avoid that 4.8 count twice. In the 665 10-Ks, no other breakdown has such a pair.
