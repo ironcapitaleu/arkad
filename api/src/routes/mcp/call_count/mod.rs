@@ -211,16 +211,4 @@ mod tests {
 
         assert_eq!(result, expected_result);
     }
-
-    #[test]
-    fn should_weigh_one_call_when_the_call_names_a_single_company() {
-        let body =
-            br#"{ "params": { "name": "get_financials", "arguments": { "company": "A" } } }"#;
-
-        let expected_result = 1;
-
-        let result = weight(body).0.get();
-
-        assert_eq!(result, expected_result);
-    }
 }

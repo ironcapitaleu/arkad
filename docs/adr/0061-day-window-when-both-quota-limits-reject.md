@@ -37,6 +37,19 @@ access middleware in STA-585. A client sees the choice in the error code and in 
    `quota_exceeded` with a `Retry-After` to the next 00:00 UTC.
 2. **A call that only one limit rejects gets the window of that limit.**
 
+## Amendment 1: A List With Calls Left Gets Another Answer
+
+Date: 2027-01-02. Decided by: The agent of
+[STA-1237](https://linear.app/state-machine/issue/STA-1237), accessed 2027-01-02.
+
+**Reason.** A list of companies counts more than 1, so a limit can reject it while calls are left
+([ADR 0220](0220-one-mcp-call-for-several-companies.md)).
+
+**Decision.** `consume` still names `Window::Day`. If both windows have calls left, the middleware
+answers `400`. If only the minute has no call left, it answers `rate_limited`.
+
+**Consequences.** Decision 1 holds for every call that counts 1.
+
 ## Options Considered
 
 The facts of the table come from the quotes in "Context".

@@ -356,7 +356,8 @@ again with them only.
 - **If the list is longer than the limit per minute or per day of the plan, the client gets `400`.** A later call
   cannot succeed either, so the answer is not `429`. It costs nothing.
 - **If the list is longer than the calls left, the client gets `400` too.** A shorter list can succeed now,
-  and the header `RateLimit` names the calls left. If no call is left, the client gets `429`.
+  and the header `RateLimit` names the calls left. If no call is left today or this
+  minute, the client gets `429`.
 - **A list asks for 600 figures at most:** companies times lines times periods. Ten companies with
   the main lines and 5 periods are 500.
 - **An error for the whole call**, such as 13 periods, comes once and not per company. The call still

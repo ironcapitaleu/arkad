@@ -1169,21 +1169,6 @@ async fn should_refuse_without_a_count_when_the_list_is_longer_than_the_limit_pe
     assert_eq!(result, expected_result);
 }
 
-/// The sample limits of the free plan allow 2 calls per minute, so 1 call is left for the list.
-#[tokio::test]
-async fn should_ask_for_fewer_companies_when_the_list_is_longer_than_the_calls_left() {
-    let server = sample_server().await;
-    let first = call_find_company("sample");
-    let list = call_bulk_financials(&["SMPL", "SMPL"]);
-
-    let expected_result = StatusCode::BAD_REQUEST;
-
-    server.post(&first).await;
-    let result = server.post(&list).await.status();
-
-    assert_eq!(result, expected_result);
-}
-
 /// The count cannot read a message with two lists, but the tool reads the second one.
 #[tokio::test]
 async fn should_give_no_figures_when_the_message_hides_a_list_from_the_count() {

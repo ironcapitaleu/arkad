@@ -121,7 +121,7 @@ Ask for the financials of up to 10 companies in one question, such as "Compare t
 Microsoft, and NVIDIA". The client can get them with one call. Each company counts as one call toward
 the limits of your plan, also one that fails. If your plan allows fewer than 10 calls per minute or
 per day, one call can have only that many companies.
-If fewer calls are left, ask for fewer companies.
+If your account has fewer calls left than your list has companies, ask for fewer companies.
 
 If one company fails, you still get the others. The answer names the company and the reason, so the
 client can correct it and ask for this company only.

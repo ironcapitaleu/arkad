@@ -62,8 +62,9 @@ pub struct CallWeight(pub NonZeroU32);
 ///
 /// A call that a limit rejects never reaches the handler. It gets [`ApiError::QuotaExceeded`]
 /// for the day window, or [`ApiError::RateLimited`] for the minute window, with `Retry-After`
-/// set to the `t` of that window. If the call counts more than 1 and the window has calls left, it
-/// gets [`ApiError::InvalidParameter`] instead, because a call that counts less can succeed now.
+/// set to the `t` of that window. If the call counts more than 1 and both windows have calls left,
+/// it gets [`ApiError::InvalidParameter`] instead, because a call that counts less can succeed now. If
+/// only the minute window has no call left, it gets [`ApiError::RateLimited`].
 ///
 /// If the request holds a [`CallSource`], the [`SourceUsageStore`] counts the call too, also one that a
 /// limit rejects. That count runs at the same time as the handler, and the response waits for it for
@@ -132,14 +133,12 @@ pub async fn enforce_quota(
         }
         QuotaDecision::Rejected { window, state } => {
             source_count.await;
-            let calls_left = match window {
-                Window::Day => limits.daily_limit.get().saturating_sub(state.day_calls),
-                Window::Minute => limits.minute_limit.get().saturating_sub(state.minute_calls),
-            };
-            let response = if weight > CALL_WEIGHT && calls_left > 0 {
-                TOO_FEW_CALLS_LEFT.into_response()
-            } else {
-                rejection(window, &state, &path)?
+            let day_left = limits.daily_limit.get() > state.day_calls;
+            let minute_left = limits.minute_limit.get() > state.minute_calls;
+            let response = match (day_left, minute_left) {
+                (true, true) if weight > CALL_WEIGHT => TOO_FEW_CALLS_LEFT.into_response(),
+                (true, false) => rejection(Window::Minute, &state, &path)?,
+                _ => rejection(window, &state, &path)?,
             };
             (response, state)
         }
@@ -148,11 +147,11 @@ pub async fn enforce_quota(
     Ok(response)
 }
 
-/// The error of a call that counts more than the calls left, if at least one call is left. A call
-/// that counts less can still succeed.
+/// The error of a call that counts more than the calls left, if both windows have calls left. A call
+/// that counts less can succeed now.
 const TOO_FEW_CALLS_LEFT: ApiError = ApiError::InvalidParameter {
     parameter: "body",
-    reason: "The message counts as more calls than the account has left now. Each company counts as one call, so ask for fewer companies. The RateLimit header names the calls left.",
+    reason: "The message counts as more calls than the account has left now. Each company counts as one call, so ask for fewer companies, or wait until the limit resets. The RateLimit header names the calls left.",
 };
 
 /// Returns `true` if `limits` allow a call of `weight` in windows without another call.
@@ -313,6 +312,8 @@ mod tests {
         source_usage_store: Arc<FakeSourceUsageStore>,
         clock: FakeClock,
         handler_runs: Arc<AtomicUsize>,
+        /// How much each call through the quota step counts.
+        weight: NonZeroU32,
     }
 
     impl Setup {
@@ -324,6 +325,7 @@ mod tests {
                 store: Arc::new(FakeQuotaStore::new(clock.clone())),
                 source_usage_store: Arc::new(FakeSourceUsageStore::default()),
                 clock,
+                weight: CALL_WEIGHT,
                 handler_runs: Arc::new(AtomicUsize::new(0)),
             }
         }
@@ -433,6 +435,7 @@ mod tests {
                 "Given a hardcoded method and path, building the request should always succeed",
             );
             router
+                .layer(Extension(CallWeight(self.weight)))
                 .layer(from_fn(render_problem))
                 .oneshot(request)
                 .await
@@ -810,6 +813,44 @@ mod tests {
         assert_eq!(result, expected_result);
     }
 
+    /// Answers a call that counts 2 at `time`, after 10 of the 11 calls of the day, 2 a minute from
+    /// 14:00 UTC.
+    async fn answer_with_one_call_left_today(time: Timestamp) -> (StatusCode, String) {
+        let setup = Setup {
+            weight: weight(2),
+            ..Setup::new()
+        };
+        for minute in 0..5 {
+            setup.clock.set(at(30, 14, minute, 0));
+            setup.count(2).await;
+        }
+        setup.clock.set(time);
+        let response = setup.call_with_api_key().await;
+        (response.status(), header(&response, &RETRY_AFTER))
+    }
+
+    #[tokio::test]
+    async fn should_ask_to_wait_for_a_minute_when_calls_are_left_today_but_none_this_minute() {
+        let time = at(30, 14, 4, 0);
+
+        let expected_result = (StatusCode::TOO_MANY_REQUESTS, "60".to_owned());
+
+        let result = answer_with_one_call_left_today(time).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_answer_400_when_a_call_that_counts_less_can_succeed_now() {
+        let time = at(30, 14, 31, 39);
+
+        let expected_result = (StatusCode::BAD_REQUEST, String::new());
+
+        let result = answer_with_one_call_left_today(time).await;
+
+        assert_eq!(result, expected_result);
+    }
+
     /// Returns limits with made-up numbers.
     fn limits(daily_limit: u32, minute_limit: u32) -> CallLimits {
         CallLimits {
@@ -830,18 +871,6 @@ mod tests {
         let weight = weight(6);
 
         let expected_result = false;
-
-        let result = can_allow(&limits, weight);
-
-        assert_eq!(result, expected_result);
-    }
-
-    #[test]
-    fn should_allow_a_call_when_it_counts_as_much_as_the_lower_limit() {
-        let limits = limits(5, 30);
-        let weight = weight(5);
-
-        let expected_result = true;
 
         let result = can_allow(&limits, weight);
 

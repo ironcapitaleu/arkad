@@ -49,8 +49,9 @@ which companies have figures.
 - A caller can copy our data with fewer messages. The limits per day and per minute still hold per
   company.
 - A list that is longer than the limit per minute or per day can never succeed. The client gets `400`
-  and not `429`, so it does not wait. A list that is longer than the calls left gets `400` too, because a
-  shorter list can succeed now.
+  and not `429`, so it does not wait. A list that is longer than the calls left gets `400` too, if a
+  shorter list can succeed now ([ADR 0061](0061-day-window-when-both-quota-limits-reject.md),
+  Amendment 1).
 - A list with an error for the whole call, such as 13 periods, costs one call per company.
 
 ## Open Questions
