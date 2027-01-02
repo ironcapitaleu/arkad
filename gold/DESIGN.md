@@ -272,7 +272,7 @@ quarter, its entry has `null` in the TTM and balance columns, so a gap in our da
 `Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. This also holds for a quarter whose
 end only year-to-date values give, even if gold derives its `Revenue`. In two cases, the
 latest quarter of the company file counts. No `Revenue` value sets a quarter, or the latest quarter that one sets lies more
-than 400 days before the latest quarter.
+than 400 days before the latest quarter. For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
 
 | Column | Value |
 | ------ | ----- |
@@ -347,8 +347,9 @@ of rows:
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. A bank is the one exception: it has no `GrossProfit` and no `OperatingIncome`. The
-  build does not apply this rule yet: the file holds each concept with a value.
+  the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
+  A broker-dealer has neither of the two and no `Revenue` ("Metrics of Each Template"). The
+  build does not apply these rules yet: the file holds each concept with a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -385,7 +386,8 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 
 `financials` has two blocks with the same fields: `annual` and `quarterly`.
 
-- **`period_ends`**: the ends of the periods of the block.
+- **`period_ends`**: the ends of the periods of the block. For a broker-dealer, "Metrics of Each Template" plans
+  `NetRevenue` in place of `Revenue`.
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of an annual report ("Coverage").
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
@@ -450,7 +452,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs more metrics, and another revenue for a broker-dealer. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -511,10 +513,21 @@ company with another template has `null`. "Every company" includes a company wit
 - **Revenue of a broker-dealer.** Each metric that reads `Revenue` reads `NetRevenue` instead. These are `pretax_margin`,
   `net_margin`, `free_cash_flow_margin`, `research_development_share`, `revenue_growth`, and the columns `revenue_ttm` and
   `revenue_growth_ttm`. The TTM columns of the margins and of the share follow. So `net_margin_ttm` times
-  `revenue_ttm` gives `net_income_ttm`. None of the 10 reports research and development. The share
-  has the same base, so all shares of one company compare. `gross_margin` and `operating_margin` are `null`, as
+  `revenue_ttm` gives `net_income_ttm`. `gross_margin` and `operating_margin` are `null`, as
   for a bank. `Revenue` of StoneX holds 132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
   `NetRevenue`. Its revenue of fiscal year 2025 grows by 32.5%, and its net revenue by 16.2%.
+- **Periods of a broker-dealer.** `NetRevenue` also takes the place of `Revenue` in each rule that finds a period or the
+  currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year of a Foreign Company", and
+  the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.
+- **Company file of a broker-dealer.** Schema version 5 leaves `Revenue`, `GrossProfit`, and `OperatingIncome` out of
+  `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and `provenance` covers `NetRevenue`.
+  - The layout has no row for the three lines. A `Revenue` next to the margins gives a reader a second, wrong base.
+  - Of 10 10-Ks, four report an operating income. Three of them also have a `PretaxIncome`, which the file keeps. TOP
+    Financial has only its `NetIncome`. StoneX alone reports a gross profit, after the cost of its commodities.
+  - The checks `gross_profit_mismatch` and `operating_income_above_revenue` of `data_quality` find nothing there,
+    because their lines are absent.
+- **Known limit: segments of a broker-dealer.** `segments` keeps `Revenue`, because silver resolves the revenue of a segment to
+  it. Step 6 of "`segments`" also compares with `Revenue`. So the segments can add up to more than `NetRevenue`.
 - **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
   expense. For LPL, Oppenheimer, and Virtu, `NetRevenue` is before it. So their ratio and their margins are too
   low against the first four.

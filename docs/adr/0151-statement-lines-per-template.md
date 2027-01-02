@@ -349,6 +349,9 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
    TTM revenue, and its research and development share. Its gross and operating margins are `null`. `Revenue` of StoneX
    holds 132,378 million USD, mostly sales of commodities, so its pretax margin is 0.3% in place of 19.9%.
 6. **`NetRevenue` stays as filed.** No rule subtracts the interest expense from a `Revenues`.
+7. **`NetRevenue` also sets the periods and the currency of a broker-dealer.** Its company file holds no `Revenue`, no
+   `GrossProfit`, and no `OperatingIncome`. Its segments keep `Revenue`, because silver resolves
+   the revenue of a segment to it.
 
 Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
 improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
@@ -402,6 +405,13 @@ Which revenue the metrics of a broker-dealer read:
 | **A (chosen): `NetRevenue` for each metric** | A margin times the TTM revenue gives the income, and the page shows the line |
 | B: `NetRevenue` for the margins, `Revenue` for the rest | The same row has two bases. Revenue of StoneX grows 32.5%, and its net revenue 16.2% |
 | C: `Revenue` for each metric | The sales of commodities hide the margin of StoneX |
+
+What the company file of a broker-dealer holds:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): no `Revenue`, `GrossProfit`, or `OperatingIncome`** | One revenue, the base of each margin. The file loses the operating income that 4 of 10 report. Three of the four also have a pretax income |
+| B: every line with a value | A reader who divides by `Revenue` gets a pretax margin of 0.3% for StoneX, next to the published 19.9% |
 
 What `NetRevenue` is without a `RevenuesNetOfInterestExpense`, for 6 of 10 broker-dealers:
 

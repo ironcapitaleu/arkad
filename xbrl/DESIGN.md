@@ -2374,6 +2374,17 @@ impl Template {
     pub const fn checks(self) -> &'static [TemplateCheck];
     /// The concepts that the layout of the template leaves out by name.
     pub const fn concepts_without_row(self) -> &'static [CanonicalElementKind];
+    /// Planned: the lines that the template shares with a group of another template.
+    pub const fn shared_members(self) -> &'static [SharedMember];
+    /// Planned: the `Top` concepts that only this template shows.
+    pub const fn own_tops(self) -> &'static [CanonicalElementKind];
+}
+
+/// Planned: a concept that counts as a child of one more group, for one template only.
+pub struct SharedMember {
+    group: &'static str,            // "broker-net-revenue"
+    concept: CanonicalElementKind,
+    weight: Weight,
 }
 
 /// A signed sum of standard concepts that equals another concept, or is at most that concept.
@@ -3321,8 +3332,8 @@ The groups of the broker-dealer template:
 - **Known limit: gross and net.** Six companies report no `RevenuesNetOfInterestExpense`, and `NetRevenue` takes another
   revenue element. For LPL, Oppenheimer, and Virtu, this revenue is before interest expense, which is a part of their
   operating expenses. For Cohen & Company, it is already after 35.2 million USD of interest on repurchase agreements and short-term
-  borrowings. So no rule subtracts the interest expense, because it then counts twice for Cohen. MarketAxess has
-  1.5 million outside its operations, and TOP Financial reports none.
+  borrowings. So no rule subtracts the interest expense, because it then counts twice for Cohen. MarketAxess
+  reports 1.5 million USD of interest expense outside its operating expenses, and TOP Financial reports no interest expense.
   - The ratios are not fully comparable. The `compensation_ratio` of Oppenheimer is 0.620551. After its interest expense
     of 86.6 million, it is 0.655172.
   - The interest expense of Oppenheimer counts in two places. `NetInterestIncome` already subtracts it, so "Other revenue" is
@@ -3330,6 +3341,9 @@ The groups of the broker-dealer template:
     three, only Oppenheimer reports the pair of interest lines that gives a `NetInterestIncome`.
 - **Known limit: two bases.** If a 10-K reports `RevenuesNetOfInterestExpense` and its 10-Qs only `Revenues`, the
   derived fourth quarter mixes the two. So does the growth of the TTM value.
+- **Known limit: years before 2019.** `SalesRevenueNet` is an alias of `Revenue` and not of `NetRevenue`. In the US GAAP
+  trees of 2011 to 2017, it is a part of `Revenues`, next to `InvestmentBankingRevenue` and `FinancialServicesRevenue`. So
+  it can leave out revenue of a broker-dealer. A filing with only this element has no `NetRevenue`.
 - **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
   `CommissionRevenue` has a value in 3 of 10 10-Ks.
 

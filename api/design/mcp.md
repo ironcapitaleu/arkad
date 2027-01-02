@@ -280,6 +280,13 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
+> **Status:** the next paragraph is planned, for version 5 of the company file. No code does it yet.
+
+For a company with the template `broker_dealer`, `NetRevenue` takes the place of `Revenue`, and the main lines leave out
+`GrossProfit` and `OperatingIncome`. Its company file holds none of the three
+([`gold/DESIGN.md`](../../gold/DESIGN.md), "Metrics of Each Template"). If a call names one of them, the answer is the error
+for an unknown line, which names `NetRevenue`.
+
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }
 ```
