@@ -329,6 +329,162 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
+## Amendment 8: Real Estate and Broker-Dealers Share Lines and Sum Their Statements
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
+target of 25%, and real estate misses it for three of four totals. Also, a broker-dealer shares three lines of the
+bank: net interest income, compensation, and occupancy. A concept can be a child of only one group.
+
+1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
+   group, and a weight. The placement of the concept does not change. Other templates can use it too.
+2. **Eight concepts are statement sums.** These are debt, property costs, depreciation, impairment, gains, and three
+   investing flows. Each adds the listed elements that one role of the calculation linkbase places below the
+   root. This is the role where the most elements with a value lie below the root.
+3. **A breakdown leaves out an overlapping line.** A line below another line in any role goes, unless the role of
+   decision 2 adds both side by side. A line outside the sum of the total, in the role of decision 2, goes only if the
+   lines are more than the total.
+   **A step leaves out a line that its start already holds.** The line lies below an element of the start, in any
+   role, with the sign of the step. The value stays in silver. The rule reads one filing. [STA-1234](https://linear.app/state-machine/issue/STA-1234),
+   accessed 2027-01-02, designs how its result reaches gold and a reader.
+4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+   `NetRevenue` to `PretaxIncome`.
+5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
+   TTM revenue, and its research and development share. Its gross and operating margins are `null`. `Revenue` of StoneX
+   holds 132,378 million USD, mostly sales of commodities, so its pretax margin is 0.3% in place of 19.9%.
+6. **`NetRevenue` stays as filed.** No rule subtracts the interest expense from a `Revenues`.
+7. **`NetRevenue` also sets the periods and the currency of a broker-dealer.** Its company file holds no `Revenue`, no
+   `CostOfRevenue`, no `GrossProfit`, and no `OperatingIncome`. Its segments keep `Revenue`, because silver resolves
+   the revenue of a segment to it.
+
+Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
+improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
+traded instruments, its debt, and its costs. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+broker-dealers, in the SEC Notes files of November 2025 to October 2026:
+
+| Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | -------- | ------------- | ------------------- | ------------------- |
+| `real_estate` | 94%, then 7% | 100%, then 11% | 100%, then 8% | 8%, then 8% |
+| `broker_dealer` | 84%, then 14% | 100%, then 6% | 26%, then 26% | 34%, then 17% |
+
+How a template gets a line of another group:
+
+| Option | Code | Values |
+| ------ | ---- | ------ |
+| **A (chosen): a list of shared lines** | One more list per template | One value per concept |
+| B: a second concept with the same elements | No new mechanism | Silver holds the same amount twice |
+| C: more than one placement per concept | Changes the public trait `Placed` and each implementor | One value per concept |
+
+How debt gets its value:
+
+| Option | Reason |
+| ------ | ------ |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 187 10-Ks |
+| B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
+| C: one filed total | Only 55 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Which roles of the linkbase count for a statement sum:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the role with the most elements with a value below the root** | No sum mixes a note into the statement |
+| B: all roles together | Counts amounts twice. The debt of Bluerock Homes is 856.8 million USD in place of 428.4, above its `Liabilities` |
+
+37 of the 220 10-Ks have more than one role with `Assets` as a sum.
+
+Two lists hold a part and its total as aliases, by the count that Amendment 1 asks for:
+
+- **Real estate.** The part rule loses 25 of the 155 values that have only `RealEstateInvestmentPropertyNet`, because the
+  filing also reports joint ventures. These have their own line, so the part is the correct value. With the total first, 188
+  companies have at most 25% of `Assets` in the other line, not 190.
+- **Net revenue.** The part rule loses the revenue of MarketAxess of 846.3 million USD, because a realized gain is a
+  sibling. The value is correct: less the operating expenses of 504.4, it gives the filed operating income of 341.8.
+
+Joint ventures and segregated cash use the part rule, which loses no value there.
+
+Which revenue the metrics of a broker-dealer read:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `NetRevenue` for each metric** | A margin times the TTM revenue gives the income, and the page shows the line |
+| B: `NetRevenue` for the margins, `Revenue` for the rest | The same row has two bases. Revenue of StoneX grows 32.5%, and its net revenue 16.2% |
+| C: `Revenue` for each metric | The sales of commodities hide the margin of StoneX |
+
+What the company file of a broker-dealer holds:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): no `Revenue`, `CostOfRevenue`, `GrossProfit`, or `OperatingIncome`** | One revenue, the base of each margin. The file loses the operating income that 4 of 10 report. Three of the four also have a pretax income |
+| B: every line with a value | A reader who divides by `Revenue` gets a pretax margin of 0.3% for StoneX, next to the published 19.9% |
+| C: as A, with `CostOfRevenue` | `NetRevenue` of StoneX is already after the cost of 128,251 million USD, so a reader can subtract it twice |
+
+What `NetRevenue` is without a `RevenuesNetOfInterestExpense`, for 6 of 10 broker-dealers:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the filed revenue** | LPL, Oppenheimer, and Virtu have a revenue before interest expense, so their ratios are too low |
+| B: less the interest expense | Cohen & Company already files `Revenues` after 35.2 million USD of it, so the amount counts twice. Virtu files most of its interest under an element of its own |
+
+Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
+
+| Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
+| ------ | -------------------------- | ----------------------- | -------------------- |
+| No rule | 7 of 210 | 190 of 210 | 14% |
+| A nested line | 6 | 190 | 14% |
+| **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
+| Each line outside the sum of the total | 0 | 183 | 26% |
+
+When a nested line stays. The 13 nested lines of real estate and the one of a broker-dealer go under each option. Victory
+Capital, an asset manager, shows the difference. A note puts its cash of 163.7 million USD below other receivables of 4.8,
+and its balance sheet adds both:
+
+| Option | Result |
+| ------ | ------ |
+| A: never | The cash of Victory Capital goes, and the other line holds it |
+| B: if it is larger than the line that holds it | The cash stays. A cash of 4 million in the same note goes, although the balance sheet adds it too |
+| **C (chosen): if the balance sheet adds both lines side by side** | The cash stays, at every amount |
+
+Which roles count for a line inside a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the role with the most elements below the start | A note with many kinds of revenue can win over the income statement, and the cost counts twice |
+| **B (chosen): any role, with the sign as the proof** | The same one line in 10 broker-dealers, and none in 210 real estate companies |
+
+What a step does with a cost that its start already subtracts, such as the clearing fees of StoneX of 382.2 million USD:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the line out, by the linkbase** | The other line of StoneX is −480.6. The rule changes one of 10 broker-dealers and none of 210 real estate companies |
+| B: keep the line | The step subtracts the fees twice. The other line is −98.4 and hides 382.2 of other costs |
+| C: add the cost to `NetRevenue` | The net revenue is no longer the filed total |
+| D: an exception for StoneX | The next filer with such a net revenue has the same error |
+
+Where the income statement of real estate ends:
+
+| Option | 10-Ks with the end of the step |
+| ------ | ------------------------------ |
+| **A (chosen): `NetIncome`** | 206 of 210 |
+| B: `PretaxIncome` | 101 of 210 |
+
+Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
+real estate company with debt on its balance sheet and no value, makes this false for that filer.
+
+A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not
+hold the script.
+
+Consequences:
+
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. `layouts.json` shows each group
+  of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the
+  rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built.
+- The measurements of decision 3 read one 10-K per company. The Notes reader keeps only some groups of `cal.tsv`, so it can
+  drop a role that the rule needs. STA-1234 decides both points.
+- A statement sum gives no value for a segment, and none for a filing without a linkbase.
+- Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
+  largest case. To name it, the lead has to approve an element of the filer.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

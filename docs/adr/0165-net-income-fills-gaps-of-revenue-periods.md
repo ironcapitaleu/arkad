@@ -207,6 +207,15 @@ their parent companies. Gold has only years of the first one, and the latest qua
   or earlier.
 - A missing last quarter of a 10-K filer no longer shows as `null` in the screener. The company file still shows the gap.
 
+## Amendment 5: Net Revenue Sets the Periods of a Broker-Dealer
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+For a broker-dealer, `NetRevenue` takes the place of `Revenue` in each decision and amendment of this ADR. This covers the
+period ends, the distance of a `NetIncome` period end, `has_revenue`, and the latest quarter of the screener.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for

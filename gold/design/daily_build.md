@@ -923,6 +923,10 @@ always an error. The count stops no release. If it rises from one release to the
 `gold/DESIGN.md`, "`segments`", step 6.
 [ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
 
+From schema version 6 of the company file on, which is not built yet, the count skips each broker-dealer. Its file has no
+`Revenue` ([`../DESIGN.md`, "Metrics of Each Template"](../DESIGN.md#metrics-of-each-template)). So an excess of such a
+company stays hidden.
+
 The job writes `latest.json` after the archive and the manifest. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after
 90 days.
