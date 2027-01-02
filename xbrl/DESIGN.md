@@ -2493,10 +2493,11 @@ check too. The finding names the parent and each concept that counts in the othe
 finding. "Lines of Every Template" names the lines that can overlap.
 
 The target is a median other share of at most 25% for each of the four totals. The bank and the insurer meet it. Real
-estate meets it with its planned lines. The asset manager meets it for three totals, and its `Liabilities` are too close to
-the limit to tell ("Lines of the Asset Manager"). Two cases miss it:
+estate meets it with its planned lines. The asset manager meets it for `Assets` and
+`InvestingCashFlow`, and its `Liabilities` are too close to the limit to tell ("Lines of the Asset Manager"). Three cases miss it:
 
 - **Investing cash flow of the broker-dealer.** It is at 26%. "Lines of the Broker-Dealer" says why.
+- **Financing cash flow of the asset manager.** It is at 27.5%. "Lines of the Asset Manager" says why.
 - **Liabilities of the industrial template.** The rest is debt and other lines that filers tag with
   many concepts.
 
@@ -3718,12 +3719,20 @@ The groups of the asset manager template. All are open:
 - **Purchases of equity method investments.** `PaymentsToAcquireEquityMethodInvestments` is an element of
   `InvestmentPurchases`, which every company has. So `AffiliateInvestmentPurchases` does not list it, because it then counts
   twice for Ridgepost, Virtus, and DigitalBridge.
-- **Net and gross lines of a cash flow.** The calculation tree of US GAAP puts two pairs of these lines below each other, and
-  "Overlapping lines" does not cover cash flows here. No 10-K of the 36 counts an amount twice:
-  - 6 report `ProceedsFromPaymentsToMinorityShareholders`, the net flow. None of them also reports one of the gross flows.
-  - 3 report `PaymentsToAcquireInterestInSubsidiariesAndAffiliates`, which the tree puts above
-    `PaymentsToAcquireEquityMethodInvestments`. Only Virtus reports both. Its purchases of interests in affiliates, 24.9 million USD,
-    stand only in a note, so the statement sum leaves them out.
+- **Cash flow lines below each other.** "Overlapping lines" does not cover cash flows here. A script searched the calculation tree of US GAAP
+  through every level, for the 80 elements of the 18 cash flow lines. In 6 pairs of lines, the tree places an element of one line above an element
+  of the other. No 10-K of the 36 counts an amount twice:
+
+  | Line above, with its elements | Line below | 10-Ks with an element above | With both |
+  | ----------------------------- | ---------- | --------------------------- | --------- |
+  | `NoncontrollingFlowNet` | `NoncontrollingContributions` | 6 | 0 |
+  | `NoncontrollingFlowNet` | `NoncontrollingDistributions`, by `PaymentsToMinorityShareholders` | 6 | 0 |
+  | `AffiliateInvestmentPurchases` | `InvestmentPurchases`, by `PaymentsToAcquireEquityMethodInvestments` | 3 | 1, Virtus |
+  | `DividendsPaid`, by `PaymentsOfDividends` or `PaymentsOfOrdinaryDividends` | `NoncontrollingDistributions`, by `PaymentsOfDividendsMinorityInterest` | 11 | 0 |
+  | `DebtChange`, by `ProceedsFromRepaymentsOfDebt` or `ProceedsFromRepaymentsOfShortTermDebt` | `DebtIssued` | 1 | 0 |
+  | `DebtChange`, by the same two | `DebtRepaid` | 1 | 0 |
+
+  The purchases of interests in affiliates of Virtus, 24.9 million USD, stand only in a note, so the statement sum leaves them out.
 - **Known limit: both lines in one cash flow statement.** If a filing places both lines of such a pair below the total, the
   amount counts twice. No 10-K of the 36 does, so no rule covers it.
 - **Overlapping assets.** "Overlapping lines" leaves out a line of `Assets` in 5 of 36 10-Ks:
@@ -3778,8 +3787,8 @@ The tests need these filed values of fiscal year 2025, in million USD. They come
 | A nested line of `Liabilities` | Invesco, 0000914208-26-000079 | `OperatingLeaseLiabilities` of 406.7 has no row |
 | A line of a note that repeats a line of `Liabilities` | Cohen & Steers, 0001284812-26-000011 | One lease line of 138.3 stays, and the other line is 23.9. Without the rule, it is −114.4 |
 | A cost inside the operating income | AllianceBernstein, 0001109448-26-000017 | `InterestExpense` of 63.0 has no row, and the other line of `pretax-income` is 0.0 |
-| Two elements of interest | Lazard, 0001311370-26-000008 | `InterestExpense` has no value. The other line of `asset-manager-operating-income` is −87.6, and that of `pretax-income` is 0.0 |
-| Interest below the operating income, without a value | Victory Capital, 0001193125-26-077057 | `InterestExpense` has no value, and the other line of `pretax-income` is −40.1 |
+| Two elements of interest | Lazard, 0001311370-26-000008 | `InterestExpense` has no value. The other line of `asset-manager-operating-income` is −87.6, and that of `pretax-income` is 0.0. STA-846 changes this row |
+| Interest below the operating income, without a value | Victory Capital, 0001193125-26-077057 | `InterestExpense` has no value, and the other line of `pretax-income` is −40.1. STA-846 changes this row |
 | Accrued compensation only in a note | Affiliated Managers, 0001628280-26-008665 | `AccruedCompensation` has no value. The 329.7 of the note are in `PayablesAndAccruedLiabilities` of 806.9 |
 | A cost beside another cost of a step | StepStone, 0001628280-26-038446 | `InterestExpense` of 18.5 stays |
 | A fee with a standard member | BlackRock, 0001193125-26-071966 | `ManagementFeeRevenue` is 19,179 |
@@ -3831,12 +3840,17 @@ So STA-1128 must measure it again with the crate. The median of `FinancingCashFl
   for Blue Owl. US GAAP has no element for such an agreement. DigitalBridge reports 69% under the general element
   `AccruedLiabilitiesAndOtherLiabilities`.
 - **Dividends without a value.** 8 10-Ks report dividends of common stock or ordinary dividends, but the crate gives no `DividendsPaid`. For Blackstone, the amount is
-  6,013 million USD. In 5 of them, the dividends of noncontrolling interests block the value, and in 2 the capital distributions
-  ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). No one checked the cause for the last one, StepStone. With these 8 values, the
-  median of `FinancingCashFlow` is 21%. This template does not change that rule, because it serves every company.
+  6,013 million USD. In each of them, an other part blocks the part rule `us-gaap/part/dividends-paid@2`:
+  - In 6, it is `PaymentsOfDividendsMinorityInterest`: Ridgepost, Blue Owl, Blackstone, DigitalBridge, Affiliated Managers, and StepStone. StepStone reports it
+    only with a member, and that blocks too. DigitalBridge also reports dividends of preferred stock. So the line total of
+    [ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md) also applies to it, and the same element blocks that total.
+  - In 2, it is `PaymentsOfCapitalDistribution`: GCM Grosvenor and Silvercrest.
+
+  With these 8 values, the median of `FinancingCashFlow` is 21%. This template does not change the rule, because it serves every company.
+  ([STA-844](https://linear.app/state-machine/issue/STA-844), accessed 2027-01-02) covers the gap.
 - **The rest of `FinancingCashFlow`** is under elements of the filer for BlackRock, Carlyle, Moelis, and PJT. For BRC Group,
   Brookfield Asset Management, and Victory Capital it is mostly debt under standard elements that `DebtIssued`, `DebtRepaid`, and
-  `DebtChange` do not list, such as `ProceedsFromBankDebt`. With them, the median is 23%. Those lists serve
+  `DebtChange` do not list, such as `ProceedsFromBankDebt`. With these debt elements and without the 8 dividend values, the median is 23%. Those lists serve
   every company, so this template does not change them.
 - **Known limit: no lines below `Liabilities`.** The linkbase of Franklin Resources adds nothing up to `Liabilities`, so the statement
   sums have no value. Its notes report 2,362 million USD of debt.
