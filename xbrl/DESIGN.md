@@ -3279,11 +3279,13 @@ pub struct Sum {
 > **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 4.
 > STA-1123 and STA-1124 build the rules. Until then, the seven rules above decide.
 
-16 rules replace the seven. Rules 4 to 6, 9, and 16 stay as they are. The first match wins.
+16 rules replace the seven. The first match wins. Rules 4 to 6, 8, 9, and 16 stay as they are and keep
+their IDs. `broker-assets` gets a second condition, so its ID is `us-gaap/template/broker-assets@2`.
+Each new rule starts at `@1`.
 
 | Order | Name | Template | The rule matches if |
 | ----- | ---- | -------- | ------------------- |
-| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 2% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 |
+| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 1% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 but not 4922 |
 | 2 | `oil-gas-property` | `oil_gas` | `OilGasProperty` is at least 40% of `Assets`. Or `OilGasAndOtherProperty` is at least 40% of `Assets`, and the SIC code is 1311 |
 | 3 | `health-plan` | `health_plan` | The filing reports `AssetsCurrent`, and the SIC code is 6324 |
 | 4 | `classified` | `industrial` | As above |
@@ -3304,14 +3306,15 @@ pub struct Sum {
   so rules 1 to 3 run first.
 - **SIC code 4922.** It names gas pipelines. Williams has regulatory balances of 3% of its assets, and
   its statements are those of a pipeline company. The range also leaves out waste companies, whose code is 4953.
-- **10% without a utility code.** MDU Resources has the SIC code 1400 and 19%. Enbridge has 7% and
+- **10% without a utility code.** MDU Resources has the SIC code 1400 and 14%. Enbridge has 7% and
   stays `industrial`. The range leaves out banks that use a regulatory element for their capital.
 - **101%.** `AssetsNet` of a small acquisition in a note lies below 50%. The upper limit leaves out a
   value that belongs to another entity.
 
 | Measure | Sum |
 | ------- | --- |
-| `RegulatoryBalances` | The optional parts `RegulatoryAssets` else `RegulatoryAssetsNoncurrent`, `RegulatoryAssetsCurrent`, `RegulatoryLiabilities` else `RegulatoryLiabilityNoncurrent`, and `RegulatoryLiabilityCurrent` |
+| `RegulatoryBalances` | `RegulatoryAssets` + `RegulatoryLiabilities`, else `RegulatoryAssets` + the optional `RegulatoryLiabilityCurrent` and `RegulatoryLiabilityNoncurrent`, else `RegulatoryLiabilities` + the optional `RegulatoryAssetsCurrent` and `RegulatoryAssetsNoncurrent`, else the four optional current and noncurrent parts |
+| `PayablesToCustomers` | `srt:PayablesToCustomers`, else `us-gaap:PayablesToCustomers` |
 | `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
 | `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
 | `LoansAndDebtSecurities` | The sum of the optional parts of the next table |
@@ -3334,8 +3337,16 @@ A `LenderSignal` is a value of one of these elements: `InterestIncomeExpenseNet`
 **New test.** `TemplateTest::Reported` reads one instant in the currency of `Assets`.
 `NetAssetValuePerShare` has a unit per share, and interest income has a duration. So `TemplateTest`
 gets the variant `ReportedAny(Vec<ConceptName>)`. It holds if one of the concepts has a value that ends at
-the balance sheet date, in any unit. `PayablesToCustomers`, `InvestmentOwnedAtFairValue`, and `AssetsNet` are measures of
-their one element.
+the balance sheet date, in any unit. A `Conflict` counts as reported.
+
+- `InvestmentOwnedAtFairValue` and `AssetsNet` are measures of their one element.
+- `RegulatoryAssets` and `RegulatoryLiabilities` are totals, so a current part never adds to them. 41
+  of 89 filers with a regulatory balance report the total of the assets and its current part.
+- `PayablesToCustomers` is in the family `srt`. Filings up to the release 2018 use the `us-gaap`
+  element. Every other element of the rules is in `us-gaap`.
+- The reason of `ReportedAny` is `<element> reported`, with the first concept of the list that has a
+  value, and `, <scheme>:<code>` if the condition has a SIC range. `inputs` holds the key of that value.
+- A condition that reads only the SIC code has the reason and the inputs of `insurance-carrier`.
 
 #### Measures
 
