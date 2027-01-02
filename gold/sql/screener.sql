@@ -137,8 +137,8 @@ WITH
   ),
   -- The companies whose latest report gives a fiscal year, and that have no quarter after that year. The reports of a
   -- company with a 20-F or a 40-F give years only. If a company with a 10-K has a quarter that ends with the year, the
-  -- quarter counts. If not, the year counts. It also counts if a Revenue value sets the year and none sets that quarter,
-  -- because `latest_ends` then picks an earlier quarter. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT is
+  -- quarter counts. If not, the year counts. It also counts if a Revenue value sets the year, none sets that quarter, and
+  -- `latest_ends` picks an earlier quarter. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT is
   -- not one of them, so without quarters its values stay null. The latest report is the one with the latest period, so a
   -- late amendment of an older quarter does not hide the year.
   -- The latest fiscal year must reach the latest period of report of the company. A company that changes to IFRS keeps old
