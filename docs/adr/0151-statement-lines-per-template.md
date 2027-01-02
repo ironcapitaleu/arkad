@@ -341,7 +341,9 @@ of a bank, also belong to a broker-dealer, and a concept can be a child of only 
 2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
    investing flows of real estate add the listed elements that the calculation linkbase of the filing places
    in the statement.
-3. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
+3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
+   the total goes only if the lines are more than the total.
+4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 
 [`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-real-estate), "Lines of Real Estate" and "Lines of the
@@ -369,6 +371,15 @@ How debt gets its value:
 | B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
 | C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
 
+Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
+
+| Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
+| ------ | -------------------------- | ----------------------- | -------------------- |
+| No rule | 7 of 210 | 190 of 210 | 14% |
+| A nested line | 5 | 190 | 14% |
+| **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
+| Each line outside the sum of the total | 0 | 183 | 25% |
+
 Where the income statement of real estate ends:
 
 | Option | 10-Ks with the end of the step |
@@ -382,6 +393,7 @@ real estate company with debt on its balance sheet and no value, makes this fals
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- Silver must store which lines a breakdown leaves out, because gold has no linkbase.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.

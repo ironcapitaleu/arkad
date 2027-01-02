@@ -3053,17 +3053,20 @@ The members in million USD, for the 10-K of 2025:
 #### Shared Lines and Statement Sums
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1126 builds both parts, because real estate needs them first.
+> built. The builder is the ticket for shared lines, STA-1126 until it exists.
 
-**Shared lines.** A concept has one placement, so it is a child of one group. A real estate company and a
-broker-dealer need lines that belong to another group, such as `InterestExpense` or `CompensationExpense`.
+Three rules serve every template. A template uses a rule only if its own section says so.
+
+**Shared lines.** A concept has one placement, so it is a child of one group. A template often needs a line
+that belongs to another group, such as `InterestExpense`, `LoansNet`, or `CompensationExpense`.
 `Template::shared_members()` lists them. Each entry names a group of the template, a concept, and a weight.
 The concept then counts as a child of that group, for the layout and the checks of this template only. Its own
 placement does not change. If a step of the template spans the group of that placement, the line stays in the
 step.
 
-**Statement sum.** Filers split debt or property costs over many elements, and repeat amounts in notes. A
-statement sum adds only the lines of the statement itself. The rule ID is
+**Statement sum.** Filers split one line, such as debt, over many elements, and repeat amounts in notes. A
+statement sum adds only the lines of the statement itself. The section of the template lists the elements. The
+rule ID is
 `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `Computed`:
 
 1. Take each element of the list that the calculation linkbase of the filing places below the root, directly or
@@ -3071,14 +3074,32 @@ statement sum adds only the lines of the statement itself. The rule ID is
 2. Leave out each element that lies below another taken element. So a total hides its parts.
 3. Add the rest. If no element is left, the concept has no value.
 
-- **Roots.** `Borrowings` has the root `Liabilities`. If it gives no sum, the root is `LiabilitiesAndStockholdersEquity`, because
-  only 26 of 80 utilities place their debt below `Liabilities`. With both roots, 79 have a value. The cash flow sums have the root
+- **Roots.** The root is the total of the statement. A sum of assets has the root `Assets`, and one of debt has
+  `Liabilities`. If `Liabilities` gives no sum, the root of the debt is `LiabilitiesAndStockholdersEquity`. Only 26 of 80
+  utilities place their debt below `Liabilities`, and 79 have a value with both roots. A sum of cash flows has the filed total of its section, such as
   `NetCashProvidedByUsedInInvestingActivities`. The income sums take the first of `ProfitLoss`, `NetIncomeLoss`,
   `NetIncomeLossAvailableToCommonStockholdersBasic`, the two comprehensive incomes, and `OperatingIncomeLoss`
   that gives a sum.
-- **A filing without a calculation linkbase gives no value.** All 220 10-Ks of the two templates have one.
+- **A filing without a calculation linkbase gives no value.** All 220 10-Ks of real estate and the
+  broker-dealer have one.
 - **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
 - **Elements of the filer do not count.** The amount lands in the other line.
+
+**Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
+shows this in two cases, and the breakdown then leaves one line out:
+
+1. **Nested line.** If a line lies below another line of the breakdown, leave out the lower one.
+2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that the
+   linkbase does not place below the total. The excess proves an overlap, and such a line is not in the sum
+   of the statement.
+
+- A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
+  metrics do not change.
+- Gold has no linkbase. So silver must store which lines the rule leaves out. The builder chooses the form.
+- Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
+  its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
+  the assets of a broker-dealer from 14% to 25%.
+- Real estate and the broker-dealer use the rule for `Assets`. No one measured it for another template or total.
 
 #### Lines of Real Estate
 
@@ -3162,8 +3183,21 @@ The groups of the real estate template. All are open:
 - **Known limit: part of the property costs.** `PropertyCosts` of Kimco holds only its real estate taxes. Kimco
   reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
   for the list, so the amount stays in the other line.
-- **Known limit: overlapping assets.** The lines are more than `Assets` by 1% to 8% in 7 of 210 10-Ks, for
-  example Pebblebrook. No one checked which two lines overlap in each of them.
+- **Overlapping assets.** "Overlapping lines" leaves out a line in 20 of 210 10-Ks: 15 nested lines and 5 cases with
+  lines of a note. After it, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
+
+| Company | Excess, million USD | Line left out | Cause in the linkbase |
+| ------- | ------------------- | ------------- | --------------------- |
+| Pebblebrook | 213.3 | `OperatingLeaseRightOfUseAsset` | Below the real estate |
+| FRP Holdings | 39.1 | `EquityMethodInvestments` | Below the real estate |
+| Getty Realty | 36.6 | `IntangibleAssets` | Not below `Assets`. Its gross amount is below the real estate |
+| Generation Income | 3.9 | `IntangibleAssets` | Not below `Assets`. In-place leases are below the real estate |
+| STORE Capital | 258.3 | `IntangibleAssets` | Not below `Assets` |
+| W. P. Carey | 142.5 | `LoansNet` | Not below `Assets`. An element of the filer with loans is below the real estate |
+| Net Lease Office | 38.5 | `IntangibleAssets`, `LoansNet` | Not below `Assets`. Elements of in-place leases and loans are below the real estate |
+
+- **Known limit: hidden overlap.** 92 of 210 10-Ks keep a line that the linkbase does not place below `Assets`. If
+  such a line overlaps without an excess, the other line is too low, and no check finds it.
 
 The median other share of the 210 10-Ks, and the number with at most 25%:
 
@@ -3272,8 +3306,9 @@ The median other share of the 10 10-Ks, and the number with at most 25%:
 | `InvestingCashFlow` | 26% | 26% | 5 of 10 |
 | `FinancingCashFlow` | 34% | 17% | 5 of 9 |
 
-`InvestingCashFlow` misses the target by one point. Its flow is at most 1.5% of `Assets` in 6 of 10 filings, and no element of
-its other line appears in more than 4 filings. So it gets no new line.
+`InvestingCashFlow` misses the target by one point. The rest is mostly capitalized software, net purchases of
+productive assets, and loans to related parties, and each has a large amount in only one or two
+filers. So it gets no new line.
 
 The members in million USD, for the 10-K of fiscal year 2025. An empty cell has no value:
 
@@ -3296,8 +3331,8 @@ Notes files of November 2025 to October 2026. The planned template rules chose t
 #### Shared Lines of the Utility, Oil and Gas, and Health Plan Templates
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the lines. The first of them
-> to merge also builds this shared part.
+> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the lines. The ticket for
+> shared lines builds the rules of "Shared Lines and Statement Sums" first. The first of the three tickets to merge also builds the shared lines of this section.
 
 The three templates take every row of `industrial`, except the steps that `operating-income-from-costs` replaces.
 Their companies report one total of costs, and seldom a gross profit. So the income statement leads from
@@ -3341,6 +3376,7 @@ The shared groups. All are open:
   sums have the income roots of that section, and `TotalProperty` has the root `Assets`. So a value of a note or of the cash flow
   statement does not take the place of a line. Devon tags 14,507 million USD as `CostsAndExpenses` in a note, and its
   income statement has 13,722 in an extension element. All 161 10-Ks below have a calculation linkbase.
+- **"Overlapping lines" does not apply here.** No one measured that rule for these three templates.
 - **No own rule.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
   64 of 70 utilities, 48 of 55 oil and gas companies, and 8 of 9 health plans. The statement sum gives it in 67 of 75, 50 of 59, and 9 of
   10. It also names more of the costs, as the table of shares shows.
