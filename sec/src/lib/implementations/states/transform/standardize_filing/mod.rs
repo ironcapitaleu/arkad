@@ -66,6 +66,7 @@ use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
+use xbrl::core::unreported_cash::find_unreported_cash;
 use xbrl::core::unreported_line::find_unreported_lines;
 use xbrl::core::unreported_per_share::find_unreported_per_share;
 use xbrl::core::wrong_sign::reverse_wrong_signs;
@@ -196,6 +197,12 @@ impl State for StandardizeFiling {
         not_reported.extend(find_unreported_per_share(
             &self.input.filing.id,
             &self.input.facts,
+            &self.input.filed_sums,
+            registry,
+        ));
+        not_reported.extend(find_unreported_cash(
+            &self.input.filing.id,
+            &copies,
             &self.input.filed_sums,
             registry,
         ));

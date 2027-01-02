@@ -136,6 +136,7 @@ pub mod suspicious_period;
 pub mod taxonomy;
 pub mod template;
 pub mod unit;
+pub mod unreported_cash;
 pub mod unreported_line;
 pub mod unreported_per_share;
 pub mod wrong_sign;

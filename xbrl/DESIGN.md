@@ -2936,6 +2936,14 @@ amount. The proof has three parts (Amendment 2 of the same ADR):
 - No fact is an income per share or per unit, for any period and in any dimensions. The name of the element decides.
 - No fact is an average number of shares or units.
 
+**A filing can prove that it has no cash other than restricted cash.** Sabine Pass Liquefaction and Antero Resources are examples.
+`core::unreported_cash::find_unreported_cash` gives a `Finding::NotReported` for `CashAndEquivalents`. The proof has two parts
+(Amendment 3 of the same ADR):
+
+- The filing names no other cash. No fact at an instant has an element that starts with `Cash` or is a part of the cash, apart from the
+  closing cash with restricted cash. No other line of the total assets or the current assets has the word "cash" in its name.
+- At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding.
+
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
 MDB Capital its revenue. The layout rule below leaves the line out.
