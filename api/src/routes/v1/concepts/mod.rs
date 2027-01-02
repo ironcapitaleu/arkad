@@ -7,8 +7,8 @@ use jiff::Timestamp;
 use serde::Serialize;
 use serde_json::json;
 use utoipa::ToSchema;
-use xbrl::core::elements::CanonicalElementKind;
-use xbrl::us_gaap::mappings::{OPTIONAL_CONCEPTS, REQUIRED_CONCEPTS};
+use xbrl::core::elements::{BalanceSheetConcept, CanonicalElementKind};
+use xbrl::us_gaap::mappings::{ConceptDefinition, OPTIONAL_CONCEPTS, REQUIRED_CONCEPTS};
 
 use crate::error::{ApiError, Problem};
 use crate::logging::ApiEvent;
@@ -61,7 +61,10 @@ impl ConceptList {
             data: REQUIRED_CONCEPTS
                 .iter()
                 .chain(OPTIONAL_CONCEPTS)
-                .map(|definition| Concept::from_element(definition.canonical_element()))
+                .map(ConceptDefinition::canonical_element)
+                // No alias gives this concept. `xbrl::core::closing_balance::move_outside_lines` does.
+                .chain([BalanceSheetConcept::DepositsOutsideCash.element()])
+                .map(Concept::from_element)
                 .collect::<Result<_, _>>()?,
             next_cursor: None,
             // `.0` writes whole seconds, as `2026-10-30T06:00:00Z`.
