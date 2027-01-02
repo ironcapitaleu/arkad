@@ -302,8 +302,8 @@ Three more templates change the main lines. For `lender`, `NetInterestIncome` ta
 `NetInvestmentIncome` does. `finance_company` keeps `Revenue`. All three leave out `GrossProfit` and `OperatingIncome`. Their company files
 still hold these lines, so a call can name them.
 
-For `utility`, `oil_gas`, and `health_plan`, the main lines leave out only `GrossProfit`. If the company files one, its
-company file holds it, and a call can name it.
+For `utility`, `oil_gas`, and `health_plan`, the main lines leave out only `GrossProfit`. Gold derives none
+there, so most files have no value. A call can still name the line. An empty value does not prove that the company files none.
 
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }

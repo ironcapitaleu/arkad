@@ -367,7 +367,8 @@ of rows:
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
   the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
   A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
-  build does not apply these rules yet: the file holds each concept with a value.
+  build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
+  builds them. STA-1131 waits for it with the fuel of a utility, because its rule also gives other companies a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -651,10 +652,7 @@ company with another template has `null`. "Every company" includes a company wit
     ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 4). `OperatingExpenses` gets a derived value only from a
     filed `GrossProfit`. Every other concept stays. Of the 161 10-Ks, 26 lose a derived `GrossProfit`, and 19 of them also a derived
     `OperatingExpenses`.
-  - **Comparison first.** STA-1134 compares the gross profit, the operating expenses, and the gross margins of all these companies with and without the
-    change. It does this before the merge. The change merges only if no score of the benchmark falls and no correct figure changes, as
-    [ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks. A derived value is such a figure too. If a correct one
-    goes, the owner decides first.
+  - **Comparison first.** ADR 0154, Amendment 4, says what STA-1134 compares, when the change can merge, and what the owner decides before the work starts.
   - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, gold still derives the line.
   - **Segments.** The segments keep their lines. A segment gets no statement sum, and so none of the new cost lines.
   - **`provenance`** does not cover the new lines. A user cannot see there which elements the fuel line adds.
@@ -836,8 +834,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
   value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
-  broker-dealer are exceptions, because they leave the line out. For a utility, an oil and gas company, and a health plan, an empty `GrossProfit` means that
-  the company files none, because gold derives none ("Metrics of Each Template").
+  broker-dealer are exceptions, because they leave the line out. For a utility, an oil and gas company, and a health plan, gold derives no `GrossProfit`
+  ("Metrics of Each Template"). So an empty value is usual there, but it does not prove that the company files none.
 
 ### `shares`
 

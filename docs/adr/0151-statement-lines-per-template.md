@@ -639,8 +639,10 @@ it is 35%, 57%, and 66%.
    below). `OperatingLeaseExpense` gives no production cost, although 26 of 71
    oil and gas companies use it for that.
 5. **A cost of sales alone is no total of costs.** `TotalCosts` has no value if the sum finds only a cost of sales. Without this, OGE Energy and
-   Genie Energy have lines above their total by 95% and 25%. It also has no value if the statement shows a listed cost beside the total, because the total is
-   then too low. This removes none of the 153 values of the 161 10-Ks, and 13 of 571 in older 10-Ks. All 13 are too low.
+   Genie Energy have lines above their total by 95% and 25%. It also has no value if the statement shows another cost beside the total, because the total is
+   then too low. One fixed list of elements and the words of the fuel rule say which cost counts. Both are the same for every filing, because resolution does not depend on the template
+   ([ADR 0142](0142-industry-template-per-filing.md), decision 2). The condition removes none of the 153 values of the 161 10-Ks, 15 of 571 in older 10-Ks of utilities, and
+   51 of 3,468 in the latest 10-Ks of all other companies. All of them are too low. The list leaves out impairments, because a total without an impairment is correct.
 6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
    no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
 7. **The one rule for overlapping lines also serves these templates.** It runs on `Assets`, on `Liabilities`, on the cost lines, and on the steps to
@@ -691,7 +693,7 @@ The options for the debt, as the median other share of `Liabilities` before deci
   none of the 196 and 96 values of the real estate 10-Ks.
 - A script measured the values, with the values of the crate for each concept that it has. The script computes the new concepts, so the build can differ by some
   points. The repository does not hold the script.
-- 13 older 10-Ks of ONE Gas, Gas Natural, DPL, El Paso Electric, and Summer Energy have no `TotalCosts`, because their statement shows the energy beside a total of the other
+- 15 older 10-Ks of ONE Gas, Gas Natural, DPL, El Paso Electric, Summer Energy, and Oklahoma Gas and Electric have no `TotalCosts`, because their statement shows the energy beside a total of the other
   costs. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed 2027-01-02, covers the missing total of ONE Gas and Gas Natural.
 - HighPeak Energy keeps lines above its liabilities by 3.7%. It reports no `Liabilities`, so the rule cannot test the excess.
 - A filing without a calculation linkbase gets none of the sums.
@@ -712,7 +714,9 @@ Before this rule, 47 of 80 utilities have no standard element for fuel in their 
 their own. Ameren has 348 million USD under a standard element, and 2,306 more under its own.
 
 **Scope.** The approval covers one line, `FuelAndPurchasedPower` of the utility template, for all utilities and also for the elements of the
-filer. It allows no other line, no other template, and no entry for one company.
+filer. It allows no other line, no other template, and no entry for one company. The rule runs for every filing, as each rule of the resolution does, and silver stores
+the value. Gold publishes it only for a utility, because only that template has the line. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, builds this rule of gold, so
+the fuel rule waits for it. The condition on `TotalCosts` reads the words too, but only to leave a total empty.
 
 **Decision.** The rule has the form of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md):
 

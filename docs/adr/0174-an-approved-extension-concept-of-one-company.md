@@ -66,7 +66,7 @@ In the Notes archives `2026_02`, `2026_03`, and `2026_10`, no other filer uses t
 | Ticket | [STA-1121](https://linear.app/state-machine/issue/STA-1121), accessed 2027-01-02 |
 
 **Decision.** A fixed name rule gives `FuelAndPurchasedPower` of the utility template its value, also from extension concepts
-([ADR 0151](0151-statement-lines-per-template.md), Amendment 10). So this line needs no entry per company. The rule is the one exception to
+([ADR 0151](0151-statement-lines-per-template.md), Amendment 10). So this line needs no entry per company. The rule runs for every filing, and gold publishes its value only for a utility. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, must build this limit of gold first. The rule is the one exception to
 decision 1.
 
 **The rule is interim.** The owner accepts it as an interim solution, not as the final one.

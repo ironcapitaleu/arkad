@@ -127,12 +127,31 @@ Of the latest 10-Ks of 161 such companies, measured on 2027-01-02:
 | C: also the derived value | National Fuel Gas shows a gross margin of 0.906284 |
 
 Consequence: a derived value that subtracts most costs goes too. Molina Healthcare loses a margin of 0.130718 for fiscal 2025, because its cost of
-revenue holds its medical costs. The company does not report this figure.
+revenue holds its medical costs. The 10-K has no element for this figure.
+
+**When a derived gross profit is correct.** It is correct if the cost of revenue holds all direct costs of the company. Direct costs are the costs to make or deliver
+what it sells, such as production, energy, medical, and field costs. Depreciation, depletion, taxes, and administrative expenses do not count as direct costs here. A direct cost beside the cost of revenue does not count if it is less than 1% of it.
+An agent read the cost lines of the 26 income statements on 2027-01-02. 7 derived values are correct:
+
+| Company | Derived gross margin | Costs in the cost of revenue |
+| ------- | -------------------: | ---------------------------- |
+| Energy 11 | 0.648 | Production |
+| Energy Resources 12 | 0.451 | Production |
+| Evolution Petroleum | 0.417 | Lease operation |
+| Northern Oil & Gas | 0.809 | Production |
+| Blue Dolphin Energy | 0.031 | Refining. Other operating expenses of 0.6 million USD stand beside it |
+| Trupanion | 0.161 | Claims and other direct costs |
+| Molina Healthcare | 0.131 | Medical care. A cost of services of 78 million USD stands outside it |
+
+If depletion and production taxes count as direct costs, the first four fail. In the other 19, a direct cost stands beside the cost of revenue, such as the operations of
+WEC Energy.
+
+**Open: the owner decides on these 7 before STA-1134 starts.** Either gold keeps a rule that derives them, or they go with the others.
 
 **A comparison comes before the change.** [ADR 0188](0188-names-from-our-rules-sums-from-the-filing.md), decision 4, asks for it before a
 present figure goes. STA-1134 compares `GrossProfit`, `OperatingExpenses`, and the gross margins of all companies of the three templates, with and without the
-change. The change merges only if no score of the benchmark falls and no correct figure changes. A derived value is such a figure too. If a correct one
-goes, the owner decides first.
+change. The change merges only if no score of the benchmark falls and no correct figure changes. A derived value that is correct by the definition above is such a
+figure. Only the decision of the owner on the 7 values allows their loss.
 
 STA-1134 writes version 6, and the change comes with it. The order of the versions in Amendment 2 holds here too.
 [STA-1236](https://linear.app/state-machine/issue/STA-1236), accessed 2027-01-02, adds version 6 to the frontend.
