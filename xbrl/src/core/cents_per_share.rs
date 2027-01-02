@@ -1,0 +1,384 @@
+//! # Cents per Share
+//!
+//! Provides [`convert_cents`], which turns an amount per share that the filer reports in cents into the unit of the filing.
+//!
+//! Some filers print their earnings per share in cents, and report the printed number with the unit dollars per share. The amount
+//! is then 100 times too high.
+
+use bigdecimal::{BigDecimal, One};
+
+use super::alias::FilingCandidates;
+use super::candidate::{Candidate, CandidateValue};
+use super::confidence::Confidence;
+use super::dedup::Copies;
+use super::fact::{Decimals, Dimensions};
+use super::filed_sum::PeriodKey;
+use super::per_share_class::{Amount, filed_amount};
+use super::rule::RuleId;
+use super::taxonomy::per_share_class::PerShareClassRule;
+use super::taxonomy::registry::Registry;
+use super::unit::Unit;
+
+/// The cents of one dollar, yuan, or euro.
+const CENTS: u32 = 100;
+
+/// The decimal places that the division by [`CENTS`] adds.
+const PLACES_OF_CENTS: i32 = 2;
+
+/// Divides each amount per share by 100 if the filing proves that the filer reports it in cents.
+///
+/// Only values without a scope count. None of them has dimensions, because the resolution of aliases gives an amount per share only
+/// for the whole company. The income is one of [`PerShareClassRule::incomes`], and the number of
+/// shares is the first of [`PerShareClassRule::average_shares`] with a value, both for the same period. An amount is in cents if
+/// all of these hold:
+///
+/// 1. One hundredth of it, times the average number of shares, gives an income in the same currency. The gap can be as large as the
+///    rounding of the income plus half a cent per share.
+/// 2. The amount itself, times the shares, gives no income, also within this gap. For example, `PAVmed` reports a right loss of 4.42
+///    USD per share. It divides the loss available to common shareholders, and its net income fits one hundredth by chance
+///    (0001437749-26-017121).
+/// 3. The filer reports at least one whole cent, as the number 1. Half a cent per share proves nothing about a smaller amount.
+///
+/// So the income and the shares of the filing decide, and no label does. A missing line or a conflict leaves the amount as filed.
+///
+/// For example, Wise reports 48.92 USD per share for the year to March 2026, with a net income of 498.7 million USD and 1,019.5
+/// million shares (0001193125-26-282911). The amount is 0.4892 USD.
+///
+/// The candidate gets the confidence [`Confidence::Derived`]. Its rule gets the kind [`RuleId::CENTS_KIND`].
+#[must_use]
+pub fn convert_cents(
+    resolved: FilingCandidates,
+    copies: &Copies<'_>,
+    registry: &Registry<'_>,
+) -> FilingCandidates {
+    let FilingCandidates {
+        mut candidates,
+        findings,
+    } = resolved;
+    for plugin in registry.attached_per_share_class_rules() {
+        for rule in plugin.per_share_class_rules() {
+            candidates
+                .iter_mut()
+                .filter(|candidate| candidate.concept == rule.element)
+                .filter(|candidate| is_in_cents(candidate, rule, copies).unwrap_or(false))
+                .for_each(divide);
+        }
+    }
+    FilingCandidates {
+        candidates,
+        findings,
+    }
+}
+
+/// Returns `true` if the filing proves that `candidate` is an amount per share in cents, or `None` if it cannot decide.
+fn is_in_cents(
+    candidate: &Candidate,
+    rule: &PerShareClassRule,
+    copies: &Copies<'_>,
+) -> Option<bool> {
+    let CandidateValue::Reported {
+        value: per_share, ..
+    } = &candidate.value
+    else {
+        return None;
+    };
+    if candidate.scope.is_some() || per_share.abs() < BigDecimal::one() {
+        return None;
+    }
+    let key = PeriodKey::of_candidate(candidate);
+    let whole = Dimensions::default();
+    let is_currency_of_key = |unit: &Unit| unit.numerator() == key.unit.numerator();
+    let shares = rule
+        .average_shares
+        .iter()
+        .find_map(|concept| filed_amount(concept, &key, &whole, |_| true, copies))?;
+    let incomes: Vec<Amount> = rule
+        .incomes
+        .iter()
+        .filter_map(|concept| filed_amount(concept, &key, &whole, is_currency_of_key, copies))
+        .collect();
+    let half_a_cent = BigDecimal::one() / BigDecimal::from(2 * CENTS);
+    let gives_an_income = |per_share: BigDecimal| {
+        let product = Amount {
+            value: per_share * &shares.value,
+            half_unit: &half_a_cent * &shares.value,
+        };
+        incomes.iter().any(|income| income.is_equal_to(&product))
+    };
+    Some(
+        gives_an_income(per_share / BigDecimal::from(CENTS)) && !gives_an_income(per_share.clone()),
+    )
+}
+
+/// Divides the value of `candidate` by [`CENTS`], and names the rule for it.
+fn divide(candidate: &mut Candidate) {
+    if let CandidateValue::Reported {
+        value,
+        decimals,
+        confidence,
+    } = &mut candidate.value
+    {
+        *value = &*value / BigDecimal::from(CENTS);
+        if let Some(Decimals::Finite(places)) = decimals {
+            *places = places.saturating_add(PLACES_OF_CENTS);
+        }
+        *confidence = Confidence::Derived;
+        candidate.rule = candidate.rule.with_kind(RuleId::CENTS_KIND);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::str::FromStr;
+
+    use pretty_assertions::assert_eq;
+
+    use super::*;
+    use crate::core::alias::resolve_aliases;
+    use crate::core::concept::{ConceptName, NamespaceFamily};
+    use crate::core::dedup::more_precise;
+    use crate::core::fact::{AsIsFact, FactValue};
+    use crate::core::per_share_class::add_class_values;
+    use crate::tests::fixtures::sample_fact::{date, fact, source};
+    use crate::us_gaap::UsGaap;
+
+    const BASIC: &str = "EarningsPerShareBasic";
+    const DILUTED: &str = "EarningsPerShareDiluted";
+    const BASIC_SHARES: &str = "WeightedAverageNumberOfSharesOutstandingBasic";
+    const DILUTED_SHARES: &str = "WeightedAverageNumberOfDilutedSharesOutstanding";
+    const NET_INCOME: &str = "NetIncomeLoss";
+    const AVAILABLE_INCOME: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
+    const PER_SHARE: &str = "USD/shares";
+    const AS_FILED: &str = "us-gaap/alias/earnings-per-share-basic@1";
+    const IN_CENTS: &str = "us-gaap/cents/earnings-per-share-basic@1";
+
+    /// Returns the fact `name` = `value` in `unit`, rounded to `decimals`.
+    fn row(name: &str, value: &str, unit: &str, decimals: i32) -> AsIsFact {
+        let filing = source("0001193125-26-282911", date(2026, 6, 26));
+        let mut row = fact(&filing, "Revenues", value);
+        let family = NamespaceFamily::new("us-gaap")
+            .expect("Given a hardcoded prefix, the creation should always succeed");
+        row.concept = ConceptName::new(family, name)
+            .expect("Given a hardcoded local name, the creation should always succeed");
+        row.unit = Some(
+            Unit::from_str(unit).expect("Given a hardcoded unit, the parse should always succeed"),
+        );
+        row.decimals = Some(Decimals::Finite(decimals));
+        row
+    }
+
+    /// Returns the basic earnings per share `per_share`, the net income, and the shares of Wise for the year to March 2026,
+    /// 0001193125-26-282911.
+    fn wise(per_share: &str) -> Vec<AsIsFact> {
+        vec![
+            row(BASIC, per_share, PER_SHARE, 2),
+            row(NET_INCOME, "498700000", "USD", -5),
+            row(BASIC_SHARES, "1019500000", "shares", -5),
+        ]
+    }
+
+    /// Returns the amount per share of the whole filing after the rule ran on `facts`. Each test files only one.
+    fn per_share_of(facts: &[AsIsFact]) -> Candidate {
+        let us_gaap = UsGaap::new();
+        let registry = Registry::new(vec![&us_gaap])
+            .expect("Given one plug-in, the creation should always succeed")
+            .with_per_share_class_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them");
+        let copies = more_precise(facts);
+        let classed = add_class_values(resolve_aliases(&copies, &registry), &copies, &registry);
+        convert_cents(classed, &copies, &registry)
+            .candidates
+            .into_iter()
+            .find(|candidate| candidate.unit.to_string() == PER_SHARE)
+            .expect("Given a filed amount per share, the output should always hold one")
+    }
+
+    /// Returns the value and the rule of [`per_share_of`].
+    fn amount_of(facts: &[AsIsFact]) -> (String, String) {
+        let candidate = per_share_of(facts);
+        let value = match &candidate.value {
+            CandidateValue::Reported { value, .. } => value.normalized().to_plain_string(),
+            CandidateValue::Blocked => "blocked".to_owned(),
+        };
+        (value, candidate.rule.to_string())
+    }
+
+    fn amount(value: &str, rule: &str) -> (String, String) {
+        (value.to_owned(), rule.to_owned())
+    }
+
+    #[test]
+    fn should_divide_the_amount_by_100_when_its_hundredth_times_the_shares_gives_the_income() {
+        let facts = wise("48.92");
+
+        let expected_result = amount("0.4892", IN_CENTS);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_its_hundredth_differs_from_the_income_by_more_than_half_a_cent()
+    {
+        let facts = wise("49.5");
+
+        let expected_result = amount("49.5", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_it_gives_the_income_available_to_common_shareholders() {
+        // PAVmed for March 2026, 0001437749-26-017121.
+        let facts = vec![
+            row(BASIC, "-4.42", PER_SHARE, 2),
+            row(NET_INCOME, "-60000", "USD", -4),
+            row(AVAILABLE_INCOME, "-6988000", "USD", -3),
+            row(BASIC_SHARES, "1580788", "shares", 0),
+        ];
+
+        let expected_result = amount("-4.42", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_divide_the_amount_by_100_when_only_the_available_income_proves_it() {
+        // National Research for 2025, 0001437749-26-007002.
+        let facts = vec![
+            row(BASIC, "50", PER_SHARE, 0),
+            row(NET_INCOME, "11600000", "USD", -3),
+            row(AVAILABLE_INCOME, "11292000", "USD", -3),
+            row(BASIC_SHARES, "22383000", "shares", -3),
+        ];
+
+        let expected_result = amount("0.5", IN_CENTS);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_it_is_less_than_one_cent() {
+        // The income per share is 0.001 USD. So 0.0002 USD fits it within half a cent, and 0.02 USD does not.
+        let facts = vec![
+            row(BASIC, "0.02", PER_SHARE, 2),
+            row(NET_INCOME, "100000", "USD", 0),
+            row(BASIC_SHARES, "100000000", "shares", 0),
+        ];
+
+        let expected_result = amount("0.02", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_divide_the_amount_by_100_when_the_filer_rounds_it_to_whole_cents() {
+        // Ultralife for March 2026, 0001437749-26-015750.
+        let facts = vec![
+            row(BASIC, "-3", PER_SHARE, 0),
+            row(NET_INCOME, "-451000", "USD", -3),
+            row(BASIC_SHARES, "16657000", "shares", -3),
+        ];
+
+        let expected_result = amount("-0.03", IN_CENTS);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_divide_the_diluted_amount_by_100_when_the_diluted_shares_prove_it() {
+        let facts = vec![
+            row(DILUTED, "48.43", PER_SHARE, 2),
+            row(NET_INCOME, "498700000", "USD", -5),
+            row(DILUTED_SHARES, "1029700000", "shares", -5),
+        ];
+
+        let expected_result = amount("0.4843", "us-gaap/cents/earnings-per-share-diluted@1");
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_diluted_amount_when_the_filing_reports_only_basic_shares() {
+        let facts = vec![
+            row(DILUTED, "48.43", PER_SHARE, 2),
+            row(NET_INCOME, "498700000", "USD", -5),
+            row(BASIC_SHARES, "1019500000", "shares", -5),
+        ];
+
+        let expected_result = amount("48.43", "us-gaap/alias/earnings-per-share-diluted@1");
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_the_income_has_another_currency() {
+        let mut facts = wise("48.92");
+        facts[1] = row(NET_INCOME, "498700000", "GBP", -5);
+
+        let expected_result = amount("48.92", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_the_number_of_shares_has_a_conflict() {
+        let mut facts = wise("48.92");
+        let mut copy = facts[2].clone();
+        copy.copy_rank = 1;
+        copy.value = FactValue::Numeric(BigDecimal::from(900_000_000));
+        facts.push(copy);
+
+        let expected_result = amount("48.92", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_of_a_class_of_shares_when_it_has_a_scope() {
+        let mut facts = wise("48.92");
+        facts[0].context.dimensions = Dimensions::new([("ClassOfStock", "CommonClassA")])
+            .expect("Given one pair, the creation should always succeed");
+
+        let expected_result = amount("48.92", "us-gaap/share-class/earnings-per-share-basic@2");
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_two_decimal_places_when_the_amount_is_in_cents() {
+        let facts = wise("48.92");
+
+        let expected_result = CandidateValue::Reported {
+            value: BigDecimal::from_str("0.4892")
+                .expect("Given a hardcoded number, the parse should always succeed"),
+            decimals: Some(Decimals::Finite(4)),
+            confidence: Confidence::Derived,
+        };
+
+        let result = per_share_of(&facts).value;
+
+        assert_eq!(result, expected_result);
+    }
+}

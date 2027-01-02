@@ -1111,6 +1111,21 @@ Some filers report the earnings per share only per class: on the axis `ClassOfSt
 - The value has the scope `PerShareClass`, so it gives way to a value for the whole company from an older filing.
 - The rules come from the trait `PerShareClassRules`. A registry without them gives no such value.
 
+#### Earnings per Share in Cents
+
+Some filers print the earnings per share in cents and report the printed number with the unit dollars per share. Wise reports 48.92
+USD per share for the year to March 2026 (0001193125-26-282911). `core::cents_per_share::convert_cents` divides such an amount by 100
+([ADR 0222](../docs/adr/0222-the-income-proves-an-amount-per-share-in-cents.md)). It runs after the rule of the share classes, and
+needs three things:
+
+- One hundredth of the amount, times the average number of shares, gives an income of the same period and currency. The gap is at most
+  the rounding of the income plus half a cent per share. The net income of the parent and the income available to common
+  shareholders count. The basic amount needs the basic shares, and the diluted amount needs the diluted ones.
+- The amount itself, times the shares, gives no such income. PAVmed reports a right loss of 4.42 USD per share, and one hundredth of
+  it fits its net income by chance.
+- The filed amount is at least 1, because half a cent per share proves nothing about less than one cent. It is no amount of a class of
+  shares.
+
 #### Revenue of Banks, Utilities, and Producers
 
 > **Status:** decided in [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md).
@@ -5513,6 +5528,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   filing prove. It counts as a filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
+- `us-gaap/cents/earnings-per-share-basic@1`: one hundredth of a filed amount per share, if the income and the shares of the filing prove
+  that the amount is in cents. The rule for the diluted amount has the same form. It counts as a filed total.
 - `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
   a filed total.
 - `us-gaap/outside-line/deposits-outside-cash@1`: the deposits in banks of a bank whose cash leaves them out. It counts as a
