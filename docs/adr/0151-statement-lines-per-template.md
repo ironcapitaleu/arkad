@@ -333,16 +333,16 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 
 Date: 2027-01-02. Decided by the agent of
 [STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason: decision 1 sets a
-target of 25%, and real estate misses it for three of four totals. Two lines of other templates, such as the compensation
-of a bank, also belong to a broker-dealer, and a concept can be a child of only one group.
+target of 25%, and real estate misses it for three of four totals. Also, a broker-dealer shares three lines of the
+bank: net interest income, compensation, and occupancy. A concept can be a child of only one group.
 
 1. **A template can share a line.** `Template::shared_members` names a group of the template, a concept of another
    group, and a weight. The placement of the concept does not change. Other templates can use it too.
-2. **Eight concepts are statement sums.** Debt, property costs, depreciation, impairment, gains, and the three
-   investing flows of real estate add the listed elements that the calculation linkbase of the filing places
-   in the statement.
+2. **Eight concepts are statement sums.** These are debt, property costs, depreciation, impairment, gains, and three
+   investing flows. Each adds the listed elements that one role of the calculation linkbase places below the
+   root. This is the role where the most elements with a value lie below the root.
 3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
-   the total goes only if the lines are more than the total.
+   the total, in the role of decision 2, goes only if the lines are more than the total.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 
@@ -368,18 +368,37 @@ How debt gets its value:
 
 | Option | Reason |
 | ------ | ------ |
-| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 188 10-Ks |
+| **A (chosen): the listed elements below `Liabilities` in the linkbase** | The sum is at most `Liabilities` in 187 of 187 10-Ks |
 | B: the sum of all reported elements | A note repeats a part of the balance sheet, such as the secured debt, so the amount counts twice |
-| C: one filed total | Only 57 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+| C: one filed total | Only 55 of 210 10-Ks place `LongTermDebt` or a combined total below `Liabilities` |
+
+Which roles of the linkbase count for a statement sum:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the role with the most elements with a value below the root** | No sum mixes a note into the statement |
+| B: all roles together | Counts amounts twice. The debt of Bluerock Homes is 856.8 million USD in place of 428.4, above its `Liabilities` |
+
+37 of the 220 10-Ks have more than one role with `Assets` as a sum.
+
+Two lists hold a part and its total as aliases, by the count that Amendment 1 asks for:
+
+- **Real estate.** The part rule loses 25 of the 155 values that have only `RealEstateInvestmentPropertyNet`, because the
+  filing also reports joint ventures. These have their own line, so the part is the correct value. With the total first, 188
+  companies have at most 25% of `Assets` in the other line, not 190.
+- **Net revenue.** The part rule loses the revenue of MarketAxess of 846.3 million USD, because a realized gain is a
+  sibling. The value is correct: less the operating expenses of 504.4, it gives the filed operating income of 341.8.
+
+Joint ventures and segregated cash use the part rule, which loses no value there.
 
 Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
 
 | Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
 | ------ | -------------------------- | ----------------------- | -------------------- |
 | No rule | 7 of 210 | 190 of 210 | 14% |
-| A nested line | 5 | 190 | 14% |
+| A nested line | 6 | 190 | 14% |
 | **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
-| Each line outside the sum of the total | 0 | 183 | 25% |
+| Each line outside the sum of the total | 0 | 183 | 26% |
 
 Where the income statement of real estate ends:
 
@@ -390,6 +409,9 @@ Where the income statement of real estate ends:
 
 Assumption: a filer adds its debt lines up to `Liabilities` in the linkbase. A `Borrowings` above `Liabilities`, or a
 real estate company with debt on its balance sheet and no value, makes this false for that filer.
+
+A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not
+hold the script.
 
 Consequences:
 
