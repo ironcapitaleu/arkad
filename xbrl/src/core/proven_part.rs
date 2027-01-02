@@ -209,10 +209,10 @@ impl Proof {
 /// line of the sum has a value, or each label of the filer with the word `before` names the tax first, such as "Income before
 /// income taxes and equity in earnings of affiliates".
 ///
-/// This part also replaces a filed total with another value, because the income statement then shows the part, and only a note
-/// shows the total. The total stays if a sum subtracts the income tax from a total of the pretax income, also if the sum
-/// fails test 3. For example, Advanced Micro Devices reports 4,166 million USD for 2025 in its tax note, with the income of
-/// equity method investments. Its income statement shows 4,140 million.
+/// This part also replaces a filed total that has another value, if no sum subtracts the income tax from a total of the
+/// pretax income. Only a note then shows the total. A sum that fails test 3 also keeps the total. For example, Advanced
+/// Micro Devices reports 4,166 million USD for 2025 in its tax note, with the income of equity method investments. Its
+/// income statement shows 4,140 million.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
 /// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
