@@ -694,7 +694,7 @@ Consequences:
   margin of 0.5 points. So STA-1128 must measure it again with the crate.
 - `FinancingCashFlow` misses the target by 2.5 points. 8 of 36 10-Ks report dividends, but get no `DividendsPaid`. In each of these, an other part
   blocks the part rule `us-gaap/part/dividends-paid@2`: the dividends of noncontrolling interests in 6, and the capital distributions in 2. With these 8 values, without
-  the dividends of noncontrolling interests, the median is 21%. That rule serves every company, so this amendment does not change it.
+  the dividends of noncontrolling interests and without capital distributions, the median is 21%. That rule serves every company, so this amendment does not change it.
   ([STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02) covers the gap.
 - 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
   funds, and tax receivable agreements. To name it, the lead has to approve such elements.
