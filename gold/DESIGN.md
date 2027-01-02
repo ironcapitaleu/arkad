@@ -368,7 +368,7 @@ of rows:
   the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
   A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
   build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
-  builds them. STA-1131 waits for it with the fuel of a utility, because its rule also gives other companies a value.
+  builds them. STA-1131, STA-1132, and STA-1133 add their concepts only after it, because some of the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -675,12 +675,15 @@ company with another template has `null`. "Every company" includes a company wit
   `depletion_share` 65 of 71, `medical_cost_ratio` 6 of 10,
   `administrative_cost_ratio` 9 of 10, and `reinvestment_rate` 59 of 71. 11 of the other 12 have no positive `OperatingCashFlow`,
   and one has no `CapitalExpenditures`.
-- **Two utilities without a `Revenue`.** 45 utilities have a fuel value and 64 a value for operations, but these two get neither `fuel_share` nor `operations_ratio`.
-  No list of the crate holds the element of their revenue. [STA-1239](https://linear.app/state-machine/issue/STA-1239), accessed 2027-01-02, covers the gap.
+- **Companies without a `Revenue`.** [STA-1239](https://linear.app/state-machine/issue/STA-1239), accessed 2027-01-02, covers the three cases below. 45 utilities have a fuel value and 64 a value for operations, but the first two companies get neither `fuel_share` nor `operations_ratio`.
   - **Southwestern Public Service** (0000092521-26-000003) files 2,180 million USD under its own element `RegulatedOperatingRevenueElectric`, and no standard revenue.
-  - **California Water Service** (0001628280-26-012444) files 1,000.1 under the standard element `RegulatedOperatingRevenueWater`. Its contract revenue of 963.7 is only a
-    part. Another revenue of 36.4 blocks it, and the calculation does not place it below the operating income.
-  - APA (0001841666-26-000015) has no `depletion_share` for the reason of the first one: it files its revenue only under its own elements.
+    [ADR 0056](../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), decision 7, keeps such a revenue open.
+  - **California Water Service** (0001628280-26-012444) files 1,000.1 million USD under the standard element `RegulatedOperatingRevenueWater`, which no list of the crate holds.
+    Its contract revenue of 963.7 million is only a part, and its other revenue of 36.4 million blocks that part. The proof of
+    [ADR 0183](../docs/adr/0183-a-calculation-proves-a-revenue-part.md) can work for the total: the calculation gives the operating income of 170.4 million as 1,000.1 less costs of 829.8.
+    A plain alias is not safe. American States Water files 464.1 million under the element, and its `Revenues` are 658.1 (0001628280-26-009114).
+  - **APA** (0001841666-26-000015), an oil and gas company, has no `depletion_share`. It files `Revenues` of 8,920 million USD only with the member for oil and gas. Without a
+    member, it has only its own elements, such as `RevenuesAndOther` of 9,220, which also holds gains. ADR 0056, decision 7, names it.
 - **No production cost metric.** Only 13 of 71 oil and gas companies have `ProductionCosts`.
 - **Not in the set.** A combined ratio needs the underwriting expenses, which insurers tag with their
   own concepts. A net interest margin needs the average interest-earning assets, which only a table

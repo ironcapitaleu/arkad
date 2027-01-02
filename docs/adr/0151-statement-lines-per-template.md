@@ -702,8 +702,10 @@ The options for the debt, as the median other share of `Liabilities` before deci
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
 - No design says yet how a line that decision 5 or 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
   the concepts and the rules, but not the groups of the three templates, before STA-1234 is built. This includes the health plan,
-  although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks. The fuel rule is an exception: STA-1131 adds it only after
-  [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, is built.
+  although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks.
+- The three tickets add the concepts only after [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, is built. Gold writes each concept with a value today, and some of the values are wrong for a company
+  of another template. For example, Starbucks gets an `OperationsAndMaintenance` of 584.6 million USD. `FuelAndPurchasedPower` comes only together with the fuel rule. Without the
+  rule, 7 utilities get a value that is too low.
 - STA-1134 writes the metrics in version 6 of the company file. The API (STA-1235) and the frontend (STA-1236) must accept it
   first.
 

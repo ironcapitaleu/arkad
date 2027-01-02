@@ -4400,7 +4400,7 @@ taxes on income and on gains use an extension element and an element that no lin
 #### Shared Lines of the Utility, Oil and Gas, and Health Plan Templates
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the concepts, and add the groups only after
+> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the concepts only after STA-957 is built ("Order"), and add the groups only after
 > STA-1234 is built ("Overlapping lines"). STA-1126 builds the rules of "Shared Lines and Statement Sums" first. The first of the
 > three tickets to merge also builds the shared concepts of this section.
 
@@ -4462,8 +4462,15 @@ element beside the total counts in no line of it, such as an impairment or an ex
 `FuelAndPurchasedPower`, `OperationsAndMaintenance`, `ProductionCosts`, `TransportationCosts`, `ExplorationExpense`, and `MedicalCosts`. All of them are standard elements of US GAAP.
 The list is the same for every filing. `ImpairmentExpense` is not in it, because a total without an impairment is correct.
 
-**Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. The
-first of the three tickets adds the condition with the whole fixed list. If `TotalCosts` has a value, the cost lines drop each element beside the total before "Overlapping lines" runs.
+**Order.** `StandardizeFiling` computes all sums of this section before it calls `assign_template`, and for every filing. So no sum reads the template. Every filing
+gets the values, and some are wrong for a company of another template. Today gold writes each concept with a value. So the three tickets wait for
+[STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, which leaves these concepts out of the company file of such a company. In the latest 10-Ks of the 5,347 other companies:
+
+- `OperationsAndMaintenance`: 330 have `OtherCostAndExpenseOperating` in their calculation, such as Starbucks with 584.6 million USD. It is no maintenance cost there.
+- `ProductionCosts`: 48 have `DirectOperatingCosts` there, such as Piedmont Realty with 227.9. It is the cost of its buildings.
+- `TotalCosts`: eXp World has 355.0, next to commissions of 4,438.7 under its own element.
+
+The first of the three tickets adds the condition with the whole fixed list. If `TotalCosts` has a value, the cost lines drop each element beside the total before "Overlapping lines" runs.
 
 ONE Gas for fiscal 2020 has a cost beside the total. Its statement shows 537.4 million USD of purchased gas beside a total of 689.3. An empty value is better than a
 total that is too low. The counts are in the list below.
@@ -4516,7 +4523,7 @@ The shared groups. All are open:
   In the latest 10-K of ONE Gas, the sum has both elements, so the total stays. [STA-1231](https://linear.app/state-machine/issue/STA-1231), accessed
   2027-01-02, covers the missing total of ONE Gas, the low total of Gas Natural, and the layout of Tucson Electric.
 - **Every other company.** 5,347 other companies have a 10-K in the 12 months of the data. In their latest 10-Ks, the condition removes 50 of 3,468 values, such as that of Carnival. 49 of them are
-  too low. Antero Midstream loses a correct total of 543.8: its statement takes an amortization of 70.7 off the revenue. No page of these companies shows the line.
+  too low. Antero Midstream loses a correct total of 543.8: its statement takes an amortization of 70.7 off the revenue. After STA-957, no page and no company file of these companies has the line.
 - **Lines beside the total.** None of the 161 10-Ks has one, so none has an impairment there. For the 9 without an operating income, the search read below the
   pretax or net income. In the older 10-Ks, the fuel of Gas Natural for fiscal 2016 and of Summer Energy for fiscal 2017 stands beside the total.
 - **Why the list has no impairment.** With it, the condition also removes `TotalCosts` from three older 10-Ks of Calpine. Their impairments are 0.1% to 0.5% of the
@@ -4622,7 +4629,8 @@ script computes the new concepts, so the build can differ by some points. On 14 
 #### Lines of the Utility
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1131 builds the concepts, and adds the groups only after STA-1234 is built. It adds the fuel rule only after STA-957 is built ("Filed sum of the fuel").
+> STA-1131 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built. It adds `FuelAndPurchasedPower` only together with the
+> fuel rule ("Filed sum of the fuel"). Without the rule, 7 utilities get a value that is too low.
 
 The template has the shared lines above and these:
 
@@ -4666,7 +4674,7 @@ utilities. It allows no other line, no other template, and no entry for one comp
 companies and 30 of 5,347 companies outside the three templates also get a value, such as Delta Air Lines. Silver stores it. The check `utility-fuel` runs only for a utility. Only the template
 `utility` has the line, so gold must write it and `fuel_share` only for a utility. No other template can add the line without a new approval. Today gold writes each
 concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02, builds the rule that leaves out the lines of other templates ("Lines of a template" in
-[`gold/DESIGN.md`](../gold/DESIGN.md)). So STA-1131 can add the fuel rule only after STA-957 is built.
+[`gold/DESIGN.md`](../gold/DESIGN.md)). So STA-1131 can add the concept and its rule only after STA-957 is built.
 
 **The rule is interim.** [STA-1231](https://linear.app/state-machine/issue/STA-1231) (accessed 2027-01-02) looks for a proper replacement that does not read words of
 names. The rule ID makes the values easy to find and to replace. ADR 0151, Amendment 10, holds the options, the tests, and what can replace the rule.
@@ -4727,8 +4735,8 @@ Known limits:
   for MDU Resources for fiscal 2021, and 3,769.6 for Entergy for fiscal 2023. Each of the 42 values above comes
   from the root `OperatingIncomeLoss`, whose group the reader keeps.
 
-STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the amounts are in million USD. The values of the filed sum come with the fuel rule,
-after STA-957 is built. The other values come with the concepts. The parts on page rows and other lines come with the groups, after STA-1234 is built. This holds for Tucson Electric for fiscal 2020, ONE Gas, and Gas Natural:
+STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the amounts are in million USD. The values come with the concept and its fuel rule,
+after STA-957 is built. The parts on page rows and other lines come with the groups, after STA-1234 is built. This holds for Tucson Electric for fiscal 2020, ONE Gas, and Gas Natural:
 
 | Filing or case | Expected result |
 | -------------- | --------------- |
@@ -4787,7 +4795,7 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 #### Lines of the Oil and Gas Company
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1132 builds the concepts, and adds the groups only after STA-1234 is built.
+> STA-1132 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built.
 
 The template has the shared lines above and these:
 
@@ -4861,7 +4869,7 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 #### Lines of the Health Plan
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1133 builds the concepts, and adds the groups only after STA-1234 is built.
+> STA-1133 builds the concepts only after STA-957 is built, and adds the groups only after STA-1234 is built.
 
 The template has the shared lines above, except `AssetRetirementObligations` and `TotalProperty`, and these:
 
