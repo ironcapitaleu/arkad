@@ -231,6 +231,29 @@ Amendment 1 says.
 **Consequence.** The long-term debt that KKR reports per segment as `LongTermDebt` gives no candidate,
 because that element belongs to the maturity ladder.
 
+## Amendment 5: A Fee Line of an Asset Manager Takes a Segment Value
+
+Date: 2027-01-02. Decided by the agent of
+[STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed 2027-01-02.
+
+**Reason.** [ADR 0151](0151-statement-lines-per-template.md), Amendment 11, gives an asset manager three fee lines. 17 of 36
+asset managers report the management fee as `Revenue` with a standard member of `ProductOrServiceAxis`, and 2 as an element
+without dimensions. The count covers their latest 10-Ks, read on 2027-01-02 in the SEC Notes files. Decision 2 derives
+nothing from such a value and keeps it out of the tree.
+
+**Decision.** For the three fee concepts, the value of the member also gives a value without dimensions. The tree and the
+chronology run on that value, so it gets a fourth quarter. The segment value stays as it is, and decision 2 still holds for it.
+
+**The fourth quarter.** "Options Considered" rejects a derived fourth quarter of a segment, because it mixes the 10-K and the
+10-Q. A fee line is a line of the income statement, and each other line there gets a fourth quarter with the same mix.
+Without one, the quarterly page shows no fee in the last quarter of each year.
+
+**Consequences.**
+
+- Silver holds the amount twice, once as a segment and once as a line. No total adds the two.
+- Every company with such a member gets the value in silver. Gold shows it only for an asset manager.
+- If the 10-K and the 10-Q use different members, the fourth quarter mixes them. No one measured this.
+
 ## Options Considered
 
 Measured on 2026-11-15 on `2026_10_notes.zip` of the SEC, 978 10-K and 10-Q filings, with the

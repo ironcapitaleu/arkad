@@ -260,7 +260,7 @@ A problem or a remark that a step reports about the data without failing.
 ### Industry Template
 
 The industry whose statement layout a filing follows: industrial, bank, insurer, broker-dealer,
-real estate, lender, finance company, or investment fund. It says which rules of the standardized layer fit the filing.
+real estate, lender, finance company, investment fund, or asset manager. It says which rules of the standardized layer fit the filing.
 
 - **Example:** the filings of Goldman Sachs follow the bank template, because deposits are more than
   25% of its liabilities.
@@ -416,6 +416,14 @@ real estate.
 - **Not to confuse with:** the figure that a real estate company publishes, which also adjusts for joint ventures
   and noncontrolling interests.
 - **Related:** Industry Template.
+
+### Management Fee
+
+The fee that an asset manager gets for managing the money of its clients, mostly a share of the managed amount.
+
+- **Example:** BlackRock had management fees of 19,179 million USD in fiscal year 2025.
+- **Synonyms:** investment advisory fee.
+- **Not to confuse with:** a management fee that a fund pays, which is a cost of the fund.
 
 ### Net Asset Value per Share
 

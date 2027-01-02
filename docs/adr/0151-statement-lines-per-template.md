@@ -613,6 +613,99 @@ hold the script.
   margin over `Revenue`. Their company files keep the line, because the periods and the currency read it.
 - **Consequence.** The step of a finance company is no identity. Its other line has a median of 39% of `Revenue`.
 
+## Amendment 11: The Lines of an Asset Manager
+
+Date: 2027-01-02. Decided by the agent of [STA-1119](https://linear.app/state-machine/issue/STA-1119), accessed
+2027-01-02. Reason: the template `asset_manager` of [ADR 0142](0142-industry-template-per-filing.md) needs its own lines.
+The median other share of its liabilities is 100%.
+
+1. **A fee line takes `Revenue` of a standard member.** The line reads the segment value of `ProductOrServiceAxis` that
+   silver already holds. Only members of US GAAP count. The three lines are management, performance, and distribution fees.
+2. **`TotalExpenses` is its own concept.** It takes `CostsAndExpenses`, or its part `OperatingExpenses`. A filer with only
+   `NoninterestExpense`, such as Piper Sandler, gets no value. `OperatingExpenses` keeps its alias list.
+3. **Accrued compensation, contingent consideration, and the two flows with affiliates are statement sums.** They join the
+   eight of Amendment 8, decision 2. Accrued compensation includes deferred compensation. The broker-dealer uses the same
+   concept. `PayablesToCustomers`, `Borrowings`, and other lines come from other templates as shared lines.
+4. **The template uses the rule for overlapping lines** of Amendment 9, decision 5, for `Assets`, `Liabilities`, and its steps.
+   In 7 of 36 10-Ks, the total expenses already hold the interest expense, 508.3 million USD for Blackstone. In the 10-K of
+   AllianceBernstein, the operating income already subtracts it. So the step to the pretax income leaves out the interest in these 8.
+
+Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
+interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
+files of November 2025 to October 2026. Each cell is the median other share:
+
+| `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
+| -------- | ------------- | ------------------- | ------------------- |
+| 56%, then 16% | 100%, then 24.5% | 12%, then 2% | 31%, then 27.5% |
+
+For each concept that the crate has, the values come from a local run of the transform. A script computes the new concepts, so the build can
+differ by some points. The repository does not hold the script.
+
+Where a fee line gets its value:
+
+| Option | Management fees found | Reason |
+| ------ | --------------------- | ------ |
+| **A (chosen): standard members** | 17 of 36 | The value and its meaning come from the standard |
+| B: an element without dimensions | 2 of 36 (`FeeIncome`) | Few filers use such an element |
+| C: also members of the filer | At most 31 of 36 | It needs a list per company and the approval of the lead |
+| D: only the revenue split of the company page | 0 | The income statement shows one revenue line |
+
+How accrued compensation gets its value. The other lines are the chosen ones:
+
+| Option | 10-Ks with a value |
+| ------ | ------------------ |
+| **A (chosen): a statement sum of 14 elements** | 25 of 36 |
+| B: only `EmployeeRelatedLiabilitiesCurrentAndNoncurrent` | 19 of 36 |
+
+Option B also takes a value from a note. For Affiliated Managers, this amount is already in the payables of the balance sheet.
+
+The lists that hold a part and its total use the part rule of Amendment 1. Total expenses lose none of 23 values that have only
+`OperatingExpenses`. The list of fees receivable stays an alias list, because the calculation tree does not relate
+`AccountsReceivableNet` and `AccruedFeesAndOtherRevenueReceivable`. 2 of 36 10-Ks report only the second.
+
+What the rule for overlapping lines does with the liabilities:
+
+| Option | Median | Lines above `Liabilities` |
+| ------ | ------ | ------------------------- |
+| **A (chosen): the rule** | 24.5% | 0 of 36 |
+| B: no rule | 24.8% | 2 of 36, AlTi Global and Cohen & Steers |
+
+What the step to the pretax income does with interest inside the total expenses, in the 7 10-Ks of decision 4:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once |
+| B: keep both lines | The step subtracts the interest twice |
+| C: no interest line for an asset manager | 12 more 10-Ks lose the line. In these, no role puts the interest inside the total expenses or the operating income |
+
+Where total expenses go:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `TotalExpenses`** | Only this template gets the line |
+| B: `NoninterestExpense` as the parent | `OperatingExpenses` becomes its alias, and each industrial company gets the line of a bank |
+
+Assumption: filers keep the standard members of the fee lines. Fewer than 17 management fees in the 10-Ks of 2026 make
+this false.
+
+Consequences:
+
+- `Assets` and `InvestingCashFlow` meet the target of 25% of the first decision of this ADR. `Liabilities` is at 24.5%, and the error of the script is larger than the
+  margin of 0.5 points. So STA-1128 must measure it again with the crate.
+- `FinancingCashFlow` misses the target by 2.5 points. 8 of 36 10-Ks report dividends, but get no `DividendsPaid`. In each of these, an other part
+  blocks the part rule `us-gaap/part/dividends-paid@2`: the dividends of noncontrolling interests in 6, and the capital distributions in 2. With these 8 values, without
+  the dividends of noncontrolling interests and without capital distributions, the median is 21%. That rule serves every company, so this amendment does not change it.
+  ([STA-1238](https://linear.app/state-machine/issue/STA-1238), accessed 2027-01-02) covers the gap.
+- 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
+  funds, and tax receivable agreements. To name it, the lead has to approve such elements.
+- 19 of 36 asset managers show no management fee.
+- Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
+- The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
+  those of Amendment 8 do. The rule leaves out a line in 17 of 36 10-Ks: 5 in
+  `Assets`, 5 in `Liabilities`, and 8 in a step. Invesco is in the first two counts. Lazard has no `InterestExpense`. If STA-846 gives it one, the step
+  has 9 and the total is 18. With a value for Victory Capital too, option C loses the line in 13 more 10-Ks, not 12.
+- The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026
