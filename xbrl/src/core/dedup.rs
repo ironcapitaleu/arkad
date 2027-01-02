@@ -156,6 +156,11 @@ pub struct Series {
 /// does not go to [`Series::blocked`]. Inside one filing,
 /// [`resolve_aliases`](super::alias::resolve_aliases) is stricter: claims with a member or with a
 /// conflict also block the line.
+///
+/// **Deposits of a bank.** One filing can prove that its cash leaves the deposits in banks out, and another filing of the same
+/// date can prove nothing, or count the deposits as cash. So `DepositsOutsideCash` and `InterestBearingDepositsInBanks`
+/// are one series for such a date. The fact has the first concept if the cash that stands agrees with the cash of a filing with
+/// such a proof. Otherwise it has the second one.
 #[must_use]
 pub fn newest_filing(candidates: &[Candidate]) -> Series {
     newest_of(candidates.iter())
@@ -183,6 +188,7 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
             .or_default()
             .push(candidate);
     }
+    join_deposits(&mut series);
     let mut result = Series {
         facts: Vec::new(),
         blocked: Vec::new(),
@@ -193,7 +199,10 @@ fn newest_of<'a>(candidates: impl Iterator<Item = &'a Candidate>) -> Series {
             drop_weaker_newer(&mut group);
         }
         match standardize(&group) {
-            Some(fact) => result.facts.push(fact),
+            Some(fact) => result.facts.push(StandardizedFact {
+                concept: key.concept,
+                ..fact
+            }),
             None => result.blocked.push(key),
         }
     }
@@ -220,6 +229,66 @@ fn drop_double_claims(facts: &mut Vec<StandardizedFact>) {
                 *entity == fact.entity && *period == fact.period && *unit == fact.unit
             })
     });
+}
+
+/// Moves the deposits in banks of each date into one series, as [`newest_filing`] defines it. A date without
+/// `DepositsOutsideCash` stays as it is.
+fn join_deposits(series: &mut BTreeMap<SeriesKey, Vec<&Candidate>>) {
+    let outside: Vec<SeriesKey> = series
+        .keys()
+        .filter(|key| {
+            key.concept == BalanceSheetConcept::DepositsOutsideCash.element()
+                && key.dimensions.is_empty()
+        })
+        .cloned()
+        .collect();
+    for outside_key in outside {
+        let key_of = |concept: BalanceSheetConcept| SeriesKey {
+            concept: concept.element(),
+            ..outside_key.clone()
+        };
+        let inside_key = key_of(BalanceSheetConcept::InterestBearingDepositsInBanks);
+        let mut group = series.remove(&outside_key).unwrap_or_default();
+        let cash = series.get(&key_of(BalanceSheetConcept::CashAndEquivalents));
+        let key = if cash.is_some_and(|cash| is_proof_standing(&group, cash)) {
+            outside_key
+        } else {
+            inside_key.clone()
+        };
+        group.extend(series.remove(&inside_key).unwrap_or_default());
+        series.insert(key, group);
+    }
+}
+
+/// Returns `true` if the cash that stands in the series `cash` agrees with the cash of a filing of `outside`, the filings that
+/// prove that their cash leaves the deposits out.
+fn is_proof_standing(outside: &[&Candidate], cash: &[&Candidate]) -> bool {
+    let mut standing = cash.to_vec();
+    standing.sort_by(|left, right| filing_order(&left.source, &right.source));
+    drop_weaker_newer(&mut standing);
+    let Some(standing) = standing.last() else {
+        return false;
+    };
+    cash.iter()
+        .filter(|cash| outside.iter().any(|proof| proof.source == cash.source))
+        .any(|cash| values_agree(cash, standing))
+}
+
+/// Returns `true` if both candidates report a value, and the values agree within their precision.
+fn values_agree(left: &Candidate, right: &Candidate) -> bool {
+    match (&left.value, &right.value) {
+        (
+            CandidateValue::Reported {
+                value, decimals, ..
+            },
+            CandidateValue::Reported {
+                value: other,
+                decimals: other_decimals,
+                ..
+            },
+        ) => numbers_agree(value, *decimals, other, *other_decimals),
+        _ => false,
+    }
 }
 
 /// Drops the candidates that are newer than a stronger value, if the newest one gives way to it, as
@@ -940,6 +1009,110 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the concept, the value, and `restated` of each fact of two filings of a bank for one date. Each filing has a
+    /// value of the cash, and the concept and the value of its deposits.
+    fn deposits_of(
+        older: (&str, BalanceSheetConcept, &str),
+        newer: (&str, BalanceSheetConcept, &str),
+    ) -> Vec<(CanonicalElementKind, BigDecimal, bool)> {
+        let mut cash = total_and_newer(older.0, newer.0, "us-gaap/alias/cash@1");
+        let mut deposits = total_and_newer(older.2, newer.2, "us-gaap/alias/deposits@1");
+        deposits[0].concept = newer.1.element();
+        deposits[1].concept = older.1.element();
+        cash.extend(deposits);
+        newest_filing(&cash)
+            .facts
+            .into_iter()
+            .filter(|fact| fact.concept != BalanceSheetConcept::CashAndEquivalents.element())
+            .map(|fact| (fact.concept, fact.value, fact.restated))
+            .collect()
+    }
+
+    const INSIDE: BalanceSheetConcept = BalanceSheetConcept::InterestBearingDepositsInBanks;
+    const OUTSIDE: BalanceSheetConcept = BalanceSheetConcept::DepositsOutsideCash;
+
+    #[test]
+    fn should_give_only_the_deposits_outside_the_cash_when_an_older_filing_has_them_inside() {
+        let older = ("40000000", INSIDE, "900000000");
+        let newer = ("40000000", OUTSIDE, "900000000");
+
+        let expected_result = vec![(OUTSIDE.element(), BigDecimal::from(900_000_000), false)];
+
+        let result = deposits_of(older, newer);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_deposits_outside_the_cash_when_a_newer_filing_proves_nothing() {
+        let older = ("40000000", OUTSIDE, "900000000");
+        let newer = ("40000000", INSIDE, "880000000");
+
+        let expected_result = vec![(OUTSIDE.element(), BigDecimal::from(880_000_000), true)];
+
+        let result = deposits_of(older, newer);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_only_the_deposits_inside_the_cash_when_a_newer_filing_counts_them_as_cash() {
+        let older = ("40000000", OUTSIDE, "900000000");
+        let newer = ("940000000", INSIDE, "900000000");
+
+        let expected_result = vec![(INSIDE.element(), BigDecimal::from(900_000_000), false)];
+
+        let result = deposits_of(older, newer);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_deposits_outside_the_cash_when_a_newer_line_total_gives_way_to_the_closing_cash()
+     {
+        let mut candidates = total_and_newer("40000000", "940000000", "us-gaap/total/cash@1");
+        candidates[1].rule = RuleId::from_str("us-gaap/closing-balance/cash@1")
+            .expect("Given a hardcoded rule ID, the parse should always succeed");
+        let mut deposits = total_and_newer("900000000", "900000000", "us-gaap/alias/deposits@1");
+        deposits[0].concept = INSIDE.element();
+        deposits[1].concept = OUTSIDE.element();
+        candidates.extend(deposits);
+
+        let expected_result = vec![
+            BalanceSheetConcept::CashAndEquivalents.element(),
+            OUTSIDE.element(),
+        ];
+
+        let result: Vec<CanonicalElementKind> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.concept)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_deposits_inside_the_cash_when_a_newer_filing_reports_only_a_higher_cash() {
+        let mut candidates = total_and_newer("40000000", "940000000", "us-gaap/alias/cash@1");
+        let mut deposits = candidates[1].clone();
+        deposits.concept = OUTSIDE.element();
+        candidates.push(deposits);
+
+        let expected_result = vec![
+            BalanceSheetConcept::CashAndEquivalents.element(),
+            INSIDE.element(),
+        ];
+
+        let result: Vec<CanonicalElementKind> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| fact.concept)
             .collect();
 
         assert_eq!(result, expected_result);

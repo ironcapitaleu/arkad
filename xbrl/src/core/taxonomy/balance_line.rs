@@ -32,7 +32,8 @@ pub trait BalanceLineRules: Taxonomy {
 ///
 /// [`add_balance_lines`](crate::core::balance_line::add_balance_lines) applies it.
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`, and
-/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies its `closing`.
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) and
+/// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) apply its `closing`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.
@@ -72,7 +73,8 @@ pub struct BalanceLineRule {
 
 /// The parts of a line of the balance sheet, and the closing balance of the cash flow statement that says which parts count.
 ///
-/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) applies it. For example, one bank counts
+/// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) and
+/// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) apply it. For example, one bank counts
 /// its deposits in other banks as cash, and another bank does not.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct ClosingBalance {
@@ -84,6 +86,24 @@ pub struct ClosingBalance {
     pub others: Vec<ConceptName>,
     /// The elements of the closing balance, in priority order.
     pub closings: Vec<ConceptName>,
+    /// The part that gets another standard concept if the balance leaves it out.
+    pub outside: OutsideLine,
+}
+
+/// A line that belongs to a balance at some filers, and stands next to it at others.
+///
+/// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) applies it. For example, the deposits in
+/// banks are a part of the cash, or a line of their own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
+pub struct OutsideLine {
+    /// The ID of the rule, of the kind [`RuleId::OUTSIDE_LINE_KIND`].
+    pub rule: RuleId,
+    /// The element of the line. It is one of [`ClosingBalance::others`].
+    pub line: ConceptName,
+    /// The standard concept of the line as a part of the balance.
+    pub inside: CanonicalElementKind,
+    /// The standard concept of the line next to the balance.
+    pub outside: CanonicalElementKind,
 }
 
 /// The two parts of a line of the balance sheet: the filer without some consolidated entities, and these entities.
@@ -112,6 +132,11 @@ mod tests {
     use super::*;
 
     const fn implements_auto_traits<T: Sized + Send + Sync + Unpin>() {}
+
+    #[test]
+    const fn should_implement_auto_traits_for_outside_line() {
+        implements_auto_traits::<OutsideLine>();
+    }
 
     #[test]
     const fn should_implement_auto_traits_for_closing_balance() {
