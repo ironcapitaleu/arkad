@@ -474,7 +474,8 @@ fixtures.
 #### Metrics of Each Template
 
 > **Status:** decided for STA-845 and STA-880. The build does not compute these metrics yet. They raise
-> `schema_version` of the company files and of `screener.json` to 5.
+> `schema_version` of the company files and of `screener.json` to 5. The API must accept version 5 of the company file before
+> gold writes it ([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02).
 
 A metric reads the lines of its own period. Only `return_on_equity` also reads an earlier balance. A
 company with another template has `null`. "Every company" includes a company without a template.
@@ -527,15 +528,16 @@ company with another template has `null`. "Every company" includes a company wit
   the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.
 - **Company file of a broker-dealer.** Schema version 5 leaves `Revenue`, `CostOfRevenue`, `GrossProfit`, and
   `OperatingIncome` out of `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and `provenance` covers `NetRevenue`.
-  - The layout has no row for the four lines. A `Revenue` next to the margins gives a reader a second, wrong base.
+  - The layout has no row for the four lines. `Revenue`, `CostOfRevenue`, and `GrossProfit` have
+    another base than the margins. `OperatingIncome` can fit `NetRevenue`, as for MarketAxess. It has no row, because the
+    layout leads from `NetRevenue` to `PretaxIncome`.
   - Of 10 10-Ks, four report an operating income. Three of them also have a `PretaxIncome`, which the file keeps. TOP
     Financial has only its `NetIncome`. StoneX alone reports a gross profit, after the cost of its commodities.
   - `CostOfRevenue` of StoneX is 128,251 million USD, its `Revenue` less its gross profit. `NetRevenue` of 2,053 million is
     already after this cost, so a reader who subtracts it counts it twice.
   - Every other concept of `statement::groups()` stays. `OperatingExpenses` fits `NetRevenue`: in 4 of the 5 10-Ks that
-    report it, `NetRevenue` less it gives the filed operating or pretax income. Edward Jones reports neither of the two.
-    `InterestExpense` is a filed cost and no second revenue. For the four companies with a revenue after interest expense,
-    `NetRevenue` is already after it, as for a bank. No other concept holds a revenue or a result on `Revenue`.
+    report it, `NetRevenue` less `OperatingExpenses` equals the filed operating or pretax income. Edward Jones reports
+    neither of the two. `InterestExpense` stays, because for LPL, Oppenheimer, and Virtu `NetRevenue` is before it. No other concept holds a revenue or a result on `Revenue`.
   - The checks `gross_profit_mismatch` and `operating_income_above_revenue` of `data_quality` find nothing there,
     because their lines are absent.
   - `companies_with_segment_excess` of the manifest skips a broker-dealer, because it compares with the `Revenue` of the
@@ -544,7 +546,8 @@ company with another template has `null`. "Every company" includes a company wit
   it. Step 6 of "`segments`" also compares with `Revenue`. So the segments can add up to more than `NetRevenue`.
 - **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
   expense. For LPL, Oppenheimer, and Virtu, `NetRevenue` is before it. So their ratio and their margins are too
-  low against the first four.
+  low against the first four. `NetRevenue` of StoneX is also after clearing fees and commissions. With the two added back,
+  its ratio is 0.418569.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
@@ -644,6 +647,7 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
+For a broker-dealer, "Metrics of Each Template" plans no derived subtotal.
 
 ### `not_reported`
 
@@ -1279,7 +1283,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 ### `provenance`
 
 The filed facts behind each value of 26 lines and behind the values of `segments`, `shares`, and `share_counts`,
-so a user can check a value against the filings. The lines are:
+so a user can check a value against the filings. For a broker-dealer, "Metrics of Each Template" plans other lines. The
+lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
   `InterestExpense`, `PretaxIncome`, and `NetIncome`.

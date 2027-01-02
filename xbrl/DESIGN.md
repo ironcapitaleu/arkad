@@ -3118,17 +3118,23 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
 - **Known limit: fourth quarter.** The 10-K and the 10-Qs can place different elements below the root. Gold reads each
   statement sum as a filed total. So a derived quarter can mix two sets of lines, and no finding shows it.
 
-**Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
-shows this in two cases, and the breakdown then leaves one line out:
+**Overlapping lines.** Two lines of one group can hold the same amount. The calculation linkbase of the filing
+shows this in three cases, and the group then leaves one line out. Cases 1 and 2 are for a breakdown, and case 3 is for a
+step:
 
 1. **Nested line.** If a line lies below another line of the breakdown in one role, leave out the lower one. Any role
    counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role.
 2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that does
    not lie below the total in the statement role of the total. The excess proves an overlap, and such a
    line is not in the sum of the statement.
+3. **Line inside the start of a step.** Take the element that gives the start of the step, such as
+   `RevenuesNetOfInterestExpense` for `NetRevenue`, and its statement role. If a line of the step lies below this element
+   in this role, with the sign that it has in the step, leave it out. The start already holds the amount, so the step
+   counts it twice. The sign is the product of the weights on the way. A statement sum goes only if
+   each of its counted elements lies there.
 
 - A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
-  metrics do not change.
+  metrics do not change. In case 3, the amount is in the start, and the other line of the step no longer hides it.
 - Gold has no linkbase. So silver must store which lines the rule leaves out. The builder chooses the form.
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
@@ -3136,8 +3142,11 @@ shows this in two cases, and the breakdown then leaves one line out:
 - **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, the nested-line
   rule can leave out a correct line.
 - **Two filings.** The values of one period can come from two filings. The linkbase of the filing that gives the value of
-  the total decides. If the other filing uses other elements, the nested-line rule does not find the overlap.
-- Real estate and the broker-dealer use the rule for `Assets`. No one measured it for another template or total.
+  the total, or of the start, decides. If the other filing uses other elements, cases 1 and 3 do not find the overlap.
+- **Known limit: no arcs.** If the linkbase places nothing below the start, case 3 finds no overlap. This holds for TOP
+  Financial, and for 56 of the 197 real estate companies with a revenue.
+- Real estate and the broker-dealer use cases 1 and 2 for `Assets`, and case 3 for `real-estate-net-income` and
+  `broker-pretax-income`. No one measured them for another template or group.
 
 #### Lines of Real Estate
 
@@ -3221,6 +3230,8 @@ The groups of the real estate template. All are open:
 - **Known limit: part of the property costs.** `PropertyCosts` of Kimco holds only its real estate taxes. Kimco
   reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
   for the list, so the amount stays in the other line.
+- **No line inside the revenue.** Case 3 of "Overlapping lines" leaves out no line in the 210 10-Ks. No cost, gain, or income of
+  joint ventures of the step lies below the element of `Revenue`, in any role.
 - **Overlapping assets.** "Overlapping lines" leaves out a line in 19 of 210 10-Ks: 13 nested lines and 6 cases with
   lines of a note. 10 of the 13 nested lines lie below the real estate in the statement role of `Assets` itself. The
   other 3, of Pebblebrook, Blackstone Real Estate, and Starwood Real Estate, lie below it only in a note. Of these, only
@@ -3323,6 +3334,11 @@ The groups of the broker-dealer template:
   2,053 million. `Revenue` keeps its value in silver, and it has no row.
 - **Interest without a pair.** Jefferies reports only the interest expense. So `NetInterestIncome` has no value, and
   the amount stays in the other line of `broker-net-revenue`.
+- **Costs inside `NetRevenue`.** Case 3 of "Overlapping lines" leaves out one line in the 10 10-Ks: `ClearingExpense` of
+  StoneX. Its linkbase takes four costs from the gross profit of 4,126.9 million USD: interest of 1,402.7 and 77.8,
+  clearing fees of 382.2, and commissions of 211.4. This gives the net revenue of 2,052.8
+  (0000913760-25-000196). So the clearing fees have no row, and the value stays in silver. No compensation, technology, or
+  occupancy line lies below `NetRevenue` in any of the 10.
 - **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
   has no current subtotals.
 - **Checks.** Each holds on the 10-Ks with both values:
@@ -3344,6 +3360,8 @@ The groups of the broker-dealer template:
   reports 1.5 million USD of interest expense outside its operating expenses, and TOP Financial reports no interest expense.
   - The ratios are not fully comparable. The `compensation_ratio` of Oppenheimer is 0.620551. After its interest expense
     of 86.6 million, it is 0.655172.
+  - `NetRevenue` of StoneX is also after clearing fees and commissions. With the two added back, its `compensation_ratio` is
+    0.418569 and not 0.539604.
   - The interest expense of Oppenheimer counts in two places. `NetInterestIncome` already subtracts it, so "Other revenue" is
     86.6 million too high, and "Other items" holds the same expense. Each group adds up, so no check finds this. Of the
     three, only Oppenheimer reports the pair of interest lines that gives a `NetInterestIncome`.
@@ -3375,14 +3393,28 @@ The members in million USD, for the 10-K of fiscal year 2025. An empty cell has 
 | ---- | --------- | ------------------- | --- | ------ | ----------- |
 | `NetRevenue` | 7,343.8 | 6,205.0 | 16,989.5 | 2,052.8 | 1,638.1 |
 | `CompensationExpense` | 3,860.3 | 626.0 | 1,586.0 | 1,107.7 | 1,016.5 |
-| `ClearingExpense` | 489.2 | | 178.1 | 382.2 | 27.8 |
+| `ClearingExpense` | 489.2 | | 178.1 | left out | 27.8 |
 | `TechnologyExpense` | 598.2 | | 85.8 | | 105.8 |
 | `OccupancyExpense` | 126.4 | | 577.2 | 55.7 | 63.7 |
-| Other line | −1,398.7 | −808.0 | −13,412.7 | −98.4 | −213.1 |
+| Other line | −1,398.7 | −808.0 | −13,412.7 | −480.6 | −213.1 |
 | `PretaxIncome` | 871.0 | 4,771.0 | 1,149.5 | 408.8 | 211.2 |
 | `PayablesToCustomers` | 5,216.7 | 154,336.0 | 2,308.3 | 19,864.1 | 393.7 |
 | `Borrowings` | 20,549.0 | 19.0 | 7,258.7 | 1,941.0 | 76.8 |
 | `Liabilities` | 65,369.7 | 182,768.0 | 13,148.3 | 42,890.6 | 2,725.4 |
+
+The absolute value of the other line of `broker-pretax-income` has a median of 20.1% of `NetRevenue`, on the 8 10-Ks with a
+pretax income.
+
+The tests of case 3 need these filed values of fiscal year 2025, in million USD:
+
+| Case | Input | Expected |
+| ---- | ----- | -------- |
+| Regression: a cost below the start, with the weight −1 | StoneX, 0000913760-25-000196 | `ClearingExpense` has no row, and the other line is −480.6. Without the rule, it is −98.4 |
+| The value of a line that is left out | StoneX | Silver holds `ClearingExpense` of 382.2 |
+| A cost beside the start | Jefferies. Only its interest expense is below the start | `ClearingExpense` of 489.2 stays, and the other line is −1,398.7 |
+| A start without arcs | TOP Financial | Each line stays |
+| A cost through a subtotal, and a line below the start with the other sign | Made-up linkbases | The first goes, and the second stays |
+| A statement sum with one element below the start and one beside it | A made-up linkbase | The sum stays |
 
 The counts of these two sections were measured on 2027-01-02, on the latest 10-K of each active company in the SEC
 Notes files of November 2025 to October 2026. The planned template rules chose the companies. A script outside the

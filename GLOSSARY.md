@@ -419,10 +419,11 @@ Net interest income plus noninterest income, before the provision for credit los
 
 ### Net Revenue of a Broker-Dealer
 
-The total revenue that a broker-dealer reports. It is after interest expense only if the company reports such a
-total.
+The total revenue that a broker-dealer reports. It is after interest expense, or after another cost, only if
+the company reports such a total.
 
-- **Example:** StoneX had 2,053 million USD in fiscal year 2025, after interest expense and the cost of its commodities.
+- **Example:** StoneX had 2,053 million USD in fiscal year 2025, after interest expense, clearing fees,
+  commissions, and the cost of its commodities.
 - **Not to confuse with:** the net revenue of a bank, which is always after interest expense. The net revenue of LPL
   is before it.
 - **Related:** Industry Template, Net Revenue of a Bank.

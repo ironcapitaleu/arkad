@@ -343,6 +343,8 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
    root. This is the role where the most elements with a value lie below the root.
 3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
    the total, in the role of decision 2, goes only if the lines are more than the total.
+   **A step leaves out a line that its start already holds.** The line lies below the element of the start, in the statement
+   role of that element, with the sign of the step. The value stays in silver.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
@@ -429,6 +431,15 @@ Which lines a breakdown of `Assets` leaves out, for real estate and the broker-d
 | A nested line | 6 | 190 | 14% |
 | **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
 | Each line outside the sum of the total | 0 | 183 | 26% |
+
+What a step does with a cost that its start already subtracts, such as the clearing fees of StoneX of 382.2 million USD:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the line out, by the linkbase** | The other line of StoneX is −480.6. The rule changes one of 10 broker-dealers and none of 210 real estate companies |
+| B: keep the line | The step subtracts the fees twice. The other line is −98.4 and hides 382.2 of other costs |
+| C: add the cost to `NetRevenue` | The net revenue is no longer the filed total |
+| D: an exception for StoneX | The next filer with such a net revenue has the same error |
 
 Where the income statement of real estate ends:
 

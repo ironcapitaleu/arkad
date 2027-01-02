@@ -64,7 +64,12 @@ Date: 2027-01-02. Decided by the agent of
 [ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
 
 This extends decision 3. The file of a broker-dealer holds no `Revenue`, no `CostOfRevenue`, no `GrossProfit`, and no
-`OperatingIncome`. They have another base than `NetRevenue`, which each margin reads. Silver keeps the values.
+`OperatingIncome`. The first three have another base than `NetRevenue`, which each margin reads. `OperatingIncome` has
+no row, because the layout leads from `NetRevenue` to `PretaxIncome`. Silver keeps the values.
+
+The API must accept version 5 of the company file before gold writes it
+([STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02). It rejects each version that it
+does not know. So if gold writes first, each read of a company file fails.
 
 Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
 leaves out. Three of the four also report a pretax income, which the file keeps.

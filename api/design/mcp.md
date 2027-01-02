@@ -280,8 +280,10 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
-> **Status:** the next paragraph is planned. STA-1134 builds the company file of a broker-dealer. No ticket for the
-> change of the API exists yet. The API reads version 4 of the file, and it does not read the field `template`.
+> **Status:** the next paragraph is planned. STA-1134 builds the company file of a broker-dealer, and
+> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, changes the API. The API reads only
+> version 4 of the file, and it does not read the field `template`. It must accept version 5 before gold writes it, so
+> STA-1233 blocks STA-957. If gold writes version 5 first, each read of a company file fails, for every company.
 
 For a company with the template `broker_dealer`, `NetRevenue` takes the place of `Revenue`, and the main lines leave out
 `GrossProfit` and `OperatingIncome`. Its company file holds
