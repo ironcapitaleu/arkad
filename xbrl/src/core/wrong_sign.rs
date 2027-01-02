@@ -72,7 +72,8 @@ type Lines = BTreeMap<CanonicalElementKind, Option<Amount>>;
 /// 4. A filed net change in cash is the change between the two balances, within the rounding. If the filing reports none, only the
 ///    balances decide.
 ///
-/// The rule reads no cash without restricted cash. A filing that reports only such cash keeps the filed sign.
+/// The rule reads only [`CashFlowConcept::CashAndRestrictedCash`]. If a filing reports its cash only without restricted cash, the
+/// effect keeps its filed sign.
 ///
 /// For example, HUYA reports an effect of -7,685 thousand CNY for 2024. Its cash flows add up to 668,147 thousand, and its cash grows
 /// by 675,832 thousand (0001104659-26-048944).

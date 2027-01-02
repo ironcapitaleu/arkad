@@ -309,7 +309,7 @@ mod tests {
     use xbrl::core::taxonomy::reference::CalculationArc;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
     use xbrl::tests::fixtures::sample_fact::filing;
-    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, since};
+    use xbrl::tests::fixtures::sample_template::{QUARTER_END, instant, over, since};
 
     use super::*;
     use crate::implementations::states::transform::parse_notes_filing::ParseNotesFiling;
@@ -644,12 +644,12 @@ mod tests {
 
     #[tokio::test]
     async fn should_reverse_the_exchange_rate_effect_when_the_two_balances_contradict_it() {
-        // HUYA for 2024 in CNY, 0001104659-26-048944, on the dates of a quarter.
+        // The amounts of HUYA for 2024, 0001104659-26-048944, in USD and on the dates of a quarter.
         let cash = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
-        let mut opening = instant(cash, "530110000");
-        opening.context.period = Period::Instant {
+        let june = Period::Instant {
             end: date(2026, 6, 30),
         };
+        let opening = over(june, cash, "530110000");
         let input = quarterly_report(
             "7374",
             vec![
