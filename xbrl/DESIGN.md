@@ -4284,9 +4284,9 @@ Agreement of copies:
 
 - Every rank must agree with rank 0 within the precision of the less precise of the two. Only the
   pairs with rank 0 count, so the result does not depend on the order of the checks.
-- A value that lies exactly half way between two rounded values agrees with both, because filers round a half to the even
-  digit or away from zero. For example, 227,450,000 agrees with 227,500,000 and with 227,400,000, if the rounded value has the
-  decimals −5 ([ADR 0219](../docs/adr/0219-a-half-rounds-in-both-ways.md)).
+- Filers round a value that lies exactly half way to the even digit or away from zero. So it agrees with both results. For
+  example, 227,450,000 agrees with 227,500,000 and with 227,400,000, if the rounded value has the decimals −5. But 227,550,000
+  agrees only with 227,600,000, because 6 is the even digit and also lies away from zero ([ADR 0219](../docs/adr/0219-a-half-rounds-in-both-ways.md)).
 - If either copy has no `decimals`, as with `adapter::edgar` facts, the values agree only if they are
   equal.
 - A rank is a copy of rank 0 only if both have the same exact start. A rank with another exact

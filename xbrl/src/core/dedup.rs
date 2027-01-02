@@ -592,7 +592,7 @@ mod tests {
         );
         exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
-        let facts = vec![rounded.clone(), exact.clone()];
+        let facts = vec![rounded.clone(), exact];
 
         let expected_result = Copies {
             facts: vec![&rounded],
@@ -621,7 +621,7 @@ mod tests {
         );
         exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
-        let facts = vec![rounded.clone(), exact.clone()];
+        let facts = vec![rounded.clone(), exact];
 
         let expected_result = Copies {
             facts: vec![&rounded],
@@ -634,7 +634,7 @@ mod tests {
     }
 
     #[test]
-    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_past_the_half() {
+    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_below_the_half() {
         // 227.449 million USD rounds to 227.4 in both ways.
         let filing = source("0001974640-26-000002", date(2026, 3, 2));
         let mut rounded = fact(
@@ -647,6 +647,36 @@ mod tests {
             &filing,
             "NetCashProvidedByUsedInOperatingActivities",
             "-227449000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: Vec::new(),
+            conflicts: vec![vec![&rounded, &exact]],
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_ranks_as_a_conflict_when_the_filer_rounds_a_half_toward_zero_to_the_odd_digit()
+     {
+        // 227.55 million USD rounds to 227.6 in both ways.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227550000",
         );
         exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
@@ -987,6 +1017,63 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| fact.restated)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_mark_the_fact_restated_when_the_newer_value_is_the_older_one_with_its_half_rounded()
+     {
+        let mut older = candidate(
+            &source("0000320193-24-000123", date(2024, 11, 1)),
+            "227450000",
+        );
+        let mut newer = candidate(
+            &source("0000320193-25-000010", date(2025, 10, 31)),
+            "227500000",
+        );
+        for (candidate, places) in [(&mut older, -3), (&mut newer, -5)] {
+            if let CandidateValue::Reported { decimals, .. } = &mut candidate.value {
+                *decimals = Some(Decimals::Finite(places));
+            }
+        }
+        let candidates = vec![older, newer];
+
+        let expected_result = vec![(BigDecimal::from(227_500_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_confirmed_value_when_a_newer_filing_rounds_its_half() {
+        let mut candidates = total_and_newer(
+            "227450000",
+            "227500000",
+            "us-gaap/alias/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/confirmed-alias/capital-expenditures@1")
+            .expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            );
+        for (candidate, places) in candidates.iter_mut().zip([-5, -3]) {
+            if let CandidateValue::Reported { decimals, .. } = &mut candidate.value {
+                *decimals = Some(Decimals::Finite(places));
+            }
+        }
+
+        let expected_result = vec![(BigDecimal::from(227_450_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
             .collect();
 
         assert_eq!(result, expected_result);
