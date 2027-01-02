@@ -3050,6 +3050,247 @@ The members in million USD, for the 10-K of 2025:
 | MetLife | 77,084 | 49,779 | 22,559 | 49,718 | 72,423 | 4,661 |
 | Aflac | 17,164 | 13,548 | 4,076 | 7,293 | 12,631 | 4,533 |
 
+#### Lines of the Lender
+
+> **Status:** decided for STA-1120, not built. STA-1123 adds the template `lender`, and STA-1129 builds
+> its lines.
+
+A lender has no deposits. Its income statement starts with interest, as for a bank, and its debt funds
+its loans. The counts of this section are from the latest 10-K of 113 active lenders, in the SEC
+Financial Statement and Notes files of November 2025 to October 2026, read on 2027-01-01.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `OperatingInterestIncome` | Interest income | `net-interest-income` | +1 | flow | as for the bank |
+| `OperatingInterestExpense` | Interest expense | `net-interest-income` | −1 | flow | as for the bank |
+| `NetInterestIncome` | Net interest income | start of `lender-pretax-income` | | flow | as for the bank |
+| `ProvisionForCreditLosses` | Provision for credit losses | `lender-pretax-income` | −1 | flow | as for the bank |
+| `ProvisionForLoanLosses` (new) | Provision for loan losses | `lender-provision` | +1 | flow | `ProvisionForLoanLossesExpensed`, `FinancingReceivableExcludingAccruedInterestCreditLossExpenseReversal` |
+| `NoninterestIncome` | Noninterest income | `lender-pretax-income` | +1 | flow | as for the bank |
+| `GainOnLoanSales` (new) | Gains on sales of loans | `lender-noninterest-income` | +1 | flow | `GainLossOnSalesOfLoansNet`, `GainLossOnSaleOfMortgageLoans` |
+| `InvestmentGains` (new) | Gains on investments | `lender-noninterest-income` | +1 | flow | as in "Lines of the Investment Fund" |
+| `NoninterestExpense` | Noninterest expense | `lender-pretax-income` | −1 | flow | as for the bank |
+| `OperatingExpenses` | Operating expenses | `lender-noninterest-expense` | +1 | flow | stays |
+| `CompensationExpense` | Salaries and benefits | `lender-operating-expenses` | +1 | flow | as for the bank |
+| `LoansNet` | Loans, net of the allowance | `lender-assets` | +1 | balance | the list of the bank, then `MortgageLoansOnRealEstateCommercialAndConsumerNet`, `LoansReceivableFairValueDisclosure` |
+| `LoansHeldForSale` (new) | Loans held for sale | `lender-assets` | +1 | balance | `MortgagesHeldForSaleFairValueDisclosure`, `LoansReceivableHeldForSaleNetNotPartOfDisposalGroup`, `LoansReceivableHeldForSaleAmount`, `LoansHeldForSaleFairValueDisclosure` |
+| `AvailableForSaleSecurities` | Securities available for sale | `lender-assets` | +1 | balance | as for the bank |
+| `HeldToMaturitySecurities` | Securities held to maturity | `lender-assets` | +1 | balance | as for the bank |
+| `MortgageSecurities` (new) | Mortgage securities at fair value | `lender-assets` | +1 | balance | `FinancialInstrumentsOwnedMortgagesMortgageBackedAndAssetBackedSecuritiesAtFairValue` |
+| `AdvancesToMembers` (new) | Advances to member banks | `lender-assets` | +1 | balance | `FederalHomeLoanBankAdvances` |
+| `ServicingRights` (new) | Mortgage servicing rights | `lender-assets` | +1 | balance | `ServicingAssetAtFairValueAmount`, `ServicingAsset` |
+| `LeasedEquipment` (new) | Equipment leased to customers | `lender-assets` | +1 | balance | `PropertySubjectToOrAvailableForOperatingLeaseNet` |
+| `RealEstateInvestments` | Real estate | `lender-assets` | +1 | balance | as for the template `real_estate` (STA-880) |
+| `EquityMethodInvestments` (new) | Equity method investments | `lender-assets` | +1 | balance | `EquityMethodInvestments` |
+| `RepurchaseAgreements` (new) | Repurchase agreements | `lender-liabilities` | +1 | balance | `SecuritiesSoldUnderAgreementsToRepurchase`, `SecuritySoldUnderAgreementToRepurchaseAfterOffsetSubjectToMasterNettingArrangement`, `AssetsSoldUnderAgreementsToRepurchaseRepurchaseLiability` |
+| `Borrowings` (new) | Borrowings | `lender-liabilities` | +1 | balance | `DebtAndCapitalLeaseObligations`, `DebtLongtermAndShorttermCombinedAmount`, `FederalHomeLoanBankConsolidatedObligations`, `LongTermDebt` |
+| `SecuredBorrowings` (new) | Secured borrowings | `borrowings` | +1 | balance | `SecuredDebt` |
+| `UnsecuredBorrowings` (new) | Unsecured borrowings | `borrowings` | +1 | balance | `UnsecuredDebt`, `SeniorNotes` |
+| `CreditLines` (new) | Lines of credit | `borrowings` | +1 | balance | `LineOfCredit` |
+| `PreferredEquity` (new) | Preferred stock | none, input of a metric | | balance | `PreferredStockValue` |
+| `LoanPurchases` (new) | Loans made and bought | `lender-investing-cash-flow` | −1 | flow | sum of the filed lines below |
+| `LoanCollections` (new) | Loans collected and sold | `lender-investing-cash-flow` | +1 | flow | sum of the filed lines below |
+| `LoansOriginatedNet` | Net change in loans | `lender-investing-cash-flow` | −1 | flow | as for the bank |
+
+| Concept | Lines |
+| ------- | ----- |
+| `LoanPurchases` | `PaymentsToAcquireLoansHeldForInvestment`, `PaymentsToAcquireFinanceReceivables`, `PaymentsToAcquireLoansReceivable`, `PaymentsToAcquireNotesReceivable`, `PaymentsToAcquireLoansAndLeasesHeldForInvestment`, `PaymentsToAcquireReceivables`, `PaymentsForFederalHomeLoanBankAdvances` |
+| `LoanCollections` | `ProceedsFromPrincipalRepaymentsOnLoansAndLeasesHeldForInvestment`, `ProceedsFromCollectionOfFinanceReceivables`, `ProceedsFromCollectionOfLoansReceivable`, `ProceedsFromCollectionOfNotesReceivable`, `ProceedsFromSaleOfLoansHeldForInvestment`, `ProceedsFromSaleOfFinanceReceivables`, `ProceedsFromSaleAndCollectionOfReceivables`, `ProceedsFromLoanAndLeaseOriginationsAndPrincipalCollections1`, `ProceedsFromFederalHomeLoanBankAdvances` |
+
+The groups of the lender template:
+
+| Group | Kind | Parent | Start | Closed |
+| ----- | ---- | ------ | ----- | ------ |
+| `net-interest-income` | breakdown | `NetInterestIncome` | | yes |
+| `lender-pretax-income` | step | `PretaxIncome` | `NetInterestIncome` | no |
+| `lender-provision` | breakdown | `ProvisionForCreditLosses` | | no |
+| `lender-noninterest-income` | breakdown | `NoninterestIncome` | | no |
+| `lender-noninterest-expense` | breakdown | `NoninterestExpense` | | no |
+| `lender-operating-expenses` | breakdown | `OperatingExpenses` | | no |
+| `lender-assets` | breakdown | `Assets` | | no |
+| `lender-liabilities` | breakdown | `Liabilities` | | no |
+| `borrowings` | breakdown | `Borrowings` | | no |
+| `lender-investing-cash-flow` | breakdown | `InvestingCashFlow` | | no |
+
+- **Required concepts:** none beyond those of every template. 35 of the 113 lenders give no net interest income, neither
+  filed nor derived.
+- **A parent without a value is transparent.** So `ProvisionForLoanLosses` stands for
+  `ProvisionForCreditLosses`, and `OperatingExpenses` for `NoninterestExpense`. The second source
+  stays a concept of its own, because the alias lists hold for every template. An element for loans only is
+  no alias of the provision of a bank.
+- **The step starts from `NetInterestIncome`, not from `Revenue`.** 14 lenders file both `Revenues` and
+  `InterestIncomeExpenseNet`, and the two amounts differ in all 14. So the layout of a lender
+  has no row for `Revenue`, and rule 4 of "Layout of a Template" leaves out `GrossProfit` and
+  `OperatingIncome` too. `Revenue` keeps its value as a fact
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8).
+- **`Borrowings` holds the debt once.** A lender reports its debt as a total in the notes and as single
+  lines on the balance sheet. If `Borrowings` and each debt line count side by side, the lines are more than
+  `Liabilities` in 23 of 113 filings. With the parent first, that holds for 5. `LongTermDebt` and
+  `ShortTermDebt` are no rows and no terms for a lender, because `Borrowings` holds them.
+- **The two new elements of `LoansNet`** come last. They give a value to 5 banks that have none today:
+  Kentucky First Federal, SB Financial, Atlantic Union, Magyar, and Eagle Financial Services. For the last four, the
+  value is the fair value from a note. STA-1129 must check them before it adds the alias.
+
+The checks of the lender:
+
+| Check | Relation | Holds in |
+| ----- | -------- | -------- |
+| `net-interest-income` | income less expense equals the total | 44 of 49 |
+| `lender-pretax-income` | all members filed, with `OperatingExpenses` for a missing `NoninterestExpense` | 18 of 20 |
+| `Borrowings` or its children | at most `Liabilities` | 89 of 90 |
+| `RepurchaseAgreements` | at most `Liabilities` | 26 of 26 |
+| `LoansNet` | at most `Assets` | 72 of 72 |
+
+The median other share, first with the lines of every template and then with these lines:
+
+| Total | Filings | Before | After | At most 25% after |
+| ----- | ------- | ------ | ----- | ----------------- |
+| `Assets` | 113 | 98% | 15% | 69 |
+| `Liabilities` | 113 | 100% | 16% | 63 |
+| `InvestingCashFlow` | 110 | 97% | 25% | 55 |
+| `FinancingCashFlow` | 112 | 21% | 21%, no new line | 58 |
+
+A script gave these shares, not the crate. It reads the first element with a value and skips most part rules, so
+the shares of the build can differ by some points. Each median meets the target of 25%.
+
+The members in million USD, for the 10-K of 2025. A dash means that the filing has no standard element:
+
+| Filing | Interest income | Interest expense | `NetInterestIncome` | Provision | Noninterest income | Expenses | `PretaxIncome` |
+| ------ | --------------- | ---------------- | ------------------- | --------- | ------------------ | -------- | -------------- |
+| Annaly | 5,959.2 | 4,823.7 | 1,135.5 | 0.0 | – | – | 2,044.8 |
+| AGNC | 3,523 | 2,848 | 675 | – | – | 127 | – |
+| OneMain | 5,455 | – | 4,183 | 1,997 | 720 | 1,905 | 1,001 |
+
+| Filing | `LoansNet` | Securities | `Assets` | `RepurchaseAgreements` | `Borrowings` | `Liabilities` |
+| ------ | ---------- | ---------- | -------- | ---------------------- | ------------ | ------------- |
+| Annaly | 5,020.8 | 91,287.6 available for sale | 135,609.8 | 81,865.7 | – | 119,449.9 |
+| AGNC | – | 81,003 mortgage securities | 115,077 | 85,286 | – | 102,684 |
+| OneMain | 21,177 | 1,532 available for sale | 27,388 | – | 22,694 | 23,987 |
+
+- **Known limit: captive finance arms.** Ford Credit, GM Financial, Toyota Motor Credit, John Deere Capital,
+  and PACCAR Financial tag no net interest income. Their statements add lease income and depreciation of leased
+  equipment. The step has no start there, so the income statement shows single lines without an other line.
+- **Known limit: securitized debt.** Annaly (28,919 million USD) and Starwood Property Trust (32,804 million USD) use an extension
+  element for the debt of their trusts. The amount stays in the other line.
+- **Known limit: investment gains.** Annaly reports its net servicing income, and AGNC its gains on derivatives and its unrealized gains,
+  under extension elements. They land in the other line of the step.
+- **Known limit: gross and net loans.** Some filers report only the loans before the allowance. They get no
+  `LoansNet`.
+
+#### Lines of the Investment Fund
+
+> **Status:** decided for STA-1120, not built. STA-1123 adds the template `investment_fund`, and STA-1130
+> builds its lines.
+
+**One template serves business development companies and commodity trusts.** Both hold investments at fair
+value, pay a manager, and report net assets, a net asset value per share, and gains. They differ in what stays
+empty: none of the 101 funds with the SIC code 6221 reports a borrowing, and 3 report an incentive fee. Of
+the 195 others, 150 borrow and 90 report an incentive fee. The reader hides an empty row, so a second template
+adds no line. The counts are from the latest 10-K of 296 active funds, in the same files.
+
+| Concept | Statement line | Group | Weight | Type | Alias list and parts |
+| ------- | -------------- | ----- | ------ | ---- | -------------------- |
+| `InvestmentIncome` (new) | Investment income | `fund-net-investment-income` | +1 | flow | `GrossInvestmentIncomeOperating`, `InvestmentIncomeInterestAndDividend`, `InterestAndDividendIncomeOperating`, `InvestmentIncomeInterest` |
+| `FundExpenses` (new) | Expenses, net of waivers | `fund-net-investment-income` | −1 | flow | `InvestmentCompanyExpenseAfterReductionOfFeeWaiverAndReimbursement`, `InvestmentIncomeInvestmentExpense`, `OperatingExpenses` |
+| `ManagementFees` (new) | Management fees | `fund-expenses` | +1 | flow | `ManagementFeeExpense`, `SponsorFees` |
+| `IncentiveFees` (new) | Incentive fees | `fund-expenses` | +1 | flow | `IncentiveFeeExpense` |
+| `OperatingInterestExpense` | Interest expense | `fund-expenses` | +1 | flow | the list of the bank, then `InterestAndDebtExpense` |
+| `NetInvestmentIncome` | Net investment income | start of `fund-net-income` | | flow | as for the insurer |
+| `InvestmentIncomeTax` (new) | Taxes on investment income | `fund-net-income` | −1 | flow | `InvestmentIncomeOperatingTaxExpenseBenefit` |
+| `InvestmentGains` (new) | Gains on investments | `fund-net-income` | +1 | flow | the list below |
+| `RealizedInvestmentGains` (new) | Realized gains | `investment-gains` | +1 | flow | the list below |
+| `UnrealizedInvestmentGains` (new) | Unrealized gains | `investment-gains` | +1 | flow | the list below |
+| `InvestmentsAtFairValue` (new) | Investments at fair value | `fund-assets` | +1 | balance | `InvestmentOwnedAtFairValue`, `CryptoAssetFairValue`, `InvestmentInPhysicalCommodities` |
+| `Borrowings`, `SecuredBorrowings`, `UnsecuredBorrowings`, `CreditLines` | as for the lender | `fund-liabilities`, `borrowings` | +1 | balance | as for the lender |
+| `PayableForInvestments` (new) | Payable for investments bought | `fund-liabilities` | +1 | balance | `PayableInvestmentPurchase` |
+| `DistributionsPayable` (new) | Distributions payable | `fund-liabilities` | +1 | balance | `DistributionPayable`, `DividendsPayableCurrentAndNoncurrent` |
+| `ManagementFeesPayable` (new) | Management fees payable | `fund-liabilities` | +1 | balance | `ManagementFeePayable` |
+| `NetAssetValuePerShare` (new) | Net asset value per share | none, a line of its own | | balance | `NetAssetValuePerShare` |
+| `InvestmentsBought` (new) | Investments bought | `fund-operating-cash-flow` | −1 | flow | `PaymentsForPurchaseOfInvestmentOperatingActivity`, `PaymentsForPurchaseOfSecuritiesOperatingActivities` |
+| `InvestmentsSold` (new) | Investments sold and repaid | `fund-operating-cash-flow` | +1 | flow | `ProceedsFromDispositionOfInvestmentOperatingActivity`, `ProceedsFromSaleOfSecuritiesOperatingActivities` |
+
+The alias lists of the gains. Each list starts with the widest element:
+
+| Concept | Alias list |
+| ------- | ---------- |
+| `InvestmentGains` | `InvestmentCompanyRealizedAndUnrealizedGainLossOnInvestmentAndForeignCurrency`, `RealizedAndUnrealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionOperatingAfterTax`, `RealizedAndUnrealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionPriceChangeOperatingAfterTax`, `RealizedAndUnrealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionPriceChangeOperatingBeforeTax`, `RealizedAndUnrealizedGainLossInvestmentAndDerivativeOperatingAfterTax`, `RealizedAndUnrealizedGainLossInvestmentAndDerivativeOperatingBeforeTax`, `GainLossOnInvestments` |
+| `RealizedInvestmentGains` | `RealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionOperatingAfterTax`, `RealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionPriceChangeOperatingAfterTax`, `RealizedGainLossInvestmentAndDerivativeOperatingAfterTax`, `RealizedInvestmentGainsLosses`, `DebtAndEquitySecuritiesRealizedGainLoss` |
+| `UnrealizedInvestmentGains` | `UnrealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionOperatingAfterTax`, `UnrealizedGainLossInvestmentDerivativeAndForeignCurrencyTransactionPriceChangeOperatingAfterTax`, `UnrealizedGainLossInvestmentAndDerivativeOperatingAfterTax`, `UnrealizedGainLossOnInvestments`, `DebtAndEquitySecuritiesUnrealizedGainLoss` |
+
+The groups of the investment fund. All are open:
+
+| Group | Kind | Parent | Start |
+| ----- | ---- | ------ | ----- |
+| `fund-net-investment-income` | breakdown | `NetInvestmentIncome` | |
+| `fund-expenses` | breakdown | `FundExpenses` | |
+| `fund-net-income` | step | `NetIncome` | `NetInvestmentIncome` |
+| `investment-gains` | breakdown | `InvestmentGains` | |
+| `fund-assets` | breakdown | `Assets` | |
+| `fund-liabilities` | breakdown | `Liabilities` | |
+| `fund-operating-cash-flow` | step | `OperatingCashFlow` | `NetIncome` |
+
+- **Required concepts:** `InvestmentsAtFairValue`. 262 of 296 funds report it. The other 34 get a
+  `MissingRequired` finding.
+- **Net assets are `Equity`.** The row has the label "Net assets". A fund that reports only `AssetsNet` gets its `Equity` from
+  `Assets` less `Liabilities`. `AssetsNet` equals this difference in 169 of 180 filings. In the other 11, it differs, for
+  example by its scale (Runway Growth Finance) or its sign (Sixth Street Specialty Lending). So it is no alias of `Equity`.
+- **Expenses after the waiver come first.** The step from income to net investment income then holds in 127 of
+  155 filings. With `InvestmentIncomeInvestmentExpense` first, it holds in 96.
+- **`InterestAndDebtExpense`** joins the shared list of `OperatingInterestExpense`, after the elements of the bank. 37 funds
+  report it and none of the others. STA-1130 must check its effect on the other templates.
+- **No row for `Revenue`, `PretaxIncome`, or `OperatingIncome`.** 12 of 296 funds file `Revenues`. `fund-net-income` leads from
+  `NetInvestmentIncome` to `NetIncome`, so rule 4 of "Layout of a Template" leaves out the steps between
+  ([ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8).
+- **The purchases of a fund are operating cash flows.** Only 4 of 296 funds report an investing cash flow with an
+  amount. `fund-operating-cash-flow` joins the group `operating-cash-flow`, which has the same start.
+
+The checks of the investment fund:
+
+| Check | Relation | Holds in |
+| ----- | -------- | -------- |
+| `fund-net-investment-income` | `InvestmentIncome` less `FundExpenses` equals `NetInvestmentIncome` | 127 of 155 |
+| `fund-net-income` | the start, less the tax, plus the gains equals `NetIncome` | 160 of 195 |
+| `InvestmentsAtFairValue` | at most `Assets` | 262 of 262 |
+| `Borrowings` or its children | at most `Liabilities` | 151 of 151 |
+| `ManagementFees` | at most `FundExpenses` | 206 of 218 |
+
+`ManagementFees` gets no template check: a fund can report the fee before a waiver and its expenses after it.
+
+The median other share, with the method of the lender:
+
+| Total | Filings | Before | After | At most 25% after |
+| ----- | ------- | ------ | ----- | ----------------- |
+| `Assets` | 296 | 99% | 2% | 262 |
+| `Liabilities` | 273 | 100% | 8% | 155 |
+| `InvestingCashFlow` | 4 | 34% | not measurable | |
+| `FinancingCashFlow` | 224 | 1% | 1%, no new line | 167 |
+
+The members in million USD. The year of SPDR Gold Trust ends on 2025-09-30, the others on 2025-12-31:
+
+| Filing | `InvestmentIncome` | `FundExpenses` | `NetInvestmentIncome` | Tax | `InvestmentGains` | `NetIncome` |
+| ------ | ------------------ | -------------- | --------------------- | --- | ----------------- | ----------- |
+| Ares Capital | 3,052 | 1,594 | 1,458 | 43 | −116 | 1,299 |
+| Main Street Capital | 566.4 | 199.7 | 366.7 | – | 54.6 realized, 98.9 unrealized | 493.4 |
+| SPDR Gold Trust | – | 363.1 | −363.1 | – | 35,916.6 | 35,553.5 |
+
+| Filing | `InvestmentsAtFairValue` | `Assets` | `Borrowings` | `Liabilities` | Net assets | Per share (USD) |
+| ------ | ------------------------ | -------- | ------------ | ------------- | ---------- | --------------- |
+| Ares Capital | 29,484.8 | 31,235 | 15,991 | 16,917 | 14,318 | 19.94 |
+| Main Street Capital | 5,518.1 | 5,681.7 | 2,457.6 | 2,687.8 | 2,993.9 | 33.33 |
+| SPDR Gold Trust | 124,430.3 | 124,571.1 | – | 38.3 | 124,532.9 | 352.09 |
+
+The step holds for Ares Capital and SPDR Gold Trust. For Main Street Capital, the other line is −26.8 million USD: its
+taxes on income and on gains use an extension element and an element that no line holds.
+
+- **Known limit: `InvestmentIncomeNet`.** It is the second alias of `NetInvestmentIncome`. Of the 27 funds that report both
+  elements, 21 have two amounts. The second can be the income before the expenses. The alias counts only if the filing
+  does not report the first. That holds for 46 funds.
+- **Known limit: short periods.** A new fund reports a year of less than 12 months. The counts leave it out.
+- **Known limit: redemptions.** Commodity pools use extension elements for their redemptions payable, so this amount
+  stays in the other line of `Liabilities`.
+- **Known limit: gains before or after tax.** The lists hold elements of both kinds. The tax on gains lands in the
+  other line if the filer reports the gains before tax.
+
 #### Layout of a Template
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md) and

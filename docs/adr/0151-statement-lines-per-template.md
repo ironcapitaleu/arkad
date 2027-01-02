@@ -329,6 +329,34 @@ The counts are from the Notes archives `2020q1`, `2024q1`, `2025q1`, `2026_02`, 
 - **Not covered.** Voya Retirement files its interest and benefits under an extension concept. They stay in the other
   line.
 
+## Amendment 8: A Lender and a Fund Start From Another Line Than Revenue
+
+Date: 2027-01-02. Decided by the agent of [STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed
+2027-01-02. Reason: the templates `lender` and `investment_fund` of ADR 0142, Amendment 4, need lines, and `Revenue` has no fixed
+meaning in these filings.
+
+1. The step of a lender leads from `NetInterestIncome` to `PretaxIncome`. The step of an investment fund leads from
+   `NetInvestmentIncome` to `NetIncome`. Their layouts have no row for `Revenue`.
+2. Business development companies and commodity trusts share the template `investment_fund`.
+3. `Borrowings` holds the whole debt of both templates. Its parts count only if it has no value.
+
+The counts are from the latest 10-Ks of 113 active lenders and 296 active funds, in the SEC Financial Statement and Notes
+files of November 2025 to October 2026, read on 2027-01-01.
+
+| Option | Result |
+| ------ | ------ |
+| **Start from net interest income or net investment income (chosen)** | 78 lenders and 220 funds have the start |
+| Start from `Revenue` | 48 lenders and 12 funds file `Revenues`. In none of the 14 lenders that also file `InterestIncomeExpenseNet` do the two agree. In 2 of 22, `Revenues` equals the interest income |
+| **One template for all funds (chosen)** | The 101 commodity funds fill the same main lines. Their rows for borrowings stay empty |
+| Two templates for funds | A second layout that differs only in rows left out |
+| **`Borrowings` first, then its parts (chosen)** | The lines are more than `Liabilities` in 5 of 113 lenders. The other share is 16% |
+| Each debt line next to `LongTermDebt` | The lines are more than `Liabilities` in 23 of 113 lenders. The other share is 17% |
+
+- **Assumption.** Filers go on to tag net interest income. If the 35 lenders without it grow to more than half, the start is wrong.
+- **Consequence.** `statement_layout` must accept a step that starts below `Revenue`.
+- **Consequence.** The screener still reads `Revenue` as a fact, so its value for a lender can be gross or net.
+- **Consequence.** Captive finance arms such as Ford Credit show single lines without an other line, because they have no start.
+
 ## Options Considered
 
 Measured on 2026-12-23, on the 10-Ks of the Notes data sets of February, March, and June 2026

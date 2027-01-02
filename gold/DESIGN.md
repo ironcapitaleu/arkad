@@ -479,6 +479,12 @@ company with another template has `null`. "Every company" includes a company wit
 | `loans_to_deposits` | `LoansNet` over `Deposits` | `bank` |
 | `loss_ratio` | `PolicyholderBenefitsAndClaims` over `PremiumsEarned` | `insurer`, with the condition below |
 | `investment_income_share` | `NetInvestmentIncome` over `Revenue` | `insurer` |
+| `net_interest_income_to_assets` | `NetInterestIncome` over the mean of `Assets` at the period end and at the end 355 to 375 days earlier | `lender` |
+| `liabilities_to_equity` | `Liabilities` over `Equity` at the period end | `lender`, `investment_fund` |
+| `book_value_per_share` | `EquityAttributableToParent` minus `PreferredEquity`, over `SharesOutstanding`, at the period end | `lender` |
+| `net_asset_value_per_share` | the filed `NetAssetValuePerShare` at the period end | `investment_fund` |
+| `expense_ratio` | `FundExpenses` over the mean of `Equity`, with the two ends of `return_on_equity` | `investment_fund` |
+| `net_investment_income_yield` | `NetInvestmentIncome` over the same mean of `Equity` | `investment_fund` |
 
 - **Net revenue** is `NetInterestIncome` plus `NoninterestIncome`. The metrics do not read `Revenue`,
   because 21 of 313 banks report a `Revenues` that is not net revenue. A low value of the
@@ -492,6 +498,18 @@ company with another template has `null`. "Every company" includes a company wit
   value is `null` unless `UnpaidClaims` is at least 25% of `Liabilities` at the period end. In the
   10-Ks of fiscal year 2025, 52 insurers pass, and 40 with both inputs do not. Of the 52, only
   Presurance Holdings has a ratio above 0.8.
+- **The six metrics of a lender and of an investment fund** are decided for STA-1120. STA-1134 builds them, after the
+  lines of STA-1129 and STA-1130. A metric is `null` if an input is missing, with one exception: a missing
+  `PreferredEquity` counts as 0 in `book_value_per_share` if the company reports no `PreferredSharesOutstanding` above 0.
+  Gold never computes `net_asset_value_per_share`. The three metrics with a mean are rates of a year,
+  so the `quarterly` block has `null`, as for `return_on_equity`. If `Equity` is 0 or negative, `liabilities_to_equity`,
+  `expense_ratio`, and `net_investment_income_yield` are `null`.
+- **`liabilities_to_equity`, not debt to equity.** 23 of 113 lenders have no standard element for their
+  borrowings, and the debt of a securitization trust often has an extension element. `Liabilities` has a value in every
+  10-K of the 113. So the ratio is a little higher than debt to equity, and its definition is the same for each lender.
+- **`expense_ratio`** holds the interest on borrowings, because `FundExpenses` does. A fund with debt has a high value.
+- **`book_value_per_share`** subtracts the book value of the preferred stock. A filer such as AGNC can subtract the
+  liquidation preference in its own figure, so the two can differ.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
   version 5 also leaves the lines `GrossProfit` and `OperatingIncome` out of the file of a bank, in
   place of the rule above that the line keeps its value. The elements mean something else there
@@ -511,6 +529,27 @@ Examples from the 10-Ks for 2025:
 | Progressive | `loss_ratio` | 53,959 / 81,661 | 0.660768 |
 | Chubb | `loss_ratio` | 26,700 / 53,014 | 0.503641 |
 | MetLife | `investment_income_share` | 22,559 / 77,084 | 0.292655 |
+| Annaly | `net_interest_income_to_assets` | 1,135.5 / mean(135,609.8, 103,556.4) | 0.009496 |
+| AGNC | `net_interest_income_to_assets` | 675 / mean(115,077, 88,015) | 0.006647 |
+| OneMain | `net_interest_income_to_assets` | 4,183 / mean(27,388, 25,910) | 0.156966 |
+| Annaly | `liabilities_to_equity` | 119,449.9 / 16,159.9 | 7.391748 |
+| AGNC | `liabilities_to_equity` | 102,684 / 12,393 | 8.285645 |
+| OneMain | `liabilities_to_equity` | 23,987 / 3,401 | 7.052925 |
+| Annaly | `book_value_per_share` | (16,090.8 − 1,802.5) / 707.0 | 20.21 |
+| AGNC | `book_value_per_share` | (12,393 − 1,968) / 1,107.6 | 9.41 |
+| OneMain | `book_value_per_share` | 3,401 / 117.2 | 29.02 |
+| Ares Capital | `liabilities_to_equity` | 16,917 / 14,318 | 1.181520 |
+| Main Street Capital | `liabilities_to_equity` | 2,687.8 / 2,993.9 | 0.897759 |
+| SPDR Gold Trust | `liabilities_to_equity` | 38.3 / 124,532.9 | 0.000308 |
+| Ares Capital | `net_asset_value_per_share` | filed | 19.94 |
+| Main Street Capital | `net_asset_value_per_share` | filed | 33.33 |
+| SPDR Gold Trust | `net_asset_value_per_share` | filed | 352.09 |
+| Ares Capital | `expense_ratio` | 1,594 / mean(14,318, 13,355) | 0.115203 |
+| Main Street Capital | `expense_ratio` | 199.7 / mean(2,993.9, 2,797.8) | 0.068961 |
+| SPDR Gold Trust | `expense_ratio` | 363.1 / mean(124,532.9, 73,704.1) | 0.003663 |
+| Ares Capital | `net_investment_income_yield` | 1,458 / mean(14,318, 13,355) | 0.105373 |
+| Main Street Capital | `net_investment_income_yield` | 366.7 / mean(2,993.9, 2,797.8) | 0.126629 |
+| SPDR Gold Trust | `net_investment_income_yield` | −363.1 / mean(124,532.9, 73,704.1) | −0.003663 |
 
 `loss_ratio` of MetLife is `null`: its unpaid claims are 2% of its liabilities.
 
