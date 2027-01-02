@@ -160,7 +160,9 @@ statement, the income statement, the statement of comprehensive income, and the 
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
 such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
-another element. `find_unreported_lines` needs them to find an operating income under another element. `add_shared_amounts` needs them to find
+another element. `find_unreported_lines` needs them to find an operating income under another element. `find_unreported_cash` needs them to find
+free cash in a line with restricted cash. `add_balance_lines` needs them to see if the cash line holds restricted cash.
+`add_shared_amounts` needs them to find
 earnings per share that stand for the basic and the diluted amount
 ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)).
 

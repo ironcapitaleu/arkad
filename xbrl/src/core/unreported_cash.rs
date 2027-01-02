@@ -35,8 +35,8 @@ use super::taxonomy::registry::Registry;
 ///    to these totals. If one of these dates has no wider element, the filing proves nothing. At least one date has a wider element other than zero.
 ///
 /// The name of a line with restricted cash starts with [`BalanceLineRule::extra_word`]. A name or a label ends the proof if it has the
-/// word for cash before [`BalanceLineRule::extra_label_word`] or without it, or if it negates this word, as in `unrestricted`. So
-/// `Cash, restricted` also ends the proof, although it names no free cash.
+/// word for cash before [`BalanceLineRule::extra_label_word`] or without it. It also ends the proof if it negates this word, as in
+/// `unrestricted`. So `Cash, restricted` also ends the proof, although it names no free cash.
 ///
 /// A filing without a calculation linkbase proves nothing.
 #[must_use]
@@ -748,6 +748,27 @@ mod tests {
         let expected_result: Vec<Finding> = Vec::new();
 
         let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_label_negates_the_restriction_in_another_spelling() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+        let labels = [
+            "Restricted and nonrestricted cash",
+            "Restricted and non restricted cash",
+            "Restricted cash and cash not restricted",
+        ];
+
+        let expected_result: [Vec<Finding>; 3] = [Vec::new(), Vec::new(), Vec::new()];
+
+        let result = labels.map(|label| findings_with_labels(&facts, &sums, &[label]));
 
         assert_eq!(result, expected_result);
     }

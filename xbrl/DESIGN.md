@@ -2992,8 +2992,8 @@ amount. The proof has three parts (Amendment 2 of the same ADR):
   these dates has no closing cash, the filing proves nothing.
 
 The name of a line with restricted cash starts with `RestrictedCash`. A name or a label ends the proof if it has the word "cash"
-before "restricted" or without it, or if it negates "restricted", as in "unrestricted". So "Cash, restricted" also ends it, although
-it names no free cash.
+before "restricted" or without it. It also ends the proof if it negates "restricted", as in "unrestricted". So "Cash, restricted"
+also ends it, although it names no free cash.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and

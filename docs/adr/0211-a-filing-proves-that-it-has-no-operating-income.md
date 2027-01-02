@@ -96,17 +96,18 @@ Consequences:
 Date: 2027-01-02. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
 2027-01-02. Reason: some companies hold only cash that a contract ties to a purpose. Their empty cash counts as a gap.
 
-1. **The filing gives the proof.** All parts must hold:
+1. **The filing gives the proof.** Both parts must hold:
    - The filing names no other cash. No fact at an instant has an element that starts with `Cash` or is a part of the cash, such as the
      deposits in banks. The closing cash with restricted cash does not count. Apart from restricted cash, no line that the
      calculation linkbase adds to the total assets or the current assets has the word "cash" in its name.
    - At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding. If one of
      these dates has no closing cash, the filing proves nothing.
-   - The name of such a line starts with `RestrictedCash`. A name or a label ends the proof if it has the word "cash" before
-     "restricted" or without it, or if it negates "restricted", as in "unrestricted". So "Cash, restricted" also ends it, although it
-     names no free cash. A label such as "Restricted cash, cash and cash equivalents" does not end it. Its word order is the one of
-     "Restricted cash and cash equivalents". Neither Notes file has such a label.
-2. **The filing gets a reason, and no value.** A zero would say that the filer reports an amount, and it reports none.
+2. **A line is restricted cash by its name and its labels.** Its name starts with `RestrictedCash`. A name or a label ends the proof if it
+   has the word "cash" before "restricted" or without it. It also ends the proof if it negates "restricted", as in "unrestricted". So
+   "Cash, restricted" also ends it, although it names no free cash. A label such as "Restricted cash, cash and cash equivalents" does
+   not end it. Its word order is the one of "Restricted cash and cash equivalents". The Notes files `2026_02` and `2026_08` have no
+   such label.
+3. **The filing gets a reason, and no value.** A zero would say that the filer reports an amount, and it reports none.
 
 Measured on 2027-01-02 on the Notes files `2026_02` and `2026_08`. Six filings of four companies give the proof: Antero Resources
 (0001104659-26-013386), Sabine Pass Liquefaction (0001499200-26-000002 and 0001499200-26-000012), Cheniere Corpus Christi Holdings
