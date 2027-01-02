@@ -97,9 +97,9 @@ filed its annual report for 2025 a second time. The second report gives the effe
 
 **Consequences.**
 
-- The derived change in cash of HUYA for 2023, 2024, and 2025 now equals the change between the balances. For 2025 this holds in yuan
-  and in US dollars. So does the one of Fitness Champs for 2025. These are five values, and their five `RollForwardMismatch` findings go away.
+- Five derived changes in cash now equal the change between the balances. Four belong to HUYA: 2023, 2024, and 2025 in yuan, and 2025 in
+  US dollars. One belongs to Fitness Champs for 2025. Their five `RollForwardMismatch` findings go away.
 - The rule reads only the cash with restricted cash. If a filing reports its cash only as `CashAndCashEquivalentsAtCarryingValue`, the
   effect keeps its filed sign. Many filings before 2018 do this. The measurement holds no filings of those years.
 - The comparison read the exchange rate effect and the change in cash of each benchmark company. No score falls, and no correct figure changes.
-- `TRANSFORM_VERSION` goes to 95. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 96. Stored units get the values only after a full replay.
