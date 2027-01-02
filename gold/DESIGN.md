@@ -372,6 +372,10 @@ filing ([ADR 0142](../docs/adr/0142-industry-template-per-filing.md)):
 1. Take the annual reports of the company that have a template ("Coverage"). If none has one, take the quarterly filings that have one.
 2. The filing with the latest `period_of_report` counts. On a tie, the filing filed later counts.
 
+**Planned:** the template of a company changes only after two annual filings in a row agree (ADR 0142,
+Amendment 4). In step 2, the newest annual filing counts whose next older annual filing has the same
+template. If no two agree, the newest annual filing counts.
+
 Gold never replaces a missing template with `industrial`. If an annual filing has a template, the
 template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real_estate` from its
 10-K, although its 10-Q of 2026-11-06 has `industrial`.

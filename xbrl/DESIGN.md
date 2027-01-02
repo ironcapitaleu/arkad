@@ -3274,6 +3274,69 @@ pub struct Sum {
 - The upper limits exclude a filer that uses the element for something else. For example, some
   commodity funds tag an asset as `Deposits`.
 
+#### Planned Template Rules
+
+> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 4.
+> STA-1123 and STA-1124 build the rules. Until then, the seven rules above decide.
+
+16 rules replace the seven. Rules 4 to 6, 9, and 16 stay as they are. The first match wins.
+
+| Order | Name | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 2% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 |
+| 2 | `oil-gas-property` | `oil_gas` | `OilGasProperty` is at least 40% of `Assets`. Or `OilGasAndOtherProperty` is at least 40% of `Assets`, and the SIC code is 1311 |
+| 3 | `health-plan` | `health_plan` | The filing reports `AssetsCurrent`, and the SIC code is 6324 |
+| 4 | `classified` | `industrial` | As above |
+| 5 | `deposits` | `bank` | As above |
+| 6 | `policy-liabilities` | `insurer` | As above |
+| 7 | `broker-assets` | `broker_dealer` | As above. Or `PayablesToCustomers` is at least 10% of `Liabilities`, and the SIC code is 6200 to 6299 but not 6221 or 6282 |
+| 8 | `real-estate` | `real_estate` | As above |
+| 9 | `insurance-carrier` | `insurer` | As above |
+| 10 | `lender-assets` | `lender` | `LoansAndDebtSecurities` is at least 40% of `Assets`, and the SIC code is 6100 to 6799 |
+| 11 | `investment-fund` | `investment_fund` | `InvestmentOwnedAtFairValue` is at least 50% of `Assets`. Or `AssetsNet` is 50% to 101% of `Assets`. Or the filing reports `NetAssetValuePerShare`. Or the SIC code is 6221 |
+| 12 | `bank-industry` | `bank` | The SIC code is 6000 to 6099 |
+| 13 | `lender-industry` | `lender` | The SIC code is 6111, 6141, 6153, 6159, or 6162. Or the filing reports a `LenderSignal`, and the SIC code is 6199, 6500, or 6798 |
+| 14 | `asset-manager` | `asset_manager` | The SIC code is 6211 or 6282 |
+| 15 | `real-estate-industry` | `real_estate` | The SIC code is 6798 |
+| 16 | `default` | `industrial` | Always |
+
+- **Before `classified`.** Utilities, oil and gas companies, and health plans report current assets,
+  so rules 1 to 3 run first.
+- **SIC code 4922.** It names gas pipelines. Williams has regulatory balances of 3% of its assets, and
+  its statements are those of a pipeline company. The range also leaves out waste companies, whose code is 4953.
+- **10% without a utility code.** MDU Resources has the SIC code 1400 and 19%. Enbridge has 7% and
+  stays `industrial`. The range leaves out banks that use a regulatory element for their capital.
+- **101%.** `AssetsNet` of a small acquisition in a note lies below 50%. The upper limit leaves out a
+  value that belongs to another entity.
+
+| Measure | Sum |
+| ------- | --- |
+| `RegulatoryBalances` | The optional parts `RegulatoryAssets` else `RegulatoryAssetsNoncurrent`, `RegulatoryAssetsCurrent`, `RegulatoryLiabilities` else `RegulatoryLiabilityNoncurrent`, and `RegulatoryLiabilityCurrent` |
+| `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
+| `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
+| `LoansAndDebtSecurities` | The sum of the optional parts of the next table |
+
+| Part of `LoansAndDebtSecurities` | Elements, the first one with a value counts |
+| -------------------------------- | ------------------------------------------- |
+| Loans | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet`, `MortgageLoansOnRealEstateCommercialAndConsumerNet`, `MortgageLoansOnRealEstate`, `LoansReceivableFairValueDisclosure`, `NotesReceivableGross` |
+| Loans held for sale | `LoansReceivableHeldForSaleNetNotPartOfDisposalGroup`, `LoansReceivableHeldForSaleAmount`, `MortgagesHeldForSaleFairValueDisclosure`, `LoansHeldForSaleFairValueDisclosure` |
+| Advances | `FederalHomeLoanBankAdvances` |
+| Securities available for sale | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities`, `MortgageBackedSecuritiesAvailableForSaleFairValueDisclosure` |
+| Mortgage securities | `FinancialInstrumentsOwnedMortgagesMortgageBackedAndAssetBackedSecuritiesAtFairValue` |
+| Securities held to maturity | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
+
+A `LenderSignal` is a value of one of these elements: `InterestIncomeExpenseNet`,
+`InterestIncomeOperating`, `InterestAndDividendIncomeOperating`,
+`InterestAndFeeIncomeLoansAndLeases`, `InterestAndFeeIncomeLoansCommercial`,
+`InterestAndFeeIncomeLoansCommercialAndResidentialRealEstate`, or
+`ServicingAssetAtFairValueAmount`.
+
+**New test.** `TemplateTest::Reported` reads one instant in the currency of `Assets`.
+`NetAssetValuePerShare` has a unit per share, and interest income has a duration. So `TemplateTest`
+gets the variant `ReportedAny(Vec<ConceptName>)`. It holds if one of the concepts has a value that ends at
+the balance sheet date, in any unit. `PayablesToCustomers`, `InvestmentOwnedAtFairValue`, and `AssetsNet` are measures of
+their one element.
+
 #### Measures
 
 A filing can report one amount under several elements. `A` else `B` takes `B` only if `A` has no
