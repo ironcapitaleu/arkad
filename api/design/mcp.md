@@ -280,6 +280,22 @@ The main lines are `Revenue`, `GrossProfit`, `OperatingIncome`, `NetIncome`,
 `EarningsPerShareDiluted`, `OperatingCashFlow`, `CapitalExpenditures`, `free_cash_flow`, `Assets`,
 and `Equity`.
 
+> **Status:** the next paragraph is planned. It holds from version 6 of the company file on, and STA-1235 adds it to the
+> API. The API reads only version 4 today, and it does not read the field `template`.
+>
+> STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
+> accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
+> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
+> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+> STA-1134.
+
+For a company with the template `broker_dealer`, `NetRevenue` takes the place of `Revenue`, and the main lines leave out
+`GrossProfit` and `OperatingIncome`. Its company file holds
+none of the three, and no `CostOfRevenue`
+([`gold/DESIGN.md`](../../gold/DESIGN.md), "Metrics of Each Template"). If a call names one of
+the four, the answer is the error for an unknown line, which names `NetRevenue`.
+
 ```json
 { "company": "AAPL", "periods": 2, "lines": ["Revenue", "gross_margin"] }
 ```
