@@ -95,3 +95,16 @@ The flag of the tree stays as it is, and the checks still read it.
 | B: a third value of `zero_if_absent` | The placement of a concept knows no values of a company, so the derivation needs the same condition |
 
 **Consequence.** A third exception, or one that the checks also need, reopens the decision.
+
+## Amendment 2 (2027-01-02): A Third Exception in the Derivation
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2027-01-02.
+
+**Reason.** A filer can translate only some lines into a second currency. A child with a filed value only in another unit is not zero
+([ADR 0221](0221-a-closed-group-derives-in-each-currency.md), decision 2).
+
+**Decision.** `core::closed_group` holds this exception too, for the reason of option A in Amendment 1. The flag of the tree stays
+as it is. The checks still count the child as zero, because a check gives no value.
+
+**Consequence.** A check can report a `RollUpMismatch` in the second currency if the filer did not translate such a child. An exception that the checks
+also need reopens the decision.

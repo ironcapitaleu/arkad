@@ -579,7 +579,7 @@ rule_texts AS (
     STRUCT(
       'us-gaap/proven-part/pretax-income@2',
       'Income before income taxes, without equity method investments that the company reports after the tax',
-      'The filing reports no total. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
+      'The filing reports no total, or only a note shows one. The calculation of its income statement subtracts the income tax from this line. If the calculation lists other income before the tax, the label of the line shows that this income comes after the tax.'
     ),
     STRUCT(
       'us-gaap/reversed-sign/pretax-income@1',
