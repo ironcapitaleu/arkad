@@ -62,7 +62,8 @@ pub struct CallWeight(pub NonZeroU32);
 ///
 /// A call that a limit rejects never reaches the handler. It gets [`ApiError::QuotaExceeded`]
 /// for the day window, or [`ApiError::RateLimited`] for the minute window, with `Retry-After`
-/// set to the `t` of that window.
+/// set to the `t` of that window. If the call counts more than 1 and the window has calls left, it
+/// gets [`ApiError::InvalidParameter`] instead, because a call that counts less can succeed now.
 ///
 /// If the request holds a [`CallSource`], the [`SourceUsageStore`] counts the call too, also one that a
 /// limit rejects. That count runs at the same time as the handler, and the response waits for it for
@@ -131,12 +132,28 @@ pub async fn enforce_quota(
         }
         QuotaDecision::Rejected { window, state } => {
             source_count.await;
-            (rejection(window, &state, &path)?.into_response(), state)
+            let calls_left = match window {
+                Window::Day => limits.daily_limit.get().saturating_sub(state.day_calls),
+                Window::Minute => limits.minute_limit.get().saturating_sub(state.minute_calls),
+            };
+            let response = if weight > CALL_WEIGHT && calls_left > 0 {
+                TOO_FEW_CALLS_LEFT.into_response()
+            } else {
+                rejection(window, &state, &path)?
+            };
+            (response, state)
         }
     };
     insert_rate_limit_headers(response.headers_mut(), &limits, &state);
     Ok(response)
 }
+
+/// The error of a call that counts more than the calls left, if at least one call is left. A call
+/// that counts less can still succeed.
+const TOO_FEW_CALLS_LEFT: ApiError = ApiError::InvalidParameter {
+    parameter: "body",
+    reason: "The message counts as more calls than the account has left now. Each company counts as one call, so ask for fewer companies. The RateLimit header names the calls left.",
+};
 
 /// Returns `true` if `limits` allow a call of `weight` in windows without another call.
 fn can_allow(limits: &CallLimits, weight: NonZeroU32) -> bool {

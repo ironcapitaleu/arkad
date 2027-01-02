@@ -40,8 +40,8 @@ const NOTIFICATION_PREFIX: &str = "notifications/";
 /// notifications. Every other message counts, including one whose body is not a single message, so
 /// a new method is never free by accident.
 ///
-/// A message counts once, or once for each company in the input `companies`. The [`CallWeight`] of the
-/// request tells the tool how many companies the quota counted.
+/// A message counts once, or once for each company in the input `companies` of
+/// `get_financials`. The [`CallWeight`] of the request tells the tool how many companies the quota counted.
 ///
 /// Only a `POST` holds a message. A request with another HTTP method goes on without a count.
 ///
@@ -91,8 +91,8 @@ fn is_free(body: &[u8]) -> bool {
 
 /// Returns the number of entries in the input `companies` of a call of `get_financials`, [`MAX_COMPANIES`] at most.
 ///
-/// Returns [`CALL_WEIGHT`] for every other message, such as a call of another tool or one that names a key twice. The tool then
-/// refuses a list with more than one company.
+/// Returns [`CALL_WEIGHT`] for every other message. If a call of `get_financials` names a key twice,
+/// the tool refuses a list with more than one company.
 fn weight(body: &[u8]) -> CallWeight {
     #[derive(Deserialize)]
     struct Message {

@@ -27,7 +27,7 @@ flowchart TB
     K -->|yes| T{"Is the message<br/>a protocol call?"}
     T -->|"yes: start, ping, tool list"| P["Answer of the protocol"]
     T -->|"no"| Q{"Below the quota?"}
-    Q -->|no| E2["429, or 400 for a list longer than<br/>a limit of the plan. No tool runs"]
+    Q -->|no| E2["429, or 400 if a shorter list<br/>can succeed. No tool runs"]
     Q -->|yes| M{"Is it a tool call?"}
     M -->|no| E3["Error of the protocol"]
     M -->|yes| R["Tool"]
@@ -355,6 +355,8 @@ again with them only.
   the tool. If a message names the list twice, the tool gives an error and no figures.
 - **If the list is longer than the limit per minute or per day of the plan, the client gets `400`.** A later call
   cannot succeed either, so the answer is not `429`. It costs nothing.
+- **If the list is longer than the calls left, the client gets `400` too.** A shorter list can succeed now,
+  and the header `RateLimit` names the calls left. If no call is left, the client gets `429`.
 - **A list asks for 600 figures at most:** companies times lines times periods. Ten companies with
   the main lines and 5 periods are 500.
 - **An error for the whole call**, such as 13 periods, comes once and not per company. The call still

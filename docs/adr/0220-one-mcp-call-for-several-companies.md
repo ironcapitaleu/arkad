@@ -48,8 +48,9 @@ which companies have figures.
 - A list saves steps of the client, and no calls of the quota.
 - A caller can copy our data with fewer messages. The limits per day and per minute still hold per
   company.
-- A list that is longer than the limit per minute can never succeed. The client gets `400` and not
-  `429`, so it does not wait.
+- A list that is longer than the limit per minute or per day can never succeed. The client gets `400`
+  and not `429`, so it does not wait. A list that is longer than the calls left gets `400` too, because a
+  shorter list can succeed now.
 - A list with an error for the whole call, such as 13 periods, costs one call per company.
 
 ## Open Questions
