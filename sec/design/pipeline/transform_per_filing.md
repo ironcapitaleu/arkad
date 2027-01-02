@@ -576,7 +576,7 @@ pub struct FilingRows {
   ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 60 or later holds these
   values. A unit of an older version has the zero until a full replay writes the unit again.
 - An exact value that lies on a half agrees with the value rounded to the even digit and with the one rounded away from zero
-  ([ADR 0219](../../../docs/adr/0219-a-half-rounds-in-both-ways.md)). A unit of `transform_version` 88 or later holds the
+  ([ADR 0219](../../../docs/adr/0219-a-half-rounds-in-both-ways.md)). A unit of `transform_version` 89 or later holds the
   figures that this rule fills. A unit of an older version has no value there, until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of

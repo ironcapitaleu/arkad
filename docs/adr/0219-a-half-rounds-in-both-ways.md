@@ -53,7 +53,7 @@ Measured on 2027-01-01 with the transform of the Notes files `2026_02`, `2026_05
 - A rule can also use the new agreement to confirm a value. Three values keep their amount and get the rule ID of a confirmed one.
 - Two values that differ by a half and have another cause than rounding now agree too. Their difference is at most half a unit of the
   less precise one.
-- `TRANSFORM_VERSION` goes to 88. The next series run computes each company again, so the comparisons across filings change then. The
+- `TRANSFORM_VERSION` goes to 89. The next series run computes each company again, so the comparisons across filings change then. The
   60 values need a full replay.
 - The counts above cover the values of each filing, not the series. In the three files, 4,618 pairs of filings report different amounts
   for one value. Seven of these pairs agree only with the new rule. None of the seven has a confirmed value, so the newest amount stays
