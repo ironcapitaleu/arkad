@@ -84,6 +84,10 @@ impl RuleId {
     /// `us-gaap/entity-sum/cash-and-equivalents@1`. A value with a scope gives way to a filed total.
     pub const ENTITY_SUM_KIND: &'static str = "entity-sum";
 
+    /// The kind of a rule that places a line next to a balance, if the balance leaves the line out, as in
+    /// `us-gaap/outside-line/deposits-outside-cash@1`. Its value counts as a filed total.
+    pub const OUTSIDE_LINE_KIND: &'static str = "outside-line";
+
     /// The kind of a rule that takes the amount per share of one class of shares, as in
     /// `us-gaap/share-class/earnings-per-share-diluted@2`. Its value has a scope, so it gives way to a filed total.
     pub const SHARE_CLASS_KIND: &'static str = "share-class";

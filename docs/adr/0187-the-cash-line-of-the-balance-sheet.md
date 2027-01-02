@@ -272,6 +272,6 @@ not committed.
 
 **Consequences.**
 
-- `TRANSFORM_VERSION` goes to 88. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 89. Stored units get the values only after a full replay.
 - `mirror_filed_amounts` in gold holds no amount with dimensions. So the company file shows the value, but it does not name the filed
   facts behind it.

@@ -33,7 +33,7 @@ use crate::core::rule::RuleId;
 use crate::core::scope::Scope;
 use crate::core::taxonomy::Taxonomy;
 use crate::core::taxonomy::balance_line::{
-    BalanceLineRule, BalanceLineRules, ClosingBalance, EntitySplit,
+    BalanceLineRule, BalanceLineRules, ClosingBalance, EntitySplit, OutsideLine,
 };
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
@@ -750,6 +750,13 @@ fn cash_balance_line() -> BalanceLineRule {
             line: concept(US_GAAP_FAMILY, "CashAndDueFromBanks"),
             others: concepts(mappings::OTHER_CASH_LINES_OF_A_BANK),
             closings: concepts(mappings::CLOSING_CASH),
+            outside: OutsideLine {
+                rule: RuleId::from_str(mappings::DEPOSITS_OUTSIDE_CASH_RULE)
+                    .expect("Given a rule ID of the definitions, the parse should always succeed"),
+                line: concept(US_GAAP_FAMILY, "InterestBearingDepositsInBanks"),
+                inside: BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+                outside: BalanceSheetConcept::DepositsOutsideCash.element(),
+            },
         }),
     }
 }

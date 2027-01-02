@@ -15,14 +15,15 @@
 //! 8. The flow parts.
 //! 9. The closing balance.
 //! 10. The balance line.
-//! 11. The entity split.
-//! 12. The shared amount.
-//! 13. The value per class of shares.
-//! 14. The line sum.
-//! 15. The filed sum.
-//! 16. The share total.
-//! 17. The share places.
-//! 18. The cadence filter with the filing.
+//! 11. The outside line.
+//! 12. The entity split.
+//! 13. The shared amount.
+//! 14. The value per class of shares.
+//! 15. The line sum.
+//! 16. The filed sum.
+//! 17. The share total.
+//! 18. The share places.
+//! 19. The cadence filter with the filing.
 //!
 //! The first rule can take the member of the filer off a fact. The output still names each fact by its key as
 //! filed, with the member.
@@ -52,7 +53,7 @@ use xbrl::adapter::edgar::registrant::FilerFacts;
 use xbrl::core::alias::resolve_aliases;
 use xbrl::core::balance_line::add_balance_lines;
 use xbrl::core::cadence_filter::keep_by_cadence;
-use xbrl::core::closing_balance::add_closing_balances;
+use xbrl::core::closing_balance::{add_closing_balances, move_outside_lines};
 use xbrl::core::dedup::more_precise;
 use xbrl::core::entity_split::add_split_lines;
 use xbrl::core::filed_sum::add_filed_sums;
@@ -115,8 +116,8 @@ impl StandardizeFiling {
 #[async_trait]
 impl State for StandardizeFiling {
     /// Reads the facts of the filer. Runs the dedup, the resolution of aliases, the proven part, the wrong sign, the zero revenue,
-    /// the equity of the parent, the flow parts, the closing balance, the balance line, the entity split, the shared amount, the value per
-    /// class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
+    /// the equity of the parent, the flow parts, the closing balance, the balance line, the outside line, the entity split, the shared amount,
+    /// the value per class of shares, the line sum, the filed sum, the share total, the share places, and the cadence filter. Then
     /// assigns the industry template, finds the lines that the filing does not report, and stores the [`StandardizedFiling`].
     ///
     /// # Errors
@@ -158,7 +159,8 @@ impl State for StandardizeFiling {
             &self.input.line_labels,
             registry,
         );
-        let split = add_split_lines(lined, &copies, &self.input.filed_sums, registry);
+        let moved = move_outside_lines(lined, &copies, registry);
+        let split = add_split_lines(moved, &copies, &self.input.filed_sums, registry);
         let shared = add_shared_amounts(split, &copies, &self.input.line_labels, registry);
         let classed = add_class_values(shared, &copies, registry);
         let summed = add_line_sums(classed, &copies, registry);
@@ -998,6 +1000,38 @@ mod tests {
         let expected_result = vec!["us-gaap/closing-balance/cash-and-equivalents@1".to_owned()];
 
         let result = cash_rules_of(input).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_move_the_deposits_out_of_the_cash_when_the_closing_cash_of_a_bank_leaves_them_out()
+     {
+        let facts = vec![
+            instant("CashAndDueFromBanks", "40"),
+            instant("InterestBearingDepositsInBanks", "900"),
+            instant(
+                "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                "40",
+            ),
+        ];
+        let input = quarterly_report("6022", facts);
+
+        let expected_result = vec![BalanceSheetConcept::DepositsOutsideCash.element()];
+
+        let result: Vec<CanonicalElementKind> = output_of(input)
+            .await
+            .candidates
+            .into_iter()
+            .map(|candidate| candidate.concept)
+            .filter(|concept| {
+                [
+                    BalanceSheetConcept::InterestBearingDepositsInBanks.element(),
+                    BalanceSheetConcept::DepositsOutsideCash.element(),
+                ]
+                .contains(concept)
+            })
+            .collect();
 
         assert_eq!(result, expected_result);
     }

@@ -1,12 +1,12 @@
 ---
 source: xbrl/src/core/elements/
-last-verified: 2026-12-23
+last-verified: 2027-01-01
 update-frequency: on-code-change
 ---
 
 # Standard Concepts
 
-These are the 128 standard concepts the system resolves to. `CanonicalElementKind` nests them by
+These are the 129 standard concepts the system resolves to. `CanonicalElementKind` nests them by
 statement and disclosure:
 
 - `CanonicalElementKind::Statement(StatementConcept)`: `BalanceSheetConcept`,
@@ -61,6 +61,7 @@ Each value is an instant.
 | AccumulatedOtherComprehensiveIncome | `equity-attributable-to-parent`, +1 |
 | CashAndDueFromBanks | `bank-cash`, +1 |
 | InterestBearingDepositsInBanks | `bank-cash`, +1 |
+| DepositsOutsideCash | `bank-assets`, +1 |
 | AvailableForSaleSecurities | `bank-assets`, +1 |
 | HeldToMaturitySecurities | `bank-assets`, +1 |
 | LoansNet | `bank-assets`, +1 |
