@@ -1,21 +1,25 @@
 //! # Wrong Sign
 //!
-//! Provides [`reverse_wrong_signs`], which reverses the sign of a pretax income that the other lines of the filing contradict.
+//! Provides [`reverse_wrong_signs`], which reverses the sign of a pretax income or of an effect of exchange rates that the other
+//! lines of the filing contradict.
 //!
 //! Some filers report a loss before the income tax in a note as a positive amount, such as "Loss before taxes on income". The
-//! income statement then shows the same amount as a loss.
+//! income statement then shows the same amount as a loss. Some filers also report a gain from exchange rates in the cash flow
+//! statement as a loss, or the other way round.
 
 use std::collections::BTreeMap;
 
 use bigdecimal::{BigDecimal, Signed, Zero};
+use jiff::civil::Date;
 
 use super::alias::FilingCandidates;
 use super::candidate::{Candidate, CandidateValue};
 use super::check_tolerance::exceeds_basis_points;
 use super::confidence::Confidence;
-use super::elements::{CanonicalElementKind, IncomeStatementConcept};
+use super::elements::{CanonicalElementKind, CashFlowConcept, IncomeStatementConcept};
 use super::fact::Decimals;
 use super::filed_sum::{PeriodKey, half_unit};
+use super::period::Period;
 use super::rule::RuleId;
 
 const OPERATING_INCOME: CanonicalElementKind = IncomeStatementConcept::OperatingIncome.element();
@@ -24,9 +28,18 @@ const INCOME_TAX: CanonicalElementKind = IncomeStatementConcept::IncomeTaxExpens
 const NET_INCOME: CanonicalElementKind = IncomeStatementConcept::NetIncome.element();
 const NET_INCOME_OF_THE_PARENT: CanonicalElementKind =
     IncomeStatementConcept::NetIncomeAttributableToParent.element();
+const EXCHANGE_RATE_EFFECT: CanonicalElementKind = CashFlowConcept::ExchangeRateEffect.element();
+const NET_CHANGE_IN_CASH: CanonicalElementKind = CashFlowConcept::NetChangeInCash.element();
+const CASH: CanonicalElementKind = CashFlowConcept::CashAndRestrictedCash.element();
 
-/// The largest gap between the net income and the reversed pretax income less the tax, in basis points of the pretax
-/// income: 1%.
+/// The cash flows of the three activities.
+const FLOWS: [CanonicalElementKind; 3] = [
+    CashFlowConcept::OperatingCashFlow.element(),
+    CashFlowConcept::InvestingCashFlow.element(),
+    CashFlowConcept::FinancingCashFlow.element(),
+];
+
+/// The largest gap that the reversed value can leave, in basis points of this value: 1%.
 ///
 /// The rounding alone can allow more. For example, Dana gives its amounts for March 2025 in tens of millions, and its net
 /// income holds a discontinued operation (0001437749-26-017296).
@@ -35,9 +48,9 @@ const LARGEST_GAP_BASIS_POINTS: u32 = 100;
 /// The lines of one period. `None` marks a conflict.
 type Lines = BTreeMap<CanonicalElementKind, Option<Amount>>;
 
-/// Reverses the sign of each pretax income that the operating income and the net income of the filing contradict.
+/// Reverses the sign of each pretax income and of each effect of exchange rates that the other lines of the filing contradict.
 ///
-/// Only values without dimensions count. The sign changes if all of these hold in one period and unit:
+/// Only values without dimensions count. The sign of a pretax income changes if all of these hold in one period and unit:
 ///
 /// 1. The operating income and the net income both have the other sign.
 /// 2. The reversed pretax income less the income tax is the net income, within the rounding of the three values and within 1% of
@@ -50,6 +63,18 @@ type Lines = BTreeMap<CanonicalElementKind, Option<Amount>>;
 /// For example, Arbe Robotics reports 46,421 thousand USD in a note for 2025, next to an operating loss of 48,205 thousand
 /// and a net loss of 46,421 thousand (0001213900-26-035653).
 ///
+/// The sign of an effect of exchange rates changes if all of these hold in one period and unit:
+///
+/// 1. The filing reports the three cash flows, and the cash and restricted cash at the start and at the end of the period.
+/// 2. The cash flows plus the reversed effect are the change between the two balances, within the rounding of these values
+///    and within 1% of the effect.
+/// 3. The cash flows plus the filed effect are not this change, also within the rounding.
+/// 4. A filed net change in cash is the change between the two balances, within the rounding. If the filing reports none, only the
+///    balances decide.
+///
+/// For example, HUYA reports an effect of -7,685 thousand CNY for 2024. Its cash flows add up to 668,147 thousand, and its cash grows
+/// by 675,832 thousand (0001104659-26-048944).
+///
 /// The candidate gets the confidence [`Confidence::Derived`]. Its rule gets the kind [`RuleId::REVERSED_SIGN_KIND`].
 #[must_use]
 pub fn reverse_wrong_signs(resolved: FilingCandidates) -> FilingCandidates {
@@ -59,13 +84,7 @@ pub fn reverse_wrong_signs(resolved: FilingCandidates) -> FilingCandidates {
     } = resolved;
     let periods = lines_by_period(&candidates);
     for candidate in &mut candidates {
-        let has_wrong_sign = candidate.concept == PRETAX_INCOME
-            && candidate.dimensions.is_empty()
-            && periods
-                .get(&PeriodKey::of_candidate(candidate))
-                .and_then(contradicts_the_pretax_income)
-                .unwrap_or(false);
-        if has_wrong_sign {
+        if candidate.dimensions.is_empty() && has_wrong_sign(candidate, &periods).unwrap_or(false) {
             reverse(candidate);
         }
     }
@@ -75,7 +94,17 @@ pub fn reverse_wrong_signs(resolved: FilingCandidates) -> FilingCandidates {
     }
 }
 
-/// Returns the lines that [`contradicts_the_pretax_income`] reads.
+/// Returns `true` if the other lines of `periods` contradict the sign of `candidate`, or `None` if they cannot decide.
+fn has_wrong_sign(candidate: &Candidate, periods: &BTreeMap<PeriodKey, Lines>) -> Option<bool> {
+    let key = PeriodKey::of_candidate(candidate);
+    match candidate.concept {
+        PRETAX_INCOME => contradicts_the_pretax_income(periods.get(&key)?),
+        EXCHANGE_RATE_EFFECT => contradicts_the_exchange_rate_effect(&key, periods),
+        _ => None,
+    }
+}
+
+/// Returns the lines that [`has_wrong_sign`] reads.
 fn lines_by_period(candidates: &[Candidate]) -> BTreeMap<PeriodKey, Lines> {
     let mut periods: BTreeMap<PeriodKey, Lines> = BTreeMap::new();
     let lines = [
@@ -84,11 +113,14 @@ fn lines_by_period(candidates: &[Candidate]) -> BTreeMap<PeriodKey, Lines> {
         INCOME_TAX,
         NET_INCOME,
         NET_INCOME_OF_THE_PARENT,
+        EXCHANGE_RATE_EFFECT,
+        NET_CHANGE_IN_CASH,
+        CASH,
     ];
-    for candidate in candidates
-        .iter()
-        .filter(|candidate| lines.contains(&candidate.concept) && candidate.dimensions.is_empty())
-    {
+    for candidate in candidates.iter().filter(|candidate| {
+        (lines.contains(&candidate.concept) || FLOWS.contains(&candidate.concept))
+            && candidate.dimensions.is_empty()
+    }) {
         periods
             .entry(PeriodKey::of_candidate(candidate))
             .or_default()
@@ -115,6 +147,49 @@ fn contradicts_the_pretax_income(lines: &Lines) -> Option<bool> {
             && pretax.has_other_sign_than(net)
             && gap <= rounding
             && !exceeds_basis_points(&gap, &pretax.value.abs(), LARGEST_GAP_BASIS_POINTS),
+    )
+}
+
+/// Returns `true` if the cash at the start and at the end of the period of `key` shows that the effect of exchange rates has the
+/// wrong sign. Returns `None` if a line is missing or has a conflict.
+fn contradicts_the_exchange_rate_effect(
+    key: &PeriodKey,
+    periods: &BTreeMap<PeriodKey, Lines>,
+) -> Option<bool> {
+    let lines = periods.get(key)?;
+    let effect = lines.get(&EXCHANGE_RATE_EFFECT)?.as_ref()?;
+    let cash_at = |end: Date| {
+        let balance = PeriodKey {
+            period: Period::Instant { end },
+            ..key.clone()
+        };
+        periods.get(&balance)?.get(&CASH)?.as_ref()
+    };
+    let closing = cash_at(key.period.end())?;
+    let opening = cash_at(key.period.start()?.yesterday().ok()?)?;
+    let change = &closing.value - &opening.value;
+    let rounding_of_the_change = &closing.rounding + &opening.rounding;
+    // The part of the change that the cash flows leave to the effect.
+    let mut rest = change.clone();
+    let mut rounding = &effect.rounding + &rounding_of_the_change;
+    for concept in FLOWS {
+        let flow = lines.get(&concept)?.as_ref()?;
+        rest -= &flow.value;
+        rounding += &flow.rounding;
+    }
+    let fits_the_filed_change = match lines.get(&NET_CHANGE_IN_CASH) {
+        Some(filed) => {
+            let filed = filed.as_ref()?;
+            (&filed.value - &change).abs() <= &filed.rounding + &rounding_of_the_change
+        }
+        None => true,
+    };
+    let gap = (&rest + &effect.value).abs();
+    Some(
+        fits_the_filed_change
+            && (&rest - &effect.value).abs() > rounding
+            && gap <= rounding
+            && !exceeds_basis_points(&gap, &effect.value.abs(), LARGEST_GAP_BASIS_POINTS),
     )
 }
 
@@ -178,6 +253,8 @@ mod tests {
 
     const REVERSED: &str = "us-gaap/reversed-sign/pretax-income@1";
     const AS_FILED: &str = "us-gaap/alias/pretax-income@1";
+    const EFFECT_REVERSED: &str = "us-gaap/reversed-sign/exchange-rate-effect@1";
+    const EFFECT_AS_FILED: &str = "us-gaap/part/exchange-rate-effect@1";
 
     /// Returns the candidate `concept` = `amount`, rounded to `decimals`.
     fn line(concept: CanonicalElementKind, amount: &str, decimals: i32) -> Candidate {
@@ -467,6 +544,155 @@ mod tests {
         let expected_result = pretax_income("blocked", AS_FILED);
 
         let result = pretax_income_in(&reversed(candidates));
+
+        assert_eq!(result, expected_result);
+    }
+
+    /// Returns the cash of `amount` on `end`.
+    fn cash_on(end: Date, amount: &str) -> Candidate {
+        Candidate {
+            period: Period::Instant { end },
+            ..line(CASH, amount, -3)
+        }
+    }
+
+    /// Returns the cash flows and the cash of HUYA for 2024 in CNY, 0001104659-26-048944, with an effect of exchange rates of
+    /// `effect`. The year of the fixture starts on 2023-10-01.
+    fn huya(effect: &str) -> Vec<Candidate> {
+        vec![
+            Candidate {
+                rule: RuleId::from_str(EFFECT_AS_FILED).expect(
+                    "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+                ),
+                ..line(EXCHANGE_RATE_EFFECT, effect, -3)
+            },
+            line(FLOWS[0], "94283000", -3),
+            line(FLOWS[1], "3678535000", -3),
+            line(FLOWS[2], "-3104671000", -3),
+            cash_on(date(2023, 9, 30), "530110000"),
+            cash_on(date(2024, 9, 28), "1205942000"),
+        ]
+    }
+
+    /// Returns the value and the rule of the first candidate after the rule ran on `candidates`. This is the effect of exchange rates.
+    fn effect_after(candidates: Vec<Candidate>) -> (String, String) {
+        let effect = &reversed(candidates).candidates[0];
+        let value = match &effect.value {
+            CandidateValue::Reported { value, .. } => value.to_plain_string(),
+            CandidateValue::Blocked => "blocked".to_owned(),
+        };
+        (value, effect.rule.to_string())
+    }
+
+    fn effect(value: &str, rule: &str) -> (String, String) {
+        (value.to_owned(), rule.to_owned())
+    }
+
+    #[test]
+    fn should_reverse_the_exchange_rate_effect_when_the_two_balances_contradict_it() {
+        let candidates = huya("-7685000");
+
+        let expected_result = effect("7685000", EFFECT_REVERSED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_it_gives_the_change_between_the_balances() {
+        let candidates = huya("7685000");
+
+        let expected_result = effect("7685000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_neither_sign_gives_the_change_between_the_balances()
+     {
+        let mut candidates = huya("-7685000");
+        candidates[5] = cash_on(date(2024, 9, 28), "1205952000");
+
+        let expected_result = effect("-7685000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_both_signs_lie_within_the_rounding() {
+        let mut candidates = huya("-1000");
+        candidates[5] = cash_on(date(2024, 9, 28), "1198258000");
+
+        let expected_result = effect("-1000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_the_gap_is_larger_than_1_percent() {
+        // Pluri for March 2026, 0001213900-26-056586. Another line of its filing holds the effect, 26 thousand USD.
+        let mut candidates = huya("-25000");
+        candidates[5] = cash_on(date(2024, 9, 28), "1198283000");
+
+        let expected_result = effect("-25000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_the_filed_change_in_cash_contradicts_the_balances()
+    {
+        let mut candidates = huya("-7685000");
+        candidates.push(line(NET_CHANGE_IN_CASH, "660462000", -3));
+
+        let expected_result = effect("-7685000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_reverse_the_exchange_rate_effect_when_the_filed_change_in_cash_fits_the_balances() {
+        let mut candidates = huya("-7685000");
+        candidates.push(line(NET_CHANGE_IN_CASH, "675832000", -3));
+
+        let expected_result = effect("7685000", EFFECT_REVERSED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_the_filing_reports_no_opening_balance() {
+        let mut candidates = huya("-7685000");
+        candidates.remove(4);
+
+        let expected_result = effect("-7685000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_a_cash_flow_has_a_conflict() {
+        let mut candidates = huya("-7685000");
+        candidates[1].value = CandidateValue::Blocked;
+
+        let expected_result = effect("-7685000", EFFECT_AS_FILED);
+
+        let result = effect_after(candidates);
 
         assert_eq!(result, expected_result);
     }

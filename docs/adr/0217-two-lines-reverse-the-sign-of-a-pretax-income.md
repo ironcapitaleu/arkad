@@ -65,3 +65,39 @@ All 37 periods were read one by one. In each one, only the pretax income has the
 ## Sources
 
 - SEC Financial Statement and Notes data, `2026_01` to `2026_06`, read on 2026-12-28.
+
+## Amendment 1 (2027-01-02): Two Balances Reverse the Sign of an Exchange Rate Effect
+
+Decided by the agent of [STA-1185](https://linear.app/state-machine/issue/STA-1185), accessed 2027-01-02.
+
+**Reason.** Some filers report the effect of exchange rates on the cash with the wrong sign. HUYA (CIK 0001728190) reports -7,685 thousand CNY for 2024
+(0001104659-26-048944). Its cash flows add up to 668,147 thousand, and its cash grows by 675,832 thousand. So the effect is
++7,685 thousand. HUYA reports no change in cash, so the product derived a wrong one from the wrong effect.
+
+**Decision.** A filed effect gets the other sign if all of these hold:
+
+1. The filing reports the three cash flows, and the cash and restricted cash at the start and at the end of the period.
+2. The flows plus the reversed effect are the change between the two balances, within the rounding and within 1% of the effect.
+3. The flows plus the filed effect are not this change.
+4. A filed change in cash, if there is one, is the change between the balances.
+
+The value has the rule `us-gaap/reversed-sign/exchange-rate-effect@1`.
+
+**Options.** Measured on 2027-01-02 on the Notes files `2026_01` to `2026_06`:
+
+| Option | Effects that change | Why it won or lost |
+| ------ | ------------------: | ------------------ |
+| **The four tests (chosen)** | 6 of 3 companies | The balances prove each one |
+| Without the limit of 1% | 7 of 4 companies | Also changes Pluri for March 2026, from -25 to 25 thousand USD. Its cash flow statement shows an effect of 26 thousand with another element (0001213900-26-056586) |
+| No change in cash if the balances contradict it | 0 | Leaves the wrong effect. Also removes right sums, such as the one of Origin Agritech, whose own statement has a difference (ADR 0221) |
+
+**Check.** The companies are HUYA with four values, Fitness Champs (0001493152-26-023516), and Nocera (0001683168-26-003002). Nocera
+filed its annual report for 2025 a second time. The second report gives the effect of 2024 with the sign of this rule
+(0001683168-26-003115).
+
+**Consequences.**
+
+- The change in cash of HUYA for 2023, 2024, and 2025 and of Fitness Champs for 2025 equals the change between the balances. Five
+  `RollForwardMismatch` findings go away.
+- The comparison read both figures of each benchmark company. No score falls, and no correct figure changes.
+- `TRANSFORM_VERSION` goes to 95. Stored units get the values only after a full replay.
