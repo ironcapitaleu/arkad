@@ -346,8 +346,9 @@ of a bank, also belong to a broker-dealer, and a concept can be a child of only 
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
 
-[`xbrl/DESIGN.md`](../../xbrl/DESIGN.md#lines-of-real-estate), "Lines of Real Estate" and "Lines of the
-Broker-Dealer", holds the lines. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
+Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
+improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
+traded instruments, its debt, and its costs. Measured on 2027-01-02 on the latest 10-Ks of 210 real estate companies and 10
 broker-dealers, in the SEC Notes files of November 2025 to October 2026:
 
 | Template | `Assets` | `Liabilities` | `InvestingCashFlow` | `FinancingCashFlow` |
