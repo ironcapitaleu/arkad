@@ -291,6 +291,7 @@ impl Serialize for StandardizeFiling {
 #[cfg(test)]
 mod tests {
     use bigdecimal::BigDecimal;
+    use jiff::civil::date;
     use pretty_assertions::assert_eq;
     use xbrl::core::candidate::CandidateValue;
     use xbrl::core::concept::{ConceptName, NamespaceFamily};
@@ -303,6 +304,7 @@ mod tests {
     use xbrl::core::finding::Finding;
     use xbrl::core::fiscal_period::FiscalPeriod;
     use xbrl::core::line_labels::LineLabels;
+    use xbrl::core::period::Period;
     use xbrl::core::share_place::CLASS;
     use xbrl::core::taxonomy::reference::CalculationArc;
     use xbrl::tests::fixtures::data::notes::notes_fixture_rows;
@@ -636,6 +638,48 @@ mod tests {
         )];
 
         let result = values_of(input, IncomeStatementConcept::PretaxIncome.element()).await;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_reverse_the_exchange_rate_effect_when_the_two_balances_contradict_it() {
+        // HUYA for 2024 in CNY, 0001104659-26-048944, on the dates of a quarter.
+        let cash = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents";
+        let mut opening = instant(cash, "530110000");
+        opening.context.period = Period::Instant {
+            end: date(2026, 6, 30),
+        };
+        let input = quarterly_report(
+            "7374",
+            vec![
+                since(7, "NetCashProvidedByUsedInOperatingActivities", "94283000"),
+                since(
+                    7,
+                    "NetCashProvidedByUsedInInvestingActivities",
+                    "3678535000",
+                ),
+                since(
+                    7,
+                    "NetCashProvidedByUsedInFinancingActivities",
+                    "-3104671000",
+                ),
+                since(
+                    7,
+                    "EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+                    "-7685000",
+                ),
+                opening,
+                instant(cash, "1205942000"),
+            ],
+        );
+
+        let expected_result = vec![(
+            "us-gaap/reversed-sign/exchange-rate-effect@1".to_owned(),
+            BigDecimal::from(7_685_000),
+        )];
+
+        let result = values_of(input, CashFlowConcept::ExchangeRateEffect.element()).await;
 
         assert_eq!(result, expected_result);
     }

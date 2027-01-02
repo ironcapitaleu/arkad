@@ -72,6 +72,8 @@ type Lines = BTreeMap<CanonicalElementKind, Option<Amount>>;
 /// 4. A filed net change in cash is the change between the two balances, within the rounding. If the filing reports none, only the
 ///    balances decide.
 ///
+/// The rule reads no cash without restricted cash. A filing that reports only such cash keeps the filed sign.
+///
 /// For example, HUYA reports an effect of -7,685 thousand CNY for 2024. Its cash flows add up to 668,147 thousand, and its cash grows
 /// by 675,832 thousand (0001104659-26-048944).
 ///
@@ -150,8 +152,8 @@ fn contradicts_the_pretax_income(lines: &Lines) -> Option<bool> {
     )
 }
 
-/// Returns `true` if the cash at the start and at the end of the period of `key` shows that the effect of exchange rates has the
-/// wrong sign. Returns `None` if a line is missing or has a conflict.
+/// Returns `true` if the two cash balances of the period of `key` show that the effect of exchange rates has the wrong sign.
+/// Returns `None` if a line is missing or has a conflict.
 fn contradicts_the_exchange_rate_effect(
     key: &PeriodKey,
     periods: &BTreeMap<PeriodKey, Lines>,
@@ -637,7 +639,8 @@ mod tests {
 
     #[test]
     fn should_keep_the_exchange_rate_effect_when_the_gap_is_larger_than_1_percent() {
-        // Pluri for March 2026, 0001213900-26-056586. Another line of its filing holds the effect, 26 thousand USD.
+        // The effect of Pluri for March 2026, 0001213900-26-056586, with the cash flows of HUYA. The balances leave 26
+        // thousand.
         let mut candidates = huya("-25000");
         candidates[5] = cash_on(date(2024, 9, 28), "1198283000");
 
@@ -667,6 +670,21 @@ mod tests {
         candidates.push(line(NET_CHANGE_IN_CASH, "675832000", -3));
 
         let expected_result = effect("7685000", EFFECT_REVERSED);
+
+        let result = effect_after(candidates);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_exchange_rate_effect_when_the_filed_change_in_cash_has_a_conflict() {
+        let mut candidates = huya("-7685000");
+        candidates.push(Candidate {
+            value: CandidateValue::Blocked,
+            ..line(NET_CHANGE_IN_CASH, "0", -3)
+        });
+
+        let expected_result = effect("-7685000", EFFECT_AS_FILED);
 
         let result = effect_after(candidates);
 
