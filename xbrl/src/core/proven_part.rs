@@ -74,7 +74,7 @@ const NO_SHARE_OF_OTHERS: [&str; 7] = [
 
 /// The texts in the name or the label of a line that stop an adjustment of a redeemable interest, in lowercase. They say that the
 /// amount is another kind of adjustment, or that the shares of the parent have a part of it.
-const NO_ADJUSTMENT_OF_OTHERS: [&str; 10] = [
+const NO_ADJUSTMENT_OF_OTHERS: [&str; 11] = [
     "repurchase",
     "deemed",
     "participating",
@@ -84,6 +84,7 @@ const NO_ADJUSTMENT_OF_OTHERS: [&str; 10] = [
     "common",
     "classa",
     "class a",
+    "possibleredemption",
     "possible redemption",
 ];
 
@@ -3739,6 +3740,24 @@ mod tests {
             line,
             "Remeasurement of shares subject to possible redemption",
         )]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_the_name_of_the_redemption_line_says_possible_redemption()
+     {
+        let line = "abc:RemeasurementOfNoncontrollingInterestAndSharesSubjectToPossibleRedemption";
+        let facts = [("NetIncomeLoss", 100), (line, 4), (FOR_COMMON, 96)];
+        let sums = [(FOR_COMMON, "NetIncomeLoss", 1), (FOR_COMMON, line, -1)];
+        let labels = labels(&[]);
 
         let expected_result = vec![(
             BigDecimal::from(100),

@@ -180,7 +180,7 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
    parent itself stops it.
 2. **`NetIncomeLossAttributableToParentDiluted` counts with the same proof.** Full Truck Alliance reports "Net income attributable
    to Full Truck Alliance Co. Ltd." with it (0001193125-26-153778). The name speaks of dilution, so only the proof shows that the
-   amount is the net income of the parent. Dilution also joins the stop words of decision 3, which
+   amount is the net income of the parent. Dilution also joins the stop words of the original decision 3, which
    the equity of the parent uses too.
 3. **The only line that the filer named itself counts with the same proof.** Its name starts with `NetIncome`, and names no
    continuing or discontinued operations. No text of it names other owners, and its value differs from the net income of all owners. If
@@ -213,6 +213,6 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
   (0001213900-26-048537).
 - The equity of the parent does not use this exception
   ([ADR 0194](0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
-- `TRANSFORM_VERSION` goes to 88. Stored units get the values only after a full replay.
+- `TRANSFORM_VERSION` goes to 89. Stored units get the values only after a full replay.
 
 The program of the measurement is not committed.

@@ -2822,7 +2822,7 @@ A line of preferred stock counts only if a text names a subsidiary. WEC Energy i
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
 deemed dividend, participating securities, or dilution. Such an amount is no share of the net income, or the owners of the parent also
 have a part of it. The adjustment of a redeemable noncontrolling interest is the exception. The net income of the parent is the amount
-after it. A text with ordinary, common, or class A stops the exception, because the shares of the parent then have a part of the
+after it. A text with ordinary, common, class A, or "possible redemption" stops the exception, because the shares of the parent then have a part of the
 amount. FirstService is an example, with "Non-controlling interest redemption increment". A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
 redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).

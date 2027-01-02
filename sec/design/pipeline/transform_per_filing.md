@@ -566,7 +566,7 @@ pub struct FilingRows {
   owners (Amendment 1 of the same ADR). A unit of `transform_version` 82 or later holds these values. A unit of an older version
   has the net income of all owners there, until a full replay writes the unit again.
 - The net income of the parent is the amount after the adjustment of a redeemable noncontrolling interest. A line that the filer
-  named itself can also give it (Amendment 2 of the same ADR). A unit of `transform_version` 88 or later holds these
+  named itself can also give it (Amendment 2 of the same ADR). A unit of `transform_version` 89 or later holds these
   values. A unit of an older version has a derived value or the net income of all owners there, until a full replay writes the
   unit again.
 - A line that the filer named itself can give the equity of the parent
