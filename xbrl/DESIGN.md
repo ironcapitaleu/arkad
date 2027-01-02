@@ -3096,6 +3096,8 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
   broker-dealer have one.
 - **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
 - **Elements of the filer do not count.** The amount lands in the other line.
+- **Known limit: fourth quarter.** The 10-K and the 10-Qs can place different elements below the root. Gold reads each
+  statement sum as a filed total. So a derived quarter can mix two sets of lines, and no finding shows it.
 
 **Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
 shows this in two cases, and the breakdown then leaves one line out:
@@ -3103,8 +3105,8 @@ shows this in two cases, and the breakdown then leaves one line out:
 1. **Nested line.** If a line lies below another line of the breakdown in one role, leave out the lower one. Any role
    counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role.
 2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that does
-   not lie below the total in its statement role. The excess proves an overlap, and such a line is not in the sum
-   of the statement.
+   not lie below the total in the statement role of the total. The excess proves an overlap, and such a
+   line is not in the sum of the statement.
 
 - A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
   metrics do not change.
@@ -3112,6 +3114,10 @@ shows this in two cases, and the breakdown then leaves one line out:
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
   the assets of a broker-dealer from 14% to 26%.
+- **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, the nested-line
+  rule can leave out a correct line.
+- **Two filings.** The values of one period can come from two filings. The linkbase of the filing that gives the value of
+  the total decides. If the other filing uses other elements, the nested-line rule does not find the overlap.
 - Real estate and the broker-dealer use the rule for `Assets`. No one measured it for another template or total.
 
 #### Lines of Real Estate
@@ -3197,7 +3203,10 @@ The groups of the real estate template. All are open:
   reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
   for the list, so the amount stays in the other line.
 - **Overlapping assets.** "Overlapping lines" leaves out a line in 19 of 210 10-Ks: 13 nested lines and 6 cases with
-  lines of a note. After it, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
+  lines of a note. 10 of the 13 nested lines lie below the real estate in the statement role of `Assets` itself. The
+  other 3, of Pebblebrook, Blackstone Real Estate, and Starwood Real Estate, lie below it only in a note. Of these, only
+  Pebblebrook has an excess. No nested line also stands beside the real estate on the balance sheet. After the
+  rule, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
 
 | Company | Excess, million USD | Line left out | Cause in the linkbase |
 | ------- | ------------------- | ------------- | --------------------- |
@@ -3209,8 +3218,8 @@ The groups of the real estate template. All are open:
 | W. P. Carey | 142.5 | `LoansNet` | Not below `Assets`. An element of the filer with loans is below the real estate |
 | Net Lease Office | 38.5 | `IntangibleAssets`, `LoansNet` | Not below `Assets`. Elements of in-place leases and loans are below the real estate |
 
-- **Known limit: hidden overlap.** 116 of 210 10-Ks keep a line that does not lie below `Assets` in its statement role. If
-  such a line overlaps without an excess, the other line is too low, and no check finds it.
+- **Known limit: hidden overlap.** 116 of 210 10-Ks keep a line that does not lie below `Assets` in the statement role
+  of `Assets`. If such a line overlaps without an excess, the other line is too low, and no check finds it.
 
 The median other share of the 210 10-Ks, and the number with at most 25%:
 
@@ -3251,7 +3260,7 @@ The members in million USD, for the 10-K of 2025. An empty cell has no value:
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `CommissionRevenue` | Commissions | `broker-net-revenue` | +1 | flow | `BrokerageCommissionsRevenue` |
 | `NetInterestIncome` | Net interest income | `broker-net-revenue`, shared | +1 | flow | As for the bank, with its group `net-interest-income` |
-| `NetRevenue` | Net revenue | `broker-pretax-income` | start | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
+| `NetRevenue` | Net revenue | top, and the start of `broker-pretax-income` | | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
 | `CompensationExpense` | Compensation and benefits | `broker-pretax-income`, shared | −1 | flow | As for the bank |
 | `ClearingExpense` | Brokerage, clearing, and exchange fees | `broker-pretax-income` | −1 | flow | `FloorBrokerageExchangeAndClearanceFees` |
 | `TechnologyExpense` | Communications and technology | `broker-pretax-income` | −1 | flow | `CommunicationsAndInformationTechnology` |
@@ -3285,6 +3294,10 @@ The groups of the broker-dealer template:
 - **`srt` elements.** The FASB keeps the two payables in the SEC Reporting Taxonomy (`srt`) since the release of
   2019. Filings before it use the `us-gaap` element, so both names are in the list. The rule `broker-assets` of
   "Planned Template Rules" needs both names too.
+- **`NetRevenue` only shows for a broker-dealer.** Its placement is `Top`, and `Revenues` is one of its aliases. So
+  silver gives it a value for many other companies. `Template::own_tops()` lists the `Top` concepts that belong to one template,
+  here `NetRevenue` for `broker_dealer`. `statement_layout` leaves out the own tops of every other template.
+  `Statement::build` knows no template, so it leaves out the own tops of all templates.
 - **Required concepts:** `NetRevenue` and `CompensationExpense`. 10 of 10 and 9 of 10 10-Ks report them.
 - **`NetRevenue` replaces `Revenue` in the layout.** Four of the 10 report a revenue after interest expense.
   StoneX reports `Revenues` of 132,378 million USD with the sales of its physical commodities, and a net revenue of
@@ -3305,12 +3318,18 @@ The groups of the broker-dealer template:
   `CompensationExpense` holds only its employees, and the other line is 13,413 million USD, or 79% of net revenue.
 - **Known limit: partnerships.** Edward Jones reports no pretax income element, so the step has no other line there.
   TOP Financial reports none either.
-- **Known limit: gross and net.** The six companies without `RevenuesNetOfInterestExpense` fall to a revenue before
-  interest expense, and five of them report such an expense. So `NetRevenue` is not fully comparable between companies.
-  Oppenheimer has 86.6 million USD of interest expense, and its `compensation_ratio` is 0.620551. After this interest,
-  it is 0.655172.
+- **Known limit: gross and net.** Six companies report no `RevenuesNetOfInterestExpense`, and `NetRevenue` takes another
+  revenue element. For LPL, Oppenheimer, and Virtu, this revenue is before interest expense, which is a part of their
+  operating expenses. For Cohen & Company, it is already after 35.2 million USD of interest on repurchase agreements and short-term
+  borrowings. So no rule subtracts the interest expense, because it then counts twice for Cohen. MarketAxess has
+  1.5 million outside its operations, and TOP Financial reports none.
+  - The ratios are not fully comparable. The `compensation_ratio` of Oppenheimer is 0.620551. After its interest expense
+    of 86.6 million, it is 0.655172.
+  - The interest expense of Oppenheimer counts in two places. `NetInterestIncome` already subtracts it, so "Other revenue" is
+    86.6 million too high, and "Other items" holds the same expense. Each group adds up, so no check finds this. Of the
+    three, only Oppenheimer reports the pair of interest lines that gives a `NetInterestIncome`.
 - **Known limit: two bases.** If a 10-K reports `RevenuesNetOfInterestExpense` and its 10-Qs only `Revenues`, the
-  derived fourth quarter mixes the two.
+  derived fourth quarter mixes the two. So does the growth of the TTM value.
 - **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
   `CommissionRevenue` has a value in 3 of 10 10-Ks.
 

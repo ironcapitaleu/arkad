@@ -345,6 +345,10 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
    the total, in the role of decision 2, goes only if the lines are more than the total.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
+5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
+   TTM revenue, and its research and development share. Its gross and operating margins are `null`. `Revenue` of StoneX
+   holds 132,378 million USD, mostly sales of commodities, so its pretax margin is 0.3% in place of 19.9%.
+6. **`NetRevenue` stays as filed.** No rule subtracts the interest expense from a `Revenues`.
 
 Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
 improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
@@ -390,6 +394,21 @@ Two lists hold a part and its total as aliases, by the count that Amendment 1 as
   sibling. The value is correct: less the operating expenses of 504.4, it gives the filed operating income of 341.8.
 
 Joint ventures and segregated cash use the part rule, which loses no value there.
+
+Which revenue the metrics of a broker-dealer read:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `NetRevenue` for each metric** | A margin times the TTM revenue gives the income, and the page shows the line |
+| B: `NetRevenue` for the margins, `Revenue` for the rest | The same row has two bases. Revenue of StoneX grows 32.5%, and its net revenue 16.2% |
+| C: `Revenue` for each metric | The sales of commodities hide the margin of StoneX |
+
+What `NetRevenue` is without a `RevenuesNetOfInterestExpense`, for 6 of 10 broker-dealers:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the filed revenue** | LPL, Oppenheimer, and Virtu have a revenue before interest expense, so their ratios are too low |
+| B: less the interest expense | Cohen & Company already files `Revenues` after 35.2 million USD of it, so the amount counts twice. Virtu files most of its interest under an element of its own |
 
 Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
 

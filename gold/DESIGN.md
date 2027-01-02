@@ -508,12 +508,16 @@ company with another template has `null`. "Every company" includes a company wit
 
   Of 210 10-Ks, 196 have both inputs. The second case removes 39, and the third one 11, so 146 get a value. The exact
   limit matters little: at 5%, the third case removes 12, and at 20% it removes 8.
-- **Margins of a broker-dealer.** `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their TTM columns divide by
-  `NetRevenue`. `gross_margin` and `operating_margin` are `null`, as for a bank. `Revenue` of StoneX holds
-  132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
-  `NetRevenue`.
+- **Revenue of a broker-dealer.** Each metric that reads `Revenue` reads `NetRevenue` instead. These are `pretax_margin`,
+  `net_margin`, `free_cash_flow_margin`, `research_development_share`, `revenue_growth`, and the columns `revenue_ttm` and
+  `revenue_growth_ttm`. The TTM columns of the margins and of the share follow. So `net_margin_ttm` times
+  `revenue_ttm` gives `net_income_ttm`. None of the 10 reports research and development. The share
+  has the same base, so all shares of one company compare. `gross_margin` and `operating_margin` are `null`, as
+  for a bank. `Revenue` of StoneX holds 132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
+  `NetRevenue`. Its revenue of fiscal year 2025 grows by 32.5%, and its net revenue by 16.2%.
 - **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
-  expense. For the others, `NetRevenue` is before it, so their ratio is too low against the first four.
+  expense. For LPL, Oppenheimer, and Virtu, `NetRevenue` is before it. So their ratio and their margins are too
+  low against the first four.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
 - **No gross or operating margin for a bank.** `gross_margin` and `operating_margin` stay `null`. Schema
