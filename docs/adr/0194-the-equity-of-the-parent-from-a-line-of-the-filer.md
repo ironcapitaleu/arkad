@@ -95,7 +95,8 @@ holds the other owners.
 - No name or label of a line without a value names other owners. No such name holds a debt, a liability, or temporary equity.
 - Each other line of the first sum has one value.
 - The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says
-  noncontrolling or minority. So the line of the filer does not hold this interest.
+  noncontrolling or minority. Its name does not hold "debt", "liabilit", or "temporary". So the line of the filer does not
+  hold this interest.
 
 The second sum gives the filed total within the rounding of the values. Only liabilities and other owners stand next to
 the line.
@@ -118,6 +119,8 @@ the line.
   belong to other owners, such as "Limited partners of the operating partnership". The measured files hold no such case.
 - A filer can have a redeemable interest next to the line and a permanent one inside it. If its linkbase leaves the permanent one
   out of the first sum, the line counts with the share of the permanent one. The measured files hold no such case.
+- A loan from the other owners can stand next to the line, such as `NotesPayableToNoncontrollingInterest`. Its name holds none of the
+  three words, so it counts as the noncontrolling interest. If the first sum leaves out their share, the line counts with it.
 - The consequence "Sky Harbour and Full Truck Alliance have such a line and get no value from the rule" no longer holds.
 - The noncontrolling interest of Full Truck Alliance still has no value, and the group `equity` counts it as zero. So `check_roll_ups` can give a
   finding for the difference. A finding removes no value.

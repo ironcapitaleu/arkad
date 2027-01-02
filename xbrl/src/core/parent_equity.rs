@@ -54,8 +54,8 @@ const NO_EQUITY: [&str; 3] = ["debt", "liabilit", "temporary"];
 ///
 /// - Each other line of the first sum has one value, and the retained earnings are one of them.
 /// - The checks for other owners, a debt, a liability, and temporary equity also cover each line without a value.
-/// - The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says so. So the line does not hold the share of
-///   these owners.
+/// - The second sum adds a noncontrolling interest with the weight 1 and a value other than zero. Its name or a label says
+///   noncontrolling or minority, and it is no debt, liability, or temporary equity. So the line does not hold this interest.
 ///
 /// For example, Full Truck Alliance has such a line.
 ///
