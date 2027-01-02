@@ -229,7 +229,8 @@ impl Proof {
 ///
 /// `NetIncomeLossAttributableToParentDiluted` counts with the same proof. So does the only line that the filer named
 /// itself, if its name starts with `NetIncome` and the sum subtracts an amount of other owners. Its name must not
-/// limit it to the continuing or the discontinued operations.
+/// limit it to the continuing or the discontinued operations. A line whose name says diluted and not basic also needs a sum that
+/// adds no line to the net income.
 ///
 /// It also replaces a filed net income of the parent that is the net income of all owners. That is so if the net income
 /// has exactly the same value, or if the filing has no value for it and the sum starts from the filed amount. For example, Olin reports
@@ -663,6 +664,9 @@ fn is_taxed(
 /// amounts of the other owners, with its value. The sum starts from one of `totals`, or from a concept of `whole` that
 /// holds the net income of all owners. Without such a part, returns the only line that the filer named itself and that
 /// passes [`is_own_income_of_the_parent`]. A diluted line never counts if its sum adds a line to the income.
+///
+/// If no concept of `totals` has a value, the filed income can already be the income of the parent. A line of the filer then
+/// never counts if its sum adds a line to the income.
 fn income_left_of<'a>(
     whole: &'a ConceptAliases,
     totals: &[ConceptName],
@@ -679,12 +683,18 @@ fn income_left_of<'a>(
         .collect();
     let can_be_left =
         |line: &ConceptName| !is_diluted_only(line) || !adds_to_the_income(line, &incomes, sums);
+    let has_total = totals
+        .iter()
+        .any(|total| values.get(total).is_some_and(Option::is_some));
+    let can_be_own = |line: &ConceptName| has_total || !adds_to_the_income(line, &incomes, sums);
     first_part(whole, values, |part| {
         can_be_left(part) && is_left_of(part, &incomes, sums, values, labels)
     })
     .or_else(|| {
         own_line(registry, values, |line| {
-            can_be_left(line) && is_own_income_of_the_parent(line, &incomes, sums, values, labels)
+            can_be_left(line)
+                && can_be_own(line)
+                && is_own_income_of_the_parent(line, &incomes, sums, values, labels)
         })
     })
 }
@@ -695,7 +705,8 @@ fn is_diluted_only(line: &ConceptName) -> bool {
     name.contains("dilut") && !name.contains("basic")
 }
 
-/// Returns `true` if a sum of `sums` adds another line than one of `incomes` to give `line`.
+/// Returns `true` if a sum of `line` in `sums` adds a line that is not one of `incomes`. The added line counts also without
+/// a value in the period.
 ///
 /// A dilution can add the share of partners who can convert their units. The sum is then no net income of the parent.
 fn adds_to_the_income(line: &ConceptName, incomes: &[ConceptName], sums: &FiledSums<'_>) -> bool {
@@ -3867,13 +3878,37 @@ mod tests {
      {
         let loss_of_others = "NetIncomeLossAttributableToNoncontrollingInterest";
         let line = "abc:NetIncomeBasicAndDiluted";
-        let facts = [("NetIncomeLoss", 100), (loss_of_others, 5), (line, 105)];
+        let facts = [
+            ("ProfitLoss", 100),
+            ("NetIncomeLoss", 100),
+            (loss_of_others, 5),
+            (line, 105),
+        ];
         let sums = [(line, "NetIncomeLoss", 1), (line, loss_of_others, 1)];
         let labels = labels(&[]);
 
         let expected_result = vec![(
             BigDecimal::from(105),
             "us-gaap/replaced-total/net-income-attributable-to-parent@1".to_string(),
+        )];
+
+        let result = parent_income(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_income_of_the_parent_when_an_own_line_adds_the_share_of_the_unitholders()
+     {
+        let share_of_others = "NetIncomeLossAttributableToNoncontrollingInterest";
+        let line = "abc:NetIncomeAttributableToCommonStockholdersAndUnitholders";
+        let facts = [("NetIncomeLoss", 100), (share_of_others, 5), (line, 105)];
+        let sums = [(line, "NetIncomeLoss", 1), (line, share_of_others, 1)];
+        let labels = labels(&[]);
+
+        let expected_result = vec![(
+            BigDecimal::from(100),
+            "us-gaap/alias/net-income-attributable-to-parent@1".to_string(),
         )];
 
         let result = parent_income(&facts, &sums, &labels);
