@@ -160,7 +160,9 @@ statement, the income statement, the statement of comprehensive income, and the 
 with a general name ([ADR 0177](../../../docs/adr/0177-capital-expenditures-from-the-filed-sums.md), Amendment 2).
 `add_proven_parts` and `add_parent_equity` need them to find the shares of other owners,
 such as preferred stock of a subsidiary. `add_flow_parts` needs them to find a discontinued flow that the filer reports with
-another element. `find_unreported_lines` needs them to find an operating income under another element. `add_shared_amounts` needs them to find
+another element. `find_unreported_lines` needs them to find an operating income under another element. `find_unreported_cash` needs them to find
+free cash in a line with restricted cash. `add_balance_lines` needs them to see if the cash line holds restricted cash.
+`add_shared_amounts` needs them to find
 earnings per share that stand for the basic and the diluted amount
 ([ADR 0215](../../../docs/adr/0215-one-amount-for-basic-and-diluted-earnings-per-share.md)).
 
@@ -324,7 +326,7 @@ shared states. It moves from one state to the next by the `TryFrom` transitions,
 | ----- | ----- | ------ | ----- |
 | `ParseNotesFiling` | `NotesFilingInput` | `ParsedFiling` | `xbrl::adapter::edgar::notes::parse` |
 | `ParseInstanceFiling` | `InstanceFilingInput` | `ParsedFiling` | UTF-8 decode, then `xbrl::adapter::edgar::instance::parse`, `labels::parse`, and `calculations::parse` |
-| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::closing_balance::add_closing_balances`, `core::balance_line::add_balance_lines`, `core::closing_balance::move_outside_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share` |
+| `StandardizeFiling` | `ParsedFiling` | `StandardizedFiling` | `adapter::edgar::registrant::FilerFacts`, `core::dedup::more_precise`, `core::alias::resolve_aliases`, `core::proven_part::add_proven_parts`, `core::wrong_sign::reverse_wrong_signs`, `core::zero_revenue::replace_zero_revenues`, `core::parent_equity::add_parent_equity`, `core::flow_part::add_flow_parts`, `core::closing_balance::add_closing_balances`, `core::balance_line::add_balance_lines`, `core::closing_balance::move_outside_lines`, `core::entity_split::add_split_lines`, `core::shared_amount::add_shared_amounts`, `core::per_share_class::add_class_values`, `core::line_sum::add_line_sums`, `core::filed_sum::add_filed_sums`, `core::share_total::add_share_totals`, `core::share_place::add_share_places`, `core::cadence_filter::keep_by_cadence`, `core::template::assign_template`, `core::unreported_line::find_unreported_lines`, `core::unreported_per_share::find_unreported_per_share`, `core::unreported_cash::find_unreported_cash` |
 | `BuildFilingRows` | `StandardizedFiling` | `FilingRows` | The row types of `sec::datasets` |
 
 ### Data Between the States
@@ -669,7 +671,8 @@ pub struct FilingRows {
   ([ADR 0211](../../../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md)). A unit of `transform_version` 72
   or later holds these findings. For a filing with its labels in the schema, an instance unit holds them only from
   version 74 on. A unit of an older version has none, until a full replay writes the unit again.
-  A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR).
+  A finding for the earnings per share needs version 85 or later (Amendment 2 of the same ADR). A finding for the cash needs
+  version 97 or later (Amendment 3 of the same ADR).
 - Each parse state fills `SourceCounts` from the parser output: `rows_in`, the `UnmappedRow`
   findings, and `duplicate_rows` under the reason `DuplicateRow`. The parsers count the rows they
   read and the rows they merge, so no count comes from a subtraction
