@@ -66,6 +66,7 @@ use xbrl::core::share_place::add_share_places;
 use xbrl::core::share_total::add_share_totals;
 use xbrl::core::shared_amount::add_shared_amounts;
 use xbrl::core::template::assign_template;
+use xbrl::core::unreported_cash::find_unreported_cash;
 use xbrl::core::unreported_line::find_unreported_lines;
 use xbrl::core::unreported_per_share::find_unreported_per_share;
 use xbrl::core::wrong_sign::reverse_wrong_signs;
@@ -197,6 +198,13 @@ impl State for StandardizeFiling {
             &self.input.filing.id,
             &self.input.facts,
             &self.input.filed_sums,
+            registry,
+        ));
+        not_reported.extend(find_unreported_cash(
+            &self.input.filing.id,
+            &copies,
+            &self.input.filed_sums,
+            &self.input.line_labels,
             registry,
         ));
         self.output = Some(StandardizedFiling {
@@ -739,6 +747,63 @@ mod tests {
             filing: input.filing.id.clone(),
             concept: IncomeStatementConcept::OperatingIncome.element(),
         }];
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_no_cash_when_all_cash_of_the_filing_is_restricted() {
+        let assets = instant("Assets", "100");
+        let restricted = instant("RestrictedCashAndCashEquivalentsAtCarryingValue", "19");
+        let closing = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "19",
+        );
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "2".to_owned(),
+                parent: assets.concept.clone(),
+                child: restricted.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("4922", vec![assets, restricted, closing])
+        };
+
+        let expected_result = vec![Finding::NotReported {
+            filing: input.filing.id.clone(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_nothing_when_a_label_of_the_restricted_cash_also_names_free_cash() {
+        let assets = instant("Assets", "100");
+        let restricted = instant("RestrictedCashAndCashEquivalentsAtCarryingValue", "19");
+        let closing = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "19",
+        );
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "2".to_owned(),
+                parent: assets.concept.clone(),
+                child: restricted.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            line_labels: LineLabels::from_iter([(
+                restricted.concept.clone(),
+                "Cash and restricted cash".to_owned(),
+            )]),
+            ..quarterly_report("4922", vec![assets, restricted, closing])
+        };
+
+        let expected_result: Vec<Finding> = Vec::new();
 
         let result = output_of(input).await.not_reported;
 

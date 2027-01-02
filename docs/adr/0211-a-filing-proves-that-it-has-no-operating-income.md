@@ -91,6 +91,39 @@ Consequences:
   - A filing with a text that says why it reports no earnings per share.
 - `TRANSFORM_VERSION` goes to 85. Stored units get the finding only after a full replay.
 
+## Amendment 3: A Filing Proves That All Its Cash Is Restricted
+
+Date: 2027-01-02. Decided by: the agent of [STA-1142](https://linear.app/state-machine/issue/STA-1142), accessed
+2027-01-02. Reason: some companies hold only cash that a contract ties to a purpose. Their empty cash counts as a gap.
+
+1. **The filing gives the proof.** Both parts must hold:
+   - The filing names no other cash. No fact at an instant has an element that starts with `Cash` or is a part of the cash, such as the
+     deposits in banks. The closing cash with restricted cash does not count. Apart from restricted cash, no line that the
+     calculation linkbase adds to the total assets or the current assets has the word "cash" in its name.
+   - At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding. If one of
+     these dates has no closing cash, the filing proves nothing.
+2. **A line is restricted cash by its name and its labels.** Its name starts with `RestrictedCash`. A name or a label ends the proof if it
+   has the word "cash" before "restricted" or without it. It also ends the proof if it negates "restricted", as in "unrestricted". So
+   "Cash, restricted" also ends it, although it names no free cash. A label such as "Restricted cash, cash and cash equivalents" does
+   not end it. Its word order is the one of "Restricted cash and cash equivalents". The Notes files `2026_02` and `2026_08` have no
+   such label.
+3. **The filing gets a reason, and no value.** A zero would say that the filer reports an amount, and it reports none.
+
+Measured on 2027-01-02 on the Notes files `2026_02` and `2026_08`. Six filings of four companies give the proof: Antero Resources
+(0001104659-26-013386), Sabine Pass Liquefaction (0001499200-26-000002 and 0001499200-26-000012), Cheniere Corpus Christi Holdings
+(0001693317-26-000003 and 0001693317-26-000009), and Evofem Biosciences (0001493152-26-038328).
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the two parts** | The four companies above get the reason |
+| B: each element with the words "restricted cash" is a line with restricted cash | `CashAndCashEquivalentsAndRestrictedCashAtCarryingValue` of Mynd.ai holds free cash too (0001708441-26-000102). B alone would call it restricted |
+| C: no element at an instant has the word "cash" in its name | No filing gives the proof. Each of them has an element such as `DerivativeCollateralRightToReclaimCash` or `FutureNetCashFlowsRelatingToProvedOilAndGasReservesNetCashFlows` |
+
+Consequences:
+
+- A filing with an element such as `CashSurrenderValueOfLifeInsurance` proves nothing, so its empty cash has no reason.
+- `TRANSFORM_VERSION` goes to 97. Stored units get the finding only after a full replay.
+
 ## Options Considered
 
 Measured on 2026-12-28 on the 3,987 10-Ks of `2024q1_notes.zip`, with the code of this ADR. 958 of them have no fact of the element.
