@@ -857,7 +857,7 @@ The concepts of `CanonicalElementKind` take these places in the trees and disclo
 | `ExchangeRateEffect` | child of `net-change-in-cash` |
 | `CashAndRestrictedCash` | top of the cash flow statement |
 | `CashAndDueFromBanks`, `InterestBearingDepositsInBanks` | child of `bank-cash` |
-| `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
+| `DepositsOutsideCash`, `AvailableForSaleSecurities`, `HeldToMaturitySecurities`, `LoansNet` | child of `bank-assets` |
 | `Deposits` | child of `bank-liabilities` |
 | `LoansOriginatedNet` | child of `bank-investing-cash-flow` |
 | `DepositsChange` | child of `bank-financing-cash-flow` |
@@ -1021,6 +1021,14 @@ the cash line of the balance sheet of these filers. They show the cash of the fu
 `CashAndDueFromBanks`, alone or with some of the other lines, equals the closing cash exactly, `CashAndEquivalents` gets
 this amount. The rule runs before the rule of the cash line. It fills a gap, or replaces a narrow part or a line total, and never a filed
 total ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 2).
+
+**The deposits of a bank outside its cash.** The cash of some banks leaves their deposits in banks out. Below the cash, these deposits
+would make the row "Other cash" negative. So `core::closing_balance::move_outside_lines` gives them the standard concept
+`DepositsOutsideCash`, a line of `Assets`. It needs an exact proof: `CashAndDueFromBanks`, alone or with other lines except the
+deposits, equals `CashAndEquivalents`, and no such sum with the deposits does. It runs after the rule of the cash line.
+For one date of the series, the newest filing gives the amount of the deposits. They are outside the cash only if the cash that
+stands agrees with the cash of a filing with such a proof. So a newer filing that counts the deposits as cash puts them back below it
+([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md), Amendment 3).
 
 #### One Amount for Basic and Diluted Earnings per Share
 
@@ -2717,6 +2725,7 @@ A filing that reports a concept of this table gets its value, whatever its templ
 | `OccupancyExpense` | Occupancy | `noninterest-expense` | +1 | flow | `OccupancyNet` |
 | `CashAndDueFromBanks` | Cash and due from banks | `bank-cash` | +1 | balance | `CashAndDueFromBanks` |
 | `InterestBearingDepositsInBanks` | Interest-bearing deposits in banks | `bank-cash` | +1 | balance | `InterestBearingDepositsInBanks` |
+| `DepositsOutsideCash` | Interest-bearing deposits in banks | `bank-assets` | +1 | balance | None. The candidate of the line above, if the cash leaves the deposits out |
 | `AvailableForSaleSecurities` | Securities available for sale | `bank-assets` | +1 | balance | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities` |
 | `HeldToMaturitySecurities` | Securities held to maturity | `bank-assets` | +1 | balance | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
 | `LoansNet` | Loans, net of the allowance | `bank-assets` | +1 | balance | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet` |
@@ -2760,7 +2769,7 @@ The groups of the bank template:
 - **Bank cash.** If a bank reports no total, its closing cash decides (see "The closing cash of a bank"). Without that proof,
   the sum of both children is `CashAndEquivalents` if the bank reports both and no blocking line ([ADR 0156](../docs/adr/0156-blocking-lines-of-a-line-total.md)). If
   `CashAndEquivalents` has no value, its two children take its place under `Assets`, because a parent
-  without a value is transparent.
+  without a value is transparent. If the cash leaves the deposits out, they are a line of `Assets`.
 - **No deposit check.** `Deposits` at most `Liabilities` holds in all 325 filings with both. The
   rule `us-gaap/template/deposits@1` tests it before it assigns the template.
 
@@ -3148,6 +3157,7 @@ Assets
     Cash and due from banks
     Interest-bearing deposits in banks
     Other cash
+  Interest-bearing deposits in banks
   Securities available for sale
   Securities held to maturity
   Loans, net of the allowance
@@ -3275,6 +3285,89 @@ pub struct Sum {
   segment, such as Berkshire Hathaway.
 - The upper limits exclude a filer that uses the element for something else. For example, some
   commodity funds tag an asset as `Deposits`.
+
+#### Planned Template Rules
+
+> **Status:** decided in [ADR 0142](../docs/adr/0142-industry-template-per-filing.md), Amendment 4.
+> STA-1123 and STA-1124 build the rules. Until then, the seven rules above decide.
+
+16 rules replace the seven. The first match wins. Rules 4 to 6, 8, 9, and 16 stay as they are and keep
+their IDs. `broker-assets` gets a second condition, so its ID is `us-gaap/template/broker-assets@2`.
+Each new rule starts at `@1`.
+
+| Order | Name | Template | The rule matches if |
+| ----- | ---- | -------- | ------------------- |
+| 1 | `regulated-utility` | `utility` | `RegulatoryBalances` is at least 2% of `Assets`, and the SIC code is 4900 to 4949 but not 4922. Or it is at least 10% of `Assets`, and the SIC code is 100 to 5999 but not 4922 |
+| 2 | `oil-gas-property` | `oil_gas` | `OilGasProperty` is at least 40% of `Assets`. Or `OilGasAndOtherProperty` is at least 40% of `Assets`, and the SIC code is 1311 |
+| 3 | `health-plan` | `health_plan` | The filing reports `AssetsCurrent`, and the SIC code is 6324 |
+| 4 | `classified` | `industrial` | As above |
+| 5 | `deposits` | `bank` | As above |
+| 6 | `policy-liabilities` | `insurer` | As above |
+| 7 | `broker-assets` | `broker_dealer` | As above. Or `PayablesToCustomers` is at least 10% of `Liabilities`, and the SIC code is 6200 to 6299 but not 6221 or 6282 |
+| 8 | `real-estate` | `real_estate` | As above |
+| 9 | `insurance-carrier` | `insurer` | As above |
+| 10 | `lender-assets` | `lender` | `LoansAndDebtSecurities` is at least 40% of `Assets`, and the SIC code is 6100 to 6799 |
+| 11 | `investment-fund` | `investment_fund` | `InvestmentOwnedAtFairValue` is at least 50% of `Assets`. Or `AssetsNet` is 50% to 101% of `Assets`. Or the filing reports `NetAssetValuePerShare`. Or the SIC code is 6221 |
+| 12 | `bank-industry` | `bank` | The SIC code is 6000 to 6099 |
+| 13 | `lender-industry` | `lender` | The SIC code is 6111, 6141, 6153, 6159, or 6162. Or the filing reports a `LenderSignal`, and the SIC code is 6199, 6500, or 6798 |
+| 14 | `asset-manager` | `asset_manager` | The SIC code is 6211 or 6282 |
+| 15 | `real-estate-industry` | `real_estate` | The SIC code is 6798 |
+| 16 | `default` | `industrial` | Always |
+
+- **Before `classified`.** Utilities, oil and gas companies, and health plans report current assets,
+  so rules 1 to 3 run first.
+- **SIC code 4922.** It names gas pipelines. Williams has regulatory balances of 3% of its assets, and
+  its statements are those of a pipeline company. The range also leaves out waste companies, whose code is 4953.
+- **10% without a utility code.** MDU Resources has the SIC code 1400 and 14%. Enbridge has 7% and
+  stays `industrial`. The range leaves out banks that use a regulatory element for their capital.
+- **101%.** `AssetsNet` of a small acquisition in a note lies below 50%. The upper limit leaves out a
+  value that belongs to another entity.
+
+| Measure | Sum |
+| ------- | --- |
+| `RegulatoryBalances` | The four sums of the table "Sum of `RegulatoryBalances`". The first one with a value counts |
+| `PayablesToCustomers` | `srt:PayablesToCustomers`, else `us-gaap:PayablesToCustomers` |
+| `OilGasProperty` | `OilAndGasPropertySuccessfulEffortMethodNet`, else `OilAndGasPropertyFullCostMethodNet`, else `OilAndGasPropertySuccessfulEffortMethodGross`, else `OilAndGasPropertyFullCostMethodGross`, else `ProvedOilAndGasPropertySuccessfulEffortMethod` |
+| `OilGasAndOtherProperty` | The optional parts `OilGasProperty` and property, with property as in `RealEstateAndProperty` |
+| `LoansAndDebtSecurities` | The sum of the optional parts of the next table |
+
+| Part of `LoansAndDebtSecurities` | Elements, the first one with a value counts |
+| -------------------------------- | ------------------------------------------- |
+| Loans | `FinancingReceivableExcludingAccruedInterestAfterAllowanceForCreditLoss`, `LoansAndLeasesReceivableNetReportedAmount`, `NotesReceivableNet`, `MortgageLoansOnRealEstateCommercialAndConsumerNet`, `MortgageLoansOnRealEstate`, `LoansReceivableFairValueDisclosure`, `NotesReceivableGross` |
+| Loans held for sale | `LoansReceivableHeldForSaleNetNotPartOfDisposalGroup`, `LoansReceivableHeldForSaleAmount`, `MortgagesHeldForSaleFairValueDisclosure`, `LoansHeldForSaleFairValueDisclosure` |
+| Advances | `FederalHomeLoanBankAdvances` |
+| Securities available for sale | `DebtSecuritiesAvailableForSaleExcludingAccruedInterest`, `AvailableForSaleSecuritiesDebtSecurities`, `MortgageBackedSecuritiesAvailableForSaleFairValueDisclosure` |
+| Mortgage securities | `FinancialInstrumentsOwnedMortgagesMortgageBackedAndAssetBackedSecuritiesAtFairValue` |
+| Securities held to maturity | `DebtSecuritiesHeldToMaturityExcludingAccruedInterestAfterAllowanceForCreditLoss`, `HeldToMaturitySecurities` |
+
+| Sum of `RegulatoryBalances` | Required | Optional, the first one with a value of each list counts |
+| --------------------------- | -------- | -------------------------------------------------------- |
+| 1 | `RegulatoryAssetsNoncurrent`, `RegulatoryLiabilityNoncurrent` | [`RegulatoryAssetsCurrent`], [`RegulatoryLiabilityCurrent`] |
+| 2 | `RegulatoryAssetsNoncurrent` | [`RegulatoryAssetsCurrent`], [`RegulatoryLiabilities`, `RegulatoryLiabilityCurrent`] |
+| 3 | `RegulatoryLiabilityNoncurrent` | [`RegulatoryLiabilityCurrent`], [`RegulatoryAssets`, `RegulatoryAssetsCurrent`] |
+| 4 | None | [`RegulatoryAssets`, `RegulatoryAssetsCurrent`], [`RegulatoryLiabilities`, `RegulatoryLiabilityCurrent`] |
+
+A `LenderSignal` is a value of one of these elements: `InterestIncomeExpenseNet`,
+`InterestIncomeOperating`, `InterestAndDividendIncomeOperating`,
+`InterestAndFeeIncomeLoansAndLeases`, `InterestAndFeeIncomeLoansCommercial`,
+`InterestAndFeeIncomeLoansCommercialAndResidentialRealEstate`, or
+`ServicingAssetAtFairValueAmount`.
+
+**New test.** `TemplateTest::Reported` reads one instant in the currency of `Assets`.
+`NetAssetValuePerShare` has a unit per share, and interest income has a duration. So `TemplateTest`
+gets the variant `ReportedAny(Vec<ConceptName>)`. It holds if one of the concepts has a value that ends at
+the balance sheet date, in any unit. A `Conflict` counts as reported.
+
+- `InvestmentOwnedAtFairValue` and `AssetsNet` are measures of their one element.
+- `RegulatoryAssets` and `RegulatoryLiabilities` are totals, so a current part never adds to them. On
+  2027-01-02, 41 of the 89 filers with a regulatory balance report the total of the assets and its current part. The parts come first,
+  because a filer can tag a total for some of the items only.
+- `PayablesToCustomers` is in the family `srt`. Filings up to the release 2018 use the `us-gaap`
+  element. Every other element of the rules is in `us-gaap`.
+- The reason of `ReportedAny` is `<element> reported`, and `, <scheme>:<code>` if the condition has a
+  SIC range. It names the first concept of the list that counts as reported. `inputs` holds the key of
+  its longest period, then of its first unit in text order.
+- A condition that reads only the SIC code has the reason and the inputs of `insurance-carrier`.
 
 #### Measures
 
@@ -4045,6 +4138,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   is also the diluted one. The rule for the basic amount has the same form. It counts as a filed total.
 - `us-gaap/closing-balance/cash-and-equivalents@1`: the closing cash of a bank, if its cash lines add up to it. It counts as
   a filed total.
+- `us-gaap/outside-line/deposits-outside-cash@1`: the deposits in banks of a bank whose cash leaves them out. It counts as a
+  filed total. Across filings, the concept of the fact says where the deposits are, not its rule.
 - `us-gaap/share-class/earnings-per-share-diluted@2`: the earnings per share of the main class of shares, if the filing reports
   no value for the whole company. Its value has a scope, so it gives way to a filed total.
 - `us-gaap/total/revenue@1`: the line total of a plug-in, the sum of the lines that a filing
@@ -4280,7 +4375,7 @@ The as-is layer keeps every copy of every fact. The standardized layer applies t
 | Rule ID | Scope | Rule |
 | ------- | ----- | ---- |
 | `core/dedup/more-precise@1` | Facts of one filing with the same value key except `copy_rank`, whose values agree with rank 0 (see "Agreement of copies") | Take `copy_rank` 0 |
-| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing") |
+| `core/dedup/newest-filing@1` | One standard concept across filings: the same entity, standard concept, exact period end, length in quarters, unit, and dimensions, and the same exact start for a short duration (see "Durations Under 46 Days") | Take the value of the filing with the latest `filed`, then the latest `accepted` (a filing with `accepted` ranks above one without), then the highest filing ID. The filing ID gives a fixed order, not a time order. A weaker value can give way to an older filed total (see "Weaker Value of a Newer Filing"). `DepositsOutsideCash` and `InterestBearingDepositsInBanks` are one series (see "The deposits of a bank outside its cash") |
 
 Agreement of copies:
 
@@ -4604,7 +4699,8 @@ It never fails. Chronology reads only values without dimensions (see "Segment Va
 
 `core::chronology::check_chronology` fixes these rules where the list above leaves a choice:
 
-- **Timeline.** One entity, standard concept, unit, and dimensions. Values of every length belong
+- **Timeline.** One entity, standard concept, unit, and dimensions. `DepositsOutsideCash` and `InterestBearingDepositsInBanks` are one
+  timeline, because the deposits of a bank can change sides. A gap of it names `InterestBearingDepositsInBanks`. Values of every length belong
   to it. A value of any length fills an expected period if its end lies within 7 days of the
   expected end. A short duration is the exception: it fills only an expected period of 0
   quarters (see "Durations Under 46 Days"). A 52-53 week year ends up to 6 days away from the end of its month.

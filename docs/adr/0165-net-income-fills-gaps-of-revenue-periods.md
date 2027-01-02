@@ -166,6 +166,47 @@ twice, because two filings give two ends, one day apart.
 - The last part of a transition period is often no full quarter. An example is Ferguson Enterprises, whose period of five
   months has only 61 days after its first quarter. Such a company still has no TTM value.
 
+## Amendment 4: A 10-K Filer Without the Last Quarter Shows Its Latest Fiscal Year
+
+Date: 2027-01-01. Decided by: the agent of STA-850
+([STA-850](https://linear.app/state-machine/issue/STA-850), accessed 2027-01-01).
+
+**Reason.** Amendment 2 keeps `null` for a 10-K filer without quarters, so that a gap in our data stays visible. But such a company
+often has no quarter to show. Vision Marine Technologies (CIK 0001813783) filed its first 10-K in November 2026, after years of 20-F.
+The last 10-Q of VisitIQ (CIK 0001470129) in gold is of January 2013. SL Green Operating Partnership (CIK 0001492869) and Madison Gas & Electric (CIK 0000061339) share their reports with
+their parent companies. Gold has only years of the first one, and the latest quarter of the second one is of 2015. All of them have a complete fiscal year.
+
+**Decision.** This changes item 1 of Amendment 2.
+
+1. A company whose latest report is a 10-K or a 10-K/A also ends with its latest fiscal year, if no quarter ends with that year or
+   later.
+2. If a quarter ends with the year, the quarter counts, as before. So no company changes if a `Revenue` value sets that quarter.
+3. If no `Revenue` value sets that quarter, but one sets the year, the year counts, also if gold derives a `Revenue` for the
+   quarter. Item 4 of Amendment 1 otherwise picks an earlier quarter. This holds if the earlier quarter ends at most 400 days before.
+4. The latest report is the filing with the latest period of report, not the one filed last. This also holds for a 20-F or a 40-F. So
+   a late amendment of an older report does not take the year away.
+5. Items 2 and 4 of Amendment 2 hold for these companies too.
+
+**Options.**
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the year counts if no quarter ends with it or later** | The screener shows the values of the latest report |
+| B: the year counts only if the company has no quarter at all | Madison Gas & Electric keeps its balances of 2015 |
+| C: as Amendment 2 | A complete year of a 10-K filer stays hidden |
+
+**Consequences.** Measured on the gold tables in dev on 2027-01-01:
+
+- 61 companies get another entry, and 25 of them gain `free_cash_flow_ttm`. Ten of the 61 have a filing in 2026. Item 3 gives 12 of
+  the 61, and item 4 gives one, LUB Liquidating Trust (CIK 0000016099).
+- FuboTV (CIK 0001484769) changed its fiscal year and has no fourth quarter of 2026. Its entry moves from 2026-06-30 to the year
+  that ends on 2026-09-30.
+- An entry can lose a TTM value, if the year is no full one or has no such line. JMB 245 Park Avenue Associates
+  (CIK 0000747159) loses each TTM value, because its last year ends in November 2017 and is no full one. LUB Liquidating Trust loses
+  its net income and its free cash flow. Three other companies lose one TTM value. The last filing of each of the five is of 2022
+  or earlier.
+- A missing last quarter of a 10-K filer no longer shows as `null` in the screener. The company file still shows the gap.
+
 ## Options Considered
 
 Measured on 2026-12-24 on the silver values of the full replay (`base-2026-12-24T003538.132Z`), for
