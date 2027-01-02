@@ -2934,9 +2934,9 @@ pub const RESTRICTED_CASH_OF_THE_CASH_LINE: &[&str] = &[
     "RestrictedCashCurrent",
 ];
 
-/// The ID of the rule that takes the cash of the filer without its consolidated funds, if the filer reports both parts.
+/// The ID of the rule that takes the cash of one group of entities, if the filing proves that it is the cash line.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
-    "us-gaap/entity-split/cash-and-equivalents@1";
+    "us-gaap/entity-split/cash-and-equivalents@2";
 
 /// The ID of the rule that takes the closing cash of a bank, if its cash lines add up to it.
 pub const CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE: &str =
@@ -2960,13 +2960,29 @@ pub const CLOSING_CASH: &[&str] = &[
     "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations",
 ];
 
-/// The elements of all restricted cash of a filer, in priority order.
+/// The ID of the rule that adds the cash of the groups of a filer, if the filer reports it only per group.
+pub const CASH_AND_EQUIVALENTS_ENTITY_SUM_RULE: &str = "us-gaap/entity-sum/cash-and-equivalents@1";
+
+/// The groups of entities whose cash adds up to the cash line of a filer.
 ///
-/// An element of only the current or the noncurrent restricted cash is not in the list, because it can be a part.
-pub const ALL_RESTRICTED_CASH: &[&str] = &[
+/// Textron reports its cash for these two groups (0000217346-26-000006). A group needs the proof of a filing to enter the list,
+/// because an unknown name can stand for consolidated funds.
+pub const GROUPS_OF_THE_CASH_LINE: &[&str] = &["ManufacturingGroup", "FinanceGroup"];
+
+/// The words in the name of a group of entities whose cash many filers show apart from their cash line.
+///
+/// For example, `ConsolidatedFunds` and `VariableInterestEntityPrimaryBeneficiary` are such names.
+pub const ENTITIES_APART_FROM_THE_CASH_LINE: &[&str] = &["Consolidated", "InterestEntit"];
+
+/// The elements of all restricted or segregated cash of a filer, in priority order.
+///
+/// The last one is a line of a broker, and it can also hold securities. An element of only the current or the noncurrent
+/// restricted cash is not in the list, because it can be a part.
+pub const CASH_NEXT_TO_THE_CASH_LINE: &[&str] = &[
     "RestrictedCashAndCashEquivalentsAtCarryingValue",
     "RestrictedCashAndCashEquivalents",
     "RestrictedCash",
+    "CashAndSecuritiesSegregatedUnderFederalAndOtherRegulations",
 ];
 
 /// The line totals of the standard concepts. Each element has an alias list in

@@ -72,13 +72,17 @@ impl RuleId {
     /// `us-gaap/net-balance-line/cash-and-equivalents@1`. Its value counts as a filed total.
     pub const NET_BALANCE_LINE_KIND: &'static str = "net-balance-line";
 
-    /// The kind of a rule that takes the amount of the filer without some consolidated entities, as in
-    /// `us-gaap/entity-split/cash-and-equivalents@1`. Its value counts as a filed total.
+    /// The kind of a rule that takes the amount of one group of entities of the filer, as in
+    /// `us-gaap/entity-split/cash-and-equivalents@2`. A value with a scope gives way to a filed total.
     pub const ENTITY_SPLIT_KIND: &'static str = "entity-split";
 
     /// The kind of a rule that takes the closing balance of the cash flow statement, if lines of the balance sheet add up to
     /// it, as in `us-gaap/closing-balance/cash-and-equivalents@1`. Its value counts as a filed total.
     pub const CLOSING_BALANCE_KIND: &'static str = "closing-balance";
+
+    /// The kind of a rule that adds the amounts of all groups of entities of the filer, as in
+    /// `us-gaap/entity-sum/cash-and-equivalents@1`. A value with a scope gives way to a filed total.
+    pub const ENTITY_SUM_KIND: &'static str = "entity-sum";
 
     /// The kind of a rule that places a line next to a balance, if the balance leaves the line out, as in
     /// `us-gaap/outside-line/deposits-outside-cash@1`. Its value counts as a filed total.

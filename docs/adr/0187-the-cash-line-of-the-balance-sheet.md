@@ -233,3 +233,49 @@ rounding to 0.1 million USD (0001819810-26-000029).
   element.
 - `mirror_filed_amounts` in gold holds no restricted cash. So the company file shows a value of case 2, but it does not name the filed
   facts behind it.
+
+## Amendment 5 (2026-12-29): Cash per Group of Entities
+
+Decided by the agent of STA-1142.
+
+**Context.** Amendment 3 needs a member without the consolidated funds, and a sum that has room for all filed restricted cash. Voya,
+Ameriprise, Textron, and Ares report their cash only on the axis `ConsolidatedEntities`, but each of them fails one test. Their filings
+still prove the amount.
+
+**Decision.** This extends decision 2 of Amendment 3:
+
+1. **Segregated cash can complete the sum**, if the filing reports no amount other than zero for the elements of all restricted
+   cash, at the same date and without dimensions. Ameriprise has 9,953 million USD, its funds have 150, and 1,055 are segregated,
+   together 11,158 (0000820027-26-000011).
+2. **The sum can also fit without the restricted cash.** One of the members can then hold it, so the value has the scope. Voya has
+   1,228, and its funds have 120, together 1,348. It also reports 25 of restricted cash (0001535929-26-000043). Restricted cash with
+   any element and in any dimensions gives the scope. It also gives the scope if the sum fits with and without it, and next to
+   segregated cash that completes the sum. So the value of Ameriprise has the scope, because its filing also reports 616 of
+   `RestrictedCashAndCashEquivalents`, only with dimensions: for the member without the funds, in the table of fair values.
+   Restricted cash that the filing reports only for the funds gives no scope, as at Acadian Asset Management (0001628280-26-012856).
+3. **Without a member that leaves entities out, the value is the sum of the members.** Textron has 1,940 in its manufacturing group and
+   85 in its finance group, together 2,025 (0000217346-26-000006). The rule ID is `us-gaap/entity-sum/cash-and-equivalents@1`. Each
+   member must be in a list of accepted groups, which holds these two. Managers of funds use names such as
+   `ConsolidatedSponsoredInvestmentProducts` and `VotingInterestEntities` for their funds, and option B of Amendment 3 rejected a sum
+   with this cash. With a list of accepted names, an unknown name gives no value.
+4. **The parent company alone counts if it equals the wider element**, and the filing reports no restricted cash in any form.
+   This cash is a part of the cash line, and the cash line is a part of the wider element. So all three are equal. Ares has 488.896
+   (0001628280-26-011413).
+
+The rule ID `us-gaap/entity-split/cash-and-equivalents` goes to `@2`, because it accepts more filings.
+
+**Options.** The pipeline ran on 2026-12-29 on the Notes files `2026_02` and `2026_08`, before and after the change. The program was
+not committed.
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen):** the four cases | Voya, Ameriprise, Textron, and Ares get 13 values. No other value changes, and none goes away |
+| B: any member that equals the wider element | AGCO reports such an amount as a reconciling item for 2023 (0000880266-26-000010). The amount is right, but the member says nothing about the cash line |
+| C: the value of Voya without the scope | Hides that the amount holds 25 million USD of restricted cash |
+| D: a list of names that stop the sum | A filer can invent another name for its funds. Then the value is too high, and no test shows it |
+
+**Consequences.**
+
+- `TRANSFORM_VERSION` goes to 89. Stored units get the values only after a full replay.
+- `mirror_filed_amounts` in gold holds no amount with dimensions. So the company file shows the value, but it does not name the filed
+  facts behind it.

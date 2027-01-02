@@ -1005,14 +1005,22 @@ If the wider element is no line of the balance sheet, a line with another elemen
 must equal the wider element, with which most filers end the cash flow statement. The tests of the sum stay (Amendment 2 of the
 same ADR).
 
-**The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
-axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
-`CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
-restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
-this sum. The linkbase, if the filing has one, must add
-`CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider element. If a test fails, the
-line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
-the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
+**The cash of groups of entities.** A filer can report `CashAndCashEquivalentsAtCarryingValue` only on the axis
+`ConsolidatedEntities`. If no other rule gives `CashAndEquivalents` a value, `core::entity_split::add_split_lines` reads the
+members (Amendments 3 and 5 of the same ADR):
+
+| Proof | Value |
+| ----- | ----- |
+| The members add up to the wider element, and one of them leaves the consolidated funds out | The member without the funds, which is the cash line of the balance sheet. The filer shows the cash of the funds on another line |
+| The members add up to the wider element, none of them leaves entities out, and each one is in the list `GROUPS_OF_THE_CASH_LINE` | The sum of the members |
+| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount, if it is not zero |
+
+The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
+cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has
+the scope `CanIncludeRestrictedCash`. If segregated cash completes the sum and the filing also reports restricted cash, the value
+has this scope too. Restricted cash only of the consolidated funds gives the member without them no scope. The linkbase, if the
+filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider
+element. If no proof holds, the line has no value.
 
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
@@ -4138,8 +4146,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   restricted cash.
 - `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
   names restricted cash. It counts as a filed total.
-- `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
-  proves the split. It counts as a filed total.
+- `us-gaap/entity-split/cash-and-equivalents@2`: the cash of one group of entities of the filer, if the filing proves that it is
+  the cash line. Without a scope, it counts as a filed total.
+- `us-gaap/entity-sum/cash-and-equivalents@1`: the sum of the cash of all groups of entities of the filer. Without a scope, it counts
+  as a filed total.
 - `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a
   filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
