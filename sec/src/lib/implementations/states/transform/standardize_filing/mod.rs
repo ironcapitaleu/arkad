@@ -685,7 +685,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_divide_the_shared_diluted_amount_by_100_when_the_basic_shares_prove_cents() {
-        // Magnolia Bancorp for 2025, 0000927089-26-000033, reports one amount for both and only basic shares.
+        // Magnolia Bancorp, 0000927089-26-000033, also reports one amount for both and only basic shares. The amounts are those of Wise.
         let filing = earnings_per_share_in_cents();
         let line_labels = LineLabels::from_iter([(
             filing.facts[0].concept.clone(),

@@ -30,7 +30,8 @@ The same filing holds the income and the number of shares. Together they give th
    to whole cents. Half a cent per share proves nothing about less than one cent. The basic amount needs the
    basic shares, and the diluted one needs the diluted ones. A conflict on one of these lines stops the rule for the period.
 4. **Each filed amount decides for itself, and one filed amount has one scale.** If the basic and the diluted amount come from the same
-   fact, the proof for one of them holds for both. No decision holds for the whole filing.
+   fact, the proof for one of them holds for both. If the test of one of them fails or meets a conflict, both stay as
+   filed. No decision holds for the whole filing.
 5. **The value has its own rule,** `us-gaap/cents/earnings-per-share-basic@1` or the same for the diluted amount. Only silver shows the
    rule. The company file has no provenance for earnings per share, so its reader does not see the conversion.
 
@@ -52,7 +53,8 @@ All 44 amounts were read one by one. In each one, the filed amount is 100 times 
 ## Consequences
 
 - The companies are Wise, Canaan, Cuprina, Fenbo, Ultralife, Magnolia Bancorp, and National Research.
-- These amounts stay as filed: an amount below 1, a period without the average shares or the income, and an amount of a class of shares.
+- These amounts stay as filed: an amount below 1, a period without the average shares or the income, a period
+  with a conflict on one of them, and an amount of a class of shares.
   The 9 filings hold no such amount in cents. Their other earnings per share are four correct amounts of National Research and two zeros
   of Magnolia Bancorp.
 - The comparison read the earnings per share of each benchmark company. No score falls, and no correct figure changes.

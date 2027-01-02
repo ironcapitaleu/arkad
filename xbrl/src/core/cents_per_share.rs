@@ -45,7 +45,7 @@ const PLACES_OF_CENTS: i32 = 2;
 /// filed.
 ///
 /// One filed amount has one scale. If the basic and the diluted amount come from the same fact, the proof for one of them holds for
-/// both.
+/// both. If the test of one of them fails or meets a conflict, both stay as filed.
 ///
 /// For example, Wise reports 48.92 USD per share for the year to March 2026, with a net income of 498.7 million USD and 1,019.5
 /// million shares (0001193125-26-282911). The amount is 0.4892 USD.
@@ -65,20 +65,23 @@ pub fn convert_cents(
         let rules = plugin.per_share_class_rules();
         let rule_of =
             |candidate: &Candidate| rules.iter().find(|rule| rule.element == candidate.concept);
-        let in_cents: Vec<_> = candidates
+        let verdicts: Vec<_> = candidates
             .iter()
-            .filter(|candidate| {
-                rule_of(candidate)
-                    .and_then(|rule| is_in_cents(candidate, rule, copies))
-                    .unwrap_or(false)
+            .filter_map(|candidate| {
+                let verdict = is_in_cents(candidate, rule_of(candidate)?, copies)?;
+                Some((candidate.inputs.clone(), verdict))
             })
-            .map(|candidate| candidate.inputs.clone())
             .collect();
+        let is_proven = |candidate: &Candidate| {
+            let mut of_fact = verdicts
+                .iter()
+                .filter(|(inputs, _)| *inputs == candidate.inputs)
+                .peekable();
+            of_fact.peek().is_some() && of_fact.all(|(_, verdict)| *verdict)
+        };
         candidates
             .iter_mut()
-            .filter(|candidate| {
-                rule_of(candidate).is_some() && in_cents.contains(&candidate.inputs)
-            })
+            .filter(|candidate| rule_of(candidate).is_some() && is_proven(candidate))
             .for_each(divide);
     }
     FilingCandidates {
@@ -87,7 +90,10 @@ pub fn convert_cents(
     }
 }
 
-/// Returns `true` if the filing proves that `candidate` is an amount per share in cents, or `None` if it cannot decide.
+/// Returns `true` if the filing proves that `candidate` is an amount per share in cents, and `false` if the income disproves it or a
+/// conflict blocks the proof.
+///
+/// Returns `None` if the filing says nothing about it, for example without the average number of shares.
 fn is_in_cents(
     candidate: &Candidate,
     rule: &PerShareClassRule,
@@ -105,11 +111,11 @@ fn is_in_cents(
     let key = PeriodKey::of_candidate(candidate);
     let whole = Dimensions::default();
     let has_conflict = |concept: &ConceptName| {
-        copies.conflicts.iter().any(|ranks| {
-            ranks[0].concept == *concept
-                && ranks[0].context.entity == key.entity
-                && ranks[0].context.period == key.period
-                && ranks[0].context.dimensions == whole
+        copies.conflicts.iter().flatten().any(|fact| {
+            fact.concept == *concept
+                && fact.context.entity == key.entity
+                && fact.context.period == key.period
+                && fact.context.dimensions == whole
         })
     };
     if rule
@@ -118,7 +124,7 @@ fn is_in_cents(
         .chain(&rule.average_shares)
         .any(has_conflict)
     {
-        return None;
+        return Some(false);
     }
     let is_currency_of_key = |unit: &Unit| unit.numerator() == key.unit.numerator();
     let shares = rule
@@ -172,6 +178,7 @@ mod tests {
     use crate::core::dedup::more_precise;
     use crate::core::fact::{AsIsFact, FactValue};
     use crate::core::per_share_class::add_class_values;
+    use crate::core::period::{Duration, Period};
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -198,6 +205,14 @@ mod tests {
         );
         row.decimals = Some(Decimals::Finite(decimals));
         row
+    }
+
+    /// Returns the period from the date of `year`, `month`, and `day` to 2026-03-31.
+    fn since(year: i16, month: i8, day: i8) -> Period {
+        Period::Duration(
+            Duration::from_dates(date(year, month, day), date(2026, 3, 31))
+                .expect("Given a start before the end, the creation should always succeed"),
+        )
     }
 
     /// Returns the basic earnings per share `per_share`, the net income, and the shares of Wise for the year to March 2026,
@@ -415,6 +430,68 @@ mod tests {
         facts.push(copy);
 
         let expected_result = amount("48.92", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_only_a_later_number_of_shares_has_no_conflict() {
+        let mut facts = wise("48.92");
+        let mut copy = facts[2].clone();
+        copy.copy_rank = 1;
+        copy.value = FactValue::Numeric(BigDecimal::from(900_000_000));
+        facts.push(copy);
+        facts.push(row(
+            "WeightedAverageNumberOfShareOutstandingBasicAndDiluted",
+            "1019500000",
+            "shares",
+            -5,
+        ));
+
+        let expected_result = amount("48.92", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_amount_when_the_conflict_starts_with_another_period() {
+        // PAVmed for March 2026, 0001437749-26-017121, with the available loss also for a stub of four months.
+        let mut facts = vec![
+            row(BASIC, "-4.42", PER_SHARE, 2),
+            row(NET_INCOME, "-60000", "USD", -4),
+            row(AVAILABLE_INCOME, "-7500000", "USD", -3),
+            row(AVAILABLE_INCOME, "-6988000", "USD", -3),
+            row(BASIC_SHARES, "1580788", "shares", 0),
+        ];
+        for fact in &mut facts {
+            fact.context.period = since(2026, 1, 1);
+        }
+        facts[2].context.period = since(2025, 12, 1);
+        facts[3].copy_rank = 1;
+
+        let expected_result = amount("-4.42", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_shared_amount_when_the_basic_shares_disprove_the_cents() {
+        // PAVmed for March 2026, 0001437749-26-017121, with one amount for both and fewer diluted shares.
+        let facts = vec![
+            row("EarningsPerShareBasicAndDiluted", "-4.42", PER_SHARE, 2),
+            row(NET_INCOME, "-60000", "USD", -4),
+            row(AVAILABLE_INCOME, "-6988000", "USD", -3),
+            row(BASIC_SHARES, "1580788", "shares", 0),
+            row(DILUTED_SHARES, "1300000", "shares", 0),
+        ];
+
+        let expected_result = amount("-4.42", AS_FILED);
 
         let result = amount_of(&facts);
 
