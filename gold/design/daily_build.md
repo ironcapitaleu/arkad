@@ -258,9 +258,9 @@ The facts that count, each times its sign, add up to the value. If they do not, 
 the value gets no row. So the counted facts of a value always add up to it.
 
 `mirror_filed_amounts` holds only facts without dimensions. So a value that a combined report gives only under the
-member of the filer gets no row, and its `amount` is still in `statement_lines`. The same holds for a value of the rule
-`us-gaap/entity-split/cash-and-equivalents@1`, whose input is a member, and of the rule
-`us-gaap/net-balance-line/cash-and-equivalents@1`, because the mirror holds no restricted cash.
+member of the filer gets no row, and its `amount` is still in `statement_lines`. The same holds for a value of the rules
+`us-gaap/entity-split/cash-and-equivalents@2` and `us-gaap/entity-sum/cash-and-equivalents@1`, because their inputs are members. It
+also holds for the rule `us-gaap/net-balance-line/cash-and-equivalents@1`, because the mirror holds no restricted cash.
 
 A value from another roll-up, such as a net income from the comprehensive income or a pretax income from the
 lines of a bank, has no provenance. The same holds for a value that silver sums from the segments.
@@ -922,6 +922,10 @@ axis decides. Segments that sell to each other also exceed the revenue, so a com
 always an error. The count stops no release. If it rises from one release to the next, read
 `gold/DESIGN.md`, "`segments`", step 6.
 [ADR 0170](../../docs/adr/0170-leave-out-a-segment-that-contains-others.md), Amendment 1, holds the reasons.
+
+From schema version 6 of the company file on, which is not built yet, the count skips each broker-dealer. Its file has no
+`Revenue` ([`../DESIGN.md`, "Metrics of Each Template"](../DESIGN.md#metrics-of-each-template)). So an excess of such a
+company stays hidden.
 
 The job writes `latest.json` after the archive and the manifest. If a check fails, the job writes no pointer, so `latest.json`
 keeps naming the last good release. A lifecycle rule deletes each object under `releases/` after

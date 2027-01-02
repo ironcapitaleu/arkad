@@ -565,6 +565,10 @@ pub struct FilingRows {
 - The net income available to common shareholders replaces a filed net income of the parent that holds the net income of all
   owners (Amendment 1 of the same ADR). A unit of `transform_version` 82 or later holds these values. A unit of an older version
   has the net income of all owners there, until a full replay writes the unit again.
+- The net income of the parent is the amount after the adjustment of a redeemable noncontrolling interest. A line that the filer
+  named itself can also give it (Amendment 2 of the same ADR). A unit of `transform_version` 91 or later holds these
+  values. A unit of an older version has a derived value or the net income of all owners there, until a full replay writes the
+  unit again.
 - A line that the filer named itself can give the equity of the parent
   ([ADR 0194](../../../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)). A unit of `transform_version` 56 or later holds these
   values. A unit of an older version has no value there, or a derived one, until a full replay writes the unit again.
@@ -575,6 +579,9 @@ pub struct FilingRows {
 - A filed revenue of zero gives way to the revenue that the calculation of the filer uses
   ([ADR 0196](../../../docs/adr/0196-a-filed-revenue-of-zero-gives-way.md)). A unit of `transform_version` 60 or later holds these
   values. A unit of an older version has the zero until a full replay writes the unit again.
+- An exact value that lies on a half agrees with the rounded value on each side
+  ([ADR 0219](../../../docs/adr/0219-a-half-agrees-with-both-rounded-values.md)). A unit of `transform_version` 90 or later holds the
+  figures that this rule fills. A unit of an older version has no value there, until a full replay writes the unit again.
 - `RegulatedAndUnregulatedOperatingRevenue` gives the revenue of a utility
   ([ADR 0056](../../../docs/adr/0056-revenue-of-banks-utilities-and-producers.md), Amendment 4). A unit of
   `transform_version` 43 or later holds these values. A unit of an older version has a contract revenue or no value
@@ -602,6 +609,7 @@ pub struct FilingRows {
   counts if it equals the element of cash with restricted cash (Amendment 2 of the same ADR). A unit of
   `transform_version` 64 or later holds these values. A filing with an amount of restricted cash gets a value if its labels or its
   amounts show what the line holds (Amendment 4 of the same ADR). A unit of `transform_version` 87 or later holds these values.
+  Cash that a filer reports only per group of entities needs version 89 or later for each case of Amendment 5 of the same ADR.
 - The proof of a revenue part accepts a gain after the costs, and it also proves `RegulatedOperatingRevenue`
   ([ADR 0183](../../../docs/adr/0183-a-calculation-proves-a-revenue-part.md), Amendment 3). A unit of
   `transform_version` 48 or later holds these values. A unit of an older version has no value there, until a replay

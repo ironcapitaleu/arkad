@@ -57,6 +57,46 @@ build of the file.
 | B: a generated file in the repository, compiled in | The file that readers get | Only after a change to the file |
 | C: a SQL file | The rows in SQL | No |
 
+## Amendment 2: The File of a Broker-Dealer Leaves Out Four Lines
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+This extends decision 3, from version 6 of the company file on. The file of a broker-dealer holds no `Revenue`, no
+`CostOfRevenue`, no `GrossProfit`, and no `OperatingIncome`. The first three have another base than `NetRevenue`, which
+each margin reads. `OperatingIncome` has no row, because the layout leads from `NetRevenue` to `PretaxIncome`. Silver
+keeps the values.
+
+STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
+accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
+company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+[STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
+STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+STA-1134. Both readers reject a version that they do not know.
+
+The assumption "A layout depends only on the template, not on the company" is open for some filings of a broker-dealer
+or a real estate company. There, one line already holds the amount of another one (ADR 0151, Amendment 8, decision 3),
+and `layouts.json` cannot show that. [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02,
+designs how a reader learns of it.
+
+Consequence: of the latest 10-Ks of 10 broker-dealers, measured on 2027-01-02, four report an operating income that the file
+leaves out. Three of the four also report a pretax income, which the file keeps.
+
+## Amendment 3: The Files of Lenders and Funds Keep Every Line
+
+Date: 2027-01-02. Decided by the agent of
+[STA-1120](https://linear.app/state-machine/issue/STA-1120), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 9, gives the layouts of a lender and a fund no row for `Revenue`.
+
+Decision 3 does not extend to the templates `lender`, `finance_company`, and `investment_fund`. Their files keep `Revenue`, `GrossProfit`, and
+`OperatingIncome`. The five margins of a lender and of a fund are `null`, so no published ratio has a base that the page does not show.
+`Revenue` stays, because the periods, the currency, and the growth read it. Of 86 lenders, 21 report it, and of 296 funds, 12 do. The counts are
+from the latest 10-Ks in the SEC Financial Statement and Notes files of November 2025 to October 2026, read on 2027-01-02.
+
+The assumption "A layout depends only on the template, not on the company" is open for some filings of these templates too. There, one line
+already holds the amount of another one (ADR 0151, Amendment 9, decision 5).
+
 ## Options Considered
 
 | Option | New line needs |

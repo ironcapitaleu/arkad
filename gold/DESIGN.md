@@ -32,6 +32,7 @@ The files cover two groups of companies
 - Every foreign company that files only 20-F, 40-F, and their amendments, if it has at least one
   standardized `Revenue` or `NetIncome` for one year or one quarter, in its currency. These values give
   the period ends of the file. A company that always reported in IFRS has none, because silver standardizes US GAAP only.
+  For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
 
 `companies.json`, `screener.json`, and the company files hold the same companies. On 2026-12-04, silver in
 development holds 15,298 companies of the first group.
@@ -77,7 +78,8 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   first, then the first unit in alphabetical order. Without a `Revenue` value, the unit with the latest value
   of `Assets` counts. On a tie, `USD` counts first, then the first unit in alphabetical order. A company with
   neither value has the currency `USD`
-  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)). A line holds only
+  ([ADR 0112](../docs/adr/0112-currency-of-a-company-from-its-latest-revenue.md)).
+  For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`. A line holds only
   values in the currency, and a per-share line only values in the currency per share, such as
   `USD/shares`.
 - **Per-share values**, `EarningsPerShareBasic` and `EarningsPerShareDiluted`, are in the currency
@@ -246,16 +248,19 @@ net income of all owners. One of the kind `replaced-total` does not. These two k
 ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md), Amendment 1). A gross profit that gold derives follows the revenue and the cost. The column `trailing_value` of `gold.statement_lines` holds what each
 quarter adds to the sum.
 
-**Fiscal Year of a Foreign Company.** A company that files its annual report on form 20-F or 40-F files no
-quarterly report that gold reads. Its latest fiscal year is then its trailing twelve months. The rule applies if all
-three conditions hold:
+**Fiscal Year Without a Quarter.** A company that files its annual report on form 20-F or 40-F files no
+quarterly report that gold reads. A company that files a 10-K can also have no quarter for the end of its year, for example in
+its first report. The latest fiscal year is then the trailing twelve months. The rule applies if all three conditions hold:
 
-- The latest filing in the list `filings` of the company is a 20-F, a 40-F, or an amendment of one. Of two filings on
-  one day, the one with the higher accession number counts.
-- The year ends at most 15 days before the latest period of report of the company. So the old years of a company
+- The latest report of the company is a 10-K, a 20-F, a 40-F, or an amendment of one. The latest report is the filing in the list
+  `filings` with the latest period of report. Of two such filings, the one filed last counts, and on one day the one with the
+  higher accession number.
+- The year ends at most 15 days before that period of report. So the old years of a company
   that changed to IFRS do not count.
-- No quarter of the company ends after the year. A quarter that ends with the year does not count, because
-  the year gives the same twelve months.
+- No quarter of the company ends after the year. If a quarter ends with the year, the form of the latest report decides. With a
+  10-K or a 10-K/A, the quarter counts. In one case the year counts: a `Revenue` value sets the year, but none sets the quarter, and
+  "Latest Quarter" gives an earlier quarter. This holds also if gold derives a `Revenue` for the quarter. With another form, the year counts, because it gives the same
+  twelve months.
 
 The balances are from the year end. The TTM values are the values of the year, if it has 350 to 380 days, as in the
 sum above. For a shorter or a longer year, such as one of 11 or 13 months, they are `null`. The growth compares the year with the
@@ -263,22 +268,23 @@ one that ends 355 to 375 days earlier. The lengths of the two years differ by at
 ([ADR 0214](../docs/adr/0214-revenue-growth-of-periods-of-one-length.md)). The length of a year is that of its
 `Revenue`, or else of its `NetIncome`.
 
-The year counts also without a `Revenue` value. A company whose latest filing is a 10-K or a 10-Q never gets this rule. If it has no
-quarter, its entry has `null` in the TTM and balance columns, so a gap in our data stays visible.
-[ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendment 2, holds the decision.
+For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
+The year counts also without a `Revenue` value. A company whose latest report is a 10-Q, a 10-KT, or a 10-QT never gets this
+rule. If it has no quarter, its entry has `null` in the TTM and balance columns.
+[ADR 0165](../docs/adr/0165-net-income-fills-gaps-of-revenue-periods.md), Amendments 2 and 4, hold the decision.
 
 **Latest Quarter.** The latest quarter of the screener is the latest quarter of the company file that a
 `Revenue` value sets. The TTM values end there, and the balances are from that date. A newer quarter without
 `Revenue` is in the company file only, so a late `Revenue` does not empty the TTM values. This also holds for a quarter whose
 end only year-to-date values give, even if gold derives its `Revenue`. In two cases, the
 latest quarter of the company file counts. No `Revenue` value sets a quarter, or the latest quarter that one sets lies more
-than 400 days before the latest quarter.
+than 400 days before the latest quarter. For a broker-dealer, "Metrics of Each Template" plans `NetRevenue` in place of `Revenue`.
 
 | Column | Value |
 | ------ | ----- |
 | `cik`, `name`, `currency` | As in the company file |
 | `ticker` | The first ticker, or `null` |
-| `latest_quarter_end` | The end of the TTM and the date of the balances. It is the end of the latest quarter ("Latest Quarter") or of the latest fiscal year ("Fiscal Year of a Foreign Company") |
+| `latest_quarter_end` | The end of the TTM and the date of the balances. It is the end of the latest quarter ("Latest Quarter") or of the latest fiscal year ("Fiscal Year Without a Quarter") |
 | `active` | `true` if `latest_filed` lies on or after the cutoff of "Companies the Screener Shows" |
 | `latest_filed` | The filing date of the latest filing in the list `filings` of the company |
 | `template` | The industry template, as in the company file |
@@ -344,11 +350,22 @@ of rows:
 - **Other rows.** The value is the parent minus the sum of the terms, each times its weight. A term
   without a value counts as the sum of its `children`, or as 0 if it has none. The value is `null` if
   the parent has none. A term with `start` that has no value gives `null`.
+- **Overlapping lines, not designed.** In some filings of a broker-dealer or a real estate company, one line already holds the
+  amount of another one ([`xbrl/DESIGN.md`](../xbrl/DESIGN.md#shared-lines-and-statement-sums), "Overlapping lines"). For
+  example, the net revenue of StoneX is already after its clearing fees of 382.2 million USD. The rule above subtracts
+  such a line again. No design says yet how gold and a reader learn of it.
+  [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs this. `layouts.json` shows
+  each group of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the
+  concepts and the rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built. The third
+  condition of `ffo` needs the result too. Lines also overlap in some filings of a lender, a finance company, or an investment fund. For example,
+  the operating expenses of Consumer Portfolio Services hold the interest expense of 232.0 million USD that its net interest income already
+  subtracts. So STA-1129 and STA-1130 add the concepts, but not the groups, before STA-1234 is built.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. A bank is the one exception: it has no `GrossProfit` and no `OperatingIncome`. The
-  build does not apply this rule yet: the file holds each concept with a value.
+  the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
+  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
+  build does not apply these rules yet: the file holds each concept with a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
 
@@ -385,7 +402,8 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 
 `financials` has two blocks with the same fields: `annual` and `quarterly`.
 
-- **`period_ends`**: the ends of the periods of the block.
+- **`period_ends`**: the ends of the periods of the block. For a broker-dealer, "Metrics of Each Template" plans
+  `NetRevenue` in place of `Revenue`.
   - An annual period end is the end of a fiscal year with a one-year `Revenue` value. It lies
     within 7 days of the period of report of an annual report ("Coverage").
   - A quarterly period end is the end of a quarter with a one-quarter `Revenue` value.
@@ -450,7 +468,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 A metric is `null` if one of its inputs is `null`, or if it divides by a `Revenue` of 0. The table
 names the two exceptions: `shareholder_returns` and `cash_and_investments`.
 
-"Metrics of Each Template" designs more metrics. The build does not compute them yet.
+"Metrics of Each Template" designs more metrics, and another revenue for a broker-dealer. The build does not compute them yet.
 
 A bank reports no gross profit and no operating income. If silver or a derived subtotal gives a value
 for one of these lines, the line keeps it, but the margin stays `null`. Every other template, and a
@@ -465,8 +483,17 @@ fixtures.
 
 #### Metrics of Each Template
 
-> **Status:** decided for STA-845, STA-880, and STA-1120. The build does not compute these metrics yet. They raise
-> `schema_version` of the company files and of `screener.json` to 5.
+> **Status:** decided for STA-845, STA-880, and STA-1120. The build does not compute these metrics yet. STA-957 builds those of
+> every company, the bank, and the insurer. STA-1134 builds those of real estate, the broker-dealer, the lender, the finance
+> company, and the investment fund. Both raise
+> `schema_version` of the company files and of `screener.json`.
+>
+> STA-957 writes version 5, and STA-1134 writes version 6. Before gold writes a version, the API and the frontend must
+> accept it, and both must still accept the older one. If the API does not, each read of a company file fails, for every
+> company. If the frontend does not, the Pages build fails, and the site keeps its last good deployment.
+> [STA-1233](https://linear.app/state-machine/issue/STA-1233), accessed 2027-01-02, adds version 5 to the API and blocks
+> STA-957. [STA-1235](https://linear.app/state-machine/issue/STA-1235), accessed 2027-01-02, adds version 6 and blocks
+> STA-1134.
 
 A metric reads the lines of its own period. Four metrics also read an earlier balance: `return_on_equity`,
 `net_interest_income_to_assets`, `expense_ratio`, and `net_investment_income_yield`. A
@@ -515,18 +542,52 @@ company with another template has `null`. "Every company" includes a company wit
 
   Of 210 10-Ks, 196 have both inputs. The second case removes 39, and the third one 11, so 146 get a value. The exact
   limit matters little: at 5%, the third case removes 12, and at 20% it removes 8.
-- **Margins of a broker-dealer.** `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their TTM columns divide by
-  `NetRevenue`. `gross_margin` and `operating_margin` are `null`, as for a bank. `Revenue` of StoneX holds
-  132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
-  `NetRevenue`.
+- **Revenue of a broker-dealer.** Each metric that reads `Revenue` reads `NetRevenue` instead. These are `pretax_margin`,
+  `net_margin`, `free_cash_flow_margin`, `research_development_share`, `revenue_growth`, and the columns `revenue_ttm` and
+  `revenue_growth_ttm`. The TTM columns of the margins and of the share follow. So `net_margin_ttm` times
+  `revenue_ttm` gives `net_income_ttm`. `gross_margin` and `operating_margin` are `null`, as
+  for a bank. `Revenue` of StoneX holds 132,378 million USD, mostly sales of commodities. Its `pretax_margin` is 0.003088 on that base, and 0.199143 on
+  `NetRevenue`. Its revenue of fiscal year 2025 grows by 32.5%, and its net revenue by 16.2%.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, `pretax_margin` and
+    `pretax_margin_ttm` of a broker-dealer are `null`, and its other metrics of revenue still read `Revenue`.
+- **Periods of a broker-dealer.** `NetRevenue` also takes the place of `Revenue` in each rule that finds a period or the
+  currency: "Coverage", the `currency` field, `period_ends`, "Latest Quarter", "Fiscal Year Without a Quarter", and
+  the period lengths of `revenue_growth`. So a quarter with a `NetRevenue` and no `Revenue` counts.
+- **Company file of a broker-dealer.** Schema version 6 leaves `Revenue`, `CostOfRevenue`, `GrossProfit`, and
+  `OperatingIncome` out of `lines`, `derived`, and `provenance`. Gold derives no subtotal for it, and
+  `provenance` covers `NetRevenue`.
+  - The layout has no row for the four lines. `Revenue`, `CostOfRevenue`, and `GrossProfit` have
+    another base than the margins. `OperatingIncome` can fit `NetRevenue`, as for MarketAxess. It has no row, because the
+    layout leads from `NetRevenue` to `PretaxIncome`.
+  - Of 10 10-Ks, four report an operating income. Three of them also have a `PretaxIncome`, which the file keeps. TOP
+    Financial has only its `NetIncome`. StoneX alone reports a gross profit, after the cost of its commodities.
+  - `CostOfRevenue` of StoneX is 128,251 million USD, its `Revenue` less its gross profit. `NetRevenue` of 2,053 million is
+    already after this cost, so a reader who subtracts it counts it twice.
+  - Every other concept of `statement::groups()` stays. `OperatingExpenses` fits `NetRevenue`: in 4 of the 5 10-Ks that
+    report it, `NetRevenue` less `OperatingExpenses` equals the filed operating or pretax income. Edward Jones reports
+    neither of the two. `InterestExpense` stays, because for LPL, Oppenheimer, and Virtu `NetRevenue` is before it. No other concept holds a revenue or a result on `Revenue`.
+  - The checks `gross_profit_mismatch` and `operating_income_above_revenue` of `data_quality` find nothing there,
+    because their lines are absent.
+  - `companies_with_segment_excess` of the manifest skips a broker-dealer, because it compares with the `Revenue` of the
+    file. `NetRevenue` is no base for it, because the segments keep `Revenue`.
+- **Known limit: segments of a broker-dealer.** `segments` keeps `Revenue`, because silver resolves the revenue of a segment to
+  it. Step 6 of "`segments`" also compares with `Revenue`. So the segments can add up to more than `NetRevenue`.
 - **`compensation_ratio`** compares two kinds of revenue. Four of 10 broker-dealers report a revenue after interest
-  expense. For the others, `NetRevenue` is before it, so their ratio is too low against the first four.
+  expense. For LPL, Oppenheimer, and Virtu, `NetRevenue` is before it. So their ratio and their margins are too
+  low against the first four. `NetRevenue` of StoneX is also after clearing fees and commissions. With the two added back,
+  its ratio is 0.418569.
 - **`compensation_ratio`** of LPL covers only its employees. Its advisors are in the other line, so the
   value is 0.093354.
 - **Margins of a lender and a fund.** `gross_margin`, `operating_margin`, `pretax_margin`, `net_margin`, `free_cash_flow_margin`, and their
   TTM columns are `null`. 21 lenders report both `Revenues` and net interest income. In 8 of them, `Revenues` is below the interest income, so it is after
   interest expense. In 9, it is at least the interest income. Only 12 of 296 funds report `Revenues`. A `finance_company` keeps the
-  margins, and its `Revenue` is before interest expense.
+  margins. In 1 of 27 10-Ks, that of Redwood Mortgage Investors IX, the linkbase shows that `Revenue` is after interest expense.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, `pretax_margin` and
+    `pretax_margin_ttm` of a lender or a fund are `null`, and the other margins still have a value.
+- **Company file of a lender, a finance company, and a fund.** `lines` keeps `Revenue`, `GrossProfit`, and `OperatingIncome`, filed or
+  derived. The layouts of a lender and of a fund have no row for the three, and that of a finance company only for `Revenue`. No other line takes the place of `Revenue`. So
+  `revenue_growth`, `research_development_share`, `revenue_ttm`, and `revenue_growth_ttm` still read it, and so do the currency, the periods, and the
+  segments. Most funds report no `Revenue`. Then `NetIncome` gives the periods, by the rules of `period_ends` and "Latest Quarter".
 - **The six metrics of a lender and of an investment fund** read values with these signs. Interest expense and `FundExpenses` are positive
   costs. `NetInterestIncome` and `NetInvestmentIncome` are negative if the costs are higher than the income. SPDR Gold Trust has
   no income, so its yield is the negative of its expense ratio.
@@ -667,6 +728,7 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
+For a broker-dealer, "Metrics of Each Template" plans no derived subtotal.
 
 ### `not_reported`
 
@@ -682,7 +744,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
   value up to 15 days earlier counts as one of that date.
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
-  value is empty and no entry names the concept, gold does not know why.
+  value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
+  broker-dealer are exceptions, because they leave the line out.
 
 ### `shares`
 
@@ -1301,7 +1364,8 @@ amendments of both, oldest first. Each filing has one entry, as "Current Rows" s
 ### `provenance`
 
 The filed facts behind each value of 26 lines and behind the values of `segments`, `shares`, and `share_counts`,
-so a user can check a value against the filings. The lines are:
+so a user can check a value against the filings. For a broker-dealer, "Metrics of Each Template" plans other lines. The
+lines are:
 
 - **Income statement:** `Revenue`, `CostOfRevenue`, `GrossProfit`, `ResearchDevelopment`, `OperatingIncome`,
   `InterestExpense`, `PretaxIncome`, and `NetIncome`.
