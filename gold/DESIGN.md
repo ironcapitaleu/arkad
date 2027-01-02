@@ -52,7 +52,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
 ## Rules for Every File
 
 - **`schema_version`** names the version of the schema. Each change to a schema raises the
-  version, except an optional key, a wider limit, a new `form` of `filings`
+  version, except an optional key, a wider limit, a new name of an industry template, a new `form` of `filings`
   ([ADR 0110](../docs/adr/0110-gold-files-cover-every-10-k-and-10-q-filer.md), Amendment 2), or a new `reason`
   or an entry without a fact in `provenance` that an ADR names. Eight keys are optional: `classes` of
   `shares` ([ADR 0132](../docs/adr/0132-share-classes-in-company-file-version-3.md)), `share_counts`
@@ -62,7 +62,7 @@ the last day of the month. `files.sql` applies the rule and writes `active` and 
   `dependent_companies` ([ADR 0184](../docs/adr/0184-large-customers-in-the-company-file.md)), `is_group` of an
   entry of `large_customers` ([ADR 0181](../docs/adr/0181-customer-shares-of-the-total-revenue.md), Amendment 2), and
   `not_reported` ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-operating-income.md), Amendment 1). A reader that finds
-  an unknown version shows an error and no data. The current version
+  an unknown version shows an error and no data. A reader must accept an unknown name of a template, and the frontend and the API do. The current version
   is 1 for `layouts.json`, 2 for `companies.json`, and 4 for `screener.json` and the company files.
 - **`as_of`** is the date of the silver data that the file comes from. It is the date of the
   latest `written_at` among the current units of `standardized_facts`, `candidates`,
@@ -378,8 +378,9 @@ of rows:
   - **Metrics.** A metric reads the value of the concept, resolved or derived, also if the file leaves the line out.
 
   The tests of STA-957 cover each result above with its examples, except the broker-dealer under "Exceptions". STA-1123 and STA-1124, and a full replay with their rules,
-  come before the first run of STA-957 on real data. Until the replay, the stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead
-  starts the replay. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
+  come before STA-957 merges, because the next daily run uses the merge on real data. Until the replay, the stored filings of Annaly, Ares Capital, and UnitedHealth have the template `industrial`. The project lead
+  starts the replay. Each ticket that adds a template, STA-1123, STA-1124, and STA-1129, also adds its name to the enums of `template` in `company.schema.json` and
+  `screener.schema.json` in the same PR. Otherwise the export fails for every company at the first filing with the new template. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
   the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
