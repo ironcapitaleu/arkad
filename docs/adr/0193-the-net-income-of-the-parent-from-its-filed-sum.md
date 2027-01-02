@@ -176,11 +176,12 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
 
 1. **The net income of the parent is the amount after the adjustment of a redeemable noncontrolling interest.** Such a line counts
    if a text names noncontrolling or minority owners and a text says "redeemable" or "redemption". A text with repurchase, deemed,
-   participating, dilution, preferred, ordinary, common, or class A still stops the rule. So an accretion of the redeemable stock of the
+   participating, dilution, preferred, ordinary, common, class A, or "possible redemption" still stops the rule. So an accretion of the redeemable stock of the
    parent itself stops it.
 2. **`NetIncomeLossAttributableToParentDiluted` counts with the same proof.** Full Truck Alliance reports "Net income attributable
    to Full Truck Alliance Co. Ltd." with it (0001193125-26-153778). The name speaks of dilution, so only the proof shows that the
-   amount is the net income of the parent. A dilution line in the sum stops the rule, also if it names a subsidiary.
+   amount is the net income of the parent. Dilution also joins the stop words of decision 3, which
+   the equity of the parent uses too.
 3. **The only line that the filer named itself counts with the same proof.** Its name starts with `NetIncome`, and names no
    continuing or discontinued operations. No text of it names other owners, and its value differs from the net income of all owners. If
    two such lines pass, neither counts. Uxin is an example, with "Net loss attributable to Uxin Limited" (0001493152-26-020425).
@@ -205,9 +206,9 @@ a "Non-controlling interest redemption increment" of 29.8, and "Net earnings att
 
 - The net income of the parent plus the filed noncontrolling interest differs from `NetIncome` by the adjustment. `check_roll_ups`
   then gives a finding. A finding removes no value.
-- A quarterly report can file `NetIncomeLoss` before the adjustment, and the annual report can prove the amount after it. The fourth
-  quarter then holds the adjustment of the whole year, if the annual value fills a gap. If it replaces a filed amount, Amendment 1, decision 4,
-  stops the quarter.
+- A quarterly report can file `NetIncomeLoss` before the adjustment, and the annual report can prove the amount after it. If
+  the annual value fills a gap, the fourth quarter holds the adjustment of the whole year. If the annual value replaces a filed amount,
+  Amendment 1, decision 4, stops the quarter.
 - A filer without the share of other owners in its calculation keeps the net income of all owners. SunCar Technology is an example
   (0001213900-26-048537).
 - The equity of the parent does not use this exception
