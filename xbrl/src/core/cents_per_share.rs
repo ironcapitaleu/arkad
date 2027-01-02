@@ -28,8 +28,8 @@ const PLACES_OF_CENTS: i32 = 2;
 
 /// Divides each amount per share by 100 if the filing proves that the filer reports it in cents.
 ///
-/// Only values without a scope count. None of them has dimensions, because the resolution of aliases gives an amount per share only
-/// for the whole company. The income is one of [`PerShareClassRule::incomes`], and the number of shares is the first of
+/// Only filed amounts of the whole company count. So a value with a scope stays as it is. A sum of
+/// [`add_per_share_sums`](super::per_share_sum::add_per_share_sums) also stays, because the income already proves it. The income is one of [`PerShareClassRule::incomes`], and the number of shares is the first of
 /// [`PerShareClassRule::average_shares`] with a value, both for the same period. An amount is in cents if all of these hold:
 ///
 /// 1. One hundredth of it, times the average number of shares, gives an income in the same currency. The gap can be as large as the
@@ -90,10 +90,10 @@ pub fn convert_cents(
     }
 }
 
-/// Returns `true` if the filing proves that `candidate` is an amount per share in cents, and `false` if the income disproves it or a
-/// conflict blocks the proof.
+/// Returns `true` if the filing proves that `candidate` is an amount per share in cents, and `false` if the test fails or a conflict
+/// blocks it.
 ///
-/// Returns `None` if the filing says nothing about it, for example without the average number of shares.
+/// Returns `None` if the test cannot run, for example without the average number of shares.
 fn is_in_cents(
     candidate: &Candidate,
     rule: &PerShareClassRule,
@@ -105,7 +105,8 @@ fn is_in_cents(
     else {
         return None;
     };
-    if candidate.scope.is_some() || per_share.abs() < BigDecimal::one() {
+    let is_proven_sum = candidate.rule.kind() == RuleId::PROVEN_SUM_KIND;
+    if is_proven_sum || candidate.scope.is_some() || per_share.abs() < BigDecimal::one() {
         return None;
     }
     let key = PeriodKey::of_candidate(candidate);
@@ -178,6 +179,7 @@ mod tests {
     use crate::core::dedup::more_precise;
     use crate::core::fact::{AsIsFact, FactValue};
     use crate::core::per_share_class::add_class_values;
+    use crate::core::per_share_sum::add_per_share_sums;
     use crate::core::period::{Duration, Period};
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
@@ -231,9 +233,12 @@ mod tests {
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
             .with_per_share_class_rules(&us_gaap)
+            .expect("Given the rules of the one plug-in, the registry should always take them")
+            .with_per_share_sum_rules(&us_gaap)
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
-        let classed = add_class_values(resolve_aliases(&copies, &registry), &copies, &registry);
+        let summed = add_per_share_sums(resolve_aliases(&copies, &registry), &copies, &registry);
+        let classed = add_class_values(summed, &copies, &registry);
         convert_cents(classed, &copies, &registry)
             .candidates
             .into_iter()
@@ -492,6 +497,41 @@ mod tests {
         ];
 
         let expected_result = amount("-4.42", AS_FILED);
+
+        let result = amount_of(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_sum_of_two_parts_when_its_hundredth_fits_the_net_income() {
+        // The net income and the shares of PAVmed for March 2026, 0001437749-26-017121, with the loss in two parts. The gap of the sum is
+        // larger than half a cent per share.
+        let facts = vec![
+            row(
+                "IncomeLossFromContinuingOperationsPerBasicShare",
+                "-4.92",
+                PER_SHARE,
+                2,
+            ),
+            row(
+                "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicShare",
+                "0.50",
+                PER_SHARE,
+                2,
+            ),
+            row(NET_INCOME, "-60000", "USD", -4),
+            row(AVAILABLE_INCOME, "-7000000", "USD", -3),
+            row(
+                "IncomeLossFromDiscontinuedOperationsNetOfTax",
+                "790000",
+                "USD",
+                -3,
+            ),
+            row(BASIC_SHARES, "1580788", "shares", 0),
+        ];
+
+        let expected_result = amount("-4.42", "us-gaap/proven-sum/earnings-per-share-basic@1");
 
         let result = amount_of(&facts);
 

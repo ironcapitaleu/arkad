@@ -1144,7 +1144,8 @@ needs five things:
 - The amount is no amount of a class of shares.
 
 One filed amount has one scale. If the basic and the diluted amount come from the same fact, the proof for one of them holds for both.
-If the test of one of them fails or meets a conflict, both stay as filed.
+If the test of one of them fails or meets a conflict, both stay as filed. A sum of two parts stays as it is, because the income already
+proves it.
 
 #### Revenue of Banks, Utilities, and Producers
 

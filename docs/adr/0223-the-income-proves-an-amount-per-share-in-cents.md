@@ -31,7 +31,8 @@ The same filing holds the income and the number of shares. Together they give th
    basic shares, and the diluted one needs the diluted ones. A conflict on one of these lines stops the rule for the period.
 4. **Each filed amount decides for itself, and one filed amount has one scale.** If the basic and the diluted amount come from the same
    fact, the proof for one of them holds for both. If the test of one of them fails or meets a conflict, both stay as
-   filed. No decision holds for the whole filing.
+   filed. A sum of two parts ([ADR 0222](0222-earnings-per-share-from-two-proven-parts.md)) stays as it is, because the income already
+   proves it. No decision holds for the whole filing.
 5. **The value has its own rule,** `us-gaap/cents/earnings-per-share-basic@1` or the same for the diluted amount. Only silver shows the
    rule. The company file has no provenance for earnings per share, so its reader does not see the conversion.
 
