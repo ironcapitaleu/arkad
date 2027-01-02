@@ -17,8 +17,9 @@ use super::dedup::Copies;
 use super::fact::{Decimals, Dimensions};
 use super::filed_sum::{PeriodKey, Reported, Values, half_unit, values_by_period};
 use super::per_share_class::{Amount, filed_amount};
-use super::taxonomy::per_share_class::{PerShareClassRules, PerShareSumRule};
+use super::taxonomy::per_share_sum::{PerShareSumRule, PerShareSumRules};
 use super::taxonomy::registry::Registry;
+use super::unit::Unit;
 
 /// Adds the sum of the amounts per share of the continuing and the discontinued operations, if the filing reports no amount
 /// for the whole.
@@ -28,9 +29,9 @@ use super::taxonomy::registry::Registry;
 /// A period with a candidate without dimensions, blocked or not, stays as it is. Only values without dimensions count. The
 /// two parts need one unit, and the filing must report the average number of shares. Two tests must hold:
 ///
-/// 1. **The whole.** The sum times the number of shares gives the income of the common stock. That is one of
-///    [`PerShareSumRule::common_stock_incomes`]. If the filing reports none of them in the period, it is
-///    [`PerShareSumRule::net_income`].
+/// 1. **The whole.** The sum times the number of shares gives the income of the whole. That is the first one of
+///    [`PerShareSumRule::incomes`] that the filing reports in the period. The continuing part alone is not nearer to it
+///    than the sum.
 /// 2. **The discontinued part.** Its amount times the number of shares gives one of
 ///    [`PerShareSumRule::discontinued_incomes`].
 ///
@@ -41,6 +42,7 @@ use super::taxonomy::registry::Registry;
 /// filer states a larger one. If the filer states none, the last digit of the amount gives it.
 ///
 /// The candidate has the confidence [`Confidence::Computed`] and the rule [`PerShareSumRule::rule`]. Its inputs are the two parts.
+/// Its decimals are the ones of the less precise part, and at least two.
 #[must_use]
 pub fn add_per_share_sums(
     resolved: FilingCandidates,
@@ -53,7 +55,7 @@ pub fn add_per_share_sums(
     } = resolved;
     let taken: BTreeSet<SeriesKey> = candidates.iter().map(Candidate::series_key).collect();
     let periods = values_by_period(copies);
-    for plugin in registry.attached_per_share_class_rules() {
+    for plugin in registry.attached_per_share_sum_rules() {
         for rule in plugin.per_share_sum_rules() {
             let sums = periods
                 .iter()
@@ -94,43 +96,32 @@ impl<'a> Parts<'a> {
 
     /// Returns `true` if both tests of [`add_per_share_sums`] hold.
     fn are_proven(&self, rule: &PerShareSumRule, key: &PeriodKey, copies: &Copies<'_>) -> bool {
-        let whole = Dimensions::default();
-        let Some(shares) = rule
-            .average_shares
-            .iter()
-            .find_map(|concept| filed_amount(concept, key, &whole, |_| true, copies))
-        else {
+        let Some(shares) = rule.average_shares.iter().find_map(|concept| {
+            filed_amount(concept, key, &Dimensions::default(), |_| true, copies)
+        }) else {
             return false;
         };
-        let gives_one_of = |per_share: &Amount, incomes: &[ConceptName]| {
-            let product = income(per_share, &shares);
-            incomes
-                .iter()
-                .filter_map(|concept| {
-                    filed_amount(
-                        concept,
-                        key,
-                        &whole,
-                        |unit| unit.numerator() == key.unit.numerator(),
-                        copies,
-                    )
-                })
-                .any(|income| income.is_equal_to(&product))
-        };
+        let continuing = amount_per_share(self.continuing);
         let discontinued = amount_per_share(self.discontinued);
-        let sum = [&amount_per_share(self.continuing), &discontinued]
-            .into_iter()
-            .sum();
-        let incomes = if rule
-            .common_stock_incomes
+        let whole: Amount = [&continuing, &discontinued].into_iter().sum();
+        let is_whole = rule
+            .incomes
             .iter()
-            .any(|concept| is_reported(concept, key, copies))
-        {
-            rule.common_stock_incomes.as_slice()
-        } else {
-            std::slice::from_ref(&rule.net_income)
-        };
-        gives_one_of(&sum, incomes) && gives_one_of(&discontinued, &rule.discontinued_incomes)
+            .find(|concept| is_reported(concept, key, copies))
+            .and_then(|concept| filed_income(concept, key, copies))
+            .is_some_and(|filed| {
+                let distance =
+                    |per_share: &Amount| (&per_share.value * &shares.value - &filed.value).abs();
+                filed.is_equal_to(&income(&whole, &shares))
+                    && distance(&whole) <= distance(&continuing)
+            });
+        let product = income(&discontinued, &shares);
+        is_whole
+            && rule
+                .discontinued_incomes
+                .iter()
+                .filter_map(|concept| filed_income(concept, key, copies))
+                .any(|filed| filed.is_equal_to(&product))
     }
 }
 
@@ -147,6 +138,18 @@ fn is_reported(concept: &ConceptName, key: &PeriodKey, copies: &Copies<'_>) -> b
                 && fact.context.period == key.period
                 && fact.context.dimensions.is_empty()
         })
+}
+
+/// Returns the income `concept` of the whole company in the period and the currency of `key`.
+fn filed_income(concept: &ConceptName, key: &PeriodKey, copies: &Copies<'_>) -> Option<Amount> {
+    let is_currency_of_key = |unit: &Unit| unit.numerator() == key.unit.numerator();
+    filed_amount(
+        concept,
+        key,
+        &Dimensions::default(),
+        is_currency_of_key,
+        copies,
+    )
 }
 
 /// Returns the income that `per_share` gives for `shares`.
@@ -178,7 +181,7 @@ fn last_digit(value: &BigDecimal) -> Option<Decimals> {
 }
 
 fn candidate(
-    plugin: &dyn PerShareClassRules,
+    plugin: &dyn PerShareSumRules,
     rule: &PerShareSumRule,
     key: &PeriodKey,
     parts: &Parts<'_>,
@@ -200,7 +203,8 @@ fn candidate(
                 .fact
                 .decimals
                 .zip(discontinued.fact.decimals)
-                .map(|(one, other)| one.min(other)),
+                // The same limit as in `amount_per_share`.
+                .map(|(one, other)| one.min(other).max(Decimals::Finite(2))),
             confidence: Confidence::Computed,
         },
         rule: rule.rule.clone(),
@@ -223,7 +227,6 @@ mod tests {
     use crate::core::elements::PerShareConcept;
     use crate::core::fact::AsIsFact;
     use crate::core::period::{Duration, Period};
-    use crate::core::unit::Unit;
     use crate::tests::fixtures::sample_fact::{date, fact, source};
     use crate::us_gaap::UsGaap;
 
@@ -234,6 +237,7 @@ mod tests {
     const SHARES: &str = "WeightedAverageNumberOfSharesOutstandingBasic";
     const NET_INCOME: &str = "NetIncomeLoss";
     const COMMON_STOCK_INCOME: &str = "NetIncomeLossAvailableToCommonStockholdersBasic";
+    const DILUTED_INCOME: &str = "NetIncomeLossAvailableToCommonStockholdersDiluted";
     const DISCONTINUED_INCOME: &str =
         "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity";
 
@@ -291,7 +295,7 @@ mod tests {
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
-            .with_per_share_class_rules(&us_gaap)
+            .with_per_share_sum_rules(&us_gaap)
             .expect("Given the rules of the one plug-in, the registry should always take them");
         let copies = more_precise(facts);
         let resolved = resolve_aliases(&copies, &registry);
@@ -320,6 +324,22 @@ mod tests {
                     CandidateValue::Blocked => "blocked".to_owned(),
                 };
                 (value, candidate.rule.to_string())
+            })
+            .collect()
+    }
+
+    /// Returns the decimals and the confidence of each basic earnings per share that `rows` give.
+    fn precisions(rows: &[Row]) -> Vec<(Option<Decimals>, Confidence)> {
+        let facts: Vec<_> = rows.iter().copied().map(fact_of).collect();
+        candidates_of(&facts)
+            .into_iter()
+            .filter_map(|candidate| match candidate.value {
+                CandidateValue::Reported {
+                    decimals,
+                    confidence,
+                    ..
+                } => Some((decimals, confidence)),
+                CandidateValue::Blocked => None,
             })
             .collect()
     }
@@ -432,6 +452,92 @@ mod tests {
     }
 
     #[test]
+    fn should_give_no_sum_when_the_continuing_amount_already_holds_a_gain_of_one_cent() {
+        let rows = agilon_with(&[
+            (CONTINUING, "-0.95", CENTS),
+            (DISCONTINUED, "0.01", CENTS),
+            (DISCONTINUED_INCOME, "4000000", THOUSANDS),
+        ]);
+
+        let expected_result = no_value();
+
+        let result = basic(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_no_sum_when_the_continuing_amount_already_holds_a_loss_of_one_cent() {
+        let rows = agilon_with(&[
+            (CONTINUING, "-0.02", CENTS),
+            (DISCONTINUED, "-0.01", CENTS),
+            (NET_INCOME, "-9000000", THOUSANDS),
+            (DISCONTINUED_INCOME, "-4000000", THOUSANDS),
+        ]);
+
+        let expected_result = no_value();
+
+        let result = basic(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_add_the_two_parts_when_the_discontinued_amount_is_zero() {
+        let rows = agilon_with(&[
+            (CONTINUING, "-0.95", CENTS),
+            (DISCONTINUED, "0.00", CENTS),
+            (DISCONTINUED_INCOME, "1000000", THOUSANDS),
+        ]);
+
+        let expected_result = sum("-0.95");
+
+        let result = basic(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_take_the_net_income_when_the_filing_reports_only_the_diluted_income_of_the_common_stock()
+     {
+        let rows = agilon_with(&[(DILUTED_INCOME, "-450000000", THOUSANDS)]);
+
+        let expected_result = sum("-0.95");
+
+        let result = basic(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_candidate_the_lower_precision_when_the_two_parts_differ() {
+        let rows = agilon_with(&[
+            (CONTINUING, "-0.980", Some(Decimals::Finite(3))),
+            (DISCONTINUED, "0.03", CENTS),
+        ]);
+
+        let expected_result = vec![(CENTS, Confidence::Computed)];
+
+        let result = precisions(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_give_the_candidate_two_decimals_when_the_filer_states_a_larger_rounding() {
+        let rows = agilon_with(&[
+            (CONTINUING, "-0.98", THOUSANDS),
+            (DISCONTINUED, "0.03", THOUSANDS),
+        ]);
+
+        let expected_result = vec![(CENTS, Confidence::Computed)];
+
+        let result = precisions(&rows);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
     fn should_give_no_sum_when_the_discontinued_amount_does_not_give_the_discontinued_income() {
         let rows = agilon_with(&[(DISCONTINUED_INCOME, "20000000", THOUSANDS)]);
 
@@ -444,24 +550,28 @@ mod tests {
 
     #[test]
     fn should_give_no_sum_when_the_filing_reports_no_discontinued_income() {
+        let rows = agilon_without(DISCONTINUED_INCOME);
+
         let expected_result = no_value();
 
-        let result = basic(&agilon_without(DISCONTINUED_INCOME));
+        let result = basic(&rows);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
     fn should_give_no_sum_when_the_filing_reports_no_number_of_shares() {
+        let rows = agilon_without(SHARES);
+
         let expected_result = no_value();
 
-        let result = basic(&agilon_without(SHARES));
+        let result = basic(&rows);
 
         assert_eq!(result, expected_result);
     }
 
     #[test]
-    fn should_give_no_sum_when_only_the_income_before_preferred_dividends_matches() {
+    fn should_give_no_sum_when_only_the_net_income_matches() {
         let rows = agilon_with(&[(COMMON_STOCK_INCOME, "-450000000", THOUSANDS)]);
 
         let expected_result = no_value();

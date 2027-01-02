@@ -645,12 +645,18 @@ pub const DISCONTINUED_EARNINGS_PER_SHARE_DILUTED: &[&str] = &[
     "IncomeLossFromDiscontinuedOperationsNetOfTaxPerBasicAndDilutedShare",
     "DiscontinuedOperationIncomeLossFromDiscontinuedOperationNetOfTaxPerBasicAndDilutedShare",
 ];
-/// The elements of the income after the dividends of the preferred stock.
-pub const INCOME_AFTER_PREFERRED_DIVIDENDS: &[&str] = &[
+/// The elements of the income that the basic earnings per share divide, in priority order.
+pub const INCOME_OF_THE_BASIC_EARNINGS_PER_SHARE: &[&str] = &[
     "NetIncomeLossAvailableToCommonStockholdersBasic",
-    "NetIncomeLossAvailableToCommonStockholdersDiluted",
+    "NetIncomeLoss",
 ];
-/// The elements of the income of the discontinued operations.
+/// The elements of the income that the diluted earnings per share divide, in priority order.
+pub const INCOME_OF_THE_DILUTED_EARNINGS_PER_SHARE: &[&str] = &[
+    "NetIncomeLossAvailableToCommonStockholdersDiluted",
+    "NetIncomeLossAvailableToCommonStockholdersBasic",
+    "NetIncomeLoss",
+];
+/// The elements of the income of the discontinued operations, in any order.
 pub const INCOME_OF_THE_DISCONTINUED_OPERATIONS: &[&str] = &[
     "IncomeLossFromDiscontinuedOperationsNetOfTax",
     "IncomeLossFromDiscontinuedOperationsNetOfTaxAttributableToReportingEntity",

@@ -16,6 +16,8 @@
 //! - [`flow_part`]: The [`flow_part::FlowPartRules`] trait that names the two parts of each cash flow total.
 //! - [`per_share_class`]: The [`per_share_class::PerShareClassRules`] trait that finds an amount per share that the filer
 //!   reports only per class of shares.
+//! - [`per_share_sum`]: The [`per_share_sum::PerShareSumRules`] trait that finds an amount per share that the filer
+//!   reports only in two parts.
 //! - [`reference`](mod@reference): The alias lists, the calculation tree, and the element reference data.
 //! - [`removed`]: The [`removed::RemovedElements`] trait that gives the elements a release removed.
 //! - [`registry`]: Routes a fact to the plug-in that resolves its family, and splits namespaces.
@@ -78,6 +80,7 @@ pub mod family;
 pub mod filed_sum;
 pub mod flow_part;
 pub mod per_share_class;
+pub mod per_share_sum;
 pub mod reference;
 pub mod registry;
 pub mod removed;

@@ -1087,11 +1087,13 @@ Some filers report the earnings per share only in two parts: one for the continu
 the rounding of the values:
 
 - The sum times the average number of shares gives the income after preferred dividends. If the filing does not report this income
-  for the period, the net income counts.
+  for the period, the net income counts. The continuing part alone must not be nearer to this income than the sum. So the rule does not
+  count a part twice if the continuing part already is the whole.
 - The discontinued part times the same number gives the income of the discontinued operations.
 
 The rounding of an amount per share is at most one cent. If the filer calls an amount exact, its last digit gives the rounding. A filed
-total always stays. The rule runs before the one of the share classes, and its rules also come from the trait `PerShareClassRules`.
+total always stays. The rule runs before the one of the share classes. The rules come from the trait `PerShareSumRules`. A registry without
+them gives no such value.
 
 #### Earnings per Share of a Share Class
 

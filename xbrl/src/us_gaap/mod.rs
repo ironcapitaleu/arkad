@@ -38,9 +38,8 @@ use crate::core::taxonomy::balance_line::{
 use crate::core::taxonomy::family::{FamilyDeclaration, UriPattern};
 use crate::core::taxonomy::filed_sum::{FiledSumRule, FiledSumRules};
 use crate::core::taxonomy::flow_part::{FlowPartRule, FlowPartRules};
-use crate::core::taxonomy::per_share_class::{
-    PerShareClassRule, PerShareClassRules, PerShareSumRule,
-};
+use crate::core::taxonomy::per_share_class::{PerShareClassRule, PerShareClassRules};
+use crate::core::taxonomy::per_share_sum::{PerShareSumRule, PerShareSumRules};
 use crate::core::taxonomy::reference::{
     CalculationArc, CalculationTree, ConceptAliases, DetailAxis, ElementReference, ExtensionAlias,
     LineTotal, PartAliases,
@@ -480,7 +479,9 @@ impl PerShareClassRules for UsGaap {
     fn per_share_class_rules(&self) -> &[PerShareClassRule] {
         &self.per_share_class_rules
     }
+}
 
+impl PerShareSumRules for UsGaap {
     fn per_share_sum_rules(&self) -> &[PerShareSumRule] {
         &self.per_share_sum_rules
     }
@@ -817,6 +818,7 @@ fn earnings_per_share_of_two_parts() -> Vec<PerShareSumRule> {
             mappings::CONTINUING_EARNINGS_PER_SHARE_BASIC,
             mappings::DISCONTINUED_EARNINGS_PER_SHARE_BASIC,
             mappings::WEIGHTED_AVERAGE_SHARES_BASIC,
+            mappings::INCOME_OF_THE_BASIC_EARNINGS_PER_SHARE,
         ),
         (
             PerShareConcept::EarningsPerShareDiluted,
@@ -824,19 +826,19 @@ fn earnings_per_share_of_two_parts() -> Vec<PerShareSumRule> {
             mappings::CONTINUING_EARNINGS_PER_SHARE_DILUTED,
             mappings::DISCONTINUED_EARNINGS_PER_SHARE_DILUTED,
             mappings::WEIGHTED_AVERAGE_SHARES_DILUTED,
+            mappings::INCOME_OF_THE_DILUTED_EARNINGS_PER_SHARE,
         ),
     ]
     .into_iter()
     .map(
-        |(element, rule, continuing, discontinued, average_shares)| PerShareSumRule {
+        |(element, rule, continuing, discontinued, average_shares, incomes)| PerShareSumRule {
             element: element.element(),
             rule: RuleId::from_str(rule)
                 .expect("Given a rule ID of the definitions, the parse should always succeed"),
             continuing: concepts(continuing),
             discontinued: concepts(discontinued),
             average_shares: concepts(average_shares),
-            common_stock_incomes: concepts(mappings::INCOME_AFTER_PREFERRED_DIVIDENDS),
-            net_income: concept(US_GAAP_FAMILY, "NetIncomeLoss"),
+            incomes: concepts(incomes),
             discontinued_incomes: concepts(mappings::INCOME_OF_THE_DISCONTINUED_OPERATIONS),
         },
     )

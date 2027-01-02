@@ -18,20 +18,22 @@ then counts the discontinued operations twice. Others file a part with the wrong
 
 ## Assumptions
 
-- A filer divides the net income by the average number of shares that it reports. A filer that adds interest to
-  the income for the diluted amount does not pass the test, and keeps no value.
+- A filer divides the income by the average number of shares that it reports. A filer that adds interest to the income for the
+  diluted amount passes only if it reports that income as `NetIncomeLossAvailableToCommonStockholdersDiluted`.
 - The two parts use the same number of shares.
 
 ## Decision
 
 1. **The sum of the two parts is the earnings per share if the filing reports no total and two tests hold.** The sum times the
-   average number of shares gives the income of the common stock. The discontinued part times the same number gives the income of the
+   average number of shares gives the income of the whole. The discontinued part times the same number gives the income of the
    discontinued operations. Both tests allow the rounding of the values.
-2. **The income after preferred dividends goes first.** The net income counts only if the filing does not report the income after
-   preferred dividends for the period.
-3. **The rounding of an amount per share is at most one cent.** Some filers state a far larger one, and it would accept every
+2. **The continuing part alone must not be nearer to the income than the sum.** For a discontinued part of one cent, the rounding
+   can hide that the continuing part already is the whole. The sum is then wrong by one cent.
+3. **The income after preferred dividends goes first.** The net income counts only if the filing does not report the income after
+   preferred dividends for the period. Only the diluted rule reads the diluted income.
+4. **The rounding of an amount per share is at most one cent.** Some filers state a far larger one. With it, the test accepts every
    amount. If the filer calls an amount exact, its last digit gives the rounding.
-4. **A filed total always stays.** The rule also runs before the rule of the share classes
+5. **A filed total always stays.** The rule also runs before the rule of the share classes
    ([ADR 0204](0204-earnings-per-share-of-a-share-class.md)), because the sum stands for the whole company.
 
 The rules are `us-gaap/proven-sum/earnings-per-share-basic@1` and `us-gaap/proven-sum/earnings-per-share-diluted@1`.
@@ -39,25 +41,31 @@ The rules are `us-gaap/proven-sum/earnings-per-share-basic@1` and `us-gaap/prove
 ## Options Considered
 
 Measured on 2027-01-02 on the Notes files of the SEC for 2026-02 and 2026-08. "With a total" counts the periods in which the filing
-reports both parts and a total, and the tests accept the sum. "Equal" allows one cent.
+reports both parts and a total, and the tests accept the sum.
 
-| Option | With a total | Equal to the total | New values |
-| ------ | ------------ | ------------------ | ---------- |
-| **A (chosen)** | 2,657 | 2,650 | 102 |
-| B: the net income also counts next to the income after preferred dividends | 2,704 | 2,679 | 103 |
-| C: no rounding for an amount that the filer calls exact | 2,277 | 2,270 | 61 |
-| D: no value | 0 | 0 | 0 |
+| Option | With a total | Equal to the total | One cent off | More than one cent off | New values |
+| ------ | ------------ | ------------------ | ------------ | ---------------------- | ---------- |
+| **A (chosen)** | 2,626 | 2,473 | 146 | 7 | 96 |
+| B: without decision 2 | 2,664 | 2,501 | 156 | 7 | 102 |
+| C: the net income also counts next to the income after preferred dividends | 2,662 | 2,489 | 148 | 25 | 97 |
+| D: no rounding for an amount that the filer calls exact | 2,254 | 2,141 | 106 | 7 | 56 |
+| E: no value | 0 | 0 | 0 | 0 | 0 |
 
-- The seven sums of option A that differ belong to Hut 8 (0001104659-26-019392) and Trulieve (0001754195-26-000019). Both gave the
+- The filer rounds each part and the total on its own. So a right sum can differ from the total by one cent. This explains the 146
+  sums of option A.
+- In option B, 10 of the 156 sums count the discontinued operations twice.
+- The seven sums with a larger difference belong to Hut 8 (0001104659-26-019392) and Trulieve (0001754195-26-000019). Both gave the
   amount of the continuing operations the element of the total. In these periods, the sum agrees with the net income.
-- Option B accepts 18 more sums that differ from the total, such as the one of Forum Markets (0001213900-26-090100).
-- Without any test, the sum also differs from the total in 38 other periods, such as those of Beeline (0001493152-26-038338).
+- Option C accepts 18 more sums that differ from the total by more than one cent, such as the one of Forum Markets
+  (0001213900-26-090100).
+- Without any test, the sum differs from the total by more than one cent in 38 other periods, such as those of Beeline
+  (0001493152-26-038338).
 
 ## Consequences
 
-- The transform gives 100 new values in the two files: 54 basic and 46 diluted ones of 17 companies. No other earnings per share
-  change. The other 2 of the 102 belong to ZK International (0001185185-26-003674), which files
-  them on a form that the transform does not read.
+- The transform gives 96 new values in the two files: 52 basic and 44 diluted ones of 17 companies. No other earnings per share
+  change.
+- By the counts of option A, about 6 of 100 new values can be one cent off the total in the report of the company.
 - A filing that reports both parts, but no number of shares or no income of the discontinued operations, still has no value.
 - `TRANSFORM_VERSION` goes to 98. The values reach silver only with a full replay.
 
