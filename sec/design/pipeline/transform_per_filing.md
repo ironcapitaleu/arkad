@@ -606,7 +606,9 @@ pub struct FilingRows {
   writes the unit again.
 - A filed pretax income gets the other sign if the operating income and the net income of the filing prove it
   ([ADR 0217](../../../docs/adr/0217-two-lines-reverse-the-sign-of-a-pretax-income.md)). A unit of `transform_version` 84 or later
-  holds these values. A unit of an older version has the filed sign, until a full replay writes the unit again.
+  holds these values. A filed effect of exchange rates gets the other sign if the cash flows and two balances prove it
+  (Amendment 1 of the same ADR). A unit of `transform_version` 96 or later holds these values. A unit of an older version has the
+  filed sign, until a full replay writes the unit again.
 - The same linkbase can show that the cash line of the balance sheet has the element of cash with restricted cash
   ([ADR 0187](../../../docs/adr/0187-the-cash-line-of-the-balance-sheet.md)). A unit of `transform_version` 47 or later
   holds these values. A unit of an older version has no value there, until a full replay. A cash line with another element

@@ -77,3 +77,12 @@ values of the whole company, without dimensions.
 - The values of Hello Group: the 20-F 0001193125-26-183444, read on 2027-01-01.
 - The counts: a temporary program that ran the series step of each option on the six Notes files and compared the standardized
   facts, on 2027-01-02.
+
+## Amendment 1 (2027-01-02): The Sum of Fitness Champs Is Wrong
+
+"Consequences" says that the change in cash of Fitness Champs (CIK 0002023796) for 2025 is a right sum. This is wrong. The filer reports an effect of
+exchange rates of -17 thousand USD (0001493152-26-023516). Its opening cash of 230 thousand, its flows of 1,302 thousand, and an effect of +17
+thousand give its closing cash of 1,549 thousand. So five of the 372 values are wrong.
+
+[ADR 0217](0217-two-lines-reverse-the-sign-of-a-pretax-income.md), Amendment 1, corrects the values of HUYA and of Fitness Champs.
+The decision of this ADR does not change.
