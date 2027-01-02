@@ -290,7 +290,7 @@ than 400 days before the latest quarter. For a broker-dealer, "Metrics of Each T
 | `template` | The industry template, as in the company file |
 | `revenue_ttm` | TTM `Revenue` |
 | `revenue_growth_ttm` | `revenue_ttm` against the TTM revenue that ends 355 to 375 days earlier, minus 1 |
-| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says. `null` for a company with the template `bank`. "Metrics of Each Template" plans more templates |
+| `gross_margin_ttm` | TTM `GrossProfit` over `revenue_ttm`. `GrossProfit` includes the values that gold derives, as "Derived Subtotals" says. `null` for a company with the template `bank`. "Metrics of Each Template" plans more rules |
 | `operating_margin_ttm` | TTM `OperatingIncome` over `revenue_ttm`. `null` for a company with the template `bank` |
 | `pretax_margin_ttm` | TTM `PretaxIncome` over `revenue_ttm`, for every template |
 | `net_income_ttm` | TTM `NetIncome` |
@@ -362,9 +362,8 @@ of rows:
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** `lines` of a company file holds a concept of a template, such as `Deposits`,
   only if the company has that template. Every company has the concepts of `statement::groups()` and of
-  the disclosures. Five templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
-  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). A utility, an oil
-  and gas company, and a health plan have no `GrossProfit`. The
+  the disclosures. Two templates are exceptions. A bank has no `GrossProfit` and no `OperatingIncome`.
+  A broker-dealer has neither of the two, no `Revenue`, and no `CostOfRevenue` ("Metrics of Each Template"). The
   build does not apply these rules yet: the file holds each concept with a value.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
@@ -455,7 +454,7 @@ template of a 10-Q changes nothing. For example, Host Hotels & Resorts has `real
 
 | Metric | Value |
 | ------ | ----- |
-| `gross_margin` | `GrossProfit` over `Revenue`. `null` for a company with the template `bank`. "Metrics of Each Template" plans more templates |
+| `gross_margin` | `GrossProfit` over `Revenue`. `null` for a company with the template `bank`. "Metrics of Each Template" plans more rules |
 | `operating_margin` | `OperatingIncome` over `Revenue`. `null` for a company with the template `bank` |
 | `net_margin` | `NetIncome` over `Revenue` |
 | `research_development_share` | `ResearchDevelopment` over `Revenue` |
@@ -584,13 +583,15 @@ company with another template has `null`. "Every company" includes a company wit
   `GrossProfit` value.
 - **Utility, oil and gas, and health plan.** STA-1134 builds the six metrics of these templates, after STA-1131,
   STA-1132, and STA-1133 build their lines ("Lines of the Utility" and the next two sections of
-  [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `gross_margin` and
-  `gross_margin_ttm` are `null`, because their layout has no gross profit. `operating_margin` stays.
-  - **Company file.** Schema version 6 leaves `GrossProfit` out of `lines`, `derived`, and `provenance` of these companies. Gold
-    derives no subtotal for them. 7 of 161 10-Ks report a gross profit. Every other concept stays, also `CostOfRevenue` and a filed
-    `OperatingExpenses`, although the layout has no row for them.
-  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, these companies keep `GrossProfit` and
-    its margin.
+  [`xbrl/DESIGN.md`](../xbrl/DESIGN.md)). They follow the rule for a missing input. `operating_margin` stays.
+  - **Gross profit.** Gold derives no `GrossProfit` for these companies, because the cost of revenue is often only one of several
+    costs. A filed `GrossProfit` stays in the file with its `gross_margin` and `gross_margin_ttm`, and the layout has no row for it. 7
+    of 161 10-Ks report one. Without one, both margins are `null`
+    ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), Amendment 3). `OperatingExpenses` gets a derived value only from a
+    filed `GrossProfit`. Every other concept stays.
+  - **Comparison first.** Before it merges, STA-1134 compares the gross profit, the operating expenses, and the gross margins of all companies of these templates, before and after the
+    change. No filed value can change.
+  - **Version 5.** STA-1134 builds all of this, so it holds from version 6 on. In version 5, gold still derives the line.
   - **Segments.** The segments keep their lines. A segment gets no statement sum, and so none of the new cost lines.
   - **`provenance`** does not cover the new lines. A user cannot see there which elements the fuel line adds.
 - **Sign and base of the six metrics.** Silver stores each cost and `CapitalExpenditures` as a positive number, so each metric is a positive
@@ -599,6 +600,7 @@ company with another template has `null`. "Every company" includes a company wit
   - `fuel_share` uses an interim rule for the fuel, which also reads elements of the filer ("Lines of the Utility" of `xbrl/DESIGN.md`). The line
     can hold delivery or transmission, as for NorthWestern Energy and Eversource. It leaves out energy cost in `CostOfSales`, so the metric
     is too low if a utility splits its fuel.
+  - The fuel line of Oncor holds only wholesale transmission, 1,475 million USD for 2025. So its `fuel_share` is wrong.
   - `Revenue` of an oil and gas company can hold derivative gains, as 172 million USD for Ovintiv. They change `depletion_share`.
   - `Revenue` of a health plan can hold sales of a pharmacy business. Cigna has 214,991 million USD of cost of sales, so its
     `administrative_cost_ratio` is low next to a company that only insures.
@@ -637,7 +639,7 @@ Examples from the 10-Ks for 2025:
 | Duke Energy | `operations_ratio` | 6,698 / 32,237 | 0.207774 |
 | NextEra Energy | `operations_ratio` | 5,399 / 27,412 | 0.196958 |
 | Xcel Energy | `operations_ratio` | 2,732 / 14,669 | 0.186243 |
-| Devon Energy | `reinvestment_rate` | 3,592 / 6,711 | 0.535241 |
+| Devon Energy | `reinvestment_rate` | 3,914 / 6,711 | 0.583222 |
 | EOG Resources | `depletion_share` | 4,461 / 22,632 | 0.197110 |
 | Diamondback Energy | `depletion_share` | 5,038 / 15,026 | 0.335286 |
 | Coterra Energy | `depletion_share` | 2,370 / 7,645 | 0.310007 |
@@ -718,7 +720,8 @@ A filed value always wins over a derived value. If an input is `null`, the deriv
 too. A derived subtotal takes the filing of the input with the later filing date.
 `OperatingExpenses` follows the cascade of `xbrl`, so it never holds the cost of revenue. This also
 holds for a company whose own total of costs includes the cost of revenue, such as Amazon.
-For a broker-dealer, a utility, an oil and gas company, and a health plan, "Metrics of Each Template" plans no derived subtotal.
+For a broker-dealer, "Metrics of Each Template" plans no derived subtotal. For a utility, an oil and gas company, and a health plan, it
+plans no step 1.
 
 ### `not_reported`
 
@@ -734,8 +737,8 @@ not have the key ([ADR 0211](../docs/adr/0211-a-filing-proves-that-it-has-no-ope
   value up to 15 days earlier counts as one of that date.
 - A value of an earlier period stays in `financials` next to the entry.
 - A company can lack an entry because it has a value, or because its latest annual report gives no proof. If the
-  value is empty and no entry names the concept, gold does not know why. The planned files of a bank, a
-  broker-dealer, a utility, an oil and gas company, and a health plan are exceptions, because they leave a line out.
+  value is empty and no entry names the concept, gold does not know why. The planned files of a bank and a
+  broker-dealer are exceptions, because they leave the line out.
 
 ### `shares`
 

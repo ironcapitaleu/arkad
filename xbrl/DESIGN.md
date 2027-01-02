@@ -3515,7 +3515,8 @@ The elements of each statement sum:
 | `TotalProperty` | `PropertyPlantAndEquipmentNet`, `PublicUtilitiesPropertyPlantAndEquipmentNet`, `OilAndGasPropertySuccessfulEffortMethodNet`, `OilAndGasPropertyFullCostMethodNet` |
 
 `DepreciationExpense` and `ImpairmentExpense` have one list for all templates, in "Lines of Real Estate". The elements of utilities and of oil
-and gas companies in it change no value of the 210 real estate 10-Ks.
+and gas companies in it change no value of the 210 real estate 10-Ks. `DepreciationExpense` is a cost line of the income statement.
+`DepreciationAmortization` is the amount that the cash flow statement adds back, and it can hold more.
 
 If only `CostOfRevenue` and `CostOfGoodsAndServicesSold` are left in step 4 of the statement sum, `TotalCosts` has no value. They are
 then one cost next to others, not the total. OGE Energy and Genie Energy report no total of costs, and so have none.
@@ -3537,18 +3538,19 @@ The shared groups. All are open:
   income statement has 13,722 in an extension element. All 161 10-Ks below have a calculation linkbase.
 - **"Overlapping lines"** applies to all lines of `Assets` together, and to all lines of `Liabilities` together. If a filing has no role for
   `Liabilities`, the total of step 2 is `LiabilitiesAndStockholdersEquity`. The rule leaves out a line in 1 of 161 10-Ks for `Assets` and
-  in 11 for `Liabilities`. Most are operating lease or customer liabilities inside the accrued liabilities. After it, the lines are more than the
-  total in none.
+  in 11 for `Liabilities`. Most are operating lease or customer liabilities inside the accrued liabilities. With the rule, the
+  lines exceed the total in no 10-K.
   - **No two lines side by side.** The balance sheet adds both lines side by side in none of these 12 cases.
   - **Start of the step.** In 88 of the 153 10-Ks with `TotalCosts`, the linkbase places elements below the filed revenue. None of them is an
     element of `TotalCosts`, so case 3 leaves out no line.
   - **Health plan.** The rule leaves out no line in the 10 10-Ks. No one measured its 10-Qs or its older 10-Ks, so its groups wait too.
-- **No overlap rule for `TotalCosts`.** No cost line lies completely below another one, in any role. This includes the filed sum of the
-  fuel. Two small overlaps stay:
+- **Overlap of cost lines.** In the 161 10-Ks, no cost line lies completely below another one, in any role. This includes the filed sum
+  of the fuel. Older 10-Ks of one filer have such a line: the fuel of Tucson Electric for fiscal 2018 to 2021 lies below its
+  `CostOfSales`. Case 1 leaves out the nested line there, so `total-costs` and `utility-costs` need the rule together. Two small overlaps stay:
   - Blue Dolphin Energy has 2.6 million USD of depreciation inside its `CostOfRevenue` of 270.7. Its lines are 0.4% more than its `TotalCosts`.
   - National Fuel Gas has its `SellingGeneralAdmin` of 75.1 million USD only in a note, because this line is no statement sum. The cost
     lines of its statement can hold the same amount.
-- **No own rule.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
+- **Why not an alias list.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
   64 of 70 utilities, 48 of 55 oil and gas companies, and 8 of 9 health plans. The statement sum gives it in 67 of 73, 51 of 59, and 9 of
   10. It also names more of the costs, as the table of shares shows.
 - **Debt.** `Borrowings` is all debt, as for real estate. The two lines split it at `LiabilitiesCurrent`, so they always add up to
@@ -3620,6 +3622,8 @@ The groups of the utility template. All are open:
 | `utility-noncurrent-liabilities` | breakdown | `NonCurrentLiabilities` | |
 
 - **Required concept:** `TotalCosts`.
+- **Known limit.** NextEra Energy has no `DepreciationExpense`. It files 6,580 million USD under an element of its own, so 34% of its
+  costs have no name.
 - **`OtherCostAndExpenseOperating`** is the operations and maintenance cost for most utilities that use it, such as Sempra, WEC Energy, and
   Alliant Energy. Their own labels say so. Without it, the median share of the costs without a name is 4% in place of 3%. For
   Pinnacle West, the element holds only a small other cost.
@@ -3639,8 +3643,11 @@ names. The rule ID makes the values easy to find and to replace. ADR 0151, Amend
 
 1. **Role.** Take the role with the most valued elements below the root. Try the roots in this order, and stop at the
    first role with at least four such elements: `OperatingIncomeLoss`, the two pretax incomes, `ProfitLoss`, `NetIncomeLoss`, `CostsAndExpenses`, `OperatingExpenses`, and
-   `UtilitiesOperatingExpense`. If no role has four, take the one with the most.
-2. **Lines.** Read only the elements with a value without dimensions that the calculation subtracts from revenue.
+   `UtilitiesOperatingExpense`. If no role has four, take the one with the most. If two roles have the
+   same number, take the first role URI in alphabetical order.
+2. **Lines.** Read only the elements with a value without dimensions that are a cost in the calculation. Below an income root, the
+   calculation subtracts them from revenue, so the product of the weights on the way is negative. Below one of the three cost roots,
+   the calculation adds them to the costs, so the product is positive.
 3. **Words.** Sort the name of each line with the table below. Never read a label.
 4. **Parts.** If a counted or unclear line has a part with a word of another cost, the line gives way to its parts. Then leave out each
    line below another line that is counted or unclear.
@@ -3672,43 +3679,48 @@ How the value meets the other values:
 - **Another value.** The filed sum replaces it. This holds for 7 utilities. Ameren goes from 348 to 2,654 million USD, and PPL from 855 to 2,747.
 - **No value of this rule.** The standard elements give the value. This holds for Old Dominion and H2O America, which have an unclear line, and for
   CMS Energy, where the sum does not add up.
-- **No double count.** An element in this line counts in no other line of `TotalCosts`. No 10-K has such an overlap.
-- **Fourth quarter.** The year and the nine months must both be confirmed, or both of one kind. A filed sum is confirmed. If only one of the
-  two periods has a confirmed value, the fourth quarter stays empty. 38 of 41 utilities get a value of the rule in the 10-K and in each 10-Q.
+- **No double count.** An element in this line counts in no other line of `TotalCosts`. The rule gives a value in 298 10-Ks and 146
+  10-Qs of the test. Only in four of them does a fuel line lie below the cost of sales or the operations line. These are the 10-Ks of Tucson Electric for
+  fiscal 2018 to 2021 ("Overlap of cost lines" above).
+- **Fourth quarter.** The year and the nine months must both be confirmed, or both of one kind. A filed sum is confirmed. If one period has
+  a filed sum and the other an unconfirmed statement sum, the fourth quarter stays empty. A confirmed and an unconfirmed statement sum are of
+  one kind, so they fit. 38 of 41 utilities get a value of the rule in the 10-K and in each 10-Q.
 - **Across filings.** A confirmed value wins over an unconfirmed one, unless a newer value is higher ("Filed sum" of the capital expenditures).
 - **What the line holds.** Its description says that it includes delivery or transmission if the filer reports one line. NorthWestern
   Energy and Eversource do.
 
 Known limits:
 
-- FirstEnergy is partial for fiscal 2018 to 2021, because its purchased power stands under `OperatingCostsAndExpenses`. Tucson Electric is partial
-  for the same years, because its total stands under `CostOfGoodsAndServicesSold`. The standard elements give the same values.
-- Oncor files wholesale transmission under `UtilitiesOperatingExpensePurchasedPower`.
-- Removed elements such as `CostOfDomesticRegulatedElectric` are unclear. So many filers before fiscal 2018 get no value from this rule.
-- A filing without a calculation linkbase gets no value from this rule.
-- A new name can use words that the lists lack. Then the value misses a part, or there is none.
+- ADR 0151, Amendment 10, "Limits", holds the cases of single filers and the effect of a new name, a removed element, and a missing calculation.
 - The Notes reader keeps only some groups of `cal.tsv`. A group counts for the filed sum also if its only root is `CostsAndExpenses`,
-  `OperatingExpenses`, or `UtilitiesOperatingExpense`. STA-1131 makes the reader keep these groups. Each of the 42 values above comes
+  `OperatingExpenses`, or `UtilitiesOperatingExpense`. STA-1131 makes the reader keep these groups. Two values of the test need such a root: 557.2 million USD
+  for MDU Resources for fiscal 2021, and 3,769.6 for Entergy for fiscal 2023. Each of the 42 values above comes
   from the root `OperatingIncomeLoss`, whose group the reader keeps.
 
-STA-1131 adds these unit tests on the PR lane:
+STA-1131 adds these unit tests on the PR lane. Each filing is a 10-K, and the amounts are in million USD:
 
 | Filing or case | Expected result |
 | -------------- | --------------- |
-| NextEra Energy, one own element | 4,944 |
-| Xcel Energy, two own elements | 3,961 + 1,041 = 5,002 |
-| Ameren, a standard and an own element | 2,654, not 348 |
-| Tucson Electric, a parent and its parts | 515.8, and no part counts twice |
-| Genie Energy, a line of revenue with `purchased` | No value |
-| Calpine, a mark-to-market line | Unclear, no value |
-| Ormat, cost of electricity sold | Unclear, no value |
-| Montauk, royalties in one line with fuel | Unclear, no value |
+| NextEra Energy, fiscal 2025 (0000753308-26-000015), one own element | 4,944 |
+| Xcel Energy, fiscal 2025 (0000072903-26-000009), two own elements | 3,961 + 1,041 = 5,002 |
+| Ameren, fiscal 2025 (0001002910-26-000009), a standard and an own element | 2,654, not 348 |
+| Tucson Electric, fiscal 2025 (0000100122-26-000006), a parent and its parts | 515.8, and no part counts twice |
+| Entergy, fiscal 2023 (0000065984-24-000012), a role with the root `CostsAndExpenses` | 3,769.6 |
+| Genie Energy, fiscal 2017 (0001213900-18-003067), a line of revenue with `purchased` | No value |
+| Calpine, fiscal 2016 (0000916457-17-000007), a mark-to-market line | Unclear, no value |
+| Ormat, fiscal 2016 (0001437749-17-003516), cost of electricity sold | Unclear, no value |
+| Montauk, fiscal 2021 (0001193125-22-077310), royalties in one line with fuel | Unclear, no value |
 | Depreciation "excluding nuclear fuel" | Ignored |
 | A refueling outage | Ignored |
 | A sum that does not add up | No value from this rule, and the standard elements decide |
 | A filing with only revenue | No value |
+| A name with `purchas` and `gasoline`, and one with `purchas` and `oily` | Ignored |
+| The rule and the standard elements give the same value | The value stays, with the kind `confirmed-statement-sum` |
+| A year with a filed sum, and nine months with an unconfirmed statement sum | No fourth quarter |
+| A year with a confirmed statement sum, and nine months with an unconfirmed one | The fourth quarter is the difference |
 
-An end-to-end test runs the rule over the 10-Ks of the utilities. It reports each name that no earlier run has seen.
+An end-to-end test runs the rule over the 10-Ks of the utilities. A committed file lists each
+known name with its result. The test fails if a name is not in the file, or if its result differs.
 
 | Identity or check | Relation | Holds in |
 | ----------------- | -------- | -------- |

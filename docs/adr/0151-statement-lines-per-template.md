@@ -502,8 +502,8 @@ it is 35%, 57%, and 66%.
 
 1. **The statement starts from one total of costs.** The new concept `TotalCosts` leads from `Revenue` to
    `OperatingIncome` in an open step. The step replaces the gross profit and the operating expenses in the layout.
-2. **The cost lines, the property, and the debt are statement sums of Amendment 8.** The lines of other groups are its shared lines. No
-   second mechanism exists.
+2. **The cost lines, the property, and the debt are statement sums of Amendment 8.** The lines of other groups are its shared lines.
+   Only the fuel of a utility has a second mechanism.
 3. **`Borrowings` keeps one meaning: all debt.** `CurrentBorrowings` and `NoncurrentBorrowings` split it at `LiabilitiesCurrent`, because
    these templates keep their current subtotals. `Borrowings` gets the second root `LiabilitiesAndStockholdersEquity`, for a
    filing that gives no sum below `Liabilities`.
@@ -519,7 +519,8 @@ it is 35%, 57%, and 66%.
    11 for `Liabilities`. In none of these cases does the balance sheet add both lines side by side.
 8. **The rule for the start of a step applies to the step of decision 1.** In none of the 153 10-Ks with `TotalCosts` does one of its elements
    lie below the filed revenue.
-9. **No overlap rule applies to the cost lines.** No cost line lies completely below another one, in any role, with the fuel included.
+9. **The rule for a nested line also applies to the cost lines.** In the 161 10-Ks, no cost line lies completely below another one, in any role,
+   with the fuel included. In the 10-Ks of Tucson Electric for fiscal 2018 to 2021, the fuel lies below the cost of sales.
 
 All three templates get lines for the total costs, cost of sales, other taxes, depreciation, and current and noncurrent debt. A utility also
 gets its property, fuel, operations, and regulatory balances. An oil and gas company gets its property, production, transport, exploration,
@@ -582,7 +583,8 @@ filer. It allows no other line, no other template, and no entry for one company.
 
 **Decision.** The rule has the form of [ADR 0177](0177-capital-expenditures-from-the-filed-sums.md):
 
-1. **The rule reads only lines that the calculation of the filing subtracts from revenue.** Each sum with a value from the line to the root
+1. **The rule reads only lines that the calculation of the filing subtracts from revenue, or adds to a total of costs.** It reads a total of
+   costs only if the role of an income total has fewer than four lines with a value. Each sum with a value from the line to the root
    must add up.
 2. **Fixed words in the name of the element sort the line.** They count it, call it unclear, or ignore it. The rule never reads a label. The
    same words serve the elements of US GAAP, the removed elements of US GAAP, and the elements of the filer.
@@ -607,7 +609,7 @@ filer. It allows no other line, no other template, and no entry for one company.
 
 **Options.** The gain counts the 47 utilities without a standard element. The amounts are in million USD:
 
-| Option | Gain among the 47 | NextEra, Xcel, Duke | Median share of the costs without a name | Wrong values |
+| Option | Gain among the 47 | NextEra, Xcel, Duke | Median share of the costs without a name | Wrong values, next to Oncor |
 | ------ | ----------------- | ------------------- | ---------------------------------------- | ------------ |
 | A: standard elements only | 0 | none | 16.1% | 0, but 7 values miss a part |
 | B: approved entries per company | 2 with 3 entries, 11 with 18 entries | 4,944, 5,002, none | 10.3% with 3 entries, 4.4% with 18 | 0 by reading each entry |
@@ -616,6 +618,8 @@ filer. It allows no other line, no other template, and no entry for one company.
 | D: one line for `TotalCosts` less depreciation and other taxes | 32 get the line, and none gets fuel | none, 8,447, 15,735 | Not comparable | 0 |
 | **E (chosen, interim): fixed words in the element name** | 12 | 4,944, 5,002, none | 2.6% | 0 in the fresh test |
 
+- **Oncor is wrong in each option except D.** Its standard element holds 1,475 of wholesale transmission, not fuel. The last column counts
+  the other wrong values.
 - **B** is a list of companies. [ADR 0174](0174-an-approved-extension-concept-of-one-company.md) keeps such a list for Berkshire Hathaway only.
 - **C** takes 297 for Dominion Energy, which has 4,868. It also leaves out 1,041 of 5,002 for Xcel Energy. A label can change between two
   filings of one element.
@@ -646,7 +650,8 @@ filer. It allows no other line, no other template, and no entry for one company.
 
 - **FirstEnergy is partial in fiscal 2018 to 2021.** Its purchased power stands under `OperatingCostsAndExpenses`. For fiscal 2020, the value
   is 369 and 2,701 is missing. For fiscal 2021, it is 481 and 2,964 is missing. The standard elements give the same.
-- **Tucson Electric is partial in fiscal 2018 to 2021.** Its total stands under `CostOfGoodsAndServicesSold`. For fiscal 2020, the value is 449.6,
+- **Tucson Electric is partial in fiscal 2018 to 2021.** Its total stands under `CostOfGoodsAndServicesSold`, so the fuel lies inside its cost of
+  sales. For fiscal 2020, the value is 449.6,
   and the total is 515.
 - **Oncor files wholesale transmission** under the standard element for purchased power, 1,475 for 2025.
 - **NextEra Energy has no value for fiscal 2020** (0000753308-21-000014). Its calculation subtracts a gain that its total of costs leaves out, so
@@ -664,7 +669,7 @@ known to work for all filers:
 - Standard elements from new disclosures of segments or of expenses. No one has measured them.
 
 **Open: lines filed only by member.** The two members of `CostOfGoodsAndServicesSold` of Duke Energy, 8,058 and 983, close its
-`CostsAndExpenses` exactly. If the cost lines use the member rule of the capital expenditures, `CostOfSales` of Duke Energy is 9,041, and its
+`CostsAndExpenses`, together with a line of −4 under an element of its own. If the cost lines use the member rule of the capital expenditures, `CostOfSales` of Duke Energy is 9,041, and its
 costs without a name fall from 38% to 0%. In all, 5 utilities gain a cost line. For New Jersey Resources, the lines are then more than the
 total by 3%. The line is a cost of sales, not fuel.
 
