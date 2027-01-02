@@ -70,8 +70,9 @@ impl<'a> Copies<'a> {
 ///
 /// A rank is a copy of the lowest rank if both have the same exact start, or if either is an
 /// instant. A copy conflicts if its value disagrees. Two numeric values agree if they are equal
-/// after rounding both to the precision of the less precise one. If either has no `decimals`, they
-/// agree only if they are equal. Two values that are not both numeric agree only if they are equal.
+/// after rounding both to the precision of the less precise one. A half agrees with the rounded value
+/// on each side. If either has no `decimals`, they agree only if they are equal. Two values that are
+/// not both numeric agree only if they are equal.
 ///
 /// A rank with another exact start is another fact, such as a 4-month stub next to a quarter. It
 /// gets no candidate. It conflicts only if its length lies nearer to its whole number of quarters
@@ -569,6 +570,9 @@ fn facts_agree(first: &AsIsFact, copy: &AsIsFact) -> bool {
 
 /// Returns `true` if the two values are equal after rounding both to the precision of the less
 /// precise one, or if they are equal and one has no `decimals`.
+///
+/// Filers round a half to the even digit, away from zero, or toward zero. The values agree if one of
+/// these ways makes them equal.
 pub(crate) fn numbers_agree(
     left: &BigDecimal,
     left_decimals: Option<Decimals>,
@@ -579,8 +583,16 @@ pub(crate) fn numbers_agree(
         (Some(left_decimals), Some(right_decimals)) => match left_decimals.min(right_decimals) {
             Decimals::Finite(places) => {
                 let places = i64::from(places);
-                left.with_scale_round(places, RoundingMode::HalfEven)
-                    == right.with_scale_round(places, RoundingMode::HalfEven)
+                [
+                    // Without this mode, two halves such as 1.5 and 2.5 do not agree to 0 decimals.
+                    RoundingMode::HalfEven,
+                    RoundingMode::HalfUp,
+                    RoundingMode::HalfDown,
+                ]
+                .into_iter()
+                .any(|mode| {
+                    left.with_scale_round(places, mode) == right.with_scale_round(places, mode)
+                })
             }
             Decimals::Infinite => left == right,
         },
@@ -624,6 +636,151 @@ mod tests {
         let rounded = fact(&filing, "Revenues", "68000000");
         let mut exact = fact(&filing, "Revenues", "68106000");
         exact.decimals = Some(Decimals::Finite(0));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact];
+
+        let expected_result = Copies {
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_away_from_zero() {
+        // Apogee Therapeutics files both values of its operating cash flow of 2025.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227450000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact];
+
+        let expected_result = Copies {
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_to_the_even_digit() {
+        // The half lies between 227.4 and 227.5 million USD, and 4 is the even digit.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227400000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227450000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact];
+
+        let expected_result = Copies {
+            facts: vec![&rounded],
+            conflicts: Vec::new(),
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_below_the_half() {
+        // 227.449 million USD rounds to 227.4 in each way.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227449000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: Vec::new(),
+            conflicts: vec![vec![&rounded, &exact]],
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_both_ranks_as_a_conflict_when_the_value_is_above_the_half() {
+        // 227.451 million USD rounds to 227.5 in each way.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227400000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227451000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
+        exact.copy_rank = 1;
+        let facts = vec![rounded.clone(), exact.clone()];
+
+        let expected_result = Copies {
+            facts: Vec::new(),
+            conflicts: vec![vec![&rounded, &exact]],
+        };
+
+        let result = more_precise(&facts);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_rank_zero_when_the_filer_rounds_a_half_toward_zero() {
+        // 227.55 million USD lies between 227.5 and 227.6, and 6 is the even digit.
+        let filing = source("0001974640-26-000002", date(2026, 3, 2));
+        let mut rounded = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227500000",
+        );
+        rounded.decimals = Some(Decimals::Finite(-5));
+        let mut exact = fact(
+            &filing,
+            "NetCashProvidedByUsedInOperatingActivities",
+            "-227550000",
+        );
+        exact.decimals = Some(Decimals::Finite(-3));
         exact.copy_rank = 1;
         let facts = vec![rounded.clone(), exact];
 
@@ -962,6 +1119,63 @@ mod tests {
             .facts
             .into_iter()
             .map(|fact| fact.restated)
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_not_mark_the_fact_restated_when_the_newer_value_is_the_older_one_with_its_half_rounded()
+     {
+        let mut older = candidate(
+            &source("0000320193-24-000123", date(2024, 11, 1)),
+            "227450000",
+        );
+        let mut newer = candidate(
+            &source("0000320193-25-000010", date(2025, 10, 31)),
+            "227500000",
+        );
+        for (candidate, places) in [(&mut older, -3), (&mut newer, -5)] {
+            if let CandidateValue::Reported { decimals, .. } = &mut candidate.value {
+                *decimals = Some(Decimals::Finite(places));
+            }
+        }
+        let candidates = vec![older, newer];
+
+        let expected_result = vec![(BigDecimal::from(227_500_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
+            .collect();
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_confirmed_value_when_a_newer_filing_rounds_its_half() {
+        let mut candidates = total_and_newer(
+            "227450000",
+            "227500000",
+            "us-gaap/alias/capital-expenditures@1",
+        );
+        candidates[1].rule = RuleId::from_str("us-gaap/confirmed-alias/capital-expenditures@1")
+            .expect(
+                "Given a hardcoded rule ID in the documented form, the parse should always succeed",
+            );
+        for (candidate, places) in candidates.iter_mut().zip([-5, -3]) {
+            if let CandidateValue::Reported { decimals, .. } = &mut candidate.value {
+                *decimals = Some(Decimals::Finite(places));
+            }
+        }
+
+        let expected_result = vec![(BigDecimal::from(227_450_000), false)];
+
+        let result: Vec<(BigDecimal, bool)> = newest_filing(&candidates)
+            .facts
+            .into_iter()
+            .map(|fact| (fact.value, fact.restated))
             .collect();
 
         assert_eq!(result, expected_result);

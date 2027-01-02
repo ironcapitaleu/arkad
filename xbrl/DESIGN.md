@@ -901,7 +901,7 @@ instants and `CY2025` for durations, read on 2026-11-09. For comparison, 6,206 f
 | `OperatingExpenses` | `OperatingExpenses` | | 2,929 |
 | `PretaxIncome` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest` | `IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments` (382), other part `IncomeLossFromEquityMethodInvestments` and the concept below it. Then `IncomeLossFromContinuingOperationsBeforeIncomeTaxesDomestic`, other parts `IncomeLossFromContinuingOperationsBeforeIncomeTaxesForeign` and the first part | 4,561 |
 | `IncomeTaxExpense` | `IncomeTaxExpenseBenefit` | | 4,848 |
-| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, only if the calculation of the filer proves it | 5,707 |
+| `NetIncomeAttributableToParent` | `NetIncomeLoss` | `NetIncomeLossAvailableToCommonStockholdersBasic`, then `NetIncomeLossAttributableToParentDiluted`, each only if the calculation of the filer proves it | 5,707 |
 | `NetIncomeAttributableToNoncontrollingInterest` | `NetIncomeLossAttributableToNoncontrollingInterest` | | 1,471 |
 | `NetChangeInCash` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect` | `CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseExcludingExchangeRateEffect` (1,324), other part the alias list of `ExchangeRateEffect` | 4,511 |
 | `ExchangeRateEffect` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations` | `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents` (1,747), other part `EffectOfExchangeRateOnCashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsDisposalGroupIncludingDiscontinuedOperations` | 857 |
@@ -1005,14 +1005,22 @@ If the wider element is no line of the balance sheet, a line with another elemen
 must equal the wider element, with which most filers end the cash flow statement. The tests of the sum stay (Amendment 2 of the
 same ADR).
 
-**The cash without the consolidated funds.** A manager of funds can report `CashAndCashEquivalentsAtCarryingValue` only on the
-axis `ConsolidatedEntities`: one member without the funds, and one or more members for the funds. If no other rule gives
-`CashAndEquivalents` a value, `core::entity_split::add_split_lines` takes the member without the funds. The members and the
-restricted cash must add up to the wider element, within the rounding of the values. The member `ParentCompany` is no part of
-this sum. The linkbase, if the filing has one, must add
-`CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider element. If a test fails, the
-line has no value (Amendment 3 of the same ADR). The value has no scope, because it is
-the cash line of the balance sheet of these filers. They show the cash of the funds on another line.
+**The cash of groups of entities.** A filer can report `CashAndCashEquivalentsAtCarryingValue` only on the axis
+`ConsolidatedEntities`. If no other rule gives `CashAndEquivalents` a value, `core::entity_split::add_split_lines` reads the
+members (Amendments 3 and 5 of the same ADR):
+
+| Proof | Value |
+| ----- | ----- |
+| The members add up to the wider element, and one of them leaves the consolidated funds out | The member without the funds, which is the cash line of the balance sheet. The filer shows the cash of the funds on another line |
+| The members add up to the wider element, none of them leaves entities out, and each one is in the list `GROUPS_OF_THE_CASH_LINE` | The sum of the members |
+| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount, if it is not zero |
+
+The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
+cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has
+the scope `CanIncludeRestrictedCash`. If segregated cash completes the sum and the filing also reports restricted cash, the value
+has this scope too. Restricted cash only of the consolidated funds gives the member without them no scope. The linkbase, if the
+filing has one, must add `CashAndCashEquivalentsAtCarryingValue` to `AssetsCurrent` or `Assets`, and must not add the wider
+element. If no proof holds, the line has no value.
 
 **The closing cash of a bank.** A bank can report `CashAndDueFromBanks` and other lines, and no total.
 `core::closing_balance::add_closing_balances` compares these lines with the closing cash of the cash flow statement. If
@@ -2374,6 +2382,17 @@ impl Template {
     pub const fn checks(self) -> &'static [TemplateCheck];
     /// The concepts that the layout of the template leaves out by name.
     pub const fn concepts_without_row(self) -> &'static [CanonicalElementKind];
+    /// Planned: the lines that the template shares with a group of another template.
+    pub const fn shared_members(self) -> &'static [SharedMember];
+    /// Planned: the `Top` concepts that only this template shows.
+    pub const fn own_tops(self) -> &'static [CanonicalElementKind];
+}
+
+/// Planned: a concept that counts as a child of one more group, for one template only.
+pub struct SharedMember {
+    group: &'static str,            // "broker-net-revenue"
+    concept: CanonicalElementKind,
+    weight: Weight,
 }
 
 /// A signed sum of standard concepts that equals another concept, or is at most that concept.
@@ -2813,7 +2832,7 @@ for `NetInterestIncome`, and 270 of 273 for `PretaxIncome`. The 495 10-Ks of fis
 `bank-pretax-income` holds in 423 of 447.
 
 **A calculation can prove the net income of the parent.** Some filers report no `NetIncomeLoss`, only the net income
-available to common shareholders. This amount is the net income of the parent if the filer subtracts only the shares of
+available to common shareholders. This amount is the net income of the parent if the filer subtracts only amounts of
 the owners of its subsidiaries. `core::proven_part::add_proven_parts` checks three points in one sum of the calculation
 linkbase:
 
@@ -2823,10 +2842,20 @@ linkbase:
 
 A line of preferred stock counts only if a text names a subsidiary. WEC Energy is an example, with "Preferred stock dividends of
 subsidiary". A preferred dividend of the parent stops the rule. So does a line of accretion, redemption, an adjustment, a repurchase, a
-deemed dividend, or participating securities. Such an amount is no share of the net income, or the owners of the parent also
-have a part of it. A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
+deemed dividend, participating securities, or dilution. Such an amount is no share of the net income, or the owners of the parent also
+have a part of it. The adjustment of a redeemable noncontrolling interest is the exception. The net income of the parent is the amount
+after it. A text with ordinary, common, class A, or "possible redemption" stops the exception, because the shares of the parent then have a part of the
+amount. FirstService is an example, with "Non-controlling interest redemption increment". A line of temporary equity counts only if a text names a noncontrolling or minority interest, because the
 redeemable shares of the parent are also temporary equity. The value can differ from the net income less the filed noncontrolling interest, because that interest can leave
 out some owners ([ADR 0193](../docs/adr/0193-the-net-income-of-the-parent-from-its-filed-sum.md)).
+
+Two other lines can take the place of the net income available to common shareholders with the same proof. They are
+`NetIncomeLossAttributableToParentDiluted` and the only line that the filer named itself. The name of that line starts with
+`NetIncome` and names no continuing or discontinued operations. No text of it names other owners. The sum must subtract an
+amount of other owners (Amendment 2 of the same ADR).
+A line whose name says diluted and not basic also needs a sum that adds no line to the net income. Otherwise the sum can hold the share of
+partners who can convert their units. A line of the filer needs such a sum too if the period has no value
+for `ProfitLoss`.
 
 The proven amount also replaces a filed `NetIncomeLoss` that holds the net income of all owners (Amendment 1 of the same ADR). That
 is so if `ProfitLoss` has exactly the same value, or if the filing has no value for `ProfitLoss` and the sum starts from `NetIncomeLoss`. If
@@ -2848,7 +2877,7 @@ two sums in one role of the calculation linkbase. Both must give their filed val
 - A sum adds the line. Next to it stand only totals of the liabilities and lines of other owners, as for the net income.
 
 So a line next to treasury stock or to preferred stock of the parent does not count, because it is only a part of the equity.
-A redeemable interest "at redemption value" next to the line stops the rule too, because the net income has that stop word.
+A redeemable interest "at redemption value" next to the line stops the rule too. The exception for the net income does not hold here.
 The rule only fills a gap, and if two lines pass, neither counts
 ([ADR 0194](../docs/adr/0194-the-equity-of-the-parent-from-a-line-of-the-filer.md)).
 
@@ -3097,31 +3126,67 @@ rule ID is `us-gaap/statement-sum/<standard concept>@1`, and the confidence is `
 - **A filing without a calculation linkbase gives no value.** All 220 10-Ks of real estate and the
   broker-dealer have one.
 - **Segments.** The linkbase has no dimensions, so a segment gets no statement sum.
-- **Elements of the filer do not count.** The amount lands in the other line. For the fuel of a utility, an interim rule counts them
-  ("Lines of the Utility").
+- **Elements of the filer do not count.** The amount lands in the other line. For the fuel of a utility, an interim rule counts
+  them ("Lines of the Utility").
+- **Known limit: fourth quarter.** The 10-K and the 10-Qs can place different elements below the root. Gold reads each
+  statement sum as a filed total. So a derived quarter can mix two sets of lines, and no finding shows it.
 
-**Overlapping lines.** Two lines of one breakdown can hold the same amount. The calculation linkbase of the filing
-shows this in two cases, and the breakdown then leaves one line out:
+**Overlapping lines.** Two lines of one group can hold the same amount. The calculation linkbase of the filing
+shows this in three cases, and the group then leaves one line out. Cases 1 and 2 are for a breakdown, and case 3 is for a
+step. The rule reads one filing.
+
+> **Status:** not built. No design says yet how the result reaches the roll-up checks, gold, and a reader.
+> [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, designs it.
+> Without that design, a page counts such a line twice. `layouts.json` shows each group of a template as soon as the
+> crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the rule, but not the groups of
+> real estate and of the broker-dealer, before STA-1234 is built. The same holds for STA-1131, STA-1132, and STA-1133, and the
+> groups of the utility, the oil and gas company, and the health plan.
+>
+> - The measurements of the rule read one 10-K per company. They do not show what happens if the values of one period come
+>   from several filings.
+> - The Notes reader keeps only some groups of `cal.tsv`. It can drop a role that case 3 needs, and a role of a note that
+>   case 1 needs.
+> - STA-1234 decides which filing counts, and which groups the reader must keep.
+
+The cases:
 
 1. **Nested line.** If a line lies below another line of the breakdown in one role, leave out the lower one. Any role
-   counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role.
+   counts, because a note can split a line of the balance sheet. The chain from line to line stays in this role. Both
+   lines stay if the statement role of the total has both below the total and does not put the lower one below the other. The
+   balance sheet then adds them side by side, so neither is a part of the other.
 2. **Line of a note.** If the remaining lines are more than the total by over 0.5%, leave out each line that does
-   not lie below the total in its statement role. The excess proves an overlap, and such a line is not in the sum
-   of the statement.
+   not lie below the total in the statement role of the total. The excess proves an overlap, and such a
+   line is not in the sum of the statement.
+3. **Line inside the start of a step.** Take the element that gives the start of the step, such as
+   `RevenuesNetOfInterestExpense` for `NetRevenue`. If a line of the step lies below this element in one role, with the
+   sign that it has in the step, leave it out. The start already holds the amount, so the step counts it twice. The sign
+   is the product of the weights on the way. Any role counts, because the sign is the proof: a start that
+   subtracts a cost is after this cost in every role. A statement sum goes only if each of its counted elements lies there.
+   - **Start from several elements.** If the start is a sum or a difference of elements, one of them is enough. The sign
+     is then also multiplied by the sign of this element in the start.
 
-- A line that is left out has no row and is no term of the other line. Its concept keeps its value in silver, so
-  metrics do not change.
-- Gold has no linkbase. So silver must store which lines the rule leaves out. The builder chooses the form.
+- A line that is left out has no row and is no term of the other line, and its children do not take its place. Its concept
+  keeps its value in silver. In case 3, the amount is in the start, and the other line of the
+  step no longer hides it.
 - Without an excess, a line of a note stays. To leave out each such line takes the real estate of VICI from
   its breakdown, because its linkbase does not place the line below `Assets`. It also moves the median other share of
   the assets of a broker-dealer from 14% to 26%.
-- Real estate and the broker-dealer use the rule for `Assets`. The utility, oil and gas, and health plan templates use it for
-  `Assets` and `Liabilities`. No one measured it for another template or total.
+- **Known limit: dimensions.** The linkbase has no dimensions. If a note splits a line by a dimension, the nested-line
+  rule can leave out a correct line.
+- **Known limit: several filings.** The values of one period can come from two filings, and a derived quarter needs two values.
+  Their linkbases can place a line differently. The rule does not say which filing counts.
+- **Known limit: a part of a statement sum.** If only some elements of the sum lie below the start, the sum stays, and
+  this part counts twice.
+- **Known limit: no arcs.** If the linkbase places nothing below the start, case 3 finds no overlap. This holds for TOP
+  Financial, and for 56 of the 197 real estate companies with a revenue.
+- Real estate and the broker-dealer use cases 1 and 2 for `Assets`, and case 3 for `real-estate-net-income` and
+  `broker-pretax-income`. The utility, oil and gas, and health plan templates use cases 1 and 2 for `Assets` and `Liabilities`, and
+  case 3 for `operating-income-from-costs`. No one measured them for another template or group.
 
 #### Lines of Real Estate
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1126 builds the lines, and STA-1134 builds the metrics.
+> built. STA-1126 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
@@ -3200,8 +3265,14 @@ The groups of the real estate template. All are open:
 - **Known limit: part of the property costs.** `PropertyCosts` of Kimco holds only its real estate taxes. Kimco
   reports 368.1 million USD of other costs under `OtherCostAndExpenseOperating`. That element is too general
   for the list, so the amount stays in the other line.
+- **No line inside the revenue.** Case 3 of "Overlapping lines" leaves out no line in the 210 10-Ks. No cost, gain, or income of
+  joint ventures of the step lies below the element of `Revenue`, in any role, with any sign.
 - **Overlapping assets.** "Overlapping lines" leaves out a line in 19 of 210 10-Ks: 13 nested lines and 6 cases with
-  lines of a note. After it, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
+  lines of a note. 10 of the 13 nested lines lie below the real estate in the statement role of `Assets` itself. The
+  other 3, of Pebblebrook, Blackstone Real Estate, and Starwood Real Estate, lie below it only in a note. Of these, only
+  Pebblebrook has an excess. No nested line also stands beside the real estate on the balance sheet, so each of
+  the 13 goes. After the
+  rule, the lines are more than `Assets` in no 10-K. Without it, they are in these 7:
 
 | Company | Excess, million USD | Line left out | Cause in the linkbase |
 | ------- | ------------------- | ------------- | --------------------- |
@@ -3213,8 +3284,8 @@ The groups of the real estate template. All are open:
 | W. P. Carey | 142.5 | `LoansNet` | Not below `Assets`. An element of the filer with loans is below the real estate |
 | Net Lease Office | 38.5 | `IntangibleAssets`, `LoansNet` | Not below `Assets`. Elements of in-place leases and loans are below the real estate |
 
-- **Known limit: hidden overlap.** 116 of 210 10-Ks keep a line that does not lie below `Assets` in its statement role. If
-  such a line overlaps without an excess, the other line is too low, and no check finds it.
+- **Known limit: hidden overlap.** 116 of 210 10-Ks keep a line that does not lie below `Assets` in the statement role
+  of `Assets`. If such a line overlaps without an excess, the other line is too low, and no check finds it.
 
 The median other share of the 210 10-Ks, and the number with at most 25%:
 
@@ -3249,13 +3320,13 @@ The members in million USD, for the 10-K of 2025. An empty cell has no value:
 #### Lines of the Broker-Dealer
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 8. Not
-> built. STA-1127 builds the lines, and STA-1134 builds the metrics.
+> built. STA-1127 builds the concepts, and adds the groups only after STA-1234 is built. STA-1134 builds the metrics.
 
 | Concept | Statement line | Group | Weight | Type | Alias list and parts |
 | ------- | -------------- | ----- | ------ | ---- | -------------------- |
 | `CommissionRevenue` | Commissions | `broker-net-revenue` | +1 | flow | `BrokerageCommissionsRevenue` |
 | `NetInterestIncome` | Net interest income | `broker-net-revenue`, shared | +1 | flow | As for the bank, with its group `net-interest-income` |
-| `NetRevenue` | Net revenue | `broker-pretax-income` | start | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
+| `NetRevenue` | Net revenue | top, and the start of `broker-pretax-income` | | flow | `RevenuesNetOfInterestExpense`, `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax` |
 | `CompensationExpense` | Compensation and benefits | `broker-pretax-income`, shared | −1 | flow | As for the bank |
 | `ClearingExpense` | Brokerage, clearing, and exchange fees | `broker-pretax-income` | −1 | flow | `FloorBrokerageExchangeAndClearanceFees` |
 | `TechnologyExpense` | Communications and technology | `broker-pretax-income` | −1 | flow | `CommunicationsAndInformationTechnology` |
@@ -3289,12 +3360,28 @@ The groups of the broker-dealer template:
 - **`srt` elements.** The FASB keeps the two payables in the SEC Reporting Taxonomy (`srt`) since the release of
   2019. Filings before it use the `us-gaap` element, so both names are in the list. The rule `broker-assets` of
   "Planned Template Rules" needs both names too.
+- **`NetRevenue` only shows for a broker-dealer.** Its placement is `Top`, and `Revenues` is one of its aliases. So
+  silver gives it a value for many other companies. `Template::own_tops()` lists the `Top` concepts that belong to one template,
+  here `NetRevenue` for `broker_dealer`. `statement_layout` leaves out the own tops of every other template. Until the
+  groups of the broker-dealer exist, it leaves out `NetRevenue` for every template.
+  `Statement::build` knows no template, so it leaves out the own tops of all templates.
 - **Required concepts:** `NetRevenue` and `CompensationExpense`. 10 of 10 and 9 of 10 10-Ks report them.
 - **`NetRevenue` replaces `Revenue` in the layout.** Four of the 10 report a revenue after interest expense.
   StoneX reports `Revenues` of 132,378 million USD with the sales of its physical commodities, and a net revenue of
   2,053 million. `Revenue` keeps its value in silver, and it has no row.
 - **Interest without a pair.** Jefferies reports only the interest expense. So `NetInterestIncome` has no value, and
   the amount stays in the other line of `broker-net-revenue`.
+- **Costs inside `NetRevenue`.** Case 3 of "Overlapping lines" leaves out one line in the 10 10-Ks: `ClearingExpense` of
+  StoneX. Its linkbase takes four costs from the gross profit of 4,126.9 million USD: interest of 1,402.7 and 77.8,
+  clearing fees of 382.2, and commissions of 211.4. This gives the net revenue of 2,052.8
+  (0000913760-25-000196). So the rule gives the clearing fees no row, and the value stays in silver.
+  - The 382.2 and the 211.4 are negative amounts in "Other revenue", the other line of `broker-net-revenue`.
+  - Every role of the 10 linkbases was checked. No other line of `broker-pretax-income` lies below the element of
+    `NetRevenue` with the sign of the step.
+  - The three 10-Qs of fiscal year 2026 (0000913760-26-000017, 0000913760-26-000031, and 0000913760-26-000038) put the
+    clearing fees below the net revenue too.
+- **Overlapping assets.** Case 1 leaves out one line in the 10 10-Ks: `TradingAssets` of LPL, 76.1 million USD. A note puts it
+  below `ShortTermInvestments` of 91.5.
 - **Concepts without a row:** `Revenue`, `ShortTermDebt`, `LongTermDebt`, and `SellingGeneralAdmin`. The layout
   has no current subtotals.
 - **Checks.** Each holds on the 10-Ks with both values:
@@ -3309,12 +3396,24 @@ The groups of the broker-dealer template:
   `CompensationExpense` holds only its employees, and the other line is 13,413 million USD, or 79% of net revenue.
 - **Known limit: partnerships.** Edward Jones reports no pretax income element, so the step has no other line there.
   TOP Financial reports none either.
-- **Known limit: gross and net.** The six companies without `RevenuesNetOfInterestExpense` fall to a revenue before
-  interest expense, and five of them report such an expense. So `NetRevenue` is not fully comparable between companies.
-  Oppenheimer has 86.6 million USD of interest expense, and its `compensation_ratio` is 0.620551. After this interest,
-  it is 0.655172.
+- **Known limit: gross and net.** Six companies report no `RevenuesNetOfInterestExpense`, and `NetRevenue` takes another
+  revenue element. For LPL, Oppenheimer, and Virtu, this revenue is before interest expense, which is a part of their
+  operating expenses. For Cohen & Company, it is already after 35.2 million USD of interest on repurchase agreements and short-term
+  borrowings. So no rule subtracts the interest expense, because it then counts twice for Cohen. MarketAxess
+  reports 1.5 million USD of interest expense outside its operating expenses, and TOP Financial reports no interest expense.
+  - The ratios are not fully comparable. The `compensation_ratio` of Oppenheimer is 0.620551. After its interest expense
+    of 86.6 million, it is 0.655172.
+  - `NetRevenue` of StoneX is also after clearing fees and commissions. With the two added back, its `compensation_ratio` is
+    0.418569 and not 0.539604.
+  - The interest expense of Oppenheimer counts in two places. `NetInterestIncome` already subtracts it, so "Other revenue" is
+    86.6 million too high, and "Other items" holds the same expense. Each group adds up, so no check finds this. Of the
+    three, only Oppenheimer reports the pair of interest lines that gives a `NetInterestIncome`.
 - **Known limit: two bases.** If a 10-K reports `RevenuesNetOfInterestExpense` and its 10-Qs only `Revenues`, the
-  derived fourth quarter mixes the two.
+  derived fourth quarter mixes the two. So does the growth of the TTM value.
+- **Known limit: years before 2019.** `SalesRevenueNet` is an alias of `Revenue` and not of `NetRevenue`. In the US GAAP
+  trees of 2011 to 2017, it is a part of `Revenues`, next to `InvestmentBankingRevenue` and `FinancialServicesRevenue`. So
+  it can leave out revenue of a broker-dealer. A filing with only this element has no `NetRevenue`, and the company
+  file shows no revenue for that year.
 - **Known limit: revenue by kind.** Most brokers report commissions and trading revenue only with a dimension. So
   `CommissionRevenue` has a value in 3 of 10 10-Ks.
 
@@ -3337,14 +3436,46 @@ The members in million USD, for the 10-K of fiscal year 2025. An empty cell has 
 | ---- | --------- | ------------------- | --- | ------ | ----------- |
 | `NetRevenue` | 7,343.8 | 6,205.0 | 16,989.5 | 2,052.8 | 1,638.1 |
 | `CompensationExpense` | 3,860.3 | 626.0 | 1,586.0 | 1,107.7 | 1,016.5 |
-| `ClearingExpense` | 489.2 | | 178.1 | 382.2 | 27.8 |
+| `ClearingExpense` | 489.2 | | 178.1 | left out | 27.8 |
 | `TechnologyExpense` | 598.2 | | 85.8 | | 105.8 |
 | `OccupancyExpense` | 126.4 | | 577.2 | 55.7 | 63.7 |
-| Other line | −1,398.7 | −808.0 | −13,412.7 | −98.4 | −213.1 |
+| Other line | −1,398.7 | −808.0 | −13,412.7 | −480.6 | −213.1 |
 | `PretaxIncome` | 871.0 | 4,771.0 | 1,149.5 | 408.8 | 211.2 |
 | `PayablesToCustomers` | 5,216.7 | 154,336.0 | 2,308.3 | 19,864.1 | 393.7 |
 | `Borrowings` | 20,549.0 | 19.0 | 7,258.7 | 1,941.0 | 76.8 |
 | `Liabilities` | 65,369.7 | 182,768.0 | 13,148.3 | 42,890.6 | 2,725.4 |
+
+The absolute value of the other line of `broker-pretax-income` has a median of 20.1% of `NetRevenue`, on the 8 10-Ks with a
+pretax income.
+
+The values of StoneX for fiscal year 2025, in million USD. The nine months are in the 10-Q of June 2026:
+
+| Line | Year | Nine months | Fourth quarter, derived |
+| ---- | ---- | ----------- | ----------------------- |
+| `NetRevenue` | 2,052.8 | 1,467.7 | 585.1 |
+| `CompensationExpense` | 1,107.7 | 786.9 | 320.8 |
+| `OccupancyExpense` | 55.7 | 40.4 | 15.3 |
+| `ClearingExpense`, left out | 382.2 | 273.2 | 109.0 |
+| `PretaxIncome` | 408.8 | 299.6 | 109.2 |
+| Other line | −480.6 | −340.8 | −139.8 |
+
+The nine months and the fourth quarter add up to the year in each row. If only the fourth quarter keeps the clearing fees,
+its other line is −30.8, and the sum is wrong by 109.0. STA-1234 decides which filing counts for a derived quarter.
+
+The tests of the rule read one filing each, and need these filed values of fiscal year 2025, in million USD:
+
+| Case | Input | Expected |
+| ---- | ----- | -------- |
+| Regression: a cost below the start, with the weight −1 | StoneX, 0000913760-25-000196 | `ClearingExpense` has no row, and the other line is −480.6. Without the rule, it is −98.4 |
+| The value of a line that is left out | StoneX | Silver holds `ClearingExpense` of 382.2 |
+| A cost below the start only in a note, in a role with fewer elements than another role | A made-up linkbase | The cost goes |
+| A start from a sum of two elements, with a cost below the second one and the weight −1 | A made-up linkbase | The cost goes |
+| A nested line | Pebblebrook. A note puts `OperatingLeaseRightOfUseAsset` below the real estate | The lease assets go, and the lines are not more than `Assets` |
+| A nested line that the balance sheet adds beside the other one | Victory Capital, 0001193125-26-077057. A note puts the cash of 163.7 below `OtherReceivables` of 4.8 | With a line for each, both stay |
+| A cost beside the start | Jefferies. Only its interest expense is below the start | `ClearingExpense` of 489.2 stays, and the other line is −1,398.7 |
+| A start without arcs | TOP Financial | Each line stays |
+| A cost through a subtotal, and a line below the start with the other sign | Made-up linkbases | The first goes, and the second stays |
+| A statement sum with one element below the start and one beside it | A made-up linkbase | The sum stays |
 
 The counts of these two sections were measured on 2027-01-02, on the latest 10-K of each active company in the SEC
 Notes files of November 2025 to October 2026. The planned template rules chose the companies. A script outside the
@@ -3353,8 +3484,9 @@ repository measured them. It approximates the crate, so the build can differ by 
 #### Shared Lines of the Utility, Oil and Gas, and Health Plan Templates
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the lines. STA-1126
-> builds the rules of "Shared Lines and Statement Sums" first. The first of the three tickets to merge also builds the shared lines of this section.
+> STA-1131 (`utility`), STA-1132 (`oil_gas`), and STA-1133 (`health_plan`) build the concepts, and add the groups only after
+> STA-1234 is built ("Overlapping lines"). STA-1126 builds the rules of "Shared Lines and Statement Sums" first. The first of the
+> three tickets to merge also builds the shared concepts of this section.
 
 The three templates take every row of `industrial`, except the steps that `operating-income-from-costs` replaces.
 Their companies report one total of costs, and seldom a gross profit. So the income statement leads from
@@ -3406,7 +3538,16 @@ The shared groups. All are open:
 - **"Overlapping lines"** applies to all lines of `Assets` together, and to all lines of `Liabilities` together. If a filing has no role for
   `Liabilities`, the total of step 2 is `LiabilitiesAndStockholdersEquity`. The rule leaves out a line in 1 of 161 10-Ks for `Assets` and
   in 11 for `Liabilities`. Most are operating lease or customer liabilities inside the accrued liabilities. After it, the lines are more than the
-  total in none. The rule does not apply to `TotalCosts`, where it finds no line.
+  total in none.
+  - **No two lines side by side.** The balance sheet adds both lines side by side in none of these 12 cases.
+  - **Start of the step.** In 88 of the 153 10-Ks with `TotalCosts`, the linkbase places elements below the filed revenue. None of them is an
+    element of `TotalCosts`, so case 3 leaves out no line.
+  - **Health plan.** The rule leaves out no line in the 10 10-Ks. No one measured its 10-Qs or its older 10-Ks, so its groups wait too.
+- **No overlap rule for `TotalCosts`.** No cost line lies completely below another one, in any role. This includes the filed sum of the
+  fuel. Two small overlaps stay:
+  - Blue Dolphin Energy has 2.6 million USD of depreciation inside its `CostOfRevenue` of 270.7. Its lines are 0.4% more than its `TotalCosts`.
+  - National Fuel Gas has its `SellingGeneralAdmin` of 75.1 million USD only in a note, because this line is no statement sum. The cost
+    lines of its statement can hold the same amount.
 - **No own rule.** An alias list that reads only the same calculation gives `OperatingIncome` from `Revenue` less the costs in
   64 of 70 utilities, 48 of 55 oil and gas companies, and 8 of 9 health plans. The statement sum gives it in 67 of 73, 51 of 59, and 9 of
   10. It also names more of the costs, as the table of shares shows.
@@ -3419,7 +3560,9 @@ The shared groups. All are open:
 - **Layout.** `operating-income-from-costs` replaces the items and other lines of `gross-profit`,
   `operating-income`, and `operating-expenses`, as rule 4 of "Layout of a Template" does for a bank.
   The shared line `SellingGeneralAdmin` stands below `TotalCosts`. `OperatingIncome` and the lines below it stay. Breakdowns of one template that share a parent join and give one
-  other line, also if `statement::groups()` has no group for the parent.
+  other line, also if `statement::groups()` has no group for the parent. Rule 6 of that section does not hold here.
+- **Rows that go.** The layout has no row for `CostOfRevenue`, `GrossProfit`, `OperatingExpenses`, and `ResearchDevelopment`.
+  "Metrics of Each Template" of [`gold/DESIGN.md`](../gold/DESIGN.md) says which of them the company file holds.
 - **The step is open.** A gain on a sale can stand between the costs and the operating income. For Duke Energy it is
   45 million USD, and for NextEra Energy 260.
 - **Required concept:** `TotalCosts`, for each of the three templates. 76 of 80 utilities, 67 of 71 oil and gas
@@ -3434,12 +3577,12 @@ The median other share, before and after the lines of the template:
 | `health_plan` | 10 | 36%, then 15% | 66%, then 24% | 7%, then 7% | 10%, then 10% | 3% after |
 
 - **Target.** The four totals meet the target of 25% in each template. `TotalCosts` is no total of the target. For oil and gas it
-  stays at 30%, because 27 companies tag their production cost with an element for rent ("Lines of the Oil and Gas Company").
+  stays at 30%, because 26 companies tag their production cost with an element for rent ("Lines of the Oil and Gas Company").
 - **Small sample.** With 10 health plans, one filing can move the median by several points.
 - **The cash flow shares are estimates.** The count adds the filed lines of the capital expenditures, and it does
   not run the filed sum of the product. It counts some purchases twice. The lines are more than the total in 38 of 80
   utilities and 32 of 66 oil and gas companies. So the shares are too low by an amount that no one measured.
-- **Negative other line.** It is negative only for `TotalCosts` of SM Energy. A derivative gain of 178 million USD lowers its total costs, and
+- **Negative other line.** It is below −0.5% of the total only for `TotalCosts` of SM Energy. A derivative gain of 178 million USD lowers its total costs, and
   no line names it.
 - **One role counts.** 32 of the 161 10-Ks have more than one role with `Assets` as a sum. Ovintiv and IDACORP give their costs under two
   elements in two roles. The statement role holds one of them, so `TotalCosts` is 7,777 million USD for Ovintiv and 1,454.2 for IDACORP.
@@ -3453,7 +3596,7 @@ all values of this section and the next three. It approximates the crate, so the
 #### Lines of the Utility
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1131 builds the lines.
+> STA-1131 builds the concepts, and adds the groups only after STA-1234 is built.
 
 The template has the shared lines above and these:
 
@@ -3544,6 +3687,9 @@ Known limits:
 - Removed elements such as `CostOfDomesticRegulatedElectric` are unclear. So many filers before fiscal 2018 get no value from this rule.
 - A filing without a calculation linkbase gets no value from this rule.
 - A new name can use words that the lists lack. Then the value misses a part, or there is none.
+- The Notes reader keeps only some groups of `cal.tsv`. A group counts for the filed sum also if its only root is `CostsAndExpenses`,
+  `OperatingExpenses`, or `UtilitiesOperatingExpense`. STA-1131 makes the reader keep these groups. Each of the 42 values above comes
+  from the root `OperatingIncomeLoss`, whose group the reader keeps.
 
 STA-1131 adds these unit tests on the PR lane:
 
@@ -3593,7 +3739,7 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 #### Lines of the Oil and Gas Company
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1132 builds the lines.
+> STA-1132 builds the concepts, and adds the groups only after STA-1234 is built.
 
 The template has the shared lines above and these:
 
@@ -3619,10 +3765,11 @@ The groups of the oil and gas template. All are open:
   gives 39: it adds Barnwell Industries, which has 2.7 million USD outside its linkbase. For Comstock Resources, it takes 432.4, and
   the cash flow statement has 428.9.
 - **Transportation costs** do not change the median other share. They carry the story of the template.
-- **Known limit and open point.** 27 of 71 companies, such as EOG and Diamondback, use `OperatingLeaseExpense` in their costs. It is a
+- **Known limit.** 27 of 71 companies, such as EOG and Diamondback, use `OperatingLeaseExpense` in their costs. It is a
   standard element for the rent of a lessee. 26 of the 27 label it as a cost of production, such as "Lease and Well". Ring Energy labels it as
   rent. `ProductionCosts` does not read it, because it gives a standard element another meaning. With it, the costs without a name fall
-  from 30% to 15%, and 40 of 67 companies in place of 24 are at most at 25%. The lead decides.
+  from 30% to 15%, and 40 of 67 companies in place of 24 are at most at 25%.
+  The amount stays in the other line.
 - **Known limit.** Gathering and processing has no standard element of its own. Filers use extension elements or a cost of
   sales.
 - **Known limit.** Devon tags its total costs with an extension element and reports no operating income. It has no
@@ -3657,7 +3804,7 @@ The members in million USD, for the 10-K of 2025. A dash means no value:
 #### Lines of the Health Plan
 
 > **Status:** decided in [ADR 0151](../docs/adr/0151-statement-lines-per-template.md), Amendment 10. Not built.
-> STA-1133 builds the lines.
+> STA-1133 builds the concepts, and adds the groups only after STA-1234 is built.
 
 The template has the shared lines above, except `AssetRetirementObligations` and `TotalProperty`, and these:
 
@@ -3762,9 +3909,14 @@ The layout of a statement comes from the groups of its template. Seven rules joi
 - Rule 3 also covers `NetRevenue`: its children stand above it.
 - Rule 4 covers `real-estate-net-income`, from `Revenue` to `NetIncome`, and `broker-pretax-income`, from
   `NetRevenue` to `PretaxIncome`. The layout of real estate also leaves out `PretaxIncome`, and that of a
-  broker-dealer leaves out `Revenue`.
+  broker-dealer leaves out `Revenue`, `CostOfRevenue`, `GrossProfit`, and `OperatingIncome`.
 - Rule 6 covers both templates.
 - A shared line is a row of the group that shares it, and has no second row.
+
+**The utility, oil and gas, and health plan templates** follow rules 1 to 5, and their lists are planned. Rule 4 covers
+`operating-income-from-costs`, from `Revenue` to `OperatingIncome`. So `GrossProfit` and the items of `gross-profit`,
+`operating-income`, and `operating-expenses` leave the layout, and `OperatingIncome` and `PretaxIncome` stay. Rule 6 does not
+cover them, because they keep their current subtotals. A shared line is a row of the group that shares it, and has no second row.
 
 If a concept belongs only to a group of another template, no line shows it. For example,
 an industrial company with `Deposits` has the amount in an other line.
@@ -4816,8 +4968,8 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
 - `us-gaap/proven-part/revenue@2` and `us-gaap/proven-part/pretax-income@2`: the part that the calculation
   linkbase of the filer proves to be the whole. For the pretax income, it can be a line that the filer names itself, or a
   standard element with another meaning. It has the name and the version of the part rule of its concept. Its value counts as a filed total.
-- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, which the
-  calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
+- `us-gaap/proven-part/net-income-attributable-to-parent@1`: the net income available to common shareholders, or another
+  line that stands for it, which the calculation linkbase of the filer proves to be the net income of the parent. It counts as a filed total.
 - `us-gaap/replaced-total/net-income-attributable-to-parent@1`: the same proven amount, in place of a filed `NetIncomeLoss` that
   holds the net income of all owners. It counts as a filed total.
 - `us-gaap/proven-part/net-income@1`: a filed `NetIncomeLoss` that holds the net income of all owners, by the same proof. It
@@ -4831,8 +4983,10 @@ A `RuleId` has the form `<owner>/<kind>/<name>@<version>`:
   restricted cash.
 - `us-gaap/net-balance-line/cash-and-equivalents@1`: such a line less the filed restricted cash, if each label of the line
   names restricted cash. It counts as a filed total.
-- `us-gaap/entity-split/cash-and-equivalents@1`: the cash of the filer without its consolidated funds, if the filing
-  proves the split. It counts as a filed total.
+- `us-gaap/entity-split/cash-and-equivalents@2`: the cash of one group of entities of the filer, if the filing proves that it is
+  the cash line. Without a scope, it counts as a filed total.
+- `us-gaap/entity-sum/cash-and-equivalents@1`: the sum of the cash of all groups of entities of the filer. Without a scope, it counts
+  as a filed total.
 - `us-gaap/reversed-sign/pretax-income@1`: a filed amount with the sign that two other lines of the filing prove. It counts as a
   filed total.
 - `us-gaap/shared-amount/earnings-per-share-diluted@1`: the basic earnings per share, if a label of the filer says that the amount
@@ -5084,6 +5238,8 @@ Agreement of copies:
 
 - Every rank must agree with rank 0 within the precision of the less precise of the two. Only the
   pairs with rank 0 count, so the result does not depend on the order of the checks.
+- Filers round a half away from zero or toward zero. So a value exactly half way between two rounded values agrees with both. For
+  example, 227,450,000 agrees with 227,500,000 and with 227,400,000, if the rounded value has the decimals −5 ([ADR 0219](../docs/adr/0219-a-half-agrees-with-both-rounded-values.md)).
 - If either copy has no `decimals`, as with `adapter::edgar` facts, the values agree only if they are
   equal.
 - A rank is a copy of rank 0 only if both have the same exact start. A rank with another exact

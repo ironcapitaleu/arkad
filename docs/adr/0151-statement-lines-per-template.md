@@ -341,10 +341,21 @@ bank: net interest income, compensation, and occupancy. A concept can be a child
 2. **Eight concepts are statement sums.** These are debt, property costs, depreciation, impairment, gains, and three
    investing flows. Each adds the listed elements that one role of the calculation linkbase places below the
    root. This is the role where the most elements with a value lie below the root.
-3. **A breakdown leaves out an overlapping line.** A line below another line always goes. A line outside the sum of
-   the total, in the role of decision 2, goes only if the lines are more than the total.
+3. **A breakdown leaves out an overlapping line.** A line below another line in any role goes, unless the role of
+   decision 2 adds both side by side. A line outside the sum of the total, in the role of decision 2, goes only if the
+   lines are more than the total.
+   **A step leaves out a line that its start already holds.** The line lies below an element of the start, in any
+   role, with the sign of the step. The value stays in silver. The rule reads one filing. [STA-1234](https://linear.app/state-machine/issue/STA-1234),
+   accessed 2027-01-02, designs how its result reaches gold and a reader.
 4. **The income statement of real estate leads from `Revenue` to `NetIncome`.** That of a broker-dealer leads from
    `NetRevenue` to `PretaxIncome`.
+5. **Each metric of a broker-dealer that reads revenue reads `NetRevenue`.** These are its margins, its revenue growth, its
+   TTM revenue, and its research and development share. Its gross and operating margins are `null`. `Revenue` of StoneX
+   holds 132,378 million USD, mostly sales of commodities, so its pretax margin is 0.3% in place of 19.9%.
+6. **`NetRevenue` stays as filed.** No rule subtracts the interest expense from a `Revenues`.
+7. **`NetRevenue` also sets the periods and the currency of a broker-dealer.** Its company file holds no `Revenue`, no
+   `CostOfRevenue`, no `GrossProfit`, and no `OperatingIncome`. Its segments keep `Revenue`, because silver resolves
+   the revenue of a segment to it.
 
 Real estate gets lines for its property, joint ventures, and debt, its rent and property costs, and its purchases,
 improvements, and sales of property. A broker-dealer gets lines for its balances with customers and brokers, its
@@ -391,6 +402,29 @@ Two lists hold a part and its total as aliases, by the count that Amendment 1 as
 
 Joint ventures and segregated cash use the part rule, which loses no value there.
 
+Which revenue the metrics of a broker-dealer read:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): `NetRevenue` for each metric** | A margin times the TTM revenue gives the income, and the page shows the line |
+| B: `NetRevenue` for the margins, `Revenue` for the rest | The same row has two bases. Revenue of StoneX grows 32.5%, and its net revenue 16.2% |
+| C: `Revenue` for each metric | The sales of commodities hide the margin of StoneX |
+
+What the company file of a broker-dealer holds:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): no `Revenue`, `CostOfRevenue`, `GrossProfit`, or `OperatingIncome`** | One revenue, the base of each margin. The file loses the operating income that 4 of 10 report. Three of the four also have a pretax income |
+| B: every line with a value | A reader who divides by `Revenue` gets a pretax margin of 0.3% for StoneX, next to the published 19.9% |
+| C: as A, with `CostOfRevenue` | `NetRevenue` of StoneX is already after the cost of 128,251 million USD, so a reader can subtract it twice |
+
+What `NetRevenue` is without a `RevenuesNetOfInterestExpense`, for 6 of 10 broker-dealers:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): the filed revenue** | LPL, Oppenheimer, and Virtu have a revenue before interest expense, so their ratios are too low |
+| B: less the interest expense | Cohen & Company already files `Revenues` after 35.2 million USD of it, so the amount counts twice. Virtu files most of its interest under an element of its own |
+
 Which lines a breakdown of `Assets` leaves out, for real estate and the broker-dealer:
 
 | Option | Real estate above `Assets` | Real estate at most 25% | Broker-dealer median |
@@ -399,6 +433,32 @@ Which lines a breakdown of `Assets` leaves out, for real estate and the broker-d
 | A nested line | 6 | 190 | 14% |
 | **Chosen: also a line of a note, if the lines are more than the total** | 0 | 190 | 14% |
 | Each line outside the sum of the total | 0 | 183 | 26% |
+
+When a nested line stays. The 13 nested lines of real estate and the one of a broker-dealer go under each option. Victory
+Capital, an asset manager, shows the difference. A note puts its cash of 163.7 million USD below other receivables of 4.8,
+and its balance sheet adds both:
+
+| Option | Result |
+| ------ | ------ |
+| A: never | The cash of Victory Capital goes, and the other line holds it |
+| B: if it is larger than the line that holds it | The cash stays. A cash of 4 million in the same note goes, although the balance sheet adds it too |
+| **C (chosen): if the balance sheet adds both lines side by side** | The cash stays, at every amount |
+
+Which roles count for a line inside a start:
+
+| Option | Result |
+| ------ | ------ |
+| A: only the role with the most elements below the start | A note with many kinds of revenue can win over the income statement, and the cost counts twice |
+| **B (chosen): any role, with the sign as the proof** | The same one line in 10 broker-dealers, and none in 210 real estate companies |
+
+What a step does with a cost that its start already subtracts, such as the clearing fees of StoneX of 382.2 million USD:
+
+| Option | Result |
+| ------ | ------ |
+| **A (chosen): leave the line out, by the linkbase** | The other line of StoneX is −480.6. The rule changes one of 10 broker-dealers and none of 210 real estate companies |
+| B: keep the line | The step subtracts the fees twice. The other line is −98.4 and hides 382.2 of other costs |
+| C: add the cost to `NetRevenue` | The net revenue is no longer the filed total |
+| D: an exception for StoneX | The next filer with such a net revenue has the same error |
 
 Where the income statement of real estate ends:
 
@@ -416,7 +476,11 @@ hold the script.
 Consequences:
 
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
-- Silver must store which lines a breakdown leaves out, because gold has no linkbase.
+- Gold has no linkbase, so it cannot know which lines a breakdown or a step leaves out. `layouts.json` shows each group
+  of a template as soon as the crate lists it in `own_groups()`. So STA-1126 and STA-1127 can add the concepts and the
+  rule, but not the groups of real estate and of the broker-dealer, before STA-1234 is built.
+- The measurements of decision 3 read one 10-K per company. The Notes reader keeps only some groups of `cal.tsv`, so it can
+  drop a role that the rule needs. STA-1234 decides both points.
 - A statement sum gives no value for a segment, and none for a filing without a linkbase.
 - Lines that a filer tags with its own elements stay in the other line. LPL's pay of its advisors is the
   largest case. To name it, the lead has to approve an element of the filer.
@@ -451,7 +515,11 @@ it is 35%, 57%, and 66%.
 6. **No list holds a part and its total as aliases.** Each such list is a statement sum, so Amendment 1 asks for no count. The part rule is
    no option for the long-term investments: Elevance Health reports a sibling, and the rule then gives no value.
 7. **The rule for overlapping lines of Amendment 8 applies to `Assets` and `Liabilities`.** Only Kosmos Energy and HighPeak Energy
-   have lines above their `Liabilities`, and the rule removes both cases.
+   have lines above their `Liabilities`, and the rule removes both cases. The rule leaves out a line in 1 of 161 10-Ks for `Assets` and in
+   11 for `Liabilities`. In none of these cases does the balance sheet add both lines side by side.
+8. **The rule for the start of a step applies to the step of decision 1.** In none of the 153 10-Ks with `TotalCosts` does one of its elements
+   lie below the filed revenue.
+9. **No overlap rule applies to the cost lines.** No cost line lies completely below another one, in any role, with the fuel included.
 
 All three templates get lines for the total costs, cost of sales, other taxes, depreciation, and current and noncurrent debt. A utility also
 gets its property, fuel, operations, and regulatory balances. An oil and gas company gets its property, production, transport, exploration,
@@ -494,6 +562,11 @@ The options for the debt, as the median other share of `Liabilities` before deci
 - A script measured the values. It approximates the crate, so the build can differ by some points. The repository does not hold the script.
 - A filing without a calculation linkbase gets none of the sums.
 - Every filing resolves the new concepts, so the transform version rises and a full replay follows.
+- No design says yet how a line that decision 7 leaves out reaches gold and a reader. So STA-1131, STA-1132, and STA-1133 can add
+  the concepts and the rules, but not the groups of the three templates, before STA-1234 is built. This includes the health plan,
+  although the rule leaves out no line in its 10 10-Ks. No one measured its 10-Qs and its older 10-Ks.
+- STA-1134 writes the metrics in version 6 of the company file. The API (STA-1235) and the frontend (STA-1236) must accept it
+  first.
 
 ### Fuel: A Fixed Name Rule
 

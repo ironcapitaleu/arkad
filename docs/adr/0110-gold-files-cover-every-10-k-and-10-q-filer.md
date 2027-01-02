@@ -175,6 +175,14 @@ only after it changes its forms.
   `gold.mirror_standardized_facts`. Filing `0001193125-26-231755` of Alibaba gives values in CNY and
   USD. Filing `0001628280-26-011378` of ASML gives values in EUR.
 
+## Amendment 3: A Foreign Broker-Dealer Counts by Its Net Revenue
+
+Date: 2027-01-02. Decided by the agent of
+[STA-880](https://linear.app/state-machine/issue/STA-880), accessed 2027-01-02. Reason:
+[ADR 0151](0151-statement-lines-per-template.md), Amendment 8, makes `NetRevenue` the revenue of a broker-dealer.
+
+For a foreign broker-dealer, `NetRevenue` takes the place of `Revenue` in item 1 of Amendment 2. `NetIncome` counts as before.
+
 ## Options Considered
 
 Counted on 2026-12-04 in `silver.filings` in dev.

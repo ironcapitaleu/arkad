@@ -398,13 +398,44 @@ values of the same fiscal year.
 - **Example:** the fourth quarter of a fiscal year, as the fiscal year minus its first nine months.
 - **Related:** Standardized Fact, Trailing Twelve Months.
 
+### Funds From Operations
+
+The net income of a real estate company without the depreciation, the impairment, and the gains on sales of its
+real estate.
+
+- **Example:** our estimate for Realty Income is 3,887.7 million USD for fiscal year 2025.
+- **Synonyms:** FFO.
+- **Not to confuse with:** the figure that a real estate company publishes, which also adjusts for joint ventures
+  and noncontrolling interests.
+- **Related:** Industry Template.
+
+### Medical Cost Ratio
+
+The medical costs of a health plan, divided by the premiums that it earned. It shows which share of the premiums pays for care.
+
+- **Example:** Humana had 0.902 in fiscal year 2025, from 110,812 million USD of medical costs and 122,825 of premiums.
+- **Synonyms:** medical loss ratio, MLR, benefit expense ratio.
+- **Not to confuse with:** the ratio that a health plan reports to a regulator, which adjusts both amounts.
+- **Related:** Industry Template.
+
 ### Net Revenue of a Bank
 
 Net interest income plus noninterest income, before the provision for credit losses.
 
 - **Example:** JPMorgan Chase had 182,447 million USD in 2025.
 - **Not to confuse with:** gross revenue, which does not subtract the interest expense of the bank.
-- **Related:** Industry Template.
+- **Related:** Industry Template, Net Revenue of a Broker-Dealer.
+
+### Net Revenue of a Broker-Dealer
+
+The total revenue that a broker-dealer reports. It is after interest expense, or after another cost, only if
+the company reports such a total.
+
+- **Example:** StoneX had 2,053 million USD in fiscal year 2025, after interest expense, clearing fees,
+  commissions, and the cost of its commodities.
+- **Not to confuse with:** the net revenue of a bank, which is always after interest expense. The net revenue of LPL
+  is before it.
+- **Related:** Industry Template, Net Revenue of a Bank.
 
 ### Statement Layout
 
@@ -418,8 +449,8 @@ The lines that a statement shows for an industry template, in their order.
 Four quarters of a company in a row, as one period. The screener ends them with its latest quarter,
 which [`gold/DESIGN.md`](gold/DESIGN.md), "Latest Quarter", defines. A flow over the trailing twelve
 months is the sum of its four quarterly values. If they give no sum, it is the latest year, plus the year to date,
-less the same months of that year. For a foreign company without a later quarter, it is the latest
-fiscal year, as "Fiscal Year of a Foreign Company" in the same file says.
+less the same months of that year. If a company has no quarter for the end of its latest fiscal year, the trailing
+twelve months can be that year, as "Fiscal Year Without a Quarter" in the same file says.
 
 - **Synonyms:** TTM.
 - **Related:** Derived Quarter.
