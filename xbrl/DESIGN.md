@@ -3231,7 +3231,8 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 - **Known limit: a note as the statement role.** The role with the most elements below the total wins, and this can be the role of a note. Its lines then
   count as lines of the statement. No one counted such filings. They can only be among those with more than one role that has an element with a value
   below the total. For `Assets`, these are 68 of 628, and for `Liabilities`, 28 of 404. For the steps, they are 19 of 74 lenders and finance companies, 90 of
-  197 funds, 44 of 183 real estate companies, and 5 of 8 broker-dealers.
+  197 funds, 44 of 183 real estate companies, and 5 of 8 broker-dealers. For asset managers, they are 9 of 35 in `Assets`, 7 of 35 in `Liabilities`, 3 of 19 in
+  the step to the operating income, and 16 of 22 in the step to the pretax income.
 - **Known limit: no arcs.** If the linkbase places nothing below the start, test 1 finds no overlap. Test 2 then sees only the elements of the start. This
   holds for TOP Financial, and for 56 of the 197 real estate companies with a revenue.
 - **Known limit: no statement role.** Then a note alone can take a correct line from its group, and test 4 does not run:
@@ -3245,8 +3246,13 @@ Four tests run in this order. Each one reads only the lines that the tests befor
 | `Assets` of lenders, finance companies, and funds | 1 of 409 | Sachem Capital, without a linkbase |
 | `Liabilities` of lenders, finance companies, and funds | 5 of 409 | Sachem Capital and Fidelity Solana. Three funds report no `Liabilities`, such as 21Shares Dogecoin |
 | `Assets` of real estate and broker-dealers | 0 of 220 | |
+| `Assets` of asset managers | 1 of 36 | Franklin Resources, with no element below `Assets` |
+| `Liabilities` of asset managers | 1 of 36 | Franklin Resources |
+| Step of an asset manager to the operating income | 2 of 21 | Franklin Resources and Westwood |
+| Step of an asset manager to the pretax income | 1 of 23 | Franklin Resources |
 
-Four of these filings lose a line in the group without a statement role: Redwood Mortgage Investors IX and three Barings funds. Each loses it correctly, in the step by test 1 or 2.
+Five of these filings lose a line in the group without a statement role. Redwood Mortgage Investors IX and three Barings funds lose it correctly, in the step by test 1 or 2.
+Franklin Resources loses `EquityMethodInvestments` in `Assets` by test 3. That is correct too: a note adds it and two other amounts up to its `Investments`, 2,374.0 million USD.
 
 **Known limits: layouts that the tests do not settle.** A script ran the tests on 200,000 made-up linkbases with up to four lines. It also ran them on
 the 665 10-Ks that "Where the rule runs" and "Asset manager" name. No note removed a line of the
@@ -3258,7 +3264,7 @@ shows also stays, unless test 4 finds an excess. See "no arcs" above and "hidden
 | Layout | Result | Measured 10-Ks |
 | ------ | ------ | -------------- |
 | Only a note shows an overlap of a line of the statement with the start or with another such line | The amount can count twice | 3: Beneficient, PennyMac Mortgage, and Victory Capital |
-| Only two roles together show an overlap. One leads from A to B, and the other from B to C | The amount can count twice | 4: Ventas and Brookfield Oaktree in a step, EastGroup Properties and Victory Capital in `Assets` |
+| Only several roles together show an overlap. For example, one leads from A to B, and another from B to C | The amount can count twice | 4: Ventas and Brookfield Oaktree in a step, EastGroup Properties and Victory Capital in `Assets` |
 | A detail lies below two lines, and neither line is inside the other | The detail can count twice | 3, all in `Assets`: American Strategic Investment, Chiron Real Estate, and Global Net Lease |
 | A line of a note holds a line of the statement in a breakdown | The smaller line counts twice | 1: Victory Capital |
 | Only some elements of a statement sum overlap the start or a line | This part counts twice | None |
@@ -3268,9 +3274,11 @@ shows also stays, unless test 4 finds an excess. See "no arcs" above and "hidden
 
 - **Only a note.** A note of Beneficient places the interest expense of 18.8 million USD below `OperatingExpenses`. A note of PennyMac Mortgage places 870.4 below 213.6, so it is
   no proof. A note of Victory Capital places the cash of 163.7 below receivables of 4.8, so it is no proof either.
-- **Two roles together.** The rule does not join roles. A note of Ventas places its pretax income below its income tax expense, and the income statement places all
-  lines below the pretax income. Together, the two put most lines of the step inside the tax. Brookfield Oaktree has an interest expense of 88.6 million USD in this layout, and EastGroup
-  Properties a lease asset of 35.0. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are the sum of 150.5, 25.9,
+- **Several roles together.** The rule does not join roles. A note of Ventas places its pretax income below its income tax expense, and the income statement places all
+  lines below the pretax income. Together, the two put most lines of the step inside the tax. EastGroup Properties has a lease asset of 35.0 million USD in this layout.
+  In Brookfield Oaktree, the layout concerns the revenue and the total expenses, not the line of the interest, which test 3 leaves out. Three roles together lead from
+  the revenue to the interest expense of 88.6. But the income statement adds the revenue of 679.5 and other income of 20.8, and subtracts the total expenses of 177.2. This gives the
+  pretax income of 523.2, so nothing counts twice. For Victory Capital, two notes together put the cash of 163.7 inside the receivables of 181.1. But these are the sum of 150.5, 25.9,
   and 4.8 million USD of receivables, apart from rounding, so they do not hold the cash.
 - **A detail below two lines.** The gross intangible assets lie below both `RealEstateInvestments` and `IntangibleAssets`. They are 5.4 million USD at American
   Strategic Investment, 144.6 at Chiron Real Estate, and 523.4 at Global Net Lease. The lines of these three are not more than `Assets`, so test 4 leaves out nothing.
@@ -3283,11 +3291,13 @@ shows also stays, unless test 4 finds an excess. See "no arcs" above and "hidden
 | Broker-dealer | `Assets` | `broker-pretax-income` | 2 of 10: LPL in `Assets`, and StoneX in the step |
 | Lender and finance company | `Assets`, `Liabilities` | `lender-pretax-income`, `finance-pretax-income` | 8 of 113 |
 | Investment fund | `Assets`, `Liabilities` | `fund-net-income` | 17 of 296 |
-| Asset manager | `Assets`, `Liabilities` | `asset-manager-operating-income`, `pretax-income` | 18 of 36 |
+| Asset manager | `Assets`, `Liabilities` | `asset-manager-operating-income`, `pretax-income` | 17 of 36 |
 
 - **Asset manager.** The rule also covers a cost inside another cost of a step. In 7 of 36 10-Ks of asset managers, test 3 leaves out the interest
-  expense that is inside the total expenses, such as 508.3 million USD of Blackstone. In `Assets`, 5 of the 36 lose at
-  least one line, and in `Liabilities` also 5. "Lines of the Asset Manager" names them.
+  expense that is inside the total expenses, such as 508.3 million USD of Blackstone. In the 10-K of AllianceBernstein, test 1 leaves it out, because the
+  operating income already subtracts it. In `Assets`, 5 of the 36 lose at
+  least one line, and in `Liabilities` also 5. Invesco is in both counts, so 17 10-Ks lose a line. "Lines of the
+  Asset Manager" names them.
 
 The tests of the rule need these filed values, in million USD. They come next to those of the broker-dealer section:
 
@@ -3701,8 +3711,8 @@ The groups of the asset manager template. All are open:
   "Overlapping lines" does not cover cash flows here. No 10-K of the 36 counts an amount twice:
   - 6 report `ProceedsFromPaymentsToMinorityShareholders`, the net flow. None of them also reports one of the gross flows.
   - 3 report `PaymentsToAcquireInterestInSubsidiariesAndAffiliates`, which the tree puts above
-    `PaymentsToAcquireEquityMethodInvestments`. Only Virtus reports both. Its first value, 24.9 million USD, stands only in a
-    note, so the statement sum leaves it out.
+    `PaymentsToAcquireEquityMethodInvestments`. Only Virtus reports both. Its purchases of interests in affiliates, 24.9 million USD,
+    stand only in a note, so the statement sum leaves them out.
 - **Known limit: both lines in one cash flow statement.** If a filing places both lines of such a pair below the total, the
   amount counts twice. No 10-K of the 36 does, so no rule covers it.
 - **Overlapping assets.** "Overlapping lines" leaves out a line of `Assets` in 5 of 36 10-Ks:
@@ -3723,9 +3733,11 @@ The groups of the asset manager template. All are open:
   Brookfield Oaktree. None of them reports an operating income, so `pretax-income` subtracts both lines.
   Test 3 of "Overlapping lines" leaves out `InterestExpense`, and the value stays in silver. For Blackstone, the gap between
   `Revenue` less `TotalExpenses` and `PretaxIncome` is then 424.0 million USD. With the interest of 508.3, it is 932.3.
-- **Interest inside the operating income.** Lazard and AllianceBernstein report an operating income that already subtracts
-  `InterestExpense`, and it equals their pretax income. So test 1 leaves out the interest in `pretax-income`, and the other line is
-  0.0. Without the rule, the other line is 87.3 million USD for Lazard and 63.0 for AllianceBernstein.
+- **Interest inside the operating income.** AllianceBernstein reports an operating income that already subtracts `InterestExpense`, 63.0 million USD,
+  and it equals the pretax income. So test 1 leaves out the interest in `pretax-income`, and the other line is 0.0. Without the rule, it is 63.0.
+- **Lazard has no `InterestExpense`.** Its operating income also subtracts the interest and equals the pretax income. But the filing reports two elements, and the
+  part rule gives no value then ([ADR 0153](../docs/adr/0153-interest-expense-of-banks-and-insurers.md)). `InterestExpenseOperating` is 87.6 million USD, on the income statement.
+  `InterestExpenseNonoperating` is 87.3, in the segment note. The note leaves out the interest of Lazard Frères Banque, which explains the 0.3.
 - **The other step.** No test leaves out a line of `asset-manager-operating-income`, in the 21 10-Ks with all three values.
 - **Known limit: no statement role.** The linkbase of Franklin Resources places nothing below `Assets`, `Liabilities`, the operating
   income, or the pretax income. That of Westwood places nothing below the operating income. A note alone can then remove a correct
@@ -3748,10 +3760,13 @@ The tests need these filed values of fiscal year 2025, in million USD. They come
 | A nested line of `Liabilities` | Invesco, 0000914208-26-000079 | `OperatingLeaseLiabilities` of 406.7 has no row |
 | A line of a note that repeats a line of `Liabilities` | Cohen & Steers, 0001284812-26-000011 | One lease line of 138.3 stays, and the other line is 23.9. Without the rule, it is −114.4 |
 | A cost inside the operating income | AllianceBernstein, 0001109448-26-000017 | `InterestExpense` of 63.0 has no row, and the other line of `pretax-income` is 0.0 |
+| Two elements of interest | Lazard, 0001311370-26-000008 | `InterestExpense` has no value, and the other line of `pretax-income` is 0.0 |
+| Accrued compensation only in a note | Affiliated Managers, 0001628280-26-008665 | `AccruedCompensation` has no value. The 329.7 of the note are in `PayablesAndAccruedLiabilities` of 806.9 |
 | A cost beside another cost of a step | StepStone, 0001628280-26-038446 | `InterestExpense` of 18.5 stays |
 | A fee with a standard member | BlackRock, 0001193125-26-071966 | `ManagementFeeRevenue` is 19,179 |
 | A fee with only an extension member | T. Rowe Price, 0001628280-26-008002, performance fee of 37 | `PerformanceFeeRevenue` has no value |
 | A fee with a member of a second axis | A made-up filing | The fee line has no value |
+| A fee with two members of one list | A made-up filing with `InvestmentAdviceMember` and `ManagementServiceMember` | `ManagementFeeRevenue` is the value of the first |
 
 **Fee lines.** Filers report the fees as `Revenue` with a member of `ProductOrServiceAxis`, not with an element of
 their own. Silver already holds these values as the segment axis `ProductOrService`. A fee line takes the value of
@@ -3818,7 +3833,8 @@ The checks of the template:
 DigitalBridge fails the first one, because its compensation of 190 million USD is more than its expenses of 185 million.
 
 **`asset-manager-operating-income` is open.** `Revenue` less `TotalExpenses` equals `OperatingIncome` in 19 of 21
-10-Ks. In Lazard and AllianceBernstein, the difference is an interest expense between the two totals, 87.6 and 63.0 million USD.
+10-Ks. Lazard and AllianceBernstein subtract an interest expense between the two totals, 87.6 and 63.0 million USD. This amount stands in the
+other line of the group.
 
 The members in million USD, for the 10-K of 2025. "None" means that the filing has no such value:
 

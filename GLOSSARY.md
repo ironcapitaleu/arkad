@@ -260,7 +260,7 @@ A problem or a remark that a step reports about the data without failing.
 ### Industry Template
 
 The industry whose statement layout a filing follows: industrial, bank, insurer, broker-dealer,
-real estate, lender, finance company, or investment fund. It says which rules of the standardized layer fit the filing.
+real estate, lender, finance company, investment fund, or asset manager. It says which rules of the standardized layer fit the filing.
 
 - **Example:** the filings of Goldman Sachs follow the bank template, because deposits are more than
   25% of its liabilities.

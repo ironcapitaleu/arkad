@@ -627,8 +627,8 @@ The median other share of its liabilities is 100%.
    eight of Amendment 8, decision 2. Accrued compensation includes deferred compensation. The broker-dealer uses the same
    concept. `PayablesToCustomers`, `Borrowings`, and other lines come from other templates as shared lines.
 4. **The template uses the rule for overlapping lines** of Amendment 9, decision 5, for `Assets`, `Liabilities`, and its steps.
-   In 7 of 36 10-Ks, the total expenses already hold the interest expense, 508.3 million USD for Blackstone. In 2 more, the
-   operating income already subtracts it. So the step to the pretax income leaves out the interest in these 9.
+   In 7 of 36 10-Ks, the total expenses already hold the interest expense, 508.3 million USD for Blackstone. In the 10-K of
+   AllianceBernstein, the operating income already subtracts it. So the step to the pretax income leaves out the interest in these 8.
 
 Silver also gets lines for receivables, deferred tax assets, operating lease liabilities, flows with affiliates and with noncontrolling
 interests, and taxes paid for withheld shares. Measured on 2027-01-02 on the latest 10-Ks of 36 asset managers, in the SEC Notes
@@ -676,7 +676,7 @@ What the step to the pretax income does with interest inside the total expenses,
 | ------ | ------ |
 | **A (chosen): leave the interest out, by the linkbase** | The step subtracts it once |
 | B: keep both lines | The step subtracts the interest twice |
-| C: no interest line for an asset manager | 13 more 10-Ks lose the line. In these, no role puts the interest inside the total expenses or the operating income |
+| C: no interest line for an asset manager | 12 more 10-Ks lose the line. In these, no role puts the interest inside the total expenses or the operating income |
 
 Where total expenses go:
 
@@ -690,15 +690,15 @@ this false.
 
 Consequences:
 
-- Three totals meet the target of decision 1. `Liabilities` is at 24.5%, and the error of the script is larger than the
+- Three totals meet the target of 25% of the first decision of this ADR. `Liabilities` is at 24.5%, and the error of the script is larger than the
   margin of 0.5 points. So STA-1128 must measure it again with the crate.
 - 16 of 36 asset managers stay above 25% of `Liabilities`. In 7 of them, the largest part is under elements of the filer: accrued performance compensation, debt of consolidated
   funds, and tax receivable agreements. To name it, the lead has to approve such elements.
 - 19 of 36 asset managers show no management fee.
 - Silver gets new concepts, so `TRANSFORM_VERSION` rises, and the history needs a full replay.
 - The groups of this template wait for [STA-1234](https://linear.app/state-machine/issue/STA-1234), accessed 2027-01-02, as
-  those of Amendment 8 do. The rule leaves out a line in 18 of 36 10-Ks: 5 in
-  `Assets`, 5 in `Liabilities`, and 9 in a step. Invesco is in the first two counts.
+  those of Amendment 8 do. The rule leaves out a line in 17 of 36 10-Ks: 5 in
+  `Assets`, 5 in `Liabilities`, and 8 in a step. Invesco is in the first two counts.
 - The values and the other shares of the 10 broker-dealers stay the same with the statement sum of accrued compensation.
 
 ## Options Considered
