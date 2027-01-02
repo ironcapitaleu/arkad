@@ -157,7 +157,9 @@ impl Proof {
     }
 }
 
-/// Adds each proven part of a standard concept as a candidate, or puts it in place of a stray total, a smaller part, or a net
+/// Adds each proven part of a standard concept as a candidate, or puts it in place of a present candidate.
+///
+/// A part takes the place of four candidates: a stray total, a smaller part, a pretax income that only a note shows, and a net
 /// income of the parent that holds the net income of all owners.
 ///
 /// The concepts are the revenue, the pretax income, the net income of the parent, and the effect of exchange rates on
@@ -165,7 +167,7 @@ impl Proof {
 /// of its totals and lines.
 ///
 /// Only durations without dimensions count. A period with a candidate of the standard concept, blocked or not,
-/// stays as it is, apart from these three cases. The parts are tried in their order, then the parts of
+/// stays as it is, apart from these four cases. The parts are tried in their order, then the parts of
 /// [`PartAliases::parts_only_proven`](super::taxonomy::reference::PartAliases::parts_only_proven).
 ///
 /// A part of the revenue is proven if one role of the linkbase holds a chain of sums from the part to the
@@ -207,9 +209,10 @@ impl Proof {
 /// line of the sum has a value, or each label of the filer with the word `before` names the tax first, such as "Income before
 /// income taxes and equity in earnings of affiliates".
 ///
-/// This part also replaces a filed total with another value if no sum subtracts the income tax from a total of the period. The
-/// total then stands only in a note, and the income statement shows the part. For example, Advanced Micro Devices reports
-/// 4,166 million USD for 2025 in its tax note, with the income of equity method investments. Its income statement shows 4,140 million.
+/// This part also replaces a filed total with another value, because the income statement then shows the part, and only a note
+/// shows the total. The total stays if a sum subtracts the income tax from a total of the pretax income, also if the sum
+/// fails test 3. For example, Advanced Micro Devices reports 4,166 million USD for 2025 in its tax note, with the income of
+/// equity method investments. Its income statement shows 4,140 million.
 ///
 /// If the filing does not prove this part, a line that the filer named itself can take its place. It must pass the same
 /// tests. If two such lines pass, neither counts. The name of the one line must hold `BeforeIncomeTaxes` and name no
@@ -329,7 +332,7 @@ pub fn add_proven_parts(
                                     present, &candidate, whole, &incomes, &sums, values,
                                 ),
                                 Proof::Bears(_) => is_total_without_the_tax(
-                                    present, &candidate, whole, targets, &sums, values,
+                                    present, &candidate, whole, targets, &sums,
                                 ),
                                 Proof::LeftOf(_) | Proof::OnlyEffectOf(_) => false,
                             };
@@ -411,8 +414,8 @@ fn is_stray_total_or_line(
     is_stray_total || is_line_of(present, proven, whole, sums, values)
 }
 
-/// Returns `true` if `present` is a filed total of `whole` with another value than `proven`, the first part of `whole`, and no
-/// sum subtracts one of `expenses` from a total of `whole`. So the filer takes its tax from the part, and the total stands
+/// Returns `true` if `proven`, the first part of `whole`, replaces `present`, a filed total with another value. It does if no
+/// sum subtracts one of `expenses` from a total of `whole`. The filer then takes its tax from the part, and the total stands
 /// only in a note.
 fn is_total_without_the_tax(
     present: &Candidate,
@@ -420,17 +423,18 @@ fn is_total_without_the_tax(
     whole: &ConceptAliases,
     expenses: &[ConceptName],
     sums: &FiledSums<'_>,
-    values: &Values<'_>,
 ) -> bool {
     is_other_total(present, proven, whole)
         && proven
             .inputs
             .iter()
             .all(|input| is_first_part(&input.concept, whole))
-        && !whole
-            .concepts
-            .iter()
-            .any(|total| is_taxed(total, expenses, sums, values))
+        && !whole.concepts.iter().any(|total| {
+            sums.by_role
+                .values()
+                .flat_map(BTreeMap::values)
+                .any(|arcs| subtracts_from(total, expenses, arcs))
+        })
 }
 
 /// Returns `true` if `present` is a filed total of `whole` with another value than `proven`. Two values that agree
@@ -2706,6 +2710,33 @@ mod tests {
             (EQUITY_INCOME, 33),
             ("ProfitLoss", 1641),
             ("NetIncomeLoss", 1641),
+        ];
+        let sums = [
+            TAX_ON_THE_PART.as_slice(),
+            &[
+                ("NetIncomeLoss", PRETAX_INCOME, 1),
+                ("NetIncomeLoss", TAX, -1),
+            ],
+        ]
+        .concat();
+
+        let expected_result = filed_pretax_income(2022);
+
+        let result = pretax_income(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_keep_the_filed_pretax_income_when_the_sum_that_takes_the_tax_from_it_does_not_add_up()
+    {
+        let facts = [
+            (PRETAX_INCOME, 2022),
+            (BEFORE_EQUITY_INCOME, 1989),
+            (TAX, 381),
+            (EQUITY_INCOME, 33),
+            ("ProfitLoss", 1641),
+            ("NetIncomeLoss", 1600),
         ];
         let sums = [
             TAX_ON_THE_PART.as_slice(),

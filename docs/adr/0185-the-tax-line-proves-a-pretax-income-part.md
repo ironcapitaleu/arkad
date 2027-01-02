@@ -238,7 +238,7 @@ and takes its tax from it. Its tax note adds the 26 million of equity method inv
 
 1. The calculation proves the part, as decision 1 and Amendment 3 say.
 2. The two values differ by more than the rounding.
-3. No sum of the filer subtracts the income tax from a total of the period and gives its filed value.
+3. No sum of the filer subtracts the income tax from a total of the pretax income, also if the sum does not give its filed value.
 
 A line that the filer names itself and a standard element with another meaning still only fill a gap. The rule keeps its ID
 `us-gaap/proven-part/pretax-income@2`, because the proof is the same.
