@@ -364,19 +364,21 @@ of rows:
   The same holds for STA-1131, STA-1132, and STA-1133, and the groups of the utility, the oil and gas company, and the health plan.
 - **Zero other row.** A reader hides an `other` row whose value is 0 in every shown period.
 - **Lines of a template.** The build does not apply these rules yet: the file holds each concept with a value. [STA-957](https://linear.app/state-machine/issue/STA-957), accessed 2027-01-02,
-  designs how the build knows the template of a concept. These results must hold:
+  designs how the build knows the template of a concept, and builds the rules in version 5 of the company file. These results must hold:
   - **Own lines only.** `lines` of a company file holds a concept of a template, such as `Deposits`, only if the company has that template. This
     also covers a main line that is only the parent or the start of a group, such as `NetInterestIncome` of a lender and `NetInvestmentIncome` of a fund. It
     covers a line that several templates share, too.
-  - **No template yet.** If the crate ties a concept neither to a template nor to every company yet, no company file holds it. A line that the files hold today is the exception.
-  - **Correct figures stay.** If a correct figure belongs to a line of every company or of the template of the company, it does not leave the file
+  - **No template yet.** If the crate does not yet say which companies a new concept belongs to, no company file holds it. This does not apply to a concept that the files hold today.
+  - **Correct figures stay.** Every company keeps the concepts of `statement::groups()` and of the disclosures. If a correct figure belongs to a line of every company or of the template of the company, it does not leave the file
     ([ADR 0188](../docs/adr/0188-names-from-our-rules-sums-from-the-filing.md), decision 4). Examples are `LeaseIncome` of Realty Income, `PremiumsEarned` of UnitedHealth,
     `CompensationExpense` of Jefferies, and `CashAndRestrictedCash` of every company that reports it. STA-957 compares the files before and after, and lists each line that leaves.
-  - **Exceptions.** A bank has no `GrossProfit` and no `OperatingIncome`. A broker-dealer has neither of the two, no `Revenue`, and no
-    `CostOfRevenue` ("Metrics of Each Template"). These lines leave the file also if the figure is correct.
-  - **Metrics.** A metric reads the resolved concept, not `lines` of the file.
+  - **Exceptions.** Some lines leave the file also if the figure is correct ([ADR 0154](../docs/adr/0154-gold-publishes-the-lines-of-a-template.md), decision 3 and Amendment 2).
+    From version 5 on, a bank has no `GrossProfit` and no `OperatingIncome`. From version 6 on, a broker-dealer has neither of the two, no `Revenue`, and no
+    `CostOfRevenue`. STA-1134 builds the part of the broker-dealer, when `NetRevenue` exists.
+  - **Metrics.** A metric reads the value of the concept, resolved or derived, also if the file leaves the line out.
 
-  The tests of STA-957 cover each example above. STA-1126 to STA-1133 add their concepts only after it, because every filing resolves them, and some of
+  The tests of STA-957 cover each example above, except the broker-dealer under "Exceptions". STA-1123 and STA-1124 come before STA-957, because Annaly, Ares Capital, and
+  UnitedHealth have the template `industrial` until then. STA-1126 to STA-1133 add their concepts only after STA-957, because every filing resolves them, and some of
   the values are wrong for a company of another template.
 - **Large other row.** The row stays visible, so a reader sees how much of a total has no name.
 - The layout of a bank has no `GrossProfit` row and no `OperatingIncome` row.
