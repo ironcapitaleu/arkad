@@ -1012,8 +1012,8 @@ members (Amendments 3 and 5 of the same ADR):
 | Proof | Value |
 | ----- | ----- |
 | The members add up to the wider element, and one of them leaves the consolidated funds out | The member without the funds, which is the cash line of the balance sheet. The filer shows the cash of the funds on another line |
-| The members add up to the wider element, none of them leaves entities out, and no name says that the member holds consolidated entities or funds | The sum of the members |
-| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount |
+| The members add up to the wider element, none of them leaves entities out, and each one is in the list `GROUPS_OF_THE_CASH_LINE` | The sum of the members |
+| The member `ParentCompany` equals the wider element, and the filing has no restricted cash with any element or dimension | This amount, if it is not zero |
 
 The sum must fit within the rounding of the values. `ParentCompany` is no part of it. It can need the restricted or segregated
 cash of the filing. If it fits without this cash and the filing reports some in any form, a member can hold it, and the value has

@@ -244,17 +244,19 @@ still prove the amount.
 
 **Decision.** This extends decision 2 of Amendment 3:
 
-1. **Segregated cash can complete the sum**, if the filing has no element of all restricted cash. Ameriprise has 9,953 million USD, its
-   funds have 150, and 1,055 are segregated, together 11,158 (0000820027-26-000011).
+1. **Segregated cash can complete the sum**, if the filing reports no amount other than zero for the elements of all restricted
+   cash. Ameriprise has 9,953 million USD, its funds have 150, and 1,055 are segregated, together 11,158 (0000820027-26-000011).
 2. **The sum can also fit without the restricted cash.** One of the members can then hold it, so the value has the scope. Voya has
-   1,228, and its funds have 120, together 1,348. It also reports 25 of restricted cash (0001535929-26-000043). The element and the
-   dimensions of the restricted cash do not count. If the sum fits with and without it, the value has the scope too.
-   Restricted cash that the filing reports only for the funds gives no scope, as at Acadian Asset Management (0001628280-26-012856).
+   1,228, and its funds have 120, together 1,348. It also reports 25 of restricted cash (0001535929-26-000043). Restricted cash with
+   any element and in any dimensions gives the scope. It also gives the scope if the sum fits with and without it, and next to
+   segregated cash that completes the sum. So the value of Ameriprise has the scope, because its filing also reports 616 of
+   restricted cash. Restricted cash that the filing reports only for the funds gives no scope, as at Acadian Asset Management
+   (0001628280-26-012856).
 3. **Without a member that leaves entities out, the value is the sum of the members.** Textron has 1,940 in its manufacturing group and
-   85 in its finance group, together 2,025 (0000217346-26-000006). The rule ID is `us-gaap/entity-sum/cash-and-equivalents@1`. A
-   member stops the sum if its name has one of the words `Consolidated`, `InterestEntit`, `RightsEntit`, or `Fund`. Such a member can
-   hold the cash of funds, and option B of Amendment 3 rejected a sum with this cash. In the two Notes files, managers of funds use
-   names such as `ConsolidatedSponsoredInvestmentProducts` and `VotingInterestEntities`.
+   85 in its finance group, together 2,025 (0000217346-26-000006). The rule ID is `us-gaap/entity-sum/cash-and-equivalents@1`. Each
+   member must be in a list of accepted groups, which holds these two. Managers of funds use names such as
+   `ConsolidatedSponsoredInvestmentProducts` and `VotingInterestEntities` for their funds, and option B of Amendment 3 rejected a sum
+   with this cash. With a list of accepted names, an unknown name gives no value.
 4. **The parent company alone counts if it equals the wider element**, and the filing reports no restricted cash in any form.
    This cash is a part of the cash line, and the cash line is a part of the wider element. So all three are equal. Ares has 488.896
    (0001628280-26-011413).
@@ -269,6 +271,7 @@ not committed.
 | **A (chosen):** the four cases | Voya, Ameriprise, Textron, and Ares get 13 values. No other value changes, and none goes away |
 | B: any member that equals the wider element | AGCO reports such an amount as a reconciling item for 2023 (0000880266-26-000010). The amount is right, but the member says nothing about the cash line |
 | C: the value of Voya without the scope | Hides that the amount holds 25 million USD of restricted cash |
+| D: a list of names that stop the sum | A filer can invent another name for its funds. Then the value is too high, and no test shows it |
 
 **Consequences.**
 

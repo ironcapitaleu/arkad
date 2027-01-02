@@ -2960,11 +2960,16 @@ pub const CLOSING_CASH: &[&str] = &[
 /// The ID of the rule that adds the cash of the groups of a filer, if the filer reports it only per group.
 pub const CASH_AND_EQUIVALENTS_ENTITY_SUM_RULE: &str = "us-gaap/entity-sum/cash-and-equivalents@1";
 
+/// The groups of entities whose cash adds up to the cash line of a filer.
+///
+/// Textron reports its cash for these two groups (0000217346-26-000006). A group needs the proof of a filing to enter the list,
+/// because an unknown name can stand for consolidated funds.
+pub const GROUPS_OF_THE_CASH_LINE: &[&str] = &["ManufacturingGroup", "FinanceGroup"];
+
 /// The words in the name of a group of entities whose cash many filers show apart from their cash line.
 ///
-/// For example, `ConsolidatedSponsoredInvestmentProducts` and `VotingInterestEntities` are names that managers of funds use.
-pub const ENTITIES_APART_FROM_THE_CASH_LINE: &[&str] =
-    &["Consolidated", "InterestEntit", "RightsEntit", "Fund"];
+/// For example, `ConsolidatedFunds` and `VariableInterestEntityPrimaryBeneficiary` are such names.
+pub const ENTITIES_APART_FROM_THE_CASH_LINE: &[&str] = &["Consolidated", "InterestEntit"];
 
 /// The elements of all restricted or segregated cash of a filer, in priority order.
 ///

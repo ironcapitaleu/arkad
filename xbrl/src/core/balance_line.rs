@@ -180,7 +180,7 @@ pub(super) fn holders_of_extra<'a>(
 
 /// Returns `true` if the name of `concept` contains [`BalanceLineRule::extra_word`] and has none of the ignored starts. The element
 /// can also hold another amount, so case 2 of [`add_balance_lines`] subtracts only [`BalanceLineRule::extras_of_line`].
-fn is_extra(concept: &ConceptName, rule: &BalanceLineRule) -> bool {
+pub(super) fn is_extra(concept: &ConceptName, rule: &BalanceLineRule) -> bool {
     let name = concept.local_name();
     name.to_lowercase().contains(rule.extra_word)
         && !rule
