@@ -15,23 +15,28 @@ use super::dedup::Copies;
 use super::filed_sum::{Values, half_unit, instant_values, is_not_zero};
 use super::filing::FilingId;
 use super::finding::Finding;
+use super::line_labels::LineLabels;
 use super::period::Period;
 use super::taxonomy::balance_line::{BalanceLineRule, BalanceLineRules};
 use super::taxonomy::reference::CalculationArc;
 use super::taxonomy::registry::Registry;
 
-/// Returns a [`Finding::NotReported`] for the concept of each balance line rule, the cash, if `filing` proves that all its cash is
-/// restricted.
+/// Returns a [`Finding::NotReported`] for the cash if `filing` proves that all its cash is restricted. The concept comes from the
+/// balance line rule.
 ///
-/// `sums` is the calculation linkbase of the filer. The proof has two parts:
+/// `sums` is the calculation linkbase of the filer, and `labels` holds the labels of its lines. The proof has two parts:
 ///
 /// 1. The filing names no other cash. `copies` holds no fact at an instant for an element that starts with
-///    [`BalanceLineRule::word`] or is one of [`BalanceLineRule::shares`], in any dimensions and with any value. `sums` adds no other
-///    line with this word to one of [`BalanceLineRule::totals`]. Restricted cash does not count. A fact with one of
-///    [`BalanceLineRule::lines`], the wider elements, does not count either, because part 2 compares it.
+///    [`BalanceLineRule::word`] or is one of [`BalanceLineRule::shares`], in any dimensions and with any value. A fact with one of
+///    [`BalanceLineRule::lines`], the wider elements, does not count, because part 2 compares it. Apart from restricted cash, `sums`
+///    adds no line with this word to one of [`BalanceLineRule::totals`].
 /// 2. At each date of the balance sheet, the restricted cash equals the wider element, within the rounding. A date belongs to the
 ///    balance sheet if one of [`BalanceLineRule::totals`] has a value. The restricted cash is the sum of the lines that `sums` adds
-///    to these totals. At least one date has a wider element other than zero.
+///    to these totals. A date without a wider element proves nothing. At least one date has a wider element other than zero.
+///
+/// A line is restricted cash if its name starts with [`BalanceLineRule::extra_word`] and neither the name nor a label names free
+/// cash. A label such as `Cash and restricted cash` names free cash, because it names cash before the word
+/// [`BalanceLineRule::extra_label_word`].
 ///
 /// A filing without a calculation linkbase proves nothing.
 #[must_use]
@@ -39,14 +44,15 @@ pub fn find_unreported_cash(
     filing: &FilingId,
     copies: &Copies<'_>,
     sums: &[CalculationArc],
+    labels: &LineLabels,
     registry: &Registry<'_>,
 ) -> Vec<Finding> {
     registry
         .attached_balance_line_rules()
         .flat_map(BalanceLineRules::balance_line_rules)
         .filter(|rule| {
-            !holds_other_cash(rule, copies, sums)
-                && is_all_restricted_at_each_date(rule, copies, sums)
+            !holds_other_cash(rule, copies, sums, labels)
+                && is_all_restricted_at_each_date(rule, copies, sums, labels)
         })
         .map(|rule| Finding::NotReported {
             filing: filing.clone(),
@@ -56,7 +62,12 @@ pub fn find_unreported_cash(
 }
 
 /// Returns `true` if a fact at an instant, or a line of `sums` in one of the totals, can be cash that is not restricted.
-fn holds_other_cash(rule: &BalanceLineRule, copies: &Copies<'_>, sums: &[CalculationArc]) -> bool {
+fn holds_other_cash(
+    rule: &BalanceLineRule,
+    copies: &Copies<'_>,
+    sums: &[CalculationArc],
+    labels: &LineLabels,
+) -> bool {
     let name_of = |concept: &ConceptName| concept.local_name().to_lowercase();
     let has_fact = copies
         .facts
@@ -71,7 +82,7 @@ fn holds_other_cash(rule: &BalanceLineRule, copies: &Copies<'_>, sums: &[Calcula
         });
     has_fact
         || lines_of_totals(rule, sums)
-            .any(|line| name_of(line).contains(rule.word) && !is_restricted(line, rule))
+            .any(|line| name_of(line).contains(rule.word) && !is_restricted(line, rule, labels))
 }
 
 /// Returns each line that `sums` adds to one of the totals of `rule`.
@@ -84,29 +95,31 @@ fn lines_of_totals<'a>(
         .map(|arc| &arc.child)
 }
 
-/// Returns `true` if the restricted cash on the balance sheet equals the wider element at each date with both a total and a wider
-/// element other than zero, and if there is such a date.
+/// Returns `true` if the restricted cash on the balance sheet equals the wider element at each date with a total, and if one of these
+/// dates has a wider element other than zero.
 fn is_all_restricted_at_each_date(
     rule: &BalanceLineRule,
     copies: &Copies<'_>,
     sums: &[CalculationArc],
+    labels: &LineLabels,
 ) -> bool {
     let lines: BTreeSet<&ConceptName> = lines_of_totals(rule, sums)
-        .filter(|line| is_restricted(line, rule))
+        .filter(|line| is_restricted(line, rule, labels))
         .collect();
     let instants = instant_values(copies);
-    let mut dates = instants
+    let dates: Vec<&Values<'_>> = instants
         .values()
-        .filter(|values| {
-            let has_total = rule.totals.iter().any(|total| values.contains_key(total));
-            has_total && rule.lines.iter().any(|wider| is_not_zero(wider, values))
-        })
-        .peekable();
-    dates.peek().is_some() && dates.all(|values| is_all_restricted(rule, &lines, values))
+        .filter(|values| rule.totals.iter().any(|total| values.contains_key(total)))
+        .collect();
+    let has_cash = |values: &&Values<'_>| rule.lines.iter().any(|wider| is_not_zero(wider, values));
+    dates.iter().any(has_cash)
+        && dates
+            .iter()
+            .all(|values| is_all_restricted(rule, &lines, values))
 }
 
-/// Returns `true` if `lines` add up to the first wider element of `rule` with a value, within the rounding. A conflict on one of
-/// these values proves nothing.
+/// Returns `true` if `lines` add up to the first wider element of `rule` with a value, within the rounding. Without a line with
+/// a value, only a wider element of zero fits. A conflict on one of these values proves nothing.
 fn is_all_restricted(
     rule: &BalanceLineRule,
     lines: &BTreeSet<&ConceptName>,
@@ -129,16 +142,27 @@ fn is_all_restricted(
         .chain([wider])
         .map(|reported| half_unit(reported.fact.decimals))
         .sum();
-    !sum.is_zero() && (wider.value - sum).abs() <= rounding
+    (wider.value.is_zero() || !sum.is_zero()) && (wider.value - sum).abs() <= rounding
 }
 
-/// Returns `true` if the name of `concept` starts with [`BalanceLineRule::extra_word`]. Another start, as in
-/// `CashAndRestrictedCash`, can name free cash too.
-fn is_restricted(concept: &ConceptName, rule: &BalanceLineRule) -> bool {
-    concept
-        .local_name()
+/// Returns `true` if `line` holds only restricted cash. Its name starts with [`BalanceLineRule::extra_word`], because another start, as
+/// in `DepositsAndRestrictedCash`, can name free cash too. Neither the name nor a label of the line names free cash.
+fn is_restricted(line: &ConceptName, rule: &BalanceLineRule, labels: &LineLabels) -> bool {
+    line.local_name()
         .to_lowercase()
         .starts_with(rule.extra_word)
+        && !names_free_cash(line.local_name(), rule)
+        && !labels.of(line).any(|label| names_free_cash(label, rule))
+}
+
+/// Returns `true` if `text` names cash before the word for the restriction or without it, or if it says that cash is not restricted.
+fn names_free_cash(text: &str, rule: &BalanceLineRule) -> bool {
+    let text = text.to_lowercase();
+    let is_named_first = text.find(rule.word).is_some_and(|cash| {
+        text.find(rule.extra_label_word)
+            .is_none_or(|restricted| cash < restricted)
+    });
+    is_named_first || text.contains(&format!("un{}", rule.extra_label_word))
 }
 
 #[cfg(test)]
@@ -204,20 +228,25 @@ mod tests {
     }
 
     fn findings(facts: &[AsIsFact], sums: &[CalculationArc]) -> Vec<Finding> {
+        findings_with_labels(facts, sums, &[])
+    }
+
+    /// Returns the findings, if the line with [`RESTRICTED_CASH`] has `labels`.
+    fn findings_with_labels(
+        facts: &[AsIsFact],
+        sums: &[CalculationArc],
+        labels: &[&str],
+    ) -> Vec<Finding> {
+        let labels = labels
+            .iter()
+            .map(|label| (concept(RESTRICTED_CASH), (*label).to_owned()))
+            .collect();
         let us_gaap = UsGaap::new();
         let registry = Registry::new(vec![&us_gaap])
             .expect("Given one plug-in, the creation should always succeed")
             .with_balance_line_rules(&us_gaap)
             .expect("Given the rules of the one plug-in, the registry should always take them");
-        find_unreported_cash(&filing(), &more_precise(facts), sums, &registry)
-    }
-
-    /// Returns the finding that the filing reports no cash.
-    fn no_cash() -> Vec<Finding> {
-        vec![Finding::NotReported {
-            filing: filing(),
-            concept: BalanceSheetConcept::CashAndEquivalents.element(),
-        }]
+        find_unreported_cash(&filing(), &more_precise(facts), sums, &labels, &registry)
     }
 
     #[test]
@@ -229,7 +258,10 @@ mod tests {
         ]);
         let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -246,7 +278,10 @@ mod tests {
         ]);
         let sums = sums(ASSETS, &[RESTRICTED_CASH, NONCURRENT]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -263,7 +298,10 @@ mod tests {
         ]);
         let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -282,7 +320,10 @@ mod tests {
         ]);
         let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -299,7 +340,10 @@ mod tests {
         ]);
         let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -566,7 +610,10 @@ mod tests {
         facts.push(flow);
         let sums = sums(ASSETS, &[RESTRICTED_CASH]);
 
-        let expected_result = no_cash();
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
 
         let result = findings(&facts, &sums);
 
@@ -582,6 +629,132 @@ mod tests {
         let expected_result: Vec<Finding> = Vec::new();
 
         let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_the_latest_balance_sheet_has_no_closing_cash() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 30),
+            (ASSETS, 2024, 13_010),
+            (RESTRICTED_CASH, 2024, 19),
+            (WIDER_CASH, 2024, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_the_closing_cash_is_zero_next_to_restricted_cash() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 0),
+            (ASSETS, 2024, 13_010),
+            (RESTRICTED_CASH, 2024, 19),
+            (WIDER_CASH, 2024, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_an_element_of_the_filer_names_restricted_and_unrestricted_cash() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            ("RestrictedCashAndUnrestrictedCash", 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &["RestrictedCashAndUnrestrictedCash"]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_the_name_of_the_line_starts_with_another_amount() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            ("DepositsAndRestrictedCash", 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &["DepositsAndRestrictedCash"]);
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings(&facts, &sums);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_label_of_the_line_names_free_cash() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+        let labels = ["Cash and restricted cash", "Restricted cash"];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings_with_labels(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_nothing_when_a_label_of_the_line_names_no_restriction() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+        let labels = ["Cash held in trust"];
+
+        let expected_result: Vec<Finding> = Vec::new();
+
+        let result = findings_with_labels(&facts, &sums, &labels);
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[test]
+    fn should_prove_no_cash_when_each_label_names_restricted_cash_first() {
+        let facts = facts(&[
+            (ASSETS, 2025, 13_759),
+            (RESTRICTED_CASH, 2025, 19),
+            (WIDER_CASH, 2025, 19),
+        ]);
+        let sums = sums(ASSETS, &[RESTRICTED_CASH]);
+        let labels = [
+            "Restricted cash and cash equivalents",
+            "Restricted cash, current",
+        ];
+
+        let expected_result = vec![Finding::NotReported {
+            filing: filing(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
+        }];
+
+        let result = findings_with_labels(&facts, &sums, &labels);
 
         assert_eq!(result, expected_result);
     }

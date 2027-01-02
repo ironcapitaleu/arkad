@@ -34,6 +34,8 @@ pub trait BalanceLineRules: Taxonomy {
 /// [`add_split_lines`](crate::core::entity_split::add_split_lines) applies its `split`, and
 /// [`add_closing_balances`](crate::core::closing_balance::add_closing_balances) and
 /// [`move_outside_lines`](crate::core::closing_balance::move_outside_lines) apply its `closing`.
+/// [`find_unreported_cash`](crate::core::unreported_cash::find_unreported_cash) proves with it that the filer has only the extra
+/// amount.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize)]
 pub struct BalanceLineRule {
     /// The standard concept.
@@ -56,8 +58,11 @@ pub struct BalanceLineRule {
     /// The word of the standard concept in lowercase, for example `cash`. An element whose name contains the word can also be
     /// the line, if its value equals the one of a wider element.
     pub word: &'static str,
-    /// The word of the extra amount in lowercase, without spaces. An element whose name contains the word stops the rule without a
-    /// further proof, also an element of the filer.
+    /// The word of the extra amount in lowercase, without spaces. In
+    /// [`add_balance_lines`](crate::core::balance_line::add_balance_lines), an element whose name contains the word stops the rule
+    /// without a further proof, also an element of the filer. In
+    /// [`find_unreported_cash`](crate::core::unreported_cash::find_unreported_cash), a name that starts with the word can be the
+    /// extra amount.
     pub extra_word: &'static str,
     /// The elements that report nothing but an extra amount that the line can hold. Only such an amount is subtracted.
     pub extras_of_line: Vec<ConceptName>,

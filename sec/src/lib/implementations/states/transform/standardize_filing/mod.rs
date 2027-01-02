@@ -204,6 +204,7 @@ impl State for StandardizeFiling {
             &self.input.filing.id,
             &copies,
             &self.input.filed_sums,
+            &self.input.line_labels,
             registry,
         ));
         self.output = Some(StandardizedFiling {
@@ -701,6 +702,34 @@ mod tests {
         let expected_result = vec![Finding::NotReported {
             filing: input.filing.id.clone(),
             concept: IncomeStatementConcept::OperatingIncome.element(),
+        }];
+
+        let result = output_of(input).await.not_reported;
+
+        assert_eq!(result, expected_result);
+    }
+
+    #[tokio::test]
+    async fn should_prove_no_cash_when_all_cash_of_the_filing_is_restricted() {
+        let assets = instant("Assets", "100");
+        let restricted = instant("RestrictedCashAndCashEquivalentsAtCarryingValue", "19");
+        let closing = instant(
+            "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+            "19",
+        );
+        let input = ParsedFiling {
+            filed_sums: vec![CalculationArc {
+                role: "2".to_owned(),
+                parent: assets.concept.clone(),
+                child: restricted.concept.clone(),
+                weight: BigDecimal::from(1),
+            }],
+            ..quarterly_report("4922", vec![assets, restricted, closing])
+        };
+
+        let expected_result = vec![Finding::NotReported {
+            filing: input.filing.id.clone(),
+            concept: BalanceSheetConcept::CashAndEquivalents.element(),
         }];
 
         let result = output_of(input).await.not_reported;

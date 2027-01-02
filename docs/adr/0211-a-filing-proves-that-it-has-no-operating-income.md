@@ -98,15 +98,16 @@ Date: 2027-01-02. Decided by: the agent of [STA-1142](https://linear.app/state-m
 
 1. **The filing gives the proof.** Both parts must hold:
    - The filing names no other cash. No fact at an instant has an element that starts with `Cash` or is a part of the cash, such as the
-     deposits in banks. The closing cash with restricted cash does not count. No other line that the calculation linkbase adds to
-     the total assets or the current assets has the word "cash" in its name.
-   - At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding. Only an element
-     that starts with `RestrictedCash` is such a line.
+     deposits in banks. The closing cash with restricted cash does not count. Apart from restricted cash, no line that the
+     calculation linkbase adds to the total assets or the current assets has the word "cash" in its name.
+   - At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding. A date without
+     a closing cash proves nothing. The name of such a line starts with `RestrictedCash`. A name or a label that also names free cash,
+     such as "Cash and restricted cash", ends the proof.
 2. **The filing gets a reason, and no value.** A zero would say that the filer reports an amount, and it reports none.
 
 Measured on 2027-01-02 on the Notes files `2026_02` and `2026_08`. Six filings of four companies give the proof: Antero Resources
-(0001104659-26-013386), Sabine Pass Liquefaction (0001499200-26-000002), Cheniere Corpus Christi Holdings (0001693317-26-000003), and
-Evofem Biosciences (0001493152-26-038328).
+(0001104659-26-013386), Sabine Pass Liquefaction (0001499200-26-000002 and 0001499200-26-000012), Cheniere Corpus Christi Holdings
+(0001693317-26-000003 and 0001693317-26-000009), and Evofem Biosciences (0001493152-26-038328).
 
 | Option | Result |
 | ------ | ------ |

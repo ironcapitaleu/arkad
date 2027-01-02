@@ -2986,8 +2986,13 @@ amount. The proof has three parts (Amendment 2 of the same ADR):
 (Amendment 3 of the same ADR):
 
 - The filing names no other cash. No fact at an instant has an element that starts with `Cash` or is a part of the cash, apart from the
-  closing cash with restricted cash. No other line of the total assets or the current assets has the word "cash" in its name.
-- At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding.
+  closing cash with restricted cash. Apart from restricted cash, no line of the total assets or the current assets has the word
+  "cash" in its name.
+- At each date of the balance sheet, the lines with restricted cash add up to the closing cash, within the rounding. A date without a
+  closing cash proves nothing.
+
+The name of a line with restricted cash starts with `RestrictedCash`. A name or a label that also names free cash, such as "Cash and
+restricted cash", ends the proof.
 
 **A bank shows no `OperatingIncome`.** Its elements mean something else in the filing of a bank.
 Banner tags its noninterest income as `OperatingIncomeLoss`, Peoples Bancorp its pretax income, and
