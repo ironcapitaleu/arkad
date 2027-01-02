@@ -250,6 +250,10 @@ async fn should_list_one_entry_per_mapped_concept_for_concepts_request() {
                 "separate_account_liabilities",
                 "Separate Account Liabilities",
             ),
+            (
+                "deposits_outside_cash",
+                "Interest-Bearing Deposits Outside Cash",
+            ),
         ]
         .iter()
         .map(|(concept, name)| json!({ "concept": concept, "name": name }))

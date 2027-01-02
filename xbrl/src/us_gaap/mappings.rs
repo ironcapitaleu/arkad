@@ -2942,6 +2942,9 @@ pub const CASH_AND_EQUIVALENTS_ENTITY_SPLIT_RULE: &str =
 pub const CASH_AND_EQUIVALENTS_CLOSING_BALANCE_RULE: &str =
     "us-gaap/closing-balance/cash-and-equivalents@1";
 
+/// The ID of the rule that places the deposits in banks next to the cash, if the cash leaves them out.
+pub const DEPOSITS_OUTSIDE_CASH_RULE: &str = "us-gaap/outside-line/deposits-outside-cash@1";
+
 /// The lines of the balance sheet that some banks count as cash next to `CashAndDueFromBanks`.
 pub const OTHER_CASH_LINES_OF_A_BANK: &[&str] = &[
     "InterestBearingDepositsInBanks",
